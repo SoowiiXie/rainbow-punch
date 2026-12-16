@@ -28,17 +28,19 @@ const teamMark = '<img class="brand-mark" src="/campaign/rainbow-punch-logo.png"
 function shell(title, body, path, theme, script = '') {
   const campaign = theme === 'campaign';
   const homeHref = campaign ? '/campaign' : '/official';
-  const description = campaign ? '槳晚安競選總部，彩虹重擊的個人趣味創作。' :
+  const campaignShare = campaign && path !== '/';
+  const shareTitle = path === '/' ? '彩虹重擊 Rainbow Punch' : title;
+  const description = campaignShare ? '槳晚安競選總部，彩虹重擊的個人趣味創作。' :
     '彩虹重擊 Rainbow Punch 龍舟隊。一起划槳，一起前進。查看最新公告、活動、招募與隊務服務。';
-  const ogImage = campaign ? '/campaign/rainbow-encore-logo.png' : '/team-logo.png';
-  const sharePath = path === '/' ? homeHref : path;
-  const shareUrl = publicSiteOrigin + themedUrl(sharePath, theme === 'campaign' && sharePath !== '/campaign' ? theme : 'official');
+  const ogImage = campaignShare ? '/campaign/rainbow-encore-logo.png' : '/team-logo.png';
+  const shareTheme = campaignShare && path !== '/campaign' ? 'campaign' : 'official';
+  const shareUrl = publicSiteOrigin + themedUrl(path, shareTheme);
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${description}">
-<meta property="og:type" content="website"><meta property="og:title" content="${title}">
+<meta property="og:type" content="website"><meta property="og:title" content="${shareTitle}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${shareUrl}">
 <meta property="og:image" content="${publicSiteOrigin}${ogImage}">
-<meta name="theme-color" content="${path === '/central' ? '#171743' : campaign ? '#0879C9' : '#102C49'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${title}</title><link rel="stylesheet" href="/site.css">
+<meta name="theme-color" content="${path === '/central' ? '#171743' : campaign ? '#0879C9' : '#102C49'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
 ${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
@@ -133,9 +135,9 @@ ${recruitSection(signup, true)}
 </main>`;
 }
 
-function noticeSection(notices, id = 'notices', title = '最新公告', empty = '目前沒有已發布的公告。') {
-  return `<section id="${id}" class="notices section"><div class="wrap"><h2>${title}</h2>
-${notices.length ? `<div class="notice-list">${notices.map(n => `<article><div class="notice-meta"><span>${escapeHtml(n.category)}</span><time datetime="${escapeHtml(n.publish_date)}">${escapeHtml(n.publish_date)}</time>${n.pinned ? '<span>置頂</span>' : ''}</div><h3>${escapeHtml(n.title)}</h3><p class="notice-body">${escapeHtml(n.body)}</p>${n.link_url ? `<a class="button dark" href="${escapeHtml(n.link_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.link_label)}</a>` : ''}</article>`).join('')}</div>` : `<p class="empty">${empty}</p>`}
+function noticeSection(notices) {
+  return `<section id="notices" class="notices section"><div class="wrap"><h2>最新公告</h2>
+${notices.length ? `<div class="notice-list">${notices.map(n => `<article><div class="notice-meta"><span>${escapeHtml(n.category)}</span><time datetime="${escapeHtml(n.publish_date)}">${escapeHtml(n.publish_date)}</time>${n.pinned ? '<span>置頂</span>' : ''}</div><h3>${escapeHtml(n.title)}</h3><p class="notice-body">${escapeHtml(n.body)}</p>${n.link_url ? `<a class="button dark" href="${escapeHtml(n.link_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.link_label)}</a>` : ''}</article>`).join('')}</div>` : `<p class="empty">目前沒有已發布的公告。</p>`}
 </div></section>`;
 }
 
@@ -162,7 +164,6 @@ ${signup ? `<a class="button dark" href="${escapeHtml(signup.url)}" target="_bla
 }
 
 function officialHome(notices) {
-  const activities = notices.filter(n => n.category === '聚餐活動');
   const team = [
     ['起步槳', 'campaign-spokesperson-start-paddle.webp?v=2', 800, 1200, '「比起默契，更喜歡你」'],
     ['中長槳', 'campaign-manager-middle-paddle.webp', 800, 1200, '「比起坐正，更喜歡你」'],
@@ -176,7 +177,6 @@ function officialHome(notices) {
 </div></section>
 ${noticeSection(notices)}
 ${serviceSection('official')}
-${noticeSection(activities, 'activities', '最新活動資訊', '目前沒有已發布的活動資訊。')}
 ${recruitSection(recruitLink(notices))}
 <section class="wrap section" aria-labelledby="paddles-title"><div class="section-head"><h2 id="paddles-title">龍舟三槳</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
 <div class="crew-grid">${team.map(([name,image,width,height,copy]) => `<article class="crew">

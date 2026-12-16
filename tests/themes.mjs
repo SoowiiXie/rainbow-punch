@@ -94,8 +94,26 @@ assert.match(await html('/dispatch?theme=campaign'), /data-theme="campaign"/);
 assert.deepEqual((await (await request('/api/notices')).json()).notices.map(n=>n.title).sort(), ['OfficialOnly','SharedNotice']);
 assert.deepEqual((await (await request('/api/notices?theme=campaign')).json()).notices.map(n=>n.title).sort(), ['CampaignOnly','SharedNotice']);
 
+const activity = await rpc('content_manage', { kind:'notice', action:'create',
+  fields:{ ...form, title:'SharedActivity', category:'聚餐活動' },
+});
+assert.ok(activity.id);
+for (const path of ['/official', '/campaign']) {
+  const home = await html(path);
+  assert.equal((home.match(/id="notices"/g) ?? []).length, 1);
+  assert.doesNotMatch(home, /id="activities"|最新活動資訊/);
+  assert.match(home, /<section id="notices"[\s\S]*SharedActivity/);
+}
+
 const switched = await set(reopened.version, { default_home_theme:'campaign' });
-assert.match(await html('/'), /槳晚安競選總部/);
+const campaignAtRoot = await html('/');
+assert.match(campaignAtRoot, /<body data-theme="campaign">/);
+assert.match(campaignAtRoot, /<title>彩虹重擊 Rainbow Punch<\/title>/);
+assert.match(campaignAtRoot, /property="og:title" content="彩虹重擊 Rainbow Punch"/);
+assert.match(campaignAtRoot, /property="og:image" content="[^"]*\/team-logo\.png"/);
+assert.match(campaignAtRoot, /property="og:url" content="https:\/\/rainbow-punch\.shapedfrond3\.chatgpt\.site\/"/);
+assert.doesNotMatch(campaignAtRoot.split('</head>')[0], /槳晚安|競選/);
+assert.match(await html('/campaign'), /property="og:title" content="槳晚安競選總部/);
 assert.equal((await set(reopened.version, { campaign_enabled:false })).status, 409);
 const closed = await set(switched.version, { campaign_enabled:false });
 assert.equal(closed.auto_switched,true);
