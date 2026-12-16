@@ -112,7 +112,7 @@ ${routes.map(([url, label, title, copy]) => `<a class="portal-card" href="${url}
 <div class="crew-grid">${team.map(({ name, job, image, width, height, copy }) => `<article class="crew">
 <div class="crew-art"><img src="/campaign/${image}" width="${width}" height="${height}" alt="" loading="lazy"></div>
 <div class="crew-copy"><p class="crew-job">${job}</p><h3>${name}</h3><p>${copy}</p></div></article>`).join('')}</div>
-<figure class="campaign-team"><img class="campaign-wide-image" src="/campaign/campaign-team.webp" width="1440" height="960" alt="槳晚安、起步槳、中長槳與力量槳的競選團隊合照" loading="lazy"></figure></section>
+<figure class="campaign-team"><a href="${stickers}" target="_blank" rel="noopener noreferrer" aria-label="前往龍舟三槳 LINE 貼圖商店（另開新分頁）"><img class="campaign-wide-image" src="/campaign/campaign-team.webp" width="1440" height="960" alt="槳晚安、起步槳、中長槳與力量槳的競選團隊合照" loading="lazy"></a></figure></section>
 
 <section class="recruit section" id="recruit"><div class="wrap recruit-inner"><div>
 <p class="kicker">彩虹重擊龍舟隊</p><h2>練習生招募暨入黨申請</h2>

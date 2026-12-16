@@ -212,7 +212,7 @@ body>footer{background:#102c49;color:#fff;padding-block:1rem}
 .crew:nth-child(3) .crew-art img{height:calc(var(--portrait-height) * 1.04)}
 .crew-copy .crew-job{margin:0 0 .36rem;color:#005fa7;font-size:.92rem;font-weight:800}
 .campaign-team{margin:clamp(1.2rem,4vw,2.5rem) 0 0;background:#eaf7ff;text-align:center;padding:.75rem}
-.campaign-team img{max-width:58rem;margin-inline:auto}
+.campaign-team a{display:block;max-width:58rem;margin-inline:auto;cursor:pointer}
 .recruit-actions{flex-shrink:0}
 .recruit{background:#fff4bc}
 body:not(.central-page) .dispatch-hero{background:#eaf7ff;color:var(--ink);border-bottom-color:var(--campaign-yellow)}
