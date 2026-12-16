@@ -206,7 +206,7 @@ async function page(url, env) {
       headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' },
     });
   }
-  const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript, '/river.js': riverScript };
+  const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript, '/river.js': riverScript, '/river-weather.js': riverWeatherScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -235,8 +235,8 @@ async function page(url, env) {
   } else if (path === '/river') {
     content = riverPage(await cameraList(env, true), url.origin, theme);
     title = campaign ? '智慧河道監控中心' : '河道監控';
-    script = '<script src="/river.js" defer></script>';
-    csp += "; img-src 'self' https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
+    script = '<script src="/river.js" defer></script><script src="/river-weather.js" defer></script>';
+    csp += "; img-src 'self' https:; connect-src 'self' https://api.open-meteo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
   } else if (path === '/dispatch') {
     content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme);
     title = campaign ? '智慧交通局｜龍舟排船系統' : '排船系統';

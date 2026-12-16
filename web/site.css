@@ -276,3 +276,13 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
   .official-hero-inner{grid-template-columns:minmax(0,1fr) minmax(4rem,24%)}
   .official-hero .button{padding-inline:.65rem}
 }
+
+.river-weather{margin:.7rem 0;padding:.55rem .75rem;background:#eef7fc;border-left:3px solid #0879c9}
+.river-weather-now{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;font-size:.9rem}
+.river-weather-now strong{font-size:1.3rem}
+.river-weather-details{display:flex;flex-wrap:wrap;gap:.25rem .85rem;margin:.25rem 0 0;font-size:.85rem}
+.river-weather-details div{display:flex;gap:.3rem;align-items:baseline}
+.river-weather-details dd{margin:0;font-weight:750}
+.river-weather-status,.river-weather-credit{font-size:.82rem;color:var(--muted)}
+.river-weather-status{margin:.25rem 0 0}
+.river-weather-credit p{margin:0 0 .3rem}

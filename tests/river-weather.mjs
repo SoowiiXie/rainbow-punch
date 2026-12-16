@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import worker from '../dist/server/index.js';
+
+const source = await readFile(new URL('../web/river-weather.js', import.meta.url), 'utf8');
+const points = [[25.0743,121.5303],[25.081,121.518],[25.0915,121.511]];
+const panels = points.map(([lat,lon]) => {
+  const fields = new Map();
+  return { dataset:{ weatherLat:lat, weatherLon:lon }, querySelector(key) {
+    if (!fields.has(key)) fields.set(key,{ textContent:'', hidden:true });
+    return fields.get(key);
+  } };
+});
+const weather = (location_id, temperature_2m) => ({
+  location_id, current:{ time:'2026-12-17T23:45', temperature_2m, apparent_temperature:null, wind_speed_10m:0, wind_gusts_10m:7, weather_code:0, is_day:0 },
+  hourly:{ time:['2026-12-17T23:00','2026-12-18T00:00'], precipitation_probability:[40,5] },
+});
+const timers = new Map();
+const events = {};
+const calls = [];
+const document = { hidden:false, querySelectorAll:()=>panels, addEventListener:(event,cb)=>{events[event]=cb} };
+let sequence = 0;
+let now = 0;
+let result;
+runInNewContext(source, {
+  document, window:{ addEventListener:(event,cb)=>{events[event]=cb} },
+  URL, URLSearchParams, AbortController,
+  Date:class extends Date { static now(){ return now; } },
+  setTimeout:(cb,delay)=>{timers.set(++sequence,{ cb,delay });return sequence;},
+  clearTimeout:id=>timers.delete(id),
+  fetch:(url,opts)=>{calls.push({ url,opts });return new Promise(resolve=>{result=resolve});},
+});
+const flush = () => new Promise(resolve=>setImmediate(resolve));
+const field = (index,name) => panels[index].querySelector('[data-weather-' + name + ']').textContent;
+const period = 15*60*1000;
+assert.equal(calls.length,1);
+assert.equal(calls[0].url.searchParams.get('latitude'),'25.0743,25.081,25.0915');
+assert.equal(calls[0].url.searchParams.get('timezone'),'Asia/Taipei');
+assert.equal(calls[0].opts.credentials,'omit');
+events.pageshow();
+events.visibilitychange();
+assert.equal(calls.length,1);
+result({ok:true,json:async()=>points.map((_,index)=>weather(index,15+index))});
+await flush();
+assert.deepEqual(points.map((_,i)=>field(i,'temp')),['15 °C','16 °C','17 °C']);
+assert.equal(field(0,'icon'),'🌙');
+assert.equal(field(0,'feels'),'—');
+assert.equal(field(0,'wind'),'0 km/h');
+assert.equal(field(0,'gust'),'7 km/h');
+assert.equal(field(0,'rain'),'5%');
+assert.match(field(0,'rain-label'),/23:00–00:00/);
+assert.match(field(0,'status'),/23:45/);
+assert.equal([...timers.values()][0].delay,period);
+document.hidden=true;
+events.visibilitychange();
+assert.equal(timers.size,0);
+document.hidden=false;
+now=period-1000;
+events.visibilitychange();
+assert.equal(calls.length,1);
+assert.equal([...timers.values()][0].delay,1000);
+now=period;
+[...timers.values()][0].cb();
+assert.equal(calls.length,2);
+result({ok:false});
+await flush();
+assert.match(field(0,'status'),/23:45.*更新失敗/);
+assert.equal(field(0,'temp'),'15 °C');
+assert.equal([...timers.values()][0].delay,period);
+events.pagehide();
+assert.equal(timers.size,0);
+
+const names=['dajia','pb113','pb048','unknown'];
+const cameras=names.map(id=>({id,name:id,location:'合成碼頭',mode:'link',watch_url:'https://example.invalid/watch'}));
+const DB={prepare(){return {bind(){return this},first(){return {value:JSON.stringify({default_home_theme:'official',campaign_enabled:true})}},all(){return {results:cameras}}}}};
+for (const path of ['/river','/river?theme=campaign']){
+  const response=await worker.fetch(new Request('https://test.example'+path),{DB});
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('Content-Security-Policy'), /connect-src 'self' https:\/\/api.open-meteo.com/);
+  const html=await response.text();
+  assert.equal((html.match(/data-weather-lat=/g)||[]).length,3);
+  for(const [i,[lat,lon]] of points.entries()) {
+    const card=html.split('<h3>'+names[i]+'</h3>')[1].split('</article>')[0];
+    assert.ok(card.includes('data-weather-lat="'+lat+'" data-weather-lon="'+lon+'"'));
+    assert.match(card,/外部觀看/);
+  }
+  assert.match(html,/Open-Meteo（CC BY 4.0）/);
+  if(process.argv.includes('--preview') && path==='/river') await writeFile('../rainbow-campaign-v9-preview/dist/home.html',html);
+}
+console.log('Verified camera routing, batching and units, midnight precipitation, visible-only scheduling, stale fallback and matching CSP in both themes.');

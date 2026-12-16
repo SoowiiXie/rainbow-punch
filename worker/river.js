@@ -108,8 +108,32 @@ async function writeRiver(env, body, account) {
   return json({ id }, body.id ? 200 : 201);
 }
 
+const riverWeatherLocations = {
+  pb113: [25.0810, 121.5180],
+  pb048: [25.0915, 121.5110],
+  dajia: [25.0743, 121.5303],
+};
+
+function riverWeather(cameraId, name) {
+  if (!Object.hasOwn(riverWeatherLocations, cameraId)) return '';
+  const [latitude, longitude] = riverWeatherLocations[cameraId];
+  return `<section class="river-weather" aria-label="${escapeHtml(name)}氣象資訊" data-weather-lat="${latitude}" data-weather-lon="${longitude}">
+  <div class="river-weather-now" hidden><span data-weather-icon aria-hidden="true"></span>
+  <strong data-weather-temp>—</strong><span data-weather-description>—</span></div>
+  <dl class="river-weather-details" hidden>
+    <div><dt>體感</dt><dd data-weather-feels>—</dd></div>
+    <div><dt data-weather-rain-label>降雨機率</dt><dd data-weather-rain>—</dd></div>
+    <div><dt>風速</dt><dd data-weather-wind>—</dd></div>
+    <div><dt>陣風</dt><dd data-weather-gust>—</dd></div>
+  </dl>
+  <p class="river-weather-status" data-weather-status role="status">正在載入氣象資訊…</p></section>`;
+}
+
 function riverPage(cameras, origin, theme) {
   const groups = new Map();
+  const weatherCredit = cameras.some(camera => Object.hasOwn(riverWeatherLocations, camera.id))
+    ? '<aside class="river-weather-credit"><p>氣象資料來源：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo（CC BY 4.0）</a></p><p>氣象資料為附近地區的模型估計，實際下水與訓練安排仍以現場狀況及隊伍判斷為準。</p></aside>'
+    : '';
   for (const camera of cameras) {
     if (!groups.has(camera.location)) groups.set(camera.location, []);
     groups.get(camera.location).push(camera);
@@ -118,7 +142,7 @@ function riverPage(cameras, origin, theme) {
   <h1>${theme === 'campaign' ? '智慧河道監控中心' : '河道監控'}</h1><p>河道影像僅供環境參考，不代表練習安全判定。</p></div></div>
   <div class="wrap dispatch-content river-list">${[...groups].map(([location, sources]) => `<section class="river-location">
   <h2>${escapeHtml(location)}</h2>${sources.map(camera => riverCard(camera, origin)).join('')}</section>`).join('') ||
-  '<p class="empty">目前沒有啟用的攝影機來源。</p>'}</div></main>`;
+  '<p class="empty">目前沒有啟用的攝影機來源。</p>'}${weatherCredit}</div></main>`;
 }
 
 function riverCard(camera, origin) {
@@ -139,6 +163,7 @@ function riverCard(camera, origin) {
   return `<article class="admin-card river-card"><h3>${escapeHtml(name)}</h3>
   <p class="notice-meta">${[source_name, source_code, provider].filter(Boolean).map(item => '<span>' + escapeHtml(item) + '</span>').join('')}</p>
   ${description ? '<p>' + escapeHtml(description) + '</p>' : ''}
+  ${riverWeather(camera.id, name)}
   ${media}<div class="admin-actions">
   ${watch_url ? '<a class="button dark" href="' + escapeHtml(watch_url) + '" target="_blank" rel="noopener noreferrer">外部觀看</a>' : ''}
   ${backup_url ? '<a class="button subtle" href="' + escapeHtml(backup_url) + '" target="_blank" rel="noopener noreferrer">備援觀看</a>' : ''}
