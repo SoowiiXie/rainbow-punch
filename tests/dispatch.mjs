@@ -5,8 +5,8 @@ import { generateKeyPairSync, verify } from 'node:crypto';
 
 const root = new URL('../', import.meta.url);
 const build = readFileSync(new URL('dist/server/index.js', root), 'utf8');
-const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(build + '\nexport { tsvMatrix, htmlMatrix, parseDispatchMatrix, dragonMarkup, sheetMatrices };').toString('base64');
-const { default: worker, tsvMatrix, parseDispatchMatrix, dragonMarkup, sheetMatrices } = await import(moduleUrl);
+const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(build + '\nexport { tsvMatrix, htmlMatrix, parseDispatchMatrix, dragonMarkup, sheetMatrices, weightsMarkup };').toString('base64');
+const { default: worker, tsvMatrix, parseDispatchMatrix, dragonMarkup, sheetMatrices, weightsMarkup } = await import(moduleUrl);
 
 function syntheticGrid(name, date, hour, prefix) {
   return [
@@ -61,6 +61,16 @@ errors[4][2] = '79';
 assert.match(parseDispatchMatrix(join(errors), { year: '2026' })[0].warnings.join(' '), /重算不符/);
 assert.match(dragonMarkup({ rows: 3, seats: [{ row: 2, side: 'L', name: '<合成>' }] }), /&lt;合成&gt;/);
 assert.equal((dragonMarkup({ rows: 3, seats: [] }).match(/class="dragon-row">/g) ?? []).length, 3);
+const riverBoat = { rows: 3, seats: [{ row: 2, side: 'L', name: '合成甲' }, { row: 3, side: 'R', name: '合成乙', other: true }] };
+const publicDragon = dragonMarkup(riverBoat, { publicView: true });
+assert.match(publicDragon, /dragon-river/);
+assert.match(publicDragon, /dragon-paddler-l/);
+assert.match(publicDragon, /dragon-other dragon-paddler dragon-paddler-r/);
+assert.equal((publicDragon.match(/class="dragon-paddle"/g) ?? []).length, riverBoat.seats.length);
+assert.doesNotMatch(dragonMarkup(riverBoat), /dragon-river|class="dragon-paddle"/);
+const partialWeights = { left: 0, right: 0, difference: 0, total: 0, missing: 1, helmMissing: true };
+assert.match(weightsMarkup(partialWeights, { publicView: true }), /已知重量小計[\s\S]*槳手體重未知/);
+assert.match(weightsMarkup(partialWeights), /舵手體重未知/);
 assert.throws(() => parseDispatchMatrix(join([['單純雜訊']])), /找不到/);
 
 const googleGrid = { sheets: [{ properties: { title: '2026 合成工作表' }, merges: [{ startRowIndex: 10, endRowIndex: 11, startColumnIndex: 2, endColumnIndex: 11 }],
@@ -193,6 +203,7 @@ const visibleHtml = await query('/dispatch?date=2026-10-12', 200);
 assert.match(visibleHtml, /星期一/);
 assert.match(visibleHtml, /合成教練/);
 assert.match(visibleHtml, /合成熱身/);
+assert.match(visibleHtml, /<dt>熱身<\/dt>/);
 assert.match(visibleHtml, /舵手 合成舵手/);
 assert.match(visibleHtml, /dragon-other/);
 assert.match(visibleHtml, /左&amp;gt;右|左&gt;右/);
@@ -218,7 +229,9 @@ const exported = await query(admin + 'export', 200, undefined, 'staff');
 assert.equal(exported.publications.length, 2);
 assert.deepEqual(exported.publications.map(snapshot => snapshot.data.boat.seats[0].weight).sort(), [77.5, 98]);
 assert.equal((await query('/api/dispatch', 200)).boats[0].name, '草稿改名');
-assert.match(await query('/dispatch?date=2026-10-12', 200), /已知重量小計[\s\S]*舵手體重未知/);
+const subtotalHtml = await query('/dispatch?date=2026-10-12', 200);
+assert.match(subtotalHtml, /已知重量小計/);
+assert.doesNotMatch(subtotalHtml, /舵手體重未知/);
 assert.equal(exported.publications.find(snapshot=>snapshot.data.boat.helmWeight===70).data.boat.weights.total,375.5);
 await query(admin + 'privacy', 200, { namesPublic:false }, 'super');
 assert.equal((await query('/api/dispatch', 200)).boats[0].seats, undefined);

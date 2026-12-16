@@ -315,22 +315,24 @@ function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
   });
 }
 
-function dragonMarkup(boat) {
+function dragonMarkup(boat, { publicView = false } = {}) {
   const seats = new Map((boat.seats ?? []).map(seat => [seat.side + seat.row, seat]));
   const head = '<svg viewBox="0 0 128 80" role="img" aria-label="龍頭"><path d="M32 77 30 54 12 55 27 36 14 13 44 28 64 7 84 28 114 13 101 36 116 55 98 54 96 77Z" fill="#125543" stroke="#f6b76f" stroke-width="4"/><path d="M46 60 64 71 82 60M37 45h14m26 0h14" fill="none" stroke="#ffe7a8" stroke-width="5" stroke-linecap="round"/><path d="M54 55h20" stroke="#ff8055" stroke-width="4"/></svg>';
   const tail = '<svg viewBox="0 0 100 54" role="img" aria-label="船尾"><path d="M15 3Q21 28 50 48 79 28 85 3Z" fill="#125543" stroke="#f6b76f" stroke-width="3"/></svg>';
+  const paddle = '<svg class="dragon-paddle" viewBox="0 0 30 26" aria-hidden="true" focusable="false"><path d="m12 16 13-11m-4-1 6 5" fill="none" stroke="#865030" stroke-width="3" stroke-linecap="round"/><path d="M10 12q2-1 3 1l3 3q1 1-1 3l-6 5q-2 1-4-1l-2-2q-2-2 0-4Z" fill="#ffda65" stroke="#865030" stroke-width="1.5" stroke-linejoin="round"/></svg>';
   const info = (weight, preference) => dispatchText(validDisplayWeight(weight) ? Number(weight) + ' kg' : '—') +
     ' · ' + dispatchText(paddleLabels[preference] === '未設定' ? '—' : paddleLabels[preference] || '—');
   const seatCell = (side, row) => {
     const seat = seats.get(side + row);
     if (!seat) return '<div><span class="boat-empty">' + (boat.seats ? '空位' : '—') + '</span></div>';
-    return `<div${seat.other ? ' class="dragon-other"' : ''}><strong>${dispatchText(seat.name)}</strong>
+    const classes = [seat.other ? 'dragon-other' : '', publicView ? 'dragon-paddler dragon-paddler-' + side.toLowerCase() : ''].filter(Boolean);
+    return `<div${classes.length ? ' class="' + classes.join(' ') + '"' : ''}>${publicView ? paddle : ''}<strong>${dispatchText(seat.name)}</strong>
       <small>${info(seat.weight, seat.preference)}${seat.other ? ' · 他船' : ''}</small></div>`;
   };
   const helm = boat.seats
     ? '<div class="dragon-helm">舵手 ' + dispatchText(boat.helm || '—') + '<small>' + info(boat.helmWeight, boat.helmPreference) + '</small></div>'
     : '';
-  return '<div class="dragon"><div class="dragon-head">' + head + '</div><div class="dragon-hull"><div class="dragon-row dragon-labels"><span>左槳</span><span>排</span><span>右槳</span></div>' +
+  return '<div class="dragon' + (publicView ? ' dragon-river' : '') + '"><div class="dragon-head">' + head + '</div><div class="dragon-hull"><div class="dragon-row dragon-labels"><span>左槳</span><span>排</span><span>右槳</span></div>' +
     Array.from({ length: boat.rows }, (_, i) => '<div class="dragon-row">' + seatCell('L', i + 1) + '<span>' + (i + 1) + '</span>' +
       seatCell('R', i + 1) + '</div>').join('') + helm + '</div><div class="dragon-tail">' + tail + '</div>' +
     ([...seats.values()].some(seat => seat.other) ? '<p class="dragon-legend"><span aria-hidden="true"></span>他船</p>' : '') + '</div>';
@@ -354,11 +356,11 @@ function weightSummary(seats, helmWeight) {
     total: knownTotal / 1000, missing, helm, helmMissing };
 }
 
-function weightsMarkup(weights) {
+function weightsMarkup(weights, { publicView = false } = {}) {
   const partial = weights.missing || weights.helmMissing;
   const details = [];
   if (weights.missing) details.push('有 ' + weights.missing + ' 筆槳手體重未知，左右數值按已知體重計算。');
-  if (weights.helmMissing) details.push('舵手體重未知，小計未包含舵手。');
+  if (weights.helmMissing && !publicView) details.push('舵手體重未知，小計未包含舵手。');
   const signed = weights.difference > 0 ? '+' + weights.difference : weights.difference;
   const metrics = [['左重', weights.left], ['右重', weights.right], ['左右差', signed],
     [partial ? '已知重量小計' : '總重', weights.total]];

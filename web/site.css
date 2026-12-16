@@ -292,7 +292,21 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .dragon-legend{margin:.2rem 0 0;color:var(--ink);font-size:.88rem}
 .dragon-legend span{display:inline-block;width:.9rem;height:.9rem;margin-right:.4rem;vertical-align:-.1rem;background:#fff0cb;border:1px solid #9b793c}
 .dragon-helm small{display:block;color:#e1eee5;font-size:.8rem}
-.public-boat-staff{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin:.5rem 0}
-.public-boat-staff div{display:flex;align-items:baseline;gap:.35rem;min-width:0;overflow-wrap:anywhere}
-.public-boat-staff dt{font-weight:750;flex:none}
-.public-boat-staff dd{margin:0;min-width:0}
+.public-boat-staff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;max-width:36rem;margin:.65rem auto}
+.public-boat-staff div{padding:.55rem .75rem;border-radius:.7rem;background:#e2f2ff;color:#174775;overflow-wrap:anywhere}
+.public-boat-staff div+div{background:#f2eafd;color:#502b76}
+.public-boat-staff dt{font-size:.875rem;font-weight:700}
+.public-boat-staff dd{margin:0;font-size:1.15rem;font-weight:850}
+.dragon-river{
+  max-width:40rem;padding:.7rem clamp(1.15rem,5vw,2rem) .55rem;border:1px solid #b1e3e6;border-radius:1.2rem;
+  background:
+    radial-gradient(ellipse 16px 5px at 19px 13px,transparent 71%,#ffffffa3 77% 88%,transparent 95%) 0 0/75px 45px,
+    radial-gradient(ellipse 18px 6px at 30px 22px,transparent 72%,#20849d34 77% 87%,transparent 94%) 0 0/95px 63px,
+    linear-gradient(145deg,#e0f7fb,#b2e6ef 54%,#d3f4ec);
+}
+.dragon-river .dragon-hull{box-shadow:0 .2rem .55rem #1c62784a}
+.dragon-paddler{position:relative}
+.dragon-paddle{position:absolute;top:50%;width:clamp(1rem,4.5vw,1.7rem);height:auto;transform:translateY(-50%);pointer-events:none}
+.dragon-paddler-l .dragon-paddle{right:calc(100% + .11rem)}
+.dragon-paddler-r .dragon-paddle{left:calc(100% + .11rem);transform:translateY(-50%) scaleX(-1)}
+@media(max-width:480px){.dragon-river{margin-inline:-.95rem}}
