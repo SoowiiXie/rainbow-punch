@@ -76,7 +76,10 @@ assert.equal(fixture.prepare('SELECT audience FROM notices WHERE id=?').get(edit
 const reopened = await set(1, { campaign_enabled:true });
 assert.equal(reopened.default_home_theme,'official');
 const publicOfficial = await html('/official');
-assert.match(publicOfficial,/比起正坐，更喜歡你.*?/);
+assert.doesNotMatch(publicOfficial, /比起正坐，更喜歡你/);
+assert.match(publicOfficial, /campaign-spokesperson-start-paddle\.webp[^>]*>[\s\S]*?<h3>起步槳<\/h3><p>「比起默契，更喜歡你」<\/p>/);
+assert.match(publicOfficial, /campaign-manager-middle-paddle\.webp[^>]*>[\s\S]*?<h3>中長槳<\/h3><p>「比起坐正，更喜歡你」<\/p>/);
+assert.match(publicOfficial, /campaign-organizer-power-paddle\.webp[^>]*>[\s\S]*?<h3>力量槳<\/h3><p>「比起肌肉，更喜歡你」<\/p>/);
 assert.match(publicOfficial,/彩虹重擊的四位龍舟角色合照/);
 assert.match(publicOfficial,/href="https:\/\/store\.line\.me\/stickershop\/product\/30598133\/zh-Hant" target="_blank"/);
 assert.match(publicOfficial,/property="og:image" content="[^"]*\/team-logo\.png"/);

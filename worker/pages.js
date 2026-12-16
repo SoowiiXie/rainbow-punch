@@ -164,9 +164,9 @@ ${signup ? `<a class="button dark" href="${escapeHtml(signup.url)}" target="_bla
 function officialHome(notices) {
   const activities = notices.filter(n => n.category === '聚餐活動');
   const team = [
-    ['起步槳', 'campaign-spokesperson-start-paddle.webp?v=2', 800, 1200, '充滿活力，負責帶動全船的起步節奏。'],
-    ['中長槳', 'campaign-manager-middle-paddle.webp', 800, 1200, '穩定可靠，陪伴大家維持節奏、持續前進。'],
-    ['力量槳', 'campaign-organizer-power-paddle.webp', 523, 817, '充滿力量，為全船提供滿滿的推進力。'],
+    ['起步槳', 'campaign-spokesperson-start-paddle.webp?v=2', 800, 1200, '「比起默契，更喜歡你」'],
+    ['中長槳', 'campaign-manager-middle-paddle.webp', 800, 1200, '「比起坐正，更喜歡你」'],
+    ['力量槳', 'campaign-organizer-power-paddle.webp', 523, 817, '「比起肌肉，更喜歡你」'],
   ];
   return `<main id="main" class="official-home">
 <section class="official-hero"><div class="wrap official-hero-inner">
@@ -179,7 +179,6 @@ ${serviceSection('official')}
 ${noticeSection(activities, 'activities', '最新活動資訊', '目前沒有已發布的活動資訊。')}
 ${recruitSection(recruitLink(notices))}
 <section class="wrap section" aria-labelledby="paddles-title"><div class="section-head"><h2 id="paddles-title">龍舟三槳</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
-<p class="paddles-motto">比起正坐，更喜歡你</p>
 <div class="crew-grid">${team.map(([name,image,width,height,copy]) => `<article class="crew">
 <div class="crew-art"><img src="/campaign/${image}" width="${width}" height="${height}" alt="" loading="lazy"></div>
 <div class="crew-copy"><h3>${name}</h3><p>${copy}</p></div></article>`).join('')}</div>

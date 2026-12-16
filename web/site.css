@@ -272,7 +272,6 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .official-home .portal-card,.official-home .crew{border-top-color:#0879c9}
 .official-home .recruit{background:#eef7fc}
 .official-home .section{padding-block:clamp(1.65rem,4vw,3.5rem)}
-.paddles-motto{color:#34536f;font-weight:750}
 @media(max-width:420px){
   .official-hero-inner{grid-template-columns:minmax(0,1fr) minmax(4rem,24%)}
   .official-hero .button{padding-inline:.65rem}
