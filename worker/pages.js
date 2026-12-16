@@ -1,7 +1,7 @@
 const instagram = 'https://www.instagram.com/rainbowpunch.tw/';
 const stickers = 'https://store.line.me/stickershop/product/30598133/zh-Hant';
 const routes = [
-  ['/river', '智慧河道監控中心', '河道攝影機', '在出發前查看河道情況。攝影機功能籌備中。'],
+  ['/river', '智慧河道監控中心', '河道攝影機', '在出發前查看河道情況。'],
   ['/dispatch', '智慧交通局', '龍舟排船系統', '查看近期練習、船次與歷史排船。'],
   ['/central', '中央黨部', '幹部管理後台', '幹部登入後可管理公告與報名連結。'],
 ];
@@ -70,9 +70,10 @@ function central() {
 <noscript>請啟用 JavaScript 使用管理後台。</noscript></main>`;
 }
 
-async function page(url, db) {
+async function page(url, env) {
+  const db = env.DB;
   const path = url.pathname;
-  const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript };
+  const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript, '/river.js': riverScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -81,6 +82,7 @@ async function page(url, db) {
   let title;
   let script;
   let status = 200;
+  let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
   if (path === '/') {
     content = home(await publicNotices(db));
     title = '槳晚安競選總部';
@@ -88,6 +90,11 @@ async function page(url, db) {
     content = central();
     title = '中央黨部';
     script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
+  } else if (path === '/river') {
+    content = riverPage(await cameraList(env, true), url.origin);
+    title = '智慧河道監控中心';
+    script = '<script src="/river.js" defer></script>';
+    csp += "; img-src 'self' https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
   } else if (path === '/dispatch') {
     content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'));
     title = '智慧交通局｜龍舟排船系統';
@@ -101,7 +108,7 @@ async function page(url, db) {
   }
   return new Response(shell(title + '｜彩虹重擊 Rainbow Punch', content, path, script), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    'Content-Security-Policy': csp,
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   } });
 }

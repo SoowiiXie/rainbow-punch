@@ -194,15 +194,32 @@ async function publishBoat(db, body, account) {
   return { id: boat.id, snapshotId };
 }
 
-async function dispatchState(db, env, account) {
-  const [members, practices, boats] = await db.batch([
+function dispatchQueries(db) {
+  return [
     sql(db, 'SELECT * FROM dispatch_members ORDER BY active DESC, nickname, name'),
     sql(db, 'SELECT * FROM dispatch_practices ORDER BY date DESC, starts DESC'),
     sql(db, 'SELECT b.*, p.visible AS public_visible FROM dispatch_boats b LEFT JOIN dispatch_publications p ON p.id=b.snapshot_id ORDER BY name_key'),
-  ]);
+  ];
+}
+
+function publicationQuery(db) {
+  return sql(db, 'SELECT id,boat_id,created_at,visible,data FROM dispatch_publications ORDER BY created_at DESC');
+}
+
+function dispatchBoatRows(boats) {
+  return boats.map(row => ({ ...parseBoat(row), visible: Boolean(row.public_visible) }));
+}
+
+function dispatchExportRows(members, practices, boats, history) {
+  return { members, practices, boats: dispatchBoatRows(boats),
+    publications: history.map(row => ({ ...row, data: JSON.parse(row.data) })) };
+}
+
+async function dispatchState(db, env, account) {
+  const [members, practices, boats] = await db.batch(dispatchQueries(db));
   const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
   const source = await setting(db, 'dispatch.sheet');
-  return { members: members.results, practices: practices.results, boats: boats.results.map(row => ({ ...parseBoat(row), visible: Boolean(row.public_visible) })),
+  return { members: members.results, practices: practices.results, boats: dispatchBoatRows(boats.results),
     namesPublic, googleReady: Boolean(source && env.GOOGLE_SHEETS_SERVICE_ACCOUNT),
     sheet: account.role === 'super' && source ? JSON.parse(source) : null };
 }
@@ -232,10 +249,9 @@ async function dispatchApi(request, env, url, account) {
   if (request.method === 'GET') {
     if (action === 'state') return json(await dispatchState(db, env, account));
     if (action === 'export') {
-      const state = await dispatchState(db, env, account);
-      const history = (await sql(db, 'SELECT id,boat_id,created_at,visible,data FROM dispatch_publications ORDER BY created_at DESC').all()).results;
-      return json({ schema: 1, members: state.members, practices: state.practices, boats: state.boats, namesPublic: state.namesPublic,
-        publications: history.map(row => ({ ...row, data: JSON.parse(row.data) })) });
+      const results = await db.batch([...dispatchQueries(db), publicationQuery(db)]);
+      const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
+      return json({ schema: 1, namesPublic, ...dispatchExportRows(...results.map(result => result.results)) });
     }
     throw new RequestError(404, '找不到排船功能。');
   }

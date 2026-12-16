@@ -5,6 +5,7 @@
   "scripts": {
     "build": "bash scripts/build.sh",
     "validate": "node scripts/validate-artifact.mjs",
-    "test:dispatch": "node tests/dispatch.mjs"
+    "test:dispatch": "node tests/dispatch.mjs",
+    "test:river": "node tests/river.mjs"
   }
 }

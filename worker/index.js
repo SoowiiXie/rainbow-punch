@@ -161,6 +161,7 @@ async function api(request, env, url) {
   if (path === '/api/notices' && method === 'GET') {
     return json({ notices: await publicNotices(db) });
   }
+  if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
   if (path === '/api/dispatch' && method === 'GET') return json(await publicDispatch(db, url));
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
@@ -174,6 +175,8 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  if (path === '/api/admin/river') return manageRiver(request, env, account);
+  if (path === '/api/admin/export' && method === 'GET') return exportBusiness(env, account);
   if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);
   return manage(request, db, path, method, account);
 }
@@ -183,7 +186,7 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.pathname.startsWith('/api/')) return await api(request, env, url);
-      return await page(url, env.DB);
+      return await page(url, env);
     } catch (error) {
       if (error instanceof RequestError) return json({ error: error.message }, error.status);
       console.error(error.name, error.message);

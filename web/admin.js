@@ -12,9 +12,17 @@ const events = {
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
   'dispatch.privacy': '修改排船公開設定', 'dispatch.sheet': '設定試算表來源', 'dispatch.delete': '刪除排船草稿資料',
+  'river.seeded': '初始化攝影機來源', 'river.created': '新增攝影機', 'river.updated': '修改攝影機',
   'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告',
 };
-const session = { account: null, tab: new URLSearchParams(location.search).has('dispatch') ? 'dispatch' : 'notices', notices: [], accounts: [] };
+function initialAdminTab() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('river')) return 'river';
+  if (params.has('export')) return 'export';
+  return params.has('dispatch') ? 'dispatch' : 'notices';
+}
+
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [] };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -53,7 +61,8 @@ function usernameInput(autocomplete = 'off') {
 
 function showLogin() {
   session.account = null;
-  session.tab = new URLSearchParams(location.search).has('dispatch') ? 'dispatch' : 'notices';
+  session.tab = initialAdminTab();
+  session.cameras = [];
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
@@ -75,8 +84,8 @@ ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('c
 function showShell() {
   const { account, tab } = session;
   const tabs = account.role === 'super'
-    ? [['dispatch', '智慧交通局'], ['notices', '公告管理'], ['accounts', '職位帳號'], ['audit', '操作紀錄'], ['password', '修改密碼']]
-    : [['dispatch', '智慧交通局'], ['notices', '公告管理'], ['password', '修改密碼']];
+    ? [['dispatch', '智慧交通局'], ['river', '攝影機管理'], ['notices', '公告管理'], ['accounts', '職位帳號'], ['audit', '操作紀錄'], ['export', '完整資料匯出'], ['password', '修改密碼']]
+    : [['dispatch', '智慧交通局'], ['river', '攝影機管理'], ['notices', '公告管理'], ['password', '修改密碼']];
   app.innerHTML = `<p>${esc(account.position)}（${roleName(account.role)}）</p>
 <div class="admin-toolbar">${account.mustChange ? '' : tabs.map(([key, title]) =>
     `<button type="button" data-action="tab" data-id="${key}" ${tab === key ? 'aria-current="page"' : 'class="subtle"'}>${title}</button>`).join('')}
@@ -156,10 +165,62 @@ ${page.entries.length ? `<ul class="admin-list">${page.entries.map(log => `<li><
 ${page.next ? `<button type="button" data-action="audit-page" data-id="${page.next}">較早紀錄</button>` : ''}</div></section>`;
 }
 
+const cameraModeLabels = { embed: '直播嵌入', image: '靜態影像', link: '外部連結', pending: '待補' };
+
+function cameraForm(camera = {}) {
+  const mode = camera.mode ?? 'pending';
+  const textbox = (key, label, type = 'text', required = false) =>
+    `<label>${label}<input name="${key}" type="${type}" value="${esc(camera[key])}" maxlength="${type === 'url' ? 1000 : 100}" ${required ? 'required' : ''}></label>`;
+  return `<h2>${camera.id ? '修改攝影機' : '新增攝影機'}</h2>
+  <form class="admin-form" data-form="camera" data-id="${esc(camera.id)}" data-version="${esc(camera.version)}">
+    <div class="form-grid">
+      ${textbox('location', '練習地點', 'text', true)}${textbox('name', '攝影機名稱', 'text', true)}
+      ${textbox('source_name', '來源名稱')}${textbox('source_code', '攝影機識別碼')}
+      ${textbox('provider', '影像提供機關')}
+      <label>呈現方式<select name="mode">${Object.entries(cameraModeLabels).map(([key, value]) =>
+        `<option value="${key}" ${key === mode ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
+      ${textbox('image_url', '影像或 YouTube 嵌入網址', 'url')}${textbox('watch_url', '外部觀看網址', 'url')}
+      ${textbox('backup_url', '備援觀看網址', 'url')}
+      <label>排序<input name="sort_order" type="number" min="0" max="9999" step="1" value="${camera.sort_order ?? 100}" required></label>
+    </div>
+    <label>公開說明<textarea name="description" maxlength="600" rows="3">${esc(camera.description)}</textarea></label>
+    <label class="check"><input type="checkbox" name="active" ${camera.active ?? true ? 'checked' : ''}>啟用並顯示於河道監控頁面</label>
+    <small>網址須使用 HTTPS。直播請填 YouTube 的 /embed/ 網址。排在前面的來源使用較小的排序數字。</small>
+    <div class="admin-actions"><button>儲存攝影機</button>${camera.id ? '<button class="subtle" type="button" data-action="clear-camera">取消編輯</button>' : ''}</div>
+  </form>`;
+}
+
+async function showCameras() {
+  const panel = document.querySelector('#panel');
+  session.cameras = (await api('/admin/river')).cameras;
+  if (!panel.isConnected) return;
+  panel.innerHTML = `<section class="admin-card" id="camera-editor">${cameraForm()}</section>
+  <section class="admin-card"><div class="section-head"><h2>現有攝影機</h2>
+  <a href="/river">查看公開河道頁面</a></div>
+  ${session.cameras.length ? '<ul class="admin-list">' + session.cameras.map(camera =>
+    `<li><strong>${esc(camera.location)} · ${esc(camera.name)}</strong>
+    <p>${camera.active ? '啟用' : '停用'} · ${esc(cameraModeLabels[camera.mode])} · 排序 ${camera.sort_order}</p>
+    <button class="subtle" type="button" data-action="edit-camera" data-id="${esc(camera.id)}">編輯</button></li>`).join('') + '</ul>' :
+    '<p>還沒有攝影機。</p>'}</section>`;
+}
+
+function showExport() {
+  const panel = document.querySelector('#panel');
+  if (session.account.role !== 'super') {
+    panel.innerHTML = '<p>僅超級管理員可以下載完整業務資料。</p>';
+    return;
+  }
+  panel.innerHTML = `<section class="admin-card"><h2>完整業務資料匯出</h2>
+  <p>下載 JSON，包含公告、攝影機、排船與歷史快照、職位帳號基本資料、操作紀錄及網站業務設定。</p>
+  <a class="button dark" href="/api/admin/export" download>下載完整 JSON</a></section>`;
+}
+
 async function refresh() {
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();
   if (session.tab === 'dispatch') return showDispatch();
+  if (session.tab === 'river') return showCameras();
+  if (session.tab === 'export') return showExport();
   if (session.tab === 'accounts') return showAccounts();
   if (session.tab === 'audit') return showAudit();
   return showNotices();
@@ -207,6 +268,11 @@ app.addEventListener('submit', async event => {
         await api('/admin/notices' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
         await showNotices();
         message(id ? '公告已更新。' : '公告已新增。');
+        break;
+      case 'camera':
+        await api('/admin/river', 'POST', { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
+        await showCameras();
+        message('攝影機已儲存，公開頁面會讀取新設定。');
         break;
       case 'account':
         await api('/admin/accounts', 'POST', data);
@@ -268,6 +334,13 @@ app.addEventListener('click', async event => {
           message('公告已刪除。');
         }
         break;
+      case 'edit-camera':
+      case 'clear-camera': {
+        const editor = document.querySelector('#camera-editor');
+        editor.innerHTML = cameraForm(session.cameras.find(camera => camera.id === id));
+        editor.querySelector('input').focus();
+        break;
+      }
       case 'edit-account':
       case 'reset':
         editAccount(session.accounts.find(a => a.id === id), action === 'reset');

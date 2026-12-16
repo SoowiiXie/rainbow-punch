@@ -30,3 +30,13 @@
 .seat-main{display:grid;grid-template-columns:3.45rem 3.9rem minmax(0,1fr);gap:.3rem;align-items:end}.seat-main label{min-width:0}.seat-main input,.seat-main select{padding:.42rem!important}.seat-item details label{margin-top:.3rem}
 .import-boat{padding:.5rem 0}.import-boat .admin-form{margin-top:.45rem}[data-import-submit]{position:sticky;bottom:0;background:var(--paper);padding:.55rem .3rem;border-top:1px solid var(--line);z-index:1}[data-import-submit] p{margin:.25rem 0}
 @media(max-width:680px){.seat-list{grid-template-columns:1fr}.weight-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.river-list{max-width:850px}
+.river-location{margin-bottom:2.2rem}
+.river-location h2{font-size:clamp(1.65rem,5vw,2.55rem)}
+.river-card h3{margin-bottom:.55rem}
+.river-card .notice-meta{margin-bottom:.55rem}
+.river-media iframe,.river-media canvas{display:block;width:100%;border:0;border-radius:.35rem;background:#1d2034}
+.river-media iframe{aspect-ratio:16/9}
+.river-media canvas{height:auto}
+.river-status{margin:.55rem 0;color:var(--muted)}

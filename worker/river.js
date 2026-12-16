@@ -1,0 +1,126 @@
+const cameraModes = ['embed', 'image', 'link', 'pending'];
+const cameraFields = 'location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active';
+const riverSeedKey = 'river.seed.v1';
+
+function httpsCameraUrl(value, label) {
+  const text = shortText(value, label, 1000);
+  if (!text) return '';
+  let url;
+  try { url = new URL(text); } catch { throw new RequestError(400, label + '格式無效。'); }
+  requireValue(url.protocol === 'https:' && !url.username && !url.password, 400, label + '須為不含登入資訊的 HTTPS 網址。');
+  return url.href;
+}
+
+function cameraValues(body) {
+  const location = requiredText(body.location, 100, '練習地點');
+  const name = requiredText(body.name, 100, '攝影機名稱');
+  const mode = body.mode;
+  requireValue(cameraModes.includes(mode), 400, '請選擇呈現方式。');
+  const sort = Number(body.sort_order);
+  requireValue(Number.isInteger(sort) && sort >= 0 && sort <= 9999, 400, '排序須為 0–9999 的整數。');
+  requireValue(typeof body.active === 'boolean', 400, '請指定啟用狀態。');
+  let image = httpsCameraUrl(body.image_url, '影像網址');
+  const watch = httpsCameraUrl(body.watch_url, '外部觀看網址');
+  const backup = httpsCameraUrl(body.backup_url, '備援觀看網址');
+  if (mode === 'embed') {
+    const embed = image ? new URL(image) : null;
+    requireValue(embed && ['www.youtube.com', 'www.youtube-nocookie.com'].includes(embed.host) &&
+      /^\/embed\/[A-Za-z0-9_-]{11}$/.test(embed.pathname), 400, '直播請使用 YouTube 的 /embed/ 影片網址。');
+    // Keep optional query parameters from forcing playback or changing the player behavior.
+    embed.search = '';
+    embed.hash = '';
+    image = embed.href;
+  }
+  requireValue(mode !== 'image' || image, 400, '請填寫靜態影像網址。');
+  requireValue(mode === 'pending' || watch || backup, 400, '請至少填寫一個外部觀看網址。');
+  return Object.values(cameraObject(body, { location, name, mode, sort, image, watch, backup }));
+}
+
+function cameraObject(body, values) {
+  return { location: values.location, name: values.name, source_name: shortText(body.source_name, '來源名稱'),
+    source_code: shortText(body.source_code, '攝影機識別碼'), provider: shortText(body.provider, '影像機關'),
+    image_url: values.image, watch_url: values.watch, backup_url: values.backup, description: shortText(body.description, '說明', 600),
+    mode: values.mode, sort_order: values.sort, active: Number(body.active) };
+}
+
+async function seedRiver(db, configured) {
+  if (!configured || await setting(db, riverSeedKey)) return;
+  const seed = JSON.parse(configured);
+  requireValue(Array.isArray(seed) && seed.length > 0 && seed.length <= 12, 500, '河道來源初始設定格式有誤。');
+  const writes = seed.map(row => {
+    requireValue(typeof row.id === 'string' && /^[a-z0-9-]{2,60}$/.test(row.id), 500, '河道來源初始識別格式有誤。');
+    return sql(db, 'INSERT OR IGNORE INTO river_cameras (id,' + cameraFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM site_settings WHERE key=?)',
+      row.id, ...cameraValues(row), riverSeedKey);
+  });
+  await db.batch([...writes,
+    sql(db, "INSERT OR IGNORE INTO site_settings(key,value) VALUES (?, '1')", riverSeedKey),
+    sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT 'system',?,'river.seeded',? WHERE changes()=1", timestamp(), riverSeedKey),
+  ]);
+}
+
+async function cameraList(env, publicOnly) {
+  const db = env.DB;
+  await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
+  const query = publicOnly
+    ? `SELECT id,location,name,source_name,source_code,provider,
+       CASE WHEN mode IN ('image','embed') THEN image_url ELSE '' END AS image_url,
+       watch_url,backup_url,description,mode FROM river_cameras WHERE active=1`
+    : 'SELECT id,' + cameraFields + ',version FROM river_cameras';
+  return (await sql(db, query + ' ORDER BY sort_order, location, name, id').all()).results;
+}
+
+async function manageRiver(request, env, account) {
+  const db = env.DB;
+  if (request.method === 'GET') return json({ cameras: await cameraList(env, false) });
+  requireValue(request.method === 'POST', 405, '此操作不適用。');
+  const body = await bodyOf(request);
+  const fields = cameraValues(body);
+  const id = body.id || crypto.randomUUID();
+  requireValue(typeof id === 'string' && id.length <= 60, 400, '攝影機識別格式無效。');
+  const actor = [account.id, account.auth_version];
+  await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
+  const statement = body.id
+    ? sql(db, 'UPDATE river_cameras SET ' + cameraFields.split(',').map(key => key + '=?').join(',') +
+      ', version=version+1 WHERE id=? AND version=? AND ' + actorGuard, ...fields, id, body.version ?? 0, ...actor)
+    : sql(db, 'INSERT INTO river_cameras (id,' + cameraFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ' + actorGuard,
+      id, ...fields, ...actor);
+  await commitChange(db, statement, account, [body.id ? 'river.updated' : 'river.created'], id);
+  return json({ id }, body.id ? 200 : 201);
+}
+
+function riverPage(cameras, origin) {
+  const groups = new Map();
+  for (const camera of cameras) {
+    if (!groups.has(camera.location)) groups.set(camera.location, []);
+    groups.get(camera.location).push(camera);
+  }
+  return `<main id="main"><div class="dispatch-hero"><div class="wrap"><p class="kicker">彩虹重擊龍舟隊</p>
+  <h1>智慧河道監控中心</h1><p>河道影像僅供環境參考，不代表練習安全判定。</p></div></div>
+  <div class="wrap dispatch-content river-list">${[...groups].map(([location, sources]) => `<section class="river-location">
+  <h2>${escapeHtml(location)}</h2>${sources.map(camera => riverCard(camera, origin)).join('')}</section>`).join('') ||
+  '<p class="empty">目前沒有啟用的攝影機來源。</p>'}</div></main>`;
+}
+
+function riverCard(camera, origin) {
+  const { name, source_name, source_code, provider, description, mode, image_url, watch_url, backup_url } = camera;
+  let media = '<p class="river-status">來源暫時無法取得。</p>';
+  if (mode === 'image') media = `<div class="river-media" data-river-image="${escapeHtml(image_url)}">
+  <canvas hidden role="img" aria-label="${escapeHtml(name)}即時影像"></canvas>
+  <p class="river-status" aria-live="polite">正在載入影像。也可使用外部觀看入口。</p></div>`;
+  if (mode === 'embed') {
+    const player = new URL(image_url);
+    player.searchParams.set('enablejsapi', '1');
+    player.searchParams.set('origin', origin);
+    media = `<div class="river-media"><iframe title="${escapeHtml(name)}直播" src="${escapeHtml(player.href)}" referrerpolicy="strict-origin-when-cross-origin"
+  data-river-video loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <p class="river-status" data-river-video-status aria-live="polite">若播放器無法顯示，請使用外部觀看入口。</p>`;
+  }
+  if (mode === 'link') media = '<p class="river-status">站內影像暫時無法取得，請使用外部觀看入口。</p>';
+  return `<article class="admin-card river-card"><h3>${escapeHtml(name)}</h3>
+  <p class="notice-meta">${[source_name, source_code, provider].filter(Boolean).map(item => '<span>' + escapeHtml(item) + '</span>').join('')}</p>
+  ${description ? '<p>' + escapeHtml(description) + '</p>' : ''}
+  ${media}<div class="admin-actions">
+  ${watch_url ? '<a class="button dark" href="' + escapeHtml(watch_url) + '" target="_blank" rel="noopener noreferrer">外部觀看</a>' : ''}
+  ${backup_url ? '<a class="button subtle" href="' + escapeHtml(backup_url) + '" target="_blank" rel="noopener noreferrer">備援觀看</a>' : ''}
+  </div></article>`;
+}

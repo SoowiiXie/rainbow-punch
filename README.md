@@ -38,3 +38,12 @@ Google Sheets 直讀採單一服務帳戶。啟用 Google Sheets API，將指定
 | POST `sheet/read` | 從已設定的唯讀來源讀取矩陣，供後續預覽 |
 
 場次欄位為 `date,venue,starts,ends,notes`。船次使用 `practiceId` 或 `practice` 物件，以及 `name,rows,kind,training,coach,warmup,helm,notes,seats`。座位使用 `side,row,name,memberId,weight,preference,other,notes`，體重可為 null，槳側為空字串、L、R、both、L>R 或 R>L。主檔用 `name,nickname,weight,preference,active,notes`。公開查詢 `GET /api/dispatch?date=YYYY-MM-DD`，日期可省略。
+
+## 第 03 項｜智慧河道監控中心與完整匯出
+
+- 公開頁 `/river` 及唯讀 `GET /api/river` 只讀取啟用的攝影機。靜態影像在畫面可見時約每 60 秒取一張，不保存畫面。直播接受 YouTube 嵌入網址。每筆現用來源保留外部觀看入口。
+- 後台 `/central?river=1`。兩級管理員皆可使用 `GET /api/admin/river` 與 `POST /api/admin/river`。修改照回傳的 `id`、`version` 帶入，其餘為 `location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active`。模式為 `embed,image,link,pending`。存檔即更新 D1，並記錄操作。
+- `0002_river.sql` 建立結構。若是新部署，可用 Sites 執行設定 `RIVER_INITIAL_CAMERAS` 放入來源陣列，項目欄位同攝影機 API，每筆加唯一 `id`。正式來源只在 D1 首次初始化時匯入，之後以後台設定為準。
+- 超級管理員從 `/central?export=1` 下載 `GET /api/admin/export` 的完整業務 JSON。檔案包含 schema 版本、匯出時間、公告、攝影機、隊員、場次、船次及槳位、發布快照、職位帳號基本資料、操作紀錄與非秘密業務設定。
+- 資料關聯：`boats[].practiceId` 對應場次，`boats[].seats[].memberId` 為可選主檔關聯，`boats[].snapshotId` 指向當前發布快照，`publications[].boat_id` 為原船次（草稿刪除後可為空）。歷史快照內保留當時的場次及座位資料。公告與操作紀錄使用當時的職位登入名稱。
+- 後續 MCP 可共用攝影機、公告、排船、職位帳號、稽核及匯出後端。接入前須提供受支援的正式服務授權。職位登入名稱修改是未來能力缺口，現有職位顯示名稱、角色、停用與重設密碼操作可沿用。完整匯出可供後續規劃等效還原，建立登入時需另設初始密碼。
