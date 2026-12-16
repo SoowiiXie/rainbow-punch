@@ -9,11 +9,19 @@ mkdir -p "$dist_root/server" "$dist_root/.openai"
 cat "$project_root"/worker/{index,manage,dispatch,sheets,river,export,mcp-schema,mcp,pages}.js > "$dist_root/server/index.js"
 cat "$project_root/web/dispatch-table.js" >> "$dist_root/server/index.js"
 node - "$project_root" "$dist_root/server/index.js" <<'NODE'
-const { readFileSync, appendFileSync } = require('node:fs');
+const { readFileSync, appendFileSync, readdirSync } = require('node:fs');
 const [root, output] = process.argv.slice(2);
 for (const [binding, path] of Object.entries({ styles: 'site.css', adminScript: 'admin.js', dispatchScript: 'dispatch.js', tableScript: 'dispatch-table.js', riverScript: 'river.js' })) {
   appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(readFileSync(root + '/web/' + path, 'utf8')) + ';\n');
 }
+const campaignDirectory = root + '/web/campaign/';
+const imageTypes = { png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp' };
+const campaignAssets = Object.fromEntries(readdirSync(campaignDirectory).map(name => {
+  const type = imageTypes[name.split('.').pop()];
+  if (!type) throw new Error('Unsupported campaign asset: ' + name);
+  return [name, { type, base64: readFileSync(campaignDirectory + name, 'base64') }];
+}));
+appendFileSync(output, '\nconst campaignAssets = ' + JSON.stringify(campaignAssets) + ';\n');
 NODE
 cp "$project_root/.openai/hosting.json" "$dist_root/.openai/hosting.json"
 cp -R "$project_root/drizzle" "$dist_root/drizzle"

@@ -16,17 +16,19 @@ async function publicNotices(db) {
   return rows.results;
 }
 
+const teamMark = '<img class="brand-mark" src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="">';
+
 function shell(title, body, path, script = '') {
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="彩虹重擊 Rainbow Punch 龍舟隊。查看最新公告、活動與隊務入口。">
-<meta name="theme-color" content="#171743"><title>${title}</title><link rel="stylesheet" href="/site.css">
+<meta name="theme-color" content="${path === '/central' ? '#171743' : '#0879C9'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${title}</title><link rel="stylesheet" href="/site.css">
 ${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
-<a class="brand" href="/" aria-label="彩虹重擊首頁"><span class="brand-mark" aria-hidden="true"></span><span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
+<a class="brand" href="/" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
 <nav aria-label="網站導覽"><a href="/"${path === '/' ? ' aria-current="page"' : ''}>競選總部</a>
 ${routes.map(([url, name, label]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ''}>${url === '/central' ? name : label}</a>`).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div></header>
-${body}<footer><div class="wrap footer-inner"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>彩虹重擊 <small>RAINBOW PUNCH</small></span></div>
+${body}<footer><div class="wrap footer-inner"><div class="brand">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></div>
 <p>彩虹重擊龍舟隊 · 槳晚安為虛構隊長候選人。</p>
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">官方 Instagram</a></div></footer></body></html>`;
 }
@@ -37,24 +39,37 @@ function home(notices) {
     ['牛奶', '推動練完就喝政策。每一位隊員都有選擇全脂或低脂的權利。'],
     ['大巨蛋', '將雨天備案列入議程。場地還在評估，熱身已經開始。'],
   ];
-  const team = [['起步槳', '競選發言人'], ['中長槳', '競選總幹事'], ['力量槳', '競選組織部主任']];
+  const team = [
+    { name: '起步槳', job: '發言人', art: 'campaign-spokesperson-start-paddle.webp' },
+    { name: '中長槳', job: '總幹事' },
+    { name: '力量槳', job: '組織部主任' },
+  ];
   return `<main id="main">
-<section class="hero"><div class="wrap hero-grid"><div class="hero-copy">
-<p class="candidate-label"><span>5</span> 號練習生</p><p class="hero-intro">我的隊長，</p>
-<h1>槳晚安<span>。</span></h1><p class="slogan">彩虹安可</p>
-<div class="actions"><a class="button primary" href="#notices">看最新公告</a><a class="button outline" href="#team-links">隊務入口</a></div></div>
-<div class="poster" role="img" aria-label="候選人主視覺預留區"><div class="poster-inset"><strong aria-hidden="true">05</strong><span>候選人主視覺籌備中</span></div></div>
-</div><div class="rainbow" aria-hidden="true"></div></section>
-<section class="wrap section about"><div><p class="kicker">候選人介紹</p><h2>全隊上船，<br>一起喊安可。</h2></div>
-<p>槳晚安是一支銀白色頭髮的擬人化龍舟槳，也是彩虹重擊的 5 號練習生。舞台在河道上，出道條件是大家划在同一拍。</p></section>
-<section class="achievements section"><div class="wrap"><p class="kicker">槳晚安競選總部</p><h2>三大政績</h2><p>以下為虛構競選梗。</p>
-<div class="three-grid">${achievements.map(([name, copy]) => `<article class="achievement"><h3>${name}</h3><p>${copy}</p></article>`).join('')}</div></div></section>
-<section class="wrap section"><div class="section-head"><h2>競選團隊</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
-<div class="three-grid">${team.map(([name, job], index) => `<article class="crew"><div class="crew-art crew-${index}" aria-label="${name}插圖預留區"><span>角色插圖籌備中</span></div><div class="crew-copy"><h3>${name}</h3><p>${job}</p></div></article>`).join('')}</div></section>
+<section class="hero" aria-labelledby="campaign-title"><div class="wrap hero-grid">
+<div class="hero-copy">
+<p class="candidate-label"><span>5</span>號練習生</p>
+<h1 id="campaign-title"><span class="hero-intro">我的隊長，</span><span class="hero-name">槳晚安。</span></h1>
+<picture class="campaign-logo">
+<source srcset="/campaign/rainbow-encore-logo.svg" type="image/svg+xml">
+<img src="/campaign/rainbow-encore-logo.png" width="1840" height="780" alt="彩虹安可 Rainbow Encore">
+</picture>
+</div>
+<div class="hero-portrait"><img src="/campaign/jiang-wan-an.webp" width="720" height="1080" alt="槳晚安，胸前佩戴彩虹拳隊徽" fetchpriority="high"></div>
+<div class="actions hero-actions"><a class="button primary" href="#notices">看最新公告</a><a class="button outline" href="#team-links">隊務入口</a></div>
+</div></section>
 <section id="notices" class="notices section"><div class="wrap"><h2>最新公告</h2>
 ${notices.length ? `<div class="notice-list">${notices.map(n => `<article><div class="notice-meta"><span>${escapeHtml(n.category)}</span><time datetime="${escapeHtml(n.publish_date)}">${escapeHtml(n.publish_date)}</time>${n.pinned ? '<span>置頂</span>' : ''}</div><h3>${escapeHtml(n.title)}</h3><p class="notice-body">${escapeHtml(n.body)}</p>${n.link_url ? `<a class="button dark" href="${escapeHtml(n.link_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.link_label)}</a>` : ''}</article>`).join('')}</div>` : '<p class="empty">目前沒有已發布的公告。</p>'}</div></section>
-<section id="team-links" class="wrap section"><h2>隊務入口</h2><div class="three-grid">
+<section id="team-links" class="wrap section"><h2>智慧隊務服務</h2><div class="three-grid">
 ${routes.map(([url, label, title, copy]) => `<a class="portal-card" href="${url}"><span class="kicker">${label}</span><h3>${title}</h3><p>${copy}</p></a>`).join('')}</div></section>
+<section class="achievements section"><div class="wrap">
+<div class="about"><div><p class="kicker">候選人介紹</p><h2>全隊上船，<br>一起喊安可。</h2></div>
+<p>槳晚安是一支銀白色頭髮的擬人化龍舟槳，也是彩虹重擊的 5 號練習生。舞台在河道上，出道條件是大家划在同一拍。</p></div>
+<h2>三大政績</h2><p>以下為虛構競選梗。</p>
+<div class="three-grid">${achievements.map(([name, copy]) => `<article class="achievement"><h3>${name}</h3><p>${copy}</p></article>`).join('')}</div></div></section>
+<section class="wrap section"><div class="section-head"><h2>競選團隊</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
+<div class="crew-grid">${team.map(({ name, job, art }) => `<article class="crew${art ? ' crew-featured' : ''}">
+${art ? `<div class="crew-art"><img src="/campaign/${art}" width="540" height="810" alt="${name}" loading="lazy"></div>` : ''}
+<div class="crew-copy"><p>${job}</p><h3>${name}</h3></div></article>`).join('')}</div></section>
 <section class="recruit section"><div class="wrap recruit-inner"><div><p class="kicker">彩虹重擊龍舟隊</p><h2>練習生招募<br>暨入黨申請</h2><p>報名表單籌備中。正式招募資訊將刊登於最新公告。</p></div><a class="button dark" href="${instagram}" target="_blank" rel="noopener noreferrer">追蹤官方 Instagram</a></div></section>
 </main>`;
 }
@@ -73,6 +88,13 @@ function central() {
 async function page(url, env) {
   const db = env.DB;
   const path = url.pathname;
+  const assetName = path.startsWith('/campaign/') ? path.slice('/campaign/'.length) : '';
+  if (Object.hasOwn(campaignAssets, assetName)) {
+    const { type, base64 } = campaignAssets[assetName];
+    return new Response(Uint8Array.from(atob(base64), char => char.charCodeAt(0)), {
+      headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' },
+    });
+  }
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript, '/river.js': riverScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
