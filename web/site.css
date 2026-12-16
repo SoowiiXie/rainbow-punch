@@ -123,11 +123,16 @@ body:not(.central-page){
 }
 .kicker{font-size:.9rem;font-weight:900;letter-spacing:.08em;color:#005fa7;margin-bottom:.65rem}
 .central-page .kicker{color:#914224}
-body>footer{background:#eaf7ff;color:#102c49;border-top:1px solid #d4e6f2;padding-block:1rem}
-footer p{margin:0;color:#34536f;font-size:.9rem}
-.footer-links{display:grid;gap:.4rem;flex:none}
-.footer-links a{font-weight:700}
-.footer-links p{margin-top:.15rem}
+body>footer{background:#102c49;color:#fff;padding-block:1rem}
+.footer-inner{flex-wrap:wrap}
+.footer-identity .brand{white-space:normal}
+.footer-identity .brand-mark{width:32px}
+.footer-inner>p{flex:1 1 20rem;max-width:36rem;margin:0;font-size:.9rem}
+.footer-links{display:flex;align-items:center;gap:1rem;margin-top:.25rem}
+.footer-links a{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;font-weight:700}
+.footer-links svg{flex:none}
+.footer-links a:focus-visible{outline-color:#ffda25}
+@media(max-width:510px){.footer-inner>p{flex-basis:auto}}
 .hero{
   position:relative;isolation:isolate;overflow:hidden;
   background:linear-gradient(117deg,#fff 0%,#effaff 61%,#d8f4ff 100%);
@@ -208,7 +213,6 @@ footer p{margin:0;color:#34536f;font-size:.9rem}
 .crew-copy .crew-job{margin:0 0 .36rem;color:#005fa7;font-size:.92rem;font-weight:800}
 .campaign-team{margin:clamp(1.2rem,4vw,2.5rem) 0 0;background:#eaf7ff;text-align:center;padding:.75rem}
 .campaign-team img{max-width:58rem;margin-inline:auto}
-.campaign-team figcaption{font-size:.9rem;font-weight:750;margin:.5rem 0;color:var(--muted)}
 .recruit-actions{flex-shrink:0}
 .recruit{background:#fff4bc}
 body:not(.central-page) .dispatch-hero{background:#eaf7ff;color:var(--ink);border-bottom-color:var(--campaign-yellow)}

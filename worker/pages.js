@@ -28,11 +28,15 @@ ${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a cl
 <nav aria-label="網站導覽"><a href="/"${path === '/' ? ' aria-current="page"' : ''}>競選總部</a>
 ${routes.map(([url, name, label]) => `<a href="${url}"${path === url ? ' aria-current="page"' : ''}>${url === '/central' ? name : label}</a>`).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div></header>
-${body}<footer><div class="wrap footer-inner"><div class="brand">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></div>
+${body}<footer><div class="wrap footer-inner">
+<div class="footer-identity">
+<div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>
+<div class="footer-links">
+<a href="${instagram}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Instagram</a>
+<a href="https://github.com/SoowiiXie/rainbow-punch" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1.01 1.74 2.64 1.24 3.27.94.1-.73.39-1.23.71-1.51-2.5-.29-5.12-1.25-5.12-5.56 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.09 1.15a10.7 10.7 0 0 1 5.62 0c2.14-1.45 3.08-1.15 3.08-1.15.62 1.55.23 2.69.12 2.98.72.79 1.16 1.79 1.16 3.02 0 4.32-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08v3.11c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg>GitHub</a>
+</div></div>
 <p>彩虹重擊 Rainbow Punch 龍舟隊的虛構競選主題網站。競選政績及政見均為幽默創作，與真實政治選舉及政府機關無關。</p>
-<div class="footer-links"><a href="${instagram}" target="_blank" rel="noopener noreferrer">官方 Instagram</a>
-<div><a href="https://github.com/SoowiiXie/rainbow-punch" target="_blank" rel="noopener noreferrer">GitHub 原始碼</a>
-<p>歡迎其他龍舟隊參考、交流與改造。</p></div></div></div></footer></body></html>`;
+</div></footer></body></html>`;
 }
 
 function recruitLink(notices) {
@@ -108,7 +112,7 @@ ${routes.map(([url, label, title, copy]) => `<a class="portal-card" href="${url}
 <div class="crew-grid">${team.map(({ name, job, image, width, height, copy }) => `<article class="crew">
 <div class="crew-art"><img src="/campaign/${image}" width="${width}" height="${height}" alt="" loading="lazy"></div>
 <div class="crew-copy"><p class="crew-job">${job}</p><h3>${name}</h3><p>${copy}</p></div></article>`).join('')}</div>
-<figure class="campaign-team"><img class="campaign-wide-image" src="/campaign/campaign-team.webp" width="1440" height="960" alt="槳晚安、起步槳、中長槳與力量槳的競選團隊合照" loading="lazy"><figcaption>四人競選團隊合照</figcaption></figure></section>
+<figure class="campaign-team"><img class="campaign-wide-image" src="/campaign/campaign-team.webp" width="1440" height="960" alt="槳晚安、起步槳、中長槳與力量槳的競選團隊合照" loading="lazy"></figure></section>
 
 <section class="recruit section" id="recruit"><div class="wrap recruit-inner"><div>
 <p class="kicker">彩虹重擊龍舟隊</p><h2>練習生招募暨入黨申請</h2>
