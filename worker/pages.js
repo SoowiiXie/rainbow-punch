@@ -2,7 +2,7 @@ const instagram = 'https://www.instagram.com/rainbowpunch.tw/';
 const stickers = 'https://store.line.me/stickershop/product/30598133/zh-Hant';
 const routes = [
   ['/river', '智慧河道監控中心', '河道攝影機', '在出發前查看河道情況。攝影機功能籌備中。'],
-  ['/dispatch', '智慧交通局', '龍舟排船系統', '查詢練習船次與槳位。排船功能籌備中。'],
+  ['/dispatch', '智慧交通局', '龍舟排船系統', '查看近期練習、船次與歷史排船。'],
   ['/central', '中央黨部', '幹部管理後台', '幹部登入後可管理公告與報名連結。'],
 ];
 
@@ -72,9 +72,10 @@ function central() {
 
 async function page(url, db) {
   const path = url.pathname;
-  if (path === '/site.css' || path === '/admin.js') {
+  const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript };
+  if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
-    return new Response(css ? styles : adminScript, { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
+    return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
   }
   let content;
   let title;
@@ -86,7 +87,10 @@ async function page(url, db) {
   } else if (path === '/central') {
     content = central();
     title = '中央黨部';
-    script = '<script src="/admin.js" defer></script>';
+    script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
+  } else if (path === '/dispatch') {
+    content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'));
+    title = '智慧交通局｜龍舟排船系統';
   } else if (routes.some(route => route[0] === path)) {
     content = landing(path);
     title = routes.find(route => route[0] === path)[1];
@@ -100,4 +104,30 @@ async function page(url, db) {
     'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'",
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   } });
+}
+
+function dispatchPage({ boats, namesPublic }, date) {
+  const practices = new Map();
+  for (const boat of boats) {
+    const key = [boat.date, boat.venue, boat.starts, boat.ends].join('|');
+    if (!practices.has(key)) practices.set(key, []);
+    practices.get(key).push(boat);
+  }
+  const sections = [...practices.values()].map((group, index) => {
+    const practice = group[0];
+    return `<section class="practice-card"><header><time datetime="${practice.date}">${practice.date}</time>
+      <h2>${dispatchText(practice.venue)}</h2><p>${practice.starts}–${practice.ends} · ${group.length} 艘船</p></header>
+      ${group.map((boat, j) => `<details class="public-boat"${index === 0 && j === 0 ? ' open' : ''}><summary>
+      <strong>${dispatchText(boat.name)}</strong><span>${[boat.kind, boat.training, boat.rows + ' 排'].filter(Boolean).map(dispatchText).join(' · ')}</span></summary>
+      ${namesPublic ? '' : '<p class="boat-private">隊伍尚未開放名單及實際座位。圖示顯示船型排數。</p>'}
+      ${dragonMarkup(boat)}</details>`).join('')}</section>`;
+  }).join('');
+  return `<main id="main" class="dispatch-page">
+  <div class="dispatch-hero"><div class="wrap"><p class="kicker">智慧交通局</p><h1>龍舟排船系統</h1>
+  <p>查看即將到來的練習，或依日期回看已公開的排船。</p></div></div>
+  <div class="wrap dispatch-content"><div class="section-head"><form class="date-filter" method="get" action="/dispatch">
+  <label>查詢日期 <input type="date" name="date" value="${dispatchText(date)}" required></label>
+  <button>查看</button>${date ? '<a href="/dispatch">回近期場次</a>' : ''}</form>
+  <a href="/central?dispatch=1">幹部排船管理</a></div>
+  ${sections || '<p class="empty">目前沒有符合的公開排船。</p>'}</div></main>`;
 }

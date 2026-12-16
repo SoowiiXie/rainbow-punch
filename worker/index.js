@@ -51,7 +51,7 @@ function usernameOf(value) {
 }
 
 function validatePassword(value) {
-  requireValue(typeof value === 'string' && value.length >= 12 && value.length <= 128, 400, '密碼長度須為 12–128 字元。');
+  requireValue(typeof value === 'string' && value.length >= 4 && value.length <= 128, 400, '密碼長度須為 4–128 字元。');
   return value;
 }
 
@@ -88,13 +88,13 @@ function audit(db, actor, action, target) {
   return sql(db, 'INSERT INTO audit_log(actor, occurred_at, action, target) VALUES (?, ?, ?, ?)', actor, timestamp(), action, target);
 }
 
-async function bodyOf(request) {
+async function bodyOf(request, maxLength = 16000) {
   const origin = request.headers.get('Origin');
   const requestHost = new URL(request.url).host;
   requireValue(origin === 'https://' + requestHost || (!origin && !request.headers.has('Sec-Fetch-Site')), 403, '請從本站操作。');
   requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', 415, '需要 JSON 請求。');
   const raw = await request.text();
-  requireValue(raw.length <= 16000, 413, '內容過長。');
+  requireValue(raw.length <= maxLength, 413, '內容過長。');
   let body;
   try { body = JSON.parse(raw); } catch { throw new RequestError(400, 'JSON 格式有誤。'); }
   requireValue(body && typeof body === 'object' && !Array.isArray(body), 400, '資料格式有誤。');
@@ -161,6 +161,7 @@ async function api(request, env, url) {
   if (path === '/api/notices' && method === 'GET') {
     return json({ notices: await publicNotices(db) });
   }
+  if (path === '/api/dispatch' && method === 'GET') return json(await publicDispatch(db, url));
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
   const account = await getSession(db, request);
@@ -173,6 +174,7 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);
   return manage(request, db, path, method, account);
 }
 

@@ -9,9 +9,12 @@ const events = {
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
+  'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
+  'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
+  'dispatch.privacy': '修改排船公開設定', 'dispatch.sheet': '設定試算表來源', 'dispatch.delete': '刪除排船草稿資料',
   'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告',
 };
-const session = { account: null, tab: 'notices', notices: [], accounts: [] };
+const session = { account: null, tab: new URLSearchParams(location.search).has('dispatch') ? 'dispatch' : 'notices', notices: [], accounts: [] };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -41,7 +44,7 @@ function message(text = '', error = false) {
 }
 
 function passwordInput(name, label, type = 'new-password') {
-  return `<label>${label}<input name="${name}" type="password" autocomplete="${type}" maxlength="128" ${type === 'new-password' ? 'minlength="12"' : ''} required></label>`;
+  return `<label>${label}<input name="${name}" type="password" autocomplete="${type}" maxlength="128" ${type === 'new-password' ? 'minlength="4"' : ''} required></label>`;
 }
 
 function usernameInput(autocomplete = 'off') {
@@ -50,13 +53,13 @@ function usernameInput(autocomplete = 'off') {
 
 function showLogin() {
   session.account = null;
-  session.tab = 'notices';
+  session.tab = new URLSearchParams(location.search).has('dispatch') ? 'dispatch' : 'notices';
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
 ${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
-${passwordInput('password', setup ? '初始密碼（至少 12 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
+${passwordInput('password', setup ? '初始密碼（至少 4 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
 <div><button>${setup ? '建立超級管理員' : '登入'}</button></div></form></section>`;
 }
 
@@ -65,15 +68,15 @@ function showPassword() {
   document.querySelector('#panel').innerHTML = `<section class="admin-card auth-card"><h2>修改密碼</h2>
 ${mandatory ? '<p>請先修改初始或重設密碼，再重新登入。</p>' : ''}
 <form data-form="password" class="admin-form">${passwordInput('current', '目前密碼', 'current-password')}
-${passwordInput('password', '新密碼（至少 12 字元）')}${passwordInput('confirm', '再次輸入新密碼')}
+${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('confirm', '再次輸入新密碼')}
 <div><button>更新密碼</button></div></form></section>`;
 }
 
 function showShell() {
   const { account, tab } = session;
   const tabs = account.role === 'super'
-    ? [['notices', '公告管理'], ['accounts', '職位帳號'], ['audit', '操作紀錄'], ['password', '修改密碼']]
-    : [['notices', '公告管理'], ['password', '修改密碼']];
+    ? [['dispatch', '智慧交通局'], ['notices', '公告管理'], ['accounts', '職位帳號'], ['audit', '操作紀錄'], ['password', '修改密碼']]
+    : [['dispatch', '智慧交通局'], ['notices', '公告管理'], ['password', '修改密碼']];
   app.innerHTML = `<p>${esc(account.position)}（${roleName(account.role)}）</p>
 <div class="admin-toolbar">${account.mustChange ? '' : tabs.map(([key, title]) =>
     `<button type="button" data-action="tab" data-id="${key}" ${tab === key ? 'aria-current="page"' : 'class="subtle"'}>${title}</button>`).join('')}
@@ -119,7 +122,7 @@ function accountForm(account) {
   return `<form data-form="${editing ? 'edit-account' : 'account'}" data-id="${esc(account?.id)}" class="admin-form">
 ${editing ? `<p>職位帳號 ${esc(account.username)}</p>` : usernameInput()}
 <label>職位名稱<input name="position" maxlength="60" required value="${esc(account?.position)}"></label>
-${roleSelect(account?.role)}${editing ? `<label class="check"><input type="checkbox" name="active" ${account.active ? 'checked' : ''}>啟用帳號</label>` : passwordInput('password', '初始密碼（至少 12 字元）')}
+${roleSelect(account?.role)}${editing ? `<label class="check"><input type="checkbox" name="active" ${account.active ? 'checked' : ''}>啟用帳號</label>` : passwordInput('password', '初始密碼（至少 4 字元）')}
 <div class="admin-actions"><button>${editing ? '儲存變更' : '建立帳號'}</button>
 ${editing ? '<button type="button" class="subtle" data-action="clear-account">取消編輯</button>' : ''}</div></form>`;
 }
@@ -136,7 +139,7 @@ ${a.id === session.account.id ? '' : `<button type="button" class="subtle" data-
 function editAccount(account, reset = false) {
   const editor = document.querySelector('#editor');
   const resetForm = reset ? `<form data-form="reset" data-id="${esc(account.id)}" class="admin-form"><p>${esc(account.position)}（${esc(account.username)}）</p>
-${passwordInput('password', '重設密碼（至少 12 字元）')}<p>儲存後，這個帳號須用重設的密碼重新登入並修改密碼。</p>
+${passwordInput('password', '重設密碼（至少 4 字元）')}<p>儲存後，這個帳號須用重設的密碼重新登入並修改密碼。</p>
 <div class="admin-actions"><button>重設密碼</button><button type="button" class="subtle" data-action="clear-account">取消</button></div></form>` : '';
   editor.innerHTML = `<h2>${reset ? '重設密碼' : account ? '編輯職位帳號' : '建立職位帳號'}</h2>${reset ? resetForm : accountForm(account)}`;
   editor.querySelector('input').focus();
@@ -156,6 +159,7 @@ ${page.next ? `<button type="button" data-action="audit-page" data-id="${page.ne
 async function refresh() {
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();
+  if (session.tab === 'dispatch') return showDispatch();
   if (session.tab === 'accounts') return showAccounts();
   if (session.tab === 'audit') return showAudit();
   return showNotices();
@@ -169,6 +173,7 @@ async function handleError(error) {
 app.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
+  if (form.closest('[data-dispatch-root]')) return;
   event.preventDefault();
   const button = event.submitter;
   if (button) button.disabled = true;
