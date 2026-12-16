@@ -1,0 +1,79 @@
+const mcpObject = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
+const mcpString = (maxLength = 150, description) => ({ type: 'string', maxLength, ...(description ? { description } : {}) });
+const mcpEnum = (...values) => ({ type: 'string', enum: values });
+const mcpInt = (minimum, maximum) => ({ type: 'integer', minimum, maximum });
+const mcpBool = { type: 'boolean' };
+const mcpWeight = { type: ['number', 'null'], minimum: 0, maximum: 500 };
+const mcpId = mcpString(60);
+const mcpDate = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
+const mcpVersion = mcpInt(1, Number.MAX_SAFE_INTEGER);
+const mcpLimit = mcpInt(1, 100);
+const mcpItems = (items, maxItems = 30) => ({ type: 'array', items, minItems: 1, maxItems });
+const mcpDates = { from: mcpDate, to: mcpDate };
+const mcpFilter = { id: mcpId, name: mcpString(), status: mcpEnum('active', 'inactive', 'visible', 'hidden', 'published', 'draft'), limit: mcpLimit, offset: mcpInt(0, 100000) };
+const mcpPractice = { date: mcpDate, venue: mcpString(100), starts: mcpString(5), ends: mcpString(5), notes: mcpString(1200) };
+const mcpMember = { id: mcpId, version: mcpVersion, name: mcpString(100), nickname: mcpString(100),
+  weight: mcpWeight, preference: mcpEnum('', 'L', 'R', 'both', 'L>R', 'R>L'), active: mcpBool, notes: mcpString(1200) };
+const mcpSeat = mcpObject({ row: mcpInt(1, 30), side: mcpEnum('L', 'R'), name: mcpString(100), memberId: { type: ['string','null'], maxLength: 100 },
+  weight: mcpWeight, preference: mcpMember.preference, other: mcpBool, notes: mcpString(300) }, ['row','side','name']);
+const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100),
+  warmup: mcpString(100), helm: mcpString(100), notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
+const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcpEnum(...categories), publish_date: mcpDate,
+  link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
+  name: mcpString(100), source_name: mcpString(100), source_code: mcpString(100), provider: mcpString(100),
+  image_url: mcpString(1000), watch_url: mcpString(1000), backup_url: mcpString(1000), description: mcpString(600),
+  mode: mcpEnum('embed','image','link','pending'), sort_order: mcpInt(0,9999), active: mcpBool };
+const mcpRules = '只在站主明確要求管理彩虹重擊時使用。查詢與寫入分開；先查 ID 及最新版本，討論或提議不觸發寫入。可依明確要求批次執行。私人名單、體重與登入資訊不得對外分享。';
+
+const siteMcpTools = [
+  { name: 'site_query', description: '查詢網站概要、公告、攝影機、非秘密設定、隊員、場次、船次、排船重量或歷史發布快照。回傳結果可分頁。',
+    inputSchema: mcpObject({ section: mcpEnum('overview','notices','cameras','settings','members','practices','boats','lineups','snapshots'), ...mcpFilter, ...mcpDates, practiceId: mcpId, boatId: mcpId }, ['section']), annotations: { readOnlyHint: true } },
+  { name: 'content_manage', description: '新增或更新公告／攝影機，或刪除公告。公告帶 updated_at 作為 expectedUpdatedAt；攝影機帶 version。fields 只填要改的業務欄位。' + mcpRules,
+    inputSchema: mcpObject({ kind: mcpEnum('notice','camera'), action: mcpEnum('create','update','delete'), id: mcpId, version: mcpVersion,
+      expectedUpdatedAt: mcpString(32), fields: mcpObject(mcpContent) }, ['kind','action']), annotations: { destructiveHint: true } },
+  { name: 'member_manage', description: '批次新增或更新隊員主檔。更新使用 id、version；名稱重複會列候選，勿自行合併。' + mcpRules,
+    inputSchema: mcpObject({ items: mcpItems(mcpObject(mcpMember), 60) }, ['items']), annotations: { destructiveHint: false } },
+  { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。publish/unpublish 需船次和場次 version；publish 須明確指定 visible。' + mcpRules,
+    inputSchema: mcpObject({ items: mcpItems(mcpObject({ action: mcpEnum('savePractice','saveBoat','copyBoat','publish','unpublish','deleteDraft'),
+      id: mcpId, version: mcpVersion, practiceVersion: mcpVersion, visible: mcpBool, target: mcpEnum('boat','practice','member'),
+      fields: mcpObject({ ...mcpPractice, ...mcpBoat }),
+      seatChanges: mcpItems(mcpObject({ ...mcpSeat.properties, remove: mcpBool }, ['row','side']), 60),
+    }, ['action'])) }, ['items']), annotations: { destructiveHint: true } },
+  { name: 'dispatch_import', description: '以結構化船次、TSV 或已設定的 Google Sheets 預覽／匯入。預設 preview；save 只存草稿；只有站主明確要求才用 publish，並指定是否公開。修改既有船次要提供 id 與 version。' + mcpRules,
+    inputSchema: mcpObject({ source: mcpEnum('structured','tsv','sheets'), mode: mcpEnum('preview','save','publish'), visible: mcpBool,
+      year: mcpInt(1900,2200), tsv: mcpString(150000), items: mcpItems(mcpObject({ ...mcpBoat, id: mcpId, version: mcpVersion }, ['name','rows','seats']), 40) }, ['source']), annotations: { destructiveHint: true } },
+  { name: 'account_query', description: '查詢職位帳號識別碼、登入名稱、職位、角色、啟用狀態、時間及版本。一般查詢不含密碼。',
+    inputSchema: mcpObject({ id: mcpId, name: mcpString(), status: mcpEnum('active','inactive'), limit: mcpLimit, offset: mcpInt(0,100000) }), annotations: { readOnlyHint: true } },
+  { name: 'account_manage', description: '新增、改登入名稱、改職位、啟用／停用、改角色或重設密碼。更新／重設須先查 id、version；建立和重設可指定 password 或 generatePassword=true。只有隨機初始密碼可於該次結果取回一次，交接後須改密碼。' + mcpRules,
+    inputSchema: mcpObject({ action: mcpEnum('create','update','reset'), id: mcpId, version: mcpVersion,
+      username: mcpString(32), position: mcpString(60), role: mcpEnum('super','admin'), active: mcpBool,
+      password: mcpString(128), generatePassword: mcpBool }, ['action']), annotations: { destructiveHint: true } },
+  { name: 'site_export', description: '查詢匯出範圍、下載單一完整業務 JSON，或按日期、操作類型、對象分頁查操作紀錄。僅在站主明確要求完整匯出時取得私人備份。',
+    inputSchema: mcpObject({ action: mcpEnum('scope','download','audit'), ...mcpDates, event: mcpString(100),
+      target: mcpString(), actor: mcpString(), limit: mcpLimit, offset: mcpInt(0,100000) }, ['action']), annotations: { readOnlyHint: true } },
+];
+
+function validateMcpValue(schema, value, label = 'arguments') {
+  const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+  requireValue(types.includes(type) || (types.includes('integer') && Number.isSafeInteger(value)), 400, label + ' 型別不符。');
+  requireValue(!schema.enum || schema.enum.includes(value), 400, label + ' 選項不符。');
+  if (type === 'string') {
+    requireValue(value.length <= (schema.maxLength ?? Infinity) &&
+      (!schema.pattern || new RegExp(schema.pattern).test(value)), 400, label + ' 格式或長度不符。');
+  }
+  if (type === 'number') {
+    requireValue(Number.isFinite(value) && value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity), 400, label + ' 超出範圍。');
+  }
+  if (type === 'object') {
+    for (const key of schema.required ?? []) requireValue(Object.hasOwn(value, key), 400, label + ' 缺少 ' + key + '。');
+    for (const [key, child] of Object.entries(value)) {
+      requireValue(Object.hasOwn(schema.properties, key), 400, label + ' 含未支援欄位。');
+      validateMcpValue(schema.properties[key], child, label + '.' + key);
+    }
+  }
+  if (type === 'array') {
+    requireValue(value.length >= (schema.minItems ?? 0) && value.length <= schema.maxItems, 400, label + ' 長度不符。');
+    value.forEach((entry, i) => validateMcpValue(schema.items, entry, label + '[' + i + ']'));
+  }
+}

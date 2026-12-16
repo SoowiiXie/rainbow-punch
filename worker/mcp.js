@@ -1,0 +1,311 @@
+const mcpProtocol = '2026-07-28';
+
+function mcpResult(id, result, status = 200) {
+  return json({ jsonrpc: '2.0', id, result }, status);
+}
+
+function mcpError(id, code, message, status = 200) {
+  return json({ jsonrpc: '2.0', id, error: { code, message } }, status);
+}
+
+async function siteMcp(request, env) {
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...privateHeaders, Allow: 'POST' } });
+  let input;
+  try { input = await bodyOf(request, 350000); }
+  catch (error) { return mcpError(null, -32700, error instanceof RequestError ? error.message : '無法解析請求。', error.status ?? 400); }
+  const id = input.id ?? null;
+  if (input.jsonrpc !== '2.0' || typeof input.method !== 'string' || (id !== null && !['string','number'].includes(typeof id))) {
+    return mcpError(null, -32600, '無效的 JSON-RPC 請求。');
+  }
+  // Sites may fetch protocol and schema metadata when publishing the canonical plugin.
+  if (input.method === 'server/discover') return mcpResult(id, { supportedVersions: [mcpProtocol], capabilities: { tools: {} } });
+  if (input.method === 'initialize') return mcpResult(id, { protocolVersion: mcpProtocol, capabilities: { tools: {} },
+    serverInfo: { name: '彩虹重擊', version: '1.0.0' }, instructions: mcpRules });
+  if (input.method === 'notifications/initialized') return new Response(null, { status: 202 });
+  if (input.method === 'tools/list') return mcpResult(id, { tools: siteMcpTools });
+  if (input.method !== 'tools/call') return mcpError(id, -32601, '不支援此 MCP 方法。');
+  const owner = env.RP_MCP_OWNER_EMAIL?.trim().toLowerCase();
+  const verified = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase();
+  const platformUser = request.headers.get('oai-authenticated-user-id');
+  if (!owner || !platformUser || !verified || !fixedEqual(owner, verified)) {
+    return mcpError(id, -32001, '需要彩虹重擊站主的私人外掛授權。', platformUser ? 403 : 401);
+  }
+  const tool = siteMcpTools.find(item => item.name === input.params?.name);
+  if (!tool) return mcpError(id, -32602, '找不到指定工具。');
+  try {
+    const args = input.params.arguments ?? {};
+    validateMcpValue(tool.inputSchema, args);
+    const result = await callSiteTool(tool.name, args, env);
+    return mcpResult(id, { content: Array.isArray(result?.mcpContent) ? result.mcpContent : [{ type:'text', text:JSON.stringify(result) }] });
+  } catch (error) {
+    if (!(error instanceof RequestError)) console.error('Site MCP operation failed', tool.name, error.name);
+    return mcpResult(id, { isError:true, content:[{ type:'text',
+      text:JSON.stringify({ error: error instanceof RequestError ? error.message : '操作暫時無法完成。', status: error.status ?? 500 }) }] });
+  }
+}
+
+async function mcpResponse(response) {
+  const result = await response.json();
+  if (!response.ok) throw new RequestError(response.status, result.error ?? '操作失敗。');
+  return result;
+}
+
+function mcpRequireVersion(record) {
+  if (record.id) requireValue(Number.isInteger(record.version), 400, '更新既有資料須提供最新 version。');
+}
+
+async function callSiteTool(name, args, env) {
+  switch (name) {
+    case 'site_query': return siteMcpQuery(env, args);
+    case 'content_manage': return siteMcpContent(env, args);
+    case 'member_manage':
+      args.items.forEach(mcpRequireVersion);
+      return mcpResponse(await dispatchWrite(env, 'members/import', args, siteMcpActor));
+    case 'dispatch_manage': return siteMcpDispatch(env, args.items);
+    case 'dispatch_import': return siteMcpImport(env, args);
+    case 'account_query': return siteMcpAccounts(env.DB, args);
+    case 'account_manage': return siteMcpAccountWrite(env.DB, args);
+    case 'site_export': return siteMcpExport(env, args);
+  }
+}
+
+function mcpDateFilter(args) {
+  requireValue(!args.from || dateOk(args.from), 400, '起日格式錯誤。');
+  requireValue(!args.to || dateOk(args.to), 400, '迄日格式錯誤。');
+  requireValue(!args.from || !args.to || args.from <= args.to, 400, '起日不得晚於迄日。');
+}
+
+async function mcpRows(db, source, args, filters, transform) {
+  const limit = args.limit ?? 20;
+  const offset = args.offset ?? 0;
+  const active = filters.filter(([enabled]) => enabled);
+  const rows = (await sql(db, source.select + (active.length ? ' WHERE ' + active.map(([, clause]) => clause).join(' AND ') : '') +
+    ' ORDER BY ' + source.order + ' LIMIT ? OFFSET ?', ...active.map(([, , value]) => value), limit + 1, offset).all()).results;
+  return { items: rows.slice(0, limit).map(transform ?? (value => value)), nextOffset: rows.length > limit ? offset + limit : null };
+}
+
+const exactId = (args, column = 'id') => [args.id, column + '=?', args.id];
+const searchName = (args, column) => [args.name, 'instr(lower(' + column + '),lower(?))>0', args.name];
+const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [args.to, column + '<=?', args.to]];
+const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
+
+async function siteMcpQuery(env, args) {
+  const db = env.DB;
+  mcpDateFilter(args);
+  const section = args.section;
+  const allowedStatus = { notices:['visible','hidden'], cameras:['active','inactive'], members:['active','inactive'],
+    boats:['published','draft'], lineups:['published','draft'], snapshots:['visible','hidden'] };
+  requireValue(!args.status || (allowedStatus[section] ?? []).includes(args.status), 400, '此查詢區段不支援選定的狀態。');
+  if (section === 'overview') {
+    await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
+    const count = await sql(db, 'SELECT (SELECT count(*) FROM notices) AS notices,(SELECT count(*) FROM river_cameras) AS cameras,(SELECT count(*) FROM dispatch_members) AS members,(SELECT count(*) FROM dispatch_practices) AS practices,(SELECT count(*) FROM dispatch_boats) AS boats').first();
+    return { site: '彩虹重擊 Rainbow Punch', timeZone: 'Asia/Taipei', count };
+  }
+  if (section === 'settings') {
+    const { results } = await sql(db, "SELECT key,value FROM site_settings WHERE key IN ('dispatch.namesPublic','dispatch.sheet')").all();
+    return { ...businessSettings(results), googleSheetsConfigured:Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT && results.some(row => row.key === 'dispatch.sheet')) };
+  }
+  if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
+    [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));
+  if (section === 'cameras') {
+    await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
+    return mcpRows(db, { select:'SELECT id,' + cameraFields + ',version FROM river_cameras', order:'sort_order,id' }, args,
+      [exactId(args), searchName(args,"name || ' ' || location || ' ' || source_code"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
+  }
+  if (section === 'members') return mcpRows(db, { select:'SELECT * FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
+    [exactId(args), searchName(args,"name || ' ' || nickname"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
+  if (section === 'practices') return mcpRows(db, { select:'SELECT * FROM dispatch_practices', order:'date DESC,starts,id' }, args,
+    [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')]);
+  if (section === 'snapshots') {
+    const dateField = "json_extract(data,'$.practice.date')";
+    return mcpRows(db, { select:'SELECT id,boat_id,created_at,visible,data FROM dispatch_publications', order:'created_at DESC,id' }, args,
+      [exactId(args), [args.boatId,'boat_id=?',args.boatId], searchName(args,"json_extract(data,'$.boat.name')"), ...dateFilters(args,dateField),
+        ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), data:JSON.parse(row.data) }));
+  }
+  return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.version AS practice_version,pub.visible AS public_visible FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
+    args, [exactId(args,'b.id'), [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
+      ...dateFilters(args,'p.date'), ...stateFilter(args,'published','draft','(b.snapshot_id IS NOT NULL)')], row => {
+      const { seats, weights, ...boat } = parseBoat(row);
+      return { ...boat, practiceVersion:row.practice_version, date:row.date, venue:row.venue, starts:row.starts, ends:row.ends,
+        visible:Boolean(row.public_visible), ...(section === 'lineups' ? { seats, weights } : {}) };
+    });
+}
+
+async function siteMcpContent(env, args) {
+  const { kind, action, id, version, expectedUpdatedAt } = args;
+  const fields = args.fields ?? {};
+  const db = env.DB;
+  requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，修改或刪除須提供 id。');
+  if (kind === 'notice') {
+    requireValue(action === 'create' || expectedUpdatedAt, 400, '修改或刪除前請查詢公告 updated_at。');
+    const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible'];
+    requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符。');
+    return mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
+      id, siteMcpActor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt }));
+  }
+  requireValue(action !== 'delete', 400, '攝影機可停用。');
+  requireValue(Object.keys(fields).every(key => cameraFields.split(',').includes(key)), 400, '攝影機欄位不符。');
+  await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
+  const prior = id ? await sql(db, 'SELECT * FROM river_cameras WHERE id=?', id).first() : null;
+  if (id) {
+    requireValue(prior, 404, '找不到攝影機。');
+    requireValue(version === prior.version, 409, '攝影機已修改，請指定最新 version。');
+  }
+  return mcpResponse(await writeRiver(env, { ...(prior ?? { active:false, mode:'pending', sort_order:100 }), active:Boolean(prior?.active),
+    ...fields, id, version }, siteMcpActor));
+}
+
+function applySeatChanges(existing, changes) {
+  const seats = new Map(existing.map(seat => [seat.row + ':' + seat.side, seat]));
+  for (const { remove, ...seat } of changes) {
+    const key = seat.row + ':' + seat.side;
+    if (remove) seats.delete(key);
+    else seats.set(key, { ...seats.get(key), ...seat });
+  }
+  return [...seats.values()];
+}
+
+async function siteMcpDispatch(env, items) {
+  const db = env.DB;
+  const results = [];
+  for (const [index, item] of items.entries()) {
+    try {
+      const { action, id, version, practiceVersion, visible, target, fields = {}, seatChanges } = item;
+      mcpRequireVersion(item);
+      let outcome;
+      if (action === 'publish' || action === 'unpublish') {
+        requireValue(id && version && practiceVersion, 400, '發布及取消發布須提供船次 id、version 與 practiceVersion。');
+        outcome = await publishBoat(db, { id, version, practiceVersion, visible, unpublish:action === 'unpublish' }, siteMcpActor);
+      } else if (action === 'deleteDraft') {
+        requireValue(id && version && target, 400, '刪除須提供 target、id 與 version。');
+        outcome = await mcpResponse(await dispatchWrite(env, 'delete', { type:target, id, version }, siteMcpActor));
+      } else if (action === 'savePractice') {
+        requireValue(Object.keys(fields).every(key => Object.hasOwn(mcpPractice, key)), 400, '場次欄位不符。');
+        const prior = id ? await sql(db, 'SELECT * FROM dispatch_practices WHERE id=?', id).first() : null;
+        requireValue(!id || prior, 404, '找不到場次。');
+        outcome = { id:await savePractice(db, { ...prior, ...fields, id, version }, siteMcpActor) };
+      } else {
+        requireValue(Object.keys(fields).every(key => Object.hasOwn(mcpBoat, key)), 400, '船次欄位不符。');
+        requireValue(!seatChanges || !fields.seats, 400, '可指定 seats 或 seatChanges 其中一項。');
+        const prior = id ? await sql(db, 'SELECT * FROM dispatch_boats WHERE id=?', id).first() : null;
+        requireValue(!id || prior, 404, '找不到船次。');
+        const copy = action === 'copyBoat';
+        requireValue(!copy || (prior && prior.version === version && fields.name && (fields.practiceId || fields.practice)),
+          409, '複製須提供來源船次最新版本、新船名及目標場次。');
+        const old = prior ? parseBoat(prior) : {};
+        const merged = { rows:10, ...old, ...fields, id:copy ? undefined : id, version:copy ? undefined : version };
+        if (fields.practice && !fields.practiceId) delete merged.practiceId;
+        merged.seats = seatChanges ? applySeatChanges(old.seats ?? [], seatChanges) : merged.seats ?? [];
+        outcome = await mcpResponse(await dispatchWrite(env, 'boat', merged, siteMcpActor));
+      }
+      results.push({ index, ...outcome });
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      results.push({ index, status:error.status, error:error.message });
+    }
+  }
+  return { results };
+}
+
+async function siteMcpImport(env, args) {
+  const db = env.DB;
+  let items = args.items;
+  const mode = args.mode ?? 'preview';
+  requireValue(mode !== 'publish' || typeof args.visible === 'boolean', 400, '發布匯入結果前須指定 visible。');
+  if (args.source === 'tsv' || args.source === 'sheets') {
+    let parsed;
+    try {
+      if (args.source === 'tsv') {
+        requireValue(args.tsv, 400, '請提供 TSV 文字。');
+        parsed = parseDispatchMatrix(tsvMatrix(args.tsv), { year: args.year });
+      } else {
+        const sheets = await readDispatchSheet(db, env);
+        parsed = sheets.matrices.flatMap(matrix => parseDispatchMatrix(matrix.cells, { year: args.year, title: matrix.title }));
+      }
+    } catch (error) {
+      if (error instanceof RequestError) throw error;
+      throw new RequestError(400, '排船表格無法解析：' + error.message);
+    }
+    items = parsed.map(({ warnings, sourceStats, last, ...boat }) => ({ ...boat, seats:boat.seats.map(seat => ({
+      ...seat, weight: seat.weight === '' ? null : (/^\d+(?:\.\d{1,3})?$/.test(String(seat.weight)) ? Number(seat.weight) : seat.weight), other:Boolean(seat.other),
+    })), tableWarnings: warnings }));
+  }
+  requireValue(Array.isArray(items) && items.length > 0 && items.length <= 40, 400, '一批可匯入 1–40 艘船。');
+  const members = (await sql(db, 'SELECT * FROM dispatch_members').all()).results;
+  const preview = [];
+  for (const [index, item] of items.entries()) {
+    try {
+      mcpRequireVersion(item);
+      const { details, seats, warnings } = boatData(item, members);
+      const source = item.practiceId ? await sql(db, 'SELECT * FROM dispatch_practices WHERE id=?', item.practiceId).first() : null;
+      const practice = source ?? (item.practice ? practiceData(item.practice) : null);
+      requireValue(practice, 400, '請提供日期、地點、開始與結束時間或既有場次 id。');
+      const existingPractice = source ?? await matchingPractice(db, practice);
+      const duplicate = existingPractice ? await sql(db, 'SELECT id,version FROM dispatch_boats WHERE practice_id=? AND name_key=?',
+        existingPractice.id, normalizeName(details.name)).first() : null;
+      const ambiguity = duplicate && duplicate.id !== item.id ? { message:'同一場次已有同名船次，更新須指明此 id 與 version。', ...duplicate } : undefined;
+      preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, warnings:[...(item.tableWarnings ?? []), ...warnings],
+        weights:weightSummary(seats), ...(ambiguity ? { duplicate:ambiguity } : {}) });
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      preview.push({ index, status:error.status, error:error.message, warnings:item.tableWarnings ?? [] });
+    }
+  }
+  if (mode === 'preview') return { preview };
+  const writes = [];
+  for (const before of preview) {
+    if (before.error || before.duplicate) continue;
+    try {
+      const item = items[before.index];
+      const saved = await saveBoat(db, item, siteMcpActor, members, true);
+      let published;
+      if (mode === 'publish') {
+        const boat = await sql(db, 'SELECT b.version,p.version AS practice_version FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id=?', saved.id).first();
+        try { published = await publishBoat(db, { id:saved.id, version:boat.version, practiceVersion:boat.practice_version, visible:args.visible }, siteMcpActor); }
+        catch (error) {
+          if (!(error instanceof RequestError)) throw error;
+          published = { error:error.message, status:error.status };
+        }
+      }
+      writes.push({ index:before.index, ...saved, ...(published ? { published } : {}) });
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      writes.push({ index:before.index, error:error.message, status:error.status });
+    }
+  }
+  return { preview, writes };
+}
+
+async function siteMcpAccounts(db, args) {
+  return mcpRows(db, { select:'SELECT ' + accountFields + ' FROM accounts', order:'active DESC,username' }, args,
+    [exactId(args), searchName(args,"username || ' ' || position"), ...stateFilter(args,'active','inactive','active')], accountView);
+}
+
+async function siteMcpAccountWrite(db, args) {
+  const { action, id, generatePassword, password, ...fields } = args;
+  requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，更新或重設須有 id。');
+  mcpRequireVersion(args);
+  const credentialsNeeded = action !== 'update';
+  requireValue(credentialsNeeded ? Boolean(password) !== Boolean(generatePassword) : !password && !generatePassword,
+    400, '新增或重設須擇一指定密碼或 generatePassword。');
+  const initial = generatePassword ? random(12) : password;
+  const body = { ...fields, password:initial };
+  const result = await mcpResponse(await manageAccounts(db, action === 'update' ? 'PATCH' : 'POST', id, action === 'reset', siteMcpActor, body));
+  return { ...result, ...(generatePassword ? { temporaryPassword:initial, mustChange:true } : {}) };
+}
+
+async function siteMcpExport(env, args) {
+  if (args.action === 'scope') return { schemaVersion:4, transport:'單一 application/json 內嵌資源',
+    includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'] };
+  if (args.action === 'audit') {
+    mcpDateFilter(args);
+    return mcpRows(env.DB, { select:'SELECT id,actor,occurred_at,action,target FROM audit_log', order:'id DESC' }, args,
+      [...dateFilters(args,"date(occurred_at,'+8 hours')"), [args.event,'action=?',args.event],
+        [args.target,'instr(lower(target),lower(?))>0',args.target], [args.actor,'actor=?',args.actor]]);
+  }
+  const data = await collectBusiness(env, siteMcpActor);
+  const name = businessFilename();
+  return { mcpContent:[{ type:'text', text:name }, { type:'resource', resource:{
+    uri:'rainbow-punch://export/' + name, mimeType:'application/json', text:JSON.stringify(data),
+  } }] };
+}

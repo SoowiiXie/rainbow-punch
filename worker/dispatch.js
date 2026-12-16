@@ -102,7 +102,7 @@ async function saveMember(db, body, account) {
   const member = memberData(body);
   const values = [member.name, member.nickname, member.weight, member.preference, member.active, member.notes];
   const id = body.id || crypto.randomUUID();
-  const actor = [account.id, account.auth_version];
+  const actor = actorBindings(account);
   const write = body.id
     ? sql(db, 'UPDATE dispatch_members SET name=?,nickname=?,weight=?,preference=?,active=?,notes=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, ...values, id, body.version ?? 0, ...actor)
     : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes) SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard, id, ...values, ...actor);
@@ -114,7 +114,7 @@ async function savePractice(db, body, account) {
   const { date, venue, venueKey, starts, ends, notes } = practiceData(body);
   const values = [date, venue, venueKey, starts, ends, notes];
   const id = body.id || crypto.randomUUID();
-  const actor = [account.id, account.auth_version];
+  const actor = actorBindings(account);
   const write = body.id
     ? sql(db, 'UPDATE OR IGNORE dispatch_practices SET date=?,venue=?,venue_key=?,starts=?,ends=?,notes=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, ...values, id, body.version ?? 0, ...actor)
     : sql(db, 'INSERT OR IGNORE INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard, id, ...values, ...actor);
@@ -133,10 +133,10 @@ async function saveBoat(db, body, account, members, importing = false) {
   const nameKey = normalizeName(details.name);
   const match = await sql(db, 'SELECT * FROM dispatch_boats WHERE practice_id=? AND name_key=?', practiceId, nameKey).first();
   const originalId = body.id || (body.update === true ? match?.id : null);
-  if (importing && match && body.update !== true) throw new RequestError(409, '已有同時段的「' + details.name + '」，請確認後勾選更新，或略過。');
+  if (importing && match && !body.id && body.update !== true) throw new RequestError(409, '已有同時段的「' + details.name + '」，請確認後勾選更新，或略過。');
   const version = body.id ? body.version ?? 0 : match?.version ?? 0;
   const id = originalId || crypto.randomUUID();
-  const actor = [account.id, account.auth_version];
+  const actor = actorBindings(account);
   const notes = JSON.stringify(details);
   const seating = JSON.stringify(seats);
   const batch = [];
@@ -174,7 +174,7 @@ async function publishBoat(db, body, account) {
   requireValue(boat, 404, '找不到船次。');
   const practice = await sql(db, 'SELECT * FROM dispatch_practices WHERE id=?', boat.practice_id).first();
   requireValue(body.version === boat.version && body.practiceVersion === practice.version, 409, '草稿或場次已修改，請重新整理再發布。');
-  const actor = [account.id, account.auth_version];
+  const actor = actorBindings(account);
   if (body.unpublish === true) {
     await commitChange(db, sql(db, 'UPDATE dispatch_boats SET snapshot_id=NULL,version=version+1 WHERE id=? AND version=? AND snapshot_id IS NOT NULL AND ' + actorGuard,
       boat.id, boat.version, ...actor), account, ['dispatch.unpublish'], boat.id);
@@ -256,7 +256,11 @@ async function dispatchApi(request, env, url, account) {
     throw new RequestError(404, '找不到排船功能。');
   }
   requireValue(request.method === 'POST', 405, '此操作不適用。');
-  const body = await bodyOf(request, 350000);
+  return dispatchWrite(env, action, await bodyOf(request, 350000), account);
+}
+
+async function dispatchWrite(env, action, body, account) {
+  const db = env.DB;
   if (['privacy', 'sheet'].includes(action)) requireValue(account.role === 'super', 403, '僅超級管理員可以修改設定。');
   if (action === 'privacy' || action === 'sheet') {
     const privacy = action === 'privacy';
@@ -264,7 +268,7 @@ async function dispatchApi(request, env, url, account) {
     if (privacy) requireValue(typeof body.namesPublic === 'boolean', 400, '請指定姓名及實際座位是否公開。');
     const value = privacy ? (body.namesPublic ? '1' : '0') : JSON.stringify(validatedSheetSource(body));
     await commitChange(db, sql(db, 'INSERT INTO site_settings(key,value) SELECT ?,? WHERE ' + actorGuard +
-      ' ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, value, account.id, account.auth_version), account, ['dispatch.' + action], key);
+      ' ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, value, ...actorBindings(account)), account, ['dispatch.' + action], key);
     return json({ ok: true });
   }
   if (action === 'sheet/read') return json(await readDispatchSheet(db, env));
@@ -278,7 +282,7 @@ async function dispatchApi(request, env, url, account) {
       ? ' AND NOT EXISTS (SELECT 1 FROM dispatch_boats WHERE practice_id=?)' : '';
     const extra = body.type === 'practice' ? [body.id] : [];
     await commitChange(db, sql(db, 'DELETE FROM ' + table + ' WHERE id=? AND version=? AND ' + actorGuard + conditional,
-      body.id, body.version ?? 0, account.id, account.auth_version, ...extra), account, ['dispatch.delete'], body.id,
+      body.id, body.version ?? 0, ...actorBindings(account), ...extra), account, ['dispatch.delete'], body.id,
       '須先取消船次發布或移除此場次的船次。若資料已變更，請重新整理。');
     return json({ ok: true });
   }
@@ -290,12 +294,21 @@ async function dispatchApi(request, env, url, account) {
     for (const [index, item] of body.items.entries()) {
       try {
         requireValue(item && typeof item === 'object', 400, '資料格式不符。');
-        if (action === 'import') results.push({ index, ...await saveBoat(db, item, account, members, true) });
+        if (action === 'import') {
+          if (account === siteMcpActor && item.update === true) {
+            requireValue(item.id && Number.isInteger(item.version), 409, '更新匯入須指定船次 id 與 version。');
+          }
+          results.push({ index, ...await saveBoat(db, item, account, members, true) });
+        }
         else {
-          const data = memberData(item);
-          const aliases = memberAliases(data);
+          const data = item.id ? null : memberData(item);
+          const aliases = data ? memberAliases(data) : [];
           const matches = members.filter(member => memberAliases(member).some(alias => aliases.includes(alias)));
-          requireValue(item.id || matches.length <= 1, 409, '姓名或暱稱對應多人，請手動指定主檔。');
+          if (!item.id && (matches.length > 1 || (account === siteMcpActor && matches.length))) {
+            results.push({ index, status: 409, error: '已有相符主檔，請指定 id 與 version。',
+              candidates: matches.map(({ id, name, nickname, version, active }) => ({ id, name, nickname, version, active })) });
+            continue;
+          }
           requireValue(item.id || matches.length === 0 || item.update === true, 409, '已有對應隊員，請確認後勾選更新。');
           const prior = item.id ? members.find(member => member.id === item.id) : matches[0];
           requireValue(!item.id || prior, 404, '找不到指定主檔。');

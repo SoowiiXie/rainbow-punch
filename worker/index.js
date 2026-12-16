@@ -75,7 +75,7 @@ async function issueSession(db, account) {
 }
 
 function accountView(account) {
-  return { id: account.id, username: account.username, position: account.position, role: account.role, active: Boolean(account.active), mustChange: Boolean(account.must_change) };
+  return { id: account.id, username: account.username, position: account.position, role: account.role, active: Boolean(account.active), mustChange: Boolean(account.must_change), version: account.version, createdAt: account.created_at, updatedAt: account.updated_at };
 }
 
 async function getSession(db, request) {
@@ -133,7 +133,7 @@ async function setup(db, env, request, body) {
   const id = crypto.randomUUID();
   const hash = await passwordHash(validatePassword(body.password));
   const results = await db.batch([
-    sql(db, "INSERT INTO accounts (id,username,position,role,active,password_hash,must_change) SELECT ?,?,'超級管理員','super',1,?,1 WHERE NOT EXISTS (SELECT 1 FROM accounts)", id, username, hash),
+    sql(db, "INSERT INTO accounts (id,username,position,role,active,password_hash,must_change,created_at,updated_at) SELECT ?,?,'超級管理員','super',1,?,1,?,? WHERE NOT EXISTS (SELECT 1 FROM accounts)", id, username, hash, timestamp(), timestamp()),
     sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'account.bootstrap',? WHERE changes() = 1", username, timestamp(), username),
   ]);
   requireValue(results[0].meta.changes === 1, 409, '首次設定已關閉。');
@@ -147,7 +147,7 @@ async function changePassword(db, account, body) {
   const next = validatePassword(body.password);
   requireValue(next !== body.current, 400, '新密碼須與目前密碼不同。');
   const results = await db.batch([
-    sql(db, 'UPDATE accounts SET password_hash = ?, must_change = 0, auth_version = auth_version + 1 WHERE id = ? AND auth_version = ?', await passwordHash(next), account.id, account.auth_version),
+    sql(db, 'UPDATE accounts SET password_hash = ?, must_change = 0, auth_version = auth_version + 1, version = version + 1, updated_at = ? WHERE id = ? AND auth_version = ?', await passwordHash(next), timestamp(), account.id, account.auth_version),
     sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'account.password_changed',? WHERE changes() = 1", account.username, timestamp(), account.username),
   ]);
   requireValue(results[0].meta.changes === 1, 409, '帳號狀態已變更，請重新登入。');
@@ -185,6 +185,7 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      if (url.pathname === '/mcp') return await siteMcp(request, env);
       if (url.pathname.startsWith('/api/')) return await api(request, env, url);
       return await page(url, env);
     } catch (error) {

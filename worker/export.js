@@ -10,24 +10,32 @@ function businessSettings(rows) {
   return settings;
 }
 
-async function exportBusiness(env, account) {
+async function collectBusiness(env, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可以下載完整業務資料。');
   const db = env.DB;
   await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
   const [notices, cameras, accounts, auditLog, settings, ...dispatch] = (await db.batch([
     sql(db, 'SELECT ' + noticeFields + ' FROM notices ORDER BY id'),
     sql(db, 'SELECT id,' + cameraFields + ',version FROM river_cameras ORDER BY sort_order, id'),
-    sql(db, 'SELECT id,username,position,role,active FROM accounts ORDER BY username'),
+    sql(db, 'SELECT id,username,position,role,active,version,created_at,updated_at FROM accounts ORDER BY username'),
     sql(db, 'SELECT id,actor,occurred_at,action,target FROM audit_log ORDER BY id'),
     sql(db, "SELECT key,value FROM site_settings WHERE key IN ('dispatch.namesPublic','dispatch.sheet')"),
     ...dispatchQueries(db),
     publicationQuery(db),
   ])).map(result => result.results);
   const { members, practices, boats, publications } = dispatchExportRows(...dispatch);
-  return json({
-    schemaVersion: 3, exportVersion: 1, exportedAt: timestamp(), timeZone: 'Asia/Taipei',
+  return {
+    schemaVersion: 4, exportVersion: 1, exportedAt: timestamp(), timeZone: 'Asia/Taipei',
     notices, cameras, members, practices, boats, publications,
     accounts: accounts.map(row => ({ ...row, active: Boolean(row.active) })),
     auditLog, settings: businessSettings(settings),
-  }, 200, { 'Content-Disposition': 'attachment; filename="rainbow-punch-business-' + localDate() + '.json"' });
+  };
+}
+
+function businessFilename() {
+  return 'rainbow-punch-business-' + localDate() + '.json';
+}
+
+async function exportBusiness(env, account) {
+  return json(await collectBusiness(env, account), 200, { 'Content-Disposition': 'attachment; filename="' + businessFilename() + '"' });
 }

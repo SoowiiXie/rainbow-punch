@@ -5,7 +5,7 @@ const flash = document.querySelector('#flash');
 const labels = ['練習通知', '隊務公告', '聚餐活動', '新生招募', '其他'];
 const events = {
   'account.bootstrap': '初始化超級管理員', 'account.created': '新增職位帳號',
-  'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
+  'account.username_changed': '修改職位登入帳號', 'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
@@ -55,8 +55,8 @@ function passwordInput(name, label, type = 'new-password') {
   return `<label>${label}<input name="${name}" type="password" autocomplete="${type}" maxlength="128" ${type === 'new-password' ? 'minlength="4"' : ''} required></label>`;
 }
 
-function usernameInput(autocomplete = 'off') {
-  return `<label>職位帳號<input name="username" autocomplete="${autocomplete}" autocapitalize="none" maxlength="32" required></label>`;
+function usernameInput(autocomplete = 'off', value = '') {
+  return `<label>職位帳號<input name="username" value="${esc(value)}" autocomplete="${autocomplete}" autocapitalize="none" maxlength="32" required></label>`;
 }
 
 function showLogin() {
@@ -128,8 +128,8 @@ function roleSelect(role) {
 
 function accountForm(account) {
   const editing = Boolean(account);
-  return `<form data-form="${editing ? 'edit-account' : 'account'}" data-id="${esc(account?.id)}" class="admin-form">
-${editing ? `<p>職位帳號 ${esc(account.username)}</p>` : usernameInput()}
+  return `<form data-form="${editing ? 'edit-account' : 'account'}" data-id="${esc(account?.id)}" data-version="${esc(account?.version)}" class="admin-form">
+${usernameInput('off', account?.username)}
 <label>職位名稱<input name="position" maxlength="60" required value="${esc(account?.position)}"></label>
 ${roleSelect(account?.role)}${editing ? `<label class="check"><input type="checkbox" name="active" ${account.active ? 'checked' : ''}>啟用帳號</label>` : passwordInput('password', '初始密碼（至少 4 字元）')}
 <div class="admin-actions"><button>${editing ? '儲存變更' : '建立帳號'}</button>
@@ -281,8 +281,9 @@ app.addEventListener('submit', async event => {
         break;
       case 'edit-account':
         data.active = Boolean(data.active);
+        data.version = Number(form.dataset.version);
         await api('/admin/accounts/' + id, 'PATCH', data);
-        if (id === session.account.id && (!data.active || data.role !== session.account.role)) {
+        if (id === session.account.id && (!data.active || data.role !== session.account.role || data.username.trim().toLowerCase() !== session.account.username)) {
           showLogin();
           message('自己的權限或啟用狀態已變更，原登入已失效。');
         } else {

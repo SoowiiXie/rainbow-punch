@@ -87,14 +87,17 @@ async function cameraList(env, publicOnly) {
 }
 
 async function manageRiver(request, env, account) {
-  const db = env.DB;
   if (request.method === 'GET') return json({ cameras: await cameraList(env, false) });
   requireValue(request.method === 'POST', 405, '此操作不適用。');
-  const body = await bodyOf(request);
+  return writeRiver(env, await bodyOf(request), account);
+}
+
+async function writeRiver(env, body, account) {
+  const db = env.DB;
   const fields = cameraValues(body);
   const id = body.id || crypto.randomUUID();
   requireValue(typeof id === 'string' && id.length <= 60, 400, '攝影機識別格式無效。');
-  const actor = [account.id, account.auth_version];
+  const actor = actorBindings(account);
   await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
   const statement = body.id
     ? sql(db, 'UPDATE river_cameras SET ' + cameraFields.split(',').map(key => key + '=?').join(',') +
