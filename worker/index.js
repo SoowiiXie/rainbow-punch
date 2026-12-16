@@ -1,0 +1,191 @@
+const encoder = new TextEncoder();
+const cookieName = '__Host-rp_session';
+const sessionLifetime = 12 * 60 * 60 * 1000;
+const hashRounds = 100000;
+const categories = ['練習通知', '隊務公告', '聚餐活動', '新生招募', '其他'];
+const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function requireValue(condition, status, message) {
+  if (!condition) throw new RequestError(status, message);
+}
+
+function json(data, status = 200, headers = {}) {
+  return Response.json(data, { status, headers: { ...privateHeaders, ...headers } });
+}
+
+const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
+const random = bytes => hex(crypto.getRandomValues(new Uint8Array(bytes)));
+const digest = async value => hex(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
+const timestamp = () => new Date().toISOString();
+
+function sql(db, statement, ...values) {
+  const prepared = db.prepare(statement);
+  return values.length ? prepared.bind(...values) : prepared;
+}
+
+function fixedEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
+async function passwordHash(password, salt = random(16), rounds = hashRounds) {
+  const rawSalt = Uint8Array.from(salt.match(/../g), pair => parseInt(pair, 16));
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: rawSalt, iterations: rounds, hash: 'SHA-256' }, key, 256);
+  return 'pbkdf2-sha256$' + rounds + '$' + salt + '$' + hex(bits);
+}
+
+function usernameOf(value) {
+  const username = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  requireValue(/^[a-z][a-z0-9_-]{2,31}$/.test(username), 400, '帳號須以英文字母開頭，長度 3–32 字元，可用小寫英數、底線或連字號。');
+  return username;
+}
+
+function validatePassword(value) {
+  requireValue(typeof value === 'string' && value.length >= 12 && value.length <= 128, 400, '密碼長度須為 12–128 字元。');
+  return value;
+}
+
+function requiredText(value, max, label) {
+  requireValue(typeof value === 'string' && value.trim() && value.length <= max, 400, label + '須填寫，最多 ' + max + ' 字。');
+  return value.trim();
+}
+
+function sessionCookie(token, maxAge) {
+  return cookieName + '=' + token + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Strict';
+}
+
+async function issueSession(db, account) {
+  const token = random(32);
+  const now = Date.now();
+  await db.batch([
+    sql(db, 'DELETE FROM sessions WHERE expires_at <= ?', now),
+    sql(db, 'INSERT INTO sessions VALUES (?, ?, ?, ?)', await digest(token), account.id, account.auth_version, now + sessionLifetime),
+  ]);
+  return json({ account: accountView(account) }, 200, { 'Set-Cookie': sessionCookie(token, sessionLifetime / 1000) });
+}
+
+function accountView(account) {
+  return { id: account.id, username: account.username, position: account.position, role: account.role, active: Boolean(account.active), mustChange: Boolean(account.must_change) };
+}
+
+async function getSession(db, request) {
+  const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rp_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+  if (!token) return null;
+  return sql(db, 'SELECT a.*, s.token_hash FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ? AND a.active = 1 AND a.auth_version = s.auth_version', await digest(token), Date.now()).first();
+}
+
+function audit(db, actor, action, target) {
+  return sql(db, 'INSERT INTO audit_log(actor, occurred_at, action, target) VALUES (?, ?, ?, ?)', actor, timestamp(), action, target);
+}
+
+async function bodyOf(request) {
+  const origin = request.headers.get('Origin');
+  const requestHost = new URL(request.url).host;
+  requireValue(origin === 'https://' + requestHost || (!origin && !request.headers.has('Sec-Fetch-Site')), 403, '請從本站操作。');
+  requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', 415, '需要 JSON 請求。');
+  const raw = await request.text();
+  requireValue(raw.length <= 16000, 413, '內容過長。');
+  let body;
+  try { body = JSON.parse(raw); } catch { throw new RequestError(400, 'JSON 格式有誤。'); }
+  requireValue(body && typeof body === 'object' && !Array.isArray(body), 400, '資料格式有誤。');
+  return body;
+}
+
+async function rateLimit(db, scopes) {
+  const now = Date.now();
+  const resetAt = now + 10 * 60 * 1000;
+  const entries = await db.batch([
+    sql(db, 'DELETE FROM login_limits WHERE until <= ?', now),
+    ...scopes.map(([scope, max]) => sql(db, 'INSERT INTO login_limits VALUES (?, 1, ?) ON CONFLICT(scope) DO UPDATE SET attempts = attempts + 1 WHERE attempts < ? RETURNING attempts', scope, resetAt, max)),
+  ]);
+  requireValue(entries.slice(1).every(entry => entry.results.length), 429, '嘗試次數過多，請 10 分鐘後再試。');
+}
+
+async function login(db, request, body) {
+  const username = usernameOf(body.username);
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+  const scope = 'account:' + username;
+  await rateLimit(db, [[scope, 8], ['ip:' + ip, 40]]);
+  requireValue(typeof body.password === 'string' && body.password.length <= 128, 401, '帳號或密碼有誤。');
+  const account = await sql(db, 'SELECT * FROM accounts WHERE username = ?', username).first();
+  const [, rounds, salt] = (account?.password_hash ?? 'pbkdf2-sha256$100000$00000000000000000000000000000000').split('$');
+  const candidate = await passwordHash(body.password, salt, Number(rounds));
+  requireValue(account?.active && fixedEqual(candidate, account.password_hash), 401, '帳號或密碼有誤。');
+  await sql(db, 'DELETE FROM login_limits WHERE scope = ?', scope).run();
+  return issueSession(db, account);
+}
+
+async function setup(db, env, request, body) {
+  requireValue(env.BOOTSTRAP_CODE && !(await sql(db, 'SELECT 1 FROM accounts LIMIT 1').first()), 409, '首次設定已關閉。');
+  await rateLimit(db, [['setup:' + (request.headers.get('CF-Connecting-IP') ?? 'unknown'), 8]]);
+  requireValue(typeof body.code === 'string' && fixedEqual(body.code, env.BOOTSTRAP_CODE), 403, '設定碼有誤。');
+  const username = usernameOf(body.username);
+  const id = crypto.randomUUID();
+  const hash = await passwordHash(validatePassword(body.password));
+  const results = await db.batch([
+    sql(db, "INSERT INTO accounts (id,username,position,role,active,password_hash,must_change) SELECT ?,?,'超級管理員','super',1,?,1 WHERE NOT EXISTS (SELECT 1 FROM accounts)", id, username, hash),
+    sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'account.bootstrap',? WHERE changes() = 1", username, timestamp(), username),
+  ]);
+  requireValue(results[0].meta.changes === 1, 409, '首次設定已關閉。');
+  return json({ ok: true }, 201);
+}
+
+async function changePassword(db, account, body) {
+  const [, rounds, salt] = account.password_hash.split('$');
+  requireValue(typeof body.current === 'string' && body.current.length <= 128 &&
+    fixedEqual(await passwordHash(body.current, salt, Number(rounds)), account.password_hash), 403, '目前密碼有誤。');
+  const next = validatePassword(body.password);
+  requireValue(next !== body.current, 400, '新密碼須與目前密碼不同。');
+  const results = await db.batch([
+    sql(db, 'UPDATE accounts SET password_hash = ?, must_change = 0, auth_version = auth_version + 1 WHERE id = ? AND auth_version = ?', await passwordHash(next), account.id, account.auth_version),
+    sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'account.password_changed',? WHERE changes() = 1", account.username, timestamp(), account.username),
+  ]);
+  requireValue(results[0].meta.changes === 1, 409, '帳號狀態已變更，請重新登入。');
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+}
+
+async function api(request, env, url) {
+  const db = env.DB;
+  const path = url.pathname;
+  const method = request.method;
+  if (path === '/api/notices' && method === 'GET') {
+    return json({ notices: await publicNotices(db) });
+  }
+  if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
+  if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
+  const account = await getSession(db, request);
+  requireValue(account, 401, '請先登入。');
+  if (path === '/api/session' && method === 'GET') return json({ account: accountView(account) });
+  if (path === '/api/logout' && method === 'POST') {
+    await bodyOf(request);
+    await sql(db, 'DELETE FROM sessions WHERE token_hash = ?', account.token_hash).run();
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+  }
+  if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
+  requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  return manage(request, db, path, method, account);
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      const url = new URL(request.url);
+      if (url.pathname.startsWith('/api/')) return await api(request, env, url);
+      return await page(url, env.DB);
+    } catch (error) {
+      if (error instanceof RequestError) return json({ error: error.message }, error.status);
+      console.error(error.name, error.message);
+      return json({ error: '暫時無法完成操作，請稍後再試。' }, 500);
+    }
+  },
+};
