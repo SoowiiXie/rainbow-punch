@@ -251,3 +251,29 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
   .crew-copy{padding:.8rem}
   .crew-copy h3{font-size:1.3rem}
 }
+
+/* The official homepage uses the team mark and shared service components. */
+.official-hero{
+  background:#102c49;color:#fff;
+  border-bottom:.4rem solid transparent;
+  border-image:linear-gradient(90deg,#f24865,#ffb52e,#ffda25,#2dc588,#38b8e6,#a879ed) 1
+}
+.official-hero-inner{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(6rem,22%);
+  align-items:center;gap:clamp(.75rem,3vw,2rem);padding-block:clamp(2rem,7vw,5.5rem)
+}
+.official-hero h1{font-size:clamp(1.85rem,7vw,5.25rem);letter-spacing:-.045em}
+.official-hero h1 span{display:block;font-size:.64em;letter-spacing:-.025em;margin-top:.25em}
+.official-hero .kicker{color:#c1eaff}
+.official-motto{margin:.75rem 0 1.15rem;font-size:clamp(1rem,2.6vw,1.5rem)}
+.official-hero img{width:100%;height:auto;max-width:171px;justify-self:end}
+.official-hero .button{background:#fff;color:#102c49;border-color:#fff}
+.official-hero .subtle{background:transparent;color:#fff}
+.official-home .portal-card,.official-home .crew{border-top-color:#0879c9}
+.official-home .recruit{background:#eef7fc}
+.official-home .section{padding-block:clamp(1.65rem,4vw,3.5rem)}
+.paddles-motto{color:#34536f;font-weight:750}
+@media(max-width:420px){
+  .official-hero-inner{grid-template-columns:minmax(0,1fr) minmax(4rem,24%)}
+  .official-hero .button{padding-inline:.65rem}
+}

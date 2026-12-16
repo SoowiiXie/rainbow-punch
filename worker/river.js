@@ -108,14 +108,14 @@ async function writeRiver(env, body, account) {
   return json({ id }, body.id ? 200 : 201);
 }
 
-function riverPage(cameras, origin) {
+function riverPage(cameras, origin, theme) {
   const groups = new Map();
   for (const camera of cameras) {
     if (!groups.has(camera.location)) groups.set(camera.location, []);
     groups.get(camera.location).push(camera);
   }
   return `<main id="main"><div class="dispatch-hero"><div class="wrap"><p class="kicker">彩虹重擊龍舟隊</p>
-  <h1>智慧河道監控中心</h1><p>河道影像僅供環境參考，不代表練習安全判定。</p></div></div>
+  <h1>${theme === 'campaign' ? '智慧河道監控中心' : '河道監控'}</h1><p>河道影像僅供環境參考，不代表練習安全判定。</p></div></div>
   <div class="wrap dispatch-content river-list">${[...groups].map(([location, sources]) => `<section class="river-location">
   <h2>${escapeHtml(location)}</h2>${sources.map(camera => riverCard(camera, origin)).join('')}</section>`).join('') ||
   '<p class="empty">目前沒有啟用的攝影機來源。</p>'}</div></main>`;

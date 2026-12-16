@@ -20,7 +20,7 @@ async function siteMcp(request, env) {
   // Sites may fetch protocol and schema metadata when publishing the canonical plugin.
   if (input.method === 'server/discover') return mcpResult(id, { supportedVersions: [mcpProtocol], capabilities: { tools: {} } });
   if (input.method === 'initialize') return mcpResult(id, { protocolVersion: mcpProtocol, capabilities: { tools: {} },
-    serverInfo: { name: '彩虹重擊', version: '1.0.0' }, instructions: mcpRules });
+    serverInfo: { name: '彩虹重擊', version: '1.1.0' }, instructions: mcpRules });
   if (input.method === 'notifications/initialized') return new Response(null, { status: 202 });
   if (input.method === 'tools/list') return mcpResult(id, { tools: siteMcpTools });
   if (input.method !== 'tools/call') return mcpError(id, -32601, '不支援此 MCP 方法。');
@@ -56,6 +56,9 @@ function mcpRequireVersion(record) {
 
 async function callSiteTool(name, args, env) {
   switch (name) {
+    case 'theme_manage': return args.action === 'update'
+      ? writeThemes(env.DB, args, siteMcpActor)
+      : themeView(await readThemes(env.DB));
     case 'site_query': return siteMcpQuery(env, args);
     case 'content_manage': return siteMcpContent(env, args);
     case 'member_manage':
@@ -138,7 +141,7 @@ async function siteMcpContent(env, args) {
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，修改或刪除須提供 id。');
   if (kind === 'notice') {
     requireValue(action === 'create' || expectedUpdatedAt, 400, '修改或刪除前請查詢公告 updated_at。');
-    const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible'];
+    const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','audience'];
     requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符。');
     return mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
       id, siteMcpActor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt }));
@@ -295,7 +298,7 @@ async function siteMcpAccountWrite(db, args) {
 }
 
 async function siteMcpExport(env, args) {
-  if (args.action === 'scope') return { schemaVersion:4, transport:'單一 application/json 內嵌資源',
+  if (args.action === 'scope') return { schemaVersion:5, transport:'單一 application/json 內嵌資源',
     includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'] };
   if (args.action === 'audit') {
     mcpDateFilter(args);

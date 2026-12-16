@@ -1,6 +1,11 @@
 function businessSettings(rows) {
-  const settings = {};
+  const { default_home_theme, campaign_enabled, version, updated_at } = defaultThemeSettings;
+  const settings = { default_home_theme, campaign_enabled, theme_version: version, theme_updated_at: updated_at };
   for (const { key, value } of rows) {
+    if (key === themeKey) {
+      const { default_home_theme, campaign_enabled, version, updated_at } = JSON.parse(value);
+      Object.assign(settings, { default_home_theme, campaign_enabled, theme_version: version, theme_updated_at: updated_at });
+    }
     if (key === 'dispatch.namesPublic') settings[key] = value === '1';
     if (key === sheetDefaultKey || key.startsWith(sheetAlternatePrefix)) {
       const { id, range, label } = JSON.parse(value);
@@ -25,7 +30,7 @@ async function collectBusiness(env, account) {
   ])).map(result => result.results);
   const { members, practices, boats, publications } = dispatchExportRows(...dispatch);
   return {
-    schemaVersion: 4, exportVersion: 1, exportedAt: timestamp(), timeZone: 'Asia/Taipei',
+    schemaVersion: 5, exportVersion: 1, exportedAt: timestamp(), timeZone: 'Asia/Taipei',
     notices, cameras, members, practices, boats, publications,
     accounts: accounts.map(row => ({ ...row, active: Boolean(row.active) })),
     auditLog, settings: businessSettings(settings),

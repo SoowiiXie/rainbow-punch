@@ -159,7 +159,9 @@ async function api(request, env, url) {
   const path = url.pathname;
   const method = request.method;
   if (path === '/api/notices' && method === 'GET') {
-    return json({ notices: await publicNotices(db) });
+    const requested = url.searchParams.get('theme');
+    const theme = requested === 'campaign' && (await readThemes(db)).campaign_enabled ? 'campaign' : 'official';
+    return json({ notices: await publicNotices(db, theme) });
   }
   if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
   if (path === '/api/dispatch' && method === 'GET') return json(await publicDispatch(db, url));
@@ -175,6 +177,12 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  if (path === '/api/admin/theme') {
+    requireValue(account.role === 'super', 403, '僅超級管理員可管理首頁主題。');
+    if (method === 'GET') return json(themeView(await readThemes(db)));
+    if (method === 'PATCH') return json(await writeThemes(db, await bodyOf(request), account));
+    throw new RequestError(405, '此操作不適用。');
+  }
   if (path === '/api/admin/river') return manageRiver(request, env, account);
   if (path === '/api/admin/export' && method === 'GET') return exportBusiness(env, account);
   if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);

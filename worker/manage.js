@@ -1,4 +1,4 @@
-const noticeFields = 'id, title, body, category, publish_date, link_url, link_label, pinned, visible, created_at, created_by, updated_at, updated_by';
+const noticeFields = 'id, title, body, category, publish_date, link_url, link_label, pinned, visible, created_at, created_by, updated_at, updated_by, audience';
 const siteMcpActor = Object.freeze({ id: null, auth_version: null, username: 'site-mcp', role: 'super' });
 const actorGuard = '(? = 1 OR EXISTS (SELECT 1 FROM accounts actor WHERE actor.id = ? AND actor.active = 1 AND actor.must_change = 0 AND actor.auth_version = ?))';
 const actorBindings = account => [Number(account === siteMcpActor), account.id, account.auth_version];
@@ -22,7 +22,9 @@ function validatedNotice(body) {
     link = url.href;
     label = body.link_label ? requiredText(body.link_label, 60, '按鈕文字') : '開啟連結';
   }
-  return [title, content, body.category, date, link, label, Number(body.pinned), Number(body.visible)];
+  const audience = body.audience === undefined ? 'shared' : body.audience;
+  requireValue(['shared','official','campaign'].includes(audience), 400, '公告適用主題無效。');
+  return [title, content, body.category, date, link, label, Number(body.pinned), Number(body.visible), audience];
 }
 
 function auditAfterWrite(db, account, actions, target) {
@@ -46,8 +48,8 @@ async function manageNotices(db, method, id, account, body) {
     const newId = crypto.randomUUID();
     const now = timestamp();
     await commitChange(db,
-      sql(db, 'INSERT INTO notices (' + noticeFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ' + actorGuard,
-        newId, ...values, now, account.username, now, account.username, ...actor),
+      sql(db, 'INSERT INTO notices (' + noticeFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ' + actorGuard,
+        newId, ...values.slice(0, 8), now, account.username, now, account.username, values[8], ...actor),
       account, values[7] ? ['notice.created', 'notice.published'] : ['notice.created'], newId);
     return json({ id: newId }, 201);
   }
@@ -64,7 +66,7 @@ async function manageNotices(db, method, id, account, body) {
       if (values[7] !== prior.visible) events.push(values[7] ? 'notice.published' : 'notice.hidden');
       const modified = new Date(Math.max(Date.now(), Date.parse(prior.updated_at) + 1)).toISOString();
       await commitChange(db,
-        sql(db, 'UPDATE notices SET title=?,body=?,category=?,publish_date=?,link_url=?,link_label=?,pinned=?,visible=?,updated_at=?,updated_by=? WHERE id = ? AND updated_at = ? AND ' + actorGuard,
+        sql(db, 'UPDATE notices SET title=?,body=?,category=?,publish_date=?,link_url=?,link_label=?,pinned=?,visible=?,audience=?,updated_at=?,updated_by=? WHERE id = ? AND updated_at = ? AND ' + actorGuard,
           ...values, modified, account.username, ...key),
         account, events, id);
     }

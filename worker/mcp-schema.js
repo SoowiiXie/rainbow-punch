@@ -19,13 +19,15 @@ const mcpSeat = mcpObject({ row: mcpInt(1, 30), side: mcpEnum('L', 'R'), name: m
 const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100),
   warmup: mcpString(100), helm: mcpString(100), notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
 const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcpEnum(...categories), publish_date: mcpDate,
-  link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
+  audience: mcpEnum('shared','official','campaign'), link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
   name: mcpString(100), source_name: mcpString(100), source_code: mcpString(100), provider: mcpString(100),
   image_url: mcpString(1000), watch_url: mcpString(1000), backup_url: mcpString(1000), description: mcpString(600),
   mode: mcpEnum('embed','image','link','pending'), sort_order: mcpInt(0,9999), active: mcpBool };
 const mcpRules = '只在站主明確要求管理彩虹重擊時使用。查詢與寫入分開；先查 ID 及最新版本，討論或提議不觸發寫入。可依明確要求批次執行。私人名單、體重與登入資訊不得對外分享。';
 
 const siteMcpTools = [
+  { name: 'theme_manage', description: '以 get 查詢首頁主題及版本。站主明確要求時，以 update 加入最新 version 並指定 default_home_theme 或 campaign_enabled；也可同時設定兩者。' + mcpRules,
+    inputSchema: mcpObject({ action: mcpEnum('get','update'), version: mcpVersion, default_home_theme: mcpEnum('official','campaign'), campaign_enabled: mcpBool }, ['action']), annotations: { destructiveHint: false } },
   { name: 'site_query', description: '查詢網站概要、公告、攝影機、非秘密設定、隊員、場次、船次、排船重量或歷史發布快照。回傳結果可分頁。',
     inputSchema: mcpObject({ section: mcpEnum('overview','notices','cameras','settings','members','practices','boats','lineups','snapshots'), ...mcpFilter, ...mcpDates, practiceId: mcpId, boatId: mcpId }, ['section']), annotations: { readOnlyHint: true } },
   { name: 'content_manage', description: '新增或更新公告／攝影機，或刪除公告。公告帶 updated_at 作為 expectedUpdatedAt；攝影機帶 version。fields 只填要改的業務欄位。' + mcpRules,

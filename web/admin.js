@@ -2,6 +2,8 @@
 
 const app = document.querySelector('#app');
 const flash = document.querySelector('#flash');
+const campaignAdmin = document.body.dataset.theme === 'campaign';
+const audienceOptions = [['shared','共用公告'],['official','僅正式版'],['campaign','僅競選版']];
 const labels = ['練習通知', '隊務公告', '聚餐活動', '新生招募', '其他'];
 const events = {
   'account.bootstrap': '初始化超級管理員', 'account.created': '新增職位帳號',
@@ -13,7 +15,7 @@ const events = {
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
   'dispatch.privacy': '修改排船公開設定', 'dispatch.sheet': '設定試算表來源', 'dispatch.delete': '刪除排船草稿資料',
   'river.seeded': '初始化攝影機來源', 'river.created': '新增攝影機', 'river.updated': '修改攝影機',
-  'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告',
+  'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告', 'theme.updated': '更新首頁主題',
 };
 function initialAdminTab() {
   const params = new URLSearchParams(location.search);
@@ -21,7 +23,7 @@ function initialAdminTab() {
   if (params.has('export')) return 'export';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['dispatch','river','notices','accounts','audit','export','password'].includes(tab) ? tab : 'notices';
+  return ['dispatch','river','notices','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [] };
@@ -108,8 +110,8 @@ ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('c
 }
 
 function adminTabs(account) {
-  const tabs = [['dispatch', '智慧交通局'], ['river', '攝影機管理'], ['notices', '公告管理']];
-  if (account.role === 'super') tabs.push(['accounts','職位帳號'], ['audit','操作紀錄'], ['export','完整資料匯出']);
+  const tabs = [['dispatch', campaignAdmin ? '智慧交通局' : '排船管理'], ['river', '攝影機管理'], ['notices', '公告管理']];
+  if (account.role === 'super') tabs.push(['accounts','職位帳號'], ['audit','操作紀錄'], ['export','完整資料匯出'], ['theme','首頁主題']);
   return tabs;
 }
 
@@ -159,6 +161,7 @@ function noticeForm(notice = {}) {
 <label>內文<textarea name="body" rows="5" maxlength="3000" required>${esc(notice.body)}</textarea></label>
 <div class="form-grid"><label>類型<select name="category">${labels.map(label => `<option ${notice.category === label ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
 <label>發布日期<input name="publish_date" type="date" required value="${esc(notice.publish_date || today())}"></label></div>
+<label>適用主題<select name="audience">${audienceOptions.map(([value,label]) => `<option value="${value}"${notice.audience === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
 <div class="form-grid"><label>外部連結<input name="link_url" type="url" maxlength="1500" placeholder="https://" value="${esc(notice.link_url)}"></label>
 <label>連結按鈕文字<input name="link_label" maxlength="60" value="${esc(notice.link_label)}"></label></div>
 <div class="form-grid"><label class="check"><input name="pinned" type="checkbox" ${notice.pinned ? 'checked' : ''}>置頂</label>
@@ -172,7 +175,7 @@ async function showNotices() {
   session.notices = (await api('/admin/notices')).notices;
   document.querySelector('#panel').innerHTML = `<section class="admin-card" id="editor"><h2>新增公告</h2>${noticeForm()}</section>
 <section class="admin-card"><h2>公告列表</h2>${session.notices.length ? `<ul class="admin-list">${session.notices.map(n => `<li>
-<strong>${esc(n.title)}</strong><p>${esc(n.category)} · ${esc(n.publish_date)} · ${n.visible ? (n.publish_date <= today() ? '公開' : '預定發布') : '隱藏'}${n.pinned ? ' · 置頂' : ''}</p>
+<strong>${esc(n.title)}</strong><p>${esc(n.category)} · ${esc(audienceOptions.find(([value]) => value === n.audience)?.[1])} · ${esc(n.publish_date)} · ${n.visible ? (n.publish_date <= today() ? '公開' : '預定發布') : '隱藏'}${n.pinned ? ' · 置頂' : ''}</p>
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-notice" data-id="${n.id}">編輯</button>
 <button type="button" class="danger" data-action="delete-notice" data-id="${n.id}">刪除</button></div></li>`).join('')}</ul>` : '<p>還沒有公告。</p>'}</section>`;
 }
@@ -257,7 +260,7 @@ async function showCameras() {
   if (!panel.isConnected) return;
   panel.innerHTML = `<section class="admin-card" id="camera-editor">${cameraForm()}</section>
   <section class="admin-card"><div class="section-head"><h2>現有攝影機</h2>
-  <a href="/river">查看公開河道頁面</a></div>
+  <a href="/river${campaignAdmin ? '?theme=campaign' : ''}">查看公開河道頁面</a></div>
   ${session.cameras.length ? '<ul class="admin-list">' + session.cameras.map(camera =>
     `<li><strong>${esc(camera.location)} · ${esc(camera.name)}</strong>
     <p>${camera.active ? '啟用' : '停用'} · ${esc(cameraModeLabels[camera.mode])} · 排序 ${camera.sort_order}</p>
@@ -276,6 +279,18 @@ function showExport() {
   <a class="button dark" href="/api/admin/export" download>下載完整 JSON</a></section>`;
 }
 
+async function showThemes() {
+  const settings = await api('/admin/theme');
+  document.querySelector('#panel').innerHTML = `<section class="admin-card"><h2>首頁主題</h2>
+  <form class="admin-form" data-form="theme" data-version="${settings.version}">
+  <label>預設首頁<select name="default_home_theme"><option value="official">正式首頁</option><option value="campaign" ${settings.default_home_theme === 'campaign' ? 'selected' : ''}>競選首頁</option></select></label>
+  <label class="check"><input type="checkbox" name="campaign_enabled" ${settings.campaign_enabled ? 'checked' : ''}>開放競選首頁</label>
+  <p><a href="/official" target="_blank" rel="noopener">正式首頁</a> ·
+  <a href="/campaign" target="_blank" rel="noopener">競選首頁</a>（${settings.campaign_enabled ? '開放' : '關閉'}）</p>
+  <p>關閉預設中的競選首頁時，會自動改回正式首頁。</p>
+  <div><button>儲存設定</button></div></form></section>`;
+}
+
 async function refresh() {
   if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
   showShell();
@@ -283,6 +298,7 @@ async function refresh() {
   if (session.tab === 'dispatch') return showDispatch();
   if (session.tab === 'river') return showCameras();
   if (session.tab === 'export') return showExport();
+  if (session.tab === 'theme') return showThemes();
   if (session.tab === 'accounts') return showAccounts();
   if (session.tab === 'audit') return showAudit();
   return showNotices();
@@ -325,6 +341,15 @@ app.addEventListener('submit', async event => {
         showLogin();
         message('密碼已更新，請用新密碼登入。');
         break;
+      case 'theme': {
+        const result = await api('/admin/theme', 'PATCH', {
+          default_home_theme: data.default_home_theme, campaign_enabled: Boolean(data.campaign_enabled),
+          version: Number(form.dataset.version),
+        });
+        await showThemes();
+        message(result.auto_switched ? '已關閉競選首頁並切回正式首頁。' : '首頁主題設定已儲存。');
+        break;
+      }
       case 'notice':
         data.pinned = Boolean(data.pinned);
         data.visible = Boolean(data.visible);
