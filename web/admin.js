@@ -19,7 +19,9 @@ function initialAdminTab() {
   const params = new URLSearchParams(location.search);
   if (params.has('river')) return 'river';
   if (params.has('export')) return 'export';
-  return params.has('dispatch') ? 'dispatch' : 'notices';
+  if (params.has('dispatch') || params.has('import')) return 'dispatch';
+  const tab = params.get('admin');
+  return ['dispatch','river','notices','accounts','audit','export','password'].includes(tab) ? tab : 'notices';
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [] };
@@ -46,9 +48,32 @@ async function api(path, method = 'GET', payload) {
   return body;
 }
 
-function message(text = '', error = false) {
-  flash.textContent = text;
-  flash.classList.toggle('error', error);
+function inlineStatus(target, text = '', kind = 'neutral') {
+  if (!target) return;
+  target.textContent = text;
+  target.dataset.tone = kind;
+}
+
+function statusIn(container) {
+  if (!container) return flash;
+  let target = container.querySelector(':scope > [data-inline-status]');
+  if (!target) {
+    target = document.createElement('div');
+    target.dataset.inlineStatus = '';
+    target.setAttribute('role', 'status');
+    container.prepend(target);
+  }
+  return target;
+}
+
+function message(text = '', error = false, target) {
+  if (!text) {
+    inlineStatus(flash);
+    if (target) inlineStatus(target);
+    return;
+  }
+  const panel = document.querySelector('#panel');
+  inlineStatus(target?.isConnected ? target : statusIn(panel?.querySelector('.admin-card') ?? panel), text, error ? 'error' : 'success');
 }
 
 function passwordInput(name, label, type = 'new-password') {
@@ -63,6 +88,7 @@ function showLogin() {
   session.account = null;
   session.tab = initialAdminTab();
   session.cameras = [];
+  resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
@@ -81,15 +107,50 @@ ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('c
 <div><button>更新密碼</button></div></form></section>`;
 }
 
+function adminTabs(account) {
+  const tabs = [['dispatch', '智慧交通局'], ['river', '攝影機管理'], ['notices', '公告管理']];
+  if (account.role === 'super') tabs.push(['accounts','職位帳號'], ['audit','操作紀錄'], ['export','完整資料匯出']);
+  return tabs;
+}
+
+function rememberAdminLocation() {
+  const url = new URL(location.href);
+  for (const key of ['river','export','dispatch','import','admin','tab']) url.searchParams.delete(key);
+  if (session.tab === 'dispatch') {
+    url.searchParams.set('dispatch','1');
+    if (dispatch.tab !== 'boats') url.searchParams.set('tab',dispatch.tab);
+  } else if (['river','export'].includes(session.tab)) url.searchParams.set(session.tab,'1');
+  else if (session.tab !== 'notices') url.searchParams.set('admin',session.tab);
+  history.replaceState(null, '', url);
+}
+
 function showShell() {
   const { account, tab } = session;
-  const tabs = account.role === 'super'
-    ? [['dispatch', '智慧交通局'], ['river', '攝影機管理'], ['notices', '公告管理'], ['accounts', '職位帳號'], ['audit', '操作紀錄'], ['export', '完整資料匯出'], ['password', '修改密碼']]
-    : [['dispatch', '智慧交通局'], ['river', '攝影機管理'], ['notices', '公告管理'], ['password', '修改密碼']];
-  app.innerHTML = `<p>${esc(account.position)}（${roleName(account.role)}）</p>
-<div class="admin-toolbar">${account.mustChange ? '' : tabs.map(([key, title]) =>
-    `<button type="button" data-action="tab" data-id="${key}" ${tab === key ? 'aria-current="page"' : 'class="subtle"'}>${title}</button>`).join('')}
-<button type="button" class="subtle" data-action="logout">登出</button></div><div id="panel"></div>`;
+  const tabs = adminTabs(account);
+  const panel = document.querySelector('#panel');
+  const toolbar = `<div class="admin-navigation">
+    ${account.mustChange ? '<strong class="admin-current">修改初始密碼</strong>' :
+    `<label class="admin-current"><span class="sr-only">目前管理功能</span>
+    <select id="admin-sections" aria-label="選擇管理功能">${tab === 'password' ? '<option value="password" selected>修改密碼</option>' : ''}
+    ${tabs.map(([key,title]) => `<option value="${key}" ${tab === key ? 'selected' : ''}>${title}</option>`).join('')}</select></label>`}
+    <details class="admin-account"><summary><span>${esc(account.position)}</span><span class="sr-only">帳號選單</span></summary>
+    <div class="admin-account-menu"><p>${roleName(account.role)}</p>
+    ${account.mustChange ? '' : '<button type="button" data-action="tab" data-id="password">修改密碼</button>'}
+    <button type="button" data-action="logout">登出</button></div></details>
+    </div>`;
+  if (panel) {
+    app.firstElementChild.outerHTML = toolbar;
+    panel.replaceChildren();
+  } else app.innerHTML = toolbar + '<div id="panel"></div>';
+}
+
+async function changeAdminTab(next) {
+  if (next !== 'password' && !adminTabs(session.account).some(([key]) => key === next)) return;
+  stashDispatchImport(document.querySelector('[data-dispatch-root]'));
+  session.tab = next;
+  rememberAdminLocation();
+  await refresh();
+  document.querySelector('#admin-sections')?.focus({ preventScroll:true });
 }
 
 function noticeForm(notice = {}) {
@@ -216,6 +277,7 @@ function showExport() {
 }
 
 async function refresh() {
+  if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();
   if (session.tab === 'dispatch') return showDispatch();
@@ -226,9 +288,9 @@ async function refresh() {
   return showNotices();
 }
 
-async function handleError(error) {
+async function handleError(error, target) {
   if (error.status === 401 && session.account) showLogin();
-  message(error instanceof ApiError ? error.message : '無法連線。請稍後再試。', true);
+  message(error instanceof ApiError ? error.message : '無法連線。請稍後再試。', true, target);
 }
 
 app.addEventListener('submit', async event => {
@@ -238,7 +300,8 @@ app.addEventListener('submit', async event => {
   event.preventDefault();
   const button = event.submitter;
   if (button) button.disabled = true;
-  message();
+  const feedback = statusIn(form);
+  message('', false, feedback);
   const data = Object.fromEntries(new FormData(form));
   const id = form.dataset.id;
   try {
@@ -255,7 +318,7 @@ app.addEventListener('submit', async event => {
         break;
       case 'password':
         if (data.password !== data.confirm) {
-          message('兩次輸入的新密碼不同。', true);
+          message('兩次輸入的新密碼不同。', true, feedback);
           break;
         }
         await api('/password', 'POST', { current: data.current, password: data.password });
@@ -299,10 +362,16 @@ app.addEventListener('submit', async event => {
         break;
     }
   } catch (error) {
-    await handleError(error);
+    await handleError(error, feedback);
   } finally {
     if (button) button.disabled = false;
   }
+});
+
+app.addEventListener('change', async event => {
+  if (event.target.id !== 'admin-sections') return;
+  try { await changeAdminTab(event.target.value); }
+  catch (error) { await handleError(error); }
 });
 
 app.addEventListener('click', async event => {
@@ -314,8 +383,7 @@ app.addEventListener('click', async event => {
   try {
     switch (action) {
       case 'tab':
-        session.tab = id;
-        await refresh();
+        await changeAdminTab(id);
         break;
       case 'logout':
         await api('/logout', 'POST');

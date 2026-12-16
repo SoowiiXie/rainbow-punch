@@ -1,4 +1,32 @@
-const dispatch = { tab: 'boats', data: null, previews: [], year: '', editor: null, selection: new Set() };
+const taiwanYear = () => new Intl.DateTimeFormat('en', { timeZone:'Asia/Taipei', year:'numeric' }).format(new Date());
+
+function initialDispatchView() {
+  const params = new URLSearchParams(location.search);
+  const tab = params.has('import') ? 'import' : params.get('tab');
+  return { tab:['boats','import','members','settings'].includes(tab) ? tab : 'boats', data:null,
+    previews:[], year:taiwanYear(), editor:null, selection:new Set(), pasted:'', clipboard:null,
+    exampleBackup:null, sourceKey:'', settingsKey:'dispatch.sheet', saving:false };
+}
+
+const dispatch = initialDispatchView();
+function resetDispatchView() { Object.assign(dispatch, initialDispatchView()); }
+
+function exampleDispatchTsv(year) {
+  function boat(name, date, hour, prefix) {
+    return [
+      [name + year + '/' + date + ' 百齡碼頭'],
+      ['大競速' + hour],
+      ['教練','虛構教練','','','','熱身','示範熱身'],
+      ['L','','','','','R'],
+      ['1',prefix + '甲','77.5','左>右','',prefix + '乙','80','','1'],
+      ['2',prefix + '丙','73','','',prefix + '丁','75','左<右','2'],
+      ['左重','150.5','','','','右重','155'],
+      ['舵手','虛構舵手','','','','左右差','-4.5','總重','305.5'],
+    ].map(row => Array.from({ length:9 }, (_, i) => row[i] ?? ''));
+  }
+  return [...boat('範例晨船','10/12','09:00-10:30','虛構晨'), [],
+    ...boat('範例午船','10/13','14:00-15:30','虛構午')].map(row => row.join('\t')).join('\n');
+}
 const dispatchApi = (action, body) => api('/admin/dispatch/' + action, body === undefined ? 'GET' : 'POST', body);
 const d = dispatchText;
 const venues = ['三腳渡', '百齡碼頭', '大佳'];
@@ -62,10 +90,10 @@ function seatFields(seat = {}, i) {
   </details><button type="button" class="subtle" data-d="remove-seat">移除此座位</button></fieldset>`;
 }
 
-function seatsMarkup(seats) {
+function seatsMarkup(seats, preview = true) {
   return `<div data-seats class="seat-list">${seats.map(seatFields).join('')}</div>
     <div class="admin-actions"><button type="button" data-d="add-seat" class="subtle">新增座位</button>
-    <button type="button" data-d="preview" class="subtle">更新座位圖與重量</button></div><div data-seat-preview></div>`;
+    <button type="button" data-d="preview" class="subtle">更新座位圖與重量</button></div>${preview ? '<div data-seat-preview></div>' : ''}`;
 }
 
 function practiceDataFrom(form) {
@@ -119,11 +147,10 @@ function drawing(container) {
 }
 
 function toolbar() {
-  const tabs = [['boats', '練習與船次'], ['import', '匯入排船'], ['members', '隊員主檔']];
-  if (session.account.role === 'super') tabs.push(['settings', '公開與 Google Sheets']);
-  return `<div class="admin-toolbar" aria-label="智慧交通局導覽">${tabs.map(([key, label]) =>
-    `<button type="button" data-d="tab" data-id="${key}" ${dispatch.tab === key ? 'aria-current="page"' : 'class="subtle"'}>${label}</button>`).join('')}
-  <a class="button subtle" href="/dispatch">查看公開排船</a></div>`;
+  const tabs = [['boats', '練習船次'], ['import', '匯入排船'], ['members', '隊員主檔']];
+  if (session.account.role === 'super') tabs.push(['settings', '設定']);
+  return `<nav class="dispatch-tabs" aria-label="智慧交通局導覽">${tabs.map(([key, label]) =>
+    `<button type="button" data-d="tab" data-id="${key}" ${dispatch.tab === key ? 'aria-current="page"' : ''}>${label}</button>`).join('')}</nav>`;
 }
 
 function practiceEditor(practice = {}) {
@@ -152,7 +179,7 @@ function boatsTab() {
   return `<section class="admin-card"><h2>練習與船次</h2><div class="admin-actions">
   <button type="button" data-d="new-practice">新增練習場次</button>
   <button type="button" data-d="new-boat">手動建立船次</button>
-  <button type="button" class="subtle" data-d="tab" data-id="import">匯入排船</button></div></section>
+  <a class="button subtle" href="/dispatch">查看公開排船</a></div></section>
   <div data-d-editor>${dispatch.editor ?? ''}</div>
   ${dispatch.data.practices.length ? `<section class="admin-card"><h2>已存場次</h2><div class="admin-actions">
   <button type="button" data-d="batch-publish">批次發布勾選船次</button>
@@ -163,7 +190,7 @@ function boatsTab() {
     <div class="admin-actions"><button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">編輯場次</button>
     ${boats.length ? '' : `<button type="button" class="subtle" data-d="delete-practice" data-id="${p.id}">刪除空場次</button>`}</div>
     ${boats.map(boat => `<article class="boat-list-item">
-    <div class="section-head"><h3>${d(boat.name)}</h3><span>${boat.snapshotId ? (boat.visible ? '已公開' : '已發布 · 幹部限定') : '草稿'} · ${boat.rows} 排</span></div>
+    <div class="section-head"><h3>${d(boat.name)}</h3><span>${boat.snapshotId ? (boat.visible ? '已發布 · 對外顯示' : '已發布 · 不對外顯示') : '草稿已儲存 · 尚未發布'} · ${boat.rows} 排</span></div>
     <div class="admin-actions"><button type="button" class="subtle" data-d="edit-boat" data-id="${boat.id}">編輯</button>
     <button type="button" class="subtle" data-d="copy-boat" data-id="${boat.id}">複製</button>
     <button type="button" data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? '重新發布' : '發布'}</button>
@@ -185,31 +212,75 @@ function importMatch(boat) {
 }
 
 function previewCard(boat, i) {
+  const example = dispatch.exampleBackup !== null;
   const match = importMatch(boat);
-  const warnings = [...boat.warnings];
-  if (match) warnings.push('已有同場次同名船次，請勾選「更新同名既有船次」或略過。');
-  const check = Object.entries(boat.sourceStats).map(([key, value]) => ({ left: '左重', right: '右重', difference: '左右差', total: '總重' })[key] + ' ' + value).join(' ／ ');
-  return `<section class="admin-card" data-import-card data-index="${i}">
-  <div class="section-head"><h2>${d(boat.name || '待補資料的船次')}</h2>${checkbox('selected', '儲存這艘船', !boat.saved && boat.selected !== false)}</div>
-  <div data-import-message>${warnings.length ? '<ul class="dispatch-warning">' + warnings.map(warning => '<li>' + d(warning) + '</li>').join('') + '</ul>' : ''}</div>
-  ${check ? '<p>原表統計 ' + d(check) + '</p>' : ''}
-  <details class="import-boat" open><summary>確認與修正表頭、座位</summary><div class="admin-form">
+  const warnings = [...boat.warnings, ...(boat.resultWarnings ?? [])];
+  if (match && !boat.saved) warnings.push('已有同場次同名船次。可勾選更新，或略過這艘船。');
+  const check = Object.entries(boat.sourceStats).map(([key, value]) => ({ left:'左重', right:'右重', difference:'左右差', total:'總重' })[key] + ' ' + value).join(' ／ ');
+  const { date, venue, starts, ends } = boat.practice;
+  return `<section class="admin-card import-preview" data-import-card data-index="${i}">
+  <div class="section-head"><h3>${d(boat.name || '待補船名')}</h3>
+  <span data-import-state class="admin-tag" data-tone="${boat.saved ? 'success' : 'neutral'}">${example ? '虛構範例' : boat.saved ? '草稿已儲存 · 尚未發布' : '尚未儲存'}</span></div>
+  <p class="import-summary">${d([date || '日期待補', venue || '地點待補', starts && ends ? starts + '–' + ends : '時間待補'].join(' · '))}
+  ${boat.dateBasis ? ` <span class="admin-tag" data-tone="warning">推定日期 · ${boat.dateBasis === 'worksheet' ? '工作表年份' : '匯入年份'}</span>` : ''}</p>
+  <div data-import-message>${boat.resultError ? `<p class="inline-state" data-tone="error">${d(boat.resultError)}</p>` : ''}${warnings.length ? '<ul class="dispatch-warning">' + warnings.map(warning => '<li>' + d(warning) + '</li>').join('') + '</ul>' : ''}</div>
+  ${check ? '<small>原表統計 ' + d(check) + '</small>' : ''}
+  ${!example && !boat.saved ? checkbox('selected','儲存這艘船',boat.selected !== false) : ''}
+  <details class="import-boat" ${boat.editOpen ? 'open' : ''}><summary>修正表頭與座位</summary><div class="admin-form">
   ${draftFields(boat.practice)}${draftMetadata(boat)}
   ${checkbox('update', '更新同名既有船次', boat.update === true)}
-  ${seatsMarkup(boat.seats)}</div></details></section>`;
+  ${seatsMarkup(boat.seats, false)}</div></details>
+  <div data-seat-preview></div></section>`;
+}
+
+function importPreviewSection() {
+  const example = dispatch.exampleBackup !== null;
+  const saved = dispatch.previews.filter(boat => boat.saved).length;
+  return `<section class="import-section" aria-label="核對排船">
+  <div class="section-head"><h2>核對預覽</h2>
+  ${dispatch.previews.length ? `<p>辨識到 ${dispatch.previews.length} 艘船${saved ? '，已儲存 ' + saved + ' 艘' : ''}</p>` : ''}</div>
+  ${example ? '<p class="inline-state" data-tone="neutral">這些是虛構資料，只供練習，無法儲存或發布。</p><button type="button" class="subtle" data-d="close-example">關閉範例</button>' : ''}
+  <div data-import-results>${dispatch.previews.map(previewCard).join('') || '<p class="empty">讀取試算表或貼上資料後，船次會顯示於此。</p>'}</div>
+  <div data-import-submit ${dispatch.previews.length && !example ? '' : 'hidden'}>
+  <div data-save-feedback role="status"></div><div class="admin-actions">
+  ${dispatch.previews.some(boat => !boat.saved) ? '<button type="button" data-d="save-import">儲存勾選船次為草稿</button>' : ''}
+  ${saved ? '<button type="button" class="subtle" data-d="review-saved">前往檢查與發布</button>' : ''}
+  </div><small>儲存草稿不會發布。發布時再選擇是否對外顯示。</small></div></section>`;
 }
 
 function importTab() {
-  return `<section class="admin-card"><h2>匯入排船</h2>
-  <p>從 Google Sheets 或 Excel 複製整個範圍後貼上，包含標題與左右排數。手機也可貼上純文字表格。</p>
-  <div class="admin-form">${input('importYear', '匯入年份（原表僅有月日時使用）', dispatch.year, 'number', 'min="1900" max="2200" placeholder="例如 2026"')}
-  <label>排船表格<textarea rows="5" id="dispatch-paste" placeholder="將試算表複製到這裡"></textarea></label>
-  <div class="admin-actions"><button type="button" data-d="parse">辨識貼上內容</button>
-  <button type="button" class="subtle" data-d="sheet-read">從 Google Sheets 讀取</button></div>
-  ${dispatch.data.googleReady ? '' : '<p>Google Sheets 唯讀來源尚未設定。貼上功能可直接使用。</p>'}
-  </div></section><div data-import-results>${dispatch.previews.map(previewCard).join('')}</div>
-  <div data-import-submit ${dispatch.previews.length ? '' : 'hidden'}><button type="button" data-d="save-import">儲存勾選船次</button>
-  <p>儲存後回「練習與船次」確認，再個別或批次發布。</p></div>`;
+  const { googleConfigured, sheetSources = [] } = dispatch.data;
+  const setup = session.account.role === 'super' ? '<button class="subtle" type="button" data-d="sheet-settings">前往來源設定</button>' : '';
+  const ready = googleConfigured && sheetSources.length > 0;
+  return `<section class="admin-card import-start"><h2>匯入排船</h2>
+  <ol class="import-steps"><li>選擇來源</li><li>核對座位</li><li>儲存草稿</li><li>確認發布</li></ol>
+  ${input('importYear', '月日未標年份時使用', dispatch.year, 'number', 'min="1900" max="2200" inputmode="numeric"')}
+  <small>有完整年份時按原表日期。推定日期會在預覽標示。</small></section>
+  <section class="admin-card import-source"><h3>從 Google Sheets 讀取</h3>
+  <p>選擇隊上已設定的來源，讀取後核對船次。幹部使用網站帳號即可。</p>
+  ${ready ? `<label>試算表來源<select name="importSource">${sheetSources.map((source,i) =>
+    option(source.key, source.label, source.key === dispatch.sourceKey || (!dispatch.sourceKey && i === 0))).join('')}</select></label>`
+    : '<p class="inline-state" data-tone="neutral">' + (googleConfigured ? '尚未儲存試算表來源。' : 'Google Sheets 唯讀連線尚未設定。') + '可以先用下方的複製貼上。</p>'}
+  <div class="admin-actions">${ready ? '<button type="button" data-d="sheet-read">讀取所選來源</button>' : ''}${setup}</div>
+  <div data-sheet-feedback role="status"></div></section>
+  <section class="admin-card import-source"><h3>複製貼上排船表</h3>
+  <ol class="paste-steps">
+  <li>開啟原本的 Google Sheets 或 Excel。</li>
+  <li>選取從船名、日期及時間到左右座位的完整範圍。有其他船次時可一起選取。</li>
+  <li>複製後，在下方文字框長按貼上，再按「辨識並預覽」。</li>
+  <li>核對內容後儲存草稿，再到練習船次發布。</li></ol>
+  <details class="range-guide"><summary>完整範圍示意</summary>
+  <p>選取下框標示的完整矩形，包含左右側中間的空欄。</p>
+  <div class="range-sample" aria-label="既有九欄格式，先選船名日期地點與時間，再選左右座位">
+  <div>範例晨船10/12 百齡碼頭</div><div>大競速09:00–10:30</div><div>教練、熱身、L 與 R 標示</div>
+  <div class="range-sides"><span>L 排號、隊員、體重、槳側</span><span>空欄</span><span>R 隊員、體重、槳側、排號</span></div>
+  <div>同一艘船的左重、右重及舵手（如有）</div></div></details>
+  <div class="admin-form">
+  <label>排船表格<textarea rows="4" id="dispatch-paste" aria-describedby="dispatch-paste-hint" placeholder="長按這裡貼上排船表">${d(dispatch.pasted)}</textarea></label>
+  <small id="dispatch-paste-hint">${dispatch.clipboard ? '已保留表格欄位與格式。' : '可貼上試算表表格或以 Tab 分隔的文字。'}</small>
+  <div class="admin-actions"><button type="button" data-d="parse">辨識並預覽</button><button type="button" class="subtle" data-d="sample">載入範例排船</button></div>
+  <div data-paste-feedback role="status"></div></div></section>
+  <div data-import-preview>${importPreviewSection()}</div>`;
 }
 
 function memberEditor(member = {}) {
@@ -238,15 +309,36 @@ function membersTab() {
   <div data-member-import-result></div></form></section>`;
 }
 
+function splitSheetRange(range = '') {
+  const boundary = range.lastIndexOf('!');
+  const tab = boundary >= 0 ? range.slice(0,boundary) : '';
+  return { name: tab.startsWith("'") ? tab.slice(1,-1).replaceAll("''","'") : tab,
+    cells:range.slice(boundary + 1) };
+}
+
 function settingsTab() {
   const state = dispatch.data;
-  return `<section class="admin-card"><h2>公開名單與座位</h2><p>這項設定會立即套用到所有允許訪客查看的排船，包括歷史排船。</p>
+  const sources = state.sheetSettings ?? [];
+  const source = sources.find(item => item.key === dispatch.settingsKey);
+  const range = splitSheetRange(source?.range);
+  const hasDefault = sources.some(item => item.key === 'dispatch.sheet');
+  const tabs = [option('dispatch.sheet',hasDefault ? '預設來源' : '新增預設來源',dispatch.settingsKey === 'dispatch.sheet'),
+    ...sources.filter(item => item.key !== 'dispatch.sheet').map(item => option(item.key,item.label,dispatch.settingsKey === item.key)),
+    option('new','新增其他來源',dispatch.settingsKey === 'new')];
+  return `<section class="admin-card import-source" data-sheet-settings><h2>Google Sheets 來源</h2>
+  <p class="inline-state" data-tone="neutral">${state.googleConfigured ? '連線設定已登錄，可用「測試讀取」檢查選取的來源。' : '唯讀連線尚未設定，仍可先儲存試算表來源。'}</p>
+  <label>選擇要管理的來源<select name="settingsSource">${tabs.join('')}</select></label>
+  <form data-d-form="sheet" class="admin-form" data-key="${d(dispatch.settingsKey)}">
+  ${input('label','來源顯示名稱',source?.label,'text','maxlength="60" placeholder="例如 週末練習排船"')}
+  ${input('source','Google Sheets 網址或試算表 ID',source?.id,'text','required maxlength="300" autocapitalize="none"')}
+  <div class="form-grid">${input('sheetName','底部的工作表分頁名稱',range.name,'text','required maxlength="90" placeholder="例如 排船"')}
+  ${input('cells','從哪一格讀到哪一格',range.cells,'text','required maxlength="30" autocapitalize="characters" placeholder="例如 A1:AM120"')}</div>
+  <small>例如分頁叫「排船」，要從 A 欄第 1 列讀到 AM 欄第 120 列，兩欄分別填「排船」與「A1:AM120」。</small>
+  <div class="admin-actions"><button>儲存來源</button><button type="button" class="subtle" data-d="sheet-test">測試讀取</button>
+  <button type="button" class="subtle" data-d="tab" data-id="import">回匯入排船</button></div>
+  <div data-sheet-settings-feedback role="status"></div></form></section>
+  <section class="admin-card"><h2>公開名單與座位</h2><p>這項設定會立即套用到所有允許訪客查看的排船，包括歷史排船。</p>
   <form data-d-form="privacy" class="admin-form">${checkbox('namesPublic', '公開當次隊員名稱、實際座位與舵手', state.namesPublic)}<div><button>儲存公開設定</button></div></form></section>
-  <section class="admin-card"><h2>Google Sheets 唯讀來源</h2>
-  <p>試算表擁有者將檔案分享給服務帳戶檢視者。服務帳戶憑證由 Sites 伺服器秘密管理。</p>
-  <form data-d-form="sheet" class="admin-form">${input('source', 'Google Sheets 網址或 ID', state.sheet?.id, 'text', 'required')}
-  ${input('range', '工作表與 A1 範圍', state.sheet?.range, 'text', 'required placeholder="排船!A1:AM120"')}
-  <div><button>儲存來源</button></div></form></section>
   <section class="admin-card"><h2>排船資料匯出</h2><a class="button subtle" href="/api/admin/dispatch/export" download="rainbow-punch-dispatch.json">下載管理用 JSON</a></section>`;
 }
 
@@ -255,6 +347,7 @@ function appDisplay() {
   root.innerHTML = `<datalist id="dispatch-venues">${venues.map(venue => option(venue, venue)).join('')}</datalist>
   ${toolbar()}<div>${({ boats: boatsTab, import: importTab, members: membersTab, settings: settingsTab })[dispatch.tab]()}</div>`;
   hydrateFields(root);
+  drawImportPreviews(root);
 }
 
 function hydrateFields(root) {
@@ -278,22 +371,59 @@ function openEditor(markup) {
   target.querySelector('input,select,button')?.focus();
 }
 
-function updateImportPreviews(root, matrices, tryTsv) {
-  const year = root.querySelector('[name="importYear"]').value;
-  dispatch.year = year;
-  if (year && !/^(19\d\d|20\d\d|21\d\d|2200)$/.test(year)) throw new Error('請輸入有效的四位數年份。');
-  let previews = [];
+function drawImportPreviews(root) {
+  for (const card of root.querySelectorAll('[data-import-card]')) {
+    try { drawing(card); }
+    catch (error) { inlineStatus(statusIn(card.querySelector('[data-seat-preview]')), error.message, 'warning'); }
+  }
+}
+
+function renderImportPreviews(root) {
+  const preview = root.querySelector('[data-import-preview]');
+  if (!preview) return;
+  preview.innerHTML = importPreviewSection();
+  drawImportPreviews(preview);
+}
+
+function stashDispatchImport(root) {
+  if (!root?.querySelector('#dispatch-paste')) return;
+  dispatch.year = root.querySelector('[name="importYear"]').value;
+  dispatch.pasted = root.querySelector('#dispatch-paste').value;
+  dispatch.sourceKey = root.querySelector('[name="importSource"]')?.value ?? dispatch.sourceKey;
+  for (const card of root.querySelectorAll('[data-import-card]')) {
+    const index = Number(card.dataset.index);
+    dispatch.previews[index] = { ...dispatch.previews[index], ...boatDataFrom(card), practice:practiceDataFrom(card),
+      update:card.querySelector('[name="update"]').checked,
+      selected:card.querySelector('[name="selected"]')?.checked ?? false, editOpen:card.querySelector('.import-boat').open };
+  }
+}
+
+function updateImportPreviews(root, matrices, feedback, tryTsv = '', example = false) {
+  if (dispatch.saving) throw new Error('正在儲存草稿，請稍候。');
+  stashDispatchImport(root);
+  const year = dispatch.year;
+  if (!/^(19\d\d|20\d\d|21\d\d|2200)$/.test(year)) throw new Error('請填寫有效的四位數年份。');
+  const previews = [];
   const errors = [];
   for (const { cells, title } of matrices) {
     try { previews.push(...parseDispatchMatrix(cells, { year, title })); }
     catch (error) { errors.push((title ? title + '：' : '') + error.message); }
   }
-  if (!previews.length && tryTsv) previews = parseDispatchMatrix(tsvMatrix(tryTsv), { year });
-  if (!previews.length) throw new Error(errors.join('；') || '剪貼簿沒有表格內容。');
+  if (!previews.length && tryTsv) previews.push(...parseDispatchMatrix(tsvMatrix(tryTsv), { year }));
+  if (!previews.length) throw new Error(errors.join('；') || '請先貼上排船表格。');
+  if (example && dispatch.exampleBackup === null) dispatch.exampleBackup = dispatch.previews;
+  if (!example) dispatch.exampleBackup = null;
   dispatch.previews = previews;
-  root.querySelector('[data-import-results]').innerHTML = previews.map(previewCard).join('');
-  root.querySelector('[data-import-submit]').hidden = false;
-  message(errors.length ? previews.length + ' 艘船可確認。' + errors.join('；') : '已辨識 ' + previews.length + ' 艘船，請核對年份、座位及他船標記。');
+  renderImportPreviews(root);
+  inlineStatus(feedback, errors.length && previews.length ? '部分表格需補充：' + errors.join('；') : '已辨識 ' + previews.length + ' 艘船，可往下核對。', errors.length ? 'warning' : 'success');
+  root.querySelector('[data-import-preview] h2').scrollIntoView({ block:'nearest' });
+}
+
+function previewInput(root, feedback) {
+  const pasted = root.querySelector('#dispatch-paste').value;
+  if (!pasted.trim() && !dispatch.clipboard) throw new Error('請先在文字框長按貼上排船表格。');
+  const matrices = [{ cells:dispatch.clipboard ?? tsvMatrix(pasted) }];
+  updateImportPreviews(root, matrices, feedback, dispatch.clipboard ? pasted : '');
 }
 
 function payloadOf(form) {
@@ -308,40 +438,47 @@ async function refreshDispatchData() {
   dispatch.data = await dispatchApi('state');
 }
 
-function showDispatchError(error) {
-  if (error instanceof ApiError) return handleError(error);
-  message(error.message || '暫時無法完成操作。', true);
-}
-
-function savedMessage(text, warnings = []) {
-  message([text, ...warnings].join(' '));
+function showDispatchError(error, target) {
+  if (error?.status === 401) return handleError(error);
+  message(error.message || '暫時無法完成操作。', true, target);
 }
 
 async function saveImportedBoats(root) {
-  const cards = [...root.querySelectorAll('[data-import-card]')];
-  const pending = cards.filter(card => card.querySelector('[name="selected"]').checked);
+  const feedback = root.querySelector('[data-save-feedback]');
+  if (dispatch.exampleBackup !== null || dispatch.saving) return;
+  stashDispatchImport(root);
+  const pending = dispatch.previews.map((boat, index) => ({ boat, index })).filter(({ boat }) => !boat.saved && boat.selected);
   if (!pending.length) throw new Error('請先勾選要儲存的船次。');
-  const data = cards.map((card, j) => ({
-    ...dispatch.previews[j], ...boatDataFrom(card), practice: practiceDataFrom(card),
-    update: card.querySelector('[name="update"]').checked, selected: card.querySelector('[name="selected"]').checked,
-  }));
-  const payload = pending.map(card => {
-    const index = Number(card.dataset.index);
-    const { warnings, sourceStats, last, saved, selected, ...boat } = data[index];
-    return boat;
+  const payload = pending.map(({ boat }) => {
+    const { warnings, sourceStats, last, saved, selected, editOpen, dateBasis, savedId, resultError, resultWarnings, ...draft } = boat;
+    return draft;
   });
-  const { results } = await dispatchApi('import', { items: payload });
-  dispatch.previews = data;
-  for (const result of results) {
-    const card = pending[result.index];
-    warningsHere(card.querySelector('[data-import-message]'), result.error ? [result.error] : ['已儲存草稿', ...(result.warnings ?? [])]);
-    if (result.id) {
-      dispatch.previews[Number(card.dataset.index)].saved = true;
-      card.querySelector('[name="selected"]').checked = false;
+  dispatch.saving = true;
+  inlineStatus(feedback, '正在儲存草稿…');
+  try {
+    const { results } = await dispatchApi('import', { items:payload });
+    // Preserve any unsubmitted edits made while the request was in flight.
+    if (root.isConnected && dispatch.tab === 'import') stashDispatchImport(root);
+    let saved = 0;
+    for (const result of results) {
+      const entry = dispatch.previews[pending[result.index].index];
+      entry.resultError = result.error ?? '';
+      entry.resultWarnings = result.warnings ?? [];
+      if (result.id) {
+        entry.saved = true;
+        entry.savedId = result.id;
+        entry.selected = false;
+        saved++;
+      }
     }
-  }
-  await refreshDispatchData();
-  message('已儲存 ' + results.filter(item => item.id).length + ' 艘船。其餘船次可在預覽修正後再送出。');
+    await refreshDispatchData();
+    if (root.isConnected && dispatch.tab === 'import') {
+      renderImportPreviews(root);
+      inlineStatus(root.querySelector('[data-save-feedback]'), '已儲存 ' + saved + ' 艘船。' +
+        (saved < pending.length ? ' 請在各船預覽修正未儲存的資料。' : ' 可前往檢查與發布。'),
+      saved === pending.length ? 'success' : saved ? 'warning' : 'error');
+    }
+  } finally { dispatch.saving = false; }
 }
 
 function publishInput(boat, visible, unpublish = false) {
@@ -360,6 +497,15 @@ async function submitPublication(items) {
   message('已更新 ' + (results.length - errors.length) + ' 艘船的發布狀態。' + errors.map(error => error.error).join('；'), Boolean(errors.length));
 }
 
+function changeDispatchTab(root, id, focus = true) {
+  stashDispatchImport(root);
+  dispatch.tab = id;
+  dispatch.editor = null;
+  rememberAdminLocation();
+  appDisplay();
+  if (focus) root.querySelector('.dispatch-tabs [aria-current="page"]')?.focus({ preventScroll:true });
+}
+
 async function dispatchClick(event) {
   const button = event.target.closest('button[data-d]');
   if (!button) return;
@@ -367,14 +513,20 @@ async function dispatchClick(event) {
   const id = button.dataset.id;
   const action = button.dataset.d;
   const boat = dispatch.data.boats.find(b => b.id === id);
-  message();
+  const feedback = {
+    parse: root.querySelector('[data-paste-feedback]'), sample: root.querySelector('[data-paste-feedback]'),
+    'sheet-read': root.querySelector('[data-sheet-feedback]'),
+    'sheet-test': root.querySelector('[data-sheet-settings-feedback]'),
+    'save-import': root.querySelector('[data-save-feedback]'),
+  }[action] ?? (button.closest('[data-import-card]') ? statusIn(button.closest('[data-import-card]')) : null);
+  inlineStatus(feedback);
   button.disabled = true;
   try {
     switch (action) {
-      case 'tab':
-        dispatch.tab = id;
-        dispatch.editor = null;
-        appDisplay();
+      case 'tab': changeDispatchTab(root, id); break;
+      case 'sheet-settings':
+        changeDispatchTab(root, 'settings', false);
+        root.querySelector('[name="settingsSource"]')?.focus({ preventScroll:true });
         break;
       case 'close': openEditor(null); break;
       case 'new-practice': openEditor(practiceEditor()); break;
@@ -384,17 +536,38 @@ async function dispatchClick(event) {
       case 'copy-boat': openEditor(boatEditor(boat, true)); break;
       case 'new-member': openEditor(memberEditor()); break;
       case 'edit-member': openEditor(memberEditor(boundItem(button, dispatch.data.members))); break;
-      case 'parse': {
-        const value = root.querySelector('#dispatch-paste').value;
-        updateImportPreviews(root, [{ cells: tsvMatrix(value) }]);
+      case 'parse': previewInput(root, feedback); break;
+      case 'sample':
+        updateImportPreviews(root, [{ cells:tsvMatrix(exampleDispatchTsv(taiwanYear())) }], feedback, '', true);
+        break;
+      case 'close-example':
+        dispatch.previews = dispatch.exampleBackup ?? [];
+        dispatch.exampleBackup = null;
+        renderImportPreviews(root);
+        root.querySelector('[data-d="sample"]')?.focus({ preventScroll:true });
+        break;
+      case 'sheet-read': {
+        if (dispatch.saving) throw new Error('正在儲存草稿，請稍候。');
+        const key = root.querySelector('[name="importSource"]').value;
+        inlineStatus(feedback,'正在讀取試算表…');
+        const { matrices } = await dispatchApi('sheet/read', { key });
+        if (feedback.isConnected) updateImportPreviews(root, matrices, feedback);
         break;
       }
-      case 'sheet-read': {
-        const { matrices } = await dispatchApi('sheet/read', {});
-        updateImportPreviews(root, matrices);
+      case 'sheet-test': {
+        const form = button.form;
+        if (!form.reportValidity()) break;
+        inlineStatus(feedback,'正在測試讀取…');
+        const result = await dispatchApi('sheet/test', payloadOf(form));
+        inlineStatus(feedback,'讀取成功：' + result.sheets.join('、') + '，共 ' + result.rows + ' 列。','success');
         break;
       }
       case 'save-import': await saveImportedBoats(root); break;
+      case 'review-saved':
+        for (const entry of dispatch.previews) if (entry.savedId) dispatch.selection.add(entry.savedId);
+        changeDispatchTab(root,'boats', false);
+        root.querySelector('[data-d="batch-publish"]')?.focus();
+        break;
       case 'add-seat': {
         const card = button.closest('form,[data-import-card]');
         const list = card.querySelector('[data-seats]');
@@ -442,7 +615,7 @@ async function dispatchClick(event) {
       }
     }
   } catch (error) {
-    await showDispatchError(error);
+    if (!feedback || feedback.isConnected || error.status === 401) await showDispatchError(error, feedback);
   } finally {
     button.disabled = false;
   }
@@ -460,7 +633,8 @@ async function dispatchSubmit(event) {
   const version = Number(form.dataset.version);
   let status = '已儲存。';
   let warnings = [];
-  message();
+  const feedback = form.querySelector('[data-sheet-settings-feedback]') ?? statusIn(form);
+  inlineStatus(feedback);
   try {
     switch (action) {
       case 'practice': await dispatchApi('practice', { ...values, id, version }); break;
@@ -490,21 +664,31 @@ async function dispatchSubmit(event) {
         const list = form.closest('[data-dispatch-root]').querySelector('[data-member-list]');
         list.replaceWith(memberList.querySelector('[data-member-list]'));
         warningsHere(form.querySelector('[data-member-import-result]'), results.filter(result => result.error).map(result => '第 ' + (result.index + 1) + ' 筆：' + result.error));
-        message('已更新或新增 ' + successful + ' 位隊員。');
+        inlineStatus(feedback, '已更新或新增 ' + successful + ' 位隊員。', successful === results.length ? 'success' : 'warning');
         return;
       }
       case 'privacy':
         if (values.namesPublic && !confirm('確認公開所有已允許訪客查看的排船名單及實際座位，包含歷史排船？')) return;
         await dispatchApi('privacy', { namesPublic: Boolean(values.namesPublic) });
         break;
-      case 'sheet': await dispatchApi('sheet', values); break;
+      case 'sheet': {
+        const saved = await dispatchApi('sheet', { ...values, key:form.dataset.key });
+        dispatch.settingsKey = saved.key;
+        await refreshDispatchData();
+        if (form.isConnected) {
+          appDisplay();
+          inlineStatus(document.querySelector('[data-sheet-settings-feedback]'), '來源已儲存。可測試讀取，或回匯入排船。', 'success');
+        }
+        return;
+      }
     }
     dispatch.editor = null;
     await refreshDispatchData();
     appDisplay();
-    savedMessage(status, warnings);
+    if (warnings.length) status += ' ' + warnings.join(' ');
+    inlineStatus(statusIn(document.querySelector('[data-dispatch-root] .admin-card')), status, warnings.length ? 'warning' : 'success');
   } catch (error) {
-    await showDispatchError(error);
+    if (feedback.isConnected || error.status === 401) await showDispatchError(error, feedback);
   } finally {
     if (submitter) submitter.disabled = false;
   }
@@ -512,19 +696,39 @@ async function dispatchSubmit(event) {
 
 function dispatchChange(event) {
   const element = event.target;
+  const root = event.currentTarget;
   if (element.matches('[data-practice-choice]')) updatePracticeForm(element.form);
   if (element.name === 'importYear') dispatch.year = element.value;
+  if (element.name === 'importSource') dispatch.sourceKey = element.value;
+  if (element.name === 'settingsSource') {
+    dispatch.settingsKey = element.value;
+    appDisplay();
+    root.querySelector('[name="settingsSource"]')?.focus({ preventScroll:true });
+    return;
+  }
   if (element.name === 'batchBoat') {
     if (element.checked) dispatch.selection.add(element.value);
     else dispatch.selection.delete(element.value);
   }
-  if (element.name !== 'memberId' || !element.value) return;
-  const member = dispatch.data.members.find(m => m.id === element.value);
-  if (!member) return;
-  const seat = element.closest('[data-seat]');
-  seat.querySelector('[name="seatName"]').value = member.nickname || member.name;
-  seat.querySelector('[name="weight"]').value = member.weight ?? '';
-  seat.querySelector('[name="preference"]').value = member.preference;
+  if (element.name === 'memberId' && element.value) {
+    const member = dispatch.data.members.find(m => m.id === element.value);
+    if (member) {
+      const seat = element.closest('[data-seat]');
+      seat.querySelector('[name="seatName"]').value = member.nickname || member.name;
+      seat.querySelector('[name="weight"]').value = member.weight ?? '';
+      seat.querySelector('[name="preference"]').value = member.preference;
+    }
+  }
+  const card = element.closest('[data-import-card]');
+  if (card && element.name === 'date') {
+    const boat = dispatch.previews[Number(card.dataset.index)];
+    boat.dateBasis = undefined;
+    const { date, venue, starts, ends } = practiceDataFrom(card);
+    card.querySelector('.import-summary').textContent = [date || '日期待補', venue || '地點待補', starts && ends ? starts + '–' + ends : '時間待補'].join(' · ');
+  }
+  if (card && !['selected','update'].includes(element.name)) {
+    try { drawing(card); } catch (error) { inlineStatus(statusIn(card.querySelector('[data-seat-preview]')), error.message,'warning'); }
+  }
 }
 
 function dispatchPaste(event) {
@@ -533,19 +737,20 @@ function dispatchPaste(event) {
   const tsv = event.clipboardData?.getData('text/plain');
   if (!html && !tsv) return;
   event.preventDefault();
-  if (tsv) event.target.value = tsv;
-  try {
-    const matrix = htmlMatrix(html);
-    try {
-      if (!matrix.length) throw new Error();
-      updateImportPreviews(event.currentTarget, [{ cells: matrix }], tsv);
-    } catch {
-      if (!tsv) throw new Error('無法辨識剪貼簿的 HTML 表格，請改貼純文字 TSV。');
-      updateImportPreviews(event.currentTarget, [{ cells: tsvMatrix(tsv) }]);
-    }
-  } catch (error) {
-    message(error.message, true);
-  }
+  const root = event.currentTarget;
+  const matrix = htmlMatrix(html);
+  dispatch.clipboard = matrix.length ? matrix : null;
+  dispatch.pasted = tsv || (matrix.length ? matrix.map(row => row.map(cell => cell?.text ?? '').join('\t')).join('\n') : '');
+  event.target.value = dispatch.pasted;
+  root.querySelector('#dispatch-paste-hint').textContent = dispatch.clipboard ? '已保留表格欄位與格式。' : '已貼上純文字。';
+  inlineStatus(root.querySelector('[data-paste-feedback]'), '已貼上。確認使用年份後，按「辨識並預覽」。');
+}
+
+function dispatchInput(event) {
+  if (event.target.id !== 'dispatch-paste') return;
+  dispatch.clipboard = null;
+  dispatch.pasted = event.target.value;
+  event.currentTarget.querySelector('#dispatch-paste-hint').textContent = '可貼上試算表表格或以 Tab 分隔的文字。';
 }
 
 async function showDispatch() {
@@ -561,6 +766,7 @@ async function showDispatch() {
     root.addEventListener('submit', dispatchSubmit);
     root.addEventListener('change', dispatchChange);
     root.addEventListener('paste', dispatchPaste);
+    root.addEventListener('input', dispatchInput);
   } catch (error) {
     root.textContent = '無法載入智慧交通局。';
     await showDispatchError(error);

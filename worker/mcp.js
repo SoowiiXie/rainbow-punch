@@ -102,8 +102,8 @@ async function siteMcpQuery(env, args) {
     return { site: '彩虹重擊 Rainbow Punch', timeZone: 'Asia/Taipei', count };
   }
   if (section === 'settings') {
-    const { results } = await sql(db, "SELECT key,value FROM site_settings WHERE key IN ('dispatch.namesPublic','dispatch.sheet')").all();
-    return { ...businessSettings(results), googleSheetsConfigured:Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT && results.some(row => row.key === 'dispatch.sheet')) };
+    const { results } = await sql(db, "SELECT key,value FROM site_settings WHERE " + businessSettingFilter).all();
+    return { ...businessSettings(results), googleSheetsConfigured:Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT && results.some(row => row.key === sheetDefaultKey || row.key.startsWith(sheetAlternatePrefix))) };
   }
   if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
     [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));

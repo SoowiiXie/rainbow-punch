@@ -2,9 +2,9 @@ function businessSettings(rows) {
   const settings = {};
   for (const { key, value } of rows) {
     if (key === 'dispatch.namesPublic') settings[key] = value === '1';
-    if (key === 'dispatch.sheet') {
-      const { id, range } = JSON.parse(value);
-      settings[key] = { id, range };
+    if (key === sheetDefaultKey || key.startsWith(sheetAlternatePrefix)) {
+      const { id, range, label } = JSON.parse(value);
+      settings[key] = { id, range, ...(label ? { label } : {}) };
     }
   }
   return settings;
@@ -19,7 +19,7 @@ async function collectBusiness(env, account) {
     sql(db, 'SELECT id,' + cameraFields + ',version FROM river_cameras ORDER BY sort_order, id'),
     sql(db, 'SELECT id,username,position,role,active,version,created_at,updated_at FROM accounts ORDER BY username'),
     sql(db, 'SELECT id,actor,occurred_at,action,target FROM audit_log ORDER BY id'),
-    sql(db, "SELECT key,value FROM site_settings WHERE key IN ('dispatch.namesPublic','dispatch.sheet')"),
+    sql(db, "SELECT key,value FROM site_settings WHERE " + businessSettingFilter),
     ...dispatchQueries(db),
     publicationQuery(db),
   ])).map(result => result.results);

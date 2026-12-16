@@ -174,7 +174,8 @@ function parseBoatHeader(matrix, anchor, year, boundary, title, warnings) {
     const header = asLayout(line).match(titleDate);
     if (!header || timePattern.test(header[2])) continue;
     const match = header[2].match(datePattern);
-    const maybeYear = match[1] || (/\b20\d{2}\b/.exec(title ?? '')?.[0]) || year;
+    const titleYear = /\b20\d{2}\b/.exec(title ?? '')?.[0];
+    const maybeYear = match[1] || titleYear || year;
     const month = Number(match[2]);
     const day = Number(match[3]);
     if (month < 1 || month > 12 || day < 1 || day > 31) continue;
@@ -186,6 +187,7 @@ function parseBoatHeader(matrix, anchor, year, boundary, title, warnings) {
       const candidate = String(maybeYear) + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
       if (Number.isFinite(Date.parse(candidate)) && new Date(candidate).toISOString().slice(0, 10) === candidate) {
         result.date = candidate;
+        if (!match[1]) result.dateBasis = titleYear ? 'worksheet' : 'selected-year';
         const dayLabel = header[3].match(/\(\s*(?:星期|週)?([日一二三四五六天])\s*\)/);
         if (dayLabel && '日一二三四五六'[new Date(candidate).getUTCDay()] !== dayLabel[1].replace('天', '日')) warnings.push('原表星期與所選年份不符，請確認日期。');
       }
@@ -296,8 +298,8 @@ function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
     const layout = readBoatGrid(matrix, anchor, next?.y ?? matrix.length, warnings);
     if (!layout.seats.length) warnings.push('這個區塊未辨識出隊員，請確認座位範圍或手動補列。');
     previous.push({ x: anchor.x, last: layout.last });
-    const { date, venue, starts, ends, ...details } = header;
-    return { ...details, ...layout, practice: { date, venue, starts, ends }, warnings };
+    const { date, venue, starts, ends, dateBasis, ...details } = header;
+    return { ...details, ...layout, practice: { date, venue, starts, ends }, ...(dateBasis ? { dateBasis } : {}), warnings };
   });
 }
 
@@ -327,3 +329,4 @@ function weightSummary(seats) {
   const { left, right, missing } = sum;
   return { left: left / 1000, right: right / 1000, difference: (left - right) / 1000, total: (left + right) / 1000, missing };
 }
+

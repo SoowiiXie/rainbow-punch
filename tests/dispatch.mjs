@@ -28,6 +28,10 @@ const single = parseDispatchMatrix(join(left), { year: '2026' });
 assert.equal(single.length, 1);
 assert.deepEqual(single[0].practice, { date: '2026-10-12', venue: '百齡碼頭', starts: '09:00', ends: '10:30' });
 assert.equal(single[0].training, '大競速');
+assert.equal(single[0].dateBasis, 'selected-year');
+const explicit = parseDispatchMatrix(join(syntheticGrid('虛構跨年船', '2025/12/31','09:00-10:30','合成')), { year:'2026' });
+assert.equal(explicit[0].practice.date, '2025-12-31');
+assert.equal(explicit[0].dateBasis, undefined);
 assert.equal(single[0].coach, '合成教練');
 assert.equal(single[0].warmup, '合成熱身');
 assert.equal(single[0].helm, '合成舵手');
@@ -207,6 +211,15 @@ const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength:204
 env.GOOGLE_SHEETS_SERVICE_ACCOUNT = JSON.stringify({ type:'service_account', client_email:'test@synthetic.iam.gserviceaccount.com',
   private_key:privateKey.export({ type:'pkcs8', format:'pem' }) });
 await query(admin + 'sheet', 200, { source:'https://docs.google.com/spreadsheets/d/syntheticSheetId123/edit', range:'合成工作表!A1:AJ100' }, 'super');
+const altInput = { key:'new', label:'合成第二來源', source:'syntheticOtherSheet456', sheetName:"跨年 O'Neil", cells:'B2:AZ101' };
+const alt = await query(admin + 'sheet', 200, altInput, 'super');
+const alternatives = (await query(admin + 'state', 200, undefined, 'staff')).sheetSources;
+assert.deepEqual(alternatives.map(source => source.label), ['預設試算表', '合成第二來源']);
+assert.notEqual(alt.key, 'dispatch.sheet');
+assert.doesNotMatch(JSON.stringify(alternatives), /syntheticSheet|syntheticOther|AJ100/);
+await query(admin + 'sheet', 403, altInput, 'staff');
+await query(admin + 'sheet/test', 403, altInput, 'staff');
+await query(admin + 'sheet/read', 404, { key:'syntheticNotConfigured' }, 'staff');
 const savedFetch = globalThis.fetch;
 globalThis.fetch = async (url, options) => {
   if (String(url) === 'https://oauth2.googleapis.com/token') {
@@ -217,14 +230,20 @@ globalThis.fetch = async (url, options) => {
     return Response.json({ access_token:'test-access' });
   }
   assert.equal(url.host, 'sheets.googleapis.com');
-  assert.equal(url.searchParams.get('ranges'), '合成工作表!A1:AJ100');
+  const secondary = url.pathname.endsWith('/syntheticOtherSheet456');
+  assert.equal(url.searchParams.get('ranges'), secondary ? "'跨年 O''Neil'!B2:AZ101" : '合成工作表!A1:AJ100');
   assert.equal(options.headers.Authorization, 'Bearer test-access');
   return Response.json(googleGrid);
 };
 try {
   const read = await query(admin + 'sheet/read', 200, {}, 'staff');
   assert.equal(parseDispatchMatrix(read.matrices[0].cells, { title:read.matrices[0].title })[0].seats[0].other, true);
+  const additional = await query(admin + 'sheet/read', 200, { key:alt.key }, 'staff');
+  assert.ok(additional.matrices[0].cells.length);
+  const probe = await query(admin + 'sheet/test', 200, altInput, 'super');
+  assert.deepEqual(probe.sheets, ['2026 合成工作表']);
   assert.equal((await query(admin + 'state', 200, undefined, 'staff')).sheet, null);
+  assert.equal((await query(admin + 'state', 200, undefined, 'super')).sheetSettings.length, 2);
 } finally {
   globalThis.fetch = savedFetch;
 }

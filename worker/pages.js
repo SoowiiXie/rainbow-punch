@@ -20,7 +20,7 @@ function shell(title, body, path, script = '') {
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="彩虹重擊 Rainbow Punch 龍舟隊。查看最新公告、活動與隊務入口。">
 <meta name="theme-color" content="#171743"><title>${title}</title><link rel="stylesheet" href="/site.css">
-${script}</head><body><a class="skip" href="#main">跳至主要內容</a>
+${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="/" aria-label="彩虹重擊首頁"><span class="brand-mark" aria-hidden="true"></span><span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
 <nav aria-label="網站導覽"><a href="/"${path === '/' ? ' aria-current="page"' : ''}>競選總部</a>

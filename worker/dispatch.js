@@ -218,10 +218,13 @@ function dispatchExportRows(members, practices, boats, history) {
 async function dispatchState(db, env, account) {
   const [members, practices, boats] = await db.batch(dispatchQueries(db));
   const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
-  const source = await setting(db, 'dispatch.sheet');
+  const sources = await sheetSources(db);
+  const googleConfigured = Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT);
   return { members: members.results, practices: practices.results, boats: dispatchBoatRows(boats.results),
-    namesPublic, googleReady: Boolean(source && env.GOOGLE_SHEETS_SERVICE_ACCOUNT),
-    sheet: account.role === 'super' && source ? JSON.parse(source) : null };
+    namesPublic, googleConfigured, googleReady: Boolean(sources.length && googleConfigured),
+    sheetSources: sources.map(({ key, label }) => ({ key, label: label || '預設試算表' })),
+    sheet: account.role === 'super' ? sources.find(({ key }) => key === sheetDefaultKey) ?? null : null,
+    sheetSettings: account.role === 'super' ? sources : undefined };
 }
 
 async function publicDispatch(db, url) {
@@ -261,17 +264,22 @@ async function dispatchApi(request, env, url, account) {
 
 async function dispatchWrite(env, action, body, account) {
   const db = env.DB;
-  if (['privacy', 'sheet'].includes(action)) requireValue(account.role === 'super', 403, '僅超級管理員可以修改設定。');
+  if (['privacy', 'sheet', 'sheet/test'].includes(action)) requireValue(account.role === 'super', 403, '僅超級管理員可以修改設定。');
   if (action === 'privacy' || action === 'sheet') {
     const privacy = action === 'privacy';
-    const key = privacy ? 'dispatch.namesPublic' : 'dispatch.sheet';
+    const source = privacy ? null : validatedSheetSource(body);
+    const key = privacy ? 'dispatch.namesPublic' : await sheetStorageKey(db, body.key, source);
     if (privacy) requireValue(typeof body.namesPublic === 'boolean', 400, '請指定姓名及實際座位是否公開。');
-    const value = privacy ? (body.namesPublic ? '1' : '0') : JSON.stringify(validatedSheetSource(body));
+    const value = privacy ? (body.namesPublic ? '1' : '0') : JSON.stringify(source);
     await commitChange(db, sql(db, 'INSERT INTO site_settings(key,value) SELECT ?,? WHERE ' + actorGuard +
       ' ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, value, ...actorBindings(account)), account, ['dispatch.' + action], key);
-    return json({ ok: true });
+    return json({ ok: true, ...(privacy ? {} : { key }) });
   }
-  if (action === 'sheet/read') return json(await readDispatchSheet(db, env));
+  if (action === 'sheet/test') {
+    const { matrices } = await readDispatchSheet(db, env, null, validatedSheetSource(body));
+    return json({ sheets: [...new Set(matrices.map(matrix => matrix.title))], rows: matrices.reduce((sum, matrix) => sum + matrix.cells.length, 0) });
+  }
+  if (action === 'sheet/read') return json(await readDispatchSheet(db, env, body.key));
   if (action === 'member') return json({ id: await saveMember(db, body, account) });
   if (action === 'practice') return json({ id: await savePractice(db, body, account) });
   if (action === 'delete') {
