@@ -179,13 +179,31 @@ footer p{margin:0;color:#34536f;font-size:.9rem}
 .achievements{background:#effaff}
 .about{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:1.4rem;margin-bottom:clamp(2rem,5vw,4rem)}
 .about p:last-child{font-size:1.11rem;max-width:40ch}
-.achievement{border-top:4px solid var(--campaign-yellow);padding:1.4rem 1rem;background:white}
-.crew-grid{display:grid;grid-template-columns:1.28fr 1fr;gap:.8rem;margin-top:.95rem}
-.crew{display:flex;align-items:center;min-width:0;border-left:4px solid var(--campaign-blue)}
-.crew-featured{grid-row:span 2;background:#eaf7ff}
-.crew-copy p{margin:0 0 .36rem;color:#005fa7;font-size:.92rem;font-weight:800}
-.crew-art{flex:0 1 52%;min-width:0;display:grid;place-items:center;align-self:stretch}
-.crew-art img{width:100%;max-width:12rem;height:auto;max-height:15rem;object-fit:contain}
+.achievement{min-width:0;border-top:4px solid var(--campaign-yellow);background:white}
+.achievement img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+.achievement-copy{padding:1.25rem}
+.campaign-note{margin:1rem 0 0;color:var(--muted);font-size:.92rem}
+.future-policy{background:#fff;border-bottom:1px solid var(--line)}
+.future-policy h2{max-width:23ch}
+.policy-slogan{font-weight:850;font-size:clamp(1.2rem,2.5vw,1.8rem);color:#005fa7}
+.campaign-wide-image{display:block;width:100%;height:auto;object-fit:contain}
+.policy-copy{max-width:64ch;margin:1.25rem 0 .65rem}
+.crew-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:.95rem}
+.crew{min-width:0;border-top:4px solid var(--campaign-blue)}
+.crew-art{
+  --portrait-height:clamp(11rem,24vw,16rem);
+  display:flex;align-items:end;justify-content:center;
+  height:calc(var(--portrait-height) * 1.21);padding:.6rem .5rem 0;
+  background:linear-gradient(145deg,#effaff 65%,#d7f4ff 65%)
+}
+.crew-art img{display:block;width:100%;height:var(--portrait-height);object-fit:contain;object-position:center bottom}
+.crew:nth-child(2) .crew-art img{height:calc(var(--portrait-height) * 1.19)}
+.crew:nth-child(3) .crew-art img{height:calc(var(--portrait-height) * 1.04)}
+.crew-copy .crew-job{margin:0 0 .36rem;color:#005fa7;font-size:.92rem;font-weight:800}
+.campaign-team{margin:clamp(1.2rem,4vw,2.5rem) 0 0;background:#eaf7ff;text-align:center;padding:.75rem}
+.campaign-team img{max-width:58rem;margin-inline:auto}
+.campaign-team figcaption{font-size:.9rem;font-weight:750;margin:.5rem 0;color:var(--muted)}
+.recruit-actions{flex-shrink:0}
 .recruit{background:#fff4bc}
 body:not(.central-page) .dispatch-hero{background:#eaf7ff;color:var(--ink);border-bottom-color:var(--campaign-yellow)}
 body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
@@ -202,7 +220,15 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
   .top-inner nav{gap:0 .75rem}
   .hero::before{left:45%}
   .hero-portrait::before{width:100%;height:69%}
-  .crew-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .crew-featured{grid-column:1 / -1;grid-row:auto}
-  .crew-art img{max-height:11rem}
+
+}
+
+@media(max-width:680px){
+  .achievements .three-grid,.crew-grid{grid-template-columns:minmax(0,1fr)}
+  .achievement img{max-width:30rem;margin-inline:auto}
+  .crew{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr)}
+  .crew-art{--portrait-height:clamp(6.2rem,25vw,9.5rem);height:auto;min-height:calc(var(--portrait-height) * 1.27);align-items:center}
+  .crew-art img{object-position:center}
+  .crew-copy{padding:.8rem}
+  .crew-copy h3{font-size:1.3rem}
 }
