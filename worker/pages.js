@@ -30,7 +30,9 @@ ${routes.map(([url, name, label]) => `<a href="${url}"${path === url ? ' aria-cu
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div></header>
 ${body}<footer><div class="wrap footer-inner"><div class="brand">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></div>
 <p>彩虹重擊 Rainbow Punch 龍舟隊的虛構競選主題網站。競選政績及政見均為幽默創作，與真實政治選舉及政府機關無關。</p>
-<a href="${instagram}" target="_blank" rel="noopener noreferrer">官方 Instagram</a></div></footer></body></html>`;
+<div class="footer-links"><a href="${instagram}" target="_blank" rel="noopener noreferrer">官方 Instagram</a>
+<div><a href="https://github.com/SoowiiXie/rainbow-punch" target="_blank" rel="noopener noreferrer">GitHub 原始碼</a>
+<p>歡迎其他龍舟隊參考、交流與改造。</p></div></div></div></footer></body></html>`;
 }
 
 function recruitLink(notices) {
@@ -71,6 +73,7 @@ function home(notices) {
 <div class="hero-copy">
 <p class="candidate-label"><span>5</span>號練習生</p>
 <h1 id="campaign-title"><span class="hero-intro">我的隊長，</span><span class="hero-name">槳晚安。</span></h1>
+<p class="candidate-aside">（唯一姓槳的候選人）</p>
 <picture class="campaign-logo">
 <source srcset="/campaign/rainbow-encore-logo.svg" type="image/svg+xml">
 <img src="/campaign/rainbow-encore-logo.png" width="1840" height="780" alt="彩虹安可 Rainbow Encore">

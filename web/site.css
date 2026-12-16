@@ -125,6 +125,9 @@ body:not(.central-page){
 .central-page .kicker{color:#914224}
 body>footer{background:#eaf7ff;color:#102c49;border-top:1px solid #d4e6f2;padding-block:1rem}
 footer p{margin:0;color:#34536f;font-size:.9rem}
+.footer-links{display:grid;gap:.4rem;flex:none}
+.footer-links a{font-weight:700}
+.footer-links p{margin-top:.15rem}
 .hero{
   position:relative;isolation:isolate;overflow:hidden;
   background:linear-gradient(117deg,#fff 0%,#effaff 61%,#d8f4ff 100%);
@@ -158,6 +161,7 @@ footer p{margin:0;color:#34536f;font-size:.9rem}
 .hero-intro,.hero-name{display:block}
 .hero-intro{font-size:clamp(1.55rem,4vw,3.5rem);margin-bottom:.21em}
 .hero-name{font-size:clamp(3.65rem,8.5vw,7.55rem);transform:skewX(-5deg);transform-origin:bottom left;white-space:nowrap}
+.candidate-aside{margin:.4rem 0 0;font-size:clamp(.875rem,1.45vw,1rem);font-weight:750;color:#34536f}
 .campaign-logo{display:block;width:min(100%,25rem);margin:.75rem 0 0}
 .campaign-logo img{display:block;width:100%;height:auto}
 .hero-portrait{grid-area:portrait;position:relative;align-self:center;display:grid;place-items:center}
@@ -179,9 +183,11 @@ footer p{margin:0;color:#34536f;font-size:.9rem}
 .achievements{background:#effaff}
 .about{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:1.4rem;margin-bottom:clamp(2rem,5vw,4rem)}
 .about p:last-child{font-size:1.11rem;max-width:40ch}
-.achievement{min-width:0;border-top:4px solid var(--campaign-yellow);background:white}
-.achievement img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
-.achievement-copy{padding:1.25rem}
+.achievements .three-grid{margin-top:.85rem}
+.achievement{min-width:0;border-top:4px solid var(--campaign-yellow);background:white;padding:1rem}
+.achievement img{display:block;width:min(100%,9rem);height:auto;aspect-ratio:1;object-fit:contain}
+.achievement-copy{min-width:0;margin-top:.75rem}
+.achievement-copy p{margin:.4rem 0 0}
 .campaign-note{margin:1rem 0 0;color:var(--muted);font-size:.92rem}
 .future-policy{background:#fff;border-bottom:1px solid var(--line)}
 .future-policy h2{max-width:23ch}
@@ -225,7 +231,16 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 
 @media(max-width:680px){
   .achievements .three-grid,.crew-grid{grid-template-columns:minmax(0,1fr)}
-  .achievement img{max-width:30rem;margin-inline:auto}
+  .achievements .three-grid{gap:.55rem}
+  .achievement{
+    --policy-image:clamp(90px,26vw,110px);
+    display:grid;grid-template-columns:var(--policy-image) minmax(0,1fr);
+    align-items:center;gap:.7rem;padding:.65rem
+  }
+  .achievement img{width:100%}
+  .achievement-copy{margin:0}
+  .achievement-copy h3{font-size:1.2rem}
+  .achievement-copy p{line-height:1.5}
   .crew{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr)}
   .crew-art{--portrait-height:clamp(6.2rem,25vw,9.5rem);height:auto;min-height:calc(var(--portrait-height) * 1.27);align-items:center}
   .crew-art img{object-position:center}
