@@ -21,7 +21,7 @@ function exampleDispatchTsv(year) {
       ['1',prefix + '甲','77.5','左>右','',prefix + '乙','80','','1'],
       ['2',prefix + '丙','73','','',prefix + '丁','75','左<右','2'],
       ['左重','150.5','','','','右重','155'],
-      ['舵手','虛構舵手','','','','左右差','-4.5','總重','305.5'],
+      ['舵手','虛構舵手','70','均可','','左右差','-4.5','總重','375.5'],
     ].map(row => Array.from({ length:9 }, (_, i) => row[i] ?? ''));
   }
   return [...boat('範例晨船','10/12','09:00-10:30','虛構晨'), [],
@@ -40,8 +40,8 @@ function option(value, label, selected) {
   return `<option value="${d(value)}" ${selected ? 'selected' : ''}>${d(label)}</option>`;
 }
 
-function preferenceSelect(pref) {
-  return `<label>槳側偏好<select name="preference">${Object.entries(paddleLabels).map(([value, label]) => option(value, label, value === pref)).join('')}</select></label>`;
+function preferenceSelect(pref, name = 'preference', title = '槳側偏好') {
+  return `<label>${title}<select name="${name}">${Object.entries(paddleLabels).map(([value, label]) => option(value, label, value === pref)).join('')}</select></label>`;
 }
 
 function practiceCaption(p) {
@@ -68,6 +68,8 @@ function draftMetadata(boat) {
   ${input('coach', '教練', boat.coach, 'text', 'maxlength="100"')}
   ${input('warmup', '熱身', boat.warmup, 'text', 'maxlength="100"')}
   ${input('helm', '舵手', boat.helm, 'text', 'maxlength="100"')}
+  ${input('helmWeight', '舵手體重（公斤）', boat.helmWeight, 'text', 'inputmode="decimal" placeholder="未知可留白"')}
+  ${preferenceSelect(boat.helmPreference ?? '', 'helmPreference', '舵手槳側偏好')}
   </div>${notesField(boat.notes, '船次備註')}`;
 }
 
@@ -84,10 +86,10 @@ function seatFields(seat = {}, i) {
   <label>依隊員主檔帶入<select name="memberId"><option value="">自由輸入</option>
   ${members.filter(m => m.active || m.id === seat.memberId).map(m => option(m.id, [m.nickname, m.name].filter(Boolean).join(' · ') + (m.active ? '' : '（停用）'), seat.memberId === m.id)).join('')}</select></label>
   ${input('weight', '體重（公斤）', seat.weight, 'text', 'inputmode="decimal" placeholder="未知可留白"')}
-  ${preferenceSelect(seat.preference ?? '')}${checkbox('other', '他船', seat.other)}
+  ${preferenceSelect(seat.preference ?? '')}
   </div>
   ${input('seatNotes', '座位備註', seat.notes, 'text', 'maxlength="300"')}
-  </details><button type="button" class="subtle" data-d="remove-seat">移除此座位</button></fieldset>`;
+  </details>${checkbox('other', '他船', seat.other)}<button type="button" class="subtle" data-d="remove-seat">移除此座位</button></fieldset>`;
 }
 
 function seatsMarkup(seats, preview = true) {
@@ -112,13 +114,7 @@ function seatDataFrom(container) {
 function boatDataFrom(container) {
   const get = name => container.querySelector('[name="' + name + '"]').value;
   return { name: get('name'), rows: Number(get('rows')), kind: get('kind'), training: get('training'), coach: get('coach'),
-    warmup: get('warmup'), helm: get('helm'), notes: get('notes'), seats: seatDataFrom(container) };
-}
-
-function weightsMarkup(weights) {
-  return `<div class="weight-summary" aria-label="重量統計">
-  ${[['左重', weights.left], ['右重', weights.right], ['左右差', weights.difference], ['總重', weights.total]].map(([name, amount]) => `<div><span>${name}</span><strong>${amount} kg</strong></div>`).join('')}
-  </div>${weights.missing ? `<p class="dispatch-warning">有 ${weights.missing} 筆槳手體重未知，以上為已知重量小計。</p>` : ''}`;
+    warmup: get('warmup'), helm: get('helm'), helmWeight: get('helmWeight').trim(), helmPreference: get('helmPreference'), notes: get('notes'), seats: seatDataFrom(container) };
 }
 
 function warningsHere(container, warnings) {
@@ -141,8 +137,9 @@ function drawing(container) {
     if (seat.weight && (!/^\d+(?:\.\d{1,3})?$/.test(seat.weight) || weight > 500 || weight <= 0)) warnings.push(key + ' 的體重格式需修正。');
     return { ...seat, weight: weight > 0 && weight <= 500 ? weight : null };
   });
+  if (boat.helmWeight && !validDisplayWeight(boat.helmWeight)) warnings.push('舵手的體重格式需修正。');
   const target = container.querySelector('[data-seat-preview]');
-  target.innerHTML = '<div data-preview-warnings></div>' + weightsMarkup(weightSummary(seats)) + dragonMarkup({ ...boat, seats }, true);
+  target.innerHTML = '<div data-preview-warnings></div>' + dragonMarkup({ ...boat, seats }) + weightsMarkup(weightSummary(seats, boat.helmWeight));
   warningsHere(target.querySelector('[data-preview-warnings]'), [...new Set(warnings)]);
 }
 
@@ -197,7 +194,7 @@ function boatsTab() {
     ${boat.snapshotId ? `<button type="button" class="subtle" data-d="unpublish" data-id="${boat.id}">取消發布</button>` :
       `<button type="button" class="subtle" data-d="delete-boat" data-id="${boat.id}">刪除草稿</button>`}
     <label class="check"><input type="checkbox" name="batchBoat" value="${boat.id}" ${dispatch.selection.has(boat.id) ? 'checked' : ''}>加入批次</label></div>
-    <details><summary>座位圖與重量</summary>${weightsMarkup(boat.weights)}${dragonMarkup(boat, true)}</details></article>`).join('')}</li>`;
+    <details><summary>座位圖與重量</summary>${dragonMarkup(boat)}${weightsMarkup(boat.weights)}</details></article>`).join('')}</li>`;
   }).join('')}</ul></section>` : '<p class="empty">還沒有練習場次。可手動新增，或先匯入排船。</p>'}`;
 }
 
@@ -338,7 +335,7 @@ function settingsTab() {
   <button type="button" class="subtle" data-d="tab" data-id="import">回匯入排船</button></div>
   <div data-sheet-settings-feedback role="status"></div></form></section>
   <section class="admin-card"><h2>公開名單與座位</h2><p>這項設定會立即套用到所有允許訪客查看的排船，包括歷史排船。</p>
-  <form data-d-form="privacy" class="admin-form">${checkbox('namesPublic', '公開當次隊員名稱、實際座位與舵手', state.namesPublic)}<div><button>儲存公開設定</button></div></form></section>
+  <form data-d-form="privacy" class="admin-form">${checkbox('namesPublic', '公開當次排船名單、座位、體重與槳側等資料', state.namesPublic)}<div><button>儲存公開設定</button></div></form></section>
   <section class="admin-card"><h2>排船資料匯出</h2><a class="button subtle" href="/api/admin/dispatch/export" download="rainbow-punch-dispatch.json">下載管理用 JSON</a></section>`;
 }
 
@@ -668,7 +665,7 @@ async function dispatchSubmit(event) {
         return;
       }
       case 'privacy':
-        if (values.namesPublic && !confirm('確認公開所有已允許訪客查看的排船名單及實際座位，包含歷史排船？')) return;
+        if (values.namesPublic && !confirm('確認公開所有已允許訪客查看的排船名單、座位、體重與槳側等資料，包含歷史排船？')) return;
         await dispatchApi('privacy', { namesPublic: Boolean(values.namesPublic) });
         break;
       case 'sheet': {

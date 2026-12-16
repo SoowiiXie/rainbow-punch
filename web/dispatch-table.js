@@ -1,5 +1,5 @@
 // Shared by the Worker and browser. No browser APIs are used until clipboard parsing is requested.
-const paddleLabels = { '': '未設定', L: '左槳', R: '右槳', both: '均可', 'L>R': '左優於右', 'R>L': '右優於左' };
+const paddleLabels = { '': '未設定', L: '左槳', R: '右槳', both: '均可', 'L>R': '左>右', 'R>L': '左<右' };
 const dispatchText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 function paddlePreference(value) {
@@ -221,10 +221,25 @@ function statsIn(line, stats) {
   }
 }
 
+function readHelm(value) {
+  let name = asLayout(value).replace(/[()，,;]+/g, ' ').trim();
+  let helmPreference = '';
+  const segments = name.split(/\s+/);
+  // Consume only recognized suffixes. Names remain intact, including spaces.
+  const preference = segments.length > 1 ? paddlePreference(segments.at(-1)) : null;
+  if (preference) {
+    helmPreference = preference;
+    name = segments.slice(0, -1).join(' ');
+  }
+  const match = name.match(/^(.*?)(?:\s+|體重[:：]?)(\d+(?:\.\d{1,3})?)(?:\s*(?:kg|公斤))?$/i);
+  const helmWeight = match && match[1].trim() && Number(match[2]) > 0 && Number(match[2]) <= 500 ? Number(match[2]) : null;
+  return { helm: helmWeight === null ? name : match[1].trim(), helmWeight, helmPreference };
+}
+
 function readBoatGrid(matrix, anchor, limit, warnings) {
   const seats = [];
   const sourceStats = {};
-  let helm = '';
+  let helm = { helm:'', helmWeight:null, helmPreference:'' };
   let physical = 0;
   let maxRow = 0;
   let ended = false;
@@ -237,7 +252,7 @@ function readBoatGrid(matrix, anchor, limit, warnings) {
       ended = true;
       statsIn(asLayout(line), sourceStats);
       const match = line.match(/舵手\s*[:：]?\s*(.*?)(?=\s*(?:左重|右重|左右差|總重|他船)|$)/);
-      if (match?.[1]) helm = match[1].trim();
+      if (match?.[1]) helm = readHelm(match[1]);
       last = y;
       continue;
     }
@@ -271,16 +286,13 @@ function readBoatGrid(matrix, anchor, limit, warnings) {
     if (dedupe.has(key)) warnings.push('重複座位 ' + key + '，請在預覽修正。');
     dedupe.add(key);
   }
-  const missing = seats.some(seat => !/^\d+(?:\.\d+)?$/.test(seat.weight) || Number(seat.weight) <= 0);
-  if (Object.keys(sourceStats).length && missing) warnings.push('有槳手體重未知，原表加總無法完整核對。');
-  if (!missing) {
-    const pounds = side => seats.filter(seat => side === seat.side).reduce((sum, seat) => sum + Number(seat.weight), 0);
-    const left = pounds('L');
-    const right = pounds('R');
-    const recomputed = { left, right, difference: left - right, total: left + right };
-    if (Object.entries(sourceStats).some(([key, value]) => Math.abs(recomputed[key] - value) > 0.051)) warnings.push('原表重量統計與重算不符，以當次實際座位為準。');
-  }
-  return { seats, sourceStats, rows: Math.min(30, Math.max(10, maxRow)), helm, last };
+  const weights = weightSummary(seats, helm.helmWeight);
+  const fields = Object.entries(sourceStats);
+  if (fields.length && weights.missing) warnings.push('有槳手體重未知，原表加總無法完整核對。');
+  if (Object.hasOwn(sourceStats, 'total') && weights.helmMissing) warnings.push('舵手體重未知，無法核對原表總重。');
+  if (!weights.missing && fields.some(([key, value]) => (key !== 'total' || !weights.helmMissing) &&
+    Math.abs(weights[key] - value) > 0.051)) warnings.push('原表重量統計與重算不符，以當次實際座位為準。');
+  return { seats, sourceStats, rows: Math.min(30, Math.max(10, maxRow)), ...helm, last };
 }
 
 function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
@@ -303,30 +315,54 @@ function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
   });
 }
 
-function dragonMarkup(boat, admin = false) {
+function dragonMarkup(boat) {
   const seats = new Map((boat.seats ?? []).map(seat => [seat.side + seat.row, seat]));
   const head = '<svg viewBox="0 0 128 80" role="img" aria-label="龍頭"><path d="M32 77 30 54 12 55 27 36 14 13 44 28 64 7 84 28 114 13 101 36 116 55 98 54 96 77Z" fill="#125543" stroke="#f6b76f" stroke-width="4"/><path d="M46 60 64 71 82 60M37 45h14m26 0h14" fill="none" stroke="#ffe7a8" stroke-width="5" stroke-linecap="round"/><path d="M54 55h20" stroke="#ff8055" stroke-width="4"/></svg>';
   const tail = '<svg viewBox="0 0 100 54" role="img" aria-label="船尾"><path d="M15 3Q21 28 50 48 79 28 85 3Z" fill="#125543" stroke="#f6b76f" stroke-width="3"/></svg>';
-  const seatContent = (side, row) => {
+  const info = (weight, preference) => dispatchText(validDisplayWeight(weight) ? Number(weight) + ' kg' : '—') +
+    ' · ' + dispatchText(paddleLabels[preference] === '未設定' ? '—' : paddleLabels[preference] || '—');
+  const seatCell = (side, row) => {
     const seat = seats.get(side + row);
-    if (!seat) return '<span class="boat-empty">' + (boat.seats ? '空位' : '—') + '</span>';
-    const meta = admin ? '<small>' + (seat.weight === null || seat.weight === '' ? '體重未知' : dispatchText(seat.weight) + ' kg') +
-      ' · ' + dispatchText(paddleLabels[seat.preference ?? '']) + (seat.other ? ' · 他船' : '') + '</small>' : '';
-    return '<strong>' + dispatchText(seat.name) + '</strong>' + meta;
+    if (!seat) return '<div><span class="boat-empty">' + (boat.seats ? '空位' : '—') + '</span></div>';
+    return `<div${seat.other ? ' class="dragon-other"' : ''}><strong>${dispatchText(seat.name)}</strong>
+      <small>${info(seat.weight, seat.preference)}${seat.other ? ' · 他船' : ''}</small></div>`;
   };
+  const helm = boat.seats
+    ? '<div class="dragon-helm">舵手 ' + dispatchText(boat.helm || '—') + '<small>' + info(boat.helmWeight, boat.helmPreference) + '</small></div>'
+    : '';
   return '<div class="dragon"><div class="dragon-head">' + head + '</div><div class="dragon-hull"><div class="dragon-row dragon-labels"><span>左槳</span><span>排</span><span>右槳</span></div>' +
-    Array.from({ length: boat.rows }, (_, i) => '<div class="dragon-row"><div>' + seatContent('L', i + 1) + '</div><span>' + (i + 1) + '</span><div>' +
-      seatContent('R', i + 1) + '</div></div>').join('') + '<div class="dragon-helm">舵手 ' + dispatchText(boat.helm || '—') +
-    '</div></div><div class="dragon-tail">' + tail + '</div></div>';
+    Array.from({ length: boat.rows }, (_, i) => '<div class="dragon-row">' + seatCell('L', i + 1) + '<span>' + (i + 1) + '</span>' +
+      seatCell('R', i + 1) + '</div>').join('') + helm + '</div><div class="dragon-tail">' + tail + '</div>' +
+    ([...seats.values()].some(seat => seat.other) ? '<p class="dragon-legend"><span aria-hidden="true"></span>他船</p>' : '') + '</div>';
 }
 
-function weightSummary(seats) {
+function validDisplayWeight(value) {
+  return (typeof value === 'number' || typeof value === 'string') && /^\d+(?:\.\d{1,3})?$/.test(String(value)) && Number(value) > 0 && Number(value) <= 500;
+}
+
+function weightSummary(seats, helmWeight) {
   const sum = { left: 0, right: 0, missing: 0 };
   for (const seat of seats) {
-    if (seat.weight === null) sum.missing++;
-    else sum[seat.side === 'L' ? 'left' : 'right'] += Math.round(seat.weight * 1000);
+    if (!validDisplayWeight(seat.weight)) sum.missing++;
+    else sum[seat.side === 'L' ? 'left' : 'right'] += Math.round(Number(seat.weight) * 1000);
   }
   const { left, right, missing } = sum;
-  return { left: left / 1000, right: right / 1000, difference: (left - right) / 1000, total: (left + right) / 1000, missing };
+  const helmMissing = !validDisplayWeight(helmWeight);
+  const helm = helmMissing ? null : Number(helmWeight);
+  const knownTotal = left + right + (helmMissing ? 0 : Math.round(helm * 1000));
+  return { left: left / 1000, right: right / 1000, difference: (left - right) / 1000,
+    total: knownTotal / 1000, missing, helm, helmMissing };
 }
 
+function weightsMarkup(weights) {
+  const partial = weights.missing || weights.helmMissing;
+  const details = [];
+  if (weights.missing) details.push('有 ' + weights.missing + ' 筆槳手體重未知，左右數值按已知體重計算。');
+  if (weights.helmMissing) details.push('舵手體重未知，小計未包含舵手。');
+  const signed = weights.difference > 0 ? '+' + weights.difference : weights.difference;
+  const metrics = [['左重', weights.left], ['右重', weights.right], ['左右差', signed],
+    [partial ? '已知重量小計' : '總重', weights.total]];
+  return '<div class="weight-summary" aria-label="重量統計">' + metrics.map(([name, amount]) =>
+    '<div><span>' + name + '</span><strong>' + amount + ' kg</strong></div>').join('') +
+    '</div>' + (details.length ? '<p class="dispatch-warning">' + details.join('') + '</p>' : '');
+}

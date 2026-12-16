@@ -17,7 +17,7 @@ function syntheticGrid(name, date, hour, prefix) {
     ['1', prefix + ' (A/B)', '77.5', '左>右', '', prefix + ' R', '80', '', '1'],
     ['2', prefix + ' II', '73', '', '', prefix + ' R2', '75', '左<右', '2'],
     ['左重', '150.5', '', '', '', '右重', '155'],
-    ['舵手', '合成舵手', '', '', '', '左右差', '-4.5', '總重', '305.5'],
+    ['舵手', '合成舵手', '70', '均可', '', '左右差', '-4.5', '總重', '375.5'],
   ].map(row => Array.from({ length: 9 }, (_, i) => row[i] ?? ''));
 }
 const left = syntheticGrid('測試甲船', '10/12', '09:00-10:30', '合成甲');
@@ -35,9 +35,11 @@ assert.equal(explicit[0].dateBasis, undefined);
 assert.equal(single[0].coach, '合成教練');
 assert.equal(single[0].warmup, '合成熱身');
 assert.equal(single[0].helm, '合成舵手');
+assert.equal(single[0].helmWeight, 70);
+assert.equal(single[0].helmPreference, 'both');
 assert.equal(single[0].seats[0].name, '合成甲 (A/B)');
 assert.equal(single[0].seats[0].preference, 'L>R');
-assert.deepEqual(single[0].sourceStats, { left:150.5, right:155, difference:-4.5, total:305.5 });
+assert.deepEqual(single[0].sourceStats, { left:150.5, right:155, difference:-4.5, total:375.5 });
 const mixedRows = left.map((row, i) => ['', ...row, '', '', ...right[i]]);
 const mixed = parseDispatchMatrix(join([...mixedRows, [], [], ...below.map(row => ['', ...row])]), { year: '2026' });
 assert.deepEqual(mixed.map(boat => [boat.name, boat.practice.date]), [
@@ -145,9 +147,10 @@ const member = await query(admin + 'member', 200, { nickname:'合成甲 (A/B)', 
 let result = await query(admin + 'members/import', 200, { items: [{ nickname:'合成甲 (A/B)', weight:77.5, preference:'both', update:true }, { name:'合成右側', weight:'' }] }, 'staff');
 assert.equal(result.results[0].id, member.id);
 const { id: practiceId } = await query(admin + 'practice', 200, { ...single[0].practice, notes:'PRIVATE_NOTIFICATION' }, 'staff');
-const boat = { ...single[0], practiceId, rows: 3, notes: 'PRIVATE_DATA' };
+const boat = { ...single[0], practiceId, rows: 3, notes: 'PRIVATE_DATA',
+  seats:single[0].seats.map((seat,index)=>index===0 ? {...seat,other:true,notes:'PRIVATE_SEAT'} : seat) };
 const saved = await query(admin + 'boat', 200, boat, 'staff');
-assert.deepEqual(saved.weights, { left:150.5, right:155, difference:-4.5, total:305.5, missing:0 });
+assert.deepEqual(saved.weights, { left:150.5, right:155, difference:-4.5, total:375.5, missing:0, helm:70, helmMissing:false });
 const id = saved.id;
 await query(admin + 'boat', 400, { ...boat, name:'衝突座位', seats:[boat.seats[0], boat.seats[0]] }, 'staff');
 await query(admin + 'boat', 400, { ...boat, name:'超出座位', rows:1 }, 'staff');
@@ -178,9 +181,22 @@ assert.match(publicHtml, /龍頭/);
 assert.doesNotMatch(publicHtml, /合成甲|PRIVATE|77\.5|305\.5/);
 await query(admin + 'privacy', 200, { namesPublic:true }, 'super');
 publicData = await query('/api/dispatch', 200);
-assert.deepEqual(Object.keys(publicData.boats[0].seats[0]).sort(), ['name', 'row', 'side']);
+assert.deepEqual(Object.keys(publicData.boats[0].seats[0]).sort(), ['name', 'other', 'preference', 'row', 'side', 'weight']);
 assert.equal(publicData.boats[0].seats[0].name, '合成甲 (A/B)');
-assert.doesNotMatch(JSON.stringify(publicData), /77\.5|PRIVATE|preference|memberId/);
+assert.equal(publicData.boats[0].seats[0].weight,77.5);
+assert.equal(publicData.boats[0].seats[0].other,true);
+assert.equal(publicData.boats[0].weights.total,375.5);
+assert.equal(publicData.boats[0].helmPreference,'both');
+assert.equal(publicData.boats[0].helmWeight,70);
+assert.doesNotMatch(JSON.stringify(publicData), /PRIVATE|memberId|paddler/);
+const visibleHtml = await query('/dispatch?date=2026-10-12', 200);
+assert.match(visibleHtml, /星期一/);
+assert.match(visibleHtml, /合成教練/);
+assert.match(visibleHtml, /合成熱身/);
+assert.match(visibleHtml, /舵手 合成舵手/);
+assert.match(visibleHtml, /dragon-other/);
+assert.match(visibleHtml, /左&amp;gt;右|左&gt;右/);
+assert.match(visibleHtml, /總重<\/span><strong>375\.5 kg/);
 
 state = await query(admin + 'state', 200, undefined, 'staff');
 const m = state.members.find(item => item.id === member.id);
@@ -188,7 +204,7 @@ await query(admin + 'member', 200, { id:member.id, version:m.version, nickname:'
 const original = state.boats.find(b => b.id === id);
 assert.equal(original.seats[0].memberId, member.id);
 await query(admin + 'practice', 200, { id:practiceId, version:1, ...single[0].practice, venue:'新地點' }, 'staff');
-await query(admin + 'boat', 200, { ...boat, id, version:currentVersion(), name:'草稿改名',
+await query(admin + 'boat', 200, { ...boat, id, version:currentVersion(), name:'草稿改名', helmWeight:null, helmPreference:'',
   seats:[{ ...boat.seats[0], name:'草稿座位', memberId:member.id, weight:98 }] }, 'staff');
 publicData = await query('/api/dispatch', 200);
 assert.equal(publicData.boats[0].name, '測試甲船');
@@ -202,6 +218,8 @@ const exported = await query(admin + 'export', 200, undefined, 'staff');
 assert.equal(exported.publications.length, 2);
 assert.deepEqual(exported.publications.map(snapshot => snapshot.data.boat.seats[0].weight).sort(), [77.5, 98]);
 assert.equal((await query('/api/dispatch', 200)).boats[0].name, '草稿改名');
+assert.match(await query('/dispatch?date=2026-10-12', 200), /已知重量小計[\s\S]*舵手體重未知/);
+assert.equal(exported.publications.find(snapshot=>snapshot.data.boat.helmWeight===70).data.boat.weights.total,375.5);
 await query(admin + 'privacy', 200, { namesPublic:false }, 'super');
 assert.equal((await query('/api/dispatch', 200)).boats[0].seats, undefined);
 assert.equal(superadmin.account.role, 'super');

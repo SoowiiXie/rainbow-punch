@@ -85,6 +85,7 @@ function boatData(body, members) {
   }
   return { details: { name, rows, kind: shortText(body.kind, '船型'), training: shortText(body.training, '訓練'),
     coach: shortText(body.coach, '教練'), warmup: shortText(body.warmup, '熱身'), helm: shortText(body.helm, '舵手'),
+    helmWeight: decimalWeight(body.helmWeight, '舵手'), helmPreference: preferenceOf(body.helmPreference, '舵手'),
     notes: shortText(body.notes, '船次備註', 1200) }, seats, warnings };
 }
 
@@ -92,10 +93,19 @@ async function setting(db, key) {
   return (await sql(db, 'SELECT value FROM site_settings WHERE key=?', key).first())?.value;
 }
 
+function withBoatWeights(boat) {
+  return { ...boat, helmWeight:boat.helmWeight ?? null, helmPreference:boat.helmPreference ?? '',
+    weights:weightSummary(boat.seats, boat.helmWeight) };
+}
+
 function parseBoat(row) {
-  const seats = JSON.parse(row.seats);
-  return { id: row.id, practiceId: row.practice_id, version: row.version, snapshotId: row.snapshot_id,
-    ...JSON.parse(row.details), seats, weights: weightSummary(seats) };
+  return withBoatWeights({ id: row.id, practiceId: row.practice_id, version: row.version, snapshotId: row.snapshot_id,
+    ...JSON.parse(row.details), seats:JSON.parse(row.seats) });
+}
+
+function readPublication(data) {
+  const snapshot = JSON.parse(data);
+  return { ...snapshot, boat:withBoatWeights(snapshot.boat) };
 }
 
 async function saveMember(db, body, account) {
@@ -166,7 +176,7 @@ async function saveBoat(db, body, account, members, importing = false) {
       WHERE p.id<>? AND p.date=? AND p.starts<? AND p.ends>?`, seating, practiceId, selectedPractice.date, selectedPractice.ends, selectedPractice.starts).all();
     if (overlap.results.length) warnings.push('部分槳手同時出現在其他重疊時段，請確認。');
   }
-  return { id, practiceId, warnings, weights: weightSummary(seats) };
+  return { id, practiceId, warnings, weights: weightSummary(seats, details.helmWeight) };
 }
 
 async function publishBoat(db, body, account) {
@@ -212,7 +222,7 @@ function dispatchBoatRows(boats) {
 
 function dispatchExportRows(members, practices, boats, history) {
   return { members, practices, boats: dispatchBoatRows(boats),
-    publications: history.map(row => ({ ...row, data: JSON.parse(row.data) })) };
+    publications: history.map(row => ({ ...row, data: readPublication(row.data) })) };
 }
 
 async function dispatchState(db, env, account) {
@@ -238,10 +248,15 @@ async function publicDispatch(db, url) {
       CASE WHEN ${dateExpr} >= ? THEN ${dateExpr} END ASC, ${dateExpr} DESC,
       json_extract(p.data,'$.practice.starts') ASC LIMIT 60`, date, date, localDate(), localDate()).all()).results;
   const boats = rows.map(({ data }) => {
-    const { boat, practice } = JSON.parse(data);
+    const { boat, practice } = readPublication(data);
     return { id: boat.id, date: practice.date, venue: practice.venue, starts: practice.starts, ends: practice.ends,
       name: boat.name, kind: boat.kind, training: boat.training, rows: boat.rows,
-      ...(namesPublic ? { seats: boat.seats.map(({ side, row, name }) => ({ side, row, name })), helm: boat.helm } : {}) };
+      ...(namesPublic ? {
+        seats: boat.seats.map(({ side, row, name, weight, preference, other }) =>
+          ({ side, row, name, weight:weight ?? null, preference:preference ?? '', other:Boolean(other) })),
+        coach:boat.coach, warmup:boat.warmup, helm:boat.helm,
+        helmWeight:boat.helmWeight, helmPreference:boat.helmPreference, weights:boat.weights,
+      } : {}) };
   });
   return { namesPublic, boats };
 }

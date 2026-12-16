@@ -20,7 +20,7 @@ async function siteMcp(request, env) {
   // Sites may fetch protocol and schema metadata when publishing the canonical plugin.
   if (input.method === 'server/discover') return mcpResult(id, { supportedVersions: [mcpProtocol], capabilities: { tools: {} } });
   if (input.method === 'initialize') return mcpResult(id, { protocolVersion: mcpProtocol, capabilities: { tools: {} },
-    serverInfo: { name: '彩虹重擊', version: '1.1.0' }, instructions: mcpRules });
+    serverInfo: { name: '彩虹重擊', version: '1.2.0' }, instructions: mcpRules });
   if (input.method === 'notifications/initialized') return new Response(null, { status: 202 });
   if (input.method === 'tools/list') return mcpResult(id, { tools: siteMcpTools });
   if (input.method !== 'tools/call') return mcpError(id, -32601, '不支援此 MCP 方法。');
@@ -123,7 +123,7 @@ async function siteMcpQuery(env, args) {
     const dateField = "json_extract(data,'$.practice.date')";
     return mcpRows(db, { select:'SELECT id,boat_id,created_at,visible,data FROM dispatch_publications', order:'created_at DESC,id' }, args,
       [exactId(args), [args.boatId,'boat_id=?',args.boatId], searchName(args,"json_extract(data,'$.boat.name')"), ...dateFilters(args,dateField),
-        ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), data:JSON.parse(row.data) }));
+        ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), data:readPublication(row.data) }));
   }
   return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.version AS practice_version,pub.visible AS public_visible FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
     args, [exactId(args,'b.id'), [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
@@ -247,8 +247,8 @@ async function siteMcpImport(env, args) {
       const duplicate = existingPractice ? await sql(db, 'SELECT id,version FROM dispatch_boats WHERE practice_id=? AND name_key=?',
         existingPractice.id, normalizeName(details.name)).first() : null;
       const ambiguity = duplicate && duplicate.id !== item.id ? { message:'同一場次已有同名船次，更新須指明此 id 與 version。', ...duplicate } : undefined;
-      preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, warnings:[...(item.tableWarnings ?? []), ...warnings],
-        weights:weightSummary(seats), ...(ambiguity ? { duplicate:ambiguity } : {}) });
+      preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, helm:details.helm, helmWeight:details.helmWeight, helmPreference:details.helmPreference, warnings:[...(item.tableWarnings ?? []), ...warnings],
+        weights:weightSummary(seats, details.helmWeight), ...(ambiguity ? { duplicate:ambiguity } : {}) });
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
       preview.push({ index, status:error.status, error:error.message, warnings:item.tableWarnings ?? [] });

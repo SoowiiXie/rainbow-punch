@@ -286,3 +286,13 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .river-weather-status,.river-weather-credit{font-size:.82rem;color:var(--muted)}
 .river-weather-status{margin:.25rem 0 0}
 .river-weather-credit p{margin:0 0 .3rem}
+
+.dragon-row .dragon-other{background:#fff0cb;color:#322817}
+.dragon-row .dragon-other small{color:#523c23}
+.dragon-legend{margin:.2rem 0 0;color:var(--ink);font-size:.88rem}
+.dragon-legend span{display:inline-block;width:.9rem;height:.9rem;margin-right:.4rem;vertical-align:-.1rem;background:#fff0cb;border:1px solid #9b793c}
+.dragon-helm small{display:block;color:#e1eee5;font-size:.8rem}
+.public-boat-staff{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin:.5rem 0}
+.public-boat-staff div{display:flex;align-items:baseline;gap:.35rem;min-width:0;overflow-wrap:anywhere}
+.public-boat-staff dt{font-weight:750;flex:none}
+.public-boat-staff dd{margin:0;min-width:0}

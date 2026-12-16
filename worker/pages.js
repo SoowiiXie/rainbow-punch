@@ -261,12 +261,15 @@ function dispatchPage({ boats, namesPublic }, date, theme) {
   }
   const sections = [...practices.values()].map((group, index) => {
     const practice = group[0];
-    return `<section class="practice-card"><header><time datetime="${practice.date}">${practice.date}</time>
+    return `<section class="practice-card"><header><time datetime="${practice.date}">${practice.date}（星期${"日一二三四五六"[new Date(practice.date).getUTCDay()]}）</time>
       <h2>${dispatchText(practice.venue)}</h2><p>${practice.starts}–${practice.ends} · ${group.length} 艘船</p></header>
       ${group.map((boat, j) => `<details class="public-boat"${index === 0 && j === 0 ? ' open' : ''}><summary>
       <strong>${dispatchText(boat.name)}</strong><span>${[boat.kind, boat.training, boat.rows + ' 排'].filter(Boolean).map(dispatchText).join(' · ')}</span></summary>
-      ${namesPublic ? '' : '<p class="boat-private">隊伍尚未開放名單及實際座位。圖示顯示船型排數。</p>'}
-      ${dragonMarkup(boat)}</details>`).join('')}</section>`;
+      ${namesPublic ? `<dl class="public-boat-staff">
+      <div><dt>教練</dt><dd>${dispatchText(boat.coach || '—')}</dd></div>
+      <div><dt>熱身負責人</dt><dd>${dispatchText(boat.warmup || '—')}</dd></div>
+      </dl>` : '<p class="boat-private">隊伍尚未開放名單及實際座位。圖示顯示船型排數。</p>'}
+      ${dragonMarkup(boat)}${namesPublic ? weightsMarkup(boat.weights) : ''}</details>`).join('')}</section>`;
   }).join('');
   return `<main id="main" class="dispatch-page">
   <div class="dispatch-hero"><div class="wrap"><p class="kicker">${theme === 'campaign' ? '智慧交通局' : '彩虹重擊龍舟隊'}</p><h1>${theme === 'campaign' ? '龍舟排船系統' : '排船系統'}</h1>

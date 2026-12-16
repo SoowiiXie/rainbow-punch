@@ -17,13 +17,13 @@ const mcpMember = { id: mcpId, version: mcpVersion, name: mcpString(100), nickna
 const mcpSeat = mcpObject({ row: mcpInt(1, 30), side: mcpEnum('L', 'R'), name: mcpString(100), memberId: { type: ['string','null'], maxLength: 100 },
   weight: mcpWeight, preference: mcpMember.preference, other: mcpBool, notes: mcpString(300) }, ['row','side','name']);
 const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100),
-  warmup: mcpString(100), helm: mcpString(100), notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
+  warmup: mcpString(100), helm: mcpString(100), helmWeight: mcpWeight, helmPreference: mcpMember.preference, notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
 const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcpEnum(...categories), publish_date: mcpDate,
   audience: mcpEnum('shared','official','campaign'), link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
   name: mcpString(100), source_name: mcpString(100), source_code: mcpString(100), provider: mcpString(100),
   image_url: mcpString(1000), watch_url: mcpString(1000), backup_url: mcpString(1000), description: mcpString(600),
   mode: mcpEnum('embed','image','link','pending'), sort_order: mcpInt(0,9999), active: mcpBool };
-const mcpRules = '只在站主明確要求管理彩虹重擊時使用。查詢與寫入分開；先查 ID 及最新版本，討論或提議不觸發寫入。可依明確要求批次執行。私人名單、體重與登入資訊不得對外分享。';
+const mcpRules = '只在站主明確要求管理彩虹重擊時使用。查詢與寫入分開；先查 ID 及最新版本，討論或提議不觸發寫入。可依明確要求批次執行。非公開名單與體重及登入資訊不得對外分享。';
 
 const siteMcpTools = [
   { name: 'theme_manage', description: '以 get 查詢首頁主題及版本。站主明確要求時，以 update 加入最新 version 並指定 default_home_theme 或 campaign_enabled；也可同時設定兩者。' + mcpRules,
@@ -35,7 +35,7 @@ const siteMcpTools = [
       expectedUpdatedAt: mcpString(32), fields: mcpObject(mcpContent) }, ['kind','action']), annotations: { destructiveHint: true } },
   { name: 'member_manage', description: '批次新增或更新隊員主檔。更新使用 id、version；名稱重複會列候選，勿自行合併。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject(mcpMember), 60) }, ['items']), annotations: { destructiveHint: false } },
-  { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。publish/unpublish 需船次和場次 version；publish 須明確指定 visible。' + mcpRules,
+  { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；舵手體重及槳側使用 fields.helmWeight、fields.helmPreference；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。publish/unpublish 需船次和場次 version；publish 須明確指定 visible。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject({ action: mcpEnum('savePractice','saveBoat','copyBoat','publish','unpublish','deleteDraft'),
       id: mcpId, version: mcpVersion, practiceVersion: mcpVersion, visible: mcpBool, target: mcpEnum('boat','practice','member'),
       fields: mcpObject({ ...mcpPractice, ...mcpBoat }),
