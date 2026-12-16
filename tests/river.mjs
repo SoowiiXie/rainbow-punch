@@ -35,7 +35,7 @@ const camera = { location:'合成碼頭', name:'合成影像', source_name:'合�
   image_url:'https://example.invalid/snapshot', watch_url:'https://example.invalid/watch',
   mode:'image', active:true, sort_order:20, description:'合成測試說明' };
 const env = { DB: { prepare: statement, batch }, BOOTSTRAP_CODE:'SYNTHETIC_ONLY', GOOGLE_SHEETS_SERVICE_ACCOUNT:'SYNTHETIC_GOOGLE_KEY',
-  RIVER_INITIAL_CAMERAS: JSON.stringify([{ id:'example-camera', ...camera }]) };
+  RIVER_INITIAL_CAMERAS: JSON.stringify([{ id:'example-camera', ...camera }, { id:'fallback-camera', ...camera, active:false }]) };
 const cookies = {};
 async function call(path, status, data, actor, capture) {
   const headers = new Headers({ 'CF-Connecting-IP':'192.0.2.1' });
@@ -116,4 +116,12 @@ assert.deepEqual(Object.keys(data.accounts[0]).sort(), ['active','id','position'
 assert.ok(data.auditLog.some(log => log.action === 'river.updated'));
 assert.deepEqual(data.settings, { 'dispatch.namesPublic':false, 'dispatch.sheet':{id:'demo-sheet',range:'合成表!A1:B2'} });
 assert.doesNotMatch(JSON.stringify(data), /password_hash|token_hash|must_change|SYNTHETIC_|pbkdf2/);
+const sources = JSON.parse(env.RIVER_INITIAL_CAMERAS);
+sources.find(row => row.id === 'fallback-camera').mode = 'link';
+env.RIVER_INITIAL_CAMERAS = JSON.stringify({ rows:sources, fallbackId:'fallback-camera' });
+await call('/api/river', 200);
+const corrected = (await call('/api/admin/river', 200, undefined, 'staff')).result.cameras.find(row => row.id === 'fallback-camera');
+assert.equal(corrected.mode, 'link');
+assert.equal(corrected.version, 2);
+assert.equal(db.prepare("SELECT value FROM site_settings WHERE key='river.seed.v1'").get().value, '2');
 console.log('通過：來源一次初始化、一般管理員新增修改排序停用、即時讀回、網址限制、未授權拒絕、完整匯出關聯及祕密隔離。');

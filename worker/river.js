@@ -44,16 +44,33 @@ function cameraObject(body, values) {
 }
 
 async function seedRiver(db, configured) {
-  if (!configured || await setting(db, riverSeedKey)) return;
-  const seed = JSON.parse(configured);
+  if (!configured) return;
+  const installed = await setting(db, riverSeedKey);
+  if (installed === '2') return;
+  const config = JSON.parse(configured);
+  const seed = Array.isArray(config) ? config : config.rows;
+  const fallbackId = config.fallbackId;
+  if (installed && !fallbackId) return;
   requireValue(Array.isArray(seed) && seed.length > 0 && seed.length <= 12, 500, '河道來源初始設定格式有誤。');
+  if (installed) {
+    const candidate = seed.find(row => row.id === fallbackId && row.mode === 'link');
+    requireValue(candidate && (candidate.watch_url || candidate.backup_url), 500, '河道備援來源初始設定有誤。');
+    await db.batch([
+      sql(db, `UPDATE river_cameras SET mode='link', version=version+1
+        WHERE id=? AND version=1 AND mode IN ('image','embed') AND (watch_url<>'' OR backup_url<>'')
+        AND EXISTS (SELECT 1 FROM site_settings WHERE key=? AND value='1')`, fallbackId, riverSeedKey),
+      sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT 'system',?,'river.updated',? WHERE changes()=1", timestamp(), fallbackId),
+      sql(db, "UPDATE site_settings SET value='2' WHERE key=? AND value='1'", riverSeedKey),
+    ]);
+    return;
+  }
   const writes = seed.map(row => {
     requireValue(typeof row.id === 'string' && /^[a-z0-9-]{2,60}$/.test(row.id), 500, '河道來源初始識別格式有誤。');
     return sql(db, 'INSERT OR IGNORE INTO river_cameras (id,' + cameraFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM site_settings WHERE key=?)',
       row.id, ...cameraValues(row), riverSeedKey);
   });
   await db.batch([...writes,
-    sql(db, "INSERT OR IGNORE INTO site_settings(key,value) VALUES (?, '1')", riverSeedKey),
+    sql(db, 'INSERT OR IGNORE INTO site_settings(key,value) VALUES (?,?)', riverSeedKey, fallbackId ? '2' : '1'),
     sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT 'system',?,'river.seeded',? WHERE changes()=1", timestamp(), riverSeedKey),
   ]);
 }
