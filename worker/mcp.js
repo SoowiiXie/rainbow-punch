@@ -8,6 +8,32 @@ function mcpError(id, code, message, status = 200) {
   return json({ jsonrpc: '2.0', id, error: { code, message } }, status);
 }
 
+
+async function forwardSiteMcp(env, input) {
+  const url = new URL(env.RP_MCP_RELAY_URL);
+  requireValue(url.protocol === 'https:' && url.pathname === '/_sites/mcp' && !url.username &&
+    !url.password && !url.search && !url.hash && env.RP_MCP_RELAY_PRIVATE_KEY,
+  503, 'Sites MCP 轉接尚未完成設定。');
+  const time = String(Date.now());
+  const nonce = crypto.randomUUID().replaceAll('-', '');
+  const body = JSON.stringify(input);
+  const keyBytes = Uint8Array.from(atob(env.RP_MCP_RELAY_PRIVATE_KEY), char => char.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', keyBytes,
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const signed = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key,
+    encoder.encode([url.href, time, nonce, body].join('\n')));
+  const proof = [time, nonce, btoa(String.fromCharCode(...new Uint8Array(signed)))].join('.');
+  const response = await fetch(url, {
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(20000), body,
+    headers: { 'Content-Type': 'application/json', 'X-RP-Relay-Proof': proof },
+  });
+  const payload = await response.json().catch(() => null);
+  requireValue(response.ok && payload?.jsonrpc === '2.0' && payload.id === (input.id ?? null) &&
+    Array.isArray(payload.result?.content), response.status >= 400 ? response.status : 502,
+  typeof payload?.error === 'string' ? payload.error : 'Cloudflare MCP 轉接暫時無法取得有效回覆。');
+  return payload.result;
+}
+
 async function siteMcp(request, env) {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...privateHeaders, Allow: 'POST' } });
   let input;
@@ -35,6 +61,7 @@ async function siteMcp(request, env) {
   try {
     const args = input.params.arguments ?? {};
     validateMcpValue(tool.inputSchema, args);
+    if (env.RP_MCP_RELAY_URL) return mcpResult(id, await forwardSiteMcp(env, input));
     const result = await callSiteTool(tool.name, args, env);
     return mcpResult(id, { content: Array.isArray(result?.mcpContent) ? result.mcpContent : [{ type:'text', text:JSON.stringify(result) }] });
   } catch (error) {
