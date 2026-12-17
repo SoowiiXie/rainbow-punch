@@ -28,11 +28,17 @@ nav a:hover,nav a[aria-current]{color:#005fa7;text-decoration:underline}
 .practice-card header{background:#e6efe8;padding:1rem 1.25rem}.practice-card header h2{font-size:clamp(1.5rem,5vw,2.3rem);margin:.3rem 0}.practice-card header p{margin:0}.practice-card time{font-weight:850;font-variant-numeric:tabular-nums}
 .public-boat{border-top:1px solid var(--line);padding:.8rem 1.25rem 1.2rem}.public-boat summary,.boat-list-item summary,.seat-item summary,.import-boat summary{cursor:pointer;min-height:44px;padding:.5rem 0}
 .public-boat summary span{display:inline-block;font-size:.9rem;color:var(--muted);margin-left:.6rem}.boat-private{margin-top:.45rem;color:var(--muted)}
-.dragon{margin:1rem auto;max-width:36rem;text-align:center;--hull:#125543;--hull-trim:#f6b76f}.dragon-head,.dragon-tail{line-height:0}.dragon-head svg{width:6.3rem;height:3.9rem}.dragon-tail svg{width:4rem;height:2.2rem}
-.dragon-hull{background:var(--hull);border:3px solid var(--hull-trim);border-radius:28% 28% 31% 31% / 1.75rem 1.75rem 2.1rem 2.1rem;padding:.5rem clamp(.35rem,2.5vw,1.2rem) .7rem;color:#fff}
+.dragon{
+  margin:1rem auto;max-width:36rem;text-align:center;color:#102c49;
+  --hull:#fff8eb;--dragon-accent:#a9dce5;
+}
+.dragon-head,.dragon-tail{line-height:0}
+.dragon-head svg{width:6.4rem;height:4.7rem}
+.dragon-tail svg{width:4.1rem;height:2.2rem}
+.dragon-hull{background:var(--hull);border:3px solid currentColor;border-radius:28% 28% 31% 31% / 1.75rem 1.75rem 2.1rem 2.1rem;padding:.5rem clamp(.35rem,2.5vw,1.2rem) .7rem}
 .dragon-row{display:grid;grid-template-columns:minmax(0,1fr) 2rem minmax(0,1fr);align-items:center;gap:.25rem;margin:.18rem 0}
-.dragon-row div{min-height:31px;background:#ffffff16;padding:.35rem;overflow-wrap:anywhere;border-radius:4px}.dragon-row small{display:block;color:#e1eee5;font-size:.8rem}
-.dragon-labels,.dragon-helm{font-weight:800;color:#ffe5b1}.boat-empty{color:#cee0d6}.dragon-helm{padding-top:.36rem}
+.dragon-row div{min-height:31px;background:#e3f1f4;padding:.35rem;overflow-wrap:anywhere;border-radius:4px}.dragon-row small{display:block;color:#345366;font-size:.8rem}
+.dragon-labels,.dragon-helm{font-weight:800}.boat-empty{color:#496778}.dragon-helm{padding-top:.36rem}
 .boat-list-item{padding:.7rem 0;margin-top:.7rem;border-top:1px solid var(--line)}.boat-list-item h3{font-size:1.2rem}.boat-list-item .section-head{margin-bottom:.3rem}
 .weight-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;margin:.65rem 0}.weight-summary div{background:#eeeafb;padding:.5rem;overflow-wrap:anywhere}.weight-summary span,.weight-summary strong{display:block}
 .dispatch-warning{background:#fff0d9;border-left:3px solid #aa5d19;color:#522a10;padding:.55rem .8rem;margin:.4rem 0}.dispatch-warning li{margin-left:1rem}
@@ -308,7 +314,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .dragon-row .dragon-other small{color:#523c23}
 .dragon-legend{margin:.2rem 0 0;color:var(--ink);font-size:.88rem}
 .dragon-legend span{display:inline-block;width:.9rem;height:.9rem;margin-right:.4rem;vertical-align:-.1rem;background:#fff0cb;border:1px solid #9b793c}
-.dragon-helm small{display:block;color:#e1eee5;font-size:.8rem}
+.dragon-helm small{display:block;color:#345366;font-size:.8rem}
 .public-boat-staff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;max-width:36rem;margin:.65rem auto}
 .public-boat-staff div{padding:.55rem .75rem;border-radius:.7rem;background:#e2f2ff;color:#174775;overflow-wrap:anywhere}
 .public-boat-staff div+div{background:#f2eafd;color:#502b76}
@@ -321,7 +327,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
     radial-gradient(ellipse 18px 6px at 30px 22px,transparent 72%,#20849d34 77% 87%,transparent 94%) 0 0/95px 63px,
     linear-gradient(145deg,#e0f7fb,#b2e6ef 54%,#d3f4ec);
 }
-.dragon-river .dragon-hull{box-shadow:0 .2rem .55rem #1c62784a}
+.dragon-river .dragon-hull{box-shadow:0 .2rem .55rem #1c627833}
 .dragon-paddler{position:relative}
 .dragon-paddle{position:absolute;top:50%;width:clamp(1rem,4.5vw,1.7rem);height:auto;transform:translateY(-50%);pointer-events:none}
 .dragon-paddler-l .dragon-paddle{right:calc(100% + .11rem)}

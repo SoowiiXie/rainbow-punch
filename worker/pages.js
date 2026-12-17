@@ -38,10 +38,7 @@ const navIcons = {
     '<path d="M7.5 15.9a3.1 3.1 0 1 1 .4-6.2 4.7 4.7 0 0 1 8.8.3 3 3 0 1 1 .6 5.9H7.5Zm2 3-1 2.2m5-2.2-1 2.2m5-2.2-1 2.2"/>',
   ),
   '/dispatch': '<img class="nav-dragon-boat-icon" src="/campaign/dragon-boat-icon.svg" alt="" aria-hidden="true">',
-  '/central': navIcon(
-    '<path d="m16.4 3 4.2 3.2m-2.1-1.6-7.7 10"/>' +
-    '<path d="M10.8 14.6c1.4 1.1 1.5 2.4.7 3.9L9.3 22l-6-4.6 2.8-3c1.2-1.2 2.7-1.2 4.7.2Z"/>',
-  ),
+  '/central': navIcon(dragonPaddlePaths()),
   instagram: navIcon('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'),
 };
 
