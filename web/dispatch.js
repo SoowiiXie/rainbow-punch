@@ -765,6 +765,7 @@ async function showDispatch() {
     root.addEventListener('paste', dispatchPaste);
     root.addEventListener('input', dispatchInput);
   } catch (error) {
+    if (!root.isConnected) return;
     root.textContent = '無法載入智慧交通局。';
     await showDispatchError(error);
   }

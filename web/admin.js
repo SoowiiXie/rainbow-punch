@@ -110,49 +110,68 @@ ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('c
 }
 
 function adminTabs(account) {
-  const tabs = [['dispatch', campaignAdmin ? '智慧交通局' : '排船管理'], ['river', '攝影機管理'], ['notices', '公告管理']];
-  if (account.role === 'super') tabs.push(['accounts','職位帳號'], ['audit','操作紀錄'], ['export','完整資料匯出'], ['theme','首頁主題']);
+  const tabs = [
+    ['notices', '公告管理', 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2'],
+    ['dispatch', '排船管理', 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0'],
+    ['river', '攝影機管理', 'M3 6h12v12H3zM15 10l6-3v10l-6-3'],
+  ];
+  if (account.role === 'super') tabs.push(
+    ['accounts', '職位帳號', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2'],
+    ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8'],
+    ['theme', '首頁主題', 'M3 11l9-8 9 8M6 10v10h12V10m-8 10v-5h4v5'],
+    ['export', '完整資料匯出', 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5'],
+  );
   return tabs;
 }
 
-function rememberAdminLocation() {
+function adminLocation(tab) {
   const url = new URL(location.href);
   for (const key of ['river','export','dispatch','import','admin','tab']) url.searchParams.delete(key);
-  if (session.tab === 'dispatch') {
+  if (tab === 'dispatch') {
     url.searchParams.set('dispatch','1');
     if (dispatch.tab !== 'boats') url.searchParams.set('tab',dispatch.tab);
-  } else if (['river','export'].includes(session.tab)) url.searchParams.set(session.tab,'1');
-  else if (session.tab !== 'notices') url.searchParams.set('admin',session.tab);
-  history.replaceState(null, '', url);
+  } else if (['river','export'].includes(tab)) url.searchParams.set(tab,'1');
+  else if (tab !== 'notices') url.searchParams.set('admin',tab);
+  return url;
+}
+
+function rememberAdminLocation() {
+  history.replaceState(null, '', adminLocation(session.tab));
+}
+
+function adminHref(tab) {
+  const url = adminLocation(tab);
+  return esc(url.pathname + url.search);
 }
 
 function showShell() {
   const { account, tab } = session;
   const tabs = adminTabs(account);
-  const panel = document.querySelector('#panel');
   const toolbar = `<div class="admin-navigation">
-    ${account.mustChange ? '<strong class="admin-current">修改初始密碼</strong>' :
-    `<label class="admin-current"><span class="sr-only">目前管理功能</span>
-    <select id="admin-sections" aria-label="選擇管理功能">${tab === 'password' ? '<option value="password" selected>修改密碼</option>' : ''}
-    ${tabs.map(([key,title]) => `<option value="${key}" ${tab === key ? 'selected' : ''}>${title}</option>`).join('')}</select></label>`}
+    <div class="admin-navigation-heading"><strong>${account.mustChange ? '修改初始密碼' : tab === 'password' ? '修改密碼' : '管理功能'}</strong>
     <details class="admin-account"><summary><span>${esc(account.position)}</span><span class="sr-only">帳號選單</span></summary>
     <div class="admin-account-menu"><p>${roleName(account.role)}</p>
-    ${account.mustChange ? '' : '<button type="button" data-action="tab" data-id="password">修改密碼</button>'}
-    <button type="button" data-action="logout">登出</button></div></details>
+    ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>修改密碼</a>`}
+    <button type="button" data-action="logout">登出</button></div></details></div>
+    ${account.mustChange ? '' : `<nav class="admin-sections" aria-label="管理功能">${tabs.map(([key,title,icon]) => {
+      return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
+      <span>${title}</span></a>`;
+    }).join('')}</nav>`}
     </div>`;
-  if (panel) {
-    app.firstElementChild.outerHTML = toolbar;
-    panel.replaceChildren();
-  } else app.innerHTML = toolbar + '<div id="panel"></div>';
+  app.innerHTML = toolbar + '<div id="panel"></div>';
 }
 
 async function changeAdminTab(next) {
+  if (!session.account || session.account.mustChange || next === session.tab) return;
   if (next !== 'password' && !adminTabs(session.account).some(([key]) => key === next)) return;
   stashDispatchImport(document.querySelector('[data-dispatch-root]'));
+  message();
   session.tab = next;
-  rememberAdminLocation();
-  await refresh();
-  document.querySelector('#admin-sections')?.focus({ preventScroll:true });
+  history.pushState(null, '', adminLocation(next));
+  const loading = refresh();
+  document.querySelector(next === 'password' ? '.admin-account summary' : '.admin-sections [aria-current="page"]')?.focus({ preventScroll:true });
+  await loading;
 }
 
 function noticeForm(notice = {}) {
@@ -172,8 +191,11 @@ ${notice.id ? '<button type="button" class="subtle" data-action="clear-notice">�
 }
 
 async function showNotices() {
-  session.notices = (await api('/admin/notices')).notices;
-  document.querySelector('#panel').innerHTML = `<section class="admin-card" id="editor"><h2>新增公告</h2>${noticeForm()}</section>
+  const panel = document.querySelector('#panel');
+  const { notices } = await api('/admin/notices');
+  if (!panel.isConnected) return;
+  session.notices = notices;
+  panel.innerHTML = `<section class="admin-card" id="editor"><h2>新增公告</h2>${noticeForm()}</section>
 <section class="admin-card"><h2>公告列表</h2>${session.notices.length ? `<ul class="admin-list">${session.notices.map(n => `<li>
 <strong>${esc(n.title)}</strong><p>${esc(n.category)} · ${esc(audienceOptions.find(([value]) => value === n.audience)?.[1])} · ${esc(n.publish_date)} · ${n.visible ? (n.publish_date <= today() ? '公開' : '預定發布') : '隱藏'}${n.pinned ? ' · 置頂' : ''}</p>
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-notice" data-id="${n.id}">編輯</button>
@@ -201,8 +223,11 @@ ${editing ? '<button type="button" class="subtle" data-action="clear-account">�
 }
 
 async function showAccounts() {
-  session.accounts = (await api('/admin/accounts')).accounts;
-  document.querySelector('#panel').innerHTML = `<section class="admin-card" id="editor"><h2>建立職位帳號</h2>${accountForm()}</section>
+  const panel = document.querySelector('#panel');
+  const { accounts } = await api('/admin/accounts');
+  if (!panel.isConnected) return;
+  session.accounts = accounts;
+  panel.innerHTML = `<section class="admin-card" id="editor"><h2>建立職位帳號</h2>${accountForm()}</section>
 <section class="admin-card"><h2>職位帳號</h2><ul class="admin-list">${session.accounts.map(a => `<li>
 <strong>${esc(a.position)}</strong><p>${esc(a.username)} · ${roleName(a.role)} · ${a.active ? '啟用' : '停用'}${a.mustChange && a.active ? ' · 待修改密碼' : ''}</p>
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-account" data-id="${a.id}">編輯</button>
@@ -221,8 +246,10 @@ ${passwordInput('password', '重設密碼（至少 4 字元）')}<p>儲存後，
 const logDate = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' });
 
 async function showAudit(before) {
+  const panel = document.querySelector('#panel');
   const page = await api('/admin/audit' + (before ? '?before=' + encodeURIComponent(before) : ''));
-  document.querySelector('#panel').innerHTML = `<section class="admin-card"><h2>操作紀錄</h2>
+  if (!panel.isConnected) return;
+  panel.innerHTML = `<section class="admin-card"><h2>操作紀錄</h2>
 ${page.entries.length ? `<ul class="admin-list">${page.entries.map(log => `<li><strong>${esc(events[log.action] ?? log.action)}</strong>
 <p>${esc(log.actor)} · ${esc(log.target)}</p><time class="audit-time" datetime="${esc(log.occurred_at)}">${esc(logDate.format(new Date(log.occurred_at)))}</time></li>`).join('')}</ul>` : '<p>目前沒有操作紀錄。</p>'}
 <div class="admin-actions">${before ? '<button class="subtle" type="button" data-action="audit-page">回到最新</button>' : ''}
@@ -256,8 +283,9 @@ function cameraForm(camera = {}) {
 
 async function showCameras() {
   const panel = document.querySelector('#panel');
-  session.cameras = (await api('/admin/river')).cameras;
+  const { cameras } = await api('/admin/river');
   if (!panel.isConnected) return;
+  session.cameras = cameras;
   panel.innerHTML = `<section class="admin-card" id="camera-editor">${cameraForm()}</section>
   <section class="admin-card"><div class="section-head"><h2>現有攝影機</h2>
   <a href="/river${campaignAdmin ? '?theme=campaign' : ''}">查看公開河道頁面</a></div>
@@ -280,8 +308,10 @@ function showExport() {
 }
 
 async function showThemes() {
+  const panel = document.querySelector('#panel');
   const settings = await api('/admin/theme');
-  document.querySelector('#panel').innerHTML = `<section class="admin-card"><h2>首頁主題</h2>
+  if (!panel.isConnected) return;
+  panel.innerHTML = `<section class="admin-card"><h2>首頁主題</h2>
   <form class="admin-form" data-form="theme" data-version="${settings.version}">
   <label>預設首頁<select name="default_home_theme"><option value="official">正式首頁</option><option value="campaign" ${settings.default_home_theme === 'campaign' ? 'selected' : ''}>競選首頁</option></select></label>
   <label class="check"><input type="checkbox" name="campaign_enabled" ${settings.campaign_enabled ? 'checked' : ''}>開放競選首頁</label>
@@ -295,13 +325,13 @@ async function refresh() {
   if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();
-  if (session.tab === 'dispatch') return showDispatch();
-  if (session.tab === 'river') return showCameras();
-  if (session.tab === 'export') return showExport();
-  if (session.tab === 'theme') return showThemes();
-  if (session.tab === 'accounts') return showAccounts();
-  if (session.tab === 'audit') return showAudit();
-  return showNotices();
+  const panel = document.querySelector('#panel');
+  const render = {
+    notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
+    theme: showThemes, accounts: showAccounts, audit: showAudit,
+  }[session.tab];
+  try { await render(); }
+  catch (error) { if (panel.isConnected) throw error; }
 }
 
 async function handleError(error, target) {
@@ -393,13 +423,24 @@ app.addEventListener('submit', async event => {
   }
 });
 
-app.addEventListener('change', async event => {
-  if (event.target.id !== 'admin-sections') return;
-  try { await changeAdminTab(event.target.value); }
+window.addEventListener('popstate', async () => {
+  if (!session.account) return;
+  stashDispatchImport(document.querySelector('[data-dispatch-root]'));
+  message();
+  session.tab = initialAdminTab();
+  if (session.tab === 'dispatch') dispatch.tab = initialDispatchView().tab;
+  try { await refresh(); }
   catch (error) { await handleError(error); }
 });
 
 app.addEventListener('click', async event => {
+  const link = event.target.closest('a[data-admin-tab]');
+  if (link && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    try { await changeAdminTab(link.dataset.adminTab); }
+    catch (error) { await handleError(error); }
+    return;
+  }
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const { action, id } = button.dataset;
@@ -407,9 +448,6 @@ app.addEventListener('click', async event => {
   button.disabled = true;
   try {
     switch (action) {
-      case 'tab':
-        await changeAdminTab(id);
-        break;
       case 'logout':
         await api('/logout', 'POST');
         showLogin();

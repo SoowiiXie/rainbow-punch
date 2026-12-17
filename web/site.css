@@ -62,17 +62,22 @@ nav a:hover,nav a[aria-current]{color:#005fa7;text-decoration:underline}
 .central-page input,.central-page textarea,.central-page select{max-width:100%;font-size:1rem}
 .central-page .admin-actions button,.central-page .admin-actions .button{font-size:.93rem;padding:.45rem .72rem}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.admin-navigation{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,14rem);gap:.6rem;align-items:start;background:#eeecfb;padding:.48rem;border:1px solid #d9d1e5;border-radius:.45rem}
-.admin-current{min-width:0;align-self:center}
-.admin-current select,.import-source select{width:100%;min-height:44px;border:1px solid #938599;border-radius:.3rem;background:white;color:var(--ink);padding:.4rem .55rem;font-weight:750}
+.admin-navigation{background:#eeecfb;padding:.5rem;border:1px solid #d9d1e5;border-radius:.45rem}
+.admin-navigation-heading{display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding-left:.3rem}
+.admin-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.35rem;margin-top:.45rem}
+.admin-sections a{display:flex;min-height:44px;align-items:center;justify-content:center;gap:.35rem;padding:.28rem .35rem;border:1px solid #d1c8df;border-radius:.35rem;background:white;color:var(--navy);font-size:.875rem;font-weight:750;text-decoration:none;text-align:center}
+.admin-sections a:hover{border-color:var(--navy)}
+.admin-sections a[aria-current="page"]{background:var(--navy);border-color:var(--navy);color:white}
+.admin-sections svg{width:1.05rem;height:1.05rem;flex:none}
+.import-source select{width:100%;min-height:44px;border:1px solid #938599;border-radius:.3rem;background:white;color:var(--ink);padding:.4rem .55rem;font-weight:750}
 .admin-account{position:relative;min-width:0}
 .admin-account summary{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px;border:1px solid #938599;border-radius:.3rem;padding:.4rem .55rem;background:white;cursor:pointer;font-weight:750}
 .admin-account summary::after{content:"⌄";flex-shrink:0}
 .admin-account summary span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .admin-account-menu{position:absolute;z-index:3;right:0;min-width:11rem;padding:.3rem;border:1px solid var(--line);border-radius:.35rem;background:white;box-shadow:0 .4rem 1rem #17174326}
 .admin-account-menu p{margin:.2rem .6rem;font-size:.83rem;color:var(--muted)}
-.admin-account-menu button{display:block;width:100%;text-align:left;background:white;color:var(--ink);padding:.45rem .55rem}
-.admin-account-menu button:hover{background:#eeecfb}
+.admin-account-menu :is(a,button){display:flex;align-items:center;min-height:44px;width:100%;text-align:left;background:white;color:var(--ink);padding:.45rem .55rem;font:inherit;font-weight:750;text-decoration:none}
+.admin-account-menu :is(a,button):hover{background:#eeecfb}
 .dispatch-tabs{display:flex;gap:.23rem;margin:.7rem 0;border-bottom:1px solid var(--line)}
 .dispatch-tabs button{min-width:0;padding:.35rem .8rem;background:transparent;color:var(--ink);border:0;border-bottom:3px solid transparent;border-radius:0;font-size:.91rem}
 .dispatch-tabs [aria-current]{border-bottom-color:var(--navy);background:#eeecfb}
@@ -107,7 +112,9 @@ nav a:hover,nav a[aria-current]{color:#005fa7;text-decoration:underline}
   .central-page .top-inner{min-height:46px;padding-block:.45rem}
   .central-page .top-inner nav{display:none}
   .central-page .wrap{width:calc(100% - 1.25rem)}
-  .admin-navigation{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:.4rem}
+  .admin-navigation-heading .admin-account{max-width:62%}
+  .admin-sections{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .admin-sections a{flex-direction:column;gap:.1rem;padding:.25rem .15rem;line-height:1.2}
   .dispatch-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
   .dispatch-tabs button{padding:.3rem .13rem;font-size:.89rem}
   .central-page .admin-card{padding:.75rem}
