@@ -7,7 +7,7 @@
 .brand-mark{width:40px;height:auto;display:block;flex:none}
 nav{display:flex;flex-wrap:wrap;gap:.3rem 1rem}
 nav a{font-size:.88rem;text-decoration:none;min-height:44px;display:flex;align-items:center;gap:.35rem}.nav-icon{width:1.15rem;height:1.15rem;flex:none}
-.nav-loading-icon{object-fit:contain}
+.nav-active-icon{object-fit:contain}
 nav a:hover,nav a[aria-current]{color:#005fa7;text-decoration:underline}
 .actions{display:flex;flex-wrap:wrap;gap:.55rem}
 .button,button{border:1px solid transparent;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:.67rem 1rem;text-decoration:none;font-weight:800;line-height:1.25;border-radius:4px}

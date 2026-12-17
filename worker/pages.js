@@ -49,10 +49,16 @@ const navIcons = {
 };
 
 const teamMark = '<img class="brand-mark" src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="">';
+const loadingBoatSrc = '/campaign/loading-dragon-boat.svg?v=2';
 
 function siteLoading(message, navigation = false) {
   return `<div class="site-loading${navigation ? ' site-loading-navigation' : ''}" role="status"${navigation ? ' id="site-navigation-loading" hidden' : ''}>
-<img src="/campaign/loading-dragon-boat.svg?v=2" width="144" height="72" alt=""><span>${message}</span></div>`;
+<img src="${loadingBoatSrc}" width="144" height="72" alt=""><span>${message}</span></div>`;
+}
+
+function navItem(href, label, icon, current) {
+  const graphic = current ? `<img class="nav-icon nav-active-icon" src="${loadingBoatSrc}" alt="">` : icon;
+  return `<a href="${href}"${current ? ' aria-current="page"' : ''}>${graphic}${label}</a>`;
 }
 
 function shell(title, body, path, theme, script = '') {
@@ -74,8 +80,8 @@ function shell(title, body, path, theme, script = '') {
 <script src="/navigation.js" defer></script>${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
-<nav aria-label="網站導覽"><a href="${homeHref}"${['/',homeHref].includes(path) ? ' aria-current="page"' : ''}>${navIcons.home}${campaign ? '競選總部' : '首頁'}</a>
-${routes.map(({ url, nav, campaignNav }) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${navIcons[url] || ''}${campaign ? campaignNav : nav}</a>`).join('')}
+<nav aria-label="網站導覽">${navItem(homeHref, campaign ? '競選總部' : '首頁', navIcons.home, path === '/' || path === homeHref)}
+${routes.map(({ url, nav, campaignNav }) => navItem(themedUrl(url,theme), campaign ? campaignNav : nav, navIcons[url], path === url)).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">${navIcons.instagram}Instagram</a></nav></div></header>
 ${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">

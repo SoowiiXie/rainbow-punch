@@ -82,6 +82,18 @@ assert.match(publicOfficial,/property="og:image" content="[^"]*\/team-logo\.png"
 assert.match(publicOfficial,/official-form/);
 assert.doesNotMatch(publicOfficial,/CampaignOnly|campaign-form|候選人|競選職務|入黨|中央黨部|輝達|href="\/campaign"/);
 const publicCampaign = await html('/campaign');
+for (const [page, active, theme] of [
+  [publicOfficial, '/official', 'official'],
+  [publicCampaign, '/campaign', 'campaign'],
+  [await html('/river'), '/river', 'official'],
+  [await html('/dispatch?theme=campaign'), '/dispatch?theme=campaign', 'campaign'],
+  [await html('/central'), '/central', 'official'],
+]) {
+  const nav = page.match(/<nav aria-label="網站導覽">([\s\S]*?)<\/nav>/)?.[1] ?? '';
+  assert.equal((nav.match(/nav-active-icon/g) ?? []).length, 1);
+  assert.ok(nav.includes(`href="${active}" aria-current="page"><img class="nav-icon nav-active-icon" src="/campaign/loading-dragon-boat.svg?v=2" alt="">`), theme);
+  assert.equal((nav.match(/<svg class="nav-icon"/g) ?? []).length, 4);
+}
 for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=campaign']]) {
   const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
   assert.match(services, /<h2>隊務服務<\/h2><a href="https:\/\/store\.line\.me\/stickershop\/product\/30598133\/zh-Hant" target="_blank"/);
