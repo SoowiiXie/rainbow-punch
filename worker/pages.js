@@ -26,6 +26,16 @@ async function publicNotices(db, theme = 'official') {
   return rows.results;
 }
 
+
+const navIcon = (paths) => `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+const navIcons = {
+  home: navIcon('<path d="M7.5 21c-.8-4.5-.6-8.6.7-12.2C9.6 4.9 12.7 2.6 16 2.8c2.9.2 5 2.3 5.2 5.1.1 2-1 3.7-2.8 4.6-1.9 1-4.3.8-6-.4"/><path d="M10.2 20.6c-.5-3.7-.2-7 .9-9.9 1.1-3 3.2-4.9 5.7-5.2"/><path d="M13 20.4c-.3-3.1.1-5.9 1.1-8.4.9-2.3 2.5-3.9 4.4-4.4"/><path d="M15.8 20.2c-.1-2.5.4-4.8 1.3-6.8.8-1.7 2-3 3.4-3.6"/>'),
+  '/river': navIcon('<path d="M2.5 7c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.6 4-1"/><path d="M2.5 12.5c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.6 4-1"/><path d="M2.5 18c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.6 4-1"/>'),
+  '/dispatch': '<img class="nav-dragon-boat-icon" src="/campaign/dragon-boat-icon.svg" alt="" aria-hidden="true">',
+  '/central': navIcon('<path d="M14.5 3.5 6 15"/><path d="M13 2.8a1.8 1.8 0 0 1 2.6 2.4L8 16.4c-1 1.5-2.7 2.4-4.6 2.6-.5 0-.9-.4-.8-.9.2-1.9 1.1-3.6 2.6-4.6L13 2.8Z" transform="rotate(8 12 12)"/><path d="M4.2 19.8c2.4.3 4.4-.6 5.8-2.5"/>'),
+  instagram: navIcon('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'),
+};
+
 const teamMark = '<img class="brand-mark" src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="">';
 
 function shell(title, body, path, theme, script = '') {
@@ -47,9 +57,9 @@ function shell(title, body, path, theme, script = '') {
 ${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
-<nav aria-label="網站導覽"><a href="${homeHref}"${['/',homeHref].includes(path) ? ' aria-current="page"' : ''}>${campaign ? '競選總部' : '首頁'}</a>
-${routes.map(({ url, nav, campaignNav }) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${url === '/dispatch' ? '<img class="nav-dragon-boat-icon" src="/campaign/dragon-boat-icon.svg" alt="" aria-hidden="true">' : ''}${campaign ? campaignNav : nav}</a>`).join('')}
-<a href="${instagram}" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div></header>
+<nav aria-label="網站導覽"><a href="${homeHref}"${['/',homeHref].includes(path) ? ' aria-current="page"' : ''}>${navIcons.home}${campaign ? '競選總部' : '首頁'}</a>
+${routes.map(({ url, nav, campaignNav }) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${navIcons[url] || ''}${campaign ? campaignNav : nav}</a>`).join('')}
+<a href="${instagram}" target="_blank" rel="noopener noreferrer">${navIcons.instagram}Instagram</a></nav></div></header>
 ${body}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>
