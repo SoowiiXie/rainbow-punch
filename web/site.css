@@ -191,7 +191,16 @@ body>footer{background:#102c49;color:#fff;padding-block:1rem}
 .notices{background:#eaf7ff;padding-block:clamp(1.9rem,4vw,3.5rem)}
 .notices h2{font-size:clamp(1.9rem,4vw,3.1rem);letter-spacing:-.04em}
 .notices .empty{border:0;border-left:3px solid var(--campaign-blue);background:#fff;padding:.7rem .95rem}
-.portal-card{border-top:4px solid var(--campaign-blue)}
+#team-links{max-width:48rem}
+.portal-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
+.portal-heading h2{font-size:clamp(1.55rem,6vw,4rem)}
+.portal-heading a{font-size:.9rem;text-align:right}
+.portal-list{display:grid;gap:.55rem}
+.portal-card{
+  display:grid;grid-template-columns:clamp(3.25rem,14vw,4.25rem) minmax(0,1fr);align-items:center;
+  gap:clamp(.6rem,2vw,1rem);padding:.65rem .85rem;border-top:4px solid var(--campaign-blue);
+}
+.portal-art{display:block;width:100%;height:clamp(4rem,16vw,5rem);object-fit:contain;border-radius:.35rem;background:#eef7fc}
 .portal-card h3{font-size:clamp(1.1rem,2.3vw,1.3rem);line-height:1.35;margin-top:0}
 .portal-card p{margin-top:.45rem}
 .portal-card .portal-line{color:var(--muted);font-size:.92rem}
@@ -278,7 +287,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .official-hero img{width:100%;height:auto;max-width:171px;justify-self:end}
 .official-hero .button{background:#fff;color:#102c49;border-color:#fff}
 .official-hero .subtle{background:transparent;color:#fff}
-.official-home .portal-card,.official-home .crew{border-top-color:#0879c9}
+.official-home .portal-card{border-top-color:#0879c9}
 .official-home .section{padding-block:clamp(1.65rem,4vw,3.5rem)}
 @media(max-width:420px){
   .official-hero-inner{grid-template-columns:minmax(0,1fr) minmax(4rem,24%)}

@@ -1,9 +1,12 @@
 const instagram = 'https://www.instagram.com/rainbowpunch.tw/';
 const stickers = 'https://store.line.me/stickershop/product/30598133/zh-Hant';
 const routes = [
-  { url: '/river', nav: '河道監控', campaignNav: '智慧河道監控中心', title: '起步槳：河道即時影像', line: '比起默契，更喜歡你😍', description: '在出發前查看河道狀況' },
-  { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '中長槳：排船系統', line: '比起坐正，更喜歡你👓', description: '查看練習場次與排船' },
-  { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '力量槳：隊務管理', line: '比起肌肉，更喜歡你💪', description: '幹部登入後管理公告與隊務' },
+  { url: '/river', nav: '河道監控', campaignNav: '智慧河道監控中心', title: '起步槳：河道即時影像', line: '比起默契，更喜歡你😍',
+    description: '在出發前查看河道狀況', image: 'campaign-spokesperson-start-paddle.webp?v=2' },
+  { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '中長槳：排船系統', line: '比起坐正，更喜歡你👓',
+    description: '查看練習場次與排船', image: 'campaign-manager-middle-paddle.webp' },
+  { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '力量槳：隊務管理', line: '比起肌肉，更喜歡你💪',
+    description: '幹部登入後管理公告與隊務', image: 'campaign-organizer-power-paddle.webp' },
 ];
 
 function themedUrl(path, theme, query = '') {
@@ -112,7 +115,7 @@ ${serviceSection('campaign')}
 <p class="campaign-note">此為虛構政見，與實際都市建設計畫無關。</p>
 </div></section>
 
-<section class="wrap section" aria-labelledby="crew-title"><div class="section-head"><h2 id="crew-title">競選團隊</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
+<section class="wrap section" aria-labelledby="crew-title"><h2 id="crew-title">競選團隊</h2>
 <div class="crew-grid">${team.map(({ name, job, image, width, height, copy }) => `<article class="crew">
 <div class="crew-art"><img src="/campaign/${image}" width="${width}" height="${height}" alt="" loading="lazy"></div>
 <div class="crew-copy"><p class="crew-job">${job}</p><h3>${name}</h3><p>${copy}</p></div></article>`).join('')}</div>
@@ -133,9 +136,12 @@ ${notices.length ? `<div class="notice-list">${notices.map(n => `<article><div c
 }
 
 function serviceSection(theme) {
-  return `<section id="team-links" class="wrap section"><h2>隊務服務</h2><div class="three-grid">
-${routes.map(({ url, title, line, description }) => `<a class="portal-card" href="${themedUrl(url,theme)}">
-<h3>${title}</h3><p class="portal-line">（${line}）</p><p>${description}</p></a>`).join('')}</div></section>`;
+  return `<section id="team-links" class="wrap section"><div class="section-head portal-heading">
+<h2>隊務服務</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
+<div class="portal-list">
+${routes.map(({ url, title, line, description, image }) => `<a class="portal-card" href="${themedUrl(url,theme)}">
+<img class="portal-art" src="/campaign/${image}" alt="" loading="lazy">
+<div><h3>${title}</h3><p class="portal-line">（${line}）</p><p>${description}</p></div></a>`).join('')}</div></section>`;
 }
 
 function teamPhoto(alt) {
@@ -143,11 +149,6 @@ function teamPhoto(alt) {
 }
 
 function officialHome(notices) {
-  const team = [
-    ['起步槳', 'campaign-spokesperson-start-paddle.webp?v=2', 800, 1200, '「比起默契，更喜歡你」'],
-    ['中長槳', 'campaign-manager-middle-paddle.webp', 800, 1200, '「比起坐正，更喜歡你」'],
-    ['力量槳', 'campaign-organizer-power-paddle.webp', 523, 817, '「比起肌肉，更喜歡你」'],
-  ];
   return `<main id="main" class="official-home">
 <section class="official-hero"><div class="wrap official-hero-inner">
 <div><p class="kicker">龍舟隊</p><h1>彩虹重擊 <span lang="en">Rainbow Punch</span></h1><p class="official-motto">一起划槳，一起前進。</p>
@@ -155,13 +156,7 @@ function officialHome(notices) {
 <img src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="" fetchpriority="high">
 </div></section>
 ${noticeSection(notices)}
-${serviceSection('official')}
-<section class="wrap section" aria-labelledby="paddles-title"><div class="section-head"><h2 id="paddles-title">龍舟三槳</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
-<div class="crew-grid">${team.map(([name,image,width,height,copy]) => `<article class="crew">
-<div class="crew-art"><img src="/campaign/${image}" width="${width}" height="${height}" alt="" loading="lazy"></div>
-<div class="crew-copy"><h3>${name}</h3><p>${copy}</p></div></article>`).join('')}</div>
-${teamPhoto('彩虹重擊的四位龍舟角色合照')}
-</section></main>`;
+${serviceSection('official')}</main>`;
 }
 
 function central(theme) {
