@@ -31,7 +31,7 @@ function shell(title, body, path, theme, script = '') {
   const campaignShare = campaign && path !== '/';
   const shareTitle = path === '/' ? '彩虹重擊 Rainbow Punch' : title;
   const description = campaignShare ? '槳晚安競選總部，彩虹重擊的個人趣味創作。' :
-    '彩虹重擊 Rainbow Punch 龍舟隊。一起划槳，一起前進。查看最新公告、活動、招募與隊務服務。';
+    '彩虹重擊 Rainbow Punch 龍舟隊。一起划槳，一起前進。查看最新公告、活動與隊務服務。';
   const ogImage = campaignShare ? '/campaign/rainbow-encore-logo.png' : '/team-logo.png';
   const shareTheme = campaignShare && path !== '/campaign' ? 'campaign' : 'official';
   const shareUrl = publicSiteOrigin + themedUrl(path, shareTheme);
@@ -58,18 +58,6 @@ ${campaign ? '<p>本頁為個人創作的非官方趣味頁面，與彩虹重擊
 </div></footer></body></html>`;
 }
 
-function recruitLink(notices) {
-  for (const notice of notices) {
-    if (notice.category !== '新生招募' || !notice.link_url) continue;
-    let url;
-    try { url = new URL(notice.link_url); } catch { continue; }
-    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
-      return { url: url.href, label: notice.link_label?.trim() || '開啟報名表單' };
-    }
-  }
-  return null;
-}
-
 function campaignHome(notices) {
   const achievements = [
     ['輝達', 'nvidia-policy.webp', '積極爭取輝達進駐彩虹重擊，全面提升龍舟運算效能。至於進駐哪一艘船，將由智慧交通局進一步安排。'],
@@ -90,7 +78,6 @@ function campaignHome(notices) {
       copy: '負責組織動員、體能訓練及隊伍戰力。堅持每一分支持都要化為實際的推進力。',
     },
   ];
-  const signup = recruitLink(notices);
   return `<main id="main">
 <section class="hero" aria-labelledby="campaign-title"><div class="wrap hero-grid">
 <div class="hero-copy">
@@ -131,7 +118,11 @@ ${serviceSection('campaign')}
 <div class="crew-copy"><p class="crew-job">${job}</p><h3>${name}</h3><p>${copy}</p></div></article>`).join('')}</div>
 ${teamPhoto('槳晚安、起步槳、中長槳與力量槳的競選團隊合照')}</section>
 
-${recruitSection(signup, true)}
+<section class="recruit section"><div class="wrap">
+<p class="kicker">彩虹重擊龍舟隊</p><h2>練習生招募暨入黨申請</h2>
+<p>不論你是第一次拿槳，還是已經在河道上征戰多年，都歡迎加入彩虹重擊。</p>
+<p>一起訓練、一起比賽、一起喊安可。</p>
+</div></section>
 </main>`;
 }
 
@@ -151,18 +142,6 @@ function teamPhoto(alt) {
   return `<figure class="campaign-team"><a href="${stickers}" target="_blank" rel="noopener noreferrer" aria-label="前往龍舟三槳 LINE 貼圖商店（另開新分頁）"><img class="campaign-wide-image" src="/campaign/campaign-team.webp" width="1440" height="960" alt="${alt}" loading="lazy"></a></figure>`;
 }
 
-function recruitSection(signup, campaign = false) {
-  return `<section class="recruit section" id="recruit"><div class="wrap recruit-inner"><div>
-<p class="kicker">彩虹重擊龍舟隊</p><h2>${campaign ? '練習生招募暨入黨申請' : '新生招募'}</h2>
-<p>不論你是第一次拿槳，還是已經在河道上征戰多年，都歡迎加入彩虹重擊。</p>
-<p>${campaign ? '一起訓練、一起比賽、一起喊安可。' : '一起訓練、一起比賽，在河道上找到自己的節奏。'}</p>
-${signup ? '' : '<p class="campaign-note">報名表單籌備中。正式招募資訊將刊登於最新公告。</p>'}</div>
-<div class="actions recruit-actions">
-${signup ? `<a class="button dark" href="${escapeHtml(signup.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(signup.label)}</a>` : ''}
-<a class="button ${signup ? 'subtle' : 'dark'}" href="${instagram}" target="_blank" rel="noopener noreferrer">追蹤官方 Instagram</a>
-</div></div></section>`;
-}
-
 function officialHome(notices) {
   const team = [
     ['起步槳', 'campaign-spokesperson-start-paddle.webp?v=2', 800, 1200, '「比起默契，更喜歡你」'],
@@ -172,12 +151,11 @@ function officialHome(notices) {
   return `<main id="main" class="official-home">
 <section class="official-hero"><div class="wrap official-hero-inner">
 <div><p class="kicker">龍舟隊</p><h1>彩虹重擊 <span lang="en">Rainbow Punch</span></h1><p class="official-motto">一起划槳，一起前進。</p>
-<div class="actions"><a class="button" href="#team-links">隊務服務</a><a class="button subtle" href="#recruit">新生招募</a></div></div>
+<div class="actions"><a class="button" href="#team-links">隊務服務</a></div></div>
 <img src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="" fetchpriority="high">
 </div></section>
 ${noticeSection(notices)}
 ${serviceSection('official')}
-${recruitSection(recruitLink(notices))}
 <section class="wrap section" aria-labelledby="paddles-title"><div class="section-head"><h2 id="paddles-title">龍舟三槳</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
 <div class="crew-grid">${team.map(([name,image,width,height,copy]) => `<article class="crew">
 <div class="crew-art"><img src="/campaign/${image}" width="${width}" height="${height}" alt="" loading="lazy"></div>
