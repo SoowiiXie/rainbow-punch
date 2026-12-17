@@ -87,6 +87,7 @@ function usernameInput(autocomplete = 'off', value = '') {
 }
 
 function showLogin() {
+  document.body.classList.remove('admin-signed-in');
   session.account = null;
   session.tab = initialAdminTab();
   session.cameras = [];
@@ -145,6 +146,7 @@ function adminHref(tab) {
 }
 
 function showShell() {
+  document.body.classList.add('admin-signed-in');
   const { account, tab } = session;
   const tabs = adminTabs(account);
   const toolbar = `<div class="admin-navigation">
