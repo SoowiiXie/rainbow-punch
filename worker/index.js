@@ -192,10 +192,48 @@ async function api(request, env, url) {
   return manage(request, db, path, method, account);
 }
 
+
+const relayAudience = 'https://rainbow-punch-test.e64009117.workers.dev/_sites/mcp';
+const relayPublicKey = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8NzLym4Y+VU9IvfsZp+mZAu4wWtj7geaIVjYsU0utIKGxnMLRn66dD2jjMJ1nPBgxrNCVIID4YExZbUO9xmxsQ==';
+const decodeRelayBase64 = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
+async function relayMcp(request, env) {
+  const fail = (status, message) => json({ error: message }, status);
+  const proof = request.headers.get('X-RP-Relay-Proof') ?? '';
+  const parts = /^(\d{13})\.([a-f0-9]{32})\.([A-Za-z0-9+/]{86}==)$/.exec(proof);
+  if (request.method !== 'POST' || request.url !== relayAudience || !parts ||
+      Math.abs(Date.now() - Number(parts[1])) > 60_000) return fail(401, '需要有效的 Sites 轉接授權。');
+  const raw = await request.text();
+  if (raw.length > 350000) return fail(413, 'MCP 請求過大。');
+  const key = await crypto.subtle.importKey('spki', decodeRelayBase64(relayPublicKey),
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  const message = [relayAudience, parts[1], parts[2], raw].join('\n');
+  if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key,
+      decodeRelayBase64(parts[3]), encoder.encode(message))) return fail(401, 'Sites 轉接簽章無效。');
+  let input;
+  try { input = JSON.parse(raw); } catch { return fail(400, 'MCP 請求格式無效。'); }
+  if (input?.jsonrpc !== '2.0' || input.method !== 'tools/call') return fail(400, '只接受 Sites MCP 工具呼叫。');
+  const tool = siteMcpTools.find(item => item.name === input.params?.name);
+  if (!tool) return fail(400, '沒有指定的 MCP 工具。');
+  const args = input.params.arguments ?? {};
+  validateMcpValue(tool.inputSchema, args);
+  const settings = env.DB;
+  const now = Date.now();
+  const [seen] = await settings.batch([
+    sql(settings, 'INSERT OR IGNORE INTO site_settings(key,value) VALUES (?,?)',
+      '__relay_proof.' + parts[2], String(now + 120_000)),
+    sql(settings, "DELETE FROM site_settings WHERE key GLOB '__relay_proof.*' AND CAST(value AS INTEGER) < ?", now),
+  ]);
+  if (!seen.meta.changes) return fail(409, '這次轉接請求已使用。');
+  const result = await callSiteTool(tool.name, args, env);
+  return mcpResult(input.id ?? null, { content: result?.mcpContent ?? [{ type: 'text', text: JSON.stringify(result) }] });
+}
+
 export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
       if (url.pathname === '/mcp') return await siteMcp(request, env);
       if (url.pathname.startsWith('/api/')) return await api(request, env, url);
       return await page(url, env);
