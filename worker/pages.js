@@ -48,7 +48,7 @@ ${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="cent
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
 <nav aria-label="網站導覽"><a href="${homeHref}"${['/',homeHref].includes(path) ? ' aria-current="page"' : ''}>${campaign ? '競選總部' : '首頁'}</a>
-${routes.map(({ url, nav, campaignNav }) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${campaign ? campaignNav : nav}</a>`).join('')}
+${routes.map(({ url, nav, campaignNav }) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${url === '/dispatch' ? '<img class="nav-dragon-boat-icon" src="/campaign/dragon-boat-icon.svg" alt="" aria-hidden="true">' : ''}${campaign ? campaignNav : nav}</a>`).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div></header>
 ${body}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
