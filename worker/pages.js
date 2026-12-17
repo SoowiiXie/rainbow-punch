@@ -29,10 +29,19 @@ async function publicNotices(db, theme = 'official') {
 
 const navIcon = (paths) => `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const navIcons = {
-  home: navIcon('<path d="M7.5 21c-.8-4.5-.6-8.6.7-12.2C9.6 4.9 12.7 2.6 16 2.8c2.9.2 5 2.3 5.2 5.1.1 2-1 3.7-2.8 4.6-1.9 1-4.3.8-6-.4"/><path d="M10.2 20.6c-.5-3.7-.2-7 .9-9.9 1.1-3 3.2-4.9 5.7-5.2"/><path d="M13 20.4c-.3-3.1.1-5.9 1.1-8.4.9-2.3 2.5-3.9 4.4-4.4"/><path d="M15.8 20.2c-.1-2.5.4-4.8 1.3-6.8.8-1.7 2-3 3.4-3.6"/>'),
-  '/river': navIcon('<path d="M2.5 7c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.6 4-1"/><path d="M2.5 12.5c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.6 4-1"/><path d="M2.5 18c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.6 4-1"/>'),
+  home: navIcon(
+    '<path d="M3.3 21.2c-1.1-1.7.1-6.1 2.2-10 1.9-3.5 4.4-6.8 7.2-8.4l5.7 1.5 3.5 6.7-4.1 2.9-2-.5-1.2 1.4-3.1-.3c-1.3 1.9-2.2 4.2-2.7 6.6l-4.2.8z"/>' +
+    '<path d="M6.1 19.4c.6-3.7 2.1-6.9 4.4-9.4l1.9 2.2 2.1.2 2.7-2.7-2.4-4.6m-3.6 1.8 1.2-.9 1.5 2.1"/>',
+  ),
+  '/river': navIcon(
+    '<path d="M3.8 11a4.3 4.3 0 0 1 5.9-5.9M7 1.7v1.1M2.4 4l.8.8M1.2 8.3h1.1m8.9-5.1-.7.8"/>' +
+    '<path d="M7.5 15.9a3.1 3.1 0 1 1 .4-6.2 4.7 4.7 0 0 1 8.8.3 3 3 0 1 1 .6 5.9H7.5Zm2 3-1 2.2m5-2.2-1 2.2m5-2.2-1 2.2"/>',
+  ),
   '/dispatch': '<img class="nav-dragon-boat-icon" src="/campaign/dragon-boat-icon.svg" alt="" aria-hidden="true">',
-  '/central': navIcon('<path d="M14.5 3.5 6 15"/><path d="M13 2.8a1.8 1.8 0 0 1 2.6 2.4L8 16.4c-1 1.5-2.7 2.4-4.6 2.6-.5 0-.9-.4-.8-.9.2-1.9 1.1-3.6 2.6-4.6L13 2.8Z" transform="rotate(8 12 12)"/><path d="M4.2 19.8c2.4.3 4.4-.6 5.8-2.5"/>'),
+  '/central': navIcon(
+    '<path d="m16.4 3 4.2 3.2m-2.1-1.6-7.7 10"/>' +
+    '<path d="M10.8 14.6c1.4 1.1 1.5 2.4.7 3.9L9.3 22l-6-4.6 2.8-3c1.2-1.2 2.7-1.2 4.7.2Z"/>',
+  ),
   instagram: navIcon('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'),
 };
 
