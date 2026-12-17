@@ -1,9 +1,9 @@
 const instagram = 'https://www.instagram.com/rainbowpunch.tw/';
 const stickers = 'https://store.line.me/stickershop/product/30598133/zh-Hant';
 const routes = [
-  ['/river', '河道監控', '河道即時影像', '在出發前查看河道情況。', '智慧河道監控中心', '河道攝影機'],
-  ['/dispatch', '排船系統', '排船系統', '查看近期練習、船次與歷史排船。', '智慧交通局', '龍舟排船系統'],
-  ['/central', '隊務管理', '隊務管理', '幹部登入後可管理公告與隊務。', '中央黨部', '幹部管理後台'],
+  { url: '/river', nav: '河道監控', campaignNav: '智慧河道監控中心', title: '起步槳：河道即時影像', line: '比起默契，更喜歡你😍', description: '在出發前查看河道狀況' },
+  { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '中長槳：排船系統', line: '比起坐正，更喜歡你👓', description: '查看練習場次與排船' },
+  { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '力量槳：隊務管理', line: '比起肌肉，更喜歡你💪', description: '幹部登入後管理公告與隊務' },
 ];
 
 function themedUrl(path, theme, query = '') {
@@ -45,7 +45,7 @@ ${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="cent
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
 <nav aria-label="網站導覽"><a href="${homeHref}"${['/',homeHref].includes(path) ? ' aria-current="page"' : ''}>${campaign ? '競選總部' : '首頁'}</a>
-${routes.map(([url, name, , , campaignName]) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${campaign ? campaignName : name}</a>`).join('')}
+${routes.map(({ url, nav, campaignNav }) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${campaign ? campaignNav : nav}</a>`).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">Instagram</a></nav></div></header>
 ${body}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
@@ -133,9 +133,9 @@ ${notices.length ? `<div class="notice-list">${notices.map(n => `<article><div c
 }
 
 function serviceSection(theme) {
-  const campaign = theme === 'campaign';
-  return `<section id="team-links" class="wrap section"><h2>${campaign ? '智慧隊務服務' : '隊務服務'}</h2><div class="three-grid">
-${routes.map(([url, name, label, copy, campaignName, campaignLabel]) => `<a class="portal-card" href="${themedUrl(url,theme)}">${campaign ? '<span class="kicker">' + campaignName + '</span>' : ''}<h3>${campaign ? campaignLabel : label}</h3><p>${campaign && url === '/central' ? '幹部登入後可管理公告與報名連結。' : copy}</p></a>`).join('')}</div></section>`;
+  return `<section id="team-links" class="wrap section"><h2>隊務服務</h2><div class="three-grid">
+${routes.map(({ url, title, line, description }) => `<a class="portal-card" href="${themedUrl(url,theme)}">
+<h3>${title}</h3><p class="portal-line">（${line}）</p><p>${description}</p></a>`).join('')}</div></section>`;
 }
 
 function teamPhoto(alt) {

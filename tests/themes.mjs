@@ -86,6 +86,16 @@ assert.match(publicOfficial,/property="og:image" content="[^"]*\/team-logo\.png"
 assert.match(publicOfficial,/official-form/);
 assert.doesNotMatch(publicOfficial,/CampaignOnly|campaign-form|候選人|競選職務|入黨|中央黨部|輝達|href="\/campaign"/);
 const publicCampaign = await html('/campaign');
+for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=campaign']]) {
+  const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  for (const [url, title, line] of [
+    ['/river', '起步槳：河道即時影像', '比起默契，更喜歡你😍'],
+    ['/dispatch', '中長槳：排船系統', '比起坐正，更喜歡你👓'],
+    ['/central', '力量槳：隊務管理', '比起肌肉，更喜歡你💪'],
+  ]) {
+    assert.ok(services.includes(`href="${url}${suffix}">\n<h3>${title}</h3><p class="portal-line">（${line}）</p>`));
+  }
+}
 assert.doesNotMatch(publicOfficial, /class="recruit section"|href="#recruit"/);
 const campaignCopy = publicCampaign.match(/<section class="recruit section">([\s\S]*?)<\/section>/)?.[1];
 assert.match(campaignCopy ?? '', /練習生招募暨入黨申請[\s\S]*一起訓練、一起比賽、一起喊安可。/);

@@ -192,6 +192,9 @@ body>footer{background:#102c49;color:#fff;padding-block:1rem}
 .notices h2{font-size:clamp(1.9rem,4vw,3.1rem);letter-spacing:-.04em}
 .notices .empty{border:0;border-left:3px solid var(--campaign-blue);background:#fff;padding:.7rem .95rem}
 .portal-card{border-top:4px solid var(--campaign-blue)}
+.portal-card h3{font-size:clamp(1.1rem,2.3vw,1.3rem);line-height:1.35;margin-top:0}
+.portal-card p{margin-top:.45rem}
+.portal-card .portal-line{color:var(--muted);font-size:.92rem}
 .achievements{background:#effaff}
 .about{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:1.4rem;margin-bottom:clamp(2rem,5vw,4rem)}
 .about p:last-child{font-size:1.11rem;max-width:40ch}
