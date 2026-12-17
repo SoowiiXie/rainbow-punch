@@ -244,6 +244,7 @@ async function siteMcpImport(env, args) {
   const db = env.DB;
   let items = args.items;
   const mode = args.mode ?? 'preview';
+  requireValue(!args.sheet || (args.source === 'sheets' && mode === 'preview'), 400, '直接指定試算表只支援唯讀預覽。');
   requireValue(mode !== 'publish' || typeof args.visible === 'boolean', 400, '發布匯入結果前須指定 visible。');
   if (args.source === 'tsv' || args.source === 'sheets') {
     let parsed;
@@ -252,7 +253,8 @@ async function siteMcpImport(env, args) {
         requireValue(args.tsv, 400, '請提供 TSV 文字。');
         parsed = parseDispatchMatrix(tsvMatrix(args.tsv), { year: args.year });
       } else {
-        const sheets = await readDispatchSheet(db, env);
+        const sheet = args.sheet ? validatedSheetSource(args.sheet) : undefined;
+        const sheets = await readDispatchSheet(db, env, undefined, sheet);
         parsed = sheets.matrices.flatMap(matrix => parseDispatchMatrix(matrix.cells, { year: args.year, title: matrix.title }));
       }
     } catch (error) {
