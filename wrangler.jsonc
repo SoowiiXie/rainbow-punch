@@ -1,5 +1,5 @@
 {
-  "name": "cloudflare-production",
+  "name": "rainbow-punch",
   "main": "dist/server/index.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": [
@@ -7,7 +7,7 @@
   ],
   "vars": {
     "RP_CLOUDFLARE_HOSTED": "1",
-    "RP_MCP_RELAY_ORIGIN": "https://cloudflare-production.e64009117.workers.dev"
+    "RP_MCP_RELAY_ORIGIN": "https://rainbow-punch.e64009117.workers.dev"
   },
   "d1_databases": [
     {
