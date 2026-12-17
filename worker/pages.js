@@ -253,11 +253,11 @@ function dispatchPage({ boats, namesPublic }, date, theme) {
     if (!practices.has(key)) practices.set(key, []);
     practices.get(key).push(boat);
   }
-  const sections = [...practices.values()].map((group, index) => {
+  const sections = [...practices.values()].map(group => {
     const practice = group[0];
     return `<section class="practice-card"><header><time datetime="${practice.date}">${practice.date}（星期${"日一二三四五六"[new Date(practice.date).getUTCDay()]}）</time>
       <h2>${dispatchText(practice.venue)}</h2><p>${practice.starts}–${practice.ends} · ${group.length} 艘船</p></header>
-      ${group.map((boat, j) => `<details class="public-boat"${index === 0 && j === 0 ? ' open' : ''}><summary>
+      ${group.map(boat => `<details class="public-boat"><summary>
       <strong>${dispatchText(boat.name)}</strong><span>${[boat.kind, boat.training, boat.rows + ' 排'].filter(Boolean).map(dispatchText).join(' · ')}</span></summary>
       ${namesPublic ? `<dl class="public-boat-staff">
       <div><dt>教練</dt><dd>${dispatchText(boat.coach || '—')}</dd></div>

@@ -200,6 +200,8 @@ assert.equal(publicData.boats[0].helmPreference,'both');
 assert.equal(publicData.boats[0].helmWeight,70);
 assert.doesNotMatch(JSON.stringify(publicData), /PRIVATE|memberId|paddler/);
 const visibleHtml = await query('/dispatch?date=2026-10-12', 200);
+assert.match(visibleHtml, /<details class="public-boat"><summary>/);
+assert.doesNotMatch(visibleHtml, /<details class="public-boat"[^>]*\bopen\b/);
 assert.match(visibleHtml, /星期一/);
 assert.match(visibleHtml, /合成教練/);
 assert.match(visibleHtml, /合成熱身/);
