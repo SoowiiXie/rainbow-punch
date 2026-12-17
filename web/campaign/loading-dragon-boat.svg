@@ -1,33 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" role="img" aria-label="龍舟划槳載入動畫">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 72">
   <style>
-    .boat { animation: bob 1.2s ease-in-out infinite; transform-origin: 120px 70px; }
-    .paddle { animation: row 1.2s ease-in-out infinite; transform-origin: 118px 48px; }
-    .paddle2 { animation: row 1.2s ease-in-out infinite; animation-delay: .15s; transform-origin: 92px 48px; }
-    .wave { animation: drift 1.6s linear infinite; }
-    .wave2 { animation: drift 1.6s linear infinite; animation-delay: -.8s; }
-    @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
-    @keyframes row { 0%,100% { transform: rotate(18deg); } 50% { transform: rotate(-22deg); } }
-    @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-24px); } }
-    @media (prefers-reduced-motion: reduce) { .boat,.paddle,.paddle2,.wave,.wave2 { animation: none; } }
+    .boat { animation: float 1.4s ease-in-out infinite; }
+    .oar { transform-origin: 73px 32px; animation: stroke 1.4s ease-in-out infinite; }
+    .wake { animation: ripple 1.4s ease-out infinite; }
+    @keyframes float { 0%, 100% { transform: translateY(1px) } 43% { transform: translateY(-2px) } }
+    @keyframes stroke { 0%, 100% { transform: rotate(-18deg) } 43% { transform: rotate(24deg) } }
+    @keyframes ripple { 0% { transform: translateX(5px); opacity: .4 } 65% { opacity: 1 } 100% { transform: translateX(-5px); opacity: .4 } }
+    @media (prefers-reduced-motion: reduce) { .boat, .oar, .wake { animation: none; } }
   </style>
-  <g fill="none" stroke="#171743" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-    <g class="boat">
-      <path d="M28 68c28 14 58 20 92 20s64-6 92-20l-14 22c-18 8-42 12-78 12s-60-4-78-12L28 68Z" fill="#fff9f3"/>
-      <path d="M28 68c-6-10-6-22 2-32 2 10 8 16 16 20" fill="#ff7845"/>
-      <path d="M196 62c8-4 14-12 16-24 8 10 8 22 2 32" fill="#ff7845"/>
-      <circle cx="204" cy="44" r="2.5" fill="#171743" stroke="none"/>
-      <path d="M52 76c20 7 44 10 68 10s48-3 68-10" stroke="#ff7845"/>
-      <g class="paddle2"><path d="M92 48 78 84"/><path d="M78 84l-6 12 12 2 4-12z" fill="#fff9f3"/></g>
-      <g class="paddle"><path d="M118 48l-14 36"/><path d="M104 84l-6 12 12 2 4-12z" fill="#fff9f3"/></g>
-      <circle cx="96" cy="38" r="7" fill="#fff9f3"/>
-      <circle cx="122" cy="38" r="7" fill="#fff9f3"/>
-      <path d="M96 45v14M122 45v14"/>
-    </g>
-    <g class="wave" stroke="#005fa7">
-      <path d="M8 108c8-6 16-6 24 0s16 6 24 0 16-6 24 0 16 6 24 0 16-6 24 0 16 6 24 0 16-6 24 0 16 6 24 0 16-6 24 0 16 6 24 0"/>
-    </g>
-    <g class="wave2" stroke="#7fb6d9">
-      <path d="M8 116c8-5 16-5 24 0s16 5 24 0 16-5 24 0 16 5 24 0 16-5 24 0 16 5 24 0 16-5 24 0 16 5 24 0 16-5 24 0 16 5 24 0"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path class="wake" d="M18 60c6-3 10-3 16-1s10 2 16 0m35 3c6-3 10-3 16-1s10 2 16 0m6-7h9" stroke="#5ba4bc" stroke-width="2"/>
+    <g class="boat" stroke="#102c49" stroke-width="2.6">
+      <path d="M27 40c-4-1-8-5-10-9 0 8 2 14 7 18m76-9c5-3 8-7 7-12l-4-5 6 1 4-5 2 5 8 1 3 5-2 4h-8c-2 5-5 8-11 10" fill="#a9dce5"/>
+      <path d="M19 43c17 3 31 3 51 3 17 0 30-2 43-7l-10 10c-8 6-18 8-34 8H43c-10 0-17-4-24-14Z" fill="#fff8eb"/>
+      <path d="M34 49h47" stroke="#5ba4bc"/>
+      <circle cx="117.5" cy="28.5" r="1.25" fill="#102c49" stroke="none"/>
+      <g class="oar">
+        <path d="m75 21 5 2m-2.5-1-6.5 17"/>
+        <path d="M71 39c1.5.6 2.1 2.5 1.4 4.7L69 54c-.5 1.4-1.5 1.6-3.1 1l-2.3-.9c-1.5-.6-1.9-1.5-1.2-2.9l4.9-9.7c1-2 2.2-3 3.7-2.5Z" fill="#a9dce5"/>
+      </g>
     </g>
   </g>
 </svg>

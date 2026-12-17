@@ -1,7 +1,7 @@
 'use strict';
 
-(() => {
-  const panels = [...document.querySelectorAll('[data-weather-lat][data-weather-lon]')];
+function startRiverWeather(container) {
+  const panels = [...container.querySelectorAll('[data-weather-lat][data-weather-lon]')];
   if (!panels.length) return;
 
   const refreshPeriod = 15 * 60 * 1000;
@@ -130,4 +130,4 @@
     schedule();
   });
   schedule();
-})();
+}

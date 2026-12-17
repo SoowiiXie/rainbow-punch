@@ -70,12 +70,15 @@ await call('/api/admin/river', 400, { ...camera, watch_url:'javascript:alert(1)'
 await call('/api/admin/river', 400, { ...camera, mode:'embed', image_url:'https://example.invalid/embed/abcdefghijk' }, 'staff');
 const embed = { ...camera, name:'合成直播', sort_order:10, mode:'embed', image_url:'https://www.youtube.com/embed/abcdefghijk?autoplay=1', backup_url:'https://example.invalid/backup' };
 const { id } = (await call('/api/admin/river', 201, embed, 'staff')).result;
-let { result: page, headers } = await call('/river', 200);
+let { result: page, headers } = await call('/river?view=full', 200);
 assert.match(page, /合成碼頭/);
 assert.match(page, /data-river-image=/);
 assert.match(page, /youtube.com\/embed\/abcdefghijk\?enablejsapi=1/);
 assert.doesNotMatch(page, /autoplay=1/);
 assert.match(headers.get('Content-Security-Policy'), /frame-src https:\/\/www.youtube.com/);
+const fragment = (await call('/api/river/cards', 200)).result.html;
+assert.match(fragment, /合成直播/);
+assert.match(fragment, /data-river-image=/);
 assert.equal((await call('/api/river', 200)).result.cameras[0].id, id);
 await call('/api/admin/river', 200, { ...embed, id, version:1, active:false }, 'staff');
 await call('/api/admin/river', 409, { ...embed, id, version:1, active:true }, 'staff');
@@ -105,7 +108,7 @@ const exported = await call('/api/admin/export', 200, undefined, 'owner');
 const data = exported.result;
 assert.match(exported.headers.get('content-disposition'), /^attachment;/);
 assert.equal(exported.headers.get('cache-control'), 'no-store');
-assert.equal(data.schemaVersion, 4);
+assert.equal(data.schemaVersion, 5);
 assert.ok(Number.isFinite(Date.parse(data.exportedAt)));
 assert.equal(data.notices[0].title, '合成公告');
 assert.equal(data.cameras.find(c => c.id === id).active, 0);
@@ -115,7 +118,10 @@ assert.equal(data.boats[0].snapshotId, data.publications[0].id);
 assert.equal(data.publications[0].data.boat.seats[0].weight, 65);
 assert.deepEqual(Object.keys(data.accounts[0]).sort(), ['active','created_at','id','position','role','updated_at','username','version']);
 assert.ok(data.auditLog.some(log => log.action === 'river.updated'));
-assert.deepEqual(data.settings, { 'dispatch.namesPublic':false, 'dispatch.sheet':{id:'demo-sheet',range:'合成表!A1:B2'} });
+assert.deepEqual(data.settings, {
+  default_home_theme:'official', campaign_enabled:false, theme_version:1, theme_updated_at:null,
+  'dispatch.namesPublic':false, 'dispatch.sheet':{id:'demo-sheet',range:'合成表!A1:B2'},
+});
 assert.doesNotMatch(JSON.stringify(data), /password_hash|token_hash|must_change|SYNTHETIC_|pbkdf2/);
 const sources = JSON.parse(env.RIVER_INITIAL_CAMERAS);
 sources.find(row => row.id === 'fallback-camera').mode = 'link';
@@ -132,7 +138,7 @@ const toolRequest = (name, args) => ({ jsonrpc:'2.0', id:1, method:'tools/call',
 await call('/mcp', 401, toolRequest('site_query', { section:'overview' }));
 await call('/mcp', 403, toolRequest('site_query', { section:'overview' }), null, null, 'other@example.invalid');
 const listed = await call('/mcp', 200, { jsonrpc:'2.0', id:1, method:'tools/list' });
-assert.equal(listed.result.result.tools.length, 8);
+assert.equal(listed.result.result.tools.length, 9);
 async function mcp(name, args, errorStatus) {
   const { result: rpc } = await call('/mcp', 200, toolRequest(name, args), null, null, env.RP_MCP_OWNER_EMAIL);
   const result = rpc.result;

@@ -23,7 +23,7 @@ const document = { hidden:false, querySelectorAll:()=>panels, addEventListener:(
 let sequence = 0;
 let now = 0;
 let result;
-runInNewContext(source, {
+runInNewContext(source + '\nstartRiverWeather(document);', {
   document, window:{ addEventListener:(event,cb)=>{events[event]=cb} },
   URL, URLSearchParams, AbortController,
   Date:class extends Date { static now(){ return now; } },
@@ -78,7 +78,13 @@ for (const path of ['/river','/river?theme=campaign']){
   const response=await worker.fetch(new Request('https://test.example'+path),{DB});
   assert.equal(response.status,200);
   assert.match(response.headers.get('Content-Security-Policy'), /connect-src 'self' https:\/\/api.open-meteo.com/);
-  const html=await response.text();
+  const shell=await response.text();
+  assert.match(shell,/data-river-loading/);
+  assert.match(shell,/loading-dragon-boat\.svg\?v=2/);
+  assert.doesNotMatch(shell,/data-weather-lat=/);
+  const fragment=await worker.fetch(new Request('https://test.example/api/river/cards'),{DB});
+  assert.equal(fragment.status,200);
+  const {html}=await fragment.json();
   assert.equal((html.match(/data-weather-lat=/g)||[]).length,3);
   for(const [i,[lat,lon]] of points.entries()) {
     const card=html.split('<h3>'+names[i]+'</h3>')[1].split('</article>')[0];
@@ -88,4 +94,14 @@ for (const path of ['/river','/river?theme=campaign']){
   assert.match(html,/Open-Meteo（CC BY 4.0）/);
   if(process.argv.includes('--preview') && path==='/river') await writeFile('../rainbow-campaign-v9-preview/dist/home.html',html);
 }
+const pageWithoutCameraRead = await worker.fetch(new Request('https://test.example/river'), { DB: {
+  prepare(query) {
+    assert.doesNotMatch(query, /river_cameras/);
+    return { bind() { return this; }, first() { return null; } };
+  },
+} });
+assert.equal(pageWithoutCameraRead.status, 200);
+assert.match(await pageWithoutCameraRead.text(), /data-river-loading/);
+const fallback=await worker.fetch(new Request('https://test.example/river?view=full'),{DB});
+assert.match(await fallback.text(),/data-weather-lat=/);
 console.log('Verified camera routing, batching and units, midnight precipitation, visible-only scheduling, stale fallback and matching CSP in both themes.');

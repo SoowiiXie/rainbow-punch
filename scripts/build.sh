@@ -11,9 +11,12 @@ cat "$project_root/web/dispatch-table.js" >> "$dist_root/server/index.js"
 node - "$project_root" "$dist_root/server/index.js" <<'NODE'
 const { readFileSync, appendFileSync, readdirSync } = require('node:fs');
 const [root, output] = process.argv.slice(2);
-for (const [binding, path] of Object.entries({ styles: 'site.css', adminScript: 'admin.js', dispatchScript: 'dispatch.js', tableScript: 'dispatch-table.js', riverScript: 'river.js' })) {
+for (const [binding, path] of Object.entries({ styles: 'site.css', adminScript: 'admin.js', dispatchScript: 'dispatch.js',
+  tableScript: 'dispatch-table.js', riverScript: 'river.js', navigationScript: 'navigation.js' })) {
   const source = readFileSync(root + '/web/' + path, 'utf8');
-  const script = binding === 'riverScript' ? source + '\n' + readFileSync(root + '/web/river-weather.js', 'utf8') : source;
+  const script = binding === 'riverScript'
+    ? source + '\n' + readFileSync(root + '/web/river-weather.js', 'utf8') + '\nvoid loadRiverPage();\n'
+    : source;
   appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(script) + ';\n');
 }
 const campaignDirectory = root + '/web/campaign/';

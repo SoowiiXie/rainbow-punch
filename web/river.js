@@ -67,8 +67,6 @@ function startRiverStill(media) {
   document.addEventListener('visibilitychange', () => { if (!attempted) refresh(); });
 }
 
-document.querySelectorAll('[data-river-image]').forEach(startRiverStill);
-
 function watchRiverPlayer(frame) {
   const origin = new URL(frame.src).origin;
   const status = frame.closest('.river-card').querySelector('[data-river-video-status]');
@@ -90,4 +88,29 @@ function watchRiverPlayer(frame) {
   frame.addEventListener('load', subscribe, { once: true });
 }
 
-document.querySelectorAll('[data-river-video]').forEach(watchRiverPlayer);
+async function loadRiverPage() {
+  const list = document.querySelector('.river-list');
+  if (!list) return;
+  if (list.hasAttribute('data-river-loading')) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch('/api/river/cards', { signal: controller.signal });
+      if (!response.ok) throw new Error('Camera list unavailable');
+      const { html } = await response.json();
+      if (typeof html !== 'string') throw new Error('Invalid camera list');
+      list.innerHTML = html;
+    } catch {
+      const status = list.querySelector('.site-loading');
+      status.classList.add('site-loading-failed');
+      status.querySelector('span').textContent = '暫時無法載入河道資訊。';
+      return;
+    } finally {
+      clearTimeout(timeout);
+      list.removeAttribute('aria-busy');
+    }
+  }
+  list.querySelectorAll('[data-river-image]').forEach(startRiverStill);
+  list.querySelectorAll('[data-river-video]').forEach(watchRiverPlayer);
+  startRiverWeather(list);
+}

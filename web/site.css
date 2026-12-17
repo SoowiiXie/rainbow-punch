@@ -334,4 +334,13 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .dragon-paddler-r .dragon-paddle{left:calc(100% + .11rem);transform:translateY(-50%) scaleX(-1)}
 @media(max-width:480px){.dragon-river{margin-inline:-.95rem}}
 
-.loading-dragon-boat{display:flex;flex-direction:column;align-items:center;gap:.5rem;text-align:center}.loading-dragon-boat img{width:min(220px,70vw);height:auto}
+.site-loading{display:grid;justify-items:center;gap:.3rem;padding:1rem;text-align:center;color:#102c49;font-size:.95rem}
+.site-loading[hidden],.site-loading-failed img{display:none}
+.site-loading img{width:min(9rem,70vw);height:auto}
+.site-loading-navigation{
+  position:fixed;z-index:8;left:50%;bottom:calc(1rem + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:#fff8eb;border:1px solid #b8d9e2;border-radius:1rem;box-shadow:0 .35rem 1.2rem #102c4924;
+  padding:.4rem 1rem .6rem;pointer-events:none;white-space:nowrap;
+}
+.site-loading-navigation img{width:5.5rem}
+.river-list-fallback{text-align:center;margin:0;font-size:.9rem}

@@ -164,6 +164,9 @@ async function api(request, env, url) {
     return json({ notices: await publicNotices(db, theme) });
   }
   if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
+  if (path === '/api/river/cards' && method === 'GET') return json({
+    html: riverCameraContent(await cameraList(env, true), url.origin),
+  });
   if (path === '/api/dispatch' && method === 'GET') return json(await publicDispatch(db, url));
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));

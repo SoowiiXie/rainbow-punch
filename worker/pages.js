@@ -44,6 +44,11 @@ const navIcons = {
 
 const teamMark = '<img class="brand-mark" src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="">';
 
+function siteLoading(message, navigation = false) {
+  return `<div class="site-loading${navigation ? ' site-loading-navigation' : ''}" role="status"${navigation ? ' id="site-navigation-loading" hidden' : ''}>
+<img src="/campaign/loading-dragon-boat.svg?v=2" width="144" height="72" alt=""><span>${message}</span></div>`;
+}
+
 function shell(title, body, path, theme, script = '') {
   const campaign = theme === 'campaign';
   const homeHref = campaign ? '/campaign' : '/official';
@@ -60,13 +65,13 @@ function shell(title, body, path, theme, script = '') {
 <meta property="og:description" content="${description}"><meta property="og:url" content="${shareUrl}">
 <meta property="og:image" content="${publicSiteOrigin}${ogImage}">
 <meta name="theme-color" content="${path === '/central' ? '#171743' : campaign ? '#0879C9' : '#102C49'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
-${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
+<script src="/navigation.js" defer></script>${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
 <nav aria-label="網站導覽"><a href="${homeHref}"${['/',homeHref].includes(path) ? ' aria-current="page"' : ''}>${navIcons.home}${campaign ? '競選總部' : '首頁'}</a>
 ${routes.map(({ url, nav, campaignNav }) => `<a href="${themedUrl(url,theme)}"${path === url ? ' aria-current="page"' : ''}>${navIcons[url] || ''}${campaign ? campaignNav : nav}</a>`).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">${navIcons.instagram}Instagram</a></nav></div></header>
-${body}<footer><div class="wrap footer-inner">
+${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>
 <div class="footer-links">
@@ -177,7 +182,7 @@ ${serviceSection('official')}</main>`;
 
 function central(theme) {
   return `<main id="main" class="section wrap admin-page"><p class="kicker">幹部管理後台</p><h1>${theme === 'campaign' ? '中央黨部' : '隊務管理'}</h1>
-<div id="flash" role="status" aria-live="polite"></div><div id="app"><p class="loading-dragon-boat"><img src="/campaign/loading-dragon-boat.svg" alt="" aria-hidden="true">正在載入管理介面…</p></div>
+<div id="flash" role="status" aria-live="polite"></div><div id="app">${siteLoading('正在載入管理介面…')}</div>
 <noscript>請啟用 JavaScript 使用管理後台。</noscript></main>`;
 }
 
@@ -195,12 +200,13 @@ async function page(url, env) {
       headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' },
     });
   }
-  const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript, '/river.js': riverScript };
+  const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
+    '/river.js': riverScript, '/navigation.js': navigationScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
   }
-  const [settings, cameras] = path === '/river'
+  const [settings, cameras] = path === '/river' && url.searchParams.get('view') === 'full'
     ? await Promise.all([readThemes(db), cameraList(env, true)])
     : [await readThemes(db), null];
   if (path === '/campaign' && !settings.campaign_enabled) {

@@ -129,7 +129,7 @@ function riverWeather(cameraId, name) {
   <p class="river-weather-status" data-weather-status role="status">正在載入氣象資訊…</p></section>`;
 }
 
-function riverPage(cameras, origin, theme) {
+function riverCameraContent(cameras, origin) {
   const groups = new Map();
   const weatherCredit = cameras.some(camera => Object.hasOwn(riverWeatherLocations, camera.id))
     ? '<aside class="river-weather-credit"><p>氣象資料來源：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo（CC BY 4.0）</a></p><p>氣象資料為附近地區的模型估計，實際下水與訓練安排仍以現場狀況及隊伍判斷為準。</p></aside>'
@@ -138,11 +138,19 @@ function riverPage(cameras, origin, theme) {
     if (!groups.has(camera.location)) groups.set(camera.location, []);
     groups.get(camera.location).push(camera);
   }
+  return ([...groups].map(([location, sources]) => `<section class="river-location">
+  <h2>${escapeHtml(location)}</h2>${sources.map(camera => riverCard(camera, origin)).join('')}</section>`).join('') ||
+  '<p class="empty">目前沒有啟用的攝影機來源。</p>') + weatherCredit;
+}
+
+function riverPage(cameras, origin, theme) {
+  const full = themedUrl('/river', theme, 'view=full');
   return `<main id="main"><div class="dispatch-hero"><div class="wrap"><p class="kicker">彩虹重擊龍舟隊</p>
   <h1>${theme === 'campaign' ? '智慧河道監控中心' : '河道監控'}</h1><p>河道影像僅供環境參考，不代表練習安全判定。</p></div></div>
-  <div class="wrap dispatch-content river-list">${[...groups].map(([location, sources]) => `<section class="river-location">
-  <h2>${escapeHtml(location)}</h2>${sources.map(camera => riverCard(camera, origin)).join('')}</section>`).join('') ||
-  '<p class="empty">目前沒有啟用的攝影機來源。</p>'}${weatherCredit}</div></main>`;
+  <div class="wrap dispatch-content river-list"${cameras ? '' : ' data-river-loading aria-busy="true"'}>
+  ${cameras ? riverCameraContent(cameras, origin) :
+    siteLoading('正在載入河道資訊…') + `<p class="river-list-fallback"><a href="${escapeHtml(full)}">直接開啟攝影機清單</a></p>`}
+  </div></main>`;
 }
 
 function riverCard(camera, origin) {
