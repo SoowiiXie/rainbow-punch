@@ -203,7 +203,9 @@ async function page(url, env) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
   }
-  const settings = await readThemes(db);
+  const [settings, cameras] = path === '/river'
+    ? await Promise.all([readThemes(db), cameraList(env, true)])
+    : [await readThemes(db), null];
   if (path === '/campaign' && !settings.campaign_enabled) {
     return new Response(null, { status:302, headers:{ ...privateHeaders, Location:'/official' } });
   }
@@ -225,7 +227,7 @@ async function page(url, env) {
     title = campaign ? '中央黨部' : '隊務管理';
     script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
   } else if (path === '/river') {
-    content = riverPage(await cameraList(env, true), url.origin, theme);
+    content = riverPage(cameras, url.origin, theme);
     title = campaign ? '智慧河道監控中心' : '河道監控';
     script = '<script src="/river.js" defer></script>';
     csp += "; img-src 'self' https:; connect-src 'self' https://api.open-meteo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
