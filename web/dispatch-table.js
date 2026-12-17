@@ -315,26 +315,11 @@ function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
   });
 }
 
-function dragonPaddlePaths() {
-  return '<g transform="rotate(36 12 12)"><path d="M9.7 3h4.6M12 3v7.2"/>' +
-    '<path d="M12 10.2c1.25 0 2 1.35 2.15 3.45l.45 6.25c.1 1.2-.85 1.8-2.6 1.8s-2.7-.6-2.6-1.8l.45-6.25c.15-2.1.9-3.45 2.15-3.45Z"/></g>';
-}
-
 function dragonMarkup(boat, { publicView = false } = {}) {
   const seats = new Map((boat.seats ?? []).map(seat => [seat.side + seat.row, seat]));
-  const stroke = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
-  const head = `<svg viewBox="0 0 112 82" role="img" aria-label="龍頭" ${stroke} stroke-width="3.6">
-    <path d="M36 42C27 35 18 28 17 14c9 10 16 12 24 12m35 16c9-7 18-14 19-28-9 10-16 12-24 12" fill="var(--dragon-accent)"/>
-    <path d="M34 51c-9-2-15 2-22 10 10 0 17 4 25 1m41-11c9-2 15 2 22 10-10 0-17 4-25 1" fill="var(--dragon-accent)"/>
-    <path d="M41 76 35 64Q25 56 33 43l5-10q-4-10 3-18l4-4q11-5 22 0l4 4q7 8 3 18l5 10q8 13-2 21l-6 12Z" fill="var(--hull)"/>
-    <path d="M43 32q13 7 26 0M39 47l8 3m26-3-8 3m-9 2v6m-10 6q10 7 20 0"/>
-    <path d="M49 22h1m12 0h1" stroke-width="4.4"/>
-  </svg>`;
-  const tail = `<svg viewBox="0 0 100 54" role="img" aria-label="船尾" ${stroke} stroke-width="3.6">
-    <path d="M18 4Q28 28 45 39l5 9 5-9Q72 28 82 4Z" fill="var(--hull)"/>
-    <path d="M35 12q5 11 15 21 10-10 15-21m-15 21V9"/>
-  </svg>`;
-  const paddle = `<svg class="dragon-paddle" viewBox="0 0 24 24" aria-hidden="true" focusable="false" ${stroke} stroke-width="1.8">${dragonPaddlePaths()}</svg>`;
+  const head = '<svg viewBox="0 0 128 80" role="img" aria-label="龍頭"><path d="M32 77 30 54 12 55 27 36 14 13 44 28 64 7 84 28 114 13 101 36 116 55 98 54 96 77Z" fill="#125543" stroke="#f6b76f" stroke-width="4"/><path d="M46 60 64 71 82 60M37 45h14m26 0h14" fill="none" stroke="#ffe7a8" stroke-width="5" stroke-linecap="round"/><path d="M54 55h20" stroke="#ff8055" stroke-width="4"/></svg>';
+  const tail = '<svg viewBox="0 0 100 54" role="img" aria-label="船尾"><path d="M15 3Q21 28 50 48 79 28 85 3Z" fill="#125543" stroke="#f6b76f" stroke-width="3"/></svg>';
+  const paddle = '<svg class="dragon-paddle" viewBox="0 0 30 26" aria-hidden="true" focusable="false"><path d="m12 16 13-11m-4-1 6 5" fill="none" stroke="#865030" stroke-width="3" stroke-linecap="round"/><path d="M10 12q2-1 3 1l3 3q1 1-1 3l-6 5q-2 1-4-1l-2-2q-2-2 0-4Z" fill="#ffda65" stroke="#865030" stroke-width="1.5" stroke-linejoin="round"/></svg>';
   const info = (weight, preference) => dispatchText(validDisplayWeight(weight) ? Number(weight) + ' kg' : '—') +
     ' · ' + dispatchText(paddleLabels[preference] === '未設定' ? '—' : paddleLabels[preference] || '—');
   const seatCell = (side, row) => {

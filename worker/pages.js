@@ -37,8 +37,14 @@ const navIcons = {
     '<path d="M3.8 11a4.3 4.3 0 0 1 5.9-5.9M7 1.7v1.1M2.4 4l.8.8M1.2 8.3h1.1m8.9-5.1-.7.8"/>' +
     '<path d="M7.5 15.9a3.1 3.1 0 1 1 .4-6.2 4.7 4.7 0 0 1 8.8.3 3 3 0 1 1 .6 5.9H7.5Zm2 3-1 2.2m5-2.2-1 2.2m5-2.2-1 2.2"/>',
   ),
-  '/dispatch': '<img class="nav-dragon-boat-icon" src="/campaign/dragon-boat-icon.svg" alt="" aria-hidden="true">',
-  '/central': navIcon(dragonPaddlePaths()),
+  '/dispatch': navIcon(
+    '<path d="m2 13 2.5 2c5 1.4 10.2 1.1 14.2-1.5l-1.9 3.6c-3.4 2.7-8.7 3.2-12.4 1.1L2 13Zm14.3 1.7 1.2-3.8c-.3-1.2.1-2.3 1.2-3l.3-2 1.4 1.4 2.1.6-.3 2.6-2.1.4-1.4 2.6"/>' +
+    '<path d="m6 13.5 1.3-1.2m2.7 1.3 1.3-1.2m8.8-3.6h.1"/>',
+  ),
+  '/central': navIcon(
+    '<g transform="rotate(40 12 12)"><path d="M9.7 3.3h4.6M12 3.3v9"/>' +
+    '<path d="M12 12.3c1.3 0 2.1 1 2.25 2.45l.45 4.25c.12 1.2-.85 1.7-2.7 1.7s-2.82-.5-2.7-1.7l.45-4.25c.15-1.45.95-2.45 2.25-2.45Z"/></g>',
+  ),
   instagram: navIcon('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'),
 };
 
