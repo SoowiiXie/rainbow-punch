@@ -180,7 +180,7 @@ ${serviceSection('official')}</main>`;
 
 function central(theme) {
   return `<main id="main" class="section wrap admin-page"><p class="kicker">幹部管理後台</p><h1>${theme === 'campaign' ? '中央黨部' : '隊務管理'}</h1>
-<div id="flash" role="status" aria-live="polite"></div><div id="app"><p>正在載入管理介面…</p></div>
+<div id="flash" role="status" aria-live="polite"></div><div id="app"><p class="loading-dragon-boat"><img src="/campaign/loading-dragon-boat.svg" alt="" aria-hidden="true">正在載入管理介面…</p></div>
 <noscript>請啟用 JavaScript 使用管理後台。</noscript></main>`;
 }
 
