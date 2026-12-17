@@ -1,0 +1,13 @@
+{
+  "name": "rainbow-punch-test",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rainbow-punch-test",
+      "database_id": "f9957d79-3ca9-4d7e-9f19-8f8cb5d07dab",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
