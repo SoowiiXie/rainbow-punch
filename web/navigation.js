@@ -7,15 +7,21 @@
   let showTimer;
   let hideTimer;
 
-  function reset() {
+  function clearPending() {
     clearTimeout(showTimer);
     clearTimeout(hideTimer);
     loader.hidden = true;
   }
 
-  function showSoon() {
+  function reset() {
+    clearPending();
+    document.body.classList.remove('site-navigating');
+  }
+
+  function startNavigation(showStatus) {
     reset();
-    showTimer = setTimeout(() => { loader.hidden = false; }, 160);
+    document.body.classList.add('site-navigating');
+    if (showStatus) showTimer = setTimeout(() => { loader.hidden = false; }, 160);
     hideTimer = setTimeout(reset, 10000);
   }
 
@@ -29,15 +35,15 @@
     if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
     const url = new URL(link.href);
     if (!isSitePage(url) || (url.hash && url.pathname === location.pathname && url.search === location.search)) return;
-    if (!link.closest('.top-inner nav')) showSoon();
+    startNavigation(!link.closest('.top-inner nav'));
   });
 
   document.addEventListener('submit', event => {
     const form = event.target;
     if (event.defaultPrevented || form.method !== 'get' || (form.target && form.target !== '_self')) return;
-    if (isSitePage(new URL(form.action))) showSoon();
+    if (isSitePage(new URL(form.action))) startNavigation(true);
   });
 
-  window.addEventListener('pagehide', reset);
+  window.addEventListener('pagehide', clearPending);
   window.addEventListener('pageshow', reset);
 })();

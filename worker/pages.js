@@ -57,7 +57,9 @@ function siteLoading(message, navigation = false) {
 }
 
 function navItem(href, label, icon, current) {
-  const graphic = current ? `<img class="nav-icon nav-active-icon" src="${loadingBoatSrc}" alt="">` : icon;
+  const graphic = current
+    ? `<span class="nav-current-mark">${icon}<img class="nav-active-icon" src="${loadingBoatSrc}" alt=""></span>`
+    : icon;
   return `<a href="${href}"${current ? ' aria-current="page"' : ''}>${graphic}${label}</a>`;
 }
 
