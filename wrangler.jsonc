@@ -1,3 +1,4 @@
+// 此分支僅部署到彩虹重擊的測試 Worker，請使用合成資料。
 {
   "name": "rainbow-punch-test",
   "main": "dist/server/index.js",
