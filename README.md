@@ -1,12 +1,12 @@
 # 彩虹重擊 Rainbow Punch
 
-龍舟隊的公開「槳晚安競選總部」與「中央黨部」幹部後台。第 01 項包含公告、職位帳號、操作紀錄及兩個籌備入口。
+龍舟隊的公開首頁與「隊務管理」幹部後台。第 01 項包含公告、職位帳號、操作紀錄及兩個籌備入口。
 
 正式網站：https://rainbow-punch.e64009117.workers.dev/
 
 本專案由維護者與 AI 協作開發完成：ChatGPT（GPT）負責架構與功能開發、Cloudflare Workers 與 D1 提供部署與資料庫、Muse 參與介面與流程改進。公開程式碼採 MIT 授權，實際供龍舟隊日常排船、公告與河道監控使用，並持續維護更新。
 
-功能亮點：智慧交通局排船系統（Google Sheets 直讀與複製貼上匯入、座位重量平衡、公開排船查詢）、智慧河道監控中心、私人 Site MCP 整合、手機管理介面。
+功能亮點：排船系統（Google Sheets 直讀與複製貼上匯入、座位重量平衡、公開排船查詢）、河道監控、私人 Site MCP 整合、手機管理介面。
 
 ## 授權
 
@@ -26,7 +26,7 @@
 
 公告作者與異動資訊由伺服器紀錄。首頁與公開 API 僅讀取已到發布日期且允許顯示的公告欄位。台灣時區決定發布日期。超級管理員可管理帳號及操作紀錄，一般管理員可管理公告。D1 migration 只定義結構，正式資料與秘密請在 Sites 另外保存。新增 schema 時使用循序的 migration。
 
-## 第 02 項｜智慧交通局
+## 第 02 項｜排船系統
 
 訪客用 `/dispatch` 依日期查看公開排船。幹部從 `/central?dispatch=1` 操作隊員、場次、船次和發布。姓名、實際座位與舵手由超級管理員在「公開與 Google Sheets」整站開關，預設關閉。重量、偏好與備註留在管理端。
 
@@ -51,7 +51,7 @@ Google Sheets 直讀採單一服務帳戶。啟用 Google Sheets API，將指定
 
 場次欄位為 `date,venue,starts,ends,notes`。船次使用 `practiceId` 或 `practice` 物件，以及 `name,rows,kind,training,coach,warmup,helm,notes,seats`。座位使用 `side,row,name,memberId,weight,preference,other,notes`，體重可為 null，槳側為空字串、L、R、both、L>R 或 R>L。主檔用 `name,nickname,weight,preference,active,notes`。公開查詢 `GET /api/dispatch?date=YYYY-MM-DD`，日期可省略。
 
-## 第 03 項｜智慧河道監控中心與完整匯出
+## 第 03 項｜河道監控與完整匯出
 
 - 公開頁 `/river` 及唯讀 `GET /api/river` 只讀取啟用的攝影機。靜態影像在畫面可見時約每 60 秒取一張，不保存畫面。直播接受 YouTube 嵌入網址。每筆現用來源保留外部觀看入口。
 - 後台 `/central?river=1`。兩級管理員皆可使用 `GET /api/admin/river` 與 `POST /api/admin/river`。修改照回傳的 `id`、`version` 帶入，其餘為 `location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active`。模式為 `embed,image,link,pending`。存檔即更新 D1，並記錄操作。
@@ -75,11 +75,11 @@ Google Sheets 直讀採單一服務帳戶。啟用 Google Sheets API，將指定
 | `account_manage` | 建立、改登入名稱或權限、停用、重設；指定隨機初始密碼時只在當次回傳 |
 | `site_export` | 匯出範圍、操作紀錄、單一 MCP application/json 內嵌資源 |
 
-明確要求修改時先查識別碼及版本，再使用對應工具。討論或詢問可行性不會執行寫入。網站中央黨部亦支援登入名稱修改，改名保留 ID 及原操作紀錄，舊 Session 會失效。完整匯出需要產出檔案時，中央黨部原下載入口仍可使用。MCP 匯出以單一資源傳輸，實際可搬運量取決於客戶端上限。
+明確要求修改時先查識別碼及版本，再使用對應工具。討論或詢問可行性不會執行寫入。網站隊務管理亦支援登入名稱修改，改名保留 ID 及原操作紀錄，舊 Session 會失效。完整匯出需要產出檔案時，隊務管理原下載入口仍可使用。MCP 匯出以單一資源傳輸，實際可搬運量取決於客戶端上限。
 
 ## 第 05 項｜手機管理與排船匯入
 
-中央黨部的功能選單預設收合，帳號選單放修改密碼與登出。排船可用 `/central?dispatch=1&tab=import` 直接開啟匯入，也可用 `/central?dispatch=1&tab=settings` 開啟超級管理員的來源設定。
+隊務管理的功能選單預設收合，帳號選單放修改密碼與登出。排船可用 `/central?dispatch=1&tab=import` 直接開啟匯入，也可用 `/central?dispatch=1&tab=settings` 開啟超級管理員的來源設定。
 
 匯入可選 Google Sheets 或從原表複製完整範圍。貼上後先辨識、核對日期與座位，勾選後直接發布，預設公開，取消勾選公開選項則僅限幹部。月日以台灣當年為預設，原表已載明的年份優先使用。貼上的內容與未儲存的預覽會保留到本次頁面關閉、重新載入或登出。虛構範例只能預覽。
 
