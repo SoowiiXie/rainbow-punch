@@ -252,7 +252,16 @@ function importTab() {
   return `<section class="admin-card import-start"><h2>匯入排船</h2>
   <ol class="import-steps"><li>選擇來源</li><li>核對座位</li><li>儲存草稿</li><li>確認發布</li></ol>
   ${input('importYear', '月日未標年份時使用', dispatch.year, 'number', 'min="1900" max="2200" inputmode="numeric"')}
-  <small>有完整年份時按原表日期。推定日期會在預覽標示。</small></section>
+  <small>有完整年份時按原表日期。推定日期會在預覽標示。</small>
+  <details class="range-guide"><summary>匯入操作說明</summary>
+  <ol class="paste-steps">
+  <li>Google Sheets 網址匯入：站主先在「來源設定」貼上試算表網址或 ID 並儲存來源，之後在下方選擇來源、按「讀取所選來源」即可。試算表需分享給網站的唯讀服務帳戶。</li>
+  <li>複製貼上匯入：開啟試算表，選取完整排船範圍複製，貼到下方文字框後按「辨識並預覽」。</li>
+  <li>匯入預覽與確認：預覽會列出辨識到的船次與警告，勾選要保留的船次後按「儲存勾選船次為草稿」；草稿不會直接發布，確認無誤後再到練習船次發布。</li>
+  <li>重複資料處理：同一場次重複船次或同一槳手重複安排時，儲存會被擋下並提示，請重新整理、檢查預覽後再儲存，不會覆寫既有資料。</li>
+  </ol>
+  <p><a href="https://docs.google.com/spreadsheets/d/11uDlXEbiyQOexlUW5lgWAZb7zQXHePBFlGkp677divY/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer">測試範例：彩虹重擊排船測試（合成資料）</a>，可開啟複製內容貼上試用，或由站主設定為來源讀取。</p>
+  </details></section>
   <section class="admin-card import-source"><h3>從 Google Sheets 讀取</h3>
   <p>選擇隊上已設定的來源，讀取後核對船次。幹部使用網站帳號即可。</p>
   ${ready ? `<label>試算表來源<select name="importSource">${sheetSources.map((source,i) =>
