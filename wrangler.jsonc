@@ -8,7 +8,7 @@
   "vars": {
     "RP_CLOUDFLARE_HOSTED": "1",
     "RP_MCP_RELAY_ORIGIN": "https://rainbow-punch.e64009117.workers.dev",
-    "RP_MCP_RELAY_PUBLIC_KEY": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh4XBAbjaV+B95uHxhWf7xeNltpn1Vv0AVGbBv/MIGppTz+N67KdskCFcxkm4QFHb6sEIKYsJUl7uGwmozypg8Q=="
+    "RP_MCP_RELAY_PUBLIC_KEY": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYvauu10quvnvC/Cbsec3l8z35e+crZow04fpQXQ4OiLce316x3RE4J/t/cdRHdcc8gUCVuTUt7Gbsz7BxRXPEw=="
   },
   "d1_databases": [
     {
