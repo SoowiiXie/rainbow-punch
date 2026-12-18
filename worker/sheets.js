@@ -25,22 +25,49 @@ const googleTokenUrl = 'https://oauth2.googleapis.com/token';
 const readOnlyScope = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 
-async function sheetToken(secret) {
-  let payload;
+function googleServiceAccount(secret) {
+  let credentials;
   try {
-    const credentials = JSON.parse(secret);
-    if (credentials.type !== 'service_account' || !credentials.client_email?.endsWith('.gserviceaccount.com')) throw new Error();
-    const keyBytes = Uint8Array.from(atob(credentials.private_key.replace(/-----[^-]+-----|\s/g, '')), char => char.charCodeAt(0));
-    const key = await crypto.subtle.importKey('pkcs8', keyBytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
-    const now = Math.floor(Date.now() / 1000);
-    const header = { alg: 'RS256', typ: 'JWT', kid: credentials.private_key_id };
-    const claim = { iss: credentials.client_email, scope: readOnlyScope, aud: googleTokenUrl, iat: now, exp: now + 600 };
-    const assertion = [header, claim].map(value => base64url(encoder.encode(JSON.stringify(value)))).join('.');
-    const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, encoder.encode(assertion));
-    payload = new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: assertion + '.' + base64url(new Uint8Array(signature)) });
+    const cleaned = secret.trim().replace(/^\uFEFF/, '').replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1');
+    credentials = JSON.parse(cleaned);
+    if (typeof credentials === 'string') credentials = JSON.parse(credentials);
   } catch {
-    throw new RequestError(424, 'Google Sheets 授權設定無效，請確認服務帳戶與 Sites 秘密。');
+    throw new RequestError(424, 'Cloudflare 的 Google Sheets 機密不是有效的服務帳戶 JSON。');
   }
+  requireValue(credentials?.type === 'service_account' &&
+    typeof credentials.client_email === 'string' && credentials.client_email.endsWith('.gserviceaccount.com') &&
+    typeof credentials.private_key === 'string', 424,
+    'Google Sheets 機密缺少服務帳戶類型、帳戶信箱或私鑰。');
+  return credentials;
+}
+
+async function sheetToken(secret) {
+  const credentials = googleServiceAccount(secret);
+  const pem = credentials.private_key.replace(/\\n/g, '\n').trim();
+  requireValue(pem.startsWith('-----BEGIN PRIVATE KEY-----') && pem.endsWith('-----END PRIVATE KEY-----'), 424,
+    'Google Sheets 機密的私鑰欄位缺少完整的 PKCS#8 標記。');
+  let key;
+  try {
+    const encoded = pem.replace(/-----[^-]+-----|\s/g, '');
+    const keyBytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+    key = await crypto.subtle.importKey('pkcs8', keyBytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  } catch {
+    throw new RequestError(424, 'Google Sheets 機密的私鑰無法載入。請確認 JSON 內容未被截斷。');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: 'RS256', typ: 'JWT', kid: credentials.private_key_id };
+  const claim = { iss: credentials.client_email, scope: readOnlyScope, aud: googleTokenUrl, iat: now, exp: now + 600 };
+  const assertion = [header, claim].map(value => base64url(encoder.encode(JSON.stringify(value)))).join('.');
+  let signature;
+  try {
+    signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, encoder.encode(assertion));
+  } catch {
+    throw new RequestError(424, 'Cloudflare 無法用目前的 Google Sheets 私鑰建立簽章。');
+  }
+  const payload = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion: assertion + '.' + base64url(new Uint8Array(signature)),
+  });
   const response = await googleFetch(googleTokenUrl, { method: 'POST', body: payload });
   if (!response.ok) throw new RequestError(424, 'Google Sheets 授權失敗，請檢查服務帳戶金鑰。');
   const token = (await response.json().catch(() => ({}))).access_token;
