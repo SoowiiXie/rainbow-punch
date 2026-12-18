@@ -26,8 +26,7 @@
 
 需要 Node.js、Bash。執行 `npm run build && npm run validate`，產生 Sites 用 Worker、部署 manifest 及有序 D1 SQL migration。部署至新 Sites 時，透過 Sites 設定該專案的 `project_id`，保留 `"d1": "DB"`，將站點存取設為公開，再依 Sites 的 Git 來源、封裝與發布流程部署。正式業務資料存於 D1。
 
-<details>
-<summary><h2>第 01 項｜首頁與隊務管理</h2></summary>
+## 第 01 項｜首頁與隊務管理
 
 ### 首次設定與日常使用
 
@@ -37,10 +36,7 @@
 
 公告作者與異動資訊由伺服器紀錄。首頁與公開 API 僅讀取已到發布日期且允許顯示的公告欄位。台灣時區決定發布日期。超級管理員可管理帳號及操作紀錄，一般管理員可管理公告。D1 migration 只定義結構，正式資料與秘密請在 Sites 另外保存。新增 schema 時使用循序的 migration。
 
-</details>
-
-<details>
-<summary><h2>第 02 項｜排船系統</h2></summary>
+## 第 02 項｜排船系統
 
 訪客用 `/dispatch` 依日期查看公開排船。幹部從 `/central?dispatch=1` 操作隊員、場次、船次和發布。姓名、實際座位與舵手由超級管理員在「公開與 Google Sheets」整站開關，預設關閉。重量、偏好與備註留在管理端。
 
@@ -65,10 +61,7 @@ Google Sheets 直讀採單一服務帳戶。啟用 Google Sheets API，將指定
 
 場次欄位為 `date,venue,starts,ends,notes`。船次使用 `practiceId` 或 `practice` 物件，以及 `name,rows,kind,training,coach,warmup,helm,notes,seats`。座位使用 `side,row,name,memberId,weight,preference,other,notes`，體重可為 null，槳側為空字串、L、R、both、L>R 或 R>L。主檔用 `name,nickname,weight,preference,active,notes`。公開查詢 `GET /api/dispatch?date=YYYY-MM-DD`，日期可省略。
 
-</details>
-
-<details>
-<summary><h2>第 03 項｜河道監控與完整匯出</h2></summary>
+## 第 03 項｜河道監控與完整匯出
 
 - 公開頁 `/river` 及唯讀 `GET /api/river` 只讀取啟用的攝影機。靜態影像在畫面可見時約每 60 秒取一張，不保存畫面。直播接受 YouTube 嵌入網址。每筆現用來源保留外部觀看入口。
 - 後台 `/central?river=1`。兩級管理員皆可使用 `GET /api/admin/river` 與 `POST /api/admin/river`。修改照回傳的 `id`、`version` 帶入，其餘為 `location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active`。模式為 `embed,image,link,pending`。存檔即更新 D1，並記錄操作。
@@ -77,10 +70,7 @@ Google Sheets 直讀採單一服務帳戶。啟用 Google Sheets API，將指定
 - 資料關聯：`boats[].practiceId` 對應場次，`boats[].seats[].memberId` 為可選主檔關聯，`boats[].snapshotId` 指向當前發布快照，`publications[].boat_id` 為原船次（草稿刪除後可為空）。歷史快照內保留當時的場次及座位資料。公告與操作紀錄使用當時的職位登入名稱。
 - 後續 MCP 可共用攝影機、公告、排船、職位帳號、稽核及匯出後端。接入前須提供受支援的正式服務授權。職位登入名稱修改是未來能力缺口，現有職位顯示名稱、角色、停用與重設密碼操作可沿用。完整匯出可供後續規劃等效還原，建立登入時需另設初始密碼。
 
-</details>
-
-<details>
-<summary><h2>第 04 項｜私人 Site MCP</h2></summary>
+## 第 04 項｜私人 Site MCP
 
 發布時依 Sites 官方流程啟用本專案的 canonical private plugin。正式站維持訪客權限。部署前由站主在 Sites 執行環境設定 `RP_MCP_OWNER_EMAIL`，值取自 Sites 的現任站主資料。每次管理呼叫由 Sites 提供驗證身分，應用只允許已驗證的站主，不使用職位帳密或網站 Cookie。所有管理寫入共用現有 D1 資料及驗證，紀錄操作人為 `site-mcp`。站主移轉或登入信箱變更時應更新該執行環境設定並重新部署。
 
@@ -97,15 +87,10 @@ Google Sheets 直讀採單一服務帳戶。啟用 Google Sheets API，將指定
 
 明確要求修改時先查識別碼及版本，再使用對應工具。討論或詢問可行性不會執行寫入。網站隊務管理亦支援登入名稱修改，改名保留 ID 及原操作紀錄，舊 Session 會失效。完整匯出需要產出檔案時，隊務管理原下載入口仍可使用。MCP 匯出以單一資源傳輸，實際可搬運量取決於客戶端上限。
 
-</details>
-
-<details>
-<summary><h2>第 05 項｜手機管理與排船匯入</h2></summary>
+## 第 05 項｜手機管理與排船匯入
 
 隊務管理的功能選單預設收合，帳號選單放修改密碼與登出。排船可用 `/central?dispatch=1&tab=import` 直接開啟匯入，也可用 `/central?dispatch=1&tab=settings` 開啟超級管理員的來源設定。
 
 匯入可選 Google Sheets 或從原表複製完整範圍。貼上後先辨識、核對日期與座位，勾選後直接發布，預設公開，取消勾選公開選項則僅限幹部。月日以台灣當年為預設，原表已載明的年份優先使用。貼上的內容與未儲存的預覽會保留到本次頁面關閉、重新載入或登出。虛構範例只能預覽。
 
 超級管理員可填試算表網址、工作表名稱與儲存格起訖，儲存或測試讀取。既有設定仍是預設來源，可另外加入 8 個唯讀來源。幹部可從已儲存的清單選取來源，不會收到試算表識別碼或伺服器金鑰。所有來源沿用原先的單一服務帳戶。舊的 `dispatch_import` Sheets 呼叫仍使用預設來源，原有八個 MCP 工具的參數維持相容。
-
-</details>
