@@ -2,7 +2,7 @@ const themeKey = 'home_theme';
 const defaultThemeSettings = Object.freeze({
   default_home_theme: 'official', campaign_enabled: false, version: 1, updated_at: null,
 });
-const publicSiteOrigin = 'https://rainbow-punch.shapedfrond3.chatgpt.site';
+const publicSiteOrigin = 'https://rainbow-punch.e64009117.workers.dev';
 
 async function readThemes(db) {
   const row = await sql(db, 'SELECT value FROM site_settings WHERE key=?', themeKey).first();
