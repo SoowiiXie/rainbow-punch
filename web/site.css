@@ -144,6 +144,7 @@ body>footer{background:#102c49;color:#fff;padding-block:1rem}
 .footer-links a{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;font-weight:700}
 .footer-links svg{flex:none}
 .footer-credits{flex-wrap:wrap}
+.footer-made-with{display:inline-flex;align-items:center;gap:.4rem}
 .footer-links a:focus-visible{outline-color:#ffda25}
 @media(max-width:510px){.footer-inner>p{flex-basis:auto}}
 .hero{
