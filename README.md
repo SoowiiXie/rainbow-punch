@@ -4,7 +4,7 @@
 
 正式網站：https://rainbow-punch.e64009117.workers.dev/
 
-本專案由維護者與 AI 協作開發完成：ChatGPT（GPT）負責架構與功能開發、Cloudflare Workers 與 D1 提供部署與資料庫、Muse 參與介面與流程改進。公開程式碼採 MIT 授權，實際供龍舟隊日常排船、公告與河道監控使用，並持續維護更新。
+本專案由維護者與 AI 協作開發完成：ChatGPT（GPT）負責架構與功能開發、Cloudflare Workers 與 D1 提供部署與資料庫、Muse 參與介面與流程改進，並使用 Google Sheets API 直讀排船試算表。公開程式碼採 MIT 授權，實際供龍舟隊日常排船、公告與河道監控使用，並持續維護更新。
 
 功能亮點：排船系統（Google Sheets 直讀與複製貼上匯入、座位重量平衡、公開排船查詢）、河道監控、私人 Site MCP 整合、手機管理介面。
 
