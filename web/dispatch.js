@@ -180,7 +180,7 @@ function boatsTab() {
   <div data-d-editor>${dispatch.editor ?? ''}</div>
   ${dispatch.data.practices.length ? `<section class="admin-card"><h2>已存場次</h2><div class="admin-actions">
   <button type="button" data-d="batch-publish">批次發布勾選船次</button>
-  ${checkbox('batchVisible', '允許訪客查看這批發布', false)}</div>
+  ${checkbox('batchVisible', '允許訪客查看這批發布', true)}</div>
   <ul class="admin-list">${dispatch.data.practices.map(p => {
     const boats = dispatch.data.boats.filter(boat => boat.practiceId === p.id);
     return `<li><strong>${d(practiceCaption(p))}</strong>${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}
@@ -240,9 +240,9 @@ function importPreviewSection() {
   <div data-import-results>${dispatch.previews.map(previewCard).join('') || '<p class="empty">讀取試算表或貼上資料後，船次會顯示於此。</p>'}</div>
   <div data-import-submit ${dispatch.previews.length && !example ? '' : 'hidden'}>
   <div data-save-feedback role="status"></div><div class="admin-actions">
-  ${dispatch.previews.some(boat => !boat.saved) ? '<button type="button" data-d="save-import">儲存勾選船次為草稿</button>' : ''}
+  ${dispatch.previews.some(boat => !boat.saved) ? '<button type="button" data-d="save-import">直接發布勾選船次</button>' : ''}
   ${saved ? '<button type="button" class="subtle" data-d="review-saved">前往檢查與發布</button>' : ''}
-  </div><small>儲存草稿不會發布。發布時再選擇是否對外顯示。</small></div></section>`;
+  </div>${checkbox('importVisible', '公開給一般訪客查看（取消勾選則僅限幹部）', true)}</div></section>`;
 }
 
 function importTab() {
@@ -250,9 +250,18 @@ function importTab() {
   const setup = session.account.role === 'super' ? '<button class="subtle" type="button" data-d="sheet-settings">前往來源設定</button>' : '';
   const ready = googleConfigured && sheetSources.length > 0;
   return `<section class="admin-card import-start"><h2>匯入排船</h2>
-  <ol class="import-steps"><li>選擇來源</li><li>核對座位</li><li>儲存草稿</li><li>確認發布</li></ol>
+  <ol class="import-steps"><li>選擇來源</li><li>核對座位</li><li>直接發布</li></ol>
   ${input('importYear', '月日未標年份時使用', dispatch.year, 'number', 'min="1900" max="2200" inputmode="numeric"')}
-  <small>有完整年份時按原表日期。推定日期會在預覽標示。</small></section>
+  <small>有完整年份時按原表日期。推定日期會在預覽標示。</small>
+  <details class="range-guide"><summary>匯入操作說明</summary>
+  <ol class="paste-steps">
+  <li>Google Sheets 網址匯入：站主先在「來源設定」貼上試算表網址或 ID 並儲存來源，之後在下方選擇來源、按「讀取所選來源」即可。試算表需分享給網站的唯讀服務帳戶。</li>
+  <li>複製貼上匯入：開啟試算表，選取完整排船範圍複製，貼到下方文字框後按「辨識並預覽」。</li>
+  <li>匯入預覽與確認：預覽會列出辨識到的船次與警告，勾選要保留的船次後按「直接發布勾選船次」；預設公開給一般訪客，取消勾選公開選項則僅限幹部。</li>
+  <li>重複資料處理：同一場次重複船次或同一槳手重複安排時，儲存會被擋下並提示，請重新整理、檢查預覽後再儲存，不會覆寫既有資料。</li>
+  </ol>
+  <p><a href="https://docs.google.com/spreadsheets/d/11uDlXEbiyQOexlUW5lgWAZb7zQXHePBFlGkp677divY/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer">測試範例：彩虹重擊排船測試（合成資料）</a>，可開啟複製內容貼上試用，或由站主設定為來源讀取。</p>
+  </details></section>
   <section class="admin-card import-source"><h3>從 Google Sheets 讀取</h3>
   <p>選擇隊上已設定的來源，讀取後核對船次。幹部使用網站帳號即可。</p>
   ${ready ? `<label>試算表來源<select name="importSource">${sheetSources.map((source,i) =>
@@ -265,7 +274,7 @@ function importTab() {
   <li>開啟原本的 Google Sheets 或 Excel。</li>
   <li>選取從船名、日期及時間到左右座位的完整範圍。有其他船次時可一起選取。</li>
   <li>複製後，在下方文字框長按貼上，再按「辨識並預覽」。</li>
-  <li>核對內容後儲存草稿，再到練習船次發布。</li></ol>
+  <li>核對內容後直接發布。</li></ol>
   <details class="range-guide"><summary>完整範圍示意</summary>
   <p>選取下框標示的完整矩形，包含左右側中間的空欄。</p>
   <div class="range-sample" aria-label="既有九欄格式，先選船名日期地點與時間，再選左右座位">
@@ -327,9 +336,9 @@ function settingsTab() {
   <label>選擇要管理的來源<select name="settingsSource">${tabs.join('')}</select></label>
   <form data-d-form="sheet" class="admin-form" data-key="${d(dispatch.settingsKey)}">
   ${input('label','來源顯示名稱',source?.label,'text','maxlength="60" placeholder="例如 週末練習排船"')}
-  ${input('source','Google Sheets 網址或試算表 ID',source?.id,'text','required maxlength="300" autocapitalize="none"')}
-  <div class="form-grid">${input('sheetName','底部的工作表分頁名稱',range.name,'text','required maxlength="90" placeholder="例如 排船"')}
-  ${input('cells','從哪一格讀到哪一格',range.cells,'text','required maxlength="30" autocapitalize="characters" placeholder="例如 A1:AM120"')}</div>
+  ${input('source','Google Sheets 網址或試算表 ID',source?.id ?? '11uDlXEbiyQOexlUW5lgWAZb7zQXHePBFlGkp677divY','text','required maxlength="300" autocapitalize="none"')}
+  <div class="form-grid">${input('sheetName','底部的工作表分頁名稱',range.name || '排船測試','text','required maxlength="90" placeholder="例如 排船"')}
+  ${input('cells','從哪一格讀到哪一格',range.cells || 'A1:AM120','text','required maxlength="30" autocapitalize="characters" placeholder="例如 A1:AM120"')}</div>
   <small>例如分頁叫「排船」，要從 A 欄第 1 列讀到 AM 欄第 120 列，兩欄分別填「排船」與「A1:AM120」。</small>
   <div class="admin-actions"><button>儲存來源</button><button type="button" class="subtle" data-d="sheet-test">測試讀取</button>
   <button type="button" class="subtle" data-d="tab" data-id="import">回匯入排船</button></div>
@@ -451,7 +460,8 @@ async function saveImportedBoats(root) {
     return draft;
   });
   dispatch.saving = true;
-  inlineStatus(feedback, '正在儲存草稿…');
+  const visible = root.querySelector('[name="importVisible"]')?.checked ?? true;
+  inlineStatus(feedback, '正在發布…');
   try {
     const { results } = await dispatchApi('import', { items:payload });
     // Preserve any unsubmitted edits made while the request was in flight.
@@ -469,10 +479,18 @@ async function saveImportedBoats(root) {
       }
     }
     await refreshDispatchData();
+    const savedIds = results.filter(result => result.id).map(result => result.id);
+    const toPublish = dispatch.data.boats.filter(boat => savedIds.includes(boat.id));
+    if (toPublish.length) {
+      const { results: publishResults } = await dispatchApi('publish', { items: toPublish.map(boat => publishInput(boat, visible)) });
+      const publishErrors = publishResults.filter(result => result.error);
+      if (publishErrors.length) throw new Error('已儲存但發布失敗：' + publishErrors.map(result => result.error).join('；'));
+      await refreshDispatchData();
+    }
     if (root.isConnected && dispatch.tab === 'import') {
       renderImportPreviews(root);
-      inlineStatus(root.querySelector('[data-save-feedback]'), '已儲存 ' + saved + ' 艘船。' +
-        (saved < pending.length ? ' 請在各船預覽修正未儲存的資料。' : ' 可前往檢查與發布。'),
+      inlineStatus(root.querySelector('[data-save-feedback]'), '已發布 ' + saved + ' 艘船' + (visible ? '（公開）' : '（僅限幹部）') + '。' +
+        (saved < pending.length ? ' 請在各船預覽修正未發布的資料。' : ''),
       saved === pending.length ? 'success' : saved ? 'warning' : 'error');
     }
   } finally { dispatch.saving = false; }
@@ -584,7 +602,7 @@ async function dispatchClick(event) {
       case 'preview': drawing(button.closest('form,[data-import-card]')); break;
       case 'publish-dialog':
         openEditor(`<section class="admin-card"><h2>發布「${d(boat.name)}」</h2><p>將目前草稿與練習場次一起保存成發布快照。</p>
-        <form class="admin-form" data-d-form="publish" data-id="${boat.id}">${checkbox('visible', '允許一般訪客查看', boat.visible)}
+        <form class="admin-form" data-d-form="publish" data-id="${boat.id}">${checkbox('visible', '允許一般訪客查看', boat.snapshotId ? boat.visible : true)}
         <div class="admin-actions"><button>確認發布</button><button type="button" data-d="close" class="subtle">取消</button></div></form></section>`);
         break;
       case 'batch-publish': {
