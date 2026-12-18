@@ -258,7 +258,7 @@ function importTab() {
   <li>Google Sheets 網址匯入：站主先在「來源設定」貼上試算表網址或 ID 並儲存來源，之後在下方選擇來源、按「讀取所選來源」即可。試算表需分享給網站的唯讀服務帳戶。</li>
   <li>複製貼上匯入：開啟試算表，選取完整排船範圍複製，貼到下方文字框後按「辨識並預覽」。</li>
   <li>匯入預覽與確認：預覽會列出辨識到的船次與警告，勾選要保留的船次後按「直接發布勾選船次」；預設公開給一般訪客，取消勾選公開選項則僅限幹部。</li>
-  <li>重複資料處理：同一場次重複船次或同一槳手重複安排時，儲存會被擋下並提示，請重新整理、檢查預覽後再儲存，不會覆寫既有資料。</li>
+  <li>重複資料處理：同場次的同名船次預設會被擋下，可在預覽勾選「更新同名既有船次」或略過。若同一槳手被排進同場次的另一艘船，須先修正座位。</li>
   </ol>
   <p><a href="https://docs.google.com/spreadsheets/d/11uDlXEbiyQOexlUW5lgWAZb7zQXHePBFlGkp677divY/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer">測試範例：彩虹重擊排船測試（合成資料）</a>，可開啟複製內容貼上試用，或由站主設定為來源讀取。</p>
   </details></section>
