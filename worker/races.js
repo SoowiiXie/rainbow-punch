@@ -1303,7 +1303,7 @@ async function raceEntryPage(request, env, url) {
           writes.push(sql(db, 'INSERT INTO member_profiles (member_id,' +
             sets.map(x => x.split('=')[0]).join(',') + ',created_at,updated_at) VALUES (?,' +
             sets.map(() => '?').join(',') + ',?,?) ON CONFLICT(member_id) DO UPDATE SET ' +
-            sets.join(',') + ',updated_at=excluded.updated_at,version=member_profiles.version+1',
+            sets.map(x => x.split('=')[0] + '=excluded.' + x.split('=')[0]).join(',') + ',updated_at=excluded.updated_at,version=member_profiles.version+1',
             link.member_id, ...binds, now, now));
         }
         if (writes.length) await db.batch(writes);
