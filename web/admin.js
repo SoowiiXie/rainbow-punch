@@ -453,7 +453,7 @@ function memberProfileForm(member = {}) {
 <small>姓名與下列賽務資料由幹部一次性登錄、永久保存，之後參賽可直接帶入；這不是隊員帳號，隊員不用辦帳號或記密碼。欄位都可留空逐步補齊，請勿填身分證、護照等高敏感資料。</small>
 <p><small>賽務資料最後更新：${member.updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.updated_at))) : '尚未登錄'}</small></p>
 <div class="admin-actions"><button>儲存賽務資料</button>
-<button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button>
+<button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button><span id="member-race-link-slot"></span>
 ${member.member_id ? `<button class="danger" type="button" data-action="purge-member-race-data" data-id="${esc(member.member_id)}">清除賽務資料（退隊）</button>` : ''}</div></form>`;
 }
 
@@ -589,8 +589,11 @@ async function loadMemberRaces(memberId) {
     target.innerHTML = races.length ? '<h3>歷史賽事</h3>' + races.map(race => {
       const group = race.fields.find(field => !field.profile_source)?.value;
       return `<p>${esc(race.race_name)}｜${esc(group ?? '尚未選船別')}${race.missing.length ? ' ⚠ 尚缺：' + esc(race.missing.join('、')) : ''}</p>
-<div class="admin-actions"><button class="subtle" type="button" data-action="member-race-link" data-race-id="${esc(race.race_id)}" data-member-id="${esc(memberId)}">產生補件連結</button></div>
 <div data-member-race-link="${esc(race.race_id)}"></div>`; }).join('') : '';
+    const slot = document.querySelector('#member-race-link-slot');
+    if (slot && races.length) slot.innerHTML = races.map(race =>
+      '<button class="subtle" type="button" data-action="member-race-link" data-race-id="' + esc(race.race_id) +
+      '" data-member-id="' + esc(memberId) + '">產生補件連結' + (races.length > 1 ? '（' + esc(race.race_name) + '）' : '') + '</button>').join('');
   } catch (error) {
     if (target.isConnected) target.innerHTML = '<p>補件連結載入失敗。</p>';
   }
