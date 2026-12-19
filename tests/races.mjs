@@ -685,7 +685,7 @@ try {
   assert.match(panel.innerHTML, /報名名單/);
   assert.match(panel.innerHTML, /合成隊員/);
   assert.doesNotMatch(panel.innerHTML, /data-form="race-entry-process"/);
-  assert.doesNotMatch(panel.innerHTML, /data-form="race-entry-values"/);
+  assert.match(panel.innerHTML, /data-form="race-entry-values"/);
   assert.doesNotMatch(panel.innerHTML, /<button class="subtle">儲存補件值/);
   assert.doesNotMatch(panel.innerHTML, /data-form="race-attachment-upload"/);
   assert.doesNotMatch(panel.innerHTML, /對應欄位/);

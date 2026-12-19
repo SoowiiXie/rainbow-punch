@@ -1353,7 +1353,7 @@ async function raceEntryPage(request, env, url) {
     const type = field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text';
     return '<input type="' + type + '" name="' + name + '" maxlength="1000" value="' + escapeHtml(value) + '">';
   };
-  const editable = state.fields;
+  const editable = state.fields.filter(field => field.profile_source);
   const carried = state.fields.filter(field => field.source === 'profile');
   return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
 <section class="admin-card"><p class="kicker">賽事補件</p>
@@ -1362,6 +1362,8 @@ async function raceEntryPage(request, env, url) {
 ${link.supplement_deadline ? '<p>隊內補件截止：' + escapeHtml(link.supplement_deadline.replace('T', ' ')) + '</p>' : ''}
 ${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，謝謝你。</p>' : ''}
 <p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
+${state.fields.filter(field => !field.profile_source).map(field =>
+  '<p>' + escapeHtml(field.label) + '：' + escapeHtml(field.value ?? '尚未由幹部選定') + '</p>').join('')}
 ${carried.length ? '<p>以下資料由永久資料帶入，如有錯誤可直接修改後送出，會同步更新賽務資料：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
 <h2>參賽個人照片</h2>

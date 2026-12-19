@@ -416,7 +416,8 @@ ${isSuper ? '<p>保留期限到期後，可清除本場全部補件值與參賽�
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
 <p>${entry.missing.length ? '⚠ 資料不全，尚缺：' + esc(entry.missing.join('、')) : '必填欄位已齊全'}${entry.attachments?.length ? '' : ' · ⚠ 缺參賽個人照片'}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
 <p>永久資料：聯絡電話${entry.profile.contact ? '已填' : '未填'} · 緊急聯絡人${entry.profile.emergency_contact_name ? '已填' : '未填'} · 緊急聯絡人電話${entry.profile.emergency_contact_phone ? '已填' : '未填'} · 生日${entry.profile.birthday ? '已填' : '未填'}</p>
-${entry.fields.map(field => `<p>${esc(field.label)}：${esc(field.value ?? '尚未填寫')}</p>`).join('')}
+${entry.fields.filter(field => field.profile_source).map(field => `<p>${esc(field.label)}：${esc(field.value ?? '尚未填寫')}</p>`).join('')}
+${entry.fields.filter(field => !field.profile_source).map(field => `<form class="admin-form" data-form="race-entry-values" data-id="${esc(entry.id)}"><label>${esc(field.label)}（幹部選）${raceValueInput(field)}</label></form>`).join('')}
 <p>參賽個人照片：${entry.attachments?.length ? '' : '尚無'}</p>
 ${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
 <p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
@@ -955,6 +956,7 @@ app.addEventListener('change', async event => {
   }
   const form = event.target.closest?.('form[data-form]');
   if (!form || form.dataset.busy) return;
+  if (form.dataset.form === 'race-entry-values') { form.requestSubmit(); return; }
   const entryId = form.dataset.id;
   if (form.dataset.form === 'race-attachment-upload' && event.target.name === 'file' &&
       event.target.files?.length) {
