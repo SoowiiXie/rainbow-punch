@@ -5,10 +5,10 @@ const routes = [
     description: '在出發前查看河道狀況', image: 'campaign-spokesperson-start-paddle.webp?v=2' },
   { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '中長槳：排船系統', line: '比起坐正，更喜歡你👓',
     description: '查看練習場次與排船', image: 'campaign-manager-middle-paddle.webp' },
-  { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '隊員清單', line: '一起划槳，一起前進',
-    description: '查看隊員暱稱、體重與槳側，也可更新自己的一般資料', image: 'campaign-manager-middle-paddle.webp' },
   { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '力量槳：隊務管理', line: '比起肌肉，更喜歡你💪',
     description: '幹部登入後管理公告與隊務', image: 'campaign-organizer-power-paddle.webp' },
+  { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '槳晚安：隊員清單', line: '比起選票，更喜歡你',
+    description: '查看隊員暱稱、體重與槳側，也可更新自己的一般資料', image: 'jiang-wan-an.webp?v=2' },
 ];
 
 function themedUrl(path, theme, query = '') {
