@@ -483,27 +483,57 @@ async function memberProfileApi(request, db, method, memberId, account) {
   if (memberId && method === 'PUT') {
     const body = await bodyOf(request);
     const values = validatedMemberProfile(body);
-    const member = await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first();
+    const member = await sql(db, 'SELECT id,name,nickname,version FROM dispatch_members WHERE id=?', memberId).first();
     requireValue(member, 404, '找不到這位隊員。');
+    // 姓名屬賽務資料，在此編輯；變更時須帶 member_version，與 profile
+    // version 一起守衛，兩筆寫入同批完成，任一版本衝突都不寫入。
+    let nameChange = null;
+    if (body.name !== undefined) {
+      requireValue(typeof body.name === 'string' && body.name.trim().length <= 100, 400, '姓名最多 100 字。');
+      const name = body.name.trim();
+      requireValue(name || member.nickname, 400, '姓名與暱稱至少填一項。');
+      if (name !== member.name) {
+        requireValue(body.member_version === member.version, 409, '隊員一般資料已修改，請重新整理後重試。');
+        nameChange = name;
+      }
+    }
     const prior = await sql(db, 'SELECT version FROM member_profiles WHERE member_id=?', memberId).first();
     const now = timestamp();
-    if (!prior) {
-      requireValue(body.version === undefined || body.version === 0, 409, '隊員資料已修改，請重新整理後重試。');
-      await commitChange(db, sql(db,
+    const actor = actorBindings(account);
+    if (!prior) requireValue(body.version === undefined || body.version === 0, 409, '隊員資料已修改，請重新整理後重試。');
+    else requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
+    const profileWrite = prior
+      ? sql(db,
+        'UPDATE member_profiles SET contact=?,emergency_contact=?,birthday=?,notice_version=?,notice_confirmed_at=?,updated_at=?,version=version+1 ' +
+        'WHERE member_id=? AND version=? AND ' + actorGuard +
+        (nameChange === null ? '' : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)'),
+        ...values, now, memberId, prior.version, ...actor,
+        ...(nameChange === null ? [] : [memberId, member.version + 1, nameChange]))
+      : sql(db,
         'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notice_version,notice_confirmed_at,created_at,updated_at) ' +
         'SELECT ?,?,?,?,?,?,?,? WHERE ' + actorGuard +
-        ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)',
-        memberId, ...values, now, now, ...actorBindings(account), memberId),
-        account, ['member_profile.updated'], memberId);
-      return json({ member_id: memberId, version: 1, created: true }, 201);
+        (nameChange === null
+          ? ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)'
+          : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)' +
+            ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)'),
+        memberId, ...values, now, now, ...actor, memberId,
+        ...(nameChange === null ? [] : [member.version + 1, nameChange, memberId]));
+    if (nameChange === null) {
+      await commitChange(db, profileWrite, account, ['member_profile.updated'], memberId);
+    } else {
+      const nameWrite = sql(db,
+        'UPDATE dispatch_members SET name=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard +
+        (prior
+          ? ' AND EXISTS (SELECT 1 FROM member_profiles WHERE member_id=? AND version=?)'
+          : ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)'),
+        nameChange, memberId, member.version, ...actor, memberId, ...(prior ? [prior.version] : []));
+      const results = await db.batch([nameWrite, profileWrite,
+        auditAfterWrite(db, account, ['member_profile.updated', 'dispatch.member'], memberId)]);
+      requireValue(results[0].meta.changes === 1 && results[1].meta.changes === 1,
+        409, '隊員資料已修改，請重新整理後重試。');
     }
-    requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
-    await commitChange(db, sql(db,
-      'UPDATE member_profiles SET contact=?,emergency_contact=?,birthday=?,notice_version=?,notice_confirmed_at=?,updated_at=?,version=version+1 ' +
-      'WHERE member_id=? AND version=? AND ' + actorGuard,
-      ...values, now, memberId, prior.version, ...actorBindings(account)),
-      account, ['member_profile.updated'], memberId);
-    return json({ member_id: memberId, version: prior.version + 1, created: false });
+    return json({ member_id: memberId, version: (prior?.version ?? 0) + 1, created: !prior,
+      member_version: member.version + (nameChange === null ? 0 : 1) }, prior ? 200 : 201);
   }
   throw new RequestError(405, '此操作不適用。');
 }

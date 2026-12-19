@@ -13,7 +13,7 @@ const events = {
   'race.created': '新增賽事草稿', 'race.updated': '修改賽事草稿',
   'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
   'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
-  'member_profile.updated': '更新隊員永久資料',
+  'member_profile.updated': '更新隊員賽務資料',
   'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
   'race_demo.seeded': '建立測試賽事與隊員',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
@@ -382,14 +382,15 @@ ${link.status === 'active' ? `<div class="admin-actions"><button class="danger" 
 }
 
 function memberProfileForm(member = {}) {
-  return `<form class="admin-form" data-form="member-profile" data-id="${esc(member.member_id)}" data-version="${esc(member.version ?? 0)}">
-<div class="form-grid"><label>主要聯絡方式<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="電話、LINE ID 或 Email"></label>
+  return `<form class="admin-form" data-form="member-profile" data-id="${esc(member.member_id)}" data-version="${esc(member.version ?? 0)}" data-member-version="${esc(member.member_version)}">
+<div class="form-grid"><label>姓名<input name="name" maxlength="100" value="${esc(member.name)}" placeholder="賽務姓名"></label>
+<label>主要聯絡方式<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="電話、LINE ID 或 Email"></label>
 <label>緊急聯絡人<input name="emergency_contact" maxlength="200" value="${esc(member.emergency_contact)}" placeholder="姓名與電話"></label>
 <label>生日<input name="birthday" type="date" value="${esc(member.birthday)}"></label>
 <label>個資告知版本<input name="notice_version" maxlength="40" value="${esc(member.notice_version)}" placeholder="例如 2026-12"></label>
 <label>告知確認時間<input name="notice_confirmed_at" type="datetime-local" value="${esc(member.notice_confirmed_at?.slice(0, 16))}"></label></div>
-<small>幹部一次性登錄、永久保存，之後參賽可直接帶入；這不是隊員帳號，隊員不用辦帳號或記密碼。欄位都可留空逐步補齊，請勿填身分證、護照等高敏感資料。</small>
-<div class="admin-actions"><button>儲存隊員資料</button>
+<small>姓名與下列賽務資料由幹部一次性登錄、永久保存，之後參賽可直接帶入；這不是隊員帳號，隊員不用辦帳號或記密碼。欄位都可留空逐步補齊，請勿填身分證、護照等高敏感資料。</small>
+<div class="admin-actions"><button>儲存賽務資料</button>
 <button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button></div></form>`;
 }
 
@@ -398,14 +399,14 @@ const memberPreferenceName = value => memberPreferences.find(([key]) => key === 
 
 function memberMasterForm(member = {}) {
   const editing = Boolean(member.member_id);
-  return `<form class="admin-form" data-form="member-create" data-id="${esc(member.member_id)}" data-version="${esc(member.member_version)}">
-<div class="form-grid"><label>姓名<input name="name" maxlength="100" value="${esc(member.name)}" placeholder="姓名與暱稱至少填一項"></label>
+  return `<form class="admin-form" data-form="member-create" data-id="${esc(member.member_id)}" data-version="${esc(member.member_version)}" data-name="${esc(member.name)}">
+<div class="form-grid">${editing ? '' : '<label>姓名<input name="name" maxlength="100" required placeholder="必填"></label>'}
 <label>暱稱<input name="nickname" maxlength="100" value="${esc(member.nickname)}"></label>
 <label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="選填"></label>
 <label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
 <label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填">${esc(member.notes)}</textarea></label>
 <label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
-<small>隊員主檔已由排船管理搬到這裡；新增後會出現在排船名冊，可直接排船，建立後可立即登錄永久資料。</small>
+<small>${editing ? '姓名請到賽務資料編輯。' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>
 <div class="admin-actions"><button>儲存隊員</button>
 <button class="subtle" type="button" data-action="clear-member">取消</button></div></form>`;
 }
@@ -425,7 +426,7 @@ async function showMembers() {
   if (!panel.isConnected || session.tab !== 'members') return;
   session.memberProfiles = members;
   panel.innerHTML = `<section class="admin-card"><h2>隊員主檔</h2>
-<p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。目前共 ${members.length} 位隊員，名冊與編輯請到隊員清單。</p>
+<p>幹部一次性登錄隊員的賽務資料，永久保存、不隨單場賽事刪除；隊員不需辦帳號。目前共 ${members.length} 位隊員，名冊與編輯請到隊員清單。</p>
 <div class="admin-actions"><button type="button" data-action="new-member">新增隊員</button>
 <a class="button subtle" data-admin-tab="member-list" href="/central?admin=member-list">前往隊員清單</a></div></section>
 <div id="member-editor"></div>
@@ -454,9 +455,9 @@ function memberListResults() {
 ${items.length ? `<ul class="admin-list">${items.map(member => `<li>
 <strong>${esc(raceMemberName(member))}</strong>
 <p>${member.active ? '啟用' : '停用'} · ${member.weight == null ? '體重未知' : esc(member.weight) + ' kg'} · ${esc(memberPreferenceName(member.preference))}</p>
-<p>${member.has_profile ? '已登錄永久資料' : '尚未登錄'}${member.contact ? ' · 聯絡方式已填' : ''}${member.emergency_contact ? ' · 緊急聯絡人已填' : ''}${member.birthday ? ' · 生日已填' : ''}</p>
-<div class="admin-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯</button>
-<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
+<p>${member.has_profile ? '已登錄賽務資料' : '尚未登錄賽務資料'}${member.contact ? ' · 聯絡方式已填' : ''}${member.emergency_contact ? ' · 緊急聯絡人已填' : ''}${member.birthday ? ' · 生日已填' : ''}</p>
+<div class="admin-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
+<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button></div></li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一頁</button>
 <span>第 ${page} / ${pages} 頁</span>
 <button class="subtle" type="button" data-action="member-list-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一頁</button></div>`;
@@ -479,18 +480,18 @@ async function showMemberList() {
 <div id="member-list-results">${memberListResults()}</div></section>
 <div id="member-editor"></div>
 <section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
-<p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。新增隊員與批次匯入請到隊員資料頁。</p></section>`;
+<p>幹部一次性登錄隊員的賽務資料，永久保存、不隨單場賽事刪除；隊員不需辦帳號。新增隊員與批次匯入請到隊員資料頁。</p></section>`;
 }
 
 function editMember(member = {}) {
   const editor = document.querySelector('#member-editor');
-  editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? '編輯隊員' : '新增隊員'}</h2>${memberMasterForm(member)}</section>`;
+  editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? '編輯一般資料' : '新增隊員'}</h2>${memberMasterForm(member)}</section>`;
   editor.querySelector('input').focus();
 }
 
 function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
-  editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜永久資料</h2>${memberProfileForm(member)}`;
+  editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}`;
   editor.querySelector('input').focus();
 }
 
@@ -722,7 +723,8 @@ app.addEventListener('submit', async event => {
       }
       case 'member-create': {
         const created = await api('/admin/dispatch/member', 'POST',
-          { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
+          { ...data, name: id ? form.dataset.name : data.name, id: id || undefined,
+            version: Number(form.dataset.version), active: Boolean(data.active) });
         if (!id) {
           session.tab = 'member-list';
           session.memberListQuery = '';
@@ -734,7 +736,7 @@ app.addEventListener('submit', async event => {
           if (member) editMemberProfile(member);
         } else if (session.tab === 'member-list') await showMemberList();
         else await showMembers();
-        message(id ? '隊員已更新。' : '隊員已新增，已出現在排船名冊，可直接登錄永久資料。');
+        message(id ? '隊員一般資料已更新。' : '隊員已新增，已出現在排船名冊，可直接登錄賽務資料。');
         break;
       }
       case 'member-import': {
@@ -754,10 +756,11 @@ app.addEventListener('submit', async event => {
       }
       case 'member-profile':
         data.version = Number(form.dataset.version);
+        data.member_version = Number(form.dataset.memberVersion);
         await api('/admin/member-profiles/' + encodeURIComponent(id), 'PUT', data);
         if (session.tab === 'member-list') await showMemberList();
         else await showMembers();
-        message('隊員永久資料已儲存。');
+        message('隊員賽務資料已儲存。');
         break;
       case 'camera':
         await api('/admin/river', 'POST', { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
