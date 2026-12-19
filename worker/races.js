@@ -264,9 +264,9 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
       'SELECT v.entry_id,v.field_id,v.value,v.checked_at,v.version FROM race_field_values v ' +
       'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?', raceId).all();
     const attachments = await sql(db,
-      'SELECT a.id,a.entry_id,a.field_id,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
+      'SELECT a.id,a.entry_id,e.member_id,a.field_id,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
       'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
-      "WHERE e.race_id=? AND a.status='active' ORDER BY a.created_at, a.id", raceId).all();
+      "WHERE a.status='active' ORDER BY a.created_at, a.id").all();
     const members = await sql(db,
       'SELECT id,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
     const enrolled = new Set(rows.results.map(row => row.member_id));
@@ -276,7 +276,7 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
           emergency_contact_name: row.profile_emergency_name,
           emergency_contact_phone: row.profile_emergency_phone,
           birthday: row.profile_birthday, updated_at: row.profile_updated_at },
-        attachments: attachments.results.filter(item => item.entry_id === row.id),
+        attachments: attachments.results.filter(item => item.member_id === row.member_id),
         ...entryFieldState(row, fields, values.results.filter(value => value.entry_id === row.id)) })),
       members: members.results.map(row => ({ ...row, active: Boolean(row.active),
         enrolled: enrolled.has(row.id) })),
@@ -641,11 +641,11 @@ async function storeRaceAttachment(env, db, raceId, entry, upload, actor) {
   const attachment = { id, entry_id: entry.id, field_id: upload.fieldId, object_key: objectKey,
     filename: upload.filename, content_type: upload.contentType, size: upload.bytes.length,
     status: 'active', uploaded_by: actor, created_at: now, updated_at: now, deleted_at: null };
-  // One current photo per member per race: a new upload replaces any
-  // existing active photo (legacy rows with several actives included).
+  // One current photo per member across all races: a new upload replaces
+  // any existing active photo; no per-race photo history is kept.
   const replaced = (await sql(db, 'SELECT ' + raceAttachmentColumns +
     ' FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
-    "WHERE a.entry_id=? AND a.status='active'", entry.id).all()).results;
+    "WHERE e.member_id=? AND a.status='active'", entry.member_id).all()).results;
   await bucket.put(objectKey, upload.bytes, { httpMetadata: { contentType: upload.contentType } });
   try {
     await db.batch([
@@ -1167,7 +1167,7 @@ async function raceEntryAttachments(request, env, url) {
     const match = url.pathname.match(/^\/race-entry\/attachments\/([a-f0-9-]{36})(\/delete)?$/);
     requireValue(match, 404, '找不到參賽個人照片。');
     const attachment = await raceAttachmentRow(db, match[1]);
-    requireValue(attachment && attachment.entry_id === entry.id, 404, '找不到參賽個人照片。');
+    requireValue(attachment && attachment.member_id === link.member_id, 404, '找不到參賽個人照片。');
     if (!match[2] && request.method === 'GET') return downloadRaceAttachment(env, attachment,
       url.searchParams.get('inline') === '1');
     requireValue(match[2] && request.method === 'POST', 405, '此操作不適用。');
@@ -1309,8 +1309,9 @@ async function raceEntryPage(request, env, url) {
     'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
   const state = entryFieldState(link, fields, values.results);
   const attachments = (await sql(db,
-    'SELECT id,field_id,filename,content_type,size,created_at FROM race_attachments ' +
-    "WHERE entry_id=? AND status='active' ORDER BY created_at, id", entry.id).all()).results;
+    'SELECT a.id,a.field_id,a.filename,a.content_type,a.size,a.created_at FROM race_attachments a ' +
+    'JOIN race_entries e ON e.id=a.entry_id ' +
+    "WHERE e.member_id=? AND a.status='active' ORDER BY a.created_at, a.id", link.member_id).all()).results;
   const inputFor = field => {
     const name = 'field_' + field.id;
     const value = field.value ?? '';
