@@ -836,6 +836,15 @@ async function raceApi(request, env, method, id, account, child) {
       ? raceEntryApi(request, db, method, id, child.id, account, child.sub)
       : raceLinkApi(request, db, method, id, child.id, account);
   }
+  const parseGroups = raw => {
+    if (raw === undefined) return null;
+    const cleaned = (typeof raw === 'string' ? raw.split(/\r?\n/) : [])
+      .map(value => value.trim()).filter(Boolean);
+    requireValue(cleaned.length >= 1 && cleaned.length <= 50 &&
+      cleaned.every(value => value.length <= 80), 400, '船別須有 1–50 個，每項最多 80 字。');
+    requireValue(new Set(cleaned).size === cleaned.length, 400, '船別不可重複。');
+    return cleaned;
+  };
   if (!id && method === 'GET') {
     const rows = account.role === 'super'
       ? await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all()
@@ -843,7 +852,13 @@ async function raceApi(request, env, method, id, account, child) {
           " FROM race_events r JOIN race_officers o ON o.race_id=r.id " +
           "WHERE r.status='draft' AND o.account_id=? ORDER BY r.updated_at DESC, r.id", account.id).all();
     const officers = await raceOfficersOf(db, rows.results.map(race => race.id));
-    const result = { races: rows.results.map(race => ({ ...race, officers: officers.get(race.id) })) };
+    const groupRows = rows.results.length ? (await sql(db,
+      "SELECT race_id,options FROM race_fields WHERE label='參賽組別' AND race_id IN (" +
+      rows.results.map(() => '?').join(',') + ')', ...rows.results.map(race => race.id)).all()).results : [];
+    const groups = new Map(groupRows.map(row => [row.race_id,
+      row.options ? JSON.parse(row.options) : []]));
+    const result = { races: rows.results.map(race => ({ ...race,
+      officers: officers.get(race.id), groups: groups.get(race.id) ?? [] })) };
     if (account.role === 'super') {
       const accounts = await sql(db,
         "SELECT id,username,position FROM accounts WHERE role='admin' AND active=1 ORDER BY username").all();
@@ -853,7 +868,9 @@ async function raceApi(request, env, method, id, account, child) {
   }
   requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
   if (!id && method === 'POST') {
-    const values = validatedRace(await bodyOf(request));
+    const body = await bodyOf(request);
+    const values = validatedRace(body);
+    const groups = parseGroups(body.groups);
     const newId = crypto.randomUUID();
     const now = timestamp();
     await commitChange(db, sql(db,
@@ -862,7 +879,8 @@ async function raceApi(request, env, method, id, account, child) {
     // Fixed standard fields for every race; no field-definition UI.
     await db.batch(raceDemoFields.map(([, label, type, required, options, sortOrder, source]) =>
       sql(db, 'INSERT INTO race_fields (id,race_id,label,field_type,required,options,sort_order,profile_source,created_at,updated_at) ' +
-        'VALUES (?,?,?,?,?,?,?,?,?,?)', crypto.randomUUID(), newId, label, type, required, options,
+        'VALUES (?,?,?,?,?,?,?,?,?,?)', crypto.randomUUID(), newId, label, type, required,
+        label === '參賽組別' && groups ? JSON.stringify(groups) : options,
         sortOrder, source, now, now)));
     return json({ id: newId, version: 1 }, 201);
   }
@@ -872,9 +890,14 @@ async function raceApi(request, env, method, id, account, child) {
     requireValue(prior, 404, '找不到賽事草稿。');
     requireValue(body.version === prior.version, 409, '賽事草稿已修改，請重新整理後重試。');
     const values = validatedRace({ ...prior, ...body });
+    const groups = parseGroups(body.groups);
     await commitChange(db, sql(db,
       "UPDATE race_events SET name=?,interest_deadline=?,supplement_deadline=?,official_deadline=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND status='draft' AND " + actorGuard,
       ...values, timestamp(), id, prior.version, ...actorBindings(account)), account, ['race.updated'], id);
+    if (groups) {
+      await sql(db, "UPDATE race_fields SET options=?,updated_at=?,version=version+1 " +
+        "WHERE race_id=? AND label='參賽組別'", JSON.stringify(groups), timestamp(), id).run();
+    }
     return json({ ok: true, version: prior.version + 1 });
   }
   throw new RequestError(405, '此操作不適用。');

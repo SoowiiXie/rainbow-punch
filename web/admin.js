@@ -257,8 +257,9 @@ const raceDeadlines = [
 function raceForm(race = {}) {
   return `<form class="admin-form" data-form="race" data-id="${esc(race.id)}" data-version="${esc(race.version)}">
 <label>賽事名稱<input name="name" maxlength="120" required value="${esc(race.name)}"></label>
+<label>船別／組別（每行一個，可隨時新增）<textarea name="groups" rows="4" maxlength="4000" placeholder="男子組一船&#10;男子組二船">${esc((race.groups ?? ['公開組','混合組','女子組']).join('\n'))}</textarea></label>
 <small>建好後到報名名單搜尋選人，看誰缺資料。</small>
-<div class="admin-actions"><button>${race.id ? '儲存變更' : '新增草稿'}</button>
+<div class="admin-actions"><button>${race.id ? '儲存變更' : '新增賽事'}</button>
 ${race.id ? '<button class="subtle" type="button" data-action="clear-race">取消編輯</button>' : ''}</div></form>`;
 }
 
