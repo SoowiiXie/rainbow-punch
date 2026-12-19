@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import vm from 'node:vm';
+import worker from '../dist/server/index.js';
+
+const directory = mkdtempSync(join(tmpdir(), 'rp-races-'));
+const dbPath = join(directory, 'synthetic.sqlite');
+let sqlite = new DatabaseSync(dbPath);
+const migrations = new URL('../drizzle/', import.meta.url);
+const path = '/api/admin/races';
+const cookies = {};
+function statement(query, args = []) {
+  const run = () => {
+    const handle = sqlite.prepare(query);
+    const returns = handle.columns().length > 0;
+    const result = returns ? handle.all(...args) : handle.run(...args);
+    return { results: returns ? result.map(row => ({ ...row })) : [], meta: { changes: returns ? 0 : Number(result.changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+}
+const env = { DB: { prepare: statement, batch(queries) {
+  sqlite.exec('BEGIN');
+  try { const result = queries.map(query => query.run()); sqlite.exec('COMMIT'); return result; }
+  catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+} } };
+
+function seedAccount(actor, role, digit, active = 1, mustChange = 0) {
+  const token = digit.repeat(64);
+  const hash = createHash('sha256').update(token).digest('hex');
+  sqlite.prepare('INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,?,?,?,?,?,?)')
+    .run(actor, actor, '合成職位', role, active, 'synthetic-not-a-real-password', mustChange);
+  sqlite.prepare('INSERT INTO sessions VALUES (?,?,0,?)').run(hash, actor, Date.now() + 3600000);
+  cookies[actor] = '__Host-rp_session=' + token;
+}
+async function request(url, expected, actor, method = 'GET', body, origin) {
+  const headers = new Headers();
+  if (actor) headers.set('Cookie', cookies[actor]);
+  if (origin) headers.set('Origin', origin);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  const response = await worker.fetch(new Request('https://test.invalid' + url, {
+    headers, method, ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  }), env);
+  const text = await response.text();
+  assert.equal(response.status, expected, method + ' ' + url + ': ' + text.slice(0, 300));
+  return response.headers.get('Content-Type').includes('application/json') ? JSON.parse(text) : text;
+}
+
+try {
+  // Simulate upgrading the existing schema, retaining a synthetic member.
+  for (const name of readdirSync(migrations).sort().filter(name => name < '0005_')) {
+    sqlite.exec(readFileSync(new URL(name, migrations), 'utf8'));
+  }
+  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member','合成隊員','','both',1,'')").run();
+  sqlite.exec(readFileSync(new URL('0005_race_events.sql', migrations), 'utf8'));
+  assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
+
+  seedAccount('synthetic-super', 'super', 'a');
+  seedAccount('synthetic-admin', 'admin', 'b');
+  seedAccount('synthetic-pending', 'super', 'c', 1, 1);
+  seedAccount('synthetic-disabled', 'super', 'd', 0);
+  const superActor = 'synthetic-super';
+  assert.deepEqual(await request(path, 200, superActor), { races: [] });
+  const draft = { name: '合成測試龍舟賽 <測試>', interest_deadline: '2027-03-01T18:30',
+    supplement_deadline: '2027-03-03T21:00', official_deadline: '2027-03-05T12:00' };
+  const created = await request(path, 201, superActor, 'POST', { ...draft, status: 'published' });
+  assert.ok(created.id);
+  const target = path + '/' + created.id;
+  let rows = (await request(path, 200, superActor)).races;
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.fromEntries(Object.keys(draft).map(key => [key, rows[0][key]])), draft);
+  assert.equal(rows[0].status, 'draft');
+  assert.equal(rows[0].version, 1);
+
+  for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403], ['synthetic-disabled', 401]]) {
+    await request(path, status, actor);
+    await request(path, status, actor, 'POST', draft);
+    await request(target, status, actor, 'PATCH', { name: '不可修改', version: 1 });
+  }
+  await request(path, 403, superActor, 'POST', draft, 'https://other.invalid');
+  await request(path, 400, superActor, 'POST', { name: ' ' });
+  await request(path, 400, superActor, 'POST', { ...draft, interest_deadline: '2027-02-30T18:30' });
+  await request(path, 400, superActor, 'POST', { ...draft, supplement_deadline: '2027-03-06T12:00' });
+  await request(path, 400, superActor, 'POST', { ...draft, supplement_deadline: null, interest_deadline: '2027-03-06T12:00' });
+  await request(target, 405, superActor, 'DELETE');
+  await request(path + '/00000000-0000-0000-0000-000000000000', 404, superActor, 'PATCH', { version: 1 });
+  await request(target, 200, superActor, 'PATCH', { name: '合成修訂賽事', supplement_deadline: '', version: 1 });
+  await request(target, 409, superActor, 'PATCH', { name: '過期版本', version: 1 });
+  await request(path, 201, superActor, 'POST', { name: '合成尚未公布簡章' });
+
+  // Reopen the local file and reload via the Worker API, not an in-memory UI cache.
+  sqlite.close();
+  sqlite = new DatabaseSync(dbPath);
+  rows = (await request(path, 200, superActor)).races;
+  const edited = rows.find(race => race.id === created.id);
+  assert.equal(rows.length, 2);
+  assert.equal(edited.name, '合成修訂賽事');
+  assert.equal(edited.supplement_deadline, null);
+  assert.equal(edited.interest_deadline, draft.interest_deadline);
+  assert.equal(edited.official_deadline, draft.official_deadline);
+  assert.equal(edited.status, 'draft');
+  assert.equal(edited.version, 2);
+  assert.deepEqual(sqlite.prepare("SELECT action FROM audit_log WHERE target=? ORDER BY id").all(created.id).map(row => row.action),
+    ['race.created', 'race.updated']);
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events/);
+  const exported = await request('/api/admin/export', 200, superActor);
+  assert.equal(exported.races, undefined);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章/);
+
+  // Exercise the actual served admin script's tab selection and form/list rendering.
+  // A small DOM stub is enough to check markup wiring, not a browser interaction test.
+  const source = await request('/admin.js', 200);
+  assert.match(await request('/central?admin=races', 200), /src="\/admin\.js"/);
+  const panel = { isConnected: true, innerHTML: '' };
+  const stub = { document: { querySelector: () => panel, body: { dataset: {} } },
+    location: { search: '?admin=races' }, URLSearchParams, Intl,
+    fetch: (url, config) => worker.fetch(new Request('https://test.invalid' + url, {
+      ...config, headers: { Cookie: cookies[superActor] },
+    }), env) };
+  const context = vm.createContext(stub);
+  vm.runInContext(source.slice(0, source.indexOf("app.addEventListener('submit'")), context);
+  assert.equal(vm.runInContext("initialAdminTab()", context), 'races');
+  assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
+  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), false);
+  assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
+  await vm.runInContext('showRaces()', context);
+  assert.match(panel.innerHTML, /合成修訂賽事/);
+  assert.match(panel.innerHTML, /尚未設定/);
+  assert.match(panel.innerHTML, /data-action="edit-race"/);
+  console.log('通過：既有資料保留、草稿新增／修改／磁碟重開、期限與版本驗證、未授權擋下、稽核、公開排船與匯出隔離、後台入口及表單渲染。');
+} finally {
+  sqlite.close();
+  rmSync(directory, { recursive: true, force: true });
+}

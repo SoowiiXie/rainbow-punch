@@ -10,6 +10,7 @@ const events = {
   'account.username_changed': '修改職位登入帳號', 'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
+  'race.created': '新增賽事草稿', 'race.updated': '修改賽事草稿',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -23,10 +24,10 @@ function initialAdminTab() {
   if (params.has('export')) return 'export';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['dispatch','river','notices','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
+  return ['dispatch','river','notices','races','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [] };
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [] };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -91,6 +92,7 @@ function showLogin() {
   session.account = null;
   session.tab = initialAdminTab();
   session.cameras = [];
+  session.races = [];
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
@@ -117,6 +119,7 @@ function adminTabs(account) {
     ['river', '攝影機管理', 'M3 6h12v12H3zM15 10l6-3v10l-6-3'],
   ];
   if (account.role === 'super') tabs.push(
+    ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5'],
     ['accounts', '職位帳號', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2'],
     ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8'],
     ['theme', '首頁主題', 'M3 11l9-8 9 8M6 10v10h12V10m-8 10v-5h4v5'],
@@ -207,6 +210,40 @@ async function showNotices() {
 function editNotice(notice) {
   const editor = document.querySelector('#editor');
   editor.innerHTML = `<h2>${notice.id ? '編輯公告' : '新增公告'}</h2>${noticeForm(notice)}`;
+  editor.querySelector('input').focus();
+}
+
+const raceDeadlines = [
+  ['interest_deadline', '隊內意願截止'],
+  ['supplement_deadline', '隊內補件截止'],
+  ['official_deadline', '官方送件截止'],
+];
+
+function raceForm(race = {}) {
+  return `<form class="admin-form" data-form="race" data-id="${esc(race.id)}" data-version="${esc(race.version)}">
+<label>賽事名稱<input name="name" maxlength="120" required value="${esc(race.name)}"></label>
+<div class="form-grid">${raceDeadlines.map(([key,label]) =>
+    `<label>${label}<input name="${key}" type="datetime-local" value="${esc(race[key])}"></label>`).join('')}</div>
+<small>截止時間均為台灣時間；簡章尚未公布時可留白。草稿不會公開或接受報名。</small>
+<div class="admin-actions"><button>${race.id ? '儲存變更' : '新增草稿'}</button>
+${race.id ? '<button class="subtle" type="button" data-action="clear-race">取消編輯</button>' : ''}</div></form>`;
+}
+
+async function showRaces() {
+  const panel = document.querySelector('#panel');
+  const { races } = await api('/admin/races');
+  if (!panel.isConnected || session.tab !== 'races') return;
+  session.races = races;
+  panel.innerHTML = `<section class="admin-card" id="race-editor"><h2>新增賽事草稿</h2>${raceForm()}</section>
+<section class="admin-card"><h2>賽事草稿列表</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
+<strong>${esc(race.name)}</strong><p>草稿</p>
+${raceDeadlines.map(([key,label]) => `<p>${label}：${race[key] ? esc(race[key].replace('T', ' ')) : '尚未設定'}</p>`).join('')}
+<div class="admin-actions"><button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button></div></li>`).join('')}</ul>` : '<p>還沒有賽事草稿。</p>'}</section>`;
+}
+
+function editRace(race = {}) {
+  const editor = document.querySelector('#race-editor');
+  editor.innerHTML = `<h2>${race.id ? '編輯賽事草稿' : '新增賽事草稿'}</h2>${raceForm(race)}`;
   editor.querySelector('input').focus();
 }
 
@@ -330,7 +367,7 @@ async function refresh() {
   const panel = document.querySelector('#panel');
   const render = {
     notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
-    theme: showThemes, accounts: showAccounts, audit: showAudit,
+    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces,
   }[session.tab];
   try { await render(); }
   catch (error) { if (panel.isConnected) throw error; }
@@ -388,6 +425,14 @@ app.addEventListener('submit', async event => {
         await api('/admin/notices' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
         await showNotices();
         message(id ? '公告已更新。' : '公告已新增。');
+        break;
+      case 'race':
+        if (id) data.version = Number(form.dataset.version);
+        await api('/admin/races' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
+        if (session.tab === 'races') {
+          await showRaces();
+          message(id ? '賽事草稿已更新。' : '賽事草稿已新增。');
+        }
         break;
       case 'camera':
         await api('/admin/river', 'POST', { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
@@ -467,6 +512,12 @@ app.addEventListener('click', async event => {
           await showNotices();
           message('公告已刪除。');
         }
+        break;
+      case 'edit-race':
+        editRace(session.races.find(race => race.id === id));
+        break;
+      case 'clear-race':
+        editRace();
         break;
       case 'edit-camera':
       case 'clear-camera': {

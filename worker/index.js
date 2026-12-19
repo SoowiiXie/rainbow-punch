@@ -186,6 +186,8 @@ async function api(request, env, url) {
     if (method === 'PATCH') return json(await writeThemes(db, await bodyOf(request), account));
     throw new RequestError(405, '此操作不適用。');
   }
+  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36}))?$/);
+  if (races) return raceApi(request, db, method, races[1], account);
   if (path === '/api/admin/river') return manageRiver(request, env, account);
   if (path === '/api/admin/export' && method === 'GET') return exportBusiness(env, account);
   if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);
