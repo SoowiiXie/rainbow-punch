@@ -383,19 +383,21 @@ async function dispatchWrite(env, action, body, account) {
 // contact, birthday, notes, ...) is never shown here.
 const publicMemberPageSize = 30;
 const publicPreferenceLabels = { '': '未設定', L: '左槳', R: '右槳', both: '均可', 'L>R': '左>右', 'R>L': '左<右' };
+const formatSerial = serial => String(serial).padStart(3, '0');
 
 async function publicMembers(db, query, page) {
   const keyword = query.trim();
+  const serialKeyword = /^#?\d+$/.test(keyword) ? String(Number(keyword.replace(/^#/, ''))) : keyword;
   const like = '%' + keyword.replace(/[\\%_]/g, char => '\\' + char) + '%';
   const where = "active=1 AND (?='' OR nickname LIKE ? ESCAPE '\\' OR CAST(serial_no AS TEXT)=?)";
   const total = (await sql(db, 'SELECT COUNT(*) AS count FROM dispatch_members WHERE ' + where,
-    keyword, like, keyword).first()).count;
+    keyword, like, serialKeyword).first()).count;
   const pages = Math.max(1, Math.ceil(total / publicMemberPageSize));
   const current = Math.min(Math.max(1, page), pages);
   const rows = (await sql(db,
     'SELECT id,serial_no,nickname,weight,preference,version FROM dispatch_members WHERE ' + where +
     ' ORDER BY serial_no LIMIT ? OFFSET ?',
-    keyword, like, keyword, publicMemberPageSize, (current - 1) * publicMemberPageSize).all()).results;
+    keyword, like, serialKeyword, publicMemberPageSize, (current - 1) * publicMemberPageSize).all()).results;
   return { rows, total, page: current, pages };
 }
 
@@ -403,8 +405,8 @@ function publicMembersContent({ rows, total, page, pages }, query, theme, notice
   const link = target => escapeHtml(themedUrl('/members', theme,
     new URLSearchParams({ ...(query ? { q: query } : {}), page: String(target) }).toString()));
   const item = member => {
-    const label = member.nickname || '隊員#' + member.serial_no;
-    return `<li class="member-row"><strong class="member-name">#${member.serial_no} ${escapeHtml(label)}</strong>
+    const label = member.nickname || '隊員#' + formatSerial(member.serial_no);
+    return `<li class="member-row"><strong class="member-name">#${formatSerial(member.serial_no)} ${escapeHtml(label)}</strong>
 <span class="member-meta">${member.weight == null ? '體重未知' : escapeHtml(member.weight) + ' kg'}·${escapeHtml(publicPreferenceLabels[member.preference] ?? member.preference)}</span>
 <details class="member-edit"><summary>編輯</summary>
 <form class="admin-form" method="post" action="${escapeHtml(themedUrl('/members', theme))}">

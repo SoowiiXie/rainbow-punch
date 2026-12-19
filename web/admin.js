@@ -491,11 +491,14 @@ async function showMembers() {
 
 // 百人規模先前端篩選分頁（API 一次回全部名冊）；未來千人規模再改後端分頁。
 const memberListPageSize = 10;
+const formatSerial = serial => serial == null ? '—' : String(serial).padStart(3, '0');
 function filterMembers(members, query, status) {
   const keyword = String(query ?? '').trim().toLowerCase();
+  const serialKeyword = keyword.replace(/^#/, '');
   return members.filter(member =>
     (status === 'all' || (status === 'active') === Boolean(member.active)) &&
-    (!keyword || (member.name + ' ' + member.nickname).toLowerCase().includes(keyword)));
+    (!keyword || (member.name + ' ' + member.nickname).toLowerCase().includes(keyword) ||
+      (/^\d+$/.test(serialKeyword) && Number(serialKeyword) === member.serial_no)));
 }
 function paginateMembers(members, page, pageSize = memberListPageSize) {
   const pages = Math.max(1, Math.ceil(members.length / pageSize));
@@ -508,9 +511,9 @@ function memberListResults() {
   const { items, page, pages, total } = paginateMembers(filtered, session.memberListPage);
   session.memberListPage = page;
   return `<p>共 ${session.memberProfiles.length} 位隊員，符合條件 ${total} 位；第 ${page} / ${pages} 頁（每頁 ${memberListPageSize} 位）</p>
-${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li class="member-row">
+${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li class="member-row member-row-admin">
+<strong class="member-name">#${formatSerial(member.serial_no)} ${esc(raceMemberName(member))}</strong>
 ${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/races/${esc(member.latest_image_race_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/races/${esc(member.latest_image_race_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 最新附件預覽" loading="lazy"></a>` : ''}
-<strong class="member-name">#${esc(member.serial_no ?? '—')} ${esc(raceMemberName(member))}</strong>
 <span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}·${member.has_profile ? '賽務已登錄' : '賽務未登錄'}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact ? '·緊急✓' : ''}${member.birthday ? '·生日✓' : ''}</span>
 <span class="member-row-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
 <button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button></span></li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
@@ -530,7 +533,7 @@ async function showMemberList() {
   if (!panel.isConnected || session.tab !== 'member-list') return;
   session.memberProfiles = members;
   panel.innerHTML = `<section class="admin-card"><h2>隊員清單</h2>
-<div class="form-grid"><label>搜尋姓名或暱稱<input id="member-list-query" type="search" value="${esc(session.memberListQuery)}" placeholder="輸入即時篩選"></label>
+<div class="form-grid"><label>搜尋姓名、暱稱或流水號<input id="member-list-query" type="search" value="${esc(session.memberListQuery)}" placeholder="輸入即時篩選"></label>
 <label>啟用狀態<select id="member-list-status">${[['all','全部'],['active','啟用'],['inactive','停用']].map(([value,label]) =>
   `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
 <div id="member-list-results">${memberListResults()}</div></section>

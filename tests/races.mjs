@@ -668,6 +668,16 @@ try {
   assert.match(thumbResults, /class="member-thumb" src="\/api\/admin\/races\/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\/attachments\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\?inline=1"/);
   assert.match(thumbResults, /target="_blank"/);
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
+  // Thumbnail sits right of the name; serials are zero-padded to 3 digits.
+  assert.ok(thumbResults.indexOf('#001 縮圖（合成縮圖）') < thumbResults.indexOf('class="member-thumb"'));
+  assert.match(thumbResults, /#002 無圖（合成無圖）/);
+  assert.equal(vm.runInContext("formatSerial(1) + '/' + formatSerial(12) + '/' + formatSerial(123) + '/' + formatSerial(1234)", context), '001/012/123/1234');
+  assert.equal(vm.runInContext(`filterMembers([
+    { name:'合成甲', nickname:'', serial_no:1, active:true },
+    { name:'合成乙', nickname:'', serial_no:12, active:true }], '001', 'all').length`, context), 1);
+  assert.equal(vm.runInContext(`filterMembers([
+    { name:'合成甲', nickname:'', serial_no:1, active:true },
+    { name:'合成乙', nickname:'', serial_no:12, active:true }], '12', 'all')[0].serial_no`, context), 12);
   vm.runInContext('session.memberProfiles = session.savedProfiles', context);
   assert.match(panel.innerHTML, /data-action="member-list-page"/);
   assert.match(panel.innerHTML, /上一頁/);
@@ -745,21 +755,23 @@ try {
   const publicList = await raw('/members');
   assert.equal(publicList.status, 200);
   assert.match(publicList.text, /隊員清單/);
-  assert.match(publicList.text, /#1 隊員#1/);
-  assert.match(publicList.text, /#2 乙/);
+  assert.match(publicList.text, /#001 隊員#001/);
+  assert.match(publicList.text, /#002 乙/);
   assert.match(publicList.text, /<summary>編輯<\/summary>/);
   assert.doesNotMatch(publicList.text, /編輯一般資料/);
   assert.match(publicList.text, /class="member-row"/);
   assert.doesNotMatch(publicList.text, /合成隊員|合成隊員乙|synthetic-contact|demo-contact|2000-01-01|測試隊員/);
   assert.doesNotMatch(publicList.text, /name="name"|name="active"|name="notes"|啟用隊員|合成賽務備註|舊主檔備註/);
   const searched = await raw('/members?q=' + encodeURIComponent('乙'));
-  assert.match(searched.text, /#2 乙/);
-  assert.doesNotMatch(searched.text, /隊員#1/);
+  assert.match(searched.text, /#002 乙/);
+  assert.doesNotMatch(searched.text, /隊員#001/);
   const searchedSerial = await raw('/members?q=2');
-  assert.match(searchedSerial.text, /#2 乙/);
+  assert.match(searchedSerial.text, /#002 乙/);
+  const searchedPaddedSerial = await raw('/members?q=002');
+  assert.match(searchedPaddedSerial.text, /#002 乙/);
   // Search by real name must not reveal members without that nickname.
   const searchedName = await raw('/members?q=' + encodeURIComponent('合成隊員乙'));
-  assert.doesNotMatch(searchedName.text, /#2 乙/);
+  assert.doesNotMatch(searchedName.text, /#002 乙/);
   // Pagination: 35 synthetic members, 30 per page.
   const bulkBase = maxSerial();
   for (let i = 1; i <= 35; i++) {
