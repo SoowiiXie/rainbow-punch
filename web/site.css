@@ -345,3 +345,11 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 }
 .site-loading-navigation img{width:5.5rem}
 .river-list-fallback{text-align:center;margin:0;font-size:.9rem}
+.member-list{gap:.4rem}.member-row{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;padding:.55rem .7rem!important}
+.member-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.member-meta{color:var(--muted);white-space:nowrap;font-size:.95rem}
+.member-edit{display:contents}.member-edit summary{margin-left:auto;cursor:pointer;white-space:nowrap;padding:.2rem .1rem}
+.member-edit form{flex-basis:100%;margin-top:.5rem}
+.member-row-actions{margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap}
+.member-row-actions button{padding:.3rem .55rem;min-height:36px;white-space:nowrap}
+@media(max-width:680px){.member-row{gap:.2rem .45rem}.member-name{max-width:38%}.member-meta{font-size:.88rem}}

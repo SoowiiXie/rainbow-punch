@@ -404,9 +404,9 @@ function publicMembersContent({ rows, total, page, pages }, query, theme, notice
     new URLSearchParams({ ...(query ? { q: query } : {}), page: String(target) }).toString()));
   const item = member => {
     const label = member.nickname || '隊員#' + member.serial_no;
-    return `<li><strong>#${member.serial_no} ${escapeHtml(label)}</strong>
-<p>${member.weight == null ? '體重未知' : escapeHtml(member.weight) + ' kg'} · ${escapeHtml(publicPreferenceLabels[member.preference] ?? member.preference)}</p>
-<details><summary>編輯一般資料</summary>
+    return `<li class="member-row"><strong class="member-name">#${member.serial_no} ${escapeHtml(label)}</strong>
+<span class="member-meta">${member.weight == null ? '體重未知' : escapeHtml(member.weight) + ' kg'}·${escapeHtml(publicPreferenceLabels[member.preference] ?? member.preference)}</span>
+<details class="member-edit"><summary>編輯</summary>
 <form class="admin-form" method="post" action="${escapeHtml(themedUrl('/members', theme))}">
 <input type="hidden" name="id" value="${escapeHtml(member.id)}">
 <input type="hidden" name="version" value="${member.version}">
@@ -423,7 +423,7 @@ ${theme === 'campaign' ? '<input type="hidden" name="theme" value="campaign">' :
 <label>搜尋暱稱或流水號<input type="search" name="q" value="${escapeHtml(query)}" placeholder="輸入暱稱或流水號"></label>
 <div class="admin-actions"><button>搜尋</button>${query ? '<a href="' + escapeHtml(themedUrl('/members', theme)) + '">清除搜尋</a>' : ''}</div></form>
 <p>共 ${total} 位隊員；第 ${page} / ${pages} 頁（每頁 ${publicMemberPageSize} 位）</p>
-${rows.length ? '<ul class="admin-list">' + rows.map(item).join('') + '</ul>' : '<p>沒有符合條件的隊員。</p>'}
+${rows.length ? '<ul class="admin-list member-list">' + rows.map(item).join('') + '</ul>' : '<p>沒有符合條件的隊員。</p>'}
 <div class="admin-actions">${page > 1 ? '<a class="button subtle" href="' + link(page - 1) + '">上一頁</a>' : ''}
 <span>第 ${page} / ${pages} 頁</span>
 ${page < pages ? '<a class="button subtle" href="' + link(page + 1) + '">下一頁</a>' : ''}</div></section></main>`;

@@ -625,7 +625,7 @@ try {
   assert.match(panel.innerHTML, /data-action="member-list-page"/);
   assert.match(panel.innerHTML, /上一頁/);
   assert.match(panel.innerHTML, /下一頁/);
-  assert.match(panel.innerHTML, /已登錄賽務資料/);
+  assert.match(panel.innerHTML, /賽務已登錄/);
   assert.match(panel.innerHTML, /編輯一般資料/);
   assert.match(panel.innerHTML, /編輯賽務資料|登錄賽務資料/);
   assert.doesNotMatch(panel.innerHTML, />編輯<\/button>|編輯資料|登錄資料/);
@@ -700,7 +700,9 @@ try {
   assert.match(publicList.text, /隊員清單/);
   assert.match(publicList.text, /#1 隊員#1/);
   assert.match(publicList.text, /#2 乙/);
-  assert.match(publicList.text, /編輯一般資料/);
+  assert.match(publicList.text, /<summary>編輯<\/summary>/);
+  assert.doesNotMatch(publicList.text, /編輯一般資料/);
+  assert.match(publicList.text, /class="member-row"/);
   assert.doesNotMatch(publicList.text, /合成隊員|合成隊員乙|synthetic-contact|demo-contact|2000-01-01|測試隊員/);
   assert.doesNotMatch(publicList.text, /name="name"|name="active"|name="notes"|啟用隊員|合成賽務備註|舊主檔備註/);
   const searched = await raw('/members?q=' + encodeURIComponent('乙'));
@@ -720,10 +722,10 @@ try {
   const bulkQuery = '/members?q=' + encodeURIComponent('量測員');
   const bulkPage1 = await raw(bulkQuery);
   assert.match(bulkPage1.text, /共 35 位隊員；第 1 \/ 2 頁（每頁 30 位）/);
-  assert.equal(bulkPage1.text.split('編輯一般資料').length - 1, 30);
+  assert.equal(bulkPage1.text.split('<summary>編輯</summary>').length - 1, 30);
   assert.match(bulkPage1.text, /下一頁/);
   const bulkPage2 = await raw(bulkQuery + '&page=2');
-  assert.equal(bulkPage2.text.split('編輯一般資料').length - 1, 5);
+  assert.equal(bulkPage2.text.split('<summary>編輯</summary>').length - 1, 5);
   assert.match(bulkPage2.text, /上一頁/);
   assert.doesNotMatch(bulkPage2.text, /量測姓名/);
 
