@@ -670,6 +670,7 @@ try {
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
   // Thumbnail sits right of the name; serials are zero-padded to 3 digits.
   assert.ok(thumbResults.indexOf('#001 縮圖（合成縮圖）') < thumbResults.indexOf('class="member-thumb"'));
+  assert.ok(thumbResults.indexOf('member-row-actions') < thumbResults.indexOf('class="member-thumb"'), '縮圖在編輯按鈕之後靠右');
   assert.match(thumbResults, /#002 無圖（合成無圖）/);
   assert.equal(vm.runInContext("formatSerial(1) + '/' + formatSerial(12) + '/' + formatSerial(123) + '/' + formatSerial(1234)", context), '001/012/123/1234');
   assert.equal(vm.runInContext(`filterMembers([
