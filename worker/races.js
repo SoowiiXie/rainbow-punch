@@ -1311,17 +1311,9 @@ async function raceEntryPage(request, env, url) {
       if (Object.keys(valueInput).length) {
         await upsertFieldValues(db, entry, fields, valueInput, false, { username: '隊員連結' }, link.race_id);
       }
-      const savedCheck = await sql(db, 'SELECT m.name,p.contact FROM dispatch_members m ' +
-        'LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', link.member_id).first();
-      if (('name' in profileInput && profileInput.name.trim() && savedCheck?.name !== profileInput.name.trim()) ||
-          ('contact' in profileInput && (savedCheck?.contact ?? '') !== profileInput.contact.trim())) {
-        return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
-<section class="admin-card"><h1>補件未存入</h1><p>送出值：${escapeHtml(profileInput.name ?? '')}／${escapeHtml(profileInput.contact ?? '')}；資料庫值：${escapeHtml(savedCheck?.name ?? '')}／${escapeHtml(savedCheck?.contact ?? '')}</p>
-<p><a href="/race-entry">回到補件頁</a></p></section></main>`, 500);
-      }
       await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
       return new Response(null, { status: 303, headers: { ...privateHeaders,
-        Location: '/race-entry?saved=1&t=' + Date.now(), 'Referrer-Policy': 'no-referrer' } });
+        Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
     } catch (error) {
       if (error instanceof RequestError) {
         return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
@@ -1370,7 +1362,7 @@ async function raceEntryPage(request, env, url) {
 <h1>${escapeHtml(link.race_name)}</h1>
 <p>隊員：<strong>${escapeHtml(memberName)}</strong></p>
 ${link.supplement_deadline ? '<p>隊內補件截止：' + escapeHtml(link.supplement_deadline.replace('T', ' ')) + '</p>' : ''}
-${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，謝謝你。</p>' : ''}
+${url.searchParams.get('saved') === '1' ? '<p role="status"><strong>✓ 補件成功，資料已儲存。</strong></p>' : ''}
 <p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
 ${state.fields.filter(field => !field.profile_source).map(field =>
   '<p>' + escapeHtml(field.label) + '：' + escapeHtml(field.value ?? '尚未由幹部選定') + '</p>').join('')}

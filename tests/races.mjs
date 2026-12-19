@@ -480,7 +480,7 @@ try {
     body: 'field_' + textFieldId + '=synthetic-supplement-a&member_id=synthetic-member-2',
     origin: 'https://test.invalid' });
   assert.equal(submitted.status, 303);
-  assert.match(submitted.headers.get('Location'), /^\/race-entry\?saved=1&t=\d+$/);
+  assert.equal(submitted.headers.get('Location'), '/race-entry?saved=1');
   entryData = await request(entriesPath, 200, superActor);
   mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
   assert.deepEqual(mineEntry.missing, []);
