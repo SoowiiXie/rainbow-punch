@@ -484,8 +484,12 @@ try {
   assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member-2')
     .fields.find(field => field.field_id === textFieldId).value, 'synthetic-supplement-b');
   assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /補件已儲存/);
-  assert.equal((await raw('/race-entry', { method: 'POST', cookie: cookieA,
-    body: 'member_id=synthetic-member-2', origin: 'https://test.invalid' })).status, 400);
+  const emptySubmit = await raw('/race-entry', { method: 'POST', cookie: cookieA,
+    body: 'member_id=synthetic-member-2', origin: 'https://test.invalid' });
+  assert.equal(emptySubmit.status, 200);
+  assert.match(emptySubmit.text, /目前沒有需要補填的資料/);
+  assert.match(emptySubmit.text, /回到補件頁/);
+  assert.doesNotMatch(emptySubmit.text, /\{"error"/);
 
   // The other member's link sees only their own page.
   const linkB = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member-2' });
@@ -1194,11 +1198,13 @@ try {
   assert.match(attachMemberPage.text, /target="_blank"/);
   assert.match(attachMemberPage.text, /src="\/race-entry\.js"/);
   assert.doesNotMatch(attachMemberPage.text, /對應欄位/);
+  assert.match(attachMemberPage.text, /重新上傳參賽個人照片會取代目前照片/);
   assert.doesNotMatch(attachMemberPage.text, />上傳參賽個人照片<\/button>/);
   const raceEntryScript = await request('/race-entry.js', 200);
   assert.match(raceEntryScript, /addEventListener\('change'/);
   assert.match(raceEntryScript, /Accept: 'application\/json'/);
   assert.match(raceEntryScript, /✓ 參賽個人照片已上傳/);
+  assert.match(raceEntryScript, /replaceChildren/);
   assert.ok(raceEntryScript.indexOf('const formData = new FormData(form)') <
     raceEntryScript.indexOf('controls.forEach(control => { control.disabled = true; })'),
     'member captures FormData before disabling upload controls');
@@ -1213,11 +1219,11 @@ try {
   assert.equal(memberUpload.status, 201, memberUpload.text);
   assert.equal(JSON.parse(memberUpload.text).attachment.filename, '切結書-secret.pdf');
   assert.equal(JSON.parse(memberUpload.text).attachment.object_key, undefined);
-  assert.equal(bucketObjects.size, 2);
+  assert.equal(bucketObjects.size, 1, 'new photo replaces old object');
   const memberAttachments = sqlite.prepare(
     "SELECT id,filename,uploaded_by FROM race_attachments WHERE entry_id=? AND status='active' ORDER BY created_at, id")
     .all(aEntry1.id);
-  assert.equal(memberAttachments.length, 2);
+  assert.equal(memberAttachments.length, 1, 'one current photo per member per race');
   const memberPdf = memberAttachments.find(item => item.filename === '切結書-secret.pdf');
   assert.equal(memberPdf.uploaded_by, '隊員連結');
   assert.equal((await raw('/race-entry/attachments/' + memberPdf.id, { cookie: attachMemberCookie })).status, 200);
@@ -1240,7 +1246,7 @@ try {
   // Audit records id/size/type only, never filenames.
   const attachmentAudit = sqlite.prepare(
     "SELECT actor,action,target,detail FROM audit_log WHERE action LIKE 'race_attachment.%' ORDER BY id").all();
-  assert.equal(attachmentAudit.length, 2);
+  assert.equal(attachmentAudit.length, 3, 'upload, replace-upload, replaced-delete');
   assert.deepEqual(JSON.parse(attachmentAudit[0].detail),
     { attachment_id: attachment.id, size: pngBytes.length, content_type: 'image/png' });
   assert.doesNotMatch(JSON.stringify(attachmentAudit), /secret|合成隊員證件|切結書/);
@@ -1290,6 +1296,11 @@ try {
   assert.doesNotMatch(await toolsList.text(), /race|attachment|賽事|附件/);
   assert.doesNotMatch(await mcpCall('site_query', { section: 'members', limit: 50 }), secretPattern);
   assert.doesNotMatch(await mcpCall('site_export', { action: 'download' }), secretPattern);
+  // Officer re-uploads after the member deleted theirs, for admin UI checks.
+  const reuploaded = await upload(entryAttachmentsPath, { actor: officer });
+  assert.equal(reuploaded.status, 201, reuploaded.text);
+  const currentPhoto = JSON.parse(reuploaded.text).attachment;
+  assert.equal(bucketObjects.size, 1);
   // Admin UI: attachments, upload form, super-only purge controls.
   vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
   await vm.runInContext(`showRaceEntries('${raceA.id}')`, context);
@@ -1298,6 +1309,7 @@ try {
   assert.doesNotMatch(panel.innerHTML, /對應欄位/);
   assert.doesNotMatch(panel.innerHTML, />上傳參賽個人照片<\/button>|>更新處理狀態<\/button>/);
   assert.match(panel.innerHTML, /下載參賽個人照片/);
+  assert.match(panel.innerHTML, /重新上傳參賽個人照片會取代目前照片/);
   assert.match(panel.innerHTML, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(panel.innerHTML, /data-action="delete-race-attachment"/);
   assert.match(panel.innerHTML, /data-action="purge-race-supplements"/);
@@ -1319,20 +1331,20 @@ try {
   assert.match(memberAttachmentHtml, /data-action="delete-member-attachment"/);
   assert.match(vm.runInContext('memberAttachmentList([])', context), /還沒有參賽個人照片/);
   // Delete: officer soft-deletes, object removed, download gone.
-  const deleted = await request(downloadPath, 200, officer, 'DELETE', {});
+  const deleted = await request(aPath + '/attachments/' + currentPhoto.id, 200, officer, 'DELETE', {});
   assert.deepEqual(deleted, { ok: true, object_deleted: true });
   assert.equal(bucketObjects.size, 0);
-  await request(downloadPath, 404, officer);
+  await request(aPath + '/attachments/' + currentPhoto.id, 404, officer);
   assert.equal(sqlite.prepare('SELECT status,deleted_at FROM race_attachments WHERE id=?')
-    .get(attachment.id).status, 'deleted');
+    .get(currentPhoto.id).status, 'deleted');
   assert.ok(sqlite.prepare('SELECT deleted_at FROM race_attachments WHERE id=?')
-    .get(attachment.id).deleted_at);
+    .get(currentPhoto.id).deleted_at);
   // Race purge: officer blocked, confirm required, values+attachments cleared.
   await request(aPath + '/purge-supplements', 403, officer, 'POST', { confirm: true });
   await request(aPath + '/purge-supplements', 400, superActor, 'POST', {});
   const purgedRace = await request(aPath + '/purge-supplements', 200, superActor, 'POST', { confirm: true });
   assert.ok(purgedRace.purged.values >= 3);
-  assert.equal(purgedRace.purged.attachments, 2);
+  assert.equal(purgedRace.purged.attachments, 3);
   assert.equal(bucketObjects.size, 0);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM race_field_values v ' +
     'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?').get(raceA.id).n, 0);

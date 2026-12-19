@@ -637,6 +637,11 @@ async function storeRaceAttachment(env, db, raceId, entry, upload, actor) {
   const attachment = { id, entry_id: entry.id, field_id: upload.fieldId, object_key: objectKey,
     filename: upload.filename, content_type: upload.contentType, size: upload.bytes.length,
     status: 'active', uploaded_by: actor, created_at: now, updated_at: now, deleted_at: null };
+  // One current photo per member per race: a new upload replaces any
+  // existing active photo (legacy rows with several actives included).
+  const replaced = (await sql(db, 'SELECT ' + raceAttachmentColumns +
+    ' FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
+    "WHERE a.entry_id=? AND a.status='active'", entry.id).all()).results;
   await bucket.put(objectKey, upload.bytes, { httpMetadata: { contentType: upload.contentType } });
   try {
     await db.batch([
@@ -645,11 +650,19 @@ async function storeRaceAttachment(env, db, raceId, entry, upload, actor) {
         id, entry.id, upload.fieldId, objectKey, upload.filename, upload.contentType,
         upload.bytes.length, 'active', actor, now, now),
       attachmentAudit(db, actor, 'race_attachment.uploaded', raceId, attachment),
+      ...replaced.flatMap(old => [
+        sql(db, "UPDATE race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
+          "WHERE id=? AND status='active'", now, now, old.id),
+        attachmentAudit(db, actor, 'race_attachment.deleted', raceId, old),
+      ]),
     ]);
   } catch (error) {
     // Do not leave an unreferenced object behind if the metadata write fails.
     try { await bucket.delete(objectKey); } catch { /* orphan cleanup is in the launch checklist */ }
     throw error;
+  }
+  for (const old of replaced) {
+    try { await bucket.delete(old.object_key); } catch { /* orphan cleanup is in the launch checklist */ }
   }
   return attachment;
 }
@@ -1190,31 +1203,45 @@ async function raceEntryPage(request, env, url) {
   }
   const fields = await raceFieldsOf(db, link.race_id);
   if (request.method === 'POST') {
-    try { requireSameOrigin(request); } catch (error) {
-      return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
+    try {
+      requireSameOrigin(request);
+      requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
+        415, '需要表單請求。');
+      const raw = await request.text();
+      requireValue(raw.length <= 20000, 413, '內容過長。');
+      const form = new URLSearchParams(raw);
+      // The session alone decides whose entry this is; any member_id in the
+      // submitted form is ignored, so one member cannot write for another.
+      const input = {};
+      for (const field of fields) {
+        const key = 'field_' + field.id;
+        if (form.has(key)) input[field.id] = form.get(key);
+        else if (field.field_type === 'checkbox' && form.has('present_' + field.id)) input[field.id] = '';
+      }
+      if (!Object.keys(input).length) {
+        return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>目前沒有需要補填的資料</h1>
+<p>你的必填欄位已齊全，不需要再送出。</p>
+<p><a href="/race-entry">回到補件頁</a></p></section></main>`);
+      }
+      await upsertFieldValues(db, entry, fields, input, false, { username: '隊員連結' }, link.race_id);
+      await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
+      return new Response(null, { status: 303, headers: { ...privateHeaders,
+        Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
+    } catch (error) {
+      if (error instanceof RequestError) {
+        return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
 <section class="admin-card"><h1>補件未送出</h1><p>${escapeHtml(error.message)}</p>
-<p><a href="/race-entry">回到補件頁</a></p></section></main>`, 403);
+<p><a href="/race-entry">回到補件頁</a></p></section></main>`, error.status);
+      }
+      throw error;
     }
-    requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
-      415, '需要表單請求。');
-    const raw = await request.text();
-    requireValue(raw.length <= 20000, 413, '內容過長。');
-    const form = new URLSearchParams(raw);
-    // The session alone decides whose entry this is; any member_id in the
-    // submitted form is ignored, so one member cannot write for another.
-    const input = {};
-    for (const field of fields) {
-      const key = 'field_' + field.id;
-      if (form.has(key)) input[field.id] = form.get(key);
-      else if (field.field_type === 'checkbox' && form.has('present_' + field.id)) input[field.id] = '';
-    }
-    requireValue(Object.keys(input).length, 400, '沒有要儲存的補件值。');
-    await upsertFieldValues(db, entry, fields, input, false, { username: '隊員連結' }, link.race_id);
-    await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
-    return new Response(null, { status: 303, headers: { ...privateHeaders,
-      Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
   }
-  requireValue(request.method === 'GET', 405, '此操作不適用。');
+  if (request.method !== 'GET') {
+    return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>補件未送出</h1><p>此操作不適用。</p>
+<p><a href="/race-entry">回到補件頁</a></p></section></main>`, 405);
+  }
   const values = await sql(db,
     'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
   const state = entryFieldState(link, fields, values.results);
@@ -1264,7 +1291,7 @@ ${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.m
   '/delete"><button class="danger">刪除參賽個人照片</button></form></div></li>').join('')}</ul>
 ${attachments.length ? '' : '<p data-race-attachment-empty>還沒有上傳參賽個人照片。</p>'}
 ${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data" data-race-attachment-form>
-<label>上傳參賽個人照片（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>${attachments.length ? '重新上傳參賽個人照片會取代目前照片' : '上傳參賽個人照片'}（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
 </form>
 <div data-inline-status data-race-attachment-status role="status" aria-live="polite"></div>`
   : '<p>參賽個人照片儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}

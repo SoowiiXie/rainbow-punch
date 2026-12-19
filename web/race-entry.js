@@ -53,7 +53,7 @@
     deleteForm.append(deleteButton);
     actions.append(download, deleteForm);
     item.append(actions);
-    list.append(item);
+    list.replaceChildren(item);
   };
 
   fileInput.addEventListener('change', async () => {
