@@ -36,7 +36,7 @@
 ### 第 4 項「隊員永久資料登錄」
 
 - 站主決策（2026-12-19）：隊員資料永久保存，由幹部一次性登錄隊員，不辦隊員帳號；LINE Login 日後再評估，不擋第一版。
-- `drizzle/0008_member_profiles.sql`：`member_profiles`，`member_id` 為主鍵並關聯既有名冊 `dispatch_members(id)`（cascade），一對一永久保存，不隨單場賽事刪除。通用低敏感欄位：`contact`（主要聯絡方式）、`emergency_contact`（緊急聯絡人，2026-12-19 經 `0017` 拆為 `emergency_contact_name`／`emergency_contact_phone` 兩欄，舊合併欄保留不用）、`birthday`、版本與時間戳（原 `notice_version`／`notice_confirmed_at` 個資告知版本欄位同經 `0017` 依站主決定移除；補件頁告知占位文字保留）；欄位皆可空，幹部可逐步補齊。永久資料帶出、隊員有變動才主動告知更新，幹部不用每場重輸；帶出來源新增 `emergency_name`／`emergency_phone`，舊 `emergency_contact` 來源相容顯示姓名＋電話合併。未建身分證、護照等高敏感欄位；實際收集範圍依 12/21 會議決議調整。
+- `drizzle/0008_member_profiles.sql`：`member_profiles`，`member_id` 為主鍵並關聯既有名冊 `dispatch_members(id)`（cascade），一對一永久保存，不隨單場賽事刪除。通用低敏感欄位：`contact`（聯絡電話，手機）、`emergency_contact`（緊急聯絡人，2026-12-19 經 `0017` 拆為 `emergency_contact_name`／`emergency_contact_phone` 兩欄，舊合併欄保留不用）、`birthday`、版本與時間戳（原 `notice_version`／`notice_confirmed_at` 個資告知版本欄位同經 `0017` 依站主決定移除；補件頁告知占位文字保留）；欄位皆可空，幹部可逐步補齊。永久資料帶出、隊員有變動才主動告知更新，幹部不用每場重輸；帶出來源新增 `emergency_name`／`emergency_phone`，舊 `emergency_contact` 來源相容顯示姓名＋電話合併。未建身分證、護照等高敏感欄位；實際收集範圍依 12/21 會議決議調整。
 - API（僅超級管理員，沿用 session、同源 JSON、actorGuard、稽核與版本衝突模式）：
   - `GET /api/admin/member-profiles`（名冊加 profile 清單，未登錄者 `has_profile:false`、`version:0`）
   - `PUT /api/admin/member-profiles/:memberId`（upsert；新建帶 `version:0` 回 201，更新須帶現行 `version`，衝突回 409）
@@ -56,7 +56,7 @@
 
 ### 第 6 項「勾選帶出資料、缺件計算與補件值」
 
-- `drizzle/0010_race_field_values.sql`：`race_field_values`（`entry_id`＋`field_id` 唯一、value、checked_at、version）；`race_fields` 新增 `profile_source`，欄位設定時可選永久資料帶入來源（姓名／暱稱／聯絡方式／緊急聯絡人／生日／體重／慣用槳側），不帶入者由隊員補件。選此設計而非依欄位名稱猜測對應，明確可維護。
+- `drizzle/0010_race_field_values.sql`：`race_field_values`（`entry_id`＋`field_id` 唯一、value、checked_at、version）；`race_fields` 新增 `profile_source`，欄位設定時可選永久資料帶入來源（姓名／暱稱／聯絡電話／緊急聯絡人／生日／體重／慣用槳側），不帶入者由隊員補件。選此設計而非依欄位名稱猜測對應，明確可維護。
 - 缺件計算（讀取時計算、不另存）：必填欄位既無補件值、也無帶入的永久資料值，即為缺件。後台報名名單顯示每人缺件、帶入值與永久資料摘要，幹部可代填補件值並標記已核對。
 - API：`PUT /api/admin/races/:raceId/entries/:entryId/values`（`values` 以 field_id 為鍵、`checked` 標記核對；空值刪除）。依 field_type 驗證（數字／日期／下拉選項／勾選／長度）。
 - 隊員補件頁依 field_type 渲染缺件與選填欄位，帶入欄位只列名稱不需填；送出只更新 session 本人，表單 member_id 忽略。頁面含個資告知占位文字，正式版待 12/21 會議。
@@ -85,7 +85,7 @@
 ### 實測用測試資料（一鍵建立）
 
 - 後台賽事管理頁「建立測試賽事與隊員」按鈕，`POST /api/admin/races/seed-demo`（僅超級管理員、同源、稽核 `race_demo.seeded`；路由在 `:raceId` 比對之前，不會被吃掉）。
-- 冪等（固定 ID）：建立草稿「範例賽事（測試）」、欄位（姓名／聯絡方式／生日由永久資料帶入、參賽組別 select 必填需補件、備註選填）、名冊「測試隊員」（暱稱「測試」）與合成永久資料，並勾入報名名單，缺件只剩參賽組別。已存在不重複建立，回傳 ids 與 `created` 旗標；移出名單後再按只補回名單。既有 profile 空白欄位會補合成值，不覆寫幹部已填內容。
+- 冪等（固定 ID）：建立草稿「範例賽事（測試）」、欄位（姓名／聯絡電話／生日由永久資料帶入、參賽組別 select 必填需補件、備註選填）、名冊「測試隊員」（暱稱「測試」）與合成永久資料，並勾入報名名單，缺件只剩參賽組別。已存在不重複建立，回傳 ids 與 `created` 旗標；移出名單後再按只補回名單。既有 profile 空白欄位會補合成值，不覆寫幹部已填內容。
 - 不污染公開排船：公開排船只顯示已發布船次快照、不顯示名冊；測試隊員另外設 `active=0` 並在備註標記測試資料，不參與排船，報名勾選與補件連結仍可正常使用。合成 profile／補件不進公開排船與業務匯出（測試驗證；業務匯出的名冊本身會含這位停用的測試隊員）。
 - 刪除：賽事目前沒有刪除功能；測試後可把隊員移出名單、刪除欄位，測試隊員可在排船名冊刪除（profile 與名單 cascade）。
 
@@ -104,3 +104,5 @@ npm run test:dispatch
 
 - 八項程式皆已完成；正式上線真人資料前，依 `docs/race-registration-launch-checklist.md` 完成 R2 開通、個資告知定版、弱密碼強化與合成資料演練。接手前先讀根目錄 `AGENTS.md`、本文件、上線清單與會議提案，並同步最新 `main`。正式部署分支為 `main`，站主委託的小幅變更可直接推 main；隊員與其 AI 開分支 PR 到 main。
 - 未決事項：正式欄位待核准空白報名表；個資收集範圍、保留期限、財務可見範圍等 12/21 會議決議。決議前只用合成資料，不收集真人個資或附件。
+
+- `drizzle/0018_member_social.sql`：一般資料新增社群帳號 `social_type`（Line／Instagram）＋`social_account`，為唯一不展示的一般資料：前台隊員清單不顯示也不回傳，公開編輯表單只寫不讀（留空保留、勾選清除），後台一般資料表單可編輯；`dispatch_members.updated_at` 記錄一般資料最後更新，前後台編輯表單唯讀顯示（台灣時間）。

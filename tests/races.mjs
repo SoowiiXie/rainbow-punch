@@ -110,6 +110,9 @@ try {
     }
   }
   sqlite.exec(migration0017);
+  sqlite.exec(readFileSync(new URL('0018_member_social.sql', migrations), 'utf8'));
+  const memberColumns = sqlite.prepare('PRAGMA table_info(dispatch_members)').all().map(row => row.name);
+  assert.ok(memberColumns.includes('social_type') && memberColumns.includes('social_account') && memberColumns.includes('updated_at'));
   for (const [id, legacy, name, phone] of legacyEmergency) {
     const row = sqlite.prepare('SELECT emergency_contact,emergency_contact_name,emergency_contact_phone FROM member_profiles WHERE member_id=?').get(id);
     assert.deepEqual([row.emergency_contact, row.emergency_contact_name, row.emergency_contact_phone],
@@ -529,15 +532,15 @@ try {
   const seeded = await request(seedPath, 201, superActor, 'POST', {});
   assert.equal(seeded.changed, true);
   assert.deepEqual(seeded.created, { race: true, member: true, profile: true, entry: true,
-    fields: ['姓名', '聯絡方式', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註'] });
+    fields: ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註'] });
   assert.ok(seeded.race_id && seeded.member_id && seeded.entry_id);
-  assert.deepEqual(Object.keys(seeded.field_ids), ['姓名', '聯絡方式', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註']);
+  assert.deepEqual(Object.keys(seeded.field_ids), ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註']);
   const demoRace = (await request(path, 200, superActor)).races.find(race => race.id === seeded.race_id);
   assert.equal(demoRace.name, '範例賽事（測試）');
   assert.equal(demoRace.status, 'draft');
   const demoFields = (await request(path + '/' + seeded.race_id + '/fields', 200, superActor)).fields;
   assert.deepEqual(demoFields.map(field => [field.label, field.field_type, field.required, field.profile_source]),
-    [['姓名', 'text', true, 'name'], ['聯絡方式', 'text', true, 'contact'],
+    [['姓名', 'text', true, 'name'], ['聯絡電話', 'text', true, 'contact'],
      ['緊急聯絡人', 'text', true, 'emergency_name'],
      ['緊急聯絡人電話', 'text', true, 'emergency_phone'],
      ['生日', 'date', true, 'birthday'], ['參賽組別', 'select', true, null],
@@ -552,7 +555,7 @@ try {
   assert.equal(demoEntry.member_active, false);
   assert.deepEqual(demoEntry.missing, ['參賽組別']);
   assert.deepEqual(demoEntry.fields.filter(field => field.source === 'profile').map(field => field.label),
-    ['姓名', '聯絡方式', '緊急聯絡人', '緊急聯絡人電話', '生日']);
+    ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日']);
   assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人').value, '測試緊急聯絡人（合成資料）');
   assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人電話').value, 'demo-emergency-phone-000');
   assert.equal(demoEntry.profile.emergency_contact_name, '測試緊急聯絡人（合成資料）');
@@ -848,6 +851,19 @@ try {
   assert.equal(serialProfiles.find(m => m.member_id === 'synthetic-member').serial_no, 1);
   assert.match(panel.innerHTML, /#\d+ 合成/);
 
+  // Social account: general data, but never displayed publicly.
+  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no,social_type,social_account,updated_at) VALUES ('social-member','社群姓名','社群員','both',1,'',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members),'line','synthetic-line-secret','2026-12-19T14:00:00.000Z')").run();
+  const socialProfile = (await request(profilesPath, 200, superActor)).members.find(m => m.member_id === 'social-member');
+  assert.equal(socialProfile.social_type, 'line');
+  assert.equal(socialProfile.social_account, 'synthetic-line-secret');
+  assert.equal(socialProfile.member_updated_at, '2026-12-19T14:00:00.000Z');
+  const masterFormHtml = vm.runInContext("memberMasterForm({ member_id:'social-member', member_version:1, social_type:'instagram', social_account:'synthetic-ig', member_updated_at:'2026-12-19T14:00:00.000Z' })", context);
+  assert.match(masterFormHtml, /社群帳號類型/);
+  assert.match(masterFormHtml, /value="instagram" selected/);
+  assert.match(masterFormHtml, /一般資料最後更新：2026\/12\/19.+10:00:00/);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /聯絡電話/);
+  assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /主要聯絡方式/);
+
   // Public member list: active only, nickname/serial, no race data.
   const publicList = await raw('/members');
   assert.equal(publicList.status, 200);
@@ -859,6 +875,10 @@ try {
   assert.match(publicList.text, /class="member-row"/);
   assert.doesNotMatch(publicList.text, /合成隊員|合成隊員乙|synthetic-contact|demo-contact|2000-01-01|測試隊員/);
   assert.doesNotMatch(publicList.text, /name="name"|name="active"|name="notes"|啟用隊員|合成賽務備註|舊主檔備註/);
+  assert.doesNotMatch(publicList.text, /synthetic-line-secret|社群姓名/);
+  assert.match(publicList.text, /name="social_type"/);
+  assert.match(publicList.text, /name="social_account"/);
+  assert.match(publicList.text, /一般資料最後更新：2026\/12\/19.+10:00:00/);
   const searched = await raw('/members?q=' + encodeURIComponent('乙'));
   assert.match(searched.text, /#002 乙/);
   assert.doesNotMatch(searched.text, /隊員#001/);
@@ -900,9 +920,25 @@ try {
     preference: 'R', notes: '', active: 1, version: member2.version + 1 });
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?')
     .get('synthetic-member-2').notes, null);
+  // Public form writes social account (write-only), blank keeps, clear removes.
+  const socialVersion = () => sqlite.prepare('SELECT version FROM dispatch_members WHERE id=?').get('social-member').version;
+  const socialRow = () => sqlite.prepare('SELECT social_type,social_account,updated_at FROM dispatch_members WHERE id=?').get('social-member');
+  const socialEdit = extra => raw('/members', { method: 'POST', origin: 'https://test.invalid',
+    body: new URLSearchParams({ id: 'social-member', version: String(socialVersion()),
+      nickname: '社群員', weight: '', preference: 'both', ...extra }).toString() });
+  assert.equal((await socialEdit({ social_type: 'instagram', social_account: 'synthetic-ig-secret' })).status, 303);
+  assert.deepEqual({ ...socialRow() }, { social_type: 'instagram', social_account: 'synthetic-ig-secret',
+    updated_at: socialRow().updated_at });
+  assert.ok(socialRow().updated_at > '2026-12-19T14:00:00.000Z');
+  assert.doesNotMatch((await raw('/members')).text, /synthetic-ig-secret/);
+  assert.equal((await socialEdit({ social_type: '', social_account: '' })).status, 303);
+  assert.equal(socialRow().social_account, 'synthetic-ig-secret');
+  assert.equal((await socialEdit({ social_clear: '1' })).status, 303);
+  assert.deepEqual([socialRow().social_type, socialRow().social_account], [null, null]);
+  assert.equal((await socialEdit({ social_type: 'twitter', social_account: 'x' })).status, 400);
   const publicAudit = sqlite.prepare(
     "SELECT actor,action,target FROM audit_log WHERE actor='public' ORDER BY rowid DESC LIMIT 1").get();
-  assert.deepEqual({ ...publicAudit }, { actor: 'public', action: 'dispatch.member', target: 'synthetic-member-2' });
+  assert.deepEqual({ ...publicAudit }, { actor: 'public', action: 'dispatch.member', target: 'social-member' });
   // Stale version conflicts; cross-origin and bad values are rejected.
   const stale = await raw('/members', { method: 'POST', body: editBody, origin: 'https://test.invalid' });
   assert.equal(stale.status, 409);

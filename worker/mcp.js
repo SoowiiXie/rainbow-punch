@@ -145,7 +145,7 @@ async function siteMcpQuery(env, args) {
     return mcpRows(db, { select:'SELECT id,' + cameraFields + ',version FROM river_cameras', order:'sort_order,id' }, args,
       [exactId(args), searchName(args,"name || ' ' || location || ' ' || source_code"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
   }
-  if (section === 'members') return mcpRows(db, { select:'SELECT * FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
+  if (section === 'members') return mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,notes,version,serial_no,updated_at FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
     [exactId(args), searchName(args,"name || ' ' || nickname"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
   if (section === 'practices') return mcpRows(db, { select:'SELECT * FROM dispatch_practices', order:'date DESC,starts,id' }, args,
     [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')]);

@@ -33,12 +33,24 @@ function practiceData(body) {
   return { date, venue, venueKey: normalizeName(venue), starts, ends, notes: shortText(body.notes, '場次備註', 1200) };
 }
 
+const socialTypes = { line: 'line', Line: 'line', LINE: 'line', instagram: 'instagram', Instagram: 'instagram' };
+
+function socialData(body) {
+  const rawType = body.social_type === undefined || body.social_type === null ? '' : String(body.social_type).trim();
+  const socialType = rawType ? socialTypes[rawType] : null;
+  requireValue(!rawType || socialType, 400, '社群帳號類型只能選 Line 或 Instagram。');
+  const socialAccount = shortText(body.social_account, '社群帳號') || null;
+  requireValue(Boolean(socialType) === Boolean(socialAccount), 400, '社群帳號類型與帳號要一起填，或一起留空。');
+  return { socialType, socialAccount };
+}
+
 function memberData(body) {
   const name = shortText(body.name, '姓名');
   const nickname = shortText(body.nickname, '暱稱');
   requireValue(name || nickname, 400, '姓名與暱稱至少填一項。');
   return { name, nickname, weight: decimalWeight(body.weight, nickname || name), preference: preferenceOf(body.preference, nickname || name),
-    active: body.active === false || body.active === 0 ? 0 : 1, notes: shortText(body.notes, '賽務備註', 1200) };
+    active: body.active === false || body.active === 0 ? 0 : 1, notes: shortText(body.notes, '賽務備註', 1200),
+    ...socialData(body) };
 }
 
 function memberAliases(member) {
@@ -114,11 +126,19 @@ async function saveMember(db, body, account) {
   const values = [member.name, member.nickname, member.weight, member.preference, member.active, ''];
   const id = body.id || crypto.randomUUID();
   const actor = actorBindings(account);
+  // Social account is only overwritten when the caller sends it, so batch
+  // import / MCP updates that omit it keep the stored value.
+  const hasSocial = Object.hasOwn(body, 'social_type') || Object.hasOwn(body, 'social_account');
+  const now = timestamp();
   const write = body.id
-    ? sql(db, 'UPDATE dispatch_members SET name=?,nickname=?,weight=?,preference=?,active=?,notes=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, ...values, id, body.version ?? 0, ...actor)
-    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) ' +
-      'SELECT ?,?,?,?,?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) WHERE ' + actorGuard,
-      id, ...values, ...actor);
+    ? sql(db, 'UPDATE dispatch_members SET name=?,nickname=?,weight=?,preference=?,active=?,notes=?,updated_at=?' +
+        (hasSocial ? ',social_type=?,social_account=?' : '') +
+        ',version=version+1 WHERE id=? AND version=? AND ' + actorGuard,
+        ...values, now, ...(hasSocial ? [member.socialType, member.socialAccount] : []),
+        id, body.version ?? 0, ...actor)
+    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,social_type,social_account,updated_at,serial_no) ' +
+      'SELECT ?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) WHERE ' + actorGuard,
+      id, ...values, member.socialType, member.socialAccount, now, ...actor);
   await commitChange(db, write, account, ['dispatch.member'], id);
   const priorProfile = Object.hasOwn(body, 'notes')
     ? await sql(db, 'SELECT member_id FROM member_profiles WHERE member_id=?', id).first() : null;
@@ -242,7 +262,8 @@ async function dispatchState(db, env, account) {
   const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
   const sources = await sheetSources(db);
   const googleConfigured = Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT);
-  return { members: members.results, practices: practices.results, boats: dispatchBoatRows(boats.results),
+  return { members: members.results.map(({ social_type, social_account, ...member }) => member),
+    practices: practices.results, boats: dispatchBoatRows(boats.results),
     namesPublic, googleConfigured, googleReady: Boolean(sources.length && googleConfigured),
     sheetSources: sources.map(({ key, label }) => ({ key, label: label || '預設試算表' })),
     sheet: account.role === 'super' ? sources.find(({ key }) => key === sheetDefaultKey) ?? null : null,
@@ -380,7 +401,9 @@ async function dispatchWrite(env, action, body, account) {
 // Public member list. Station-master decision (2026-12-19): anyone may edit
 // general data (nickname, weight, preference) from the front page; name and
 // active/inactive stay staff-only, and race-registration data (name,
-// contact, birthday, notes, ...) is never shown here.
+// contact, birthday, notes, ...) is never shown here. The social account
+// is the one general field never displayed: the public form can write or
+// clear it, but its stored value is never rendered or returned.
 const publicMemberPageSize = 30;
 const publicPreferenceLabels = { '': '未設定', L: '左槳', R: '右槳', both: '均可', 'L>R': '左>右', 'R>L': '左<右' };
 const formatSerial = serial => String(serial).padStart(3, '0');
@@ -395,7 +418,7 @@ async function publicMembers(db, query, page) {
   const pages = Math.max(1, Math.ceil(total / publicMemberPageSize));
   const current = Math.min(Math.max(1, page), pages);
   const rows = (await sql(db,
-    'SELECT id,serial_no,nickname,weight,preference,version FROM dispatch_members WHERE ' + where +
+    'SELECT id,serial_no,nickname,weight,preference,version,updated_at FROM dispatch_members WHERE ' + where +
     ' ORDER BY serial_no LIMIT ? OFFSET ?',
     keyword, like, serialKeyword, publicMemberPageSize, (current - 1) * publicMemberPageSize).all()).results;
   return { rows, total, page: current, pages };
@@ -415,7 +438,11 @@ function publicMembersContent({ rows, total, page, pages }, query, theme, notice
 <div class="form-grid"><label>暱稱<input name="nickname" maxlength="100" value="${escapeHtml(member.nickname)}"></label>
 <label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${escapeHtml(member.weight ?? '')}" placeholder="選填"></label>
 <label>槳側偏好<select name="preference">${preferences.map(value =>
-  `<option value="${escapeHtml(value)}"${member.preference === value ? ' selected' : ''}>${publicPreferenceLabels[value]}</option>`).join('')}</select></label></div>
+  `<option value="${escapeHtml(value)}"${member.preference === value ? ' selected' : ''}>${publicPreferenceLabels[value]}</option>`).join('')}</select></label>
+<label>社群帳號類型<select name="social_type"><option value="">不變更</option><option value="line">Line</option><option value="instagram">Instagram</option></select></label>
+<label>社群帳號<input name="social_account" maxlength="100" placeholder="不公開展示，留空不變更"></label></div>
+<label class="check"><input type="checkbox" name="social_clear" value="1">清除社群帳號</label>
+<p><small>社群帳號不會展示在隊員清單。一般資料最後更新：${member.updated_at ? escapeHtml(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.updated_at))) : '尚未更新'}</small></p>
 <div class="admin-actions"><button>儲存一般資料</button></div></form></details></li>`;
   };
   return `<main id="main" class="section wrap"><p class="kicker">彩虹重擊龍舟隊</p><h1>隊員清單</h1>
@@ -454,10 +481,19 @@ async function publicMemberEdit(db, request, url) {
   // cleared when a name exists.
   const member = memberData({ name: prior.name, nickname: form.get('nickname') ?? '',
     weight: form.get('weight') ?? '', preference: form.get('preference') ?? '' });
+  // Social account is write-only here: the stored value is never rendered
+  // into the public page. Blank keeps it; the clear checkbox removes it.
+  const socialClear = form.get('social_clear') === '1';
+  const social = socialClear ? { socialType: null, socialAccount: null }
+    : (form.get('social_account') ?? '').trim()
+      ? socialData({ social_type: form.get('social_type') ?? '', social_account: form.get('social_account') })
+      : null;
   const results = await db.batch([
-    sql(db, 'UPDATE dispatch_members SET nickname=?,weight=?,preference=?,version=version+1 ' +
+    sql(db, 'UPDATE dispatch_members SET nickname=?,weight=?,preference=?,updated_at=?' +
+      (social ? ',social_type=?,social_account=?' : '') + ',version=version+1 ' +
       'WHERE id=? AND version=? AND active=1',
-      member.nickname, member.weight, member.preference, id, version),
+      member.nickname, member.weight, member.preference, timestamp(),
+      ...(social ? [social.socialType, social.socialAccount] : []), id, version),
     auditAfterWrite(db, { username: 'public' }, ['dispatch.member'], id),
   ]);
   requireValue(results[0].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');

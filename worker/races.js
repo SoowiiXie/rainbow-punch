@@ -371,7 +371,7 @@ const raceDemoIds = {
 };
 const raceDemoFields = [
   ['00000000-0000-4000-8000-000000000d11', '姓名', 'text', 1, null, 10, 'name'],
-  ['00000000-0000-4000-8000-000000000d12', '聯絡方式', 'text', 1, null, 20, 'contact'],
+  ['00000000-0000-4000-8000-000000000d12', '聯絡電話', 'text', 1, null, 20, 'contact'],
   ['00000000-0000-4000-8000-000000000d16', '緊急聯絡人', 'text', 1, null, 22, 'emergency_name'],
   ['00000000-0000-4000-8000-000000000d17', '緊急聯絡人電話', 'text', 1, null, 24, 'emergency_phone'],
   ['00000000-0000-4000-8000-000000000d13', '生日', 'date', 1, null, 30, 'birthday'],
@@ -873,7 +873,7 @@ function optionalProfileText(value, max, label) {
 }
 
 function validatedMemberProfile(body) {
-  const contact = optionalProfileText(body.contact, 200, '主要聯絡方式');
+  const contact = optionalProfileText(body.contact, 200, '聯絡電話');
   const emergencyName = optionalProfileText(body.emergency_contact_name, 100, '緊急聯絡人');
   const emergencyPhone = optionalProfileText(body.emergency_contact_phone, 40, '緊急聯絡人電話');
   let birthday = null;
@@ -911,7 +911,8 @@ async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {
     const rows = await sql(db,
-      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.version AS member_version,' +
+      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.social_type,m.social_account,' +
+      'm.updated_at AS member_updated_at,m.version AS member_version,' +
       'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.notes,' +
       'p.version,p.created_at,p.updated_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +

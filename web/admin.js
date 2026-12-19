@@ -325,7 +325,7 @@ function raceFieldForm(field = {}) {
 <div class="form-grid"><label>欄位類型<select name="field_type">${raceFieldTypes.map(([value, label]) =>
     `<option value="${value}" ${field.field_type === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
 <label>排序<input name="sort_order" type="number" min="0" max="9999" step="1" value="${esc(field.sort_order ?? '')}" placeholder="留白自動排最後"></label>
-<label>永久資料帶入<select name="profile_source"><option value="">不帶入，隊員補件</option>${[['name','姓名'],['nickname','暱稱'],['contact','主要聯絡方式'],['emergency_name','緊急聯絡人'],['emergency_phone','緊急聯絡人電話'],['emergency_contact','緊急聯絡人＋電話（舊合併）'],['birthday','生日'],['weight','體重'],['preference','慣用槳側']].map(([value,label]) => `<option value="${value}" ${field.profile_source === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
+<label>永久資料帶入<select name="profile_source"><option value="">不帶入，隊員補件</option>${[['name','姓名'],['nickname','暱稱'],['contact','聯絡電話'],['emergency_name','緊急聯絡人'],['emergency_phone','緊急聯絡人電話'],['emergency_contact','緊急聯絡人＋電話（舊合併）'],['birthday','生日'],['weight','體重'],['preference','慣用槳側']].map(([value,label]) => `<option value="${value}" ${field.profile_source === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
 <label class="check"><input type="checkbox" name="required" ${field.required ? 'checked' : ''}>必填</label>
 <label>下拉選項（每行一項，僅下拉選單需要）<textarea name="options" rows="4" maxlength="4000">${esc(options)}</textarea></label>
 <small>這裡只設定欄位定義，不收集報名資料；正式欄位待核准的空白報名表確認。</small>
@@ -397,7 +397,7 @@ ${isSuper ? '<p>保留期限到期後，可清除本場全部補件值與附件�
 <section class="admin-card"><h2>報名隊員與缺件</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
 <p>處理：${esc(raceStatusName(raceProcessingStatuses, entry.processing_status))} · ${entry.missing.length ? '尚缺：' + esc(entry.missing.join('、')) : '必填欄位已齊全'}</p>
-<p>永久資料：聯絡方式${entry.profile.contact ? '已填' : '未填'} · 緊急聯絡人${entry.profile.emergency_contact_name ? '已填' : '未填'} · 緊急聯絡人電話${entry.profile.emergency_contact_phone ? '已填' : '未填'} · 生日${entry.profile.birthday ? '已填' : '未填'}</p>
+<p>永久資料：聯絡電話${entry.profile.contact ? '已填' : '未填'} · 緊急聯絡人${entry.profile.emergency_contact_name ? '已填' : '未填'} · 緊急聯絡人電話${entry.profile.emergency_contact_phone ? '已填' : '未填'} · 生日${entry.profile.birthday ? '已填' : '未填'}</p>
 <form class="admin-form" data-form="race-entry-values" data-id="${esc(entry.id)}">
 ${entry.fields.map(field => `<label>${esc(field.label)}${field.required ? '（必填）' : '（選填）'}${field.missing ? ' · 缺件' : ''}${field.checked_at ? ' · 已核對' : ''}${raceValueInput(field)}</label>`).join('')}
 <label class="check"><input type="checkbox" name="checked">標記已核對</label>
@@ -439,7 +439,7 @@ ${link.status === 'active' ? `<div class="admin-actions"><button class="danger" 
 function memberProfileForm(member = {}) {
   return `<form class="admin-form" data-form="member-profile" data-id="${esc(member.member_id)}" data-version="${esc(member.version ?? 0)}" data-member-version="${esc(member.member_version)}">
 <div class="form-grid"><label>姓名<input name="name" maxlength="100" value="${esc(member.name)}" placeholder="賽務姓名"></label>
-<label>主要聯絡方式<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="電話、LINE ID 或 Email"></label>
+<label>聯絡電話<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="手機號碼"></label>
 <label>緊急聯絡人<input name="emergency_contact_name" maxlength="100" value="${esc(member.emergency_contact_name)}" placeholder="姓名"></label>
 <label>緊急聯絡人電話<input name="emergency_contact_phone" maxlength="40" value="${esc(member.emergency_contact_phone)}" placeholder="電話"></label>
 <label>生日<input name="birthday" type="date" value="${esc(member.birthday)}"></label></div>
@@ -460,8 +460,11 @@ function memberMasterForm(member = {}) {
 <div class="form-grid">${editing ? '' : '<label>姓名<input name="name" maxlength="100" required placeholder="必填"></label>'}
 <label>暱稱<input name="nickname" maxlength="100" value="${esc(member.nickname)}"></label>
 <label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="選填"></label>
-<label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+<label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+<label>社群帳號類型<select name="social_type"><option value="" ${member.social_type ? '' : 'selected'}>未填</option><option value="line" ${member.social_type === 'line' ? 'selected' : ''}>Line</option><option value="instagram" ${member.social_type === 'instagram' ? 'selected' : ''}>Instagram</option></select></label>
+<label>社群帳號<input name="social_account" maxlength="100" value="${esc(member.social_account)}" placeholder="不公開展示"></label></div>
 <label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
+<p><small>社群帳號是唯一不展示的一般資料，前台隊員清單不顯示。${editing ? '一般資料最後更新：' + (member.member_updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.member_updated_at))) : '尚未更新') : ''}</small></p>
 <small>${editing ? '姓名與備註請到賽務資料編輯。' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>
 <div class="admin-actions"><button>儲存隊員</button>
 <button class="subtle" type="button" data-action="clear-member">取消</button></div></form>`;
