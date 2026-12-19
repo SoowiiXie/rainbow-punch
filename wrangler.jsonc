@@ -23,5 +23,11 @@
       "binding": "ATTACHMENTS",
       "bucket_name": "rainbow-punch-attachments"
     }
-  ]
+  ],
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  }
 }
