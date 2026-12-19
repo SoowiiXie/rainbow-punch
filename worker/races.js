@@ -1278,7 +1278,6 @@ async function raceEntryPage(request, env, url) {
         return new Response(null, { status: 303, headers: { ...privateHeaders,
           Location: '/race-entry', 'Referrer-Policy': 'no-referrer' } });
       }
-      console.log('race-entry-post', JSON.stringify(input), JSON.stringify(fields.map(f=>[f.id,f.label,f.profile_source])));
       const profileInput = {};
       const valueInput = {};
       for (const field of fields) {
@@ -1307,7 +1306,7 @@ async function raceEntryPage(request, env, url) {
             sets.map(x => x.split('=')[0] + '=excluded.' + x.split('=')[0]).join(',') + ',updated_at=excluded.updated_at,version=member_profiles.version+1',
             link.member_id, ...binds, now, now));
         }
-        if (writes.length) { const r = await db.batch(writes); console.log('race-entry-save', link.member_id, JSON.stringify(profileInput), JSON.stringify(r.map(x => x.meta?.changes))); }
+        if (writes.length) await db.batch(writes);
       }
       if (Object.keys(valueInput).length) {
         await upsertFieldValues(db, entry, fields, valueInput, false, { username: '隊員連結' }, link.race_id);
@@ -1347,7 +1346,7 @@ async function raceEntryPage(request, env, url) {
     'JOIN race_entries e ON e.id=a.entry_id ' +
     "WHERE e.member_id=? AND a.status='active' ORDER BY a.created_at, a.id", link.member_id).all()).results;
   const inputFor = field => {
-    const name = 'field_' + field.id;
+    const name = 'field_' + field.field_id;
     const value = field.value ?? '';
     if (field.field_type === 'textarea') {
       return '<textarea name="' + name + '" rows="4" maxlength="5000">' + escapeHtml(value) + '</textarea>';
@@ -1358,7 +1357,7 @@ async function raceEntryPage(request, env, url) {
         escapeHtml(option) + '</option>').join('') + '</select>';
     }
     if (field.field_type === 'checkbox') {
-      return '<input type="hidden" name="present_' + field.id + '" value="1">' +
+      return '<input type="hidden" name="present_' + field.field_id + '" value="1">' +
         '<input type="checkbox" name="' + name + '" value="1"' + (value === '1' ? ' checked' : '') + '>';
     }
     const type = field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text';
