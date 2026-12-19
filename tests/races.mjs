@@ -1328,7 +1328,7 @@ try {
     "', race_id:'" + raceA.id + "', race_name:'合成賽事', field_label:'證件', " +
     "filename:'合成隊員證件-secret.png', content_type:'image/png', size:2048, uploaded_by:'officer' }])",
     context);
-  assert.match(memberAttachmentHtml, /賽事：合成賽事/);
+  assert.doesNotMatch(memberAttachmentHtml, /賽事：合成賽事/);
   assert.match(memberAttachmentHtml, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(memberAttachmentHtml, /data-action="delete-member-attachment"/);
   assert.match(vm.runInContext('memberAttachmentList([])', context), /還沒有參賽個人照片/);
