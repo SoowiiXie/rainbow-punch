@@ -670,7 +670,15 @@ try {
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
   // Thumbnail sits right of the name; serials are zero-padded to 3 digits.
   assert.ok(thumbResults.indexOf('#001 縮圖（合成縮圖）') < thumbResults.indexOf('class="member-thumb"'));
-  assert.ok(thumbResults.indexOf('member-row-actions') < thumbResults.indexOf('class="member-thumb"'), '縮圖在編輯按鈕之後靠右');
+  assert.ok(thumbResults.indexOf('member-row-actions') < thumbResults.indexOf('class="member-thumb"'), '縮圖獨立於按鈕列');
+  // Layout: thumbnail pinned top-right (absolute, out of flow) so the edit
+  // buttons and row height are identical with or without a photo; name/meta
+  // reserve the thumbnail width, actions span the full row right-aligned.
+  const siteCss = readFileSync(new URL('../web/site.css', import.meta.url), 'utf8');
+  assert.match(siteCss, /\.member-row-admin\{position:relative;display:grid;[^}]*grid-template-rows:auto auto 1fr;[^}]*min-height:112px\}/);
+  assert.match(siteCss, /\.member-thumb-link\{position:absolute;top:\.55rem;right:\.7rem/);
+  assert.match(siteCss, /\.member-row-admin \.member-name,\.member-row-admin \.member-meta\{max-width:calc\(100% - 60px\)/);
+  assert.match(siteCss, /\.member-row-admin \.member-row-actions\{justify-content:flex-end;align-self:end;margin-left:0\}/);
   assert.match(thumbResults, /#002 無圖（合成無圖）/);
   assert.equal(vm.runInContext("formatSerial(1) + '/' + formatSerial(12) + '/' + formatSerial(123) + '/' + formatSerial(1234)", context), '001/012/123/1234');
   assert.equal(vm.runInContext(`filterMembers([
