@@ -90,6 +90,7 @@ try {
     ['legacy-emg-3', '0900000003', null, '0900000003'],
     ['legacy-emg-4', '合成聯絡人丙', '合成聯絡人丙', null],
     ['legacy-emg-5', null, null, null],
+    ['legacy-emg-6', '0900-000-006', null, '0900-000-006'],
   ];
   for (const [id, legacy] of legacyEmergency) {
     sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES (?,'舊緊急隊員','','both',0,'')").run(id);
@@ -100,7 +101,15 @@ try {
   sqlite.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES ('legacy-entry','legacy-race','legacy-emg-1','x','x')").run();
   sqlite.prepare("INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('legacy-value','legacy-entry','legacy-field','合成舊補件值','x','x')").run();
   sqlite.prepare("INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('legacy-attachment','legacy-entry','legacy-field','legacy-object-key','synthetic.jpg','image/jpeg',10,'synthetic','x','x')").run();
-  sqlite.exec(readFileSync(new URL('0017_emergency_contact_split.sql', migrations), 'utf8'));
+  const migration0017 = readFileSync(new URL('0017_emergency_contact_split.sql', migrations), 'utf8');
+  // D1 rejects long GLOB patterns ("pattern too complex"); only the
+  // pre-existing birthday CHECK may keep one.
+  for (const line of migration0017.split('\n')) {
+    if (line.includes('GLOB') && !line.includes('birthday')) {
+      assert.ok(!/\[0-9\]\[0-9\]/.test(line), 'long GLOB in 0017: ' + line);
+    }
+  }
+  sqlite.exec(migration0017);
   for (const [id, legacy, name, phone] of legacyEmergency) {
     const row = sqlite.prepare('SELECT emergency_contact,emergency_contact_name,emergency_contact_phone FROM member_profiles WHERE member_id=?').get(id);
     assert.deepEqual([row.emergency_contact, row.emergency_contact_name, row.emergency_contact_phone],

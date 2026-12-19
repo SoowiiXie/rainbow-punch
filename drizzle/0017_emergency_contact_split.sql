@@ -10,6 +10,8 @@
 --   * a value that is only a phone number goes to the phone column;
 --   * anything else is kept whole in emergency_contact_name for staff to
 --     fix by hand (phone left empty).
+-- Split checks use length/substr and short NOT GLOB patterns only:
+-- long GLOB patterns fail on D1 with "pattern too complex".
 -- race_fields is rebuilt only to widen the profile_source CHECK with the
 -- new 'emergency_name' / 'emergency_phone' sources; the legacy
 -- 'emergency_contact' source stays valid and renders name + phone joined.
@@ -39,30 +41,35 @@ INSERT INTO member_profiles (member_id, contact, emergency_contact,
   version, created_at, updated_at)
 SELECT member_id, contact, emergency_contact,
   CASE
-    WHEN emergency_contact IS NULL OR trim(emergency_contact) = '' THEN NULL
-    WHEN trim(emergency_contact) GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
-      OR trim(emergency_contact) GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]-[0-9][0-9][0-9]'
-      THEN NULL
-    WHEN trim(emergency_contact) GLOB '*[^0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
-      THEN nullif(trim(substr(trim(emergency_contact), 1, length(trim(emergency_contact)) - 10)), '')
-    WHEN trim(emergency_contact) GLOB '*[^0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]-[0-9][0-9][0-9]'
-      THEN nullif(trim(substr(trim(emergency_contact), 1, length(trim(emergency_contact)) - 12)), '')
-    ELSE trim(emergency_contact)
+    WHEN ec IS NULL OR ec = '' THEN NULL
+    WHEN length(ec) = 10 AND ec NOT GLOB '*[^0-9]*' THEN NULL
+    WHEN length(ec) = 12 AND substr(ec, 5, 1) = '-' AND substr(ec, 9, 1) = '-'
+      AND replace(ec, '-', '') NOT GLOB '*[^0-9]*' THEN NULL
+    WHEN length(ec) > 12 AND substr(ec, -8, 1) = '-' AND substr(ec, -4, 1) = '-'
+      AND replace(substr(ec, -12), '-', '') NOT GLOB '*[^0-9]*'
+      AND substr(ec, -13, 1) NOT GLOB '[0-9]'
+      THEN nullif(trim(substr(ec, 1, length(ec) - 12)), '')
+    WHEN length(ec) > 10 AND substr(ec, -10) NOT GLOB '*[^0-9]*'
+      AND substr(ec, -11, 1) NOT GLOB '[0-9]'
+      THEN nullif(trim(substr(ec, 1, length(ec) - 10)), '')
+    ELSE ec
   END,
   CASE
-    WHEN emergency_contact IS NULL OR trim(emergency_contact) = '' THEN NULL
-    WHEN trim(emergency_contact) GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
-      THEN trim(emergency_contact)
-    WHEN trim(emergency_contact) GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]-[0-9][0-9][0-9]'
-      THEN trim(emergency_contact)
-    WHEN trim(emergency_contact) GLOB '*[^0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
-      THEN substr(trim(emergency_contact), -10)
-    WHEN trim(emergency_contact) GLOB '*[^0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]-[0-9][0-9][0-9]'
-      THEN substr(trim(emergency_contact), -12)
+    WHEN ec IS NULL OR ec = '' THEN NULL
+    WHEN length(ec) = 10 AND ec NOT GLOB '*[^0-9]*' THEN ec
+    WHEN length(ec) = 12 AND substr(ec, 5, 1) = '-' AND substr(ec, 9, 1) = '-'
+      AND replace(ec, '-', '') NOT GLOB '*[^0-9]*' THEN ec
+    WHEN length(ec) > 12 AND substr(ec, -8, 1) = '-' AND substr(ec, -4, 1) = '-'
+      AND replace(substr(ec, -12), '-', '') NOT GLOB '*[^0-9]*'
+      AND substr(ec, -13, 1) NOT GLOB '[0-9]'
+      THEN substr(ec, -12)
+    WHEN length(ec) > 10 AND substr(ec, -10) NOT GLOB '*[^0-9]*'
+      AND substr(ec, -11, 1) NOT GLOB '[0-9]'
+      THEN substr(ec, -10)
     ELSE NULL
   END,
   birthday, notes, version, created_at, updated_at
-FROM member_profiles_legacy_0017;
+FROM (SELECT *, trim(emergency_contact) AS ec FROM member_profiles_legacy_0017);
 --> statement-breakpoint
 DROP TABLE member_profiles_legacy_0017;
 --> statement-breakpoint
