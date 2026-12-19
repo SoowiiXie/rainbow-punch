@@ -121,9 +121,75 @@ async function raceFieldApi(request, db, method, raceId, fieldId, account) {
   throw new RequestError(405, '此操作不適用。');
 }
 
-async function raceApi(request, db, method, id, account, fieldId) {
+const raceInterestStatuses = ['interested', 'not_interested', 'undecided'];
+const raceProcessingStatuses = ['pending', 'confirmed', 'rejected'];
+const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.interest_status,e.processing_status,' +
+  'e.responded_at,e.confirmed_at,e.version,e.created_at,e.updated_at,m.name AS member_name,m.nickname AS member_nickname,m.active AS member_active';
+
+async function raceEntryApi(request, db, method, raceId, entryId, account) {
+  await draftRace(db, raceId);
+  if (!entryId && method === 'GET') {
+    const rows = await sql(db, 'SELECT ' + raceEntryColumns +
+      ' FROM race_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.race_id=?' +
+      ' ORDER BY m.active DESC, m.nickname, m.name, e.id', raceId).all();
+    const members = await sql(db,
+      'SELECT id,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
+    return json({ entries: rows.results.map(row => ({ ...row, member_active: Boolean(row.member_active) })),
+      members: members.results.map(row => ({ ...row, active: Boolean(row.active) })) });
+  }
+  if (!entryId && method === 'POST') {
+    const body = await bodyOf(request);
+    requireValue(typeof body.member_id === 'string' && body.member_id.trim(), 400, '請選擇隊員。');
+    requireValue(raceInterestStatuses.includes(body.interest_status), 400, '請選擇有效意願狀態。');
+    const member = await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', body.member_id).first();
+    requireValue(member, 400, '找不到這位隊員。');
+    const prior = await sql(db, 'SELECT id,version FROM race_entries WHERE race_id=? AND member_id=?',
+      raceId, body.member_id).first();
+    const now = timestamp();
+    if (prior) {
+      await commitChange(db, sql(db,
+        'UPDATE race_entries SET interest_status=?,responded_at=?,updated_at=?,version=version+1 ' +
+        'WHERE id=? AND race_id=? AND version=? AND ' + actorGuard +
+        " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')",
+        body.interest_status, now, now, prior.id, raceId, prior.version, ...actorBindings(account), raceId),
+        account, ['race_entry.updated'], raceId);
+      return json({ id: prior.id, version: prior.version + 1, created: false });
+    }
+    const newId = crypto.randomUUID();
+    await commitChange(db, sql(db,
+      'INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) ' +
+      'SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard +
+      " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')" +
+      ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)',
+      newId, raceId, body.member_id, body.interest_status, now, now, now,
+      ...actorBindings(account), raceId, body.member_id),
+      account, ['race_entry.created'], raceId);
+    return json({ id: newId, version: 1, created: true }, 201);
+  }
+  if (entryId && method === 'PATCH') {
+    const body = await bodyOf(request);
+    requireValue(raceProcessingStatuses.includes(body.processing_status), 400, '請選擇有效處理狀態。');
+    const prior = await sql(db, 'SELECT id,version,processing_status FROM race_entries WHERE id=? AND race_id=?',
+      entryId, raceId).first();
+    requireValue(prior, 404, '找不到意願紀錄。');
+    requireValue(body.version === prior.version, 409, '意願紀錄已修改，請重新整理後重試。');
+    const now = timestamp();
+    await commitChange(db, sql(db,
+      'UPDATE race_entries SET processing_status=?,confirmed_at=?,updated_at=?,version=version+1 ' +
+      'WHERE id=? AND race_id=? AND version=? AND ' + actorGuard,
+      body.processing_status, body.processing_status === 'confirmed' ? now : null, now,
+      entryId, raceId, prior.version, ...actorBindings(account)),
+      account, ['race_entry.processed'], raceId);
+    return json({ ok: true, version: prior.version + 1 });
+  }
+  throw new RequestError(405, '此操作不適用。');
+}
+
+
+async function raceApi(request, db, method, id, account, child) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
-  if (fieldId !== undefined) return raceFieldApi(request, db, method, id, fieldId, account);
+  if (child?.type === 'fields') return raceFieldApi(request, db, method, id, child.id, account);
+  if (child?.type === 'entries') return raceEntryApi(request, db, method, id, child.id, account);
   if (!id && method === 'GET') {
     const rows = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all();
     return json({ races: rows.results });

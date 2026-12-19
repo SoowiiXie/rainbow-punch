@@ -12,6 +12,7 @@ const events = {
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
   'race.created': '新增賽事草稿', 'race.updated': '修改賽事草稿',
   'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
+  'race_entry.created': '新增隊員意願', 'race_entry.updated': '修改隊員意願', 'race_entry.processed': '修改報名處理狀態',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -28,7 +29,7 @@ function initialAdminTab() {
   return ['dispatch','river','notices','races','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null };
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -96,6 +97,9 @@ function showLogin() {
   session.races = [];
   session.raceFields = [];
   session.raceFieldRaceId = null;
+  session.raceEntries = [];
+  session.raceMembers = [];
+  session.raceEntryRaceId = null;
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
@@ -242,7 +246,8 @@ async function showRaces() {
 <strong>${esc(race.name)}</strong><p>草稿</p>
 ${raceDeadlines.map(([key,label]) => `<p>${label}：${race[key] ? esc(race[key].replace('T', ' ')) : '尚未設定'}</p>`).join('')}
 <div class="admin-actions"><button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
-<button class="subtle" type="button" data-action="race-fields" data-id="${esc(race.id)}">欄位設定</button></div></li>`).join('')}</ul>` : '<p>還沒有賽事草稿。</p>'}</section>`;
+<button class="subtle" type="button" data-action="race-fields" data-id="${esc(race.id)}">欄位設定</button>
+<button class="subtle" type="button" data-action="race-entries" data-id="${esc(race.id)}">意願名單</button></div></li>`).join('')}</ul>` : '<p>還沒有賽事草稿。</p>'}</section>`;
 }
 
 function editRace(race = {}) {
@@ -295,6 +300,41 @@ function editRaceField(field = {}) {
   editor.innerHTML = `<h2>${esc(race?.name ?? '賽事')}｜${field.id ? '編輯欄位' : '欄位設定'}</h2>${raceFieldForm(field)}
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div>`;
   editor.querySelector('input').focus();
+}
+
+const raceInterestStatuses = [['interested', '有意願'], ['not_interested', '無意願'], ['undecided', '尚未決定']];
+const raceProcessingStatuses = [['pending', '待處理'], ['confirmed', '已確認'], ['rejected', '不受理']];
+const raceStatusName = (options, value) => options.find(([key]) => key === value)?.[1] ?? value;
+const raceMemberName = member => member.nickname ? member.nickname + '（' + member.name + '）' : member.name;
+
+function raceEntryForm() {
+  return `<form class="admin-form" data-form="race-entry">
+<div class="form-grid"><label>隊員<select name="member_id" required>${session.raceMembers.map(member =>
+    `<option value="${esc(member.id)}">${esc(raceMemberName(member))}${member.active ? '' : '（停用）'}</option>`).join('')}</select></label>
+<label>意願狀態<select name="interest_status">${raceInterestStatuses.map(([value, label]) =>
+    `<option value="${value}">${label}</option>`).join('')}</select></label></div>
+<small>這裡只記錄意願與報名處理狀態，不收集補件個資；同一隊員重複送出會更新原紀錄。</small>
+<div class="admin-actions"><button>儲存意願</button></div></form>`;
+}
+
+async function showRaceEntries(raceId = session.raceEntryRaceId) {
+  const panel = document.querySelector('#panel');
+  const race = session.races.find(item => item.id === raceId);
+  const { entries, members } = await api('/admin/races/' + raceId + '/entries');
+  if (!panel.isConnected || session.tab !== 'races') return;
+  session.raceEntryRaceId = raceId;
+  session.raceEntries = entries;
+  session.raceMembers = members;
+  panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? '賽事')}｜意願名單</h2>${raceEntryForm()}
+<div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
+<section class="admin-card"><h2>意願與處理狀態</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
+<strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
+<p>意願：${esc(raceStatusName(raceInterestStatuses, entry.interest_status))} · 處理：${esc(raceStatusName(raceProcessingStatuses, entry.processing_status))}</p>
+<p>回覆：${entry.responded_at ? esc(entry.responded_at.replace('T', ' ').slice(0, 16)) : '尚未回覆'}${entry.confirmed_at ? ' · 確認：' + esc(entry.confirmed_at.replace('T', ' ').slice(0, 16)) : ''}</p>
+<form class="admin-form" data-form="race-entry-process" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">
+<label>處理狀態<select name="processing_status">${raceProcessingStatuses.map(([value, label]) =>
+  `<option value="${value}" ${entry.processing_status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+<div class="admin-actions"><button class="subtle">更新處理狀態</button></div></form></li>`).join('')}</ul>` : '<p>還沒有意願紀錄。</p>'}</section>`;
 }
 
 function roleSelect(role) {
@@ -492,6 +532,17 @@ app.addEventListener('submit', async event => {
         await showRaceFields();
         message(id ? '賽事欄位已更新。' : '賽事欄位已新增。');
         break;
+      case 'race-entry':
+        await api('/admin/races/' + session.raceEntryRaceId + '/entries', 'POST', data);
+        await showRaceEntries();
+        message('隊員意願已儲存。');
+        break;
+      case 'race-entry-process':
+        data.version = Number(form.dataset.version);
+        await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + id, 'PATCH', data);
+        await showRaceEntries();
+        message('報名處理狀態已更新。');
+        break;
       case 'camera':
         await api('/admin/river', 'POST', { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
         await showCameras();
@@ -580,9 +631,15 @@ app.addEventListener('click', async event => {
       case 'race-fields':
         await showRaceFields(id);
         break;
+      case 'race-entries':
+        await showRaceEntries(id);
+        break;
       case 'back-races':
         session.raceFieldRaceId = null;
         session.raceFields = [];
+        session.raceEntryRaceId = null;
+        session.raceEntries = [];
+        session.raceMembers = [];
         await showRaces();
         break;
       case 'edit-race-field':

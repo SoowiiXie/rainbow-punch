@@ -21,6 +21,17 @@
 - 稽核動作：`race_field.created`、`race_field.updated`、`race_field.deleted`，target 為賽事 UUID。
 - 本階段只做通用欄位定義設定：未預設任何正式報名欄位、未收集個資、未做公開報名表單、未更動排船／MCP／業務匯出。
 
+### 第 3 項「隊員意願與報名狀態」
+
+- `drizzle/0007_race_entries.sql`：`race_entries`，`race_id` 關聯 `race_events(id)`、`member_id` 關聯既有名冊 `dispatch_members(id)`（皆 cascade），`UNIQUE(race_id, member_id)`；意願狀態（`interested`／`not_interested`／`undecided`）、賽務處理狀態（`pending`／`confirmed`／`rejected`）、回覆／確認時間、版本與時間戳。確認狀態與 `confirmed_at` 一致性以 CHECK 約束。
+- API（僅超級管理員、僅草稿賽事，沿用 session、同源 JSON、actorGuard、稽核與版本衝突模式）：
+  - `GET /api/admin/races/:raceId/entries`（意願名單含隊員名稱，另回名冊供選人）
+  - `POST /api/admin/races/:raceId/entries`（同賽事同隊員 upsert，更新意願與回覆時間）
+  - `PATCH /api/admin/races/:raceId/entries/:entryId`（改處理狀態，須帶 `version`；確認時寫入 `confirmed_at`）
+- 後台：賽事草稿列表的「意願名單」進入該賽事意願頁，可新增／更新隊員意願、調整處理狀態；頁面明示只存意願與狀態、不收集補件個資。
+- 稽核動作：`race_entry.created`、`race_entry.updated`、`race_entry.processed`，target 為賽事 UUID。
+- 本階段只存意願與狀態：未收集補件個資、未做隊員自行填寫、未更動排船／MCP／業務匯出（意願資料不進 export）。
+
 ## 驗收（僅隔離資料）
 
 ```sh
@@ -30,17 +41,11 @@ npm run test:races
 npm run test:dispatch
 ```
 
-`tests/races.mjs` 涵蓋欄位 CRUD、排序、權限阻擋（未登入／一般管理員／待改密碼）、驗證錯誤、版本衝突、稽核、匯出隔離與後台欄位頁渲染。禁止使用 wrangler remote、正式 D1 migration 或部署指令做本機驗收；正式 migration 與部署由站主流程處理。
+`tests/races.mjs` 涵蓋欄位 CRUD、排序、意願 upsert 與處理狀態、唯一性、權限阻擋（未登入／一般管理員／待改密碼）、驗證錯誤、版本衝突、稽核、匯出隔離與後台欄位／意願頁渲染。禁止使用 wrangler remote、正式 D1 migration 或部署指令做本機驗收；正式 migration 與部署由站主流程處理。
 
-## 後續規劃（第 3 至第 8 項）
+## 後續規劃（第 4 至第 8 項）
 
 > 以下規劃由 Muse 在未看到 GPT 原始八項清單的情況下，依 `docs/race-registration-meeting-proposal.md`（12/21 資訊組會議提案）先寫的一版，2026-12-19 經站主授權制定。GPT 原清單若日後找回，以站主確認後的新版為準，並在此註明取代關係。
-
-### 第 3 項「隊員意願與報名狀態」
-
-- 新增 `race_entries`：`race_id`＋既有名冊 `member_id` 唯一；意願狀態、賽務處理狀態、回覆／確認時間、版本。重複送出更新同筆。
-- 後台：賽務可看某場賽事的意願名單、調整處理狀態；僅超級管理員（賽務授權細分留待第 6 項）。
-- 本階段只存意願與狀態，不收集補件個資；用合成資料驗證。
 
 ### 第 4 項「限時專屬連結與隊員填寫」
 
@@ -72,5 +77,5 @@ npm run test:dispatch
 
 ## 接手資訊
 
-- 接手前先讀根目錄 `AGENTS.md`、本文件、第 1 項交接與會議提案，並同步最新 `main`。正式部署分支為 `main`，站主委託的小幅變更可直接推 main；隊員與其 AI 開分支 PR 到 main。
+- 下一項為第 4 項「限時專屬連結與隊員填寫」：以 `race_entries` 為隊員意願基礎，連結只存雜湊、可撤銷／重發，隊員只能看自己的意願與缺件。接手前先讀根目錄 `AGENTS.md`、本文件、第 1 項交接與會議提案，並同步最新 `main`。正式部署分支為 `main`，站主委託的小幅變更可直接推 main；隊員與其 AI 開分支 PR 到 main。
 - 未決事項：正式欄位待核准空白報名表；個資收集範圍、保留期限、賽務授權、財務可見範圍等 12/21 會議決議。決議前各階段只用合成資料，不收集真人個資。

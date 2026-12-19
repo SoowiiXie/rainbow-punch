@@ -57,6 +57,8 @@ try {
   sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member','合成隊員','','both',1,'')").run();
   sqlite.exec(readFileSync(new URL('0005_race_events.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0006_race_fields.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0007_race_entries.sql', migrations), 'utf8'));
+  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member-2','合成隊員乙','乙','both',1,'')").run();
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
 
   seedAccount('synthetic-super', 'super', 'a');
@@ -131,6 +133,50 @@ try {
   await request(fieldsPath + '/' + selectField.id, 200, superActor, 'DELETE', { version: 2 });
   assert.equal((await request(fieldsPath, 200, superActor)).fields.length, 1);
 
+  // Stage 3: interest and processing status only, no supplement data.
+  const entriesPath = target + '/entries';
+  let entryData = await request(entriesPath, 200, superActor);
+  assert.deepEqual(entryData.entries, []);
+  assert.equal(entryData.members.length, 2);
+  const entry = await request(entriesPath, 201, superActor, 'POST',
+    { member_id: 'synthetic-member', interest_status: 'interested' });
+  assert.equal(entry.created, true);
+  const entryAgain = await request(entriesPath, 200, superActor, 'POST',
+    { member_id: 'synthetic-member', interest_status: 'undecided' });
+  assert.deepEqual(entryAgain, { id: entry.id, version: 2, created: false });
+  await request(entriesPath, 201, superActor, 'POST',
+    { member_id: 'synthetic-member-2', interest_status: 'not_interested' });
+  entryData = await request(entriesPath, 200, superActor);
+  assert.equal(entryData.entries.length, 2);
+  const mine = entryData.entries.find(row => row.id === entry.id);
+  assert.equal(mine.member_name, '合成隊員');
+  assert.equal(mine.interest_status, 'undecided');
+  assert.equal(mine.processing_status, 'pending');
+  assert.ok(mine.responded_at);
+  assert.equal(mine.confirmed_at, null);
+  for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
+    await request(entriesPath, status, actor);
+    await request(entriesPath, status, actor, 'POST', { member_id: 'synthetic-member', interest_status: 'interested' });
+    await request(entriesPath + '/' + entry.id, status, actor, 'PATCH', { processing_status: 'confirmed', version: 2 });
+  }
+  await request(entriesPath, 400, superActor, 'POST', { member_id: '', interest_status: 'interested' });
+  await request(entriesPath, 400, superActor, 'POST', { member_id: 'no-such-member', interest_status: 'interested' });
+  await request(entriesPath, 400, superActor, 'POST', { member_id: 'synthetic-member', interest_status: 'maybe' });
+  await request(path + '/00000000-0000-0000-0000-000000000000/entries', 404, superActor);
+  await request(entriesPath + '/00000000-0000-0000-0000-000000000000', 404, superActor, 'PATCH',
+    { processing_status: 'confirmed', version: 1 });
+  await request(entriesPath + '/' + entry.id, 400, superActor, 'PATCH', { processing_status: 'done', version: 2 });
+  await request(entriesPath + '/' + entry.id, 200, superActor, 'PATCH', { processing_status: 'confirmed', version: 2 });
+  await request(entriesPath + '/' + entry.id, 409, superActor, 'PATCH', { processing_status: 'rejected', version: 2 });
+  entryData = await request(entriesPath, 200, superActor);
+  const confirmed = entryData.entries.find(row => row.id === entry.id);
+  assert.equal(confirmed.processing_status, 'confirmed');
+  assert.ok(confirmed.confirmed_at);
+  assert.equal(confirmed.version, 3);
+  assert.throws(() => sqlite.prepare(
+    "INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES ('dup',?, 'synthetic-member','x','x')"
+  ).run(created.id), /UNIQUE/);
+
   // Reopen the local file and reload via the Worker API, not an in-memory UI cache.
   sqlite.close();
   sqlite = new DatabaseSync(dbPath);
@@ -145,11 +191,12 @@ try {
   assert.equal(edited.version, 2);
   assert.deepEqual(sqlite.prepare("SELECT action FROM audit_log WHERE target=? ORDER BY id").all(created.id).map(row => row.action),
     ['race.created', 'race.updated', 'race_field.created', 'race_field.created', 'race_field.updated',
-     'race_field.updated', 'race_field.deleted']);
+     'race_field.updated', 'race_field.deleted', 'race_entry.created', 'race_entry.updated',
+     'race_entry.created', 'race_entry.processed']);
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
-  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂/);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested/);
 
   // Exercise the actual served admin script's tab selection and form/list rendering.
   // A small DOM stub is enough to check markup wiring, not a browser interaction test.
@@ -176,7 +223,13 @@ try {
   await vm.runInContext(`showRaceFields('${created.id}')`, context);
   assert.match(panel.innerHTML, /合成欄位甲修訂/);
   assert.match(panel.innerHTML, /data-action="delete-race-field"/);
-  console.log('通過：既有資料保留、草稿與欄位定義新增／修改／刪除／排序、磁碟重開、驗證與版本衝突、未授權擋下、稽核、公開排船與匯出隔離、後台入口及表單渲染。');
+  await vm.runInContext(`showRaceEntries('${created.id}')`, context);
+  assert.match(panel.innerHTML, /意願名單/);
+  assert.match(panel.innerHTML, /合成隊員/);
+  assert.match(panel.innerHTML, /已確認/);
+  assert.match(panel.innerHTML, /data-form="race-entry-process"/);
+  assert.match(panel.innerHTML, /不收集補件個資/);
+  console.log('通過：既有資料保留、草稿與欄位定義、意願 upsert 與處理狀態、磁碟重開、驗證與版本衝突、未授權擋下、稽核、公開排船與匯出隔離、後台入口及表單渲染。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });
