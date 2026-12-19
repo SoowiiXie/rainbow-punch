@@ -199,7 +199,12 @@ try {
 
   // Stage 2: generic field definitions only, no registrant data.
   const fieldsPath = target + '/fields';
-  assert.deepEqual(await request(fieldsPath, 200, superActor), { fields: [] });
+  const standardFields = (await request(fieldsPath, 200, superActor)).fields;
+  assert.deepEqual(standardFields.map(field => field.label),
+    ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註']);
+  for (const field of standardFields) {
+    await request(fieldsPath + '/' + field.id, 200, superActor, 'DELETE', { version: field.version });
+  }
   const selectField = await request(fieldsPath, 201, superActor, 'POST',
     { label: '合成欄位乙', field_type: 'select', required: false, options: ['選項一', '選項二'], sort_order: 5 });
   const textField = await request(fieldsPath, 201, superActor, 'POST',
