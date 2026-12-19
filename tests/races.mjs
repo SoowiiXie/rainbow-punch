@@ -626,7 +626,7 @@ try {
   assert.equal(edited.status, 'draft');
   assert.equal(edited.version, 2);
   assert.deepEqual(sqlite.prepare("SELECT action FROM audit_log WHERE target=? ORDER BY id").all(created.id).map(row => row.action),
-    ['race.created', 'race.updated', 'race_field.created', 'race_field.created', 'race_field.updated',
+    ['race.created', 'race.updated', ...Array(7).fill('race_field.deleted'), 'race_field.created', 'race_field.created', 'race_field.updated',
      'race_field.updated', 'race_field.deleted', 'race_field.created', 'race_entry.created',
      'race_entry.processed', 'race_entry.removed', 'race_entry.created', 'race_field.created', 'race_field_value.updated',
      'race_link.created', 'race_link.created', 'race_field_value.updated', 'race_link.created',
@@ -977,6 +977,11 @@ try {
   const raceB = await request(path, 201, superActor, 'POST', { name: '合成賽務賽事乙' });
   const aPath = path + '/' + raceA.id;
   const bPath = path + '/' + raceB.id;
+  for (const racePath of [aPath, bPath]) {
+    for (const field of (await request(racePath + '/fields', 200, superActor)).fields) {
+      await request(racePath + '/fields/' + field.id, 200, superActor, 'DELETE', { version: field.version });
+    }
+  }
   const nameField = await request(aPath + '/fields', 201, superActor, 'POST',
     { label: '姓名', field_type: 'text', required: true, profile_source: 'name', sort_order: 10 });
   const groupField = await request(aPath + '/fields', 201, superActor, 'POST',
