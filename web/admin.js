@@ -559,7 +559,7 @@ function editMember(member = {}) {
 
 function memberAttachmentList(attachments) {
   if (!attachments.length) return '<p>這位隊員在各賽事還沒有參賽個人照片。</p>';
-  return `<ul class="admin-list">${attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
+  return `<ul class="admin-list"><li><h3>參賽個人照片</h3><strong>${esc(attachments[0].filename)}</strong>
 <p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" alt="${esc(item.filename)} 預覽" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}" download>下載參賽個人照片</a>
@@ -572,8 +572,8 @@ async function loadMemberAttachments(memberId) {
   try {
     const { attachments } = await api('/admin/member-profiles/' + encodeURIComponent(memberId) + '/attachments');
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
-    target.innerHTML = `<section class="admin-card"><h3>參賽個人照片</h3>${memberAttachmentList(attachments)}
-<div data-inline-status data-member-attachment-status role="status" aria-live="polite"></div></section>`;
+    target.innerHTML = memberAttachmentList(attachments) +
+'<div data-inline-status data-member-attachment-status role="status" aria-live="polite"></div>';
   } catch (error) {
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
     target.innerHTML = `<h3>參賽個人照片</h3><p>${esc(error instanceof ApiError ? error.message : '參賽個人照片載入失敗。')}</p>`;
@@ -603,7 +603,7 @@ function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
   session.profileAttachmentMemberId = member.member_id;
   editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}
-<div id="member-attachments"><section class="admin-card"><h3>參賽個人照片</h3><p>載入中…</p></section></div>
+<div id="member-attachments"><p>參賽個人照片載入中…</p></div>
 <div id="member-races"></div>`;
   editor.querySelector('input').focus();
   loadMemberAttachments(member.member_id);
