@@ -662,7 +662,7 @@ try {
   assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
   assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), true);
-  assert.doesNotMatch(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
+  assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
   vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
   await vm.runInContext('showRaces()', context);
   assert.match(panel.innerHTML, /合成修訂賽事/);
