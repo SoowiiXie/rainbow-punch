@@ -4,7 +4,7 @@
 
 正式網站：https://rainbow-punch.e64009117.workers.dev/
 
-本專案由維護者與 AI 協作開發完成：ChatGPT（GPT）負責架構與功能開發、Cloudflare Workers 與 D1 提供部署與資料庫、Muse 及 GitHub Copilot 參與介面與流程改進，並使用 Google Sheets API 直讀排船試算表。公開程式碼採 MIT 授權，實際供龍舟隊日常排船、公告與河道監控使用，並持續維護更新。
+本專案由維護者與 AI 協作開發完成：ChatGPT（GPT）負責架構與功能開發、Cloudflare Workers 與 D1 提供部署與資料庫、Muse、Antigravity 及 GitHub Copilot 參與介面與流程改進，並使用 Google Sheets API 直讀排船試算表。公開程式碼採 MIT 授權，實際供龍舟隊日常排船、公告與河道監控使用，並持續維護更新。
 
 功能亮點：排船系統（Google Sheets 直讀與複製貼上匯入、左右重量與差值核對、公開排船查詢）、河道監控、私人 Site MCP 整合、手機管理介面。
 
@@ -13,7 +13,7 @@
 本專案的長期目標，是讓龍舟隊的隊務運作能被更多人、更低門檻地使用與共同維護：
 
 1. **共享 AI 外掛**：讓不同使用者能透過同一個 GPT 外掛（MCP）查詢與操作排船、公告等隊務，不必各自架設。目前外掛仍為站主私用，待平台開放分享後再逐步擴大。
-2. **多 AI 協作開發**：讓不同開發者使用不同的 AI 工具共同開發同一專案，以 Git 分支、commit 規範與自動部署確保成果不互相覆蓋。本專案已由 ChatGPT、Muse 與 GitHub Copilot 實際協作開發。
+2. **多 AI 協作開發**：讓不同開發者使用不同的 AI 工具共同開發同一專案，以 Git 分支、commit 規範與自動部署確保成果不互相覆蓋。本專案已由 ChatGPT、Muse、Antigravity 與 GitHub Copilot 實際協作開發。
 3. **LINE Bot 入口**：拓展至 LINE 機器人，讓隊員在熟悉的聊天介面就能查詢排船與公告，大幅降低使用門檻；可參考維護者 GitHub 上的其他 LINE Bot 專案經驗。
 
 ## 授權
