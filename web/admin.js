@@ -30,10 +30,10 @@ function initialAdminTab() {
   if (params.get('tab') === 'members') return 'members';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['dispatch','river','notices','races','members','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
+  return ['dispatch','river','notices','races','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, memberProfiles: [] };
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -107,6 +107,9 @@ function showLogin() {
   session.raceLinks = [];
   session.raceLinkOnce = null;
   session.memberProfiles = [];
+  session.memberListQuery = '';
+  session.memberListStatus = 'all';
+  session.memberListPage = 1;
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
@@ -135,6 +138,7 @@ function adminTabs(account) {
   if (account.role === 'super') tabs.push(
     ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5'],
     ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0'],
+    ['member-list', '隊員清單', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
     ['accounts', '職位帳號', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2'],
     ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8'],
     ['theme', '首頁主題', 'M3 11l9-8 9 8M6 10v10h12V10m-8 10v-5h4v5'],
@@ -421,17 +425,61 @@ async function showMembers() {
   if (!panel.isConnected || session.tab !== 'members') return;
   session.memberProfiles = members;
   panel.innerHTML = `<section class="admin-card"><h2>隊員主檔</h2>
-<div class="admin-actions"><button type="button" data-action="new-member">新增隊員</button></div></section>
+<p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。目前共 ${members.length} 位隊員，名冊與編輯請到隊員清單。</p>
+<div class="admin-actions"><button type="button" data-action="new-member">新增隊員</button>
+<a class="button subtle" data-admin-tab="member-list" href="/central?admin=member-list">前往隊員清單</a></div></section>
 <div id="member-editor"></div>
-<section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
-<p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。</p></section>
-<section class="admin-card"><h2>隊員清單</h2>${members.length ? `<ul class="admin-list">${members.map(member => `<li>
+<section class="admin-card"><h2>批次貼上隊員</h2>${memberImportForm()}</section>`;
+}
+
+// 百人規模先前端篩選分頁（API 一次回全部名冊）；未來千人規模再改後端分頁。
+const memberListPageSize = 30;
+function filterMembers(members, query, status) {
+  const keyword = String(query ?? '').trim().toLowerCase();
+  return members.filter(member =>
+    (status === 'all' || (status === 'active') === Boolean(member.active)) &&
+    (!keyword || (member.name + ' ' + member.nickname).toLowerCase().includes(keyword)));
+}
+function paginateMembers(members, page, pageSize = memberListPageSize) {
+  const pages = Math.max(1, Math.ceil(members.length / pageSize));
+  const current = Math.min(Math.max(1, page), pages);
+  return { items: members.slice((current - 1) * pageSize, current * pageSize), page: current, pages, total: members.length };
+}
+
+function memberListResults() {
+  const filtered = filterMembers(session.memberProfiles, session.memberListQuery, session.memberListStatus);
+  const { items, page, pages, total } = paginateMembers(filtered, session.memberListPage);
+  session.memberListPage = page;
+  return `<p>共 ${session.memberProfiles.length} 位隊員，符合條件 ${total} 位；第 ${page} / ${pages} 頁（每頁 ${memberListPageSize} 位）</p>
+${items.length ? `<ul class="admin-list">${items.map(member => `<li>
 <strong>${esc(raceMemberName(member))}</strong>
 <p>${member.active ? '啟用' : '停用'} · ${member.weight == null ? '體重未知' : esc(member.weight) + ' kg'} · ${esc(memberPreferenceName(member.preference))}</p>
 <p>${member.has_profile ? '已登錄永久資料' : '尚未登錄'}${member.contact ? ' · 聯絡方式已填' : ''}${member.emergency_contact ? ' · 緊急聯絡人已填' : ''}${member.birthday ? ' · 生日已填' : ''}</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯</button>
-<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>目前沒有隊員主檔。</p>'}</section>
-<section class="admin-card"><h2>批次貼上隊員</h2>${memberImportForm()}</section>`;
+<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
+<div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一頁</button>
+<span>第 ${page} / ${pages} 頁</span>
+<button class="subtle" type="button" data-action="member-list-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一頁</button></div>`;
+}
+
+function renderMemberListResults() {
+  const target = document.querySelector('#member-list-results');
+  if (target) target.innerHTML = memberListResults();
+}
+
+async function showMemberList() {
+  const panel = document.querySelector('#panel');
+  const { members } = await api('/admin/member-profiles');
+  if (!panel.isConnected || session.tab !== 'member-list') return;
+  session.memberProfiles = members;
+  panel.innerHTML = `<section class="admin-card"><h2>隊員清單</h2>
+<div class="form-grid"><label>搜尋姓名或暱稱<input id="member-list-query" type="search" value="${esc(session.memberListQuery)}" placeholder="輸入即時篩選"></label>
+<label>啟用狀態<select id="member-list-status">${[['all','全部'],['active','啟用'],['inactive','停用']].map(([value,label]) =>
+  `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
+<div id="member-list-results">${memberListResults()}</div></section>
+<div id="member-editor"></div>
+<section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
+<p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。新增隊員與批次匯入請到隊員資料頁。</p></section>`;
 }
 
 function editMember(member = {}) {
@@ -566,7 +614,7 @@ async function refresh() {
   const panel = document.querySelector('#panel');
   const render = {
     notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
-    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, members: showMembers,
+    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, members: showMembers, 'member-list': showMemberList,
   }[session.tab];
   try { await render(); }
   catch (error) { if (panel.isConnected) throw error; }
@@ -675,11 +723,17 @@ app.addEventListener('submit', async event => {
       case 'member-create': {
         const created = await api('/admin/dispatch/member', 'POST',
           { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
-        await showMembers();
         if (!id) {
+          session.tab = 'member-list';
+          session.memberListQuery = '';
+          session.memberListStatus = 'all';
+          session.memberListPage = 1;
+          history.pushState(null, '', adminLocation('member-list'));
+          await refresh();
           const member = session.memberProfiles.find(m => m.member_id === created.id);
           if (member) editMemberProfile(member);
-        }
+        } else if (session.tab === 'member-list') await showMemberList();
+        else await showMembers();
         message(id ? '隊員已更新。' : '隊員已新增，已出現在排船名冊，可直接登錄永久資料。');
         break;
       }
@@ -701,7 +755,8 @@ app.addEventListener('submit', async event => {
       case 'member-profile':
         data.version = Number(form.dataset.version);
         await api('/admin/member-profiles/' + encodeURIComponent(id), 'PUT', data);
-        await showMembers();
+        if (session.tab === 'member-list') await showMemberList();
+        else await showMembers();
         message('隊員永久資料已儲存。');
         break;
       case 'camera':
@@ -737,6 +792,22 @@ app.addEventListener('submit', async event => {
     await handleError(error, feedback);
   } finally {
     if (button) button.disabled = false;
+  }
+});
+
+app.addEventListener('input', event => {
+  if (event.target.id === 'member-list-query') {
+    session.memberListQuery = event.target.value;
+    session.memberListPage = 1;
+    renderMemberListResults();
+  }
+});
+
+app.addEventListener('change', event => {
+  if (event.target.id === 'member-list-status') {
+    session.memberListStatus = event.target.value;
+    session.memberListPage = 1;
+    renderMemberListResults();
   }
 });
 
@@ -879,7 +950,12 @@ app.addEventListener('click', async event => {
         editMemberProfile(session.memberProfiles.find(member => member.member_id === id));
         break;
       case 'clear-member-profile':
-        await showMembers();
+        if (session.tab === 'member-list') await showMemberList();
+        else await showMembers();
+        break;
+      case 'member-list-page':
+        session.memberListPage = Number(button.dataset.page);
+        renderMemberListResults();
         break;
       case 'edit-camera':
       case 'clear-camera': {

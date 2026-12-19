@@ -548,18 +548,45 @@ try {
   assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='members')", context), false);
   vm.runInContext("session.tab = 'members'", context);
   await vm.runInContext('showMembers()', context);
-  assert.match(panel.innerHTML, /隊員資料/);
+  assert.match(panel.innerHTML, /隊員主檔/);
   assert.match(panel.innerHTML, /幹部一次性登錄/);
   assert.match(panel.innerHTML, /隊員不需辦帳號/);
-  assert.match(panel.innerHTML, /已登錄永久資料/);
-  assert.match(panel.innerHTML, /data-action="edit-member-profile"/);
-  assert.match(panel.innerHTML, /隊員主檔/);
   assert.match(panel.innerHTML, /data-action="new-member">新增隊員/);
-  assert.match(panel.innerHTML, /data-action="edit-member"/);
+  assert.match(panel.innerHTML, /data-admin-tab="member-list"/);
+  assert.match(panel.innerHTML, /前往隊員清單/);
+  assert.doesNotMatch(panel.innerHTML, /data-action="edit-member"/);
   assert.match(panel.innerHTML, /批次貼上隊員/);
   assert.match(panel.innerHTML, /data-form="member-import"/);
   assert.match(panel.innerHTML, /匯入隊員/);
   assert.match(panel.innerHTML, /姓名或暱稱只有一筆相符時，允許更新該隊員/);
+  // Member list is its own super-only tab with search, status filter and pagination.
+  assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='member-list')", context), true);
+  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='member-list')", context), false);
+  assert.equal(vm.runInContext(`filterMembers([
+    { name:'合成甲', nickname:'甲', active:true }, { name:'合成乙', nickname:'', active:false },
+    { name:'其他', nickname:'甲乙', active:true }], '甲', 'all').length`, context), 2);
+  assert.equal(vm.runInContext(`filterMembers([
+    { name:'合成甲', nickname:'', active:true }, { name:'合成乙', nickname:'', active:false }], '', 'inactive').length`, context), 1);
+  assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 3).items.length", context), 5);
+  assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 99).page", context), 3);
+  assert.equal(vm.runInContext("paginateMembers([], 1).pages", context), 1);
+  vm.runInContext("session.tab = 'member-list'", context);
+  await vm.runInContext('showMemberList()', context);
+  assert.match(panel.innerHTML, /隊員清單/);
+  assert.match(panel.innerHTML, /id="member-list-query"/);
+  assert.match(panel.innerHTML, /id="member-list-status"/);
+  assert.match(panel.innerHTML, /符合條件 \d+ 位/);
+  assert.match(panel.innerHTML, /每頁 30 位/);
+  assert.match(panel.innerHTML, /data-action="member-list-page"/);
+  assert.match(panel.innerHTML, /上一頁/);
+  assert.match(panel.innerHTML, /下一頁/);
+  assert.match(panel.innerHTML, /已登錄永久資料/);
+  assert.match(panel.innerHTML, /data-action="edit-member-profile"/);
+  assert.match(panel.innerHTML, /data-action="edit-member"/);
+  vm.runInContext("session.memberListQuery = '新隊員'; session.memberListPage = 1", context);
+  assert.match(vm.runInContext('memberListResults()', context), /合成新隊員/);
+  assert.doesNotMatch(vm.runInContext('memberListResults()', context), /合成隊員乙/);
+  vm.runInContext("session.memberListQuery = ''; session.memberListStatus = 'all'", context);
   assert.match(vm.runInContext("memberMasterForm({})", context), /data-form="member-create"/);
   assert.match(vm.runInContext("memberMasterForm({})", context), /儲存隊員/);
   assert.match(vm.runInContext("memberMasterForm({})", context), /啟用隊員/);
