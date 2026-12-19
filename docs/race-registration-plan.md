@@ -40,6 +40,7 @@
 - API（僅超級管理員，沿用 session、同源 JSON、actorGuard、稽核與版本衝突模式）：
   - `GET /api/admin/member-profiles`（名冊加 profile 清單，未登錄者 `has_profile:false`、`version:0`）
   - `PUT /api/admin/member-profiles/:memberId`（upsert；新建帶 `version:0` 回 201，更新須帶現行 `version`，衝突回 409）
+- 備註屬賽務資料（2026-12-19 站主決策）：`drizzle/0012_profile_notes.sql` 新增 `member_profiles.notes` 並搬移既有主檔備註（無 profile 者新建只含備註），`dispatch_members.notes` 清空、保留欄位相容但不再使用。一般資料（後台／前台公開編輯）不再有備註，前台清單不顯示；批次匯入與 MCP 的備註欄位改寫入賽務資料，未提供備註時不清除既有賽務備註。船次座位備註與隊員備註不同，不受影響。
 - 後台：隊務後台新增「隊員資料」分頁（`/central?admin=members`，僅超級管理員），幹部選隊員編輯永久資料；頁面明示永久保存、非隊員帳號、勿填高敏感資料。名冊列表不顯示聯絡方式等欄位值，只顯示是否已填。
 - 稽核動作：`member_profile.updated`，target 為隊員 ID；稽核不記錄任何欄位值。
 - 隊員主檔搬移（2026-12-19 站主決策）：排船管理移除「隊員主檔」分頁，新增／編輯隊員與批次貼上隊員改到「隊員資料」頁（按鈕與欄位同原排船版）；排船座位的「依隊員主檔帶入」下拉保留。行為變更：隊員資料頁僅超級管理員，一般管理員原本可在排船新增／編輯／批次匯入隊員，搬移後只有超級管理員能做。舊連結 `?dispatch=1&tab=members` 導向隊員資料頁。

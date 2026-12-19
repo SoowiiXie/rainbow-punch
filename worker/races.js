@@ -347,7 +347,7 @@ async function raceSeedDemoApi(request, db, method, account) {
   const [race, member, profile, entry, fields] = await Promise.all([
     sql(db, 'SELECT id FROM race_events WHERE id=?', raceDemoIds.race).first(),
     sql(db, 'SELECT id FROM dispatch_members WHERE id=?', raceDemoIds.member).first(),
-    sql(db, 'SELECT contact,birthday FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
+    sql(db, 'SELECT contact,birthday,notes FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
     sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
       raceDemoIds.race, raceDemoIds.member).first(),
     sql(db, 'SELECT ' + raceFieldColumns + ' FROM race_fields WHERE race_id=?', raceDemoIds.race).all(),
@@ -360,21 +360,23 @@ async function raceSeedDemoApi(request, db, method, account) {
     raceDemoIds.race, now, now));
   if (!member) writes.push(sql(db,
     'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes,serial_no) ' +
-    'VALUES (?,?,?,?,?,0,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members))',
-    raceDemoIds.member, '測試隊員', '測試', null, '',
-    '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。'));
+    "VALUES (?,?,?,?,?,0,'',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members))",
+    raceDemoIds.member, '測試隊員', '測試', null, ''));
   if (!profile) {
     writes.push(sql(db,
-      'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notice_version,created_at,updated_at) ' +
-      'VALUES (?,?,?,?,?,?,?)', raceDemoIds.member, 'demo-contact-000',
-      '測試緊急聯絡人（合成資料）', '2000-01-01', '測試資料', now, now));
-  } else if (!profile.contact || !profile.birthday) {
+      'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notes,notice_version,created_at,updated_at) ' +
+      'VALUES (?,?,?,?,?,?,?,?)', raceDemoIds.member, 'demo-contact-000',
+      '測試緊急聯絡人（合成資料）', '2000-01-01',
+      '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', '測試資料', now, now));
+  } else if (!profile.contact || !profile.birthday || !profile.notes) {
     // Fill blanks so carried-in fields work; never overwrite staff edits.
     writes.push(sql(db,
       "UPDATE member_profiles SET contact=CASE WHEN contact IS NULL OR contact='' THEN ? ELSE contact END," +
       "birthday=CASE WHEN birthday IS NULL OR birthday='' THEN ? ELSE birthday END," +
+      "notes=CASE WHEN notes IS NULL OR notes='' THEN ? ELSE notes END," +
       'updated_at=?,version=version+1 WHERE member_id=?',
-      'demo-contact-000', '2000-01-01', now, raceDemoIds.member));
+      'demo-contact-000', '2000-01-01',
+      '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, raceDemoIds.member));
   }
   const fieldIds = {};
   for (const [id, label, type, required, options, sortOrder, source] of raceDemoFields) {
@@ -458,6 +460,7 @@ function validatedMemberProfile(body) {
     requireValue(body.birthday <= new Date().toISOString().slice(0, 10), 400, '生日不可為未來日期。');
     birthday = body.birthday;
   }
+  const notes = optionalProfileText(body.notes, 1200, '賽務備註');
   const noticeVersion = optionalProfileText(body.notice_version, 40, '告知版本');
   let noticeConfirmedAt = null;
   if (body.notice_confirmed_at !== undefined && body.notice_confirmed_at !== null && body.notice_confirmed_at !== '') {
@@ -466,15 +469,15 @@ function validatedMemberProfile(body) {
       Number.isFinite(Date.parse(body.notice_confirmed_at)), 400, '告知確認時間格式有誤。');
     noticeConfirmedAt = new Date(body.notice_confirmed_at).toISOString();
   }
-  return [contact, emergency, birthday, noticeVersion, noticeConfirmedAt];
+  return [contact, emergency, birthday, notes, noticeVersion, noticeConfirmedAt];
 }
 
 async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {
     const rows = await sql(db,
-      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.notes,m.active,m.version AS member_version,' +
-      'p.contact,p.emergency_contact,p.birthday,p.notice_version,p.notice_confirmed_at,' +
+      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.version AS member_version,' +
+      'p.contact,p.emergency_contact,p.birthday,p.notes,p.notice_version,p.notice_confirmed_at,' +
       'p.version,p.created_at,p.updated_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
       'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
@@ -505,14 +508,14 @@ async function memberProfileApi(request, db, method, memberId, account) {
     else requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
     const profileWrite = prior
       ? sql(db,
-        'UPDATE member_profiles SET contact=?,emergency_contact=?,birthday=?,notice_version=?,notice_confirmed_at=?,updated_at=?,version=version+1 ' +
+        'UPDATE member_profiles SET contact=?,emergency_contact=?,birthday=?,notes=?,notice_version=?,notice_confirmed_at=?,updated_at=?,version=version+1 ' +
         'WHERE member_id=? AND version=? AND ' + actorGuard +
         (nameChange === null ? '' : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)'),
         ...values, now, memberId, prior.version, ...actor,
         ...(nameChange === null ? [] : [memberId, member.version + 1, nameChange]))
       : sql(db,
-        'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notice_version,notice_confirmed_at,created_at,updated_at) ' +
-        'SELECT ?,?,?,?,?,?,?,? WHERE ' + actorGuard +
+        'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notes,notice_version,notice_confirmed_at,created_at,updated_at) ' +
+        'SELECT ?,?,?,?,?,?,?,?,? WHERE ' + actorGuard +
         (nameChange === null
           ? ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)'
           : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)' +

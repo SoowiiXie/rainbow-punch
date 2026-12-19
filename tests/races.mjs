@@ -75,7 +75,16 @@ try {
   sqlite.exec(readFileSync(new URL('0009_race_links.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0010_race_field_values.sql', migrations), 'utf8'));
   sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member-2','合成隊員乙','乙','both',1,'')").run();
+  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('legacy-notes-member','舊備註隊員','舊備註','both',0,'舊主檔備註')").run();
+  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('legacy-profile-member','舊檔隊員','舊檔','both',0,'舊檔備註')").run();
+  sqlite.prepare("INSERT INTO member_profiles(member_id,contact,created_at,updated_at) VALUES ('legacy-profile-member','legacy-contact','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')").run();
   sqlite.exec(readFileSync(new URL('0011_member_serial.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0012_profile_notes.sql', migrations), 'utf8'));
+  // 0012: roster notes move into race profiles; roster column cleared.
+  assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-notes-member').notes, '舊主檔備註');
+  assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-profile-member').notes, '舊檔備註');
+  assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('legacy-profile-member').contact, 'legacy-contact');
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM dispatch_members WHERE notes<>''").get().n, 0);
   // Existing members are backfilled by rowid order.
   assert.equal(sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get('synthetic-member').serial_no, 1);
   assert.equal(sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get('synthetic-member-2').serial_no, 2);
@@ -165,14 +174,14 @@ try {
   const entriesPath = target + '/entries';
   let entryData = await request(entriesPath, 200, superActor);
   assert.deepEqual(entryData.entries, []);
-  assert.equal(entryData.members.length, 2);
+  assert.equal(entryData.members.length, 4);
   assert.ok(entryData.members.every(member => member.enrolled === false));
   const bulk = await request(entriesPath, 200, superActor, 'POST',
     { member_ids: ['synthetic-member', 'synthetic-member-2'] });
   assert.deepEqual(bulk, { ok: true, enrolled: 2, changed: 2 });
   entryData = await request(entriesPath, 200, superActor);
   assert.equal(entryData.entries.length, 2);
-  assert.ok(entryData.members.every(member => member.enrolled === true));
+  assert.ok(entryData.members.filter(member => member.id.startsWith('synthetic-')).every(member => member.enrolled === true));
   const entry = entryData.entries.find(row => row.member_id === 'synthetic-member');
   assert.equal(entry.interest_status, 'interested');
   assert.equal(entry.processing_status, 'pending');
@@ -216,10 +225,10 @@ try {
   // Stage 4: permanent member profile, staff-registered, no member account.
   const profilesPath = '/api/admin/member-profiles';
   let profileData = await request(profilesPath, 200, superActor);
-  assert.equal(profileData.members.length, 2);
+  assert.equal(profileData.members.length, 4);
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member').has_profile, false);
   const profileBody = { contact: 'synthetic-contact-000', emergency_contact: '合成緊急聯絡人 000',
-    birthday: '1990-01-02', notice_version: 'synthetic-v1', notice_confirmed_at: '2026-12-19T17:00', version: 0 };
+    birthday: '1990-01-02', notes: '合成賽務備註', notice_version: 'synthetic-v1', notice_confirmed_at: '2026-12-19T17:00', version: 0 };
   const memberVersionBefore = profileData.members.find(m => m.member_id === 'synthetic-member').member_version;
   const profileCreated = await request(profilesPath + '/synthetic-member', 201, superActor, 'PUT', profileBody);
   assert.deepEqual(profileCreated, { member_id: 'synthetic-member', version: 1, created: true, member_version: memberVersionBefore });
@@ -231,6 +240,7 @@ try {
   assert.equal(mineProfile.has_profile, true);
   assert.equal(mineProfile.contact, 'synthetic-contact-111');
   assert.equal(mineProfile.birthday, '1990-01-02');
+  assert.equal(mineProfile.notes, '合成賽務備註');
   assert.ok(mineProfile.notice_confirmed_at);
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member-2').version, 0);
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
@@ -244,13 +254,14 @@ try {
   await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { birthday: '1990-02-30', version: 2 });
   await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { birthday: '2999-01-01', version: 2 });
   await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { contact: 'x'.repeat(201), version: 2 });
+  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { notes: 'x'.repeat(1201), version: 2 });
   await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { notice_confirmed_at: 'not-a-date', version: 2 });
   await request(profilesPath, 405, superActor, 'POST', {});
   // Audit records the action and member only, never profile values.
   const profileAudit = sqlite.prepare("SELECT actor,action,target FROM audit_log WHERE action='member_profile.updated' ORDER BY id").all();
   assert.equal(profileAudit.length, 2);
   assert.ok(profileAudit.every(row => row.target === 'synthetic-member'));
-  assert.doesNotMatch(JSON.stringify(profileAudit), /synthetic-contact|1990-01-02/);
+  assert.doesNotMatch(JSON.stringify(profileAudit), /synthetic-contact|1990-01-02|合成賽務備註/);
   assert.throws(() => sqlite.prepare(
     "INSERT INTO member_profiles(member_id,created_at,updated_at) VALUES ('synthetic-member','x','x')").run(), /UNIQUE|PRIMARY KEY/);
   // 姓名屬賽務資料：改名須帶 member_version，與 profile version 一起守衛。
@@ -474,6 +485,8 @@ try {
   const demoProfile = (await request(profilesPath, 200, superActor)).members
     .find(member => member.member_id === seeded.member_id);
   assert.equal(demoProfile.has_profile, true);
+  assert.match(demoProfile.notes, /測試資料（合成，可刪除）/);
+  assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(seeded.member_id).notes, '');
   assert.equal(demoProfile.active, false);
   // Seeding again creates nothing and writes no second audit row.
   const reseeded = await request(seedPath, 200, superActor, 'POST', {});
@@ -522,7 +535,7 @@ try {
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|範例賽事|測試隊員|race_events|synthetic-contact|demo-contact|member_profiles|race_links|race-entry|synthetic-supplement/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
-  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|範例賽事|合成尚未公布簡章|合成欄位甲修訂|參賽組別|race_entries|interested|synthetic-contact|demo-contact|member_profiles|1990-01-02|2000-01-01|race_links|race-entry|synthetic-supplement|race_field_values/);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|範例賽事|合成尚未公布簡章|合成欄位甲修訂|參賽組別|race_entries|interested|synthetic-contact|demo-contact|member_profiles|1990-01-02|2000-01-01|race_links|race-entry|synthetic-supplement|race_field_values|合成賽務備註|舊主檔備註/);
   assert.equal(exported.member_profiles, undefined);
 
   // Exercise the actual served admin script's tab selection and form/list rendering.
@@ -547,7 +560,8 @@ try {
   await request('/api/admin/dispatch/member', 400, superActor, 'POST', { name: '合成', weight: 'abc' });
   await request('/api/admin/dispatch/member', 401, undefined, 'POST', { name: '合成' });
   const profilesAfterCreate = (await request(profilesPath, 200, superActor)).members;
-  assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && !m.has_profile));
+  assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && m.has_profile && m.notes === '合成備註'));
+  assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
   assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), false);
   assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
@@ -629,12 +643,15 @@ try {
   assert.match(vm.runInContext('memberMasterForm({})', context), /<label>姓名<input name="name"[^>]*required/);
   const generalForm = vm.runInContext("memberMasterForm({ member_id:'m1', member_version:3, name:'合成姓名', nickname:'合成', active:true })", context);
   assert.doesNotMatch(generalForm, /<label>姓名<input/);
+  assert.doesNotMatch(generalForm, /name="notes"/);
+  assert.doesNotMatch(vm.runInContext('memberMasterForm({})', context), /name="notes"/);
   assert.match(generalForm, /data-name="合成姓名"/);
-  assert.match(generalForm, /姓名請到賽務資料編輯/);
+  assert.match(generalForm, /姓名與備註請到賽務資料編輯/);
   const raceForm = vm.runInContext("memberProfileForm({ member_id:'m1', version:2, member_version:3, name:'合成姓名' })", context);
   assert.match(raceForm, /<label>姓名<input name="name"[^>]*value="合成姓名"/);
   assert.match(raceForm, /data-member-version="3"/);
   assert.match(raceForm, /儲存賽務資料/);
+  assert.match(raceForm, /<label>備註<textarea name="notes"/);
   // Editing a roster member from the members page uses the same API with version.
   const createdProfile = profilesAfterCreate.find(m => m.member_id === newMember.id);
   assert.equal(createdProfile.weight, 70.5);
@@ -642,10 +659,11 @@ try {
   assert.equal(createdProfile.notes, '合成備註');
   assert.ok(createdProfile.member_version >= 1);
   await request('/api/admin/dispatch/member', 200, superActor, 'POST',
-    { id: newMember.id, version: createdProfile.member_version, name: '合成新隊員', nickname: '新隊員改', weight: '71', preference: 'R', notes: '', active: false });
+    { id: newMember.id, version: createdProfile.member_version, name: '合成新隊員', nickname: '新隊員改', weight: '71', preference: 'R', active: false });
   const editedProfile = (await request(profilesPath, 200, superActor)).members.find(m => m.member_id === newMember.id);
   assert.equal(editedProfile.nickname, '新隊員改');
   assert.equal(editedProfile.active, false);
+  assert.equal(editedProfile.notes, '合成備註');
   // Batch paste import API still works.
   const imported = await request('/api/admin/dispatch/members/import', 200, superActor, 'POST',
     { items: [{ name: '合成批次隊員', nickname: '批次', weight: '66', preference: 'both', notes: '' }] });
@@ -684,7 +702,7 @@ try {
   assert.match(publicList.text, /#2 乙/);
   assert.match(publicList.text, /編輯一般資料/);
   assert.doesNotMatch(publicList.text, /合成隊員|合成隊員乙|synthetic-contact|demo-contact|2000-01-01|測試隊員/);
-  assert.doesNotMatch(publicList.text, /name="name"|name="active"|啟用隊員/);
+  assert.doesNotMatch(publicList.text, /name="name"|name="active"|name="notes"|啟用隊員|合成賽務備註|舊主檔備註/);
   const searched = await raw('/members?q=' + encodeURIComponent('乙'));
   assert.match(searched.text, /#2 乙/);
   assert.doesNotMatch(searched.text, /隊員#1/);
@@ -712,7 +730,7 @@ try {
   // Public edit: general fields only, name/active in the form are ignored.
   const member2 = sqlite.prepare('SELECT name,active,version FROM dispatch_members WHERE id=?').get('synthetic-member-2');
   const editBody = new URLSearchParams({ id: 'synthetic-member-2', version: String(member2.version),
-    nickname: '乙改', weight: '66.5', preference: 'R', notes: '公開備註',
+    nickname: '乙改', weight: '66.5', preference: 'R', notes: '竄改備註',
     name: '竄改姓名', active: '0' }).toString();
   const publicEdited = await raw('/members', { method: 'POST', body: editBody, origin: 'https://test.invalid' });
   assert.equal(publicEdited.status, 303, publicEdited.text.slice(0, 300));
@@ -721,7 +739,9 @@ try {
     'SELECT name,nickname,weight,preference,notes,active,version FROM dispatch_members WHERE id=?')
     .get('synthetic-member-2');
   assert.deepEqual({ ...member2After }, { name: member2.name, nickname: '乙改', weight: 66.5,
-    preference: 'R', notes: '公開備註', active: 1, version: member2.version + 1 });
+    preference: 'R', notes: '', active: 1, version: member2.version + 1 });
+  assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?')
+    .get('synthetic-member-2').notes, null);
   const publicAudit = sqlite.prepare(
     "SELECT actor,action,target FROM audit_log WHERE actor='public' ORDER BY rowid DESC LIMIT 1").get();
   assert.deepEqual({ ...publicAudit }, { actor: 'public', action: 'dispatch.member', target: 'synthetic-member-2' });

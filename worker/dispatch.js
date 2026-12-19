@@ -38,7 +38,7 @@ function memberData(body) {
   const nickname = shortText(body.nickname, '暱稱');
   requireValue(name || nickname, 400, '姓名與暱稱至少填一項。');
   return { name, nickname, weight: decimalWeight(body.weight, nickname || name), preference: preferenceOf(body.preference, nickname || name),
-    active: body.active === false || body.active === 0 ? 0 : 1, notes: shortText(body.notes, '隊員備註', 1200) };
+    active: body.active === false || body.active === 0 ? 0 : 1, notes: shortText(body.notes, '賽務備註', 1200) };
 }
 
 function memberAliases(member) {
@@ -110,7 +110,8 @@ function readPublication(data) {
 
 async function saveMember(db, body, account) {
   const member = memberData(body);
-  const values = [member.name, member.nickname, member.weight, member.preference, member.active, member.notes];
+  // 備註屬賽務資料，存 member_profiles；dispatch_members.notes 保留欄位但不再使用。
+  const values = [member.name, member.nickname, member.weight, member.preference, member.active, ''];
   const id = body.id || crypto.randomUUID();
   const actor = actorBindings(account);
   const write = body.id
@@ -119,6 +120,15 @@ async function saveMember(db, body, account) {
       'SELECT ?,?,?,?,?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) WHERE ' + actorGuard,
       id, ...values, ...actor);
   await commitChange(db, write, account, ['dispatch.member'], id);
+  const priorProfile = Object.hasOwn(body, 'notes')
+    ? await sql(db, 'SELECT member_id FROM member_profiles WHERE member_id=?', id).first() : null;
+  if (Object.hasOwn(body, 'notes') && (member.notes || priorProfile)) {
+    const now = timestamp();
+    await commitChange(db, sql(db,
+      'INSERT INTO member_profiles (member_id,notes,created_at,updated_at) SELECT ?,?,?,? WHERE ' + actorGuard +
+      ' ON CONFLICT(member_id) DO UPDATE SET notes=excluded.notes,updated_at=excluded.updated_at,version=version+1',
+      id, member.notes || null, now, now, ...actor), account, ['member_profile.updated'], id);
+  }
   return id;
 }
 
@@ -338,6 +348,7 @@ async function dispatchWrite(env, action, body, account) {
           const prior = item.id ? members.find(member => member.id === item.id) : matches[0];
           requireValue(!item.id || prior, 404, '找不到指定主檔。');
           const next = { ...prior, ...item, id: prior?.id, version: item.version ?? prior?.version };
+          if (item.notes === undefined) delete next.notes;
           const id = await saveMember(db, next, account);
           if (prior) Object.assign(prior, memberData(next), { version: prior.version + 1 });
           else members.push({ ...data, id, version: 1 });
@@ -367,9 +378,9 @@ async function dispatchWrite(env, action, body, account) {
 }
 
 // Public member list. Station-master decision (2026-12-19): anyone may edit
-// general data (nickname, weight, preference, notes) from the front page;
-// name and active/inactive stay staff-only, and race-registration data
-// (name, contact, birthday, ...) is never shown here.
+// general data (nickname, weight, preference) from the front page; name and
+// active/inactive stay staff-only, and race-registration data (name,
+// contact, birthday, notes, ...) is never shown here.
 const publicMemberPageSize = 30;
 const publicPreferenceLabels = { '': '未設定', L: '左槳', R: '右槳', both: '均可', 'L>R': '左>右', 'R>L': '左<右' };
 
@@ -382,7 +393,7 @@ async function publicMembers(db, query, page) {
   const pages = Math.max(1, Math.ceil(total / publicMemberPageSize));
   const current = Math.min(Math.max(1, page), pages);
   const rows = (await sql(db,
-    'SELECT id,serial_no,nickname,weight,preference,notes,version FROM dispatch_members WHERE ' + where +
+    'SELECT id,serial_no,nickname,weight,preference,version FROM dispatch_members WHERE ' + where +
     ' ORDER BY serial_no LIMIT ? OFFSET ?',
     keyword, like, keyword, publicMemberPageSize, (current - 1) * publicMemberPageSize).all()).results;
   return { rows, total, page: current, pages };
@@ -395,7 +406,6 @@ function publicMembersContent({ rows, total, page, pages }, query, theme, notice
     const label = member.nickname || '隊員#' + member.serial_no;
     return `<li><strong>#${member.serial_no} ${escapeHtml(label)}</strong>
 <p>${member.weight == null ? '體重未知' : escapeHtml(member.weight) + ' kg'} · ${escapeHtml(publicPreferenceLabels[member.preference] ?? member.preference)}</p>
-${member.notes ? '<p>' + escapeHtml(member.notes) + '</p>' : ''}
 <details><summary>編輯一般資料</summary>
 <form class="admin-form" method="post" action="${escapeHtml(themedUrl('/members', theme))}">
 <input type="hidden" name="id" value="${escapeHtml(member.id)}">
@@ -404,7 +414,6 @@ ${member.notes ? '<p>' + escapeHtml(member.notes) + '</p>' : ''}
 <label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${escapeHtml(member.weight ?? '')}" placeholder="選填"></label>
 <label>槳側偏好<select name="preference">${preferences.map(value =>
   `<option value="${escapeHtml(value)}"${member.preference === value ? ' selected' : ''}>${publicPreferenceLabels[value]}</option>`).join('')}</select></label></div>
-<label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填">${escapeHtml(member.notes)}</textarea></label>
 <div class="admin-actions"><button>儲存一般資料</button></div></form></details></li>`;
   };
   return `<main id="main" class="section wrap"><p class="kicker">彩虹重擊龍舟隊</p><h1>隊員清單</h1>
@@ -437,16 +446,16 @@ async function publicMemberEdit(db, request, url) {
   const version = Number(form.get('version'));
   requireValue(Number.isInteger(version) && version === prior.version,
     409, '資料已變更，請重新整理後重試。');
-  // Only general fields are read from the form; name/active in a crafted
-  // submission are ignored. memberData reuses the staff validation rules,
-  // with the stored name so a nickname may be cleared when a name exists.
+  // Only general fields are read from the form; name/active/notes in a
+  // crafted submission are ignored (notes are race data). memberData reuses
+  // the staff validation rules, with the stored name so a nickname may be
+  // cleared when a name exists.
   const member = memberData({ name: prior.name, nickname: form.get('nickname') ?? '',
-    weight: form.get('weight') ?? '', preference: form.get('preference') ?? '',
-    notes: form.get('notes') ?? '' });
+    weight: form.get('weight') ?? '', preference: form.get('preference') ?? '' });
   const results = await db.batch([
-    sql(db, 'UPDATE dispatch_members SET nickname=?,weight=?,preference=?,notes=?,version=version+1 ' +
+    sql(db, 'UPDATE dispatch_members SET nickname=?,weight=?,preference=?,version=version+1 ' +
       'WHERE id=? AND version=? AND active=1',
-      member.nickname, member.weight, member.preference, member.notes, id, version),
+      member.nickname, member.weight, member.preference, id, version),
     auditAfterWrite(db, { username: 'public' }, ['dispatch.member'], id),
   ]);
   requireValue(results[0].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');

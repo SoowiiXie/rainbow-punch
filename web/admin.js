@@ -389,6 +389,7 @@ function memberProfileForm(member = {}) {
 <label>生日<input name="birthday" type="date" value="${esc(member.birthday)}"></label>
 <label>個資告知版本<input name="notice_version" maxlength="40" value="${esc(member.notice_version)}" placeholder="例如 2026-12"></label>
 <label>告知確認時間<input name="notice_confirmed_at" type="datetime-local" value="${esc(member.notice_confirmed_at?.slice(0, 16))}"></label></div>
+<label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填，賽務備註">${esc(member.notes)}</textarea></label>
 <small>姓名與下列賽務資料由幹部一次性登錄、永久保存，之後參賽可直接帶入；這不是隊員帳號，隊員不用辦帳號或記密碼。欄位都可留空逐步補齊，請勿填身分證、護照等高敏感資料。</small>
 <div class="admin-actions"><button>儲存賽務資料</button>
 <button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button></div></form>`;
@@ -404,16 +405,15 @@ function memberMasterForm(member = {}) {
 <label>暱稱<input name="nickname" maxlength="100" value="${esc(member.nickname)}"></label>
 <label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="選填"></label>
 <label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
-<label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填">${esc(member.notes)}</textarea></label>
 <label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
-<small>${editing ? '姓名請到賽務資料編輯。' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>
+<small>${editing ? '姓名與備註請到賽務資料編輯。' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>
 <div class="admin-actions"><button>儲存隊員</button>
 <button class="subtle" type="button" data-action="clear-member">取消</button></div></form>`;
 }
 
 function memberImportForm() {
   return `<form class="admin-form" data-form="member-import">
-<p>每列為姓名、暱稱、常用體重、槳側偏好、備註。欄位以 Tab 分隔。可省略表頭。</p>
+<p>每列為姓名、暱稱、常用體重、槳側偏好、賽務備註。欄位以 Tab 分隔。可省略表頭。</p>
 <label>隊員資料<textarea name="list" required rows="6"></textarea></label>
 <label class="check"><input type="checkbox" name="update">姓名或暱稱只有一筆相符時，允許更新該隊員</label>
 <div class="admin-actions"><button>匯入隊員</button></div>
