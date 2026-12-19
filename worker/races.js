@@ -164,7 +164,8 @@ const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.interest_status,e.process
   'm.preference AS member_preference,p.contact AS profile_contact,' +
   'p.emergency_contact AS profile_emergency_contact,' +
   'p.emergency_contact_name AS profile_emergency_name,' +
-  'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday';
+  'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday,' +
+  'p.updated_at AS profile_updated_at';
 
 function profileSourceValue(entry, source) {
   // Legacy combined source: name and phone joined, falling back to the
@@ -273,7 +274,7 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
         profile: { contact: row.profile_contact,
           emergency_contact_name: row.profile_emergency_name,
           emergency_contact_phone: row.profile_emergency_phone,
-          birthday: row.profile_birthday },
+          birthday: row.profile_birthday, updated_at: row.profile_updated_at },
         attachments: attachments.results.filter(item => item.entry_id === row.id),
         ...entryFieldState(row, fields, values.results.filter(value => value.entry_id === row.id)) })),
       members: members.results.map(row => ({ ...row, active: Boolean(row.active),

@@ -361,6 +361,15 @@ function editRaceField(field = {}) {
 
 const raceProcessingStatuses = [['pending', '待處理'], ['confirmed', '已確認'], ['rejected', '不受理']];
 const raceStatusName = (options, value) => options.find(([key]) => key === value)?.[1] ?? value;
+const staleWarning = updatedAt => {
+  if (!updatedAt) return '⚠ 賽務資料尚未登錄';
+  const months = (Date.now() - Date.parse(updatedAt)) / 2629800000;
+  if (months >= 36) return '⚠ 超過三年沒更新';
+  if (months >= 24) return '⚠ 超過兩年沒更新';
+  if (months >= 12) return '⚠ 超過一年沒更新';
+  if (months >= 6) return '⚠ 超過半年沒更新';
+  return '';
+};
 const raceMemberName = member => member.nickname ? member.nickname + '（' + member.name + '）' : member.name;
 
 function raceEntryForm() {
@@ -396,7 +405,7 @@ ${isSuper ? '<p>保留期限到期後，可清除本場全部補件值與參賽�
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
 <section class="admin-card"><h2>報名隊員與缺件</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
-<p>處理：${esc(raceStatusName(raceProcessingStatuses, entry.processing_status))} · ${entry.missing.length ? '尚缺：' + esc(entry.missing.join('、')) : '必填欄位已齊全'}</p>
+<p>處理：${esc(raceStatusName(raceProcessingStatuses, entry.processing_status))} · ${entry.missing.length ? '⚠ 資料不全，尚缺：' + esc(entry.missing.join('、')) : '必填欄位已齊全'}${entry.attachments?.length ? '' : ' · ⚠ 缺參賽個人照片'}${staleWarning(entry.profile.updated_at) ? ' · ' + staleWarning(entry.profile.updated_at) : ''}</p>
 <p>永久資料：聯絡電話${entry.profile.contact ? '已填' : '未填'} · 緊急聯絡人${entry.profile.emergency_contact_name ? '已填' : '未填'} · 緊急聯絡人電話${entry.profile.emergency_contact_phone ? '已填' : '未填'} · 生日${entry.profile.birthday ? '已填' : '未填'}</p>
 <form class="admin-form" data-form="race-entry-values" data-id="${esc(entry.id)}">
 ${entry.fields.map(field => `<label>${esc(field.label)}${field.required ? '（必填）' : '（選填）'}${field.missing ? ' · 缺件' : ''}${field.checked_at ? ' · 已核對' : ''}${raceValueInput(field)}</label>`).join('')}
