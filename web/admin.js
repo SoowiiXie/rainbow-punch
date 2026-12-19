@@ -560,7 +560,6 @@ function editMember(member = {}) {
 function memberAttachmentList(attachments) {
   if (!attachments.length) return '<p>這位隊員在各賽事還沒有參賽個人照片。</p>';
   return `<ul class="admin-list">${attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
-<p>賽事：${esc(item.race_name)}</p>
 <p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" alt="${esc(item.filename)} 預覽" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}" download>下載參賽個人照片</a>
@@ -587,11 +586,11 @@ async function loadMemberRaces(memberId) {
   try {
     const { races } = await api('/admin/member-profiles/' + encodeURIComponent(memberId) + '/races');
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
-    target.innerHTML = '' + (races.length ? races.map(race => `
-<p>${esc(race.race_name)}${race.missing.length ? ' ⚠ 尚缺：' + esc(race.missing.join('、')) : ''}${race.has_photo ? '' : ' ⚠ 缺參賽個人照片'}</p>
+    target.innerHTML = races.length ? '<h3>歷史賽事</h3>' + races.map(race => {
+      const group = race.fields.find(field => !field.profile_source)?.value;
+      return `<p>${esc(race.race_name)}｜${esc(group ?? '尚未選船別')}${race.missing.length ? ' ⚠ 尚缺：' + esc(race.missing.join('、')) : ''}</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-race-link" data-race-id="${esc(race.race_id)}" data-member-id="${esc(memberId)}">產生補件連結</button></div>
-<div data-member-race-link="${esc(race.race_id)}"></div>`).join('')
-      : '');
+<div data-member-race-link="${esc(race.race_id)}"></div>`; }).join('') : '';
   } catch (error) {
     if (target.isConnected) target.innerHTML = '<p>補件連結載入失敗。</p>';
   }
@@ -601,8 +600,8 @@ function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
   session.profileAttachmentMemberId = member.member_id;
   editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}
-<div id="member-races"></div>
-<div id="member-attachments"><h3>參賽個人照片</h3><p>載入中…</p></div>`;
+<div id="member-attachments"><h3>參賽個人照片</h3><p>載入中…</p></div>
+<div id="member-races"></div>`;
   editor.querySelector('input').focus();
   loadMemberAttachments(member.member_id);
   loadMemberRaces(member.member_id);
