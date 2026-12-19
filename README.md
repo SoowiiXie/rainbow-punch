@@ -22,6 +22,13 @@
 | **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，提供 9 項 MCP 工具操作查詢、公告、排船、匯入、帳號與匯出，共用正式 D1 與稽核紀錄 | 私人 ChatGPT 外掛 |
 | **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、完整業務 JSON 匯出 | `/central` |
 
+## 畫面預覽
+
+<p align="center">
+  <img src="docs/images/dispatch-preview.jpg" alt="彩虹重擊排船系統公開畫面：龍舟座位配置、槳側偏好、他船標示與左右重量平衡統計" width="520">
+</p>
+<p align="center"><sub>公開排船頁（<code>/dispatch</code>）：視覺化龍舟座位、教練／熱身／舵手配置、<code>他船</code> 高亮標示，以及即時左右配重差值統計。</sub></p>
+
 ## 系統架構
 
 ```mermaid
