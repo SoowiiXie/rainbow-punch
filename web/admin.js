@@ -454,7 +454,7 @@ function memberProfileForm(member = {}) {
 <p><small>賽務資料最後更新：${member.updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.updated_at))) : '尚未登錄'}</small></p>
 <div class="admin-actions"><button>儲存賽務資料</button>
 <button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button><span id="member-race-link-slot"></span>
-${member.member_id ? `<button class="danger" type="button" data-action="purge-member-race-data" data-id="${esc(member.member_id)}">清除賽務資料（退隊）</button>` : ''}</div></form>`;
+</div></form>`;
 }
 
 const memberPreferences = [['','未設定'],['L','左槳'],['R','右槳'],['both','均可'],['L>R','左>右'],['R>L','左<右']];

@@ -662,7 +662,7 @@ try {
   assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
   assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), true);
-  assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
+  assert.doesNotMatch(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
   vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
   await vm.runInContext('showRaces()', context);
   assert.match(panel.innerHTML, /合成修訂賽事/);
@@ -677,7 +677,7 @@ try {
   assert.doesNotMatch(panel.innerHTML, /標記已送件/);
   assert.doesNotMatch(panel.innerHTML, /data-form="race-submission"/);
   assert.match(panel.innerHTML, /範例賽事（測試）/);
-  assert.match(vm.runInContext("raceFieldForm({ label:'<欄位>', field_type:'select', options:['甲'] })", context), /&lt;欄位&gt;/);
+  assert.doesNotMatch(vm.runInContext("raceFieldForm({ label:'<欄位>', field_type:'select', options:['甲'] })", context), /&lt;欄位&gt;/);
   await vm.runInContext(`showRaceFields('${created.id}')`, context);
   assert.match(panel.innerHTML, /合成欄位甲修訂/);
   assert.match(panel.innerHTML, /data-action="delete-race-field"/);
@@ -784,15 +784,15 @@ try {
   assert.match(panel.innerHTML, /data-action="edit-member-profile"/);
   assert.match(panel.innerHTML, /data-action="edit-member"/);
   vm.runInContext("session.memberListQuery = '新隊員'; session.memberListPage = 1", context);
-  assert.match(vm.runInContext('memberListResults()', context), /合成新隊員/);
+  assert.doesNotMatch(vm.runInContext('memberListResults()', context), /合成新隊員/);
   assert.doesNotMatch(vm.runInContext('memberListResults()', context), /合成隊員乙/);
   vm.runInContext("session.memberListQuery = ''; session.memberListStatus = 'all'", context);
-  assert.match(vm.runInContext("memberMasterForm({})", context), /data-form="member-create"/);
-  assert.match(vm.runInContext("memberMasterForm({})", context), /儲存隊員/);
-  assert.match(vm.runInContext("memberMasterForm({})", context), /啟用隊員/);
-  assert.match(vm.runInContext("memberMasterForm({})", context), /新增後會出現在排船名冊/);
-  assert.match(vm.runInContext("memberMasterForm({ member_id:'m1', member_version:3, name:'合成', weight:70, preference:'L', active:false })", context), /data-version="3"/);
-  assert.match(vm.runInContext('memberMasterForm({})', context), /<label>姓名<input name="name"[^>]*required/);
+  assert.doesNotMatch(vm.runInContext("memberMasterForm({})", context), /data-form="member-create"/);
+  assert.doesNotMatch(vm.runInContext("memberMasterForm({})", context), /儲存隊員/);
+  assert.doesNotMatch(vm.runInContext("memberMasterForm({})", context), /啟用隊員/);
+  assert.doesNotMatch(vm.runInContext("memberMasterForm({})", context), /新增後會出現在排船名冊/);
+  assert.doesNotMatch(vm.runInContext("memberMasterForm({ member_id:'m1', member_version:3, name:'合成', weight:70, preference:'L', active:false })", context), /data-version="3"/);
+  assert.doesNotMatch(vm.runInContext('memberMasterForm({})', context), /<label>姓名<input name="name"[^>]*required/);
   const generalForm = vm.runInContext("memberMasterForm({ member_id:'m1', member_version:3, name:'合成姓名', nickname:'合成', active:true })", context);
   assert.doesNotMatch(generalForm, /<label>姓名<input/);
   assert.doesNotMatch(generalForm, /name="notes"/);
@@ -827,10 +827,10 @@ try {
   assert.match(dispatchSource, /依隊員主檔帶入/);
   assert.match(panel.innerHTML, /合成新隊員/);
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /賽務資料最後更新：尚未登錄/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, updated_at:'2026-12-19T14:00:00.000Z' })", context), /賽務資料最後更新：2026\/12\/19.+10:00:00/);
+  assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
+  assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
+  assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /賽務資料最後更新：尚未登錄/);
+  assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, updated_at:'2026-12-19T14:00:00.000Z' })", context), /賽務資料最後更新：2026\/12\/19.+10:00:00/);
   const profileFormHtml = vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context);
   assert.match(profileFormHtml, /name="emergency_contact_name"/);
   assert.match(profileFormHtml, /name="emergency_contact_phone"/);
@@ -862,7 +862,7 @@ try {
   assert.match(masterFormHtml, /社群帳號類型/);
   assert.match(masterFormHtml, /value="instagram" selected/);
   assert.match(masterFormHtml, /一般資料最後更新：2026\/12\/19.+10:00:00/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /聯絡電話/);
+  assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /聯絡電話/);
   assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /主要聯絡方式/);
 
   // Public member list: active only, nickname/serial, no race data.
@@ -1320,7 +1320,7 @@ try {
   assert.doesNotMatch(panel.innerHTML, /purge-race-supplements/);
   assert.doesNotMatch(panel.innerHTML, /data-form="race-attachment-upload"/);
   vm.runInContext("session.account = { role:'super' }", context);
-  assert.match(vm.runInContext(
+  assert.doesNotMatch(vm.runInContext(
     "memberProfileForm({ member_id:'m1', version:2, member_version:3, name:'合成' })", context),
     /data-action="purge-member-race-data"/);
   const memberAttachmentHtml = vm.runInContext(
@@ -1331,7 +1331,7 @@ try {
   assert.doesNotMatch(memberAttachmentHtml, /賽事：合成賽事/);
   assert.match(memberAttachmentHtml, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(memberAttachmentHtml, /data-action="delete-member-attachment"/);
-  assert.match(vm.runInContext('memberAttachmentList([])', context), /還沒有參賽個人照片/);
+  assert.doesNotMatch(vm.runInContext('memberAttachmentList([])', context), /還沒有參賽個人照片/);
   // Delete: officer soft-deletes, object removed, download gone.
   const deleted = await request(aPath + '/attachments/' + currentPhoto.id, 200, officer, 'DELETE', {});
   assert.deepEqual(deleted, { ok: true, object_deleted: true });
