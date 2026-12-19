@@ -1219,10 +1219,8 @@ async function raceEntryPage(request, env, url) {
         else if (field.field_type === 'checkbox' && form.has('present_' + field.id)) input[field.id] = '';
       }
       if (!Object.keys(input).length) {
-        return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
-<section class="admin-card"><h1>目前沒有需要補填的資料</h1>
-<p>你的必填欄位已齊全，不需要再送出。</p>
-<p><a href="/race-entry">回到補件頁</a></p></section></main>`);
+        return new Response(null, { status: 303, headers: { ...privateHeaders,
+          Location: '/race-entry', 'Referrer-Policy': 'no-referrer' } });
       }
       await upsertFieldValues(db, entry, fields, input, false, { username: '隊員連結' }, link.race_id);
       await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
@@ -1278,6 +1276,7 @@ ${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，�
 ${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
 <h2>參賽個人照片</h2>
+<p>要換照片直接選新檔案，選完自動上傳並取代舊照片，不用按下方送出。</p>
 <ul class="admin-list" data-race-attachment-list>${attachments.map(item => '<li><strong>' +
   escapeHtml(item.filename) + '</strong><p>' + escapeHtml(item.content_type) + ' · ' +
   Math.max(1, Math.round(item.size / 1024)) + ' KB' +
@@ -1291,13 +1290,13 @@ ${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.m
   '/delete"><button class="danger">刪除參賽個人照片</button></form></div></li>').join('')}</ul>
 ${attachments.length ? '' : '<p data-race-attachment-empty>還沒有上傳參賽個人照片。</p>'}
 ${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data" data-race-attachment-form>
-<label>${attachments.length ? '重新上傳參賽個人照片會取代目前照片' : '上傳參賽個人照片'}（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>${attachments.length ? '更換參賽個人照片（選新檔案取代目前照片）' : '上傳參賽個人照片'}（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
 </form>
 <div data-inline-status data-race-attachment-status role="status" aria-live="polite"></div>`
   : '<p>參賽個人照片儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
 ${editable.length ? `<form class="admin-form" method="post" action="/race-entry">
 ${editable.map(field => '<label>' + escapeHtml(field.label) + (field.required ? '（必填）' : '（選填）') +
   inputFor(field) + '</label>').join('')}
-<div class="admin-actions"><button>送出補件</button></div></form>` : '<p>目前沒有需要你填寫的欄位。</p>'}
+<div class="admin-actions"><button>送出欄位補件</button></div></form>` : '<p>目前沒有需要你填寫的欄位。</p>'}
 </section></main>`);
 }

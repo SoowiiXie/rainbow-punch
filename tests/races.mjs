@@ -486,10 +486,8 @@ try {
   assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /補件已儲存/);
   const emptySubmit = await raw('/race-entry', { method: 'POST', cookie: cookieA,
     body: 'member_id=synthetic-member-2', origin: 'https://test.invalid' });
-  assert.equal(emptySubmit.status, 200);
-  assert.match(emptySubmit.text, /目前沒有需要補填的資料/);
-  assert.match(emptySubmit.text, /回到補件頁/);
-  assert.doesNotMatch(emptySubmit.text, /\{"error"/);
+  assert.equal(emptySubmit.status, 303);
+  assert.equal(emptySubmit.headers.get('location'), '/race-entry');
 
   // The other member's link sees only their own page.
   const linkB = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member-2' });
@@ -1198,7 +1196,7 @@ try {
   assert.match(attachMemberPage.text, /target="_blank"/);
   assert.match(attachMemberPage.text, /src="\/race-entry\.js"/);
   assert.doesNotMatch(attachMemberPage.text, /對應欄位/);
-  assert.match(attachMemberPage.text, /重新上傳參賽個人照片會取代目前照片/);
+  assert.match(attachMemberPage.text, /更換參賽個人照片/);
   assert.doesNotMatch(attachMemberPage.text, />上傳參賽個人照片<\/button>/);
   const raceEntryScript = await request('/race-entry.js', 200);
   assert.match(raceEntryScript, /addEventListener\('change'/);
@@ -1309,7 +1307,7 @@ try {
   assert.doesNotMatch(panel.innerHTML, /對應欄位/);
   assert.doesNotMatch(panel.innerHTML, />上傳參賽個人照片<\/button>|>更新處理狀態<\/button>/);
   assert.match(panel.innerHTML, /下載參賽個人照片/);
-  assert.match(panel.innerHTML, /重新上傳參賽個人照片會取代目前照片/);
+  assert.match(panel.innerHTML, /更換參賽個人照片/);
   assert.match(panel.innerHTML, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(panel.innerHTML, /data-action="delete-race-attachment"/);
   assert.match(panel.innerHTML, /data-action="purge-race-supplements"/);
