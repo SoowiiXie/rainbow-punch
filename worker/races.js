@@ -25,8 +25,105 @@ function validatedRace(body) {
   return [name, ...deadlines];
 }
 
-async function raceApi(request, db, method, id, account) {
+const raceFieldTypes = ['text', 'textarea', 'number', 'date', 'select', 'checkbox'];
+const raceFieldColumns = 'id,race_id,label,field_type,required,options,sort_order,version,created_at,updated_at';
+
+function validatedRaceField(body) {
+  const label = requiredText(body.label, 80, '欄位名稱');
+  requireValue(raceFieldTypes.includes(body.field_type), 400, '請選擇有效欄位類型。');
+  requireValue(body.required === undefined || typeof body.required === 'boolean' || [0, 1].includes(body.required),
+    400, '必填設定有誤。');
+  let options = null;
+  if (body.field_type === 'select') {
+    const raw = Array.isArray(body.options) ? body.options
+      : typeof body.options === 'string' ? body.options.split(/\r?\n/) : [];
+    const cleaned = raw.map(value => typeof value === 'string' ? value.trim() : '');
+    requireValue(cleaned.length >= 1 && cleaned.length <= 50 && cleaned.every(value => value && value.length <= 80),
+      400, '下拉選單須有 1–50 個選項，每項最多 80 字。');
+    requireValue(new Set(cleaned.map(value => value.toLowerCase())).size === cleaned.length, 400, '下拉選項不可重複。');
+    options = JSON.stringify(cleaned);
+  } else {
+    const raw = body.options;
+    requireValue(raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0),
+      400, '只有下拉選單可設定選項。');
+  }
+  let sortOrder = null;
+  if (body.sort_order !== undefined && body.sort_order !== null && body.sort_order !== '') {
+    sortOrder = Number(body.sort_order);
+    requireValue(Number.isInteger(sortOrder) && sortOrder >= 0 && sortOrder <= 9999, 400, '排序須為 0–9999 的整數。');
+  }
+  return [label, body.field_type, body.required ? 1 : 0, options, sortOrder];
+}
+
+function raceFieldView(row) {
+  return { ...row, required: Boolean(row.required), options: row.options ? JSON.parse(row.options) : [] };
+}
+
+async function draftRace(db, id) {
+  const race = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE id=? AND status='draft'", id).first();
+  requireValue(race, 404, '找不到賽事草稿。');
+  return race;
+}
+
+async function raceFieldApi(request, db, method, raceId, fieldId, account) {
+  await draftRace(db, raceId);
+  if (!fieldId && method === 'GET') {
+    const rows = await sql(db, 'SELECT ' + raceFieldColumns +
+      ' FROM race_fields WHERE race_id=? ORDER BY sort_order, created_at, id', raceId).all();
+    return json({ fields: rows.results.map(raceFieldView) });
+  }
+  if (!fieldId && method === 'POST') {
+    const values = validatedRaceField(await bodyOf(request));
+    const duplicate = await sql(db, 'SELECT id FROM race_fields WHERE race_id=? AND lower(trim(label))=lower(?)',
+      raceId, values[0]).first();
+    requireValue(!duplicate, 400, '同一賽事已有相同名稱的欄位。');
+    if (values[4] === null) {
+      const last = await sql(db, 'SELECT COALESCE(MAX(sort_order), -10) AS value FROM race_fields WHERE race_id=?', raceId).first();
+      values[4] = Math.min(9999, Number(last.value) + 10);
+    }
+    const newId = crypto.randomUUID();
+    const now = timestamp();
+    await commitChange(db, sql(db,
+      'INSERT INTO race_fields (id,race_id,label,field_type,required,options,sort_order,created_at,updated_at) ' +
+      "SELECT ?,?,?,?,?,?,?,?,? WHERE " + actorGuard + " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')",
+      newId, raceId, ...values, now, now, ...actorBindings(account), raceId),
+      account, ['race_field.created'], raceId);
+    return json({ id: newId, version: 1 }, 201);
+  }
+  if (fieldId && ['PATCH', 'DELETE'].includes(method)) {
+    const body = await bodyOf(request);
+    const prior = await sql(db, 'SELECT ' + raceFieldColumns + ' FROM race_fields WHERE id=? AND race_id=?',
+      fieldId, raceId).first();
+    requireValue(prior, 404, '找不到賽事欄位。');
+    requireValue(body.version === prior.version, 409, '賽事欄位已修改，請重新整理後重試。');
+    if (method === 'DELETE') {
+      await commitChange(db, sql(db,
+        'DELETE FROM race_fields WHERE id=? AND race_id=? AND version=? AND ' + actorGuard,
+        fieldId, raceId, prior.version, ...actorBindings(account)),
+        account, ['race_field.deleted'], raceId);
+      return json({ ok: true });
+    }
+    const merged = { ...prior, required: Boolean(prior.required),
+      options: prior.options ? JSON.parse(prior.options) : [], ...body };
+    const values = validatedRaceField(merged);
+    if (values[4] === null) values[4] = prior.sort_order;
+    const duplicate = await sql(db,
+      'SELECT id FROM race_fields WHERE race_id=? AND id<>? AND lower(trim(label))=lower(?)',
+      raceId, fieldId, values[0]).first();
+    requireValue(!duplicate, 400, '同一賽事已有相同名稱的欄位。');
+    await commitChange(db, sql(db,
+      'UPDATE race_fields SET label=?,field_type=?,required=?,options=?,sort_order=?,updated_at=?,version=version+1 ' +
+      'WHERE id=? AND race_id=? AND version=? AND ' + actorGuard,
+      ...values, timestamp(), fieldId, raceId, prior.version, ...actorBindings(account)),
+      account, ['race_field.updated'], raceId);
+    return json({ ok: true, version: prior.version + 1 });
+  }
+  throw new RequestError(405, '此操作不適用。');
+}
+
+async function raceApi(request, db, method, id, account, fieldId) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
+  if (fieldId !== undefined) return raceFieldApi(request, db, method, id, fieldId, account);
   if (!id && method === 'GET') {
     const rows = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all();
     return json({ races: rows.results });

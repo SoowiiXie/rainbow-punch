@@ -56,6 +56,7 @@ try {
   }
   sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member','合成隊員','','both',1,'')").run();
   sqlite.exec(readFileSync(new URL('0005_race_events.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0006_race_fields.sql', migrations), 'utf8'));
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
 
   seedAccount('synthetic-super', 'super', 'a');
@@ -91,6 +92,45 @@ try {
   await request(target, 409, superActor, 'PATCH', { name: '過期版本', version: 1 });
   await request(path, 201, superActor, 'POST', { name: '合成尚未公布簡章' });
 
+  // Stage 2: generic field definitions only, no registrant data.
+  const fieldsPath = target + '/fields';
+  assert.deepEqual(await request(fieldsPath, 200, superActor), { fields: [] });
+  const selectField = await request(fieldsPath, 201, superActor, 'POST',
+    { label: '合成欄位乙', field_type: 'select', required: false, options: ['選項一', '選項二'], sort_order: 5 });
+  const textField = await request(fieldsPath, 201, superActor, 'POST',
+    { label: '合成欄位甲', field_type: 'text', required: true });
+  let fields = (await request(fieldsPath, 200, superActor)).fields;
+  assert.deepEqual(fields.map(field => field.label), ['合成欄位乙', '合成欄位甲']);
+  assert.deepEqual(fields[0].options, ['選項一', '選項二']);
+  assert.equal(fields[1].required, true);
+  assert.equal(fields[1].sort_order, 15);
+  for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
+    await request(fieldsPath, status, actor);
+    await request(fieldsPath, status, actor, 'POST', { label: '不可新增', field_type: 'text' });
+    await request(fieldsPath + '/' + textField.id, status, actor, 'PATCH', { label: '不可修改', version: 1 });
+    await request(fieldsPath + '/' + textField.id, status, actor, 'DELETE', { version: 1 });
+  }
+  await request(fieldsPath, 400, superActor, 'POST', { label: ' ', field_type: 'text' });
+  await request(fieldsPath, 400, superActor, 'POST', { label: '壞類型', field_type: 'file' });
+  await request(fieldsPath, 400, superActor, 'POST', { label: '無選項', field_type: 'select', options: [] });
+  await request(fieldsPath, 400, superActor, 'POST', { label: '重複選項', field_type: 'select', options: ['甲', '甲'] });
+  await request(fieldsPath, 400, superActor, 'POST', { label: '多餘選項', field_type: 'text', options: ['甲'] });
+  await request(fieldsPath, 400, superActor, 'POST', { label: '合成欄位甲', field_type: 'number' });
+  await request(fieldsPath, 400, superActor, 'POST', { label: '壞排序', field_type: 'date', sort_order: -1 });
+  await request(path + '/00000000-0000-0000-0000-000000000000/fields', 404, superActor);
+  await request(fieldsPath + '/00000000-0000-0000-0000-000000000000', 404, superActor, 'PATCH', { version: 1 });
+  await request(fieldsPath + '/' + textField.id, 200, superActor, 'PATCH',
+    { label: '合成欄位甲修訂', sort_order: 1, version: 1 });
+  await request(fieldsPath + '/' + textField.id, 409, superActor, 'PATCH', { label: '過期版本', version: 1 });
+  await request(fieldsPath + '/' + selectField.id, 200, superActor, 'PATCH',
+    { options: '選項一\n選項三', version: 1 });
+  fields = (await request(fieldsPath, 200, superActor)).fields;
+  assert.deepEqual(fields.map(field => field.label), ['合成欄位甲修訂', '合成欄位乙']);
+  assert.deepEqual(fields[1].options, ['選項一', '選項三']);
+  await request(fieldsPath + '/' + selectField.id, 409, superActor, 'DELETE', { version: 1 });
+  await request(fieldsPath + '/' + selectField.id, 200, superActor, 'DELETE', { version: 2 });
+  assert.equal((await request(fieldsPath, 200, superActor)).fields.length, 1);
+
   // Reopen the local file and reload via the Worker API, not an in-memory UI cache.
   sqlite.close();
   sqlite = new DatabaseSync(dbPath);
@@ -104,11 +144,12 @@ try {
   assert.equal(edited.status, 'draft');
   assert.equal(edited.version, 2);
   assert.deepEqual(sqlite.prepare("SELECT action FROM audit_log WHERE target=? ORDER BY id").all(created.id).map(row => row.action),
-    ['race.created', 'race.updated']);
+    ['race.created', 'race.updated', 'race_field.created', 'race_field.created', 'race_field.updated',
+     'race_field.updated', 'race_field.deleted']);
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
-  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章/);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂/);
 
   // Exercise the actual served admin script's tab selection and form/list rendering.
   // A small DOM stub is enough to check markup wiring, not a browser interaction test.
@@ -130,7 +171,12 @@ try {
   assert.match(panel.innerHTML, /合成修訂賽事/);
   assert.match(panel.innerHTML, /尚未設定/);
   assert.match(panel.innerHTML, /data-action="edit-race"/);
-  console.log('通過：既有資料保留、草稿新增／修改／磁碟重開、期限與版本驗證、未授權擋下、稽核、公開排船與匯出隔離、後台入口及表單渲染。');
+  assert.match(panel.innerHTML, /data-action="race-fields"/);
+  assert.match(vm.runInContext("raceFieldForm({ label:'<欄位>', field_type:'select', options:['甲'] })", context), /&lt;欄位&gt;/);
+  await vm.runInContext(`showRaceFields('${created.id}')`, context);
+  assert.match(panel.innerHTML, /合成欄位甲修訂/);
+  assert.match(panel.innerHTML, /data-action="delete-race-field"/);
+  console.log('通過：既有資料保留、草稿與欄位定義新增／修改／刪除／排序、磁碟重開、驗證與版本衝突、未授權擋下、稽核、公開排船與匯出隔離、後台入口及表單渲染。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });

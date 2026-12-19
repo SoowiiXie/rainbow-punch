@@ -11,6 +11,7 @@ const events = {
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
   'race.created': '新增賽事草稿', 'race.updated': '修改賽事草稿',
+  'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -27,7 +28,7 @@ function initialAdminTab() {
   return ['dispatch','river','notices','races','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [] };
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -93,6 +94,8 @@ function showLogin() {
   session.tab = initialAdminTab();
   session.cameras = [];
   session.races = [];
+  session.raceFields = [];
+  session.raceFieldRaceId = null;
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
@@ -238,12 +241,59 @@ async function showRaces() {
 <section class="admin-card"><h2>賽事草稿列表</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
 <strong>${esc(race.name)}</strong><p>草稿</p>
 ${raceDeadlines.map(([key,label]) => `<p>${label}：${race[key] ? esc(race[key].replace('T', ' ')) : '尚未設定'}</p>`).join('')}
-<div class="admin-actions"><button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button></div></li>`).join('')}</ul>` : '<p>還沒有賽事草稿。</p>'}</section>`;
+<div class="admin-actions"><button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
+<button class="subtle" type="button" data-action="race-fields" data-id="${esc(race.id)}">欄位設定</button></div></li>`).join('')}</ul>` : '<p>還沒有賽事草稿。</p>'}</section>`;
 }
 
 function editRace(race = {}) {
   const editor = document.querySelector('#race-editor');
   editor.innerHTML = `<h2>${race.id ? '編輯賽事草稿' : '新增賽事草稿'}</h2>${raceForm(race)}`;
+  editor.querySelector('input').focus();
+}
+
+const raceFieldTypes = [
+  ['text', '單行文字'], ['textarea', '多行文字'], ['number', '數字'],
+  ['date', '日期'], ['select', '下拉選單'], ['checkbox', '勾選'],
+];
+const raceFieldTypeName = type => raceFieldTypes.find(([value]) => value === type)?.[1] ?? type;
+
+function raceFieldForm(field = {}) {
+  const options = Array.isArray(field.options) ? field.options.join('\n') : '';
+  return `<form class="admin-form" data-form="race-field" data-id="${esc(field.id)}" data-version="${esc(field.version)}">
+<label>欄位名稱<input name="label" maxlength="80" required value="${esc(field.label)}"></label>
+<div class="form-grid"><label>欄位類型<select name="field_type">${raceFieldTypes.map(([value, label]) =>
+    `<option value="${value}" ${field.field_type === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+<label>排序<input name="sort_order" type="number" min="0" max="9999" step="1" value="${esc(field.sort_order ?? '')}" placeholder="留白自動排最後"></label></div>
+<label class="check"><input type="checkbox" name="required" ${field.required ? 'checked' : ''}>必填</label>
+<label>下拉選項（每行一項，僅下拉選單需要）<textarea name="options" rows="4" maxlength="4000">${esc(options)}</textarea></label>
+<small>這裡只設定欄位定義，不收集報名資料；正式欄位待核准的空白報名表確認。</small>
+<div class="admin-actions"><button>${field.id ? '儲存變更' : '新增欄位'}</button>
+${field.id ? '<button class="subtle" type="button" data-action="clear-race-field">取消編輯</button>' : ''}</div></form>`;
+}
+
+async function showRaceFields(raceId = session.raceFieldRaceId) {
+  const panel = document.querySelector('#panel');
+  const race = session.races.find(item => item.id === raceId);
+  const { fields } = await api('/admin/races/' + raceId + '/fields');
+  if (!panel.isConnected || session.tab !== 'races') return;
+  session.raceFieldRaceId = raceId;
+  session.raceFields = fields;
+  panel.innerHTML = `<section class="admin-card" id="race-field-editor"><h2>${esc(race?.name ?? '賽事')}｜欄位設定</h2>${raceFieldForm()}
+<div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
+<section class="admin-card"><h2>欄位列表</h2>${fields.length ? `<ul class="admin-list">${fields.map((field, index) => `<li>
+<strong>${esc(field.label)}</strong><p>${esc(raceFieldTypeName(field.field_type))}${field.required ? ' · 必填' : ' · 選填'} · 排序 ${esc(field.sort_order)}</p>
+${field.options?.length ? `<p>選項：${field.options.map(esc).join('、')}</p>` : ''}
+<div class="admin-actions"><button class="subtle" type="button" data-action="edit-race-field" data-id="${esc(field.id)}">編輯</button>
+<button class="subtle" type="button" data-action="move-race-field" data-id="${esc(field.id)}" data-direction="-1" ${index === 0 ? 'disabled' : ''}>上移</button>
+<button class="subtle" type="button" data-action="move-race-field" data-id="${esc(field.id)}" data-direction="1" ${index === fields.length - 1 ? 'disabled' : ''}>下移</button>
+<button class="danger" type="button" data-action="delete-race-field" data-id="${esc(field.id)}">刪除</button></div></li>`).join('')}</ul>` : '<p>還沒有設定欄位。</p>'}</section>`;
+}
+
+function editRaceField(field = {}) {
+  const editor = document.querySelector('#race-field-editor');
+  const race = session.races.find(item => item.id === session.raceFieldRaceId);
+  editor.innerHTML = `<h2>${esc(race?.name ?? '賽事')}｜${field.id ? '編輯欄位' : '欄位設定'}</h2>${raceFieldForm(field)}
+<div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div>`;
   editor.querySelector('input').focus();
 }
 
@@ -434,6 +484,14 @@ app.addEventListener('submit', async event => {
           message(id ? '賽事草稿已更新。' : '賽事草稿已新增。');
         }
         break;
+      case 'race-field':
+        data.required = Boolean(data.required);
+        if (data.field_type !== 'select') data.options = '';
+        if (id) data.version = Number(form.dataset.version);
+        await api('/admin/races/' + session.raceFieldRaceId + '/fields' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
+        await showRaceFields();
+        message(id ? '賽事欄位已更新。' : '賽事欄位已新增。');
+        break;
       case 'camera':
         await api('/admin/river', 'POST', { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
         await showCameras();
@@ -519,6 +577,46 @@ app.addEventListener('click', async event => {
       case 'clear-race':
         editRace();
         break;
+      case 'race-fields':
+        await showRaceFields(id);
+        break;
+      case 'back-races':
+        session.raceFieldRaceId = null;
+        session.raceFields = [];
+        await showRaces();
+        break;
+      case 'edit-race-field':
+        editRaceField(session.raceFields.find(field => field.id === id));
+        break;
+      case 'clear-race-field':
+        editRaceField();
+        break;
+      case 'delete-race-field': {
+        const field = session.raceFields.find(item => item.id === id);
+        if (confirm('確定要刪除欄位「' + field.label + '」？')) {
+          await api('/admin/races/' + session.raceFieldRaceId + '/fields/' + id, 'DELETE', { version: field.version });
+          await showRaceFields();
+          message('賽事欄位已刪除。');
+        }
+        break;
+      }
+      case 'move-race-field': {
+        const index = session.raceFields.findIndex(field => field.id === id);
+        const other = session.raceFields[index + Number(button.dataset.direction)];
+        const field = session.raceFields[index];
+        if (field && other) {
+          const orders = field.sort_order === other.sort_order
+            ? [index * 10, (index + Number(button.dataset.direction)) * 10]
+            : [other.sort_order, field.sort_order];
+          await api('/admin/races/' + session.raceFieldRaceId + '/fields/' + field.id, 'PATCH',
+            { sort_order: orders[0], version: field.version });
+          await api('/admin/races/' + session.raceFieldRaceId + '/fields/' + other.id, 'PATCH',
+            { sort_order: orders[1], version: other.version });
+          await showRaceFields();
+          message('欄位順序已更新。');
+        }
+        break;
+      }
       case 'edit-camera':
       case 'clear-camera': {
         const editor = document.querySelector('#camera-editor');
