@@ -1306,7 +1306,7 @@ async function raceEntryPage(request, env, url) {
             sets.map(x => x.split('=')[0] + '=excluded.' + x.split('=')[0]).join(',') + ',updated_at=excluded.updated_at,version=member_profiles.version+1',
             link.member_id, ...binds, now, now));
         }
-        if (writes.length) await db.batch(writes);
+        if (writes.length) { const r = await db.batch(writes); console.log('race-entry-save', link.member_id, JSON.stringify(profileInput), JSON.stringify(r.map(x => x.meta?.changes))); }
       }
       if (Object.keys(valueInput).length) {
         await upsertFieldValues(db, entry, fields, valueInput, false, { username: '隊員連結' }, link.race_id);
