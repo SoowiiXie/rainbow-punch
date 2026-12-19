@@ -1321,7 +1321,7 @@ async function raceEntryPage(request, env, url) {
       }
       await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
       return new Response(null, { status: 303, headers: { ...privateHeaders,
-        Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
+        Location: '/race-entry?saved=1&t=' + Date.now(), 'Referrer-Policy': 'no-referrer' } });
     } catch (error) {
       if (error instanceof RequestError) {
         return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
