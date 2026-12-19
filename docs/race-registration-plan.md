@@ -36,7 +36,7 @@
 ### 第 4 項「隊員永久資料登錄」
 
 - 站主決策（2026-12-19）：隊員資料永久保存，由幹部一次性登錄隊員，不辦隊員帳號；LINE Login 日後再評估，不擋第一版。
-- `drizzle/0008_member_profiles.sql`：`member_profiles`，`member_id` 為主鍵並關聯既有名冊 `dispatch_members(id)`（cascade），一對一永久保存，不隨單場賽事刪除。通用低敏感欄位：`contact`（主要聯絡方式）、`emergency_contact`（緊急聯絡人）、`birthday`、`notice_version`、`notice_confirmed_at`、版本與時間戳；欄位皆可空，幹部可逐步補齊。未建身分證、護照等高敏感欄位；實際收集範圍依 12/21 會議決議調整。
+- `drizzle/0008_member_profiles.sql`：`member_profiles`，`member_id` 為主鍵並關聯既有名冊 `dispatch_members(id)`（cascade），一對一永久保存，不隨單場賽事刪除。通用低敏感欄位：`contact`（主要聯絡方式）、`emergency_contact`（緊急聯絡人，2026-12-19 經 `0017` 拆為 `emergency_contact_name`／`emergency_contact_phone` 兩欄，舊合併欄保留不用）、`birthday`、版本與時間戳（原 `notice_version`／`notice_confirmed_at` 個資告知版本欄位同經 `0017` 依站主決定移除；補件頁告知占位文字保留）；欄位皆可空，幹部可逐步補齊。永久資料帶出、隊員有變動才主動告知更新，幹部不用每場重輸；帶出來源新增 `emergency_name`／`emergency_phone`，舊 `emergency_contact` 來源相容顯示姓名＋電話合併。未建身分證、護照等高敏感欄位；實際收集範圍依 12/21 會議決議調整。
 - API（僅超級管理員，沿用 session、同源 JSON、actorGuard、稽核與版本衝突模式）：
   - `GET /api/admin/member-profiles`（名冊加 profile 清單，未登錄者 `has_profile:false`、`version:0`）
   - `PUT /api/admin/member-profiles/:memberId`（upsert；新建帶 `version:0` 回 201，更新須帶現行 `version`，衝突回 409）

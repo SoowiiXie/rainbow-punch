@@ -27,7 +27,10 @@ function validatedRace(body) {
 
 const raceFieldTypes = ['text', 'textarea', 'number', 'date', 'select', 'checkbox'];
 const raceFieldColumns = 'id,race_id,label,field_type,required,options,sort_order,profile_source,version,created_at,updated_at';
-const raceProfileSources = ['name','nickname','contact','emergency_contact','birthday','weight','preference'];
+// emergency_contact is the legacy combined source (name + phone joined);
+// new fields should use emergency_name / emergency_phone separately.
+const raceProfileSources = ['name','nickname','contact','emergency_contact','emergency_name',
+  'emergency_phone','birthday','weight','preference'];
 
 function validatedRaceField(body) {
   const label = requiredText(body.label, 80, '欄位名稱');
@@ -159,11 +162,20 @@ const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.interest_status,e.process
   'e.responded_at,e.confirmed_at,e.version,e.created_at,e.updated_at,m.name AS member_name,' +
   'm.nickname AS member_nickname,m.active AS member_active,m.weight AS member_weight,' +
   'm.preference AS member_preference,p.contact AS profile_contact,' +
-  'p.emergency_contact AS profile_emergency_contact,p.birthday AS profile_birthday';
+  'p.emergency_contact AS profile_emergency_contact,' +
+  'p.emergency_contact_name AS profile_emergency_name,' +
+  'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday';
 
 function profileSourceValue(entry, source) {
+  // Legacy combined source: name and phone joined, falling back to the
+  // pre-split text when neither split column was filled in.
+  const emergencyCombined = [entry.profile_emergency_name, entry.profile_emergency_phone]
+    .filter(value => value !== null && value !== undefined && value !== '').join(' ')
+    || entry.profile_emergency_contact;
   const value = { name: entry.member_name, nickname: entry.member_nickname,
-    contact: entry.profile_contact, emergency_contact: entry.profile_emergency_contact,
+    contact: entry.profile_contact, emergency_contact: emergencyCombined,
+    emergency_name: entry.profile_emergency_name,
+    emergency_phone: entry.profile_emergency_phone,
     birthday: entry.profile_birthday, weight: entry.member_weight,
     preference: entry.member_preference }[source];
   return value === null || value === undefined || value === '' ? null : String(value);
@@ -258,7 +270,9 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
     const enrolled = new Set(rows.results.map(row => row.member_id));
     return json({
       entries: rows.results.map(row => ({ ...row, member_active: Boolean(row.member_active),
-        profile: { contact: row.profile_contact, emergency_contact: row.profile_emergency_contact,
+        profile: { contact: row.profile_contact,
+          emergency_contact_name: row.profile_emergency_name,
+          emergency_contact_phone: row.profile_emergency_phone,
           birthday: row.profile_birthday },
         attachments: attachments.results.filter(item => item.entry_id === row.id),
         ...entryFieldState(row, fields, values.results.filter(value => value.entry_id === row.id)) })),
@@ -358,6 +372,8 @@ const raceDemoIds = {
 const raceDemoFields = [
   ['00000000-0000-4000-8000-000000000d11', '姓名', 'text', 1, null, 10, 'name'],
   ['00000000-0000-4000-8000-000000000d12', '聯絡方式', 'text', 1, null, 20, 'contact'],
+  ['00000000-0000-4000-8000-000000000d16', '緊急聯絡人', 'text', 1, null, 22, 'emergency_name'],
+  ['00000000-0000-4000-8000-000000000d17', '緊急聯絡人電話', 'text', 1, null, 24, 'emergency_phone'],
   ['00000000-0000-4000-8000-000000000d13', '生日', 'date', 1, null, 30, 'birthday'],
   ['00000000-0000-4000-8000-000000000d14', '參賽組別', 'select', 1,
     JSON.stringify(['公開組', '混合組', '女子組']), 40, null],
@@ -377,7 +393,7 @@ async function raceSeedDemoApi(request, db, method, account) {
   const [race, member, profile, entry, fields] = await Promise.all([
     sql(db, 'SELECT id FROM race_events WHERE id=?', raceDemoIds.race).first(),
     sql(db, 'SELECT id FROM dispatch_members WHERE id=?', raceDemoIds.member).first(),
-    sql(db, 'SELECT contact,birthday,notes FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
+    sql(db, 'SELECT contact,emergency_contact_name,emergency_contact_phone,birthday,notes FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
     sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
       raceDemoIds.race, raceDemoIds.member).first(),
     sql(db, 'SELECT ' + raceFieldColumns + ' FROM race_fields WHERE race_id=?', raceDemoIds.race).all(),
@@ -394,18 +410,21 @@ async function raceSeedDemoApi(request, db, method, account) {
     raceDemoIds.member, '測試隊員', '測試', null, ''));
   if (!profile) {
     writes.push(sql(db,
-      'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notes,notice_version,created_at,updated_at) ' +
+      'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,notes,created_at,updated_at) ' +
       'VALUES (?,?,?,?,?,?,?,?)', raceDemoIds.member, 'demo-contact-000',
-      '測試緊急聯絡人（合成資料）', '2000-01-01',
-      '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', '測試資料', now, now));
-  } else if (!profile.contact || !profile.birthday || !profile.notes) {
+      '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01',
+      '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, now));
+  } else if (!profile.contact || !profile.emergency_contact_name ||
+      !profile.emergency_contact_phone || !profile.birthday || !profile.notes) {
     // Fill blanks so carried-in fields work; never overwrite staff edits.
     writes.push(sql(db,
       "UPDATE member_profiles SET contact=CASE WHEN contact IS NULL OR contact='' THEN ? ELSE contact END," +
+      "emergency_contact_name=CASE WHEN emergency_contact_name IS NULL OR emergency_contact_name='' THEN ? ELSE emergency_contact_name END," +
+      "emergency_contact_phone=CASE WHEN emergency_contact_phone IS NULL OR emergency_contact_phone='' THEN ? ELSE emergency_contact_phone END," +
       "birthday=CASE WHEN birthday IS NULL OR birthday='' THEN ? ELSE birthday END," +
       "notes=CASE WHEN notes IS NULL OR notes='' THEN ? ELSE notes END," +
       'updated_at=?,version=version+1 WHERE member_id=?',
-      'demo-contact-000', '2000-01-01',
+      'demo-contact-000', '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01',
       '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, raceDemoIds.member));
   }
   const fieldIds = {};
@@ -855,7 +874,8 @@ function optionalProfileText(value, max, label) {
 
 function validatedMemberProfile(body) {
   const contact = optionalProfileText(body.contact, 200, '主要聯絡方式');
-  const emergency = optionalProfileText(body.emergency_contact, 200, '緊急聯絡人');
+  const emergencyName = optionalProfileText(body.emergency_contact_name, 100, '緊急聯絡人');
+  const emergencyPhone = optionalProfileText(body.emergency_contact_phone, 40, '緊急聯絡人電話');
   let birthday = null;
   if (body.birthday !== undefined && body.birthday !== null && body.birthday !== '') {
     requireValue(typeof body.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.birthday) &&
@@ -866,15 +886,7 @@ function validatedMemberProfile(body) {
     birthday = body.birthday;
   }
   const notes = optionalProfileText(body.notes, 1200, '賽務備註');
-  const noticeVersion = optionalProfileText(body.notice_version, 40, '告知版本');
-  let noticeConfirmedAt = null;
-  if (body.notice_confirmed_at !== undefined && body.notice_confirmed_at !== null && body.notice_confirmed_at !== '') {
-    requireValue(typeof body.notice_confirmed_at === 'string' &&
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?$/.test(body.notice_confirmed_at) &&
-      Number.isFinite(Date.parse(body.notice_confirmed_at)), 400, '告知確認時間格式有誤。');
-    noticeConfirmedAt = new Date(body.notice_confirmed_at).toISOString();
-  }
-  return [contact, emergency, birthday, notes, noticeVersion, noticeConfirmedAt];
+  return [contact, emergencyName, emergencyPhone, birthday, notes];
 }
 
 // Attachments belong to race data: super admins see a member's attachments
@@ -900,7 +912,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
   if (!memberId && method === 'GET') {
     const rows = await sql(db,
       'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.version AS member_version,' +
-      'p.contact,p.emergency_contact,p.birthday,p.notes,p.notice_version,p.notice_confirmed_at,' +
+      'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.notes,' +
       'p.version,p.created_at,p.updated_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
       'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
@@ -945,14 +957,14 @@ async function memberProfileApi(request, db, method, memberId, account) {
     else requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
     const profileWrite = prior
       ? sql(db,
-        'UPDATE member_profiles SET contact=?,emergency_contact=?,birthday=?,notes=?,notice_version=?,notice_confirmed_at=?,updated_at=?,version=version+1 ' +
+        'UPDATE member_profiles SET contact=?,emergency_contact_name=?,emergency_contact_phone=?,birthday=?,notes=?,updated_at=?,version=version+1 ' +
         'WHERE member_id=? AND version=? AND ' + actorGuard +
         (nameChange === null ? '' : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)'),
         ...values, now, memberId, prior.version, ...actor,
         ...(nameChange === null ? [] : [memberId, member.version + 1, nameChange]))
       : sql(db,
-        'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notes,notice_version,notice_confirmed_at,created_at,updated_at) ' +
-        'SELECT ?,?,?,?,?,?,?,?,? WHERE ' + actorGuard +
+        'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,notes,created_at,updated_at) ' +
+        'SELECT ?,?,?,?,?,?,?,? WHERE ' + actorGuard +
         (nameChange === null
           ? ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)'
           : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)' +
@@ -1068,7 +1080,9 @@ async function activeRaceLink(db, column, hash) {
     'SELECT l.id,l.race_id,l.member_id,l.expires_at,l.revoked_at,l.session_expires_at,' +
     'r.name AS race_name,r.supplement_deadline,m.name AS member_name,m.nickname AS member_nickname,' +
     'm.weight AS member_weight,m.preference AS member_preference,' +
-    'p.contact AS profile_contact,p.emergency_contact AS profile_emergency_contact,p.birthday AS profile_birthday ' +
+    'p.contact AS profile_contact,p.emergency_contact AS profile_emergency_contact,' +
+    'p.emergency_contact_name AS profile_emergency_name,' +
+    'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday ' +
     'FROM race_links l JOIN race_events r ON r.id=l.race_id ' +
     'JOIN dispatch_members m ON m.id=l.member_id ' +
     'LEFT JOIN member_profiles p ON p.member_id=l.member_id WHERE l.' + column + '=?', hash).first();

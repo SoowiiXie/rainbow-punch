@@ -82,6 +82,59 @@ try {
   sqlite.exec(readFileSync(new URL('0012_profile_notes.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0013_race_officers.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0014_race_attachments.sql', migrations), 'utf8'));
+  // 0017: emergency contact split + notice columns dropped. Legacy rows
+  // cover the conservative split rules; originals stay in the legacy column.
+  const legacyEmergency = [
+    ['legacy-emg-1', '合成聯絡人甲 0900000001', '合成聯絡人甲', '0900000001'],
+    ['legacy-emg-2', '合成聯絡人乙0900-000-002', '合成聯絡人乙', '0900-000-002'],
+    ['legacy-emg-3', '0900000003', null, '0900000003'],
+    ['legacy-emg-4', '合成聯絡人丙', '合成聯絡人丙', null],
+    ['legacy-emg-5', null, null, null],
+  ];
+  for (const [id, legacy] of legacyEmergency) {
+    sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES (?,'舊緊急隊員','','both',0,'')").run(id);
+    sqlite.prepare("INSERT INTO member_profiles(member_id,emergency_contact,notice_version,notice_confirmed_at,created_at,updated_at) VALUES (?,?, 'legacy-v1','2026-01-01T00:00:00.000Z','x','x')").run(id, legacy);
+  }
+  sqlite.prepare("INSERT INTO race_events(id,name,status,created_at,updated_at) VALUES ('legacy-race','舊賽事','draft','x','x')").run();
+  sqlite.prepare("INSERT INTO race_fields(id,race_id,label,field_type,required,sort_order,profile_source,created_at,updated_at) VALUES ('legacy-field','legacy-race','緊急聯絡人','text',1,10,'emergency_contact','x','x')").run();
+  sqlite.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES ('legacy-entry','legacy-race','legacy-emg-1','x','x')").run();
+  sqlite.prepare("INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('legacy-value','legacy-entry','legacy-field','合成舊補件值','x','x')").run();
+  sqlite.prepare("INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('legacy-attachment','legacy-entry','legacy-field','legacy-object-key','synthetic.jpg','image/jpeg',10,'synthetic','x','x')").run();
+  sqlite.exec(readFileSync(new URL('0017_emergency_contact_split.sql', migrations), 'utf8'));
+  for (const [id, legacy, name, phone] of legacyEmergency) {
+    const row = sqlite.prepare('SELECT emergency_contact,emergency_contact_name,emergency_contact_phone FROM member_profiles WHERE member_id=?').get(id);
+    assert.deepEqual([row.emergency_contact, row.emergency_contact_name, row.emergency_contact_phone],
+      [legacy, name, phone], id);
+  }
+  const profileColumns = sqlite.prepare('PRAGMA table_info(member_profiles)').all().map(row => row.name);
+  assert.ok(profileColumns.includes('emergency_contact_name'));
+  assert.ok(profileColumns.includes('emergency_contact_phone'));
+  assert.ok(!profileColumns.includes('notice_version'));
+  assert.ok(!profileColumns.includes('notice_confirmed_at'));
+  // Pre-existing profile data survives the rebuild.
+  assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('legacy-profile-member').contact, 'legacy-contact');
+  // Legacy combined source field survives; new sources pass the CHECK.
+  assert.equal(sqlite.prepare('SELECT profile_source FROM race_fields WHERE id=?').get('legacy-field').profile_source, 'emergency_contact');
+  sqlite.prepare("INSERT INTO race_fields(id,race_id,label,field_type,required,sort_order,profile_source,created_at,updated_at) VALUES ('legacy-field-2','legacy-race','緊急聯絡人電話','text',1,20,'emergency_phone','x','x')").run();
+  assert.throws(() => sqlite.prepare("INSERT INTO race_fields(id,race_id,label,field_type,required,sort_order,profile_source,created_at,updated_at) VALUES ('legacy-field-3','legacy-race','壞來源','text',1,30,'national_id','x','x')").run(), /CHECK/);
+  // Child rows survive the race_fields rebuild and still reference it.
+  assert.equal(sqlite.prepare('SELECT value FROM race_field_values WHERE id=?').get('legacy-value').value, '合成舊補件值');
+  assert.equal(sqlite.prepare('SELECT object_key FROM race_attachments WHERE id=?').get('legacy-attachment').object_key, 'legacy-object-key');
+  assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
+  for (const table of ['race_field_values', 'race_attachments']) {
+    const ddl = sqlite.prepare('SELECT sql FROM sqlite_master WHERE name=?').get(table).sql;
+    assert.match(ddl, /REFERENCES "?race_fields"?\(id\)/);
+    assert.doesNotMatch(ddl, /0017/);
+  }
+  sqlite.prepare("DELETE FROM race_attachments WHERE id='legacy-attachment'").run();
+  sqlite.prepare("DELETE FROM race_field_values WHERE id='legacy-value'").run();
+  sqlite.prepare("DELETE FROM race_entries WHERE id='legacy-entry'").run();
+  sqlite.prepare("DELETE FROM race_fields WHERE race_id='legacy-race'").run();
+  sqlite.prepare("DELETE FROM race_events WHERE id='legacy-race'").run();
+  for (const [id] of legacyEmergency) {
+    sqlite.prepare('DELETE FROM member_profiles WHERE member_id=?').run(id);
+    sqlite.prepare('DELETE FROM dispatch_members WHERE id=?').run(id);
+  }
   // 0012: roster notes move into race profiles; roster column cleared.
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-notes-member').notes, '舊主檔備註');
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-profile-member').notes, '舊檔備註');
@@ -233,8 +286,9 @@ try {
   let profileData = await request(profilesPath, 200, superActor);
   assert.equal(profileData.members.length, 4);
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member').has_profile, false);
-  const profileBody = { contact: 'synthetic-contact-000', emergency_contact: '合成緊急聯絡人 000',
-    birthday: '1990-01-02', notes: '合成賽務備註', notice_version: 'synthetic-v1', notice_confirmed_at: '2026-12-19T17:00', version: 0 };
+  const profileBody = { contact: 'synthetic-contact-000',
+    emergency_contact_name: '合成緊急聯絡人', emergency_contact_phone: 'synthetic-emergency-000',
+    birthday: '1990-01-02', notes: '合成賽務備註', version: 0 };
   const memberVersionBefore = profileData.members.find(m => m.member_id === 'synthetic-member').member_version;
   const profileCreated = await request(profilesPath + '/synthetic-member', 201, superActor, 'PUT', profileBody);
   assert.deepEqual(profileCreated, { member_id: 'synthetic-member', version: 1, created: true, member_version: memberVersionBefore });
@@ -247,7 +301,9 @@ try {
   assert.equal(mineProfile.contact, 'synthetic-contact-111');
   assert.equal(mineProfile.birthday, '1990-01-02');
   assert.equal(mineProfile.notes, '合成賽務備註');
-  assert.ok(mineProfile.notice_confirmed_at);
+  assert.equal(mineProfile.emergency_contact_name, '合成緊急聯絡人');
+  assert.equal(mineProfile.emergency_contact_phone, 'synthetic-emergency-000');
+  assert.ok(!('notice_version' in mineProfile) && !('notice_confirmed_at' in mineProfile));
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member-2').version, 0);
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
     await request(profilesPath, status, actor);
@@ -261,7 +317,8 @@ try {
   await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { birthday: '2999-01-01', version: 2 });
   await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { contact: 'x'.repeat(201), version: 2 });
   await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { notes: 'x'.repeat(1201), version: 2 });
-  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { notice_confirmed_at: 'not-a-date', version: 2 });
+  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { emergency_contact_name: 'x'.repeat(101), version: 2 });
+  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { emergency_contact_phone: 'x'.repeat(41), version: 2 });
   await request(profilesPath, 405, superActor, 'POST', {});
   // Audit records the action and member only, never profile values.
   const profileAudit = sqlite.prepare("SELECT actor,action,target FROM audit_log WHERE action='member_profile.updated' ORDER BY id").all();
@@ -463,18 +520,20 @@ try {
   const seeded = await request(seedPath, 201, superActor, 'POST', {});
   assert.equal(seeded.changed, true);
   assert.deepEqual(seeded.created, { race: true, member: true, profile: true, entry: true,
-    fields: ['姓名', '聯絡方式', '生日', '參賽組別', '備註'] });
+    fields: ['姓名', '聯絡方式', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註'] });
   assert.ok(seeded.race_id && seeded.member_id && seeded.entry_id);
-  assert.deepEqual(Object.keys(seeded.field_ids), ['姓名', '聯絡方式', '生日', '參賽組別', '備註']);
+  assert.deepEqual(Object.keys(seeded.field_ids), ['姓名', '聯絡方式', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註']);
   const demoRace = (await request(path, 200, superActor)).races.find(race => race.id === seeded.race_id);
   assert.equal(demoRace.name, '範例賽事（測試）');
   assert.equal(demoRace.status, 'draft');
   const demoFields = (await request(path + '/' + seeded.race_id + '/fields', 200, superActor)).fields;
   assert.deepEqual(demoFields.map(field => [field.label, field.field_type, field.required, field.profile_source]),
     [['姓名', 'text', true, 'name'], ['聯絡方式', 'text', true, 'contact'],
+     ['緊急聯絡人', 'text', true, 'emergency_name'],
+     ['緊急聯絡人電話', 'text', true, 'emergency_phone'],
      ['生日', 'date', true, 'birthday'], ['參賽組別', 'select', true, null],
      ['備註', 'textarea', false, null]]);
-  assert.deepEqual(demoFields[3].options, ['公開組', '混合組', '女子組']);
+  assert.deepEqual(demoFields[5].options, ['公開組', '混合組', '女子組']);
   let demoEntries = await request(path + '/' + seeded.race_id + '/entries', 200, superActor);
   assert.equal(demoEntries.entries.length, 1);
   const demoEntry = demoEntries.entries[0];
@@ -484,7 +543,11 @@ try {
   assert.equal(demoEntry.member_active, false);
   assert.deepEqual(demoEntry.missing, ['參賽組別']);
   assert.deepEqual(demoEntry.fields.filter(field => field.source === 'profile').map(field => field.label),
-    ['姓名', '聯絡方式', '生日']);
+    ['姓名', '聯絡方式', '緊急聯絡人', '緊急聯絡人電話', '生日']);
+  assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人').value, '測試緊急聯絡人（合成資料）');
+  assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人電話').value, 'demo-emergency-phone-000');
+  assert.equal(demoEntry.profile.emergency_contact_name, '測試緊急聯絡人（合成資料）');
+  assert.equal(demoEntry.profile.emergency_contact_phone, 'demo-emergency-phone-000');
   const demoMember = demoEntries.members.find(member => member.id === seeded.member_id);
   assert.equal(demoMember.active, false);
   assert.equal(demoMember.enrolled, true);
@@ -502,7 +565,7 @@ try {
   assert.equal(reseeded.entry_id, seeded.entry_id);
   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM race_events WHERE name='範例賽事（測試）'").get().n, 1);
   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM dispatch_members WHERE name='測試隊員'").get().n, 1);
-  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_fields WHERE race_id=?').get(seeded.race_id).n, 5);
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_fields WHERE race_id=?').get(seeded.race_id).n, 7);
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_entries WHERE race_id=?').get(seeded.race_id).n, 1);
   const seedAudit = sqlite.prepare(
     "SELECT actor,action,target FROM audit_log WHERE action='race_demo.seeded' ORDER BY id").all();
@@ -518,6 +581,16 @@ try {
   assert.deepEqual(demoEntries.entries[0].missing, ['參賽組別']);
   assert.equal(sqlite.prepare(
     "SELECT count(*) AS n FROM audit_log WHERE action='race_demo.seeded'").get().n, 2);
+  // Legacy combined emergency_contact source still carries name + phone.
+  const legacyCombinedField = await request(path + '/' + seeded.race_id + '/fields', 201, superActor, 'POST',
+    { label: '緊急聯絡人合併', field_type: 'text', required: true, profile_source: 'emergency_contact' });
+  demoEntries = await request(path + '/' + seeded.race_id + '/entries', 200, superActor);
+  const combinedState = demoEntries.entries[0].fields.find(field => field.label === '緊急聯絡人合併');
+  assert.equal(combinedState.source, 'profile');
+  assert.equal(combinedState.value, '測試緊急聯絡人（合成資料） demo-emergency-phone-000');
+  assert.deepEqual(demoEntries.entries[0].missing, ['參賽組別']);
+  await request(path + '/' + seeded.race_id + '/fields/' + legacyCombinedField.id, 200, superActor,
+    'DELETE', { version: 1 });
 
 
   // Reopen the local file and reload via the Worker API, not an in-memory UI cache.
@@ -743,6 +816,12 @@ try {
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /賽務資料最後更新：尚未登錄/);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, updated_at:'2026-12-19T14:00:00.000Z' })", context), /賽務資料最後更新：2026\/12\/19.+10:00:00/);
+  const profileFormHtml = vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context);
+  assert.match(profileFormHtml, /name="emergency_contact_name"/);
+  assert.match(profileFormHtml, /name="emergency_contact_phone"/);
+  assert.doesNotMatch(profileFormHtml, /notice_version|notice_confirmed_at|個資告知版本/);
   // Serial numbers: every creation path assigns MAX+1, none left null.
   const serialOf = id => sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get(id).serial_no;
   const maxSerial = () => sqlite.prepare('SELECT MAX(serial_no) AS max FROM dispatch_members').get().max;
