@@ -904,8 +904,22 @@ async function memberProfileApi(request, db, method, memberId, account) {
       'p.version,p.created_at,p.updated_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
       'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
+    // Latest image attachment per member for the admin list thumbnail.
+    // This endpoint is super-only, so the ids never reach other APIs;
+    // the image itself still goes through the per-race inline endpoint.
+    const images = await sql(db,
+      'SELECT e.member_id,a.id,e.race_id FROM race_attachments a ' +
+      'JOIN race_entries e ON e.id=a.entry_id ' +
+      "WHERE a.status='active' AND a.content_type LIKE 'image/%' " +
+      'ORDER BY a.created_at DESC, a.id DESC').all();
+    const latestImage = new Map();
+    for (const image of images.results) {
+      if (!latestImage.has(image.member_id)) latestImage.set(image.member_id, image);
+    }
     return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
-      has_profile: row.version !== null, version: row.version ?? 0 })) });
+      has_profile: row.version !== null, version: row.version ?? 0,
+      latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,
+      latest_image_race_id: latestImage.get(row.member_id)?.race_id ?? null })) });
   }
   if (memberId && method === 'PUT') {
     const body = await bodyOf(request);

@@ -354,3 +354,4 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .member-row-actions button{padding:.3rem .55rem;min-height:36px;white-space:nowrap}
 @media(max-width:680px){.member-row{gap:.2rem .45rem}.member-name{max-width:38%}.member-meta{font-size:.88rem}}
 .attachment-thumb{display:block;max-width:240px;max-height:240px;width:auto;height:auto;margin:.35rem 0;border:1px solid var(--line);border-radius:4px;background:white}
+.member-thumb-link{flex:none;line-height:0}.member-thumb{display:block;width:48px;height:48px;object-fit:cover;border:1px solid var(--line);border-radius:4px;background:white}

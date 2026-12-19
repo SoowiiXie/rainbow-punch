@@ -643,8 +643,9 @@ try {
     { name:'其他', nickname:'甲乙', active:true }], '甲', 'all').length`, context), 2);
   assert.equal(vm.runInContext(`filterMembers([
     { name:'合成甲', nickname:'', active:true }, { name:'合成乙', nickname:'', active:false }], '', 'inactive').length`, context), 1);
-  assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 3).items.length", context), 5);
-  assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 99).page", context), 3);
+  assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 3).items.length", context), 10);
+  assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 7).items.length", context), 5);
+  assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 99).page", context), 7);
   assert.equal(vm.runInContext("paginateMembers([], 1).pages", context), 1);
   vm.runInContext("session.tab = 'member-list'", context);
   await vm.runInContext('showMemberList()', context);
@@ -652,7 +653,22 @@ try {
   assert.match(panel.innerHTML, /id="member-list-query"/);
   assert.match(panel.innerHTML, /id="member-list-status"/);
   assert.match(panel.innerHTML, /符合條件 \d+ 位/);
-  assert.match(panel.innerHTML, /每頁 30 位/);
+  assert.match(panel.innerHTML, /每頁 10 位/);
+  // Row thumbnail: latest image attachment shows a small preview linking to
+  // the inline original; members without one get no placeholder.
+  vm.runInContext(`session.savedProfiles = session.memberProfiles;
+    session.memberProfiles = [
+      { member_id:'thumb-1', serial_no:1, name:'合成縮圖', nickname:'縮圖', active:true, has_profile:true,
+        latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        latest_image_race_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
+      { member_id:'thumb-2', serial_no:2, name:'合成無圖', nickname:'無圖', active:true, has_profile:false,
+        latest_image_attachment_id:null, latest_image_race_id:null }];
+    session.memberListQuery = ''; session.memberListStatus = 'all'; session.memberListPage = 1`, context);
+  const thumbResults = vm.runInContext('memberListResults()', context);
+  assert.match(thumbResults, /class="member-thumb" src="\/api\/admin\/races\/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\/attachments\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\?inline=1"/);
+  assert.match(thumbResults, /target="_blank"/);
+  assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
+  vm.runInContext('session.memberProfiles = session.savedProfiles', context);
   assert.match(panel.innerHTML, /data-action="member-list-page"/);
   assert.match(panel.innerHTML, /上一頁/);
   assert.match(panel.innerHTML, /下一頁/);
@@ -990,6 +1006,17 @@ try {
   assert.equal(profileAttachments.attachments[0].object_key, undefined);
   await request(memberAttachmentsPath, 403, officer);
   await request('/api/admin/member-profiles/no-such-member/attachments', 404, superActor);
+  // Super-only member list carries each member's latest image attachment for
+  // the row thumbnail; members without one get null, and the public list
+  // never sees the attachment id.
+  const listWithThumb = (await request(profilesPath, 200, superActor)).members;
+  const thumbMember = listWithThumb.find(m => m.member_id === aEntry1.member_id);
+  assert.equal(thumbMember.latest_image_attachment_id, attachment.id);
+  assert.equal(thumbMember.latest_image_race_id, raceA.id);
+  assert.equal(listWithThumb.find(m => m.member_id !== aEntry1.member_id &&
+    m.latest_image_attachment_id === null).latest_image_race_id, null);
+  const publicAfterUpload = await raw('/members');
+  assert.doesNotMatch(publicAfterUpload.text, new RegExp(attachment.id + '|latest_image'));
   const entriesWithAttachment = (await request(aPath + '/entries', 200, officer)).entries;
   assert.equal(entriesWithAttachment.find(entry => entry.id === aEntry1.id).attachments[0].id, attachment.id);
   // Download by officer and super; cross-race and unassigned blocked.

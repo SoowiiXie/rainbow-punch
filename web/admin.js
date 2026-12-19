@@ -490,7 +490,7 @@ async function showMembers() {
 }
 
 // 百人規模先前端篩選分頁（API 一次回全部名冊）；未來千人規模再改後端分頁。
-const memberListPageSize = 30;
+const memberListPageSize = 10;
 function filterMembers(members, query, status) {
   const keyword = String(query ?? '').trim().toLowerCase();
   return members.filter(member =>
@@ -509,6 +509,7 @@ function memberListResults() {
   session.memberListPage = page;
   return `<p>共 ${session.memberProfiles.length} 位隊員，符合條件 ${total} 位；第 ${page} / ${pages} 頁（每頁 ${memberListPageSize} 位）</p>
 ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li class="member-row">
+${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/races/${esc(member.latest_image_race_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/races/${esc(member.latest_image_race_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 最新附件預覽" loading="lazy"></a>` : ''}
 <strong class="member-name">#${esc(member.serial_no ?? '—')} ${esc(raceMemberName(member))}</strong>
 <span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}·${member.has_profile ? '賽務已登錄' : '賽務未登錄'}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact ? '·緊急✓' : ''}${member.birthday ? '·生日✓' : ''}</span>
 <span class="member-row-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
