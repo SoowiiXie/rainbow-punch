@@ -877,6 +877,24 @@ function validatedMemberProfile(body) {
   return [contact, emergency, birthday, notes, noticeVersion, noticeConfirmedAt];
 }
 
+// Attachments belong to race data: super admins see a member's attachments
+// across all races from the member profile editor. Download/delete reuse
+// the per-race attachment endpoint (super admins pass requireRaceAccess for
+// every race), so this only lists metadata with the race name.
+async function memberAttachmentsApi(request, db, method, memberId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員附件。');
+  requireValue(method === 'GET', 405, '此操作不適用。');
+  requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
+    404, '找不到這位隊員。');
+  const rows = await sql(db,
+    'SELECT a.id,a.entry_id,a.field_id,a.filename,a.content_type,a.size,a.uploaded_by,' +
+    'a.created_at,e.race_id,r.name AS race_name,f.label AS field_label ' +
+    'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
+    'JOIN race_events r ON r.id=e.race_id LEFT JOIN race_fields f ON f.id=a.field_id ' +
+    "WHERE e.member_id=? AND a.status='active' ORDER BY r.name, a.created_at, a.id", memberId).all();
+  return json({ attachments: rows.results });
+}
+
 async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {

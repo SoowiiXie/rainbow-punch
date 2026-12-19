@@ -981,6 +981,15 @@ try {
   const listed = await request(entryAttachmentsPath, 200, officer);
   assert.equal(listed.storage_ready, true);
   assert.deepEqual(listed.attachments.map(item => item.id), [attachment.id]);
+  // Member profile attachments: super-only cross-race list with race name.
+  const memberAttachmentsPath = '/api/admin/member-profiles/' + aEntry1.member_id + '/attachments';
+  const profileAttachments = await request(memberAttachmentsPath, 200, superActor);
+  assert.deepEqual(profileAttachments.attachments.map(item => item.id), [attachment.id]);
+  assert.equal(profileAttachments.attachments[0].race_id, raceA.id);
+  assert.ok(profileAttachments.attachments[0].race_name);
+  assert.equal(profileAttachments.attachments[0].object_key, undefined);
+  await request(memberAttachmentsPath, 403, officer);
+  await request('/api/admin/member-profiles/no-such-member/attachments', 404, superActor);
   const entriesWithAttachment = (await request(aPath + '/entries', 200, officer)).entries;
   assert.equal(entriesWithAttachment.find(entry => entry.id === aEntry1.id).attachments[0].id, attachment.id);
   // Download by officer and super; cross-race and unassigned blocked.
@@ -1105,6 +1114,15 @@ try {
   assert.match(vm.runInContext(
     "memberProfileForm({ member_id:'m1', version:2, member_version:3, name:'合成' })", context),
     /data-action="purge-member-race-data"/);
+  const memberAttachmentHtml = vm.runInContext(
+    "session.profileAttachmentMemberId='m1'; memberAttachmentList([{ id:'" + attachment.id +
+    "', race_id:'" + raceA.id + "', race_name:'合成賽事', field_label:'證件', " +
+    "filename:'合成隊員證件-secret.png', content_type:'image/png', size:2048, uploaded_by:'officer' }])",
+    context);
+  assert.match(memberAttachmentHtml, /賽事：合成賽事 · 欄位：證件/);
+  assert.match(memberAttachmentHtml, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
+  assert.match(memberAttachmentHtml, /data-action="delete-member-attachment"/);
+  assert.match(vm.runInContext('memberAttachmentList([])', context), /還沒有附件/);
   // Delete: officer soft-deletes, object removed, download gone.
   const deleted = await request(downloadPath, 200, officer, 'DELETE', {});
   assert.deepEqual(deleted, { ok: true, object_deleted: true });

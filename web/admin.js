@@ -544,10 +544,37 @@ function editMember(member = {}) {
   editor.querySelector('input').focus();
 }
 
+function memberAttachmentList(attachments) {
+  if (!attachments.length) return '<p>這位隊員在各賽事還沒有附件。</p>';
+  return `<ul class="admin-list">${attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
+<p>賽事：${esc(item.race_name)}${item.field_label ? ' · 欄位：' + esc(item.field_label) : ''}</p>
+<p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
+${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" alt="${esc(item.filename)} 預覽" loading="lazy"></a>` : ''}
+<div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}" download>下載附件</a>
+<button class="danger" type="button" data-action="delete-member-attachment" data-id="${esc(item.id)}" data-race-id="${esc(item.race_id)}" data-member-id="${esc(session.profileAttachmentMemberId)}">刪除附件</button></div></li>`).join('')}</ul>`;
+}
+
+async function loadMemberAttachments(memberId) {
+  const target = document.querySelector('#member-attachments');
+  if (!target) return;
+  try {
+    const { attachments } = await api('/admin/member-profiles/' + encodeURIComponent(memberId) + '/attachments');
+    if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
+    target.innerHTML = `<h3>賽事附件</h3>${memberAttachmentList(attachments)}
+<div data-inline-status data-member-attachment-status role="status" aria-live="polite"></div>`;
+  } catch (error) {
+    if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
+    target.innerHTML = `<h3>賽事附件</h3><p>${esc(error instanceof ApiError ? error.message : '附件載入失敗。')}</p>`;
+  }
+}
+
 function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
-  editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}`;
+  session.profileAttachmentMemberId = member.member_id;
+  editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}
+<div id="member-attachments"><h3>賽事附件</h3><p>載入中…</p></div>`;
   editor.querySelector('input').focus();
+  loadMemberAttachments(member.member_id);
 }
 
 function roleSelect(role) {
@@ -1057,6 +1084,14 @@ app.addEventListener('click', async event => {
           await api('/admin/races/' + session.raceEntryRaceId + '/attachments/' + id, 'DELETE');
           await showRaceEntries();
           setRaceEntryStatus(button.dataset.entryId, 'attachment', '附件已刪除。');
+        }
+        break;
+      case 'delete-member-attachment':
+        if (confirm('確定要刪除這個附件？檔案會一併移除。')) {
+          await api('/admin/races/' + button.dataset.raceId + '/attachments/' + id, 'DELETE');
+          await loadMemberAttachments(button.dataset.memberId);
+          const status = document.querySelector('[data-member-attachment-status]');
+          if (status) inlineStatus(status, '附件已刪除。', 'success');
         }
         break;
       case 'purge-race-supplements':

@@ -189,6 +189,9 @@ async function api(request, env, url) {
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
   if (profilePurge) return memberRaceDataPurgeApi(request, env, method,
     decodeURIComponent(profilePurge[1]), account);
+  const profileAttachments = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/attachments$/);
+  if (profileAttachments) return memberAttachmentsApi(request, db, method,
+    decodeURIComponent(profileAttachments[1]), account);
   const profiles = path.match(/^\/api\/admin\/member-profiles(?:\/([^/]+))?$/);
   if (profiles) return memberProfileApi(request, db, method,
     profiles[1] ? decodeURIComponent(profiles[1]) : null, account);
