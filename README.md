@@ -4,11 +4,11 @@
 
 - **正式網站**：https://rainbow-punch.e64009117.workers.dev/
 - **程式碼授權**：[MIT License](LICENSE)（正式隊徽與美術素材除外，詳見[授權說明](#授權)）
-- **協作與技術**：ChatGPT（GPT）主導架構與功能開發、Muse／Antigravity／GitHub Copilot 參與介面、文件與流程改進、Cloudflare Workers 與 D1 提供部署與資料庫，並以 Google Sheets API 唯讀串接既有排船試算表。
+- **協作與技術**：ChatGPT（GPT）主導架構與排船等核心功能、Muse 主導賽事報名與隊員登錄系統開發（欄位設定、報名名單、永久資料、補件連結與缺件計算）、Antigravity／GitHub Copilot 參與介面、文件與流程改進、Cloudflare Workers 與 D1 提供部署與資料庫，並以 Google Sheets API 唯讀串接既有排船試算表。
 
 > **English Overview**
 >
-> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)** and refined alongside **Muse**, **Antigravity**, and **GitHub Copilot**—it runs in production on **Cloudflare Workers + D1** with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge.
+> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)**, with race registration and member enrollment led by **Muse**, and refined alongside **Antigravity** and **GitHub Copilot**—it runs in production on **Cloudflare Workers + D1** with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge.
 >
 > The platform handles daily practices, left/right boat weight balancing and seating snapshots, live river-condition monitoring, themed announcements, and mobile-first officer workflows. Code is **MIT-licensed** (team logos and campaign artwork excluded), developed under explicit multi-AI Git conventions in [`AGENTS.md`](AGENTS.md) with optimistic locking, audit logging, and full JSON export.
 
@@ -20,6 +20,7 @@
 | **河道監控** | 集中顯示啟用中的即時影像／YouTube 直播與外部備援連結，定時刷新不儲存畫面 | `/river`、`/central?river=1` |
 | **首頁與公告管理** | 支援正式版與競選主題切換，公告可設定 `shared`、`official` 或 `campaign` 顯示範圍與排程日期 | `/`、`/central` |
 | **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，提供 9 項 MCP 工具操作查詢、公告、排船、匯入、帳號與匯出，共用正式 D1 與稽核紀錄 | 私人 ChatGPT 外掛 |
+| **賽事報名與隊員登錄**（Muse 主導） | 幹部勾選報名名單自動帶出隊員永久資料、可設定賽事欄位與帶入來源、缺件計算、限時補件連結（只存雜湊）；隊員不辦帳號、無法自行報名，避免多報漏報 | `/central?admin=races`、`/central?admin=members` |
 | **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、完整業務 JSON 匯出 | `/central` |
 
 ## 畫面預覽
