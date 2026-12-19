@@ -49,10 +49,11 @@ async function request(url, expected, actor, method = 'GET', body, origin) {
   return response.headers.get('Content-Type').includes('application/json') ? JSON.parse(text) : text;
 }
 
-async function raw(url, { method = 'GET', cookie, body, origin } = {}) {
+async function raw(url, { method = 'GET', cookie, body, origin, ip } = {}) {
   const headers = new Headers();
   if (cookie) headers.set('Cookie', cookie);
   if (origin) headers.set('Origin', origin);
+  if (ip) headers.set('CF-Connecting-IP', ip);
   if (body !== undefined) headers.set('Content-Type', 'application/x-www-form-urlencoded');
   const response = await worker.fetch(new Request('https://test.invalid' + url, {
     headers, method, redirect: 'manual', ...(body !== undefined ? { body } : {}),
@@ -74,6 +75,12 @@ try {
   sqlite.exec(readFileSync(new URL('0009_race_links.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0010_race_field_values.sql', migrations), 'utf8'));
   sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member-2','合成隊員乙','乙','both',1,'')").run();
+  sqlite.exec(readFileSync(new URL('0011_member_serial.sql', migrations), 'utf8'));
+  // Existing members are backfilled by rowid order.
+  assert.equal(sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get('synthetic-member').serial_no, 1);
+  assert.equal(sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get('synthetic-member-2').serial_no, 2);
+  assert.throws(() => sqlite.prepare(
+    "INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES ('dup-serial','重複','重複','both',1,'',1)").run());
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
 
   seedAccount('synthetic-super', 'super', 'a');
@@ -652,7 +659,97 @@ try {
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
-  console.log('通過：既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染。');
+  // Serial numbers: every creation path assigns MAX+1, none left null.
+  const serialOf = id => sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get(id).serial_no;
+  const maxSerial = () => sqlite.prepare('SELECT MAX(serial_no) AS max FROM dispatch_members').get().max;
+  const beforeSerial = maxSerial();
+  const serialMember = await request('/api/admin/dispatch/member', 200, superActor, 'POST',
+    { name: '合成流水隊員', nickname: '流水', weight: '60', preference: 'L', notes: '', active: true });
+  assert.equal(serialOf(serialMember.id), beforeSerial + 1);
+  const serialImport = await request('/api/admin/dispatch/members/import', 200, superActor, 'POST',
+    { items: [{ name: '合成流水批次', nickname: '流水批次', weight: '', preference: 'both', notes: '' }] });
+  assert.equal(serialOf(serialImport.results[0].id), beforeSerial + 2);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM dispatch_members WHERE serial_no IS NULL').get().count, 0);
+  assert.equal(sqlite.prepare(
+    'SELECT COUNT(*) AS count FROM (SELECT serial_no FROM dispatch_members GROUP BY serial_no HAVING COUNT(*) > 1)').get().count, 0);
+  const serialProfiles = (await request(profilesPath, 200, superActor)).members;
+  assert.equal(serialProfiles.find(m => m.member_id === 'synthetic-member').serial_no, 1);
+  assert.match(panel.innerHTML, /#\d+ 合成/);
+
+  // Public member list: active only, nickname/serial, no race data.
+  const publicList = await raw('/members');
+  assert.equal(publicList.status, 200);
+  assert.match(publicList.text, /隊員清單/);
+  assert.match(publicList.text, /#1 隊員#1/);
+  assert.match(publicList.text, /#2 乙/);
+  assert.match(publicList.text, /編輯一般資料/);
+  assert.doesNotMatch(publicList.text, /合成隊員|合成隊員乙|synthetic-contact|demo-contact|2000-01-01|測試隊員/);
+  assert.doesNotMatch(publicList.text, /name="name"|name="active"|啟用隊員/);
+  const searched = await raw('/members?q=' + encodeURIComponent('乙'));
+  assert.match(searched.text, /#2 乙/);
+  assert.doesNotMatch(searched.text, /隊員#1/);
+  const searchedSerial = await raw('/members?q=2');
+  assert.match(searchedSerial.text, /#2 乙/);
+  // Search by real name must not reveal members without that nickname.
+  const searchedName = await raw('/members?q=' + encodeURIComponent('合成隊員乙'));
+  assert.doesNotMatch(searchedName.text, /#2 乙/);
+  // Pagination: 35 synthetic members, 30 per page.
+  const bulkBase = maxSerial();
+  for (let i = 1; i <= 35; i++) {
+    sqlite.prepare('INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES (?,?,?,?,1,?,?)')
+      .run('bulk-member-' + i, '量測姓名' + i, '量測員' + i, 'both', '', bulkBase + i);
+  }
+  const bulkQuery = '/members?q=' + encodeURIComponent('量測員');
+  const bulkPage1 = await raw(bulkQuery);
+  assert.match(bulkPage1.text, /共 35 位隊員；第 1 \/ 2 頁（每頁 30 位）/);
+  assert.equal(bulkPage1.text.split('編輯一般資料').length - 1, 30);
+  assert.match(bulkPage1.text, /下一頁/);
+  const bulkPage2 = await raw(bulkQuery + '&page=2');
+  assert.equal(bulkPage2.text.split('編輯一般資料').length - 1, 5);
+  assert.match(bulkPage2.text, /上一頁/);
+  assert.doesNotMatch(bulkPage2.text, /量測姓名/);
+
+  // Public edit: general fields only, name/active in the form are ignored.
+  const member2 = sqlite.prepare('SELECT name,active,version FROM dispatch_members WHERE id=?').get('synthetic-member-2');
+  const editBody = new URLSearchParams({ id: 'synthetic-member-2', version: String(member2.version),
+    nickname: '乙改', weight: '66.5', preference: 'R', notes: '公開備註',
+    name: '竄改姓名', active: '0' }).toString();
+  const publicEdited = await raw('/members', { method: 'POST', body: editBody, origin: 'https://test.invalid' });
+  assert.equal(publicEdited.status, 303, publicEdited.text.slice(0, 300));
+  assert.equal(publicEdited.headers.get('Location'), '/members?saved=1');
+  const member2After = sqlite.prepare(
+    'SELECT name,nickname,weight,preference,notes,active,version FROM dispatch_members WHERE id=?')
+    .get('synthetic-member-2');
+  assert.deepEqual({ ...member2After }, { name: member2.name, nickname: '乙改', weight: 66.5,
+    preference: 'R', notes: '公開備註', active: 1, version: member2.version + 1 });
+  const publicAudit = sqlite.prepare(
+    "SELECT actor,action,target FROM audit_log WHERE actor='public' ORDER BY rowid DESC LIMIT 1").get();
+  assert.deepEqual({ ...publicAudit }, { actor: 'public', action: 'dispatch.member', target: 'synthetic-member-2' });
+  // Stale version conflicts; cross-origin and bad values are rejected.
+  const stale = await raw('/members', { method: 'POST', body: editBody, origin: 'https://test.invalid' });
+  assert.equal(stale.status, 409);
+  assert.match(stale.text, /資料已變更/);
+  const publicCrossOrigin = await raw('/members', { method: 'POST', body: editBody, origin: 'https://other.invalid' });
+  assert.equal(publicCrossOrigin.status, 403);
+  const badWeight = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
+    body: new URLSearchParams({ id: 'synthetic-member-2', version: String(member2After.version),
+      nickname: '乙改', weight: 'abc', preference: 'R', notes: '' }).toString() });
+  assert.equal(badWeight.status, 400);
+  // Inactive members cannot be edited publicly.
+  const inactiveEdit = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
+    body: new URLSearchParams({ id: 'demo-test-member', version: '1', nickname: '改', weight: '',
+      preference: '', notes: '' }).toString() });
+  assert.equal(inactiveEdit.status, 404);
+  // Rate limit by IP: 30 attempts per 10 minutes, then 429.
+  for (let i = 0; i < 30; i++) {
+    const attempt = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
+      ip: '203.0.113.9', body: 'id=no-such&version=1&nickname=x' });
+    assert.equal(attempt.status, 404);
+  }
+  const limited = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
+    ip: '203.0.113.9', body: 'id=no-such&version=1&nickname=x' });
+  assert.equal(limited.status, 429);
+  console.log('通過：既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染、流水號配號、前台隊員清單與公開編輯。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });

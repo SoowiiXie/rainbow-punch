@@ -453,7 +453,7 @@ function memberListResults() {
   session.memberListPage = page;
   return `<p>共 ${session.memberProfiles.length} 位隊員，符合條件 ${total} 位；第 ${page} / ${pages} 頁（每頁 ${memberListPageSize} 位）</p>
 ${items.length ? `<ul class="admin-list">${items.map(member => `<li>
-<strong>${esc(raceMemberName(member))}</strong>
+<strong>#${esc(member.serial_no ?? '—')} ${esc(raceMemberName(member))}</strong>
 <p>${member.active ? '啟用' : '停用'} · ${member.weight == null ? '體重未知' : esc(member.weight) + ' kg'} · ${esc(memberPreferenceName(member.preference))}</p>
 <p>${member.has_profile ? '已登錄賽務資料' : '尚未登錄賽務資料'}${member.contact ? ' · 聯絡方式已填' : ''}${member.emergency_contact ? ' · 緊急聯絡人已填' : ''}${member.birthday ? ' · 生日已填' : ''}</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>

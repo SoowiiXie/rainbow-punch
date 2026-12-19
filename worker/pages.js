@@ -5,6 +5,8 @@ const routes = [
     description: '在出發前查看河道狀況', image: 'campaign-spokesperson-start-paddle.webp?v=2' },
   { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '中長槳：排船系統', line: '比起坐正，更喜歡你👓',
     description: '查看練習場次與排船', image: 'campaign-manager-middle-paddle.webp' },
+  { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '隊員清單', line: '一起划槳，一起前進',
+    description: '查看隊員暱稱、體重與槳側，也可更新自己的一般資料', image: 'campaign-manager-middle-paddle.webp' },
   { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '力量槳：隊務管理', line: '比起肌肉，更喜歡你💪',
     description: '幹部登入後管理公告與隊務', image: 'campaign-organizer-power-paddle.webp' },
 ];
@@ -40,6 +42,9 @@ const navIcons = {
   '/dispatch': navIcon(
     '<path d="m2 13 2.5 2c5 1.4 10.2 1.1 14.2-1.5l-1.9 3.6c-3.4 2.7-8.7 3.2-12.4 1.1L2 13Zm14.3 1.7 1.2-3.8c-.3-1.2.1-2.3 1.2-3l.3-2 1.4 1.4 2.1.6-.3 2.6-2.1.4-1.4 2.6"/>' +
     '<path d="m6 13.5 1.3-1.2m2.7 1.3 1.3-1.2m8.8-3.6h.1"/>',
+  ),
+  '/members': navIcon(
+    '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.2.2 3.7 1.6 4.2 4"/>',
   ),
   '/central': navIcon(
     '<g transform="rotate(40 12 12)"><path d="M9.7 3.3h4.6M12 3.3v9"/>' +
@@ -210,7 +215,7 @@ function central(theme) {
 <noscript>請啟用 JavaScript 使用管理後台。</noscript></main>`;
 }
 
-async function page(url, env) {
+async function page(url, env, request) {
   const db = env.DB;
   const path = url.pathname;
   const assetName = path === '/team-logo.png' ? 'rainbow-punch-logo.png' :
@@ -258,6 +263,12 @@ async function page(url, env) {
     title = campaign ? '智慧河道監控中心' : '河道監控';
     script = '<script src="/river.js" defer></script>';
     csp += "; img-src 'self' https:; connect-src 'self' https://api.open-meteo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
+  } else if (path === '/members') {
+    const result = await membersPage(request, env, url, theme);
+    if (result instanceof Response) return result;
+    content = result.content;
+    status = result.status;
+    title = '隊員清單';
   } else if (path === '/dispatch') {
     content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme);
     title = campaign ? '智慧交通局｜龍舟排船系統' : '排船系統';

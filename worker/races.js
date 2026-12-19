@@ -359,7 +359,8 @@ async function raceSeedDemoApi(request, db, method, account) {
     "INSERT INTO race_events (id,name,status,created_at,updated_at) VALUES (?,'範例賽事（測試）','draft',?,?)",
     raceDemoIds.race, now, now));
   if (!member) writes.push(sql(db,
-    'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes) VALUES (?,?,?,?,?,0,?)',
+    'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes,serial_no) ' +
+    'VALUES (?,?,?,?,?,0,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members))',
     raceDemoIds.member, '測試隊員', '測試', null, '',
     '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。'));
   if (!profile) {
@@ -472,7 +473,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {
     const rows = await sql(db,
-      'SELECT m.id AS member_id,m.name,m.nickname,m.weight,m.preference,m.notes,m.active,m.version AS member_version,' +
+      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.notes,m.active,m.version AS member_version,' +
       'p.contact,p.emergency_contact,p.birthday,p.notice_version,p.notice_confirmed_at,' +
       'p.version,p.created_at,p.updated_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +

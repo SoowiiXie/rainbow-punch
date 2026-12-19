@@ -115,7 +115,9 @@ async function saveMember(db, body, account) {
   const actor = actorBindings(account);
   const write = body.id
     ? sql(db, 'UPDATE dispatch_members SET name=?,nickname=?,weight=?,preference=?,active=?,notes=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, ...values, id, body.version ?? 0, ...actor)
-    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes) SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard, id, ...values, ...actor);
+    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) ' +
+      'SELECT ?,?,?,?,?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) WHERE ' + actorGuard,
+      id, ...values, ...actor);
   await commitChange(db, write, account, ['dispatch.member'], id);
   return id;
 }
@@ -362,4 +364,113 @@ async function dispatchWrite(env, action, body, account) {
     return json({ results });
   }
   throw new RequestError(404, '找不到排船功能。');
+}
+
+// Public member list. Station-master decision (2026-12-19): anyone may edit
+// general data (nickname, weight, preference, notes) from the front page;
+// name and active/inactive stay staff-only, and race-registration data
+// (name, contact, birthday, ...) is never shown here.
+const publicMemberPageSize = 30;
+const publicPreferenceLabels = { '': '未設定', L: '左槳', R: '右槳', both: '均可', 'L>R': '左>右', 'R>L': '左<右' };
+
+async function publicMembers(db, query, page) {
+  const keyword = query.trim();
+  const like = '%' + keyword.replace(/[\\%_]/g, char => '\\' + char) + '%';
+  const where = "active=1 AND (?='' OR nickname LIKE ? ESCAPE '\\' OR CAST(serial_no AS TEXT)=?)";
+  const total = (await sql(db, 'SELECT COUNT(*) AS count FROM dispatch_members WHERE ' + where,
+    keyword, like, keyword).first()).count;
+  const pages = Math.max(1, Math.ceil(total / publicMemberPageSize));
+  const current = Math.min(Math.max(1, page), pages);
+  const rows = (await sql(db,
+    'SELECT id,serial_no,nickname,weight,preference,notes,version FROM dispatch_members WHERE ' + where +
+    ' ORDER BY serial_no LIMIT ? OFFSET ?',
+    keyword, like, keyword, publicMemberPageSize, (current - 1) * publicMemberPageSize).all()).results;
+  return { rows, total, page: current, pages };
+}
+
+function publicMembersContent({ rows, total, page, pages }, query, theme, notice) {
+  const link = target => escapeHtml(themedUrl('/members', theme,
+    new URLSearchParams({ ...(query ? { q: query } : {}), page: String(target) }).toString()));
+  const item = member => {
+    const label = member.nickname || '隊員#' + member.serial_no;
+    return `<li><strong>#${member.serial_no} ${escapeHtml(label)}</strong>
+<p>${member.weight == null ? '體重未知' : escapeHtml(member.weight) + ' kg'} · ${escapeHtml(publicPreferenceLabels[member.preference] ?? member.preference)}</p>
+${member.notes ? '<p>' + escapeHtml(member.notes) + '</p>' : ''}
+<details><summary>編輯一般資料</summary>
+<form class="admin-form" method="post" action="${escapeHtml(themedUrl('/members', theme))}">
+<input type="hidden" name="id" value="${escapeHtml(member.id)}">
+<input type="hidden" name="version" value="${member.version}">
+<div class="form-grid"><label>暱稱<input name="nickname" maxlength="100" value="${escapeHtml(member.nickname)}"></label>
+<label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${escapeHtml(member.weight ?? '')}" placeholder="選填"></label>
+<label>槳側偏好<select name="preference">${preferences.map(value =>
+  `<option value="${escapeHtml(value)}"${member.preference === value ? ' selected' : ''}>${publicPreferenceLabels[value]}</option>`).join('')}</select></label></div>
+<label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填">${escapeHtml(member.notes)}</textarea></label>
+<div class="admin-actions"><button>儲存一般資料</button></div></form></details></li>`;
+  };
+  return `<main id="main" class="section wrap"><p class="kicker">彩虹重擊龍舟隊</p><h1>隊員清單</h1>
+${notice ? '<p role="status">' + escapeHtml(notice) + '</p>' : ''}
+<section class="admin-card"><form class="admin-form" method="get" action="/members">
+${theme === 'campaign' ? '<input type="hidden" name="theme" value="campaign">' : ''}
+<label>搜尋暱稱或流水號<input type="search" name="q" value="${escapeHtml(query)}" placeholder="輸入暱稱或流水號"></label>
+<div class="admin-actions"><button>搜尋</button>${query ? '<a href="' + escapeHtml(themedUrl('/members', theme)) + '">清除搜尋</a>' : ''}</div></form>
+<p>共 ${total} 位隊員；第 ${page} / ${pages} 頁（每頁 ${publicMemberPageSize} 位）</p>
+${rows.length ? '<ul class="admin-list">' + rows.map(item).join('') + '</ul>' : '<p>沒有符合條件的隊員。</p>'}
+<div class="admin-actions">${page > 1 ? '<a class="button subtle" href="' + link(page - 1) + '">上一頁</a>' : ''}
+<span>第 ${page} / ${pages} 頁</span>
+${page < pages ? '<a class="button subtle" href="' + link(page + 1) + '">下一頁</a>' : ''}</div></section></main>`;
+}
+
+async function publicMemberEdit(db, request, url) {
+  const origin = request.headers.get('Origin');
+  requireValue(origin === url.origin || (!origin && !request.headers.has('Sec-Fetch-Site')),
+    403, '請從本站操作。');
+  requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
+    415, '需要表單請求。');
+  await rateLimit(db, [['public-member-ip:' + (request.headers.get('CF-Connecting-IP') ?? 'unknown'), 30]]);
+  const raw = await request.text();
+  requireValue(raw.length <= 20000, 413, '內容過長。');
+  const form = new URLSearchParams(raw);
+  const id = form.get('id') ?? '';
+  const prior = await sql(db,
+    'SELECT id,name,active,version FROM dispatch_members WHERE id=?', id).first();
+  requireValue(prior?.active, 404, '找不到這位隊員。');
+  const version = Number(form.get('version'));
+  requireValue(Number.isInteger(version) && version === prior.version,
+    409, '資料已變更，請重新整理後重試。');
+  // Only general fields are read from the form; name/active in a crafted
+  // submission are ignored. memberData reuses the staff validation rules,
+  // with the stored name so a nickname may be cleared when a name exists.
+  const member = memberData({ name: prior.name, nickname: form.get('nickname') ?? '',
+    weight: form.get('weight') ?? '', preference: form.get('preference') ?? '',
+    notes: form.get('notes') ?? '' });
+  const results = await db.batch([
+    sql(db, 'UPDATE dispatch_members SET nickname=?,weight=?,preference=?,notes=?,version=version+1 ' +
+      'WHERE id=? AND version=? AND active=1',
+      member.nickname, member.weight, member.preference, member.notes, id, version),
+    auditAfterWrite(db, { username: 'public' }, ['dispatch.member'], id),
+  ]);
+  requireValue(results[0].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');
+}
+
+async function membersPage(request, env, url, theme) {
+  const db = env.DB;
+  let notice = url.searchParams.get('saved') === '1' ? '一般資料已儲存，謝謝你。' : '';
+  let status = 200;
+  if (request.method === 'POST') {
+    try {
+      await publicMemberEdit(db, request, url);
+      return new Response(null, { status: 303, headers: { ...privateHeaders,
+        Location: themedUrl('/members', theme, 'saved=1') } });
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      status = error.status;
+      notice = error.message;
+    }
+  } else {
+    requireValue(request.method === 'GET', 405, '此操作不適用。');
+  }
+  const query = (url.searchParams.get('q') ?? '').slice(0, 100);
+  const page = Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1);
+  const data = await publicMembers(db, query, page);
+  return { content: publicMembersContent(data, query, theme, notice), status };
 }

@@ -90,7 +90,7 @@ assert.equal(entries[0].watch_url, camera.watch_url);
 assert.equal(db.prepare("SELECT count(*) AS count FROM audit_log WHERE action='river.seeded'").get().count, 1);
 
 await call('/api/admin/notices', 201, { title:'合成公告', body:'業務內容', category:'隊務公告', publish_date:'2026-12-16', visible:false, pinned:false }, 'staff');
-db.prepare('INSERT INTO dispatch_members VALUES (?,?,?,?,?,?,?,?)').run('demo-member','合成隊員','測試',65,'L',1,'合成私人備註',1);
+db.prepare('INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,version,serial_no) VALUES (?,?,?,?,?,?,?,?,?)').run('demo-member','合成隊員','測試',65,'L',1,'合成私人備註',1,1);
 db.prepare('INSERT INTO dispatch_practices VALUES (?,?,?,?,?,?,?,?)').run('demo-practice','2026-12-16','合成碼頭','合成碼頭','10:00','11:00','',1);
 const details = { name:'合成船', rows:10 };
 const seats = [{ side:'L', row:1, memberId:'demo-member', name:'合成隊員', weight:65, preference:'L', notes:'合成私人備註' }];

@@ -248,7 +248,7 @@ export default {
         return await raceEntryPage(request, env, url);
       }
       if (url.pathname.startsWith('/api/')) return await api(request, env, url);
-      return await page(url, env);
+      return await page(url, env, request);
     } catch (error) {
       if (error instanceof RequestError) return json({ error: error.message }, error.status);
       console.error(error.name, error.message);
