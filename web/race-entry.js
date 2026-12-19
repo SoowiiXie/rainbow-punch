@@ -4,7 +4,6 @@
   const form = document.querySelector('[data-race-attachment-form]');
   if (!form) return;
   const fileInput = form.querySelector('input[type="file"][name="file"]');
-  const fieldSelect = form.querySelector('select[name="field_id"]');
   const status = document.querySelector('[data-race-attachment-status]');
   const list = document.querySelector('[data-race-attachment-list]');
   const empty = document.querySelector('[data-race-attachment-empty]');
@@ -22,11 +21,8 @@
     const name = document.createElement('strong');
     name.textContent = attachment.filename;
     const detail = document.createElement('p');
-    const fieldLabel = fieldSelect?.value
-      ? fieldSelect.selectedOptions[0]?.textContent : '';
     detail.textContent = attachment.content_type + ' · ' +
-      Math.max(1, Math.round(attachment.size / 1024)) + ' KB' +
-      (fieldLabel ? ' · ' + fieldLabel : '');
+      Math.max(1, Math.round(attachment.size / 1024)) + ' KB';
     item.append(name, detail);
     if (attachment.content_type?.startsWith('image/')) {
       const view = document.createElement('a');
@@ -53,7 +49,7 @@
     deleteForm.action = '/race-entry/attachments/' + attachment.id + '/delete';
     const deleteButton = document.createElement('button');
     deleteButton.className = 'danger';
-    deleteButton.textContent = '刪除附件';
+    deleteButton.textContent = '刪除參賽個人照片';
     deleteForm.append(deleteButton);
     actions.append(download, deleteForm);
     item.append(actions);
@@ -64,9 +60,9 @@
     if (!fileInput.files?.length || form.dataset.busy) return;
     form.dataset.busy = '1';
     const formData = new FormData(form);
-    const controls = [fileInput, fieldSelect].filter(Boolean);
+    const controls = [fileInput];
     controls.forEach(control => { control.disabled = true; });
-    setStatus('附件上傳中…', 'neutral');
+    setStatus('參賽個人照片上傳中…', 'neutral');
     try {
       const response = await fetch(form.action, {
         method: 'POST',
@@ -75,12 +71,12 @@
         body: formData,
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? '附件上傳失敗，請稍後再試。');
+      if (!response.ok) throw new Error(body.error ?? '參賽個人照片上傳失敗，請稍後再試。');
       appendAttachment(body.attachment);
-      setStatus('✓ 附件已上傳。');
+      setStatus('✓ 參賽個人照片已上傳。');
       fileInput.value = '';
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : '附件上傳失敗，請稍後再試。', 'error');
+      setStatus(error instanceof Error ? error.message : '參賽個人照片上傳失敗，請稍後再試。', 'error');
       fileInput.value = '';
     } finally {
       controls.forEach(control => { control.disabled = false; });

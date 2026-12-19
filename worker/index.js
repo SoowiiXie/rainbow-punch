@@ -91,7 +91,9 @@ function audit(db, actor, action, target) {
 async function bodyOf(request, maxLength = 16000) {
   const origin = request.headers.get('Origin');
   const requestHost = new URL(request.url).host;
-  requireValue(origin === 'https://' + requestHost || (!origin && !request.headers.has('Sec-Fetch-Site')), 403, '請從本站操作。');
+  const secFetchSite = request.headers.get('Sec-Fetch-Site');
+  requireValue(origin ? origin === 'https://' + requestHost
+    : (!secFetchSite || secFetchSite === 'same-origin'), 403, '請從本站操作。');
   requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', 415, '需要 JSON 請求。');
   const raw = await request.text();
   requireValue(raw.length <= maxLength, 413, '內容過長。');

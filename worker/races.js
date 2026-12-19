@@ -583,15 +583,19 @@ const raceAttachmentColumns = 'a.id,a.entry_id,a.field_id,a.object_key,a.filenam
 function requireAttachmentBucket(env) {
   requireValue(env?.ATTACHMENTS && typeof env.ATTACHMENTS.put === 'function' &&
     typeof env.ATTACHMENTS.get === 'function' && typeof env.ATTACHMENTS.delete === 'function',
-    503, '附件儲存尚未開通：請先建立私人 R2 bucket 並綁定 ATTACHMENTS 後重新部署（見上線清單）。');
+    503, '參賽個人照片儲存尚未開通：請先建立私人 R2 bucket 並綁定 ATTACHMENTS 後重新部署（見上線清單）。');
   return env.ATTACHMENTS;
 }
 
 function requireSameOrigin(request) {
   const origin = request.headers.get('Origin');
   const requestHost = new URL(request.url).host;
-  requireValue(origin === 'https://' + requestHost ||
-    (!origin && !request.headers.has('Sec-Fetch-Site')), 403, '請從本站操作。');
+  // Some mobile browsers (e.g. Samsung Internet) omit Origin on same-origin
+  // form posts but send Sec-Fetch-Site: same-origin; accept that, still
+  // reject cross-site posts and mismatched origins.
+  const secFetchSite = request.headers.get('Sec-Fetch-Site');
+  requireValue(origin ? origin === 'https://' + requestHost
+    : (!secFetchSite || secFetchSite === 'same-origin'), 403, '請從本站操作。');
 }
 
 function attachmentAudit(db, actor, action, raceId, attachment) {
@@ -613,17 +617,17 @@ async function validatedAttachmentUpload(request) {
   try { form = await request.formData(); } catch { throw new RequestError(400, '上傳格式有誤。'); }
   const file = form.get('file');
   requireValue(file && typeof file.arrayBuffer === 'function' && typeof file.size === 'number',
-    400, '請選擇附件檔案。');
+    400, '請選擇參賽個人照片檔案。');
   const type = raceAttachmentTypes[file.type];
-  requireValue(type, 400, '附件只接受 JPG、PNG 或 PDF。');
-  requireValue(file.size >= 1 && file.size <= raceAttachmentMaxSize, 413, '附件大小須在 5MB 以內。');
+  requireValue(type, 400, '參賽個人照片只接受 JPG、PNG 或 PDF。');
+  requireValue(file.size >= 1 && file.size <= raceAttachmentMaxSize, 413, '參賽個人照片大小須在 5MB 以內。');
   const bytes = new Uint8Array(await file.arrayBuffer());
   requireValue(bytes.length === file.size && bytes.length <= raceAttachmentMaxSize,
-    413, '附件大小須在 5MB 以內。');
+    413, '參賽個人照片大小須在 5MB 以內。');
   requireValue(type.magic.every((byte, index) => bytes[index] === byte),
-    400, '附件內容與檔案類型不符。');
-  const fieldId = form.get('field_id');
-  requireValue(fieldId === null || fieldId === '' || typeof fieldId === 'string', 400, '欄位格式有誤。');
+    400, '參賽個人照片內容與檔案類型不符。');
+  // Uploads are always the member's race photo; no field assignment.
+  const fieldId = null;
   const rawName = typeof file.name === 'string' ? file.name.split(/[\\/]/).pop() : '';
   const filename = rawName.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 200) ||
     'attachment.' + type.extension;
@@ -667,9 +671,9 @@ async function raceAttachmentRow(db, attachmentId) {
 
 async function downloadRaceAttachment(env, attachment, inline = false) {
   const bucket = requireAttachmentBucket(env);
-  requireValue(attachment.status === 'active', 404, '找不到附件。');
+  requireValue(attachment.status === 'active', 404, '找不到參賽個人照片。');
   const object = await bucket.get(attachment.object_key);
-  requireValue(object, 404, '找不到附件檔案。');
+  requireValue(object, 404, '找不到參賽個人照片檔案。');
   return new Response(object.body, { headers: { ...privateHeaders,
     'Content-Type': attachment.content_type, 'Content-Length': String(attachment.size),
     'Content-Security-Policy': 'sandbox',
@@ -684,14 +688,14 @@ async function downloadRaceAttachment(env, attachment, inline = false) {
 // and the orphan is reported for manual cleanup.
 async function deleteRaceAttachment(env, db, attachment, actor) {
   const bucket = requireAttachmentBucket(env);
-  requireValue(attachment.status === 'active', 404, '找不到附件。');
+  requireValue(attachment.status === 'active', 404, '找不到參賽個人照片。');
   const now = timestamp();
   const results = await db.batch([
     sql(db, "UPDATE race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
       "WHERE id=? AND status='active'", now, now, attachment.id),
     attachmentAudit(db, actor, 'race_attachment.deleted', attachment.race_id, attachment),
   ]);
-  requireValue(results[0].meta.changes === 1, 409, '附件已刪除。');
+  requireValue(results[0].meta.changes === 1, 409, '參賽個人照片已刪除。');
   let objectDeleted = true;
   try { await bucket.delete(attachment.object_key); } catch { objectDeleted = false; }
   return { ok: true, object_deleted: objectDeleted };
@@ -720,7 +724,7 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
     return json({ attachment: attachmentView(attachment) }, 201);
   }
   const attachment = await raceAttachmentRow(db, child.id);
-  requireValue(attachment && attachment.race_id === raceId, 404, '找不到附件。');
+  requireValue(attachment && attachment.race_id === raceId, 404, '找不到參賽個人照片。');
   if (method === 'GET') return downloadRaceAttachment(env, attachment,
     new URL(request.url).searchParams.get('inline') === '1');
   if (method === 'DELETE') {
@@ -894,7 +898,7 @@ function validatedMemberProfile(body) {
 // the per-race attachment endpoint (super admins pass requireRaceAccess for
 // every race), so this only lists metadata with the race name.
 async function memberAttachmentsApi(request, db, method, memberId, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員附件。');
+  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員參賽個人照片。');
   requireValue(method === 'GET', 405, '此操作不適用。');
   requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
     404, '找不到這位隊員。');
@@ -1073,7 +1077,7 @@ function raceEntryHtml(title, content, status = 200, headers = {}) {
 function raceEntryInvalid(status = 404) {
   return raceEntryHtml('連結無效', `<main id="main" class="section wrap">
 <section class="admin-card"><h1>連結無效或已過期</h1>
-<p>請聯絡賽務重新發送專屬連結。</p></section></main>`, status);
+<p>請重新開啟賽務傳給你的專屬連結；若仍無法開啟，請聯絡賽務重新發送。</p></section></main>`, status);
 }
 
 async function activeRaceLink(db, column, hash) {
@@ -1126,9 +1130,9 @@ async function raceEntryAttachments(request, env, url) {
         Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
     }
     const match = url.pathname.match(/^\/race-entry\/attachments\/([a-f0-9-]{36})(\/delete)?$/);
-    requireValue(match, 404, '找不到附件。');
+    requireValue(match, 404, '找不到參賽個人照片。');
     const attachment = await raceAttachmentRow(db, match[1]);
-    requireValue(attachment && attachment.entry_id === entry.id, 404, '找不到附件。');
+    requireValue(attachment && attachment.entry_id === entry.id, 404, '找不到參賽個人照片。');
     if (!match[2] && request.method === 'GET') return downloadRaceAttachment(env, attachment,
       url.searchParams.get('inline') === '1');
     requireValue(match[2] && request.method === 'POST', 405, '此操作不適用。');
@@ -1140,8 +1144,8 @@ async function raceEntryAttachments(request, env, url) {
     if (error instanceof RequestError) {
       if (wantsJson) return json({ error: error.message }, error.status);
       if (error.status === 404) return raceEntryInvalid();
-      return raceEntryHtml('附件', `<main id="main" class="section wrap">
-<section class="admin-card"><h1>附件操作未完成</h1><p>${escapeHtml(error.message)}</p>
+      return raceEntryHtml('參賽個人照片', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>參賽個人照片操作未完成</h1><p>${escapeHtml(error.message)}</p>
 <p><a href="/race-entry">回到補件頁</a></p></section></main>`, error.status);
     }
     throw error;
@@ -1196,10 +1200,7 @@ async function raceEntryPage(request, env, url) {
   }
   const fields = await raceFieldsOf(db, link.race_id);
   if (request.method === 'POST') {
-    const origin = request.headers.get('Origin');
-    if (!(origin === url.origin || (!origin && !request.headers.has('Sec-Fetch-Site')))) {
-      return raceEntryInvalid(403);
-    }
+    try { requireSameOrigin(request); } catch { return raceEntryInvalid(403); }
     requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
       415, '需要表單請求。');
     const raw = await request.text();
@@ -1226,7 +1227,6 @@ async function raceEntryPage(request, env, url) {
   const attachments = (await sql(db,
     'SELECT id,field_id,filename,content_type,size,created_at FROM race_attachments ' +
     "WHERE entry_id=? AND status='active' ORDER BY created_at, id", entry.id).all()).results;
-  const fieldLabel = id => fields.find(field => field.id === id)?.label;
   const inputFor = field => {
     const name = 'field_' + field.id;
     const value = field.value ?? '';
@@ -1256,26 +1256,24 @@ ${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，�
 <p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
 ${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
-<h2>附件</h2>
+<h2>參賽個人照片</h2>
 <ul class="admin-list" data-race-attachment-list>${attachments.map(item => '<li><strong>' +
   escapeHtml(item.filename) + '</strong><p>' + escapeHtml(item.content_type) + ' · ' +
   Math.max(1, Math.round(item.size / 1024)) + ' KB' +
-  (fieldLabel(item.field_id) ? ' · ' + escapeHtml(fieldLabel(item.field_id)) : '') + '</p>' +
+  '</p>' +
   (item.content_type.startsWith('image/')
     ? '<a href="/race-entry/attachments/' + item.id + '?inline=1" target="_blank" rel="noopener">' +
       '<img class="attachment-thumb" src="/race-entry/attachments/' + item.id + '?inline=1" alt="' +
       escapeHtml(item.filename) + ' 預覽" loading="lazy"></a>' : '') +
   '<div class="admin-actions"><a class="button subtle" href="/race-entry/attachments/' + item.id +
   '" download>下載</a><form method="post" action="/race-entry/attachments/' + item.id +
-  '/delete"><button class="danger">刪除附件</button></form></div></li>').join('')}</ul>
-${attachments.length ? '' : '<p data-race-attachment-empty>還沒有上傳附件。</p>'}
+  '/delete"><button class="danger">刪除參賽個人照片</button></form></div></li>').join('')}</ul>
+${attachments.length ? '' : '<p data-race-attachment-empty>還沒有上傳參賽個人照片。</p>'}
 ${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data" data-race-attachment-form>
-<label>對應欄位（選填）<select name="field_id"><option value="">不指定</option>${fields.map(field =>
-  '<option value="' + field.id + '">' + escapeHtml(field.label) + '</option>').join('')}</select></label>
-<label>上傳附件（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>上傳參賽個人照片（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
 </form>
 <div data-inline-status data-race-attachment-status role="status" aria-live="polite"></div>`
-  : '<p>附件儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
+  : '<p>參賽個人照片儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
 ${editable.length ? `<form class="admin-form" method="post" action="/race-entry">
 ${editable.map(field => '<label>' + escapeHtml(field.label) + (field.required ? '（必填）' : '（選填）') +
   inputFor(field) + '</label>').join('')}
