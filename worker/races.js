@@ -2,7 +2,7 @@
 // Drafts may leave deadlines unset until an external organizer announces them.
 const raceFields = 'id,name,interest_deadline,supplement_deadline,official_deadline,status,version,created_at,updated_at';
 const raceDeadlineFields = [
-  ['interest_deadline', '隊內意願截止'],
+  ['interest_deadline', '隊內報名截止'],
   ['supplement_deadline', '隊內補件截止'],
   ['official_deadline', '官方送件截止'],
 ];
@@ -21,12 +21,13 @@ function validatedRace(body) {
   const deadlines = raceDeadlineFields.map(([key, label]) => raceDeadline(body[key], label));
   const known = deadlines.filter(value => value !== null);
   requireValue(known.every((value, index) => index === 0 || known[index - 1] <= value), 400,
-    '截止時間須依意願、補件、官方送件的順序設定。');
+    '截止時間須依報名、補件、官方送件的順序設定。');
   return [name, ...deadlines];
 }
 
 const raceFieldTypes = ['text', 'textarea', 'number', 'date', 'select', 'checkbox'];
-const raceFieldColumns = 'id,race_id,label,field_type,required,options,sort_order,version,created_at,updated_at';
+const raceFieldColumns = 'id,race_id,label,field_type,required,options,sort_order,profile_source,version,created_at,updated_at';
+const raceProfileSources = ['name','nickname','contact','emergency_contact','birthday','weight','preference'];
 
 function validatedRaceField(body) {
   const label = requiredText(body.label, 80, '欄位名稱');
@@ -52,7 +53,10 @@ function validatedRaceField(body) {
     sortOrder = Number(body.sort_order);
     requireValue(Number.isInteger(sortOrder) && sortOrder >= 0 && sortOrder <= 9999, 400, '排序須為 0–9999 的整數。');
   }
-  return [label, body.field_type, body.required ? 1 : 0, options, sortOrder];
+  const source = body.profile_source === undefined || body.profile_source === null || body.profile_source === ''
+    ? null : body.profile_source;
+  requireValue(source === null || raceProfileSources.includes(source), 400, '永久資料帶入來源有誤。');
+  return [label, body.field_type, body.required ? 1 : 0, options, sortOrder, source];
 }
 
 function raceFieldView(row) {
@@ -84,8 +88,8 @@ async function raceFieldApi(request, db, method, raceId, fieldId, account) {
     const newId = crypto.randomUUID();
     const now = timestamp();
     await commitChange(db, sql(db,
-      'INSERT INTO race_fields (id,race_id,label,field_type,required,options,sort_order,created_at,updated_at) ' +
-      "SELECT ?,?,?,?,?,?,?,?,? WHERE " + actorGuard + " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')",
+      'INSERT INTO race_fields (id,race_id,label,field_type,required,options,sort_order,profile_source,created_at,updated_at) ' +
+      "SELECT ?,?,?,?,?,?,?,?,?,? WHERE " + actorGuard + " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')",
       newId, raceId, ...values, now, now, ...actorBindings(account), raceId),
       account, ['race_field.created'], raceId);
     return json({ id: newId, version: 1 }, 201);
@@ -112,7 +116,7 @@ async function raceFieldApi(request, db, method, raceId, fieldId, account) {
       raceId, fieldId, values[0]).first();
     requireValue(!duplicate, 400, '同一賽事已有相同名稱的欄位。');
     await commitChange(db, sql(db,
-      'UPDATE race_fields SET label=?,field_type=?,required=?,options=?,sort_order=?,updated_at=?,version=version+1 ' +
+      'UPDATE race_fields SET label=?,field_type=?,required=?,options=?,sort_order=?,profile_source=?,updated_at=?,version=version+1 ' +
       'WHERE id=? AND race_id=? AND version=? AND ' + actorGuard,
       ...values, timestamp(), fieldId, raceId, prior.version, ...actorBindings(account)),
       account, ['race_field.updated'], raceId);
@@ -123,56 +127,170 @@ async function raceFieldApi(request, db, method, raceId, fieldId, account) {
 
 const raceInterestStatuses = ['interested', 'not_interested', 'undecided'];
 const raceProcessingStatuses = ['pending', 'confirmed', 'rejected'];
+// Staff enroll members (stage 3 revised 2026-12-19): no member interest form,
+// so members cannot over- or under-register by mistake. interest_status is
+// kept for compatibility and set to 'interested' on enrollment.
 const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.interest_status,e.processing_status,' +
-  'e.responded_at,e.confirmed_at,e.version,e.created_at,e.updated_at,m.name AS member_name,m.nickname AS member_nickname,m.active AS member_active';
+  'e.responded_at,e.confirmed_at,e.version,e.created_at,e.updated_at,m.name AS member_name,' +
+  'm.nickname AS member_nickname,m.active AS member_active,m.weight AS member_weight,' +
+  'm.preference AS member_preference,p.contact AS profile_contact,' +
+  'p.emergency_contact AS profile_emergency_contact,p.birthday AS profile_birthday';
 
-async function raceEntryApi(request, db, method, raceId, entryId, account) {
+function profileSourceValue(entry, source) {
+  const value = { name: entry.member_name, nickname: entry.member_nickname,
+    contact: entry.profile_contact, emergency_contact: entry.profile_emergency_contact,
+    birthday: entry.profile_birthday, weight: entry.member_weight,
+    preference: entry.member_preference }[source];
+  return value === null || value === undefined || value === '' ? null : String(value);
+}
+
+function validatedFieldValue(field, raw) {
+  if (raw === undefined || raw === null || raw === '' || raw === false) return null;
+  const label = field.label;
+  if (field.field_type === 'checkbox') {
+    requireValue(raw === true || raw === '1' || raw === 'true' || raw === 'on', 400, label + '勾選值有誤。');
+    return '1';
+  }
+  requireValue(typeof raw === 'string' || typeof raw === 'number', 400, label + '格式有誤。');
+  const value = String(raw).trim();
+  if (!value) return null;
+  if (field.field_type === 'number') {
+    requireValue(Number.isFinite(Number(value)), 400, label + '須為數字。');
+  } else if (field.field_type === 'date') {
+    requireValue(/^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value, 400, label + '日期格式有誤。');
+  } else if (field.field_type === 'select') {
+    const options = field.options ? JSON.parse(field.options) : [];
+    requireValue(options.includes(value), 400, label + '請選擇有效選項。');
+  }
+  requireValue(value.length <= (field.field_type === 'textarea' ? 5000 : 1000), 400, label + '內容過長。');
+  return value;
+}
+
+async function raceFieldsOf(db, raceId) {
+  const rows = await sql(db, 'SELECT ' + raceFieldColumns +
+    ' FROM race_fields WHERE race_id=? ORDER BY sort_order, created_at, id', raceId).all();
+  return rows.results;
+}
+
+// Missing = required field with neither a supplement value nor a carried-in
+// permanent-profile value. Computed on read, never stored.
+function entryFieldState(entry, fields, values) {
+  const byField = new Map(values.map(row => [row.field_id, row]));
+  const states = fields.map(field => {
+    const stored = byField.get(field.id);
+    const carried = field.profile_source ? profileSourceValue(entry, field.profile_source) : null;
+    return { field_id: field.id, label: field.label, field_type: field.field_type,
+      required: Boolean(field.required), options: field.options ? JSON.parse(field.options) : [],
+      profile_source: field.profile_source,
+      value: stored?.value ?? carried, source: stored ? 'supplement' : carried ? 'profile' : null,
+      checked_at: stored?.checked_at ?? null, version: stored?.version ?? 0,
+      missing: Boolean(field.required) && !stored && !carried };
+  });
+  return { fields: states, missing: states.filter(state => state.missing).map(state => state.label) };
+}
+
+async function upsertFieldValues(db, entry, fields, input, checked, account, raceId) {
+  const byId = new Map(fields.map(field => [field.id, field]));
+  const writes = [];
+  const now = timestamp();
+  for (const [fieldId, raw] of Object.entries(input)) {
+    const field = byId.get(fieldId);
+    requireValue(field, 400, '欄位不存在。');
+    const value = validatedFieldValue(field, raw);
+    if (value === null) {
+      writes.push(sql(db, 'DELETE FROM race_field_values WHERE entry_id=? AND field_id=?', entry.id, fieldId));
+    } else {
+      writes.push(sql(db,
+        'INSERT INTO race_field_values (id,entry_id,field_id,value,checked_at,created_at,updated_at) ' +
+        'VALUES (?,?,?,?,?,?,?) ON CONFLICT(entry_id,field_id) DO UPDATE SET value=excluded.value,' +
+        'checked_at=excluded.checked_at,updated_at=excluded.updated_at,version=race_field_values.version+1',
+        crypto.randomUUID(), entry.id, fieldId, value, checked ? now : null, now, now));
+    }
+  }
+  requireValue(writes.length, 400, '沒有要儲存的補件值。');
+  // Audit records the action only, never supplement values.
+  await db.batch([...writes, auditAfterWrite(db, account, ['race_field_value.updated'], raceId)]);
+}
+
+async function raceEntryApi(request, db, method, raceId, entryId, account, sub) {
   await draftRace(db, raceId);
   if (!entryId && method === 'GET') {
+    const fields = await raceFieldsOf(db, raceId);
     const rows = await sql(db, 'SELECT ' + raceEntryColumns +
-      ' FROM race_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.race_id=?' +
+      ' FROM race_entries e JOIN dispatch_members m ON m.id=e.member_id ' +
+      'LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.race_id=?' +
       ' ORDER BY m.active DESC, m.nickname, m.name, e.id', raceId).all();
+    const values = await sql(db,
+      'SELECT v.entry_id,v.field_id,v.value,v.checked_at,v.version FROM race_field_values v ' +
+      'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?', raceId).all();
     const members = await sql(db,
       'SELECT id,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
-    return json({ entries: rows.results.map(row => ({ ...row, member_active: Boolean(row.member_active) })),
-      members: members.results.map(row => ({ ...row, active: Boolean(row.active) })) });
+    const enrolled = new Set(rows.results.map(row => row.member_id));
+    return json({
+      entries: rows.results.map(row => ({ ...row, member_active: Boolean(row.member_active),
+        profile: { contact: row.profile_contact, emergency_contact: row.profile_emergency_contact,
+          birthday: row.profile_birthday },
+        ...entryFieldState(row, fields, values.results.filter(value => value.entry_id === row.id)) })),
+      members: members.results.map(row => ({ ...row, active: Boolean(row.active),
+        enrolled: enrolled.has(row.id) })),
+      fields: fields.map(raceFieldView) });
   }
   if (!entryId && method === 'POST') {
     const body = await bodyOf(request);
-    requireValue(typeof body.member_id === 'string' && body.member_id.trim(), 400, '請選擇隊員。');
-    requireValue(raceInterestStatuses.includes(body.interest_status), 400, '請選擇有效意願狀態。');
-    const member = await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', body.member_id).first();
-    requireValue(member, 400, '找不到這位隊員。');
-    const prior = await sql(db, 'SELECT id,version FROM race_entries WHERE race_id=? AND member_id=?',
-      raceId, body.member_id).first();
-    const now = timestamp();
-    if (prior) {
-      await commitChange(db, sql(db,
-        'UPDATE race_entries SET interest_status=?,responded_at=?,updated_at=?,version=version+1 ' +
-        'WHERE id=? AND race_id=? AND version=? AND ' + actorGuard +
-        " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')",
-        body.interest_status, now, now, prior.id, raceId, prior.version, ...actorBindings(account), raceId),
-        account, ['race_entry.updated'], raceId);
-      return json({ id: prior.id, version: prior.version + 1, created: false });
+    // Bulk checkbox sync from the roster, or single enrollment.
+    const ids = Array.isArray(body.member_ids) ? body.member_ids
+      : typeof body.member_id === 'string' && body.member_id.trim() ? [body.member_id] : null;
+    requireValue(ids && ids.every(id => typeof id === 'string' && id.trim()), 400, '請勾選隊員。');
+    const unique = [...new Set(ids)];
+    for (const memberId of unique) {
+      requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
+        400, '找不到這位隊員。');
     }
-    const newId = crypto.randomUUID();
-    await commitChange(db, sql(db,
-      'INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) ' +
-      'SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard +
-      " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')" +
-      ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)',
-      newId, raceId, body.member_id, body.interest_status, now, now, now,
-      ...actorBindings(account), raceId, body.member_id),
-      account, ['race_entry.created'], raceId);
-    return json({ id: newId, version: 1, created: true }, 201);
+    const current = await sql(db, 'SELECT id,member_id FROM race_entries WHERE race_id=?', raceId).all();
+    const currentIds = new Set(current.results.map(row => row.member_id));
+    const now = timestamp();
+    const writes = [];
+    const actions = [];
+    for (const memberId of unique) {
+      if (!currentIds.has(memberId)) {
+        writes.push(sql(db,
+          'INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) ' +
+          "VALUES (?,?,?,'interested',?,?,?)", crypto.randomUUID(), raceId, memberId, now, now, now));
+        actions.push('race_entry.created');
+      }
+    }
+    if (Array.isArray(body.member_ids)) {
+      for (const row of current.results) {
+        if (!unique.includes(row.member_id)) {
+          writes.push(sql(db, 'DELETE FROM race_entries WHERE id=? AND race_id=?', row.id, raceId));
+          actions.push('race_entry.removed');
+        }
+      }
+    }
+    if (writes.length) {
+      await db.batch([...writes, auditAfterWrite(db, account, [...new Set(actions)], raceId)]);
+    }
+    return json({ ok: true, enrolled: unique.length, changed: writes.length },
+      writes.length && !Array.isArray(body.member_ids) ? 201 : 200);
+  }
+  if (entryId && sub === 'values' && method === 'PUT') {
+    const body = await bodyOf(request);
+    requireValue(body.values && typeof body.values === 'object' && !Array.isArray(body.values),
+      400, '補件值格式有誤。');
+    const entry = await sql(db, 'SELECT id FROM race_entries WHERE id=? AND race_id=?', entryId, raceId).first();
+    requireValue(entry, 404, '找不到報名紀錄。');
+    await upsertFieldValues(db, entry, await raceFieldsOf(db, raceId), body.values,
+      Boolean(body.checked), account, raceId);
+    return json({ ok: true });
   }
   if (entryId && method === 'PATCH') {
     const body = await bodyOf(request);
     requireValue(raceProcessingStatuses.includes(body.processing_status), 400, '請選擇有效處理狀態。');
     const prior = await sql(db, 'SELECT id,version,processing_status FROM race_entries WHERE id=? AND race_id=?',
       entryId, raceId).first();
-    requireValue(prior, 404, '找不到意願紀錄。');
-    requireValue(body.version === prior.version, 409, '意願紀錄已修改，請重新整理後重試。');
+    requireValue(prior, 404, '找不到報名紀錄。');
+    requireValue(body.version === prior.version, 409, '報名紀錄已修改，請重新整理後重試。');
     const now = timestamp();
     await commitChange(db, sql(db,
       'UPDATE race_entries SET processing_status=?,confirmed_at=?,updated_at=?,version=version+1 ' +
@@ -182,14 +300,25 @@ async function raceEntryApi(request, db, method, raceId, entryId, account) {
       account, ['race_entry.processed'], raceId);
     return json({ ok: true, version: prior.version + 1 });
   }
+  if (entryId && method === 'DELETE') {
+    const body = await bodyOf(request);
+    const prior = await sql(db, 'SELECT id,version FROM race_entries WHERE id=? AND race_id=?',
+      entryId, raceId).first();
+    requireValue(prior, 404, '找不到報名紀錄。');
+    requireValue(body.version === prior.version, 409, '報名紀錄已修改，請重新整理後重試。');
+    await commitChange(db, sql(db,
+      'DELETE FROM race_entries WHERE id=? AND race_id=? AND version=? AND ' + actorGuard,
+      entryId, raceId, prior.version, ...actorBindings(account)),
+      account, ['race_entry.removed'], raceId);
+    return json({ ok: true });
+  }
   throw new RequestError(405, '此操作不適用。');
 }
-
 
 async function raceApi(request, db, method, id, account, child) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
   if (child?.type === 'fields') return raceFieldApi(request, db, method, id, child.id, account);
-  if (child?.type === 'entries') return raceEntryApi(request, db, method, id, child.id, account);
+  if (child?.type === 'entries') return raceEntryApi(request, db, method, id, child.id, account, child.sub);
   if (child?.type === 'links') return raceLinkApi(request, db, method, id, child.id, account);
   if (!id && method === 'GET') {
     const rows = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all();
@@ -375,9 +504,12 @@ function raceEntryInvalid(status = 404) {
 async function activeRaceLink(db, column, hash) {
   const link = await sql(db,
     'SELECT l.id,l.race_id,l.member_id,l.expires_at,l.revoked_at,l.session_expires_at,' +
-    'r.name AS race_name,r.interest_deadline,m.name AS member_name,m.nickname AS member_nickname ' +
+    'r.name AS race_name,r.supplement_deadline,m.name AS member_name,m.nickname AS member_nickname,' +
+    'm.weight AS member_weight,m.preference AS member_preference,' +
+    'p.contact AS profile_contact,p.emergency_contact AS profile_emergency_contact,p.birthday AS profile_birthday ' +
     'FROM race_links l JOIN race_events r ON r.id=l.race_id ' +
-    'JOIN dispatch_members m ON m.id=l.member_id WHERE l.' + column + '=?', hash).first();
+    'JOIN dispatch_members m ON m.id=l.member_id ' +
+    'LEFT JOIN member_profiles p ON p.member_id=l.member_id WHERE l.' + column + '=?', hash).first();
   if (!link || link.revoked_at || link.expires_at <= timestamp()) return null;
   return link;
 }
@@ -421,6 +553,18 @@ async function raceEntryPage(request, env, url) {
   }
   const link = await raceEntrySession(db, request);
   if (!link) return raceEntryInvalid();
+  // Staff enroll members; the link only lets the member fill missing fields.
+  const entry = await sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
+    link.race_id, link.member_id).first();
+  const memberName = link.member_nickname
+    ? link.member_nickname + '（' + link.member_name + '）' : link.member_name;
+  if (!entry) {
+    return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>${escapeHtml(link.race_name)}</h1>
+<p>隊員：<strong>${escapeHtml(memberName)}</strong></p>
+<p>你目前不在這場賽事的報名名單中，如有疑問請聯絡賽務。</p></section></main>`);
+  }
+  const fields = await raceFieldsOf(db, link.race_id);
   if (request.method === 'POST') {
     const origin = request.headers.get('Origin');
     if (!(origin === url.origin || (!origin && !request.headers.has('Sec-Fetch-Site')))) {
@@ -429,56 +573,58 @@ async function raceEntryPage(request, env, url) {
     requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
       415, '需要表單請求。');
     const raw = await request.text();
-    requireValue(raw.length <= 2000, 413, '內容過長。');
-    const interest = new URLSearchParams(raw).get('interest_status');
-    requireValue(raceInterestStatuses.includes(interest), 400, '請選擇有效意願狀態。');
+    requireValue(raw.length <= 20000, 413, '內容過長。');
+    const form = new URLSearchParams(raw);
     // The session alone decides whose entry this is; any member_id in the
     // submitted form is ignored, so one member cannot write for another.
-    const prior = await sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
-      link.race_id, link.member_id).first();
-    const now = timestamp();
-    const results = await db.batch([
-      sql(db, 'INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) ' +
-        'VALUES (?,?,?,?,?,?,?) ON CONFLICT(race_id,member_id) DO UPDATE SET ' +
-        'interest_status=excluded.interest_status,responded_at=excluded.responded_at,' +
-        'updated_at=excluded.updated_at,version=race_entries.version+1',
-        crypto.randomUUID(), link.race_id, link.member_id, interest, now, now, now),
-      auditAfterWrite(db, { username: '隊員連結' },
-        [prior ? 'race_entry.updated' : 'race_entry.created'], link.race_id),
-      sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', now, link.id),
-    ]);
-    requireValue(results[0].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');
+    const input = {};
+    for (const field of fields) {
+      const key = 'field_' + field.id;
+      if (form.has(key)) input[field.id] = form.get(key);
+      else if (field.field_type === 'checkbox' && form.has('present_' + field.id)) input[field.id] = '';
+    }
+    requireValue(Object.keys(input).length, 400, '沒有要儲存的補件值。');
+    await upsertFieldValues(db, entry, fields, input, false, { username: '隊員連結' }, link.race_id);
+    await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
     return new Response(null, { status: 303, headers: { ...privateHeaders,
       Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
   }
   requireValue(request.method === 'GET', 405, '此操作不適用。');
-  const entry = await sql(db, 'SELECT interest_status FROM race_entries WHERE race_id=? AND member_id=?',
-    link.race_id, link.member_id).first();
-  const current = entry?.interest_status ?? 'undecided';
-  const required = await sql(db,
-    'SELECT label FROM race_fields WHERE race_id=? AND required=1 ORDER BY sort_order, created_at, id',
-    link.race_id).all();
-  const memberName = link.member_nickname
-    ? link.member_nickname + '（' + link.member_name + '）' : link.member_name;
-  const interestLabels = [['interested', '有意願'], ['not_interested', '無意願'], ['undecided', '尚未決定']];
-  return raceEntryHtml('賽事意願填寫', `<main id="main" class="section wrap">
-<section class="admin-card"><p class="kicker">賽事意願填寫</p>
+  const values = await sql(db,
+    'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
+  const state = entryFieldState(link, fields, values.results);
+  const inputFor = field => {
+    const name = 'field_' + field.id;
+    const value = field.value ?? '';
+    if (field.field_type === 'textarea') {
+      return '<textarea name="' + name + '" rows="4" maxlength="5000">' + escapeHtml(value) + '</textarea>';
+    }
+    if (field.field_type === 'select') {
+      return '<select name="' + name + '"><option value="">請選擇</option>' + field.options.map(option =>
+        '<option value="' + escapeHtml(option) + '"' + (option === value ? ' selected' : '') + '>' +
+        escapeHtml(option) + '</option>').join('') + '</select>';
+    }
+    if (field.field_type === 'checkbox') {
+      return '<input type="hidden" name="present_' + field.id + '" value="1">' +
+        '<input type="checkbox" name="' + name + '" value="1"' + (value === '1' ? ' checked' : '') + '>';
+    }
+    const type = field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text';
+    return '<input type="' + type + '" name="' + name + '" maxlength="1000" value="' + escapeHtml(value) + '">';
+  };
+  const editable = state.fields.filter(field => field.source !== 'profile');
+  const carried = state.fields.filter(field => field.source === 'profile');
+  return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
+<section class="admin-card"><p class="kicker">賽事補件</p>
 <h1>${escapeHtml(link.race_name)}</h1>
 <p>隊員：<strong>${escapeHtml(memberName)}</strong></p>
-${link.interest_deadline ? '<p>隊內意願截止：' + escapeHtml(link.interest_deadline.replace('T', ' ')) + '</p>' : ''}
-${url.searchParams.get('saved') === '1' ? '<p role="status">意願已儲存，謝謝你。</p>' : ''}
-<form class="admin-form" method="post" action="/race-entry">
-<fieldset><legend>參賽意願</legend>
-${interestLabels.map(([value, label]) => '<label class="check"><input type="radio" name="interest_status" value="' +
-  value + '"' + (current === value ? ' checked' : '') + ' required>' + label + '</label>').join('')}
-</fieldset>
-<small>勾選有意願只更新意願狀態，正式報名由賽務確認。</small>
-<div class="admin-actions"><button>送出意願</button></div></form></section>
-<section class="admin-card"><h2>待補清單</h2>
-${required.results.length
-  ? '<ul class="admin-list">' + required.results.map(field =>
-      '<li><strong>' + escapeHtml(field.label) + '</strong><p>待補</p></li>').join('') + '</ul>'
-  : '<p>目前沒有必填欄位。</p>'}
-<small>補件填寫尚未開放，賽務會另行通知；這裡只列清單，不收集補件資料。</small>
+${link.supplement_deadline ? '<p>隊內補件截止：' + escapeHtml(link.supplement_deadline.replace('T', ' ')) + '</p>' : ''}
+${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，謝謝你。</p>' : ''}
+<p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
+${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
+<small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
+${editable.length ? `<form class="admin-form" method="post" action="/race-entry">
+${editable.map(field => '<label>' + escapeHtml(field.label) + (field.required ? '（必填）' : '（選填）') +
+  inputFor(field) + '</label>').join('')}
+<div class="admin-actions"><button>送出補件</button></div></form>` : '<p>目前沒有需要你填寫的欄位。</p>'}
 </section></main>`);
 }

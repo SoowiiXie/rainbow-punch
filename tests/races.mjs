@@ -72,6 +72,7 @@ try {
   sqlite.exec(readFileSync(new URL('0007_race_entries.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0008_member_profiles.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0009_race_links.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0010_race_field_values.sql', migrations), 'utf8'));
   sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member-2','合成隊員乙','乙','both',1,'')").run();
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
 
@@ -146,50 +147,64 @@ try {
   await request(fieldsPath + '/' + selectField.id, 409, superActor, 'DELETE', { version: 1 });
   await request(fieldsPath + '/' + selectField.id, 200, superActor, 'DELETE', { version: 2 });
   assert.equal((await request(fieldsPath, 200, superActor)).fields.length, 1);
+  const contactField = await request(fieldsPath, 201, superActor, 'POST',
+    { label: '聯絡方式', field_type: 'text', required: true, profile_source: 'contact' });
+  await request(fieldsPath, 400, superActor, 'POST',
+    { label: '壞來源', field_type: 'text', profile_source: 'national_id' });
+  fields = (await request(fieldsPath, 200, superActor)).fields;
+  assert.equal(fields.find(field => field.id === contactField.id).profile_source, 'contact');
 
-  // Stage 3: interest and processing status only, no supplement data.
+  // Stage 3 revised: staff checkbox enrollment, no member interest form.
   const entriesPath = target + '/entries';
   let entryData = await request(entriesPath, 200, superActor);
   assert.deepEqual(entryData.entries, []);
   assert.equal(entryData.members.length, 2);
-  const entry = await request(entriesPath, 201, superActor, 'POST',
-    { member_id: 'synthetic-member', interest_status: 'interested' });
-  assert.equal(entry.created, true);
-  const entryAgain = await request(entriesPath, 200, superActor, 'POST',
-    { member_id: 'synthetic-member', interest_status: 'undecided' });
-  assert.deepEqual(entryAgain, { id: entry.id, version: 2, created: false });
-  await request(entriesPath, 201, superActor, 'POST',
-    { member_id: 'synthetic-member-2', interest_status: 'not_interested' });
+  assert.ok(entryData.members.every(member => member.enrolled === false));
+  const bulk = await request(entriesPath, 200, superActor, 'POST',
+    { member_ids: ['synthetic-member', 'synthetic-member-2'] });
+  assert.deepEqual(bulk, { ok: true, enrolled: 2, changed: 2 });
   entryData = await request(entriesPath, 200, superActor);
   assert.equal(entryData.entries.length, 2);
-  const mine = entryData.entries.find(row => row.id === entry.id);
-  assert.equal(mine.member_name, '合成隊員');
-  assert.equal(mine.interest_status, 'undecided');
-  assert.equal(mine.processing_status, 'pending');
-  assert.ok(mine.responded_at);
-  assert.equal(mine.confirmed_at, null);
+  assert.ok(entryData.members.every(member => member.enrolled === true));
+  const entry = entryData.entries.find(row => row.member_id === 'synthetic-member');
+  assert.equal(entry.interest_status, 'interested');
+  assert.equal(entry.processing_status, 'pending');
+  // Missing: required text field has no value yet; contact field has no
+  // profile yet either (stage 4 fills it and it becomes carried-in).
+  assert.deepEqual(entry.missing, ['合成欄位甲修訂', '聯絡方式']);
+  const again = await request(entriesPath, 200, superActor, 'POST', { member_id: 'synthetic-member' });
+  assert.equal(again.changed, 0);
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
     await request(entriesPath, status, actor);
-    await request(entriesPath, status, actor, 'POST', { member_id: 'synthetic-member', interest_status: 'interested' });
-    await request(entriesPath + '/' + entry.id, status, actor, 'PATCH', { processing_status: 'confirmed', version: 2 });
+    await request(entriesPath, status, actor, 'POST', { member_ids: [] });
+    await request(entriesPath + '/' + entry.id, status, actor, 'PATCH', { processing_status: 'confirmed', version: 1 });
+    await request(entriesPath + '/' + entry.id, status, actor, 'DELETE', { version: 1 });
+    await request(entriesPath + '/' + entry.id + '/values', status, actor, 'PUT', { values: {} });
   }
-  await request(entriesPath, 400, superActor, 'POST', { member_id: '', interest_status: 'interested' });
-  await request(entriesPath, 400, superActor, 'POST', { member_id: 'no-such-member', interest_status: 'interested' });
-  await request(entriesPath, 400, superActor, 'POST', { member_id: 'synthetic-member', interest_status: 'maybe' });
+  await request(entriesPath, 400, superActor, 'POST', { member_ids: ['no-such-member'] });
+  await request(entriesPath, 400, superActor, 'POST', {});
   await request(path + '/00000000-0000-0000-0000-000000000000/entries', 404, superActor);
   await request(entriesPath + '/00000000-0000-0000-0000-000000000000', 404, superActor, 'PATCH',
     { processing_status: 'confirmed', version: 1 });
-  await request(entriesPath + '/' + entry.id, 400, superActor, 'PATCH', { processing_status: 'done', version: 2 });
-  await request(entriesPath + '/' + entry.id, 200, superActor, 'PATCH', { processing_status: 'confirmed', version: 2 });
-  await request(entriesPath + '/' + entry.id, 409, superActor, 'PATCH', { processing_status: 'rejected', version: 2 });
+  await request(entriesPath + '/' + entry.id, 400, superActor, 'PATCH', { processing_status: 'done', version: 1 });
+  await request(entriesPath + '/' + entry.id, 200, superActor, 'PATCH', { processing_status: 'confirmed', version: 1 });
+  await request(entriesPath + '/' + entry.id, 409, superActor, 'PATCH', { processing_status: 'rejected', version: 1 });
   entryData = await request(entriesPath, 200, superActor);
   const confirmed = entryData.entries.find(row => row.id === entry.id);
   assert.equal(confirmed.processing_status, 'confirmed');
   assert.ok(confirmed.confirmed_at);
-  assert.equal(confirmed.version, 3);
+  assert.equal(confirmed.version, 2);
   assert.throws(() => sqlite.prepare(
     "INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES ('dup',?, 'synthetic-member','x','x')"
   ).run(created.id), /UNIQUE/);
+  // Unchecking removes the member (and later their supplement values).
+  const uncheck = await request(entriesPath, 200, superActor, 'POST', { member_ids: ['synthetic-member'] });
+  assert.equal(uncheck.changed, 1);
+  entryData = await request(entriesPath, 200, superActor);
+  assert.equal(entryData.entries.length, 1);
+  assert.equal(entryData.members.find(m => m.id === 'synthetic-member-2').enrolled, false);
+  await request(entriesPath, 200, superActor, 'POST',
+    { member_ids: ['synthetic-member', 'synthetic-member-2'] });
 
   // Stage 4: permanent member profile, staff-registered, no member account.
   const profilesPath = '/api/admin/member-profiles';
@@ -230,6 +245,41 @@ try {
   assert.doesNotMatch(JSON.stringify(profileAudit), /synthetic-contact|1990-01-02/);
   assert.throws(() => sqlite.prepare(
     "INSERT INTO member_profiles(member_id,created_at,updated_at) VALUES ('synthetic-member','x','x')").run(), /UNIQUE|PRIMARY KEY/);
+
+  // Stage 6: carried-in profile data, missing calculation, staff fill/check.
+  entryData = await request(entriesPath, 200, superActor);
+  let mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
+  assert.deepEqual(mineEntry.missing, ['合成欄位甲修訂']);
+  const contactState = mineEntry.fields.find(field => field.label === '聯絡方式');
+  assert.equal(contactState.source, 'profile');
+  assert.equal(contactState.value, 'synthetic-contact-111');
+  assert.equal(mineEntry.profile.contact, 'synthetic-contact-111');
+  const otherEntry = entryData.entries.find(row => row.member_id === 'synthetic-member-2');
+  assert.deepEqual(otherEntry.missing, ['合成欄位甲修訂', '聯絡方式']);
+  const textFieldId = mineEntry.fields.find(field => field.label === '合成欄位甲修訂').field_id;
+  await request(entriesPath + '/' + mineEntry.id + '/values', 400, superActor, 'PUT',
+    { values: { 'no-such-field': 'x' } });
+  await request(entriesPath + '/00000000-0000-0000-0000-000000000000/values', 404, superActor, 'PUT',
+    { values: { [textFieldId]: 'x' } });
+  const numberField = await request(fieldsPath, 201, superActor, 'POST',
+    { label: '合成數字欄位', field_type: 'number', required: false });
+  await request(entriesPath + '/' + mineEntry.id + '/values', 400, superActor, 'PUT',
+    { values: { [numberField.id]: 'not-a-number' } });
+  await request(entriesPath + '/' + otherEntry.id + '/values', 200, superActor, 'PUT',
+    { values: { [textFieldId]: 'synthetic-supplement-b' }, checked: true });
+  entryData = await request(entriesPath, 200, superActor);
+  const otherAfter = entryData.entries.find(row => row.member_id === 'synthetic-member-2');
+  assert.deepEqual(otherAfter.missing, ['聯絡方式']);
+  const otherValue = otherAfter.fields.find(field => field.field_id === textFieldId);
+  assert.equal(otherValue.source, 'supplement');
+  assert.ok(otherValue.checked_at);
+  assert.throws(() => sqlite.prepare(
+    "INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('dup',?,?,'x','x','x')"
+  ).run(otherEntry.id, textFieldId), /UNIQUE/);
+  const valueAudit = sqlite.prepare(
+    "SELECT actor,action,target FROM audit_log WHERE action='race_field_value.updated'").all();
+  assert.equal(valueAudit.length, 1);
+  assert.doesNotMatch(JSON.stringify(valueAudit), /synthetic-supplement/);
 
   // Stage 5: expiring one-member-one-race links, no member accounts.
   const linksPath = target + '/links';
@@ -292,26 +342,32 @@ try {
   assert.match(memberPage.text, /<strong>合成隊員<\/strong>/);
   assert.doesNotMatch(memberPage.text, /合成隊員乙/);
   assert.match(memberPage.text, /合成欄位甲修訂/);
-  assert.match(memberPage.text, /待補/);
-  assert.match(memberPage.text, /不收集補件資料/);
+  assert.match(memberPage.text, /尚缺：合成欄位甲修訂/);
+  assert.match(memberPage.text, /已由隊員永久資料帶入：聯絡方式/);
+  assert.match(memberPage.text, /個資告知（占位/);
+  assert.doesNotMatch(memberPage.text, /interest_status|參賽意願/);
   assert.doesNotMatch(memberPage.text, new RegExp(tokenA));
 
   // Submitting updates only the session member's entry; a forged member_id
   // in the form is ignored, and cross-origin posts are refused.
   const crossOrigin = await raw('/race-entry', { method: 'POST', cookie: cookieA,
-    body: 'interest_status=not_interested', origin: 'https://other.invalid' });
+    body: 'field_' + textFieldId + '=x', origin: 'https://other.invalid' });
   assert.equal(crossOrigin.status, 403);
   const submitted = await raw('/race-entry', { method: 'POST', cookie: cookieA,
-    body: 'interest_status=interested&member_id=synthetic-member-2', origin: 'https://test.invalid' });
+    body: 'field_' + textFieldId + '=synthetic-supplement-a&member_id=synthetic-member-2',
+    origin: 'https://test.invalid' });
   assert.equal(submitted.status, 303);
   assert.equal(submitted.headers.get('Location'), '/race-entry?saved=1');
   entryData = await request(entriesPath, 200, superActor);
-  assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member').interest_status, 'interested');
-  assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member').processing_status, 'confirmed');
-  assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member-2').interest_status, 'not_interested');
-  assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /意願已儲存/);
+  mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
+  assert.deepEqual(mineEntry.missing, []);
+  assert.equal(mineEntry.fields.find(field => field.field_id === textFieldId).value, 'synthetic-supplement-a');
+  assert.equal(mineEntry.processing_status, 'confirmed');
+  assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member-2')
+    .fields.find(field => field.field_id === textFieldId).value, 'synthetic-supplement-b');
+  assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /補件已儲存/);
   assert.equal((await raw('/race-entry', { method: 'POST', cookie: cookieA,
-    body: 'interest_status=maybe', origin: 'https://test.invalid' })).status, 400);
+    body: 'member_id=synthetic-member-2', origin: 'https://test.invalid' })).status, 400);
 
   // The other member's link sees only their own page.
   const linkB = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member-2' });
@@ -363,13 +419,14 @@ try {
   assert.equal(edited.version, 2);
   assert.deepEqual(sqlite.prepare("SELECT action FROM audit_log WHERE target=? ORDER BY id").all(created.id).map(row => row.action),
     ['race.created', 'race.updated', 'race_field.created', 'race_field.created', 'race_field.updated',
-     'race_field.updated', 'race_field.deleted', 'race_entry.created', 'race_entry.updated',
-     'race_entry.created', 'race_entry.processed', 'race_link.created', 'race_link.created',
-     'race_entry.updated', 'race_link.created', 'race_link.created', 'race_link.revoked']);
-  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events|synthetic-contact|member_profiles|race_links|race-entry/);
+     'race_field.updated', 'race_field.deleted', 'race_field.created', 'race_entry.created',
+     'race_entry.processed', 'race_entry.removed', 'race_entry.created', 'race_field.created', 'race_field_value.updated',
+     'race_link.created', 'race_link.created', 'race_field_value.updated', 'race_link.created',
+     'race_link.created', 'race_link.revoked']);
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events|synthetic-contact|member_profiles|race_links|race-entry|synthetic-supplement/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
-  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested|synthetic-contact|member_profiles|1990-01-02|race_links|race-entry/);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested|synthetic-contact|member_profiles|1990-01-02|race_links|race-entry|synthetic-supplement|race_field_values/);
   assert.equal(exported.member_profiles, undefined);
 
   // Exercise the actual served admin script's tab selection and form/list rendering.
@@ -398,14 +455,15 @@ try {
   assert.match(panel.innerHTML, /合成欄位甲修訂/);
   assert.match(panel.innerHTML, /data-action="delete-race-field"/);
   await vm.runInContext(`showRaceEntries('${created.id}')`, context);
-  assert.match(panel.innerHTML, /意願名單/);
+  assert.match(panel.innerHTML, /報名名單/);
   assert.match(panel.innerHTML, /合成隊員/);
   assert.match(panel.innerHTML, /已確認/);
   assert.match(panel.innerHTML, /data-form="race-entry-process"/);
-  assert.match(panel.innerHTML, /不收集補件個資/);
-  assert.match(panel.innerHTML, /隊員限時連結/);
+  assert.match(panel.innerHTML, /data-form="race-entry-values"/);
+  assert.match(panel.innerHTML, /尚缺：聯絡方式/);
+  assert.match(panel.innerHTML, /隊員補件限時連結/);
   assert.match(panel.innerHTML, /data-form="race-link"/);
-  assert.match(panel.innerHTML, /產生限時連結/);
+  assert.match(panel.innerHTML, /產生補件連結/);
   assert.match(panel.innerHTML, /data-action="revoke-race-link"/);
   assert.doesNotMatch(panel.innerHTML, /race-entry\/[A-Za-z0-9_-]{43}/);
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='members')", context), true);
@@ -420,7 +478,7 @@ try {
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
-  console.log('通過：既有資料保留、草稿與欄位定義、意願 upsert 與處理狀態、隊員永久資料登錄、限時連結與隊員填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含欄位值、公開排船與匯出隔離、後台入口及表單渲染。');
+  console.log('通過：既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });
