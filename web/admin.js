@@ -590,7 +590,6 @@ async function loadMemberRaces(memberId) {
     target.innerHTML = '<h3>各賽事名單與補件連結</h3>' + (races.length ? races.map(race => `
 <section class="admin-card"><h4>${esc(race.race_name)}</h4>
 <p>${race.missing.length ? '⚠ 資料不全，尚缺：' + esc(race.missing.join('、')) : '必填欄位已齊全'}${race.has_photo ? '' : ' · ⚠ 缺參賽個人照片'}</p>
-${race.fields.map(field => `<p>${esc(field.label)}：${esc(field.value ?? '尚未填寫')}</p>`).join('')}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-race-link" data-race-id="${esc(race.race_id)}" data-member-id="${esc(memberId)}">產生補件連結</button></div>
 <div data-member-race-link="${esc(race.race_id)}"></div></section>`).join('')
       : '<p>這位隊員目前沒有報名任何賽事。</p>');
