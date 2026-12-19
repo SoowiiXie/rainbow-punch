@@ -1320,7 +1320,9 @@ async function raceEntryPage(request, env, url) {
 <section class="admin-card"><h1>補件未送出</h1><p>${escapeHtml(error.message)}</p>
 <p><a href="/race-entry">回到補件頁</a></p></section></main>`, error.status);
       }
-      throw error;
+      return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>補件未送出</h1><p>儲存失敗：${escapeHtml(String(error?.message ?? error))}</p>
+<p><a href="/race-entry">回到補件頁</a></p></section></main>`, 500);
     }
   }
   if (request.method !== 'GET') {
