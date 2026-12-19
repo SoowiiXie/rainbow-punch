@@ -381,7 +381,6 @@ ${session.raceMembers.map(member => `<label class="check"><input type="checkbox"
 
 function raceValueInput(field) {
   const name = 'field_' + field.field_id;
-  if (field.source === 'profile') return `<p>已帶入：${esc(field.value)}</p>`;
   if (field.field_type === 'textarea') return `<textarea name="${name}" rows="3" maxlength="5000">${esc(field.value ?? '')}</textarea>`;
   if (field.field_type === 'select') return `<select name="${name}"><option value="">請選擇</option>${field.options.map(option => `<option value="${esc(option)}" ${option === field.value ? 'selected' : ''}>${esc(option)}</option>`).join('')}</select>`;
   if (field.field_type === 'checkbox') return `<input type="checkbox" name="${name}" value="1" ${field.value === '1' ? 'checked' : ''}>`;

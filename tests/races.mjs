@@ -461,7 +461,7 @@ try {
   assert.doesNotMatch(memberPage.text, /合成隊員乙/);
   assert.match(memberPage.text, /合成欄位甲修訂/);
   assert.match(memberPage.text, /尚缺：合成欄位甲修訂/);
-  assert.match(memberPage.text, /已由隊員永久資料帶入：聯絡方式/);
+  assert.match(memberPage.text, /如有錯誤可直接修改後送出/);
   assert.match(memberPage.text, /個資告知（占位/);
   assert.doesNotMatch(memberPage.text, /interest_status|參賽意願/);
   assert.doesNotMatch(memberPage.text, new RegExp(tokenA));

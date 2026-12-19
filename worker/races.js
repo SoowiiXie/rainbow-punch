@@ -236,7 +236,8 @@ async function upsertFieldValues(db, entry, fields, input, checked, account, rac
     const field = byId.get(fieldId);
     requireValue(field, 400, '欄位不存在。');
     const value = validatedFieldValue(field, raw);
-    if (value === null) {
+    const carried = field.profile_source ? profileSourceValue(entry, field.profile_source) : null;
+    if (value === null || value === carried) {
       writes.push(sql(db, 'DELETE FROM race_field_values WHERE entry_id=? AND field_id=?', entry.id, fieldId));
     } else {
       writes.push(sql(db,
@@ -323,7 +324,9 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
     const body = await bodyOf(request);
     requireValue(body.values && typeof body.values === 'object' && !Array.isArray(body.values),
       400, '補件值格式有誤。');
-    const entry = await sql(db, 'SELECT id FROM race_entries WHERE id=? AND race_id=?', entryId, raceId).first();
+    const entry = await sql(db, 'SELECT ' + raceEntryColumns + ' FROM race_entries e ' +
+      'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
+      'WHERE e.id=? AND e.race_id=?', entryId, raceId).first();
     requireValue(entry, 404, '找不到報名紀錄。');
     await upsertFieldValues(db, entry, await raceFieldsOf(db, raceId), body.values,
       Boolean(body.checked), account, raceId);
@@ -1116,8 +1119,9 @@ async function raceEntryAttachments(request, env, url) {
   const wantsJson = request.headers.get('Accept')?.includes('application/json');
   const link = await raceEntrySession(db, request);
   if (!link) return raceEntryInvalid();
-  const entry = await sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
-    link.race_id, link.member_id).first();
+  const entry = await sql(db, 'SELECT ' + raceEntryColumns + ' FROM race_entries e ' +
+    'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
+    'WHERE e.race_id=? AND e.member_id=?', link.race_id, link.member_id).first();
   if (!entry) return raceEntryInvalid();
   try {
     if (url.pathname === '/race-entry/attachments') {
@@ -1192,8 +1196,9 @@ async function raceEntryPage(request, env, url) {
   const link = await raceEntrySession(db, request);
   if (!link) return raceEntryInvalid();
   // Staff enroll members; the link only lets the member fill missing fields.
-  const entry = await sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
-    link.race_id, link.member_id).first();
+  const entry = await sql(db, 'SELECT ' + raceEntryColumns + ' FROM race_entries e ' +
+    'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
+    'WHERE e.race_id=? AND e.member_id=?', link.race_id, link.member_id).first();
   const memberName = link.member_nickname
     ? link.member_nickname + '（' + link.member_name + '）' : link.member_name;
   if (!entry) {
@@ -1265,7 +1270,7 @@ async function raceEntryPage(request, env, url) {
     const type = field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text';
     return '<input type="' + type + '" name="' + name + '" maxlength="1000" value="' + escapeHtml(value) + '">';
   };
-  const editable = state.fields.filter(field => field.source !== 'profile');
+  const editable = state.fields;
   const carried = state.fields.filter(field => field.source === 'profile');
   return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
 <section class="admin-card"><p class="kicker">賽事補件</p>
@@ -1274,7 +1279,7 @@ async function raceEntryPage(request, env, url) {
 ${link.supplement_deadline ? '<p>隊內補件截止：' + escapeHtml(link.supplement_deadline.replace('T', ' ')) + '</p>' : ''}
 ${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，謝謝你。</p>' : ''}
 <p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
-${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
+${carried.length ? '<p>以下資料由永久資料帶入，如有錯誤可直接修改後送出（只改本場賽事，不改永久資料）：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
 <h2>參賽個人照片</h2>
 <p>要換照片直接選新檔案，選完自動上傳並取代舊照片，不用按下方送出。</p>
