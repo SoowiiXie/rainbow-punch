@@ -14,6 +14,7 @@ const events = {
   'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
   'race_entry.created': '新增隊員意願', 'race_entry.updated': '修改隊員意願', 'race_entry.processed': '修改報名處理狀態',
   'member_profile.updated': '更新隊員永久資料',
+  'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -30,7 +31,7 @@ function initialAdminTab() {
   return ['dispatch','river','notices','races','members','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, memberProfiles: [] };
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, memberProfiles: [] };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -101,6 +102,8 @@ function showLogin() {
   session.raceEntries = [];
   session.raceMembers = [];
   session.raceEntryRaceId = null;
+  session.raceLinks = [];
+  session.raceLinkOnce = null;
   session.memberProfiles = [];
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
@@ -323,11 +326,13 @@ function raceEntryForm() {
 async function showRaceEntries(raceId = session.raceEntryRaceId) {
   const panel = document.querySelector('#panel');
   const race = session.races.find(item => item.id === raceId);
-  const { entries, members } = await api('/admin/races/' + raceId + '/entries');
+  const [{ entries, members }, { links }] = await Promise.all([
+    api('/admin/races/' + raceId + '/entries'), api('/admin/races/' + raceId + '/links')]);
   if (!panel.isConnected || session.tab !== 'races') return;
   session.raceEntryRaceId = raceId;
   session.raceEntries = entries;
   session.raceMembers = members;
+  session.raceLinks = links;
   panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? '賽事')}｜意願名單</h2>${raceEntryForm()}
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
 <section class="admin-card"><h2>意願與處理狀態</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
@@ -337,7 +342,22 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
 <form class="admin-form" data-form="race-entry-process" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">
 <label>處理狀態<select name="processing_status">${raceProcessingStatuses.map(([value, label]) =>
   `<option value="${value}" ${entry.processing_status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-<div class="admin-actions"><button class="subtle">更新處理狀態</button></div></form></li>`).join('')}</ul>` : '<p>還沒有意願紀錄。</p>'}</section>`;
+<div class="admin-actions"><button class="subtle">更新處理狀態</button></div></form></li>`).join('')}</ul>` : '<p>還沒有意願紀錄。</p>'}</section>
+<section class="admin-card"><h2>隊員限時連結</h2>
+<p>一人一場專屬連結，隊員不需辦帳號；請用已確認的管道私下傳給隊員，不要公開張貼。重新產生會撤銷該隊員先前的連結。</p>
+${session.raceLinkOnce ? `<form class="admin-form"><label>新連結（只顯示這一次，請立即複製傳給隊員）
+<input id="race-link-once" readonly value="${esc(session.raceLinkOnce)}"></label>
+<div class="admin-actions"><button type="button" data-action="copy-race-link">複製連結</button></div></form>` : ''}
+<form class="admin-form" data-form="race-link">
+<div class="form-grid"><label>隊員<select name="member_id" required>${members.map(member =>
+    `<option value="${esc(member.id)}">${esc(raceMemberName(member))}${member.active ? '' : '（停用）'}</option>`).join('')}</select></label>
+<label>有效天數<input name="days" type="number" min="1" max="30" value="7" required></label></div>
+<div class="admin-actions"><button>產生限時連結</button></div></form>
+${links.length ? `<ul class="admin-list">${links.map(link => `<li>
+<strong>${esc(raceMemberName({ name: link.member_name, nickname: link.member_nickname }))}</strong>
+<p>${{ active: '有效', expired: '已過期', revoked: '已撤銷' }[link.status] ?? esc(link.status)} · 到期：${esc(link.expires_at.replace('T', ' ').slice(0, 16))}${link.last_used_at ? ' · 最後使用：' + esc(link.last_used_at.replace('T', ' ').slice(0, 16)) : ''}</p>
+${link.status === 'active' ? `<div class="admin-actions"><button class="danger" type="button" data-action="revoke-race-link" data-id="${esc(link.id)}">撤銷連結</button></div>` : ''}
+</li>`).join('')}</ul>` : '<p>還沒有產生過連結。</p>'}</section>`;
 }
 
 function memberProfileForm(member = {}) {
@@ -577,6 +597,14 @@ app.addEventListener('submit', async event => {
         await showRaceEntries();
         message('報名處理狀態已更新。');
         break;
+      case 'race-link': {
+        data.days = Number(data.days);
+        const created = await api('/admin/races/' + session.raceEntryRaceId + '/links', 'POST', data);
+        session.raceLinkOnce = created.url;
+        await showRaceEntries();
+        message('限時連結已產生，只顯示這一次，請立即複製。');
+        break;
+      }
       case 'member-profile':
         data.version = Number(form.dataset.version);
         await api('/admin/member-profiles/' + encodeURIComponent(id), 'PUT', data);
@@ -680,6 +708,8 @@ app.addEventListener('click', async event => {
         session.raceEntryRaceId = null;
         session.raceEntries = [];
         session.raceMembers = [];
+        session.raceLinks = [];
+        session.raceLinkOnce = null;
         await showRaces();
         break;
       case 'edit-race-field':
@@ -714,6 +744,21 @@ app.addEventListener('click', async event => {
         }
         break;
       }
+      case 'copy-race-link': {
+        const input = document.querySelector('#race-link-once');
+        input.select();
+        try { await navigator.clipboard.writeText(input.value); message('連結已複製。'); }
+        catch { message('請手動複製選取的連結。', true); }
+        break;
+      }
+      case 'revoke-race-link':
+        if (confirm('確定要撤銷這條連結？隊員將無法再用它填寫。')) {
+          await api('/admin/races/' + session.raceEntryRaceId + '/links/' + id, 'DELETE');
+          session.raceLinkOnce = null;
+          await showRaceEntries();
+          message('連結已撤銷。');
+        }
+        break;
       case 'edit-member-profile':
         editMemberProfile(session.memberProfiles.find(member => member.member_id === id));
         break;

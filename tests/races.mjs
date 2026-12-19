@@ -49,6 +49,18 @@ async function request(url, expected, actor, method = 'GET', body, origin) {
   return response.headers.get('Content-Type').includes('application/json') ? JSON.parse(text) : text;
 }
 
+async function raw(url, { method = 'GET', cookie, body, origin } = {}) {
+  const headers = new Headers();
+  if (cookie) headers.set('Cookie', cookie);
+  if (origin) headers.set('Origin', origin);
+  if (body !== undefined) headers.set('Content-Type', 'application/x-www-form-urlencoded');
+  const response = await worker.fetch(new Request('https://test.invalid' + url, {
+    headers, method, redirect: 'manual', ...(body !== undefined ? { body } : {}),
+  }), env);
+  return { status: response.status, headers: response.headers, text: await response.text() };
+}
+const tokenOf = url => url.split('/race-entry/')[1];
+
 try {
   // Simulate upgrading the existing schema, retaining a synthetic member.
   for (const name of readdirSync(migrations).sort().filter(name => name < '0005_')) {
@@ -59,6 +71,7 @@ try {
   sqlite.exec(readFileSync(new URL('0006_race_fields.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0007_race_entries.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0008_member_profiles.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0009_race_links.sql', migrations), 'utf8'));
   sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member-2','合成隊員乙','乙','both',1,'')").run();
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
 
@@ -218,6 +231,124 @@ try {
   assert.throws(() => sqlite.prepare(
     "INSERT INTO member_profiles(member_id,created_at,updated_at) VALUES ('synthetic-member','x','x')").run(), /UNIQUE|PRIMARY KEY/);
 
+  // Stage 5: expiring one-member-one-race links, no member accounts.
+  const linksPath = target + '/links';
+  assert.deepEqual(await request(linksPath, 200, superActor), { links: [] });
+  const linkA = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member' });
+  const tokenA = tokenOf(linkA.url);
+  assert.match(linkA.url, /^https:\/\/test\.invalid\/race-entry\/[A-Za-z0-9_-]{43}$/);
+  assert.ok(Date.parse(linkA.expires_at) > Date.now() + 6 * 86400000);
+  const storedA = sqlite.prepare('SELECT * FROM race_links WHERE id=?').get(linkA.id);
+  assert.equal(storedA.token_hash, createHash('sha256').update(tokenA).digest('hex'));
+  assert.doesNotMatch(JSON.stringify(storedA), new RegExp(tokenA.replace(/[-]/g, '\\-')));
+  let linkData = await request(linksPath, 200, superActor);
+  assert.equal(linkData.links.length, 1);
+  assert.equal(linkData.links[0].status, 'active');
+  assert.doesNotMatch(JSON.stringify(linkData), new RegExp(tokenA + '|' + storedA.token_hash));
+  for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
+    await request(linksPath, status, actor);
+    await request(linksPath, status, actor, 'POST', { member_id: 'synthetic-member' });
+    await request(linksPath + '/' + linkA.id, status, actor, 'DELETE', {});
+  }
+  await request(linksPath, 403, superActor, 'POST', { member_id: 'synthetic-member' }, 'https://other.invalid');
+  await request(linksPath, 400, superActor, 'POST', { member_id: 'no-such-member' });
+  await request(linksPath, 400, superActor, 'POST', { member_id: 'synthetic-member', days: 0 });
+  await request(linksPath, 400, superActor, 'POST', { member_id: 'synthetic-member', days: 31 });
+  await request(linksPath, 400, superActor, 'POST', { member_id: 'synthetic-member', days: 1.5 });
+
+  // Unknown, expired and revoked links all answer identically.
+  const invalidBodies = [];
+  const unknown = await raw('/race-entry/' + 'A'.repeat(43));
+  assert.equal(unknown.status, 404);
+  invalidBodies.push(unknown.text);
+  assert.equal((await raw('/race-entry/not-a-token')).status, 404);
+  const expiring = await request(linksPath, 201, superActor, 'POST',
+    { member_id: 'synthetic-member-2', days: 1 });
+  sqlite.prepare('UPDATE race_links SET expires_at=? WHERE id=?')
+    .run(new Date(Date.now() - 1000).toISOString(), expiring.id);
+  const expired = await raw('/race-entry/' + tokenOf(expiring.url));
+  assert.equal(expired.status, 404);
+  invalidBodies.push(expired.text);
+  assert.equal((await request(linksPath, 200, superActor)).links
+    .find(link => link.id === expiring.id).status, 'expired');
+
+  // Exchange: token leaves the URL, session cookie is HttpOnly/Secure.
+  const exchange = await raw('/race-entry/' + tokenA);
+  assert.equal(exchange.status, 303);
+  assert.equal(exchange.headers.get('Location'), '/race-entry');
+  const setCookie = exchange.headers.get('Set-Cookie');
+  assert.match(setCookie, /^__Host-rp_race=[A-Za-z0-9_-]{43}; Max-Age=\d+; Path=\/; Secure; HttpOnly; SameSite=Lax$/);
+  assert.doesNotMatch(setCookie + exchange.headers.get('Location'), new RegExp(tokenA));
+  const cookieA = setCookie.split(';')[0];
+  const storedSession = sqlite.prepare('SELECT session_hash,last_used_at FROM race_links WHERE id=?').get(linkA.id);
+  assert.equal(storedSession.session_hash,
+    createHash('sha256').update(cookieA.split('=')[1]).digest('hex'));
+  assert.ok(storedSession.last_used_at);
+  assert.equal((await raw('/race-entry')).status, 404);
+
+  const memberPage = await raw('/race-entry', { cookie: cookieA });
+  assert.equal(memberPage.status, 200);
+  assert.match(memberPage.text, /合成修訂賽事/);
+  assert.match(memberPage.text, /<strong>合成隊員<\/strong>/);
+  assert.doesNotMatch(memberPage.text, /合成隊員乙/);
+  assert.match(memberPage.text, /合成欄位甲修訂/);
+  assert.match(memberPage.text, /待補/);
+  assert.match(memberPage.text, /不收集補件資料/);
+  assert.doesNotMatch(memberPage.text, new RegExp(tokenA));
+
+  // Submitting updates only the session member's entry; a forged member_id
+  // in the form is ignored, and cross-origin posts are refused.
+  const crossOrigin = await raw('/race-entry', { method: 'POST', cookie: cookieA,
+    body: 'interest_status=not_interested', origin: 'https://other.invalid' });
+  assert.equal(crossOrigin.status, 403);
+  const submitted = await raw('/race-entry', { method: 'POST', cookie: cookieA,
+    body: 'interest_status=interested&member_id=synthetic-member-2', origin: 'https://test.invalid' });
+  assert.equal(submitted.status, 303);
+  assert.equal(submitted.headers.get('Location'), '/race-entry?saved=1');
+  entryData = await request(entriesPath, 200, superActor);
+  assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member').interest_status, 'interested');
+  assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member').processing_status, 'confirmed');
+  assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member-2').interest_status, 'not_interested');
+  assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /意願已儲存/);
+  assert.equal((await raw('/race-entry', { method: 'POST', cookie: cookieA,
+    body: 'interest_status=maybe', origin: 'https://test.invalid' })).status, 400);
+
+  // The other member's link sees only their own page.
+  const linkB = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member-2' });
+  const exchangeB = await raw('/race-entry/' + tokenOf(linkB.url));
+  const cookieB = exchangeB.headers.get('Set-Cookie').split(';')[0];
+  const pageB = await raw('/race-entry', { cookie: cookieB });
+  assert.match(pageB.text, /乙（合成隊員乙）/);
+  assert.doesNotMatch(pageB.text, /<strong>合成隊員<\/strong>/);
+
+  // Reissuing revokes the previous link; explicit revoke kills the session.
+  const linkA2 = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member' });
+  const replaced = await raw('/race-entry/' + tokenA);
+  assert.equal(replaced.status, 404);
+  invalidBodies.push(replaced.text);
+  const exchangeA2 = await raw('/race-entry/' + tokenOf(linkA2.url));
+  const cookieA2 = exchangeA2.headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await raw('/race-entry', { cookie: cookieA2 })).status, 200);
+  assert.deepEqual(await request(linksPath + '/' + linkA2.id, 200, superActor, 'DELETE', {}), { ok: true });
+  await request(linksPath + '/' + linkA2.id, 409, superActor, 'DELETE', {});
+  await request(linksPath + '/00000000-0000-0000-0000-000000000000', 404, superActor, 'DELETE', {});
+  const revoked = await raw('/race-entry/' + tokenOf(linkA2.url));
+  assert.equal(revoked.status, 404);
+  invalidBodies.push(revoked.text);
+  assert.equal((await raw('/race-entry', { cookie: cookieA2 })).status, 404);
+  assert.ok(invalidBodies.every(body => body === invalidBodies[0]));
+  assert.doesNotMatch(invalidBodies[0], /合成隊員|合成修訂賽事/);
+  const linkAudit = sqlite.prepare(
+    "SELECT actor,action,target FROM audit_log WHERE action LIKE 'race_link.%' ORDER BY id").all();
+  assert.deepEqual(linkAudit.map(row => row.action),
+    ['race_link.created', 'race_link.created', 'race_link.created', 'race_link.created', 'race_link.revoked']);
+  assert.doesNotMatch(JSON.stringify(linkAudit),
+    new RegExp([tokenA, tokenOf(linkB.url), tokenOf(linkA2.url), storedA.token_hash].join('|')));
+  assert.throws(() => sqlite.prepare(
+    "INSERT INTO race_links(id,token_hash,race_id,member_id,expires_at,created_by,created_at) VALUES ('dup',?,?,?,'2999-01-01','x','x')"
+  ).run(storedA.token_hash, created.id, 'synthetic-member'), /UNIQUE/);
+
+
   // Reopen the local file and reload via the Worker API, not an in-memory UI cache.
   sqlite.close();
   sqlite = new DatabaseSync(dbPath);
@@ -233,11 +364,12 @@ try {
   assert.deepEqual(sqlite.prepare("SELECT action FROM audit_log WHERE target=? ORDER BY id").all(created.id).map(row => row.action),
     ['race.created', 'race.updated', 'race_field.created', 'race_field.created', 'race_field.updated',
      'race_field.updated', 'race_field.deleted', 'race_entry.created', 'race_entry.updated',
-     'race_entry.created', 'race_entry.processed']);
-  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events|synthetic-contact|member_profiles/);
+     'race_entry.created', 'race_entry.processed', 'race_link.created', 'race_link.created',
+     'race_entry.updated', 'race_link.created', 'race_link.created', 'race_link.revoked']);
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events|synthetic-contact|member_profiles|race_links|race-entry/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
-  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested|synthetic-contact|member_profiles|1990-01-02/);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested|synthetic-contact|member_profiles|1990-01-02|race_links|race-entry/);
   assert.equal(exported.member_profiles, undefined);
 
   // Exercise the actual served admin script's tab selection and form/list rendering.
@@ -271,6 +403,11 @@ try {
   assert.match(panel.innerHTML, /已確認/);
   assert.match(panel.innerHTML, /data-form="race-entry-process"/);
   assert.match(panel.innerHTML, /不收集補件個資/);
+  assert.match(panel.innerHTML, /隊員限時連結/);
+  assert.match(panel.innerHTML, /data-form="race-link"/);
+  assert.match(panel.innerHTML, /產生限時連結/);
+  assert.match(panel.innerHTML, /data-action="revoke-race-link"/);
+  assert.doesNotMatch(panel.innerHTML, /race-entry\/[A-Za-z0-9_-]{43}/);
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='members')", context), true);
   assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='members')", context), false);
   vm.runInContext("session.tab = 'members'", context);
@@ -283,7 +420,7 @@ try {
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
-  console.log('通過：既有資料保留、草稿與欄位定義、意願 upsert 與處理狀態、隊員永久資料登錄、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含欄位值、公開排船與匯出隔離、後台入口及表單渲染。');
+  console.log('通過：既有資料保留、草稿與欄位定義、意願 upsert 與處理狀態、隊員永久資料登錄、限時連結與隊員填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含欄位值、公開排船與匯出隔離、後台入口及表單渲染。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });

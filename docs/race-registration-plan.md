@@ -43,6 +43,19 @@
 - 稽核動作：`member_profile.updated`，target 為隊員 ID；稽核不記錄任何欄位值。
 - 匯出隔離：profile 不進公開排船、MCP 與業務匯出，測試驗證。
 
+### 第 5 項「限時連結與隊員填寫」
+
+- `drizzle/0009_race_links.sql`：`race_links`，一人一場限時連結，只存 token 的 SHA-256 雜湊（`token_hash` 唯一），含 `race_id`、`member_id`（皆 cascade）、`expires_at`、`revoked_at`、`created_by`、`created_at`、`last_used_at`；交換後的短效 session 同樣只存雜湊（`session_hash`、`session_expires_at`）。明文 token（32 bytes、base64url）只在建立回應出現一次，不存 DB、不進稽核／日誌。
+- 後台 API（僅超級管理員、僅草稿賽事，沿用 session、同源 JSON、actorGuard、稽核模式）：
+  - `GET /api/admin/races/:raceId/links`（連結狀態清單，不回 token 與雜湊）
+  - `POST /api/admin/races/:raceId/links`（指定隊員與有效天數 1–30、預設 7 天，回傳完整連結一次；重新產生會撤銷該隊員同場先前連結）
+  - `DELETE /api/admin/races/:raceId/links/:linkId`（撤銷，同時清除 session）
+- 隊員頁：`GET /race-entry/<token>` 驗證雜湊、到期與撤銷，交換為 2 小時（不超過連結到期）HttpOnly／Secure／SameSite=Lax cookie session 後 303 轉址 `/race-entry`，token 離開網址。頁面顯示隊員姓名、賽事名、意願截止與意願勾選（有意願／無意願／尚未決定），送出（`POST /race-entry`，同源檢查）只更新 session 本人的 `race_entries`，表單內的 `member_id` 一律忽略。必填欄位列為「待補」清單占位，本階段不收補件個資（第 6 項才收值）。手機版面沿用站內樣式。
+- 安全：不存在／過期／撤銷的連結與 session 回應完全一致，不洩漏隊員或賽事；交換端點以 IP 做基本 rate limit；撤銷即令既有 session 失效。
+- 後台：意願名單頁新增「隊員限時連結」區，產生連結（只顯示一次、可複製）、看狀態與到期、撤銷；明示須以已確認管道私下傳送、不要公開張貼。
+- 稽核動作：`race_link.created`、`race_link.revoked`，target 為賽事 UUID，不含 token；隊員送出意願以 actor「隊員連結」記 `race_entry.created`／`race_entry.updated`。
+- 匯出隔離：連結與 token 不進公開排船、MCP 與業務匯出，測試驗證。
+
 ## 驗收（僅隔離資料）
 
 ```sh
@@ -52,17 +65,11 @@ npm run test:races
 npm run test:dispatch
 ```
 
-`tests/races.mjs` 涵蓋欄位 CRUD、排序、意願 upsert 與處理狀態、隊員永久資料 upsert、唯一性、權限阻擋（未登入／一般管理員／待改密碼）、驗證錯誤、版本衝突、稽核（不含欄位值）、匯出隔離與後台欄位／意願／隊員資料頁渲染。禁止使用 wrangler remote、正式 D1 migration 或部署指令做本機驗收；正式 migration 與部署由站主流程處理。
+`tests/races.mjs` 涵蓋欄位 CRUD、排序、意願 upsert 與處理狀態、隊員永久資料 upsert、限時連結（雜湊儲存、DB／稽核無明文、到期／撤銷／不存在回應一致、交換 session、甲不能改乙、意願送出、重發撤銷舊連結）、唯一性、權限阻擋（未登入／一般管理員／待改密碼）、驗證錯誤、版本衝突、稽核（不含欄位值與 token）、匯出隔離與後台欄位／意願／隊員資料／限時連結頁渲染。禁止使用 wrangler remote、正式 D1 migration 或部署指令做本機驗收；正式 migration 與部署由站主流程處理。
 
-## 後續規劃（第 5 至第 8 項）
+## 後續規劃（第 6 至第 8 項）
 
 > 以下規劃由 Muse 在未看到 GPT 原始八項清單的情況下，依 `docs/race-registration-meeting-proposal.md`（12/21 資訊組會議提案）先寫的一版，2026-12-19 經站主授權制定；同日站主決策調整順序：隊員資料永久保存、幹部一次性登錄、不辦隊員帳號（LINE Login 日後再評估），故隊員永久資料登錄提前為第 4 項。GPT 原清單若日後找回，以站主確認後的新版為準，並在此註明取代關係。
-
-### 第 5 項「限時連結與隊員填寫」
-
-- 一人一場限時連結：只存雜湊、隊員、賽事、到期與撤銷狀態；可撤銷／重發，交換授權後移除網址中的代碼。隊員不辦帳號，幹部以既有管道發送連結。
-- 隊員手機頁：看自己的意願、勾選意願、看自己的缺件清單（依第 2 項欄位定義與第 6 項補件值計算）。
-- 驗證甲隊員讀不到乙隊員、連結到期／撤銷即失效。
 
 ### 第 6 項「補件值與缺件計算」
 
@@ -84,5 +91,5 @@ npm run test:dispatch
 
 ## 接手資訊
 
-- 下一項為第 5 項「限時連結與隊員填寫」：以 `race_entries` 為隊員意願基礎、`member_profiles` 為永久資料，連結只存雜湊、可撤銷／重發，隊員不辦帳號、只能看自己的意願與缺件。接手前先讀根目錄 `AGENTS.md`、本文件、第 1 項交接與會議提案，並同步最新 `main`。正式部署分支為 `main`，站主委託的小幅變更可直接推 main；隊員與其 AI 開分支 PR 到 main。
+- 下一項為第 6 項「補件值與缺件計算」：以第 5 項限時連結 session 為隊員身分、`race_fields` 為欄位定義，新增 `race_field_values` 收補件值並計算缺件，填寫時帶入第 4 項永久資料；隊員頁 `/race-entry` 的待補清單屆時改為依補件值計算。接手前先讀根目錄 `AGENTS.md`、本文件、第 1 項交接與會議提案，並同步最新 `main`。正式部署分支為 `main`，站主委託的小幅變更可直接推 main；隊員與其 AI 開分支 PR 到 main。
 - 未決事項：正式欄位待核准空白報名表；個資收集範圍、保留期限、賽務授權、財務可見範圍等 12/21 會議決議。決議前各階段只用合成資料，不收集真人個資。

@@ -189,7 +189,7 @@ async function api(request, env, url) {
   const profiles = path.match(/^\/api\/admin\/member-profiles(?:\/([^/]+))?$/);
   if (profiles) return memberProfileApi(request, db, method,
     profiles[1] ? decodeURIComponent(profiles[1]) : null, account);
-  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries)(?:\/([a-f0-9-]{36}))?)?)?$/);
+  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links)(?:\/([a-f0-9-]{36}))?)?)?$/);
   if (races) return raceApi(request, db, method, races[1], account,
     races[2] ? { type: races[2], id: races[3] ?? null } : undefined);
   if (path === '/api/admin/river') return manageRiver(request, env, account);
@@ -243,6 +243,9 @@ export default {
       const url = new URL(request.url);
       if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
       if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
+      if (url.pathname === '/race-entry' || url.pathname.startsWith('/race-entry/')) {
+        return await raceEntryPage(request, env, url);
+      }
       if (url.pathname.startsWith('/api/')) return await api(request, env, url);
       return await page(url, env);
     } catch (error) {

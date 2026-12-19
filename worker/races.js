@@ -190,6 +190,7 @@ async function raceApi(request, db, method, id, account, child) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
   if (child?.type === 'fields') return raceFieldApi(request, db, method, id, child.id, account);
   if (child?.type === 'entries') return raceEntryApi(request, db, method, id, child.id, account);
+  if (child?.type === 'links') return raceLinkApi(request, db, method, id, child.id, account);
   if (!id && method === 'GET') {
     const rows = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all();
     return json({ races: rows.results });
@@ -286,4 +287,198 @@ async function memberProfileApi(request, db, method, memberId, account) {
     return json({ member_id: memberId, version: prior.version + 1, created: false });
   }
   throw new RequestError(405, '此操作不適用。');
+}
+
+// Stage 5: one-member-one-race expiring links. Members have no accounts;
+// staff send the link through an already-confirmed channel. Only SHA-256
+// hashes of the token and of the exchanged session are stored, and neither
+// plaintext ever enters the audit log.
+const raceLinkCookie = '__Host-rp_race';
+const raceLinkSessionLifetime = 2 * 60 * 60 * 1000;
+
+function base64UrlToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function raceLinkApi(request, db, method, raceId, linkId, account) {
+  await draftRace(db, raceId);
+  if (!linkId && method === 'GET') {
+    const rows = await sql(db,
+      'SELECT l.id,l.race_id,l.member_id,l.expires_at,l.revoked_at,l.created_by,l.created_at,l.last_used_at,' +
+      'm.name AS member_name,m.nickname AS member_nickname ' +
+      'FROM race_links l JOIN dispatch_members m ON m.id=l.member_id WHERE l.race_id=? ' +
+      'ORDER BY l.created_at DESC, l.id', raceId).all();
+    const now = timestamp();
+    return json({ links: rows.results.map(row => ({ ...row,
+      status: row.revoked_at ? 'revoked' : row.expires_at <= now ? 'expired' : 'active' })) });
+  }
+  if (!linkId && method === 'POST') {
+    const body = await bodyOf(request);
+    requireValue(typeof body.member_id === 'string' && body.member_id.trim(), 400, '請選擇隊員。');
+    const days = body.days === undefined || body.days === null || body.days === '' ? 7 : Number(body.days);
+    requireValue(Number.isInteger(days) && days >= 1 && days <= 30, 400, '有效天數須為 1–30 的整數。');
+    const member = await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', body.member_id).first();
+    requireValue(member, 400, '找不到這位隊員。');
+    const token = base64UrlToken();
+    const newId = crypto.randomUUID();
+    const now = timestamp();
+    const expiresAt = new Date(Date.now() + days * 86400000).toISOString();
+    // Reissuing replaces any still-active link for the same member and race.
+    const results = await db.batch([
+      sql(db, 'UPDATE race_links SET revoked_at=? WHERE race_id=? AND member_id=? AND revoked_at IS NULL AND ' + actorGuard,
+        now, raceId, body.member_id, ...actorBindings(account)),
+      sql(db, 'INSERT INTO race_links (id,token_hash,race_id,member_id,expires_at,created_by,created_at) ' +
+        'SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard +
+        " AND EXISTS (SELECT 1 FROM race_events WHERE id=? AND status='draft')" +
+        ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)',
+        newId, await digest(token), raceId, body.member_id, expiresAt, account.username, now,
+        ...actorBindings(account), raceId, body.member_id),
+      auditAfterWrite(db, account, ['race_link.created'], raceId),
+    ]);
+    requireValue(results[1].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');
+    return json({ id: newId, member_id: body.member_id, expires_at: expiresAt,
+      url: new URL(request.url).origin + '/race-entry/' + token }, 201);
+  }
+  if (linkId && method === 'DELETE') {
+    await bodyOf(request);
+    const prior = await sql(db, 'SELECT id,revoked_at FROM race_links WHERE id=? AND race_id=?', linkId, raceId).first();
+    requireValue(prior, 404, '找不到限時連結。');
+    requireValue(!prior.revoked_at, 409, '這條連結已經撤銷。');
+    await commitChange(db, sql(db,
+      'UPDATE race_links SET revoked_at=?,session_hash=NULL,session_expires_at=NULL ' +
+      'WHERE id=? AND race_id=? AND revoked_at IS NULL AND ' + actorGuard,
+      timestamp(), linkId, raceId, ...actorBindings(account)),
+      account, ['race_link.revoked'], raceId);
+    return json({ ok: true });
+  }
+  throw new RequestError(405, '此操作不適用。');
+}
+
+function raceEntryHtml(title, content, status = 200, headers = {}) {
+  return new Response(shell(title + '｜彩虹重擊 Rainbow Punch', content, '/race-entry', 'official'), { status, headers: {
+    ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
+    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    'Referrer-Policy': 'no-referrer', ...headers } });
+}
+
+// One identical response for unknown, expired and revoked links/sessions,
+// so the page never reveals which case occurred or whose link it was.
+function raceEntryInvalid(status = 404) {
+  return raceEntryHtml('連結無效', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>連結無效或已過期</h1>
+<p>請聯絡賽務重新發送專屬連結。</p></section></main>`, status);
+}
+
+async function activeRaceLink(db, column, hash) {
+  const link = await sql(db,
+    'SELECT l.id,l.race_id,l.member_id,l.expires_at,l.revoked_at,l.session_expires_at,' +
+    'r.name AS race_name,r.interest_deadline,m.name AS member_name,m.nickname AS member_nickname ' +
+    'FROM race_links l JOIN race_events r ON r.id=l.race_id ' +
+    'JOIN dispatch_members m ON m.id=l.member_id WHERE l.' + column + '=?', hash).first();
+  if (!link || link.revoked_at || link.expires_at <= timestamp()) return null;
+  return link;
+}
+
+async function raceEntrySession(db, request) {
+  const token = request.headers.get('Cookie')
+    ?.match(/(?:^|;\s*)__Host-rp_race=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1];
+  if (!token) return null;
+  const link = await activeRaceLink(db, 'session_hash', await digest(token));
+  if (!link || !link.session_expires_at || link.session_expires_at <= timestamp()) return null;
+  return link;
+}
+
+async function raceEntryPage(request, env, url) {
+  const db = env.DB;
+  const token = url.pathname === '/race-entry' ? null : url.pathname.slice('/race-entry/'.length);
+  if (token !== null) {
+    // Exchange the link token for a short HttpOnly session, then redirect so
+    // the token leaves the address bar, history and referrer.
+    if (request.method !== 'GET' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return raceEntryInvalid();
+    try {
+      await rateLimit(db, [['race-link-ip:' + (request.headers.get('CF-Connecting-IP') ?? 'unknown'), 60]]);
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 429) return raceEntryInvalid(429);
+      throw error;
+    }
+    const link = await activeRaceLink(db, 'token_hash', await digest(token));
+    if (!link) return raceEntryInvalid();
+    const session = base64UrlToken();
+    const sessionExpires = Math.min(Date.parse(link.expires_at), Date.now() + raceLinkSessionLifetime);
+    const updated = await sql(db,
+      'UPDATE race_links SET session_hash=?,session_expires_at=?,last_used_at=? ' +
+      'WHERE id=? AND revoked_at IS NULL AND expires_at>?',
+      await digest(session), new Date(sessionExpires).toISOString(), timestamp(), link.id, timestamp()).run();
+    if (!updated.meta.changes) return raceEntryInvalid();
+    const maxAge = Math.max(1, Math.floor((sessionExpires - Date.now()) / 1000));
+    return new Response(null, { status: 303, headers: { ...privateHeaders, Location: '/race-entry',
+      'Referrer-Policy': 'no-referrer',
+      'Set-Cookie': raceLinkCookie + '=' + session + '; Max-Age=' + maxAge +
+        '; Path=/; Secure; HttpOnly; SameSite=Lax' } });
+  }
+  const link = await raceEntrySession(db, request);
+  if (!link) return raceEntryInvalid();
+  if (request.method === 'POST') {
+    const origin = request.headers.get('Origin');
+    if (!(origin === url.origin || (!origin && !request.headers.has('Sec-Fetch-Site')))) {
+      return raceEntryInvalid(403);
+    }
+    requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
+      415, '需要表單請求。');
+    const raw = await request.text();
+    requireValue(raw.length <= 2000, 413, '內容過長。');
+    const interest = new URLSearchParams(raw).get('interest_status');
+    requireValue(raceInterestStatuses.includes(interest), 400, '請選擇有效意願狀態。');
+    // The session alone decides whose entry this is; any member_id in the
+    // submitted form is ignored, so one member cannot write for another.
+    const prior = await sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
+      link.race_id, link.member_id).first();
+    const now = timestamp();
+    const results = await db.batch([
+      sql(db, 'INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) ' +
+        'VALUES (?,?,?,?,?,?,?) ON CONFLICT(race_id,member_id) DO UPDATE SET ' +
+        'interest_status=excluded.interest_status,responded_at=excluded.responded_at,' +
+        'updated_at=excluded.updated_at,version=race_entries.version+1',
+        crypto.randomUUID(), link.race_id, link.member_id, interest, now, now, now),
+      auditAfterWrite(db, { username: '隊員連結' },
+        [prior ? 'race_entry.updated' : 'race_entry.created'], link.race_id),
+      sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', now, link.id),
+    ]);
+    requireValue(results[0].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');
+    return new Response(null, { status: 303, headers: { ...privateHeaders,
+      Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
+  }
+  requireValue(request.method === 'GET', 405, '此操作不適用。');
+  const entry = await sql(db, 'SELECT interest_status FROM race_entries WHERE race_id=? AND member_id=?',
+    link.race_id, link.member_id).first();
+  const current = entry?.interest_status ?? 'undecided';
+  const required = await sql(db,
+    'SELECT label FROM race_fields WHERE race_id=? AND required=1 ORDER BY sort_order, created_at, id',
+    link.race_id).all();
+  const memberName = link.member_nickname
+    ? link.member_nickname + '（' + link.member_name + '）' : link.member_name;
+  const interestLabels = [['interested', '有意願'], ['not_interested', '無意願'], ['undecided', '尚未決定']];
+  return raceEntryHtml('賽事意願填寫', `<main id="main" class="section wrap">
+<section class="admin-card"><p class="kicker">賽事意願填寫</p>
+<h1>${escapeHtml(link.race_name)}</h1>
+<p>隊員：<strong>${escapeHtml(memberName)}</strong></p>
+${link.interest_deadline ? '<p>隊內意願截止：' + escapeHtml(link.interest_deadline.replace('T', ' ')) + '</p>' : ''}
+${url.searchParams.get('saved') === '1' ? '<p role="status">意願已儲存，謝謝你。</p>' : ''}
+<form class="admin-form" method="post" action="/race-entry">
+<fieldset><legend>參賽意願</legend>
+${interestLabels.map(([value, label]) => '<label class="check"><input type="radio" name="interest_status" value="' +
+  value + '"' + (current === value ? ' checked' : '') + ' required>' + label + '</label>').join('')}
+</fieldset>
+<small>勾選有意願只更新意願狀態，正式報名由賽務確認。</small>
+<div class="admin-actions"><button>送出意願</button></div></form></section>
+<section class="admin-card"><h2>待補清單</h2>
+${required.results.length
+  ? '<ul class="admin-list">' + required.results.map(field =>
+      '<li><strong>' + escapeHtml(field.label) + '</strong><p>待補</p></li>').join('') + '</ul>'
+  : '<p>目前沒有必填欄位。</p>'}
+<small>補件填寫尚未開放，賽務會另行通知；這裡只列清單，不收集補件資料。</small>
+</section></main>`);
 }
