@@ -472,7 +472,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {
     const rows = await sql(db,
-      'SELECT m.id AS member_id,m.name,m.nickname,m.active,' +
+      'SELECT m.id AS member_id,m.name,m.nickname,m.weight,m.preference,m.notes,m.active,m.version AS member_version,' +
       'p.contact,p.emergency_contact,p.birthday,p.notice_version,p.notice_confirmed_at,' +
       'p.version,p.created_at,p.updated_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +

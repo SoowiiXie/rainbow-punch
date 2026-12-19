@@ -3,7 +3,7 @@ const taiwanYear = () => new Intl.DateTimeFormat('en', { timeZone:'Asia/Taipei',
 function initialDispatchView() {
   const params = new URLSearchParams(location.search);
   const tab = params.has('import') ? 'import' : params.get('tab');
-  return { tab:['boats','import','members','settings'].includes(tab) ? tab : 'boats', data:null,
+  return { tab:['boats','import','settings'].includes(tab) ? tab : 'boats', data:null,
     previews:[], year:taiwanYear(), editor:null, selection:new Set(), pasted:'', clipboard:null,
     exampleBackup:null, sourceKey:'', settingsKey:'dispatch.sheet', saving:false };
 }
@@ -144,7 +144,7 @@ function drawing(container) {
 }
 
 function toolbar() {
-  const tabs = [['boats', '練習船次'], ['import', '匯入排船'], ['members', '隊員主檔']];
+  const tabs = [['boats', '練習船次'], ['import', '匯入排船']];
   if (session.account.role === 'super') tabs.push(['settings', '設定']);
   return `<nav class="dispatch-tabs" aria-label="智慧交通局導覽">${tabs.map(([key, label]) =>
     `<button type="button" data-d="tab" data-id="${key}" ${dispatch.tab === key ? 'aria-current="page"' : ''}>${label}</button>`).join('')}</nav>`;
@@ -289,32 +289,6 @@ function importTab() {
   <div data-import-preview>${importPreviewSection()}</div>`;
 }
 
-function memberEditor(member = {}) {
-  return `<section class="admin-card"><h2>${member.id ? '編輯隊員' : '新增隊員'}</h2>
-  <form class="admin-form" data-d-form="member" data-id="${d(member.id)}" data-version="${d(member.version)}">
-  <div class="form-grid">${input('name', '姓名', member.name, 'text', 'maxlength="100"')}
-  ${input('nickname', '暱稱', member.nickname, 'text', 'maxlength="100"')}
-  ${input('weight', '常用體重（公斤）', member.weight, 'text', 'inputmode="decimal"')}
-  ${preferenceSelect(member.preference ?? '')}</div>${notesField(member.notes)}
-  ${checkbox('active', '啟用隊員', member.active !== 0)}
-  <div class="admin-actions"><button>儲存隊員</button><button type="button" class="subtle" data-d="close">取消</button></div>
-  </form></section>`;
-}
-
-function membersTab() {
-  return `<section class="admin-card"><h2>隊員主檔</h2><button type="button" data-d="new-member">新增隊員</button></section>
-  <div data-d-editor>${dispatch.editor ?? ''}</div>
-  <section class="admin-card" data-member-list><h2>隊員清單</h2>
-  ${dispatch.data.members.length ? `<ul class="admin-list">${dispatch.data.members.map(m => `<li><strong>${d([m.nickname, m.name].filter(Boolean).join(' · '))}</strong>
-  <p>${m.active ? '啟用' : '停用'} · ${m.weight == null ? '體重未知' : m.weight + ' kg'} · ${d(paddleLabels[m.preference])}</p>
-  <button class="subtle" type="button" data-d="edit-member" data-id="${m.id}">編輯</button></li>`).join('')}</ul>` : '<p>目前沒有隊員主檔。</p>'}</section>
-  <section class="admin-card"><h2>批次貼上隊員</h2>
-  <p>每列為姓名、暱稱、常用體重、槳側偏好、備註。欄位以 Tab 分隔。可省略表頭。</p>
-  <form data-d-form="member-import" class="admin-form"><label>隊員資料<textarea name="list" required rows="6"></textarea></label>
-  ${checkbox('update', '姓名或暱稱只有一筆相符時，允許更新該隊員', false)}<div><button>匯入隊員</button></div>
-  <div data-member-import-result></div></form></section>`;
-}
-
 function splitSheetRange(range = '') {
   const boundary = range.lastIndexOf('!');
   const tab = boundary >= 0 ? range.slice(0,boundary) : '';
@@ -351,7 +325,7 @@ function settingsTab() {
 function appDisplay() {
   const root = document.querySelector('[data-dispatch-root]');
   root.innerHTML = `<datalist id="dispatch-venues">${venues.map(venue => option(venue, venue)).join('')}</datalist>
-  ${toolbar()}<div>${({ boats: boatsTab, import: importTab, members: membersTab, settings: settingsTab })[dispatch.tab]()}</div>`;
+  ${toolbar()}<div>${({ boats: boatsTab, import: importTab, settings: settingsTab })[dispatch.tab]()}</div>`;
   hydrateFields(root);
   drawImportPreviews(root);
 }
@@ -549,8 +523,6 @@ async function dispatchClick(event) {
       case 'new-boat': openEditor(boatEditor()); break;
       case 'edit-boat': openEditor(boatEditor(boat)); break;
       case 'copy-boat': openEditor(boatEditor(boat, true)); break;
-      case 'new-member': openEditor(memberEditor()); break;
-      case 'edit-member': openEditor(memberEditor(boundItem(button, dispatch.data.members))); break;
       case 'parse': previewInput(root, feedback); break;
       case 'sample':
         updateImportPreviews(root, [{ cells:tsvMatrix(exampleDispatchTsv(taiwanYear())) }], feedback, '', true);
@@ -653,7 +625,6 @@ async function dispatchSubmit(event) {
   try {
     switch (action) {
       case 'practice': await dispatchApi('practice', { ...values, id, version }); break;
-      case 'member': await dispatchApi('member', { ...values, id, version, active: Boolean(values.active) }); break;
       case 'boat': {
         const data = boatDataFrom(form);
         const result = await dispatchApi('boat', { ...data, id, version, practiceId: values.practiceId, practice: practiceDataFrom(form) });
@@ -664,24 +635,6 @@ async function dispatchSubmit(event) {
       case 'publish':
         await submitPublication([publishInput(boundItem(form, dispatch.data.boats), Boolean(values.visible))]);
         return;
-      case 'member-import': {
-        const textRows = tsvMatrix(values.list).map(line => line.map(cell => cell.text.trim()));
-        const dataRows = textRows[0]?.[0] === '姓名' ? textRows.slice(1) : textRows;
-        const items = dataRows.filter(row => row[0] || row[1]).map(([name, nickname, weight, preference, notes]) => ({
-          name, nickname, weight, preference: preference === undefined ? undefined : (paddlePreference(preference) ?? 'unrecognized'), notes, update: Boolean(values.update),
-        }));
-        const { results } = await dispatchApi('members/import', { items });
-        const successful = results.filter(result => result.id).length;
-        if (successful === results.length) form.reset();
-        await refreshDispatchData();
-        const memberList = document.createElement('div');
-        memberList.innerHTML = membersTab();
-        const list = form.closest('[data-dispatch-root]').querySelector('[data-member-list]');
-        list.replaceWith(memberList.querySelector('[data-member-list]'));
-        warningsHere(form.querySelector('[data-member-import-result]'), results.filter(result => result.error).map(result => '第 ' + (result.index + 1) + ' 筆：' + result.error));
-        inlineStatus(feedback, '已更新或新增 ' + successful + ' 位隊員。', successful === results.length ? 'success' : 'warning');
-        return;
-      }
       case 'privacy':
         if (values.namesPublic && !confirm('確認公開所有已允許訪客查看的排船名單、座位、體重與槳側等資料，包含歷史排船？')) return;
         await dispatchApi('privacy', { namesPublic: Boolean(values.namesPublic) });

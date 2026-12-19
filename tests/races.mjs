@@ -553,8 +553,38 @@ try {
   assert.match(panel.innerHTML, /隊員不需辦帳號/);
   assert.match(panel.innerHTML, /已登錄永久資料/);
   assert.match(panel.innerHTML, /data-action="edit-member-profile"/);
-  assert.match(panel.innerHTML, /data-form="member-create"/);
-  assert.match(panel.innerHTML, /新增後會出現在排船名冊/);
+  assert.match(panel.innerHTML, /隊員主檔/);
+  assert.match(panel.innerHTML, /data-action="new-member">新增隊員/);
+  assert.match(panel.innerHTML, /data-action="edit-member"/);
+  assert.match(panel.innerHTML, /批次貼上隊員/);
+  assert.match(panel.innerHTML, /data-form="member-import"/);
+  assert.match(panel.innerHTML, /匯入隊員/);
+  assert.match(panel.innerHTML, /姓名或暱稱只有一筆相符時，允許更新該隊員/);
+  assert.match(vm.runInContext("memberMasterForm({})", context), /data-form="member-create"/);
+  assert.match(vm.runInContext("memberMasterForm({})", context), /儲存隊員/);
+  assert.match(vm.runInContext("memberMasterForm({})", context), /啟用隊員/);
+  assert.match(vm.runInContext("memberMasterForm({})", context), /新增後會出現在排船名冊/);
+  assert.match(vm.runInContext("memberMasterForm({ member_id:'m1', member_version:3, name:'合成', weight:70, preference:'L', active:false })", context), /data-version="3"/);
+  // Editing a roster member from the members page uses the same API with version.
+  const createdProfile = profilesAfterCreate.find(m => m.member_id === newMember.id);
+  assert.equal(createdProfile.weight, 70.5);
+  assert.equal(createdProfile.preference, 'L');
+  assert.equal(createdProfile.notes, '合成備註');
+  assert.ok(createdProfile.member_version >= 1);
+  await request('/api/admin/dispatch/member', 200, superActor, 'POST',
+    { id: newMember.id, version: createdProfile.member_version, name: '合成新隊員', nickname: '新隊員改', weight: '71', preference: 'R', notes: '', active: false });
+  const editedProfile = (await request(profilesPath, 200, superActor)).members.find(m => m.member_id === newMember.id);
+  assert.equal(editedProfile.nickname, '新隊員改');
+  assert.equal(editedProfile.active, false);
+  // Batch paste import API still works.
+  const imported = await request('/api/admin/dispatch/members/import', 200, superActor, 'POST',
+    { items: [{ name: '合成批次隊員', nickname: '批次', weight: '66', preference: 'both', notes: '' }] });
+  assert.ok(imported.results[0].id);
+  // Dispatch no longer has a members tab; old link routes to members page.
+  const dispatchSource = await request('/dispatch.js', 200);
+  assert.doesNotMatch(dispatchSource, /membersTab|memberEditor|data-d="new-member"|data-d="edit-member"|member-import/);
+  assert.doesNotMatch(dispatchSource, /\['members', '隊員主檔'\]/);
+  assert.match(dispatchSource, /依隊員主檔帶入/);
   assert.match(panel.innerHTML, /合成新隊員/);
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);

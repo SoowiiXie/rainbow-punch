@@ -27,6 +27,7 @@ function initialAdminTab() {
   const params = new URLSearchParams(location.search);
   if (params.has('river')) return 'river';
   if (params.has('export')) return 'export';
+  if (params.get('tab') === 'members') return 'members';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
   return ['dispatch','river','notices','races','members','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
@@ -388,16 +389,30 @@ function memberProfileForm(member = {}) {
 <button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button></div></form>`;
 }
 
-function memberCreateForm() {
-  const prefs = [['','未設定'],['L','左槳'],['R','右槳'],['both','均可'],['L>R','左>右'],['R>L','左<右']];
-  return `<form class="admin-form" data-form="member-create">
-<div class="form-grid"><label>姓名<input name="name" maxlength="100" placeholder="姓名與暱稱至少填一項"></label>
-<label>暱稱<input name="nickname" maxlength="100"></label>
-<label>常用體重（公斤）<input name="weight" inputmode="decimal" placeholder="選填"></label>
-<label>慣用槳側<select name="preference">${prefs.map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label></div>
-<label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填"></textarea></label>
-<small>新增後會出現在排船名冊，可直接排船；建立後可立即登錄永久資料。</small>
-<div class="admin-actions"><button>新增隊員</button></div></form>`;
+const memberPreferences = [['','未設定'],['L','左槳'],['R','右槳'],['both','均可'],['L>R','左>右'],['R>L','左<右']];
+const memberPreferenceName = value => memberPreferences.find(([key]) => key === value)?.[1] ?? value;
+
+function memberMasterForm(member = {}) {
+  const editing = Boolean(member.member_id);
+  return `<form class="admin-form" data-form="member-create" data-id="${esc(member.member_id)}" data-version="${esc(member.member_version)}">
+<div class="form-grid"><label>姓名<input name="name" maxlength="100" value="${esc(member.name)}" placeholder="姓名與暱稱至少填一項"></label>
+<label>暱稱<input name="nickname" maxlength="100" value="${esc(member.nickname)}"></label>
+<label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="選填"></label>
+<label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+<label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填">${esc(member.notes)}</textarea></label>
+<label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
+<small>隊員主檔已由排船管理搬到這裡；新增後會出現在排船名冊，可直接排船，建立後可立即登錄永久資料。</small>
+<div class="admin-actions"><button>儲存隊員</button>
+<button class="subtle" type="button" data-action="clear-member">取消</button></div></form>`;
+}
+
+function memberImportForm() {
+  return `<form class="admin-form" data-form="member-import">
+<p>每列為姓名、暱稱、常用體重、槳側偏好、備註。欄位以 Tab 分隔。可省略表頭。</p>
+<label>隊員資料<textarea name="list" required rows="6"></textarea></label>
+<label class="check"><input type="checkbox" name="update">姓名或暱稱只有一筆相符時，允許更新該隊員</label>
+<div class="admin-actions"><button>匯入隊員</button></div>
+<div data-member-import-result></div></form>`;
 }
 
 async function showMembers() {
@@ -405,13 +420,24 @@ async function showMembers() {
   const { members } = await api('/admin/member-profiles');
   if (!panel.isConnected || session.tab !== 'members') return;
   session.memberProfiles = members;
-  panel.innerHTML = `<section class="admin-card"><h2>新增隊員</h2>${memberCreateForm()}</section>
+  panel.innerHTML = `<section class="admin-card"><h2>隊員主檔</h2>
+<div class="admin-actions"><button type="button" data-action="new-member">新增隊員</button></div></section>
+<div id="member-editor"></div>
 <section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
 <p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。</p></section>
-<section class="admin-card"><h2>隊員名冊</h2>${members.length ? `<ul class="admin-list">${members.map(member => `<li>
-<strong>${esc(raceMemberName(member))}</strong>${member.active ? '' : '<p>停用</p>'}
+<section class="admin-card"><h2>隊員清單</h2>${members.length ? `<ul class="admin-list">${members.map(member => `<li>
+<strong>${esc(raceMemberName(member))}</strong>
+<p>${member.active ? '啟用' : '停用'} · ${member.weight == null ? '體重未知' : esc(member.weight) + ' kg'} · ${esc(memberPreferenceName(member.preference))}</p>
 <p>${member.has_profile ? '已登錄永久資料' : '尚未登錄'}${member.contact ? ' · 聯絡方式已填' : ''}${member.emergency_contact ? ' · 緊急聯絡人已填' : ''}${member.birthday ? ' · 生日已填' : ''}</p>
-<div class="admin-actions"><button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>名冊還沒有隊員，請用上方表單新增。</p>'}</section>`;
+<div class="admin-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯</button>
+<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>目前沒有隊員主檔。</p>'}</section>
+<section class="admin-card"><h2>批次貼上隊員</h2>${memberImportForm()}</section>`;
+}
+
+function editMember(member = {}) {
+  const editor = document.querySelector('#member-editor');
+  editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? '編輯隊員' : '新增隊員'}</h2>${memberMasterForm(member)}</section>`;
+  editor.querySelector('input').focus();
 }
 
 function editMemberProfile(member) {
@@ -647,11 +673,29 @@ app.addEventListener('submit', async event => {
         break;
       }
       case 'member-create': {
-        const created = await api('/admin/dispatch/member', 'POST', { ...data, active: true });
+        const created = await api('/admin/dispatch/member', 'POST',
+          { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
         await showMembers();
-        const member = session.memberProfiles.find(m => m.member_id === created.id);
-        if (member) editMemberProfile(member);
-        message('隊員已新增，已出現在排船名冊，可直接登錄永久資料。');
+        if (!id) {
+          const member = session.memberProfiles.find(m => m.member_id === created.id);
+          if (member) editMemberProfile(member);
+        }
+        message(id ? '隊員已更新。' : '隊員已新增，已出現在排船名冊，可直接登錄永久資料。');
+        break;
+      }
+      case 'member-import': {
+        const rows = tsvMatrix(data.list).map(line => line.map(cell => cell.text.trim()));
+        const dataRows = rows[0]?.[0] === '姓名' ? rows.slice(1) : rows;
+        const items = dataRows.filter(row => row[0] || row[1]).map(([name, nickname, weight, preference, notes]) => ({
+          name, nickname, weight, preference: preference === undefined ? undefined : (paddlePreference(preference) ?? 'unrecognized'), notes, update: Boolean(data.update),
+        }));
+        const { results } = await api('/admin/dispatch/members/import', 'POST', { items });
+        const successful = results.filter(result => result.id).length;
+        const errors = results.filter(result => result.error).map(result => '第 ' + (result.index + 1) + ' 筆：' + result.error);
+        await showMembers();
+        const target = document.querySelector('[data-member-import-result]');
+        if (target) target.innerHTML = errors.length ? '<ul class="dispatch-warning">' + errors.map(error => '<li>' + esc(error) + '</li>').join('') + '</ul>' : '';
+        message('已更新或新增 ' + successful + ' 位隊員。' + (errors.length ? ' ' + errors.join('；') : ''), successful !== results.length);
         break;
       }
       case 'member-profile':
@@ -821,6 +865,15 @@ app.addEventListener('click', async event => {
           await showRaceEntries();
           message('連結已撤銷。');
         }
+        break;
+      case 'new-member':
+        editMember();
+        break;
+      case 'edit-member':
+        editMember(session.memberProfiles.find(member => member.member_id === id));
+        break;
+      case 'clear-member':
+        document.querySelector('#member-editor').innerHTML = '';
         break;
       case 'edit-member-profile':
         editMemberProfile(session.memberProfiles.find(member => member.member_id === id));
