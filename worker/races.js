@@ -1311,20 +1311,12 @@ async function raceEntryPage(request, env, url) {
       if (Object.keys(valueInput).length) {
         await upsertFieldValues(db, entry, fields, valueInput, false, { username: '隊員連結' }, link.race_id);
       }
-      const check = await sql(db, 'SELECT m.name,p.contact FROM dispatch_members m ' +
+      const savedCheck = await sql(db, 'SELECT m.name,p.contact FROM dispatch_members m ' +
         'LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', link.member_id).first();
-      if (('name' in profileInput && profileInput.name.trim() && check?.name !== profileInput.name.trim()) ||
-          ('contact' in profileInput && (check?.contact ?? '') !== profileInput.contact.trim())) {
+      if (('name' in profileInput && profileInput.name.trim() && savedCheck?.name !== profileInput.name.trim()) ||
+          ('contact' in profileInput && (savedCheck?.contact ?? '') !== profileInput.contact.trim())) {
         return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
-<section class="admin-card"><h1>補件未存入</h1><p>送出值：${escapeHtml(profileInput.name ?? '')}／${escapeHtml(profileInput.contact ?? '')}；資料庫值：${escapeHtml(check?.name ?? '')}／${escapeHtml(check?.contact ?? '')}</p>
-<p><a href="/race-entry">回到補件頁</a></p></section></main>`, 500);
-      }
-      const check = await sql(db, 'SELECT m.name,p.contact FROM dispatch_members m ' +
-        'LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', link.member_id).first();
-      if (('name' in profileInput && profileInput.name.trim() && check?.name !== profileInput.name.trim()) ||
-          ('contact' in profileInput && (check?.contact ?? '') !== profileInput.contact.trim())) {
-        return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
-<section class="admin-card"><h1>補件未存入</h1><p>送出值：${escapeHtml(profileInput.name ?? '')}／${escapeHtml(profileInput.contact ?? '')}；資料庫值：${escapeHtml(check?.name ?? '')}／${escapeHtml(check?.contact ?? '')}</p>
+<section class="admin-card"><h1>補件未存入</h1><p>送出值：${escapeHtml(profileInput.name ?? '')}／${escapeHtml(profileInput.contact ?? '')}；資料庫值：${escapeHtml(savedCheck?.name ?? '')}／${escapeHtml(savedCheck?.contact ?? '')}</p>
 <p><a href="/race-entry">回到補件頁</a></p></section></main>`, 500);
       }
       await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
