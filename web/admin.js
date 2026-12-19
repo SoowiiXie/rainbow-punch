@@ -388,17 +388,30 @@ function memberProfileForm(member = {}) {
 <button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button></div></form>`;
 }
 
+function memberCreateForm() {
+  const prefs = [['','未設定'],['L','左槳'],['R','右槳'],['both','均可'],['L>R','左>右'],['R>L','左<右']];
+  return `<form class="admin-form" data-form="member-create">
+<div class="form-grid"><label>姓名<input name="name" maxlength="100" placeholder="姓名與暱稱至少填一項"></label>
+<label>暱稱<input name="nickname" maxlength="100"></label>
+<label>常用體重（公斤）<input name="weight" inputmode="decimal" placeholder="選填"></label>
+<label>慣用槳側<select name="preference">${prefs.map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label></div>
+<label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填"></textarea></label>
+<small>新增後會出現在排船名冊，可直接排船；建立後可立即登錄永久資料。</small>
+<div class="admin-actions"><button>新增隊員</button></div></form>`;
+}
+
 async function showMembers() {
   const panel = document.querySelector('#panel');
   const { members } = await api('/admin/member-profiles');
   if (!panel.isConnected || session.tab !== 'members') return;
   session.memberProfiles = members;
-  panel.innerHTML = `<section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
+  panel.innerHTML = `<section class="admin-card"><h2>新增隊員</h2>${memberCreateForm()}</section>
+<section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
 <p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。</p></section>
 <section class="admin-card"><h2>隊員名冊</h2>${members.length ? `<ul class="admin-list">${members.map(member => `<li>
 <strong>${esc(raceMemberName(member))}</strong>${member.active ? '' : '<p>停用</p>'}
 <p>${member.has_profile ? '已登錄永久資料' : '尚未登錄'}${member.contact ? ' · 聯絡方式已填' : ''}${member.emergency_contact ? ' · 緊急聯絡人已填' : ''}${member.birthday ? ' · 生日已填' : ''}</p>
-<div class="admin-actions"><button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>名冊還沒有隊員，請先在排船管理建立隊員。</p>'}</section>`;
+<div class="admin-actions"><button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>名冊還沒有隊員，請用上方表單新增。</p>'}</section>`;
 }
 
 function editMemberProfile(member) {
@@ -631,6 +644,14 @@ app.addEventListener('submit', async event => {
         session.raceLinkOnce = created.url;
         await showRaceEntries();
         message('限時連結已產生，只顯示這一次，請立即複製。');
+        break;
+      }
+      case 'member-create': {
+        const created = await api('/admin/dispatch/member', 'POST', { ...data, active: true });
+        await showMembers();
+        const member = session.memberProfiles.find(m => m.member_id === created.id);
+        if (member) editMemberProfile(member);
+        message('隊員已新增，已出現在排船名冊，可直接登錄永久資料。');
         break;
       }
       case 'member-profile':

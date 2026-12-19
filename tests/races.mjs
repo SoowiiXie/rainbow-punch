@@ -507,6 +507,16 @@ try {
   const context = vm.createContext(stub);
   vm.runInContext(source.slice(0, source.indexOf("app.addEventListener('submit'")), context);
   assert.equal(vm.runInContext("initialAdminTab()", context), 'races');
+  // Member creation from the members page reuses the dispatch roster API.
+  const newMember = await request('/api/admin/dispatch/member', 200, superActor, 'POST',
+    { name: '合成新隊員', nickname: '新隊員', weight: '70.5', preference: 'L', notes: '合成備註', active: true });
+  assert.ok(newMember.id);
+  assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get(newMember.id).name, '合成新隊員');
+  await request('/api/admin/dispatch/member', 400, superActor, 'POST', { name: '', nickname: '' });
+  await request('/api/admin/dispatch/member', 400, superActor, 'POST', { name: '合成', weight: 'abc' });
+  await request('/api/admin/dispatch/member', 401, undefined, 'POST', { name: '合成' });
+  const profilesAfterCreate = (await request(profilesPath, 200, superActor)).members;
+  assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && !m.has_profile));
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
   assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), false);
   assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
@@ -543,6 +553,9 @@ try {
   assert.match(panel.innerHTML, /隊員不需辦帳號/);
   assert.match(panel.innerHTML, /已登錄永久資料/);
   assert.match(panel.innerHTML, /data-action="edit-member-profile"/);
+  assert.match(panel.innerHTML, /data-form="member-create"/);
+  assert.match(panel.innerHTML, /新增後會出現在排船名冊/);
+  assert.match(panel.innerHTML, /合成新隊員/);
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
