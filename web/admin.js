@@ -587,14 +587,13 @@ async function loadMemberRaces(memberId) {
   try {
     const { races } = await api('/admin/member-profiles/' + encodeURIComponent(memberId) + '/races');
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
-    target.innerHTML = '<h3>各賽事名單與補件連結</h3>' + (races.length ? races.map(race => `
-<section class="admin-card"><h4>${esc(race.race_name)}</h4>
-<p>${race.missing.length ? '⚠ 資料不全，尚缺：' + esc(race.missing.join('、')) : '必填欄位已齊全'}${race.has_photo ? '' : ' · ⚠ 缺參賽個人照片'}</p>
+    target.innerHTML = '' + (races.length ? races.map(race => `
+<p>${esc(race.race_name)}${race.missing.length ? ' ⚠ 尚缺：' + esc(race.missing.join('、')) : ''}${race.has_photo ? '' : ' ⚠ 缺參賽個人照片'}</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-race-link" data-race-id="${esc(race.race_id)}" data-member-id="${esc(memberId)}">產生補件連結</button></div>
-<div data-member-race-link="${esc(race.race_id)}"></div></section>`).join('')
-      : '<p>這位隊員目前沒有報名任何賽事。</p>');
+<div data-member-race-link="${esc(race.race_id)}"></div>`).join('')
+      : '');
   } catch (error) {
-    if (target.isConnected) target.innerHTML = '<h3>各賽事名單與補件連結</h3><p>載入失敗。</p>';
+    if (target.isConnected) target.innerHTML = '<p>補件連結載入失敗。</p>';
   }
 }
 
@@ -602,7 +601,7 @@ function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
   session.profileAttachmentMemberId = member.member_id;
   editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}
-<div id="member-races"><h3>各賽事名單與補件連結</h3><p>載入中…</p></div>
+<div id="member-races"></div>
 <div id="member-attachments"><h3>參賽個人照片</h3><p>載入中…</p></div>`;
   editor.querySelector('input').focus();
   loadMemberAttachments(member.member_id);
