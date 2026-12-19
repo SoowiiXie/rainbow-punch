@@ -488,7 +488,7 @@ try {
   assert.equal(mineEntry.processing_status, 'confirmed');
   assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member-2')
     .fields.find(field => field.field_id === textFieldId).value, 'synthetic-supplement-b');
-  assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /補件已儲存/);
+  assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /補件成功/);
   const emptySubmit = await raw('/race-entry', { method: 'POST', cookie: cookieA,
     body: 'member_id=synthetic-member-2', origin: 'https://test.invalid' });
   assert.equal(emptySubmit.status, 303);
