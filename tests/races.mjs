@@ -989,6 +989,10 @@ try {
   assert.equal(downloaded.status, 200);
   assert.match(downloaded.headers.get('Content-Type'), /image\/png/);
   assert.match(downloaded.headers.get('Content-Disposition'), /attachment; filename\*=UTF-8''/);
+  const inlineView = await raw(downloadPath + '?inline=1', { cookie: cookies[officer] });
+  assert.equal(inlineView.status, 200);
+  assert.match(inlineView.headers.get('Content-Type'), /image\/png/);
+  assert.match(inlineView.headers.get('Content-Disposition'), /^inline;/);
   await request(bPath + '/attachments/' + attachment.id, 403, officer);
   await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [] });
   await request(downloadPath, 403, officer);
@@ -1006,6 +1010,8 @@ try {
   assert.match(attachMemberPage.text, /enctype="multipart\/form-data"/);
   assert.match(attachMemberPage.text, /data-race-attachment-form/);
   assert.match(attachMemberPage.text, /data-race-attachment-status/);
+  assert.match(attachMemberPage.text, /class="attachment-thumb" src="\/race-entry\/attachments\/[a-f0-9-]+\?inline=1"/);
+  assert.match(attachMemberPage.text, /target="_blank"/);
   assert.match(attachMemberPage.text, /src="\/race-entry\.js"/);
   assert.ok(attachMemberPage.text.indexOf('對應欄位（選填）') <
     attachMemberPage.text.indexOf('選完自動上傳'), 'member field select comes before file input');
@@ -1036,6 +1042,12 @@ try {
   const memberPdf = memberAttachments.find(item => item.filename === '切結書-secret.pdf');
   assert.equal(memberPdf.uploaded_by, '隊員連結');
   assert.equal((await raw('/race-entry/attachments/' + memberPdf.id, { cookie: attachMemberCookie })).status, 200);
+  const pdfInline = await raw('/race-entry/attachments/' + memberPdf.id + '?inline=1',
+    { cookie: attachMemberCookie });
+  assert.match(pdfInline.headers.get('Content-Disposition'), /^attachment;/);
+  const memberPageWithPdf = await raw('/race-entry', { cookie: attachMemberCookie });
+  assert.doesNotMatch(memberPageWithPdf.text,
+    new RegExp('attachment-thumb" src="/race-entry/attachments/' + memberPdf.id));
   // Another member's link sees neither the attachment nor the entry.
   const otherLink = await request(aPath + '/links', 201, officer, 'POST',
     { member_id: 'synthetic-member-2', days: 3 });
@@ -1082,6 +1094,7 @@ try {
     panel.innerHTML.indexOf('選完自動上傳'), 'admin field select comes before file input');
   assert.doesNotMatch(panel.innerHTML, />上傳附件<\/button>|>更新處理狀態<\/button>/);
   assert.match(panel.innerHTML, /下載附件/);
+  assert.match(panel.innerHTML, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(panel.innerHTML, /data-action="delete-race-attachment"/);
   assert.match(panel.innerHTML, /data-action="purge-race-supplements"/);
   vm.runInContext("session.account = { role:'admin' }", context);

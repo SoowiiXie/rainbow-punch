@@ -646,7 +646,7 @@ async function raceAttachmentRow(db, attachmentId) {
     'JOIN race_entries e ON e.id=a.entry_id WHERE a.id=?', attachmentId).first();
 }
 
-async function downloadRaceAttachment(env, attachment) {
+async function downloadRaceAttachment(env, attachment, inline = false) {
   const bucket = requireAttachmentBucket(env);
   requireValue(attachment.status === 'active', 404, '找不到附件。');
   const object = await bucket.get(attachment.object_key);
@@ -654,7 +654,10 @@ async function downloadRaceAttachment(env, attachment) {
   return new Response(object.body, { headers: { ...privateHeaders,
     'Content-Type': attachment.content_type, 'Content-Length': String(attachment.size),
     'Content-Security-Policy': 'sandbox',
-    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(attachment.filename) } });
+    // Inline only for images so thumbnails and click-to-view render in the
+    // browser; PDFs and plain downloads keep attachment disposition.
+    'Content-Disposition': (inline && attachment.content_type.startsWith('image/')
+      ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(attachment.filename) } });
 }
 
 // Soft-delete first so access is revoked immediately, then remove the R2
@@ -699,7 +702,8 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
   }
   const attachment = await raceAttachmentRow(db, child.id);
   requireValue(attachment && attachment.race_id === raceId, 404, '找不到附件。');
-  if (method === 'GET') return downloadRaceAttachment(env, attachment);
+  if (method === 'GET') return downloadRaceAttachment(env, attachment,
+    new URL(request.url).searchParams.get('inline') === '1');
   if (method === 'DELETE') {
     requireSameOrigin(request);
     return json(await deleteRaceAttachment(env, db, attachment, account.username));
@@ -1078,7 +1082,8 @@ async function raceEntryAttachments(request, env, url) {
     requireValue(match, 404, '找不到附件。');
     const attachment = await raceAttachmentRow(db, match[1]);
     requireValue(attachment && attachment.entry_id === entry.id, 404, '找不到附件。');
-    if (!match[2] && request.method === 'GET') return downloadRaceAttachment(env, attachment);
+    if (!match[2] && request.method === 'GET') return downloadRaceAttachment(env, attachment,
+      url.searchParams.get('inline') === '1');
     requireValue(match[2] && request.method === 'POST', 405, '此操作不適用。');
     requireSameOrigin(request);
     await deleteRaceAttachment(env, db, attachment, '隊員連結');
@@ -1209,6 +1214,10 @@ ${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.m
   escapeHtml(item.filename) + '</strong><p>' + escapeHtml(item.content_type) + ' · ' +
   Math.max(1, Math.round(item.size / 1024)) + ' KB' +
   (fieldLabel(item.field_id) ? ' · ' + escapeHtml(fieldLabel(item.field_id)) : '') + '</p>' +
+  (item.content_type.startsWith('image/')
+    ? '<a href="/race-entry/attachments/' + item.id + '?inline=1" target="_blank" rel="noopener">' +
+      '<img class="attachment-thumb" src="/race-entry/attachments/' + item.id + '?inline=1" alt="' +
+      escapeHtml(item.filename) + ' 預覽" loading="lazy"></a>' : '') +
   '<div class="admin-actions"><a class="button subtle" href="/race-entry/attachments/' + item.id +
   '" download>下載</a><form method="post" action="/race-entry/attachments/' + item.id +
   '/delete"><button class="danger">刪除附件</button></form></div></li>').join('')}</ul>

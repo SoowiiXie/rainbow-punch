@@ -27,6 +27,20 @@
     detail.textContent = attachment.content_type + ' · ' +
       Math.max(1, Math.round(attachment.size / 1024)) + ' KB' +
       (fieldLabel ? ' · ' + fieldLabel : '');
+    item.append(name, detail);
+    if (attachment.content_type?.startsWith('image/')) {
+      const view = document.createElement('a');
+      view.href = '/race-entry/attachments/' + attachment.id + '?inline=1';
+      view.target = '_blank';
+      view.rel = 'noopener';
+      const thumb = document.createElement('img');
+      thumb.className = 'attachment-thumb';
+      thumb.src = view.href;
+      thumb.alt = attachment.filename + ' 預覽';
+      thumb.loading = 'lazy';
+      view.append(thumb);
+      item.append(view);
+    }
     const actions = document.createElement('div');
     actions.className = 'admin-actions';
     const download = document.createElement('a');
@@ -42,7 +56,7 @@
     deleteButton.textContent = '刪除附件';
     deleteForm.append(deleteButton);
     actions.append(download, deleteForm);
-    item.append(name, detail, actions);
+    item.append(actions);
     list.append(item);
   };
 
