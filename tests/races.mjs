@@ -405,12 +405,77 @@ try {
   ).run(storedA.token_hash, created.id, 'synthetic-member'), /UNIQUE/);
 
 
+  // One-click synthetic demo data for staff trial runs (idempotent).
+  const seedPath = path + '/seed-demo';
+  for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
+    await request(seedPath, status, actor, 'POST', {});
+  }
+  await request(seedPath, 403, superActor, 'POST', {}, 'https://other.invalid');
+  await request(seedPath, 405, superActor);
+  const seeded = await request(seedPath, 201, superActor, 'POST', {});
+  assert.equal(seeded.changed, true);
+  assert.deepEqual(seeded.created, { race: true, member: true, profile: true, entry: true,
+    fields: ['姓名', '聯絡方式', '生日', '參賽組別', '備註'] });
+  assert.ok(seeded.race_id && seeded.member_id && seeded.entry_id);
+  assert.deepEqual(Object.keys(seeded.field_ids), ['姓名', '聯絡方式', '生日', '參賽組別', '備註']);
+  const demoRace = (await request(path, 200, superActor)).races.find(race => race.id === seeded.race_id);
+  assert.equal(demoRace.name, '範例賽事（測試）');
+  assert.equal(demoRace.status, 'draft');
+  const demoFields = (await request(path + '/' + seeded.race_id + '/fields', 200, superActor)).fields;
+  assert.deepEqual(demoFields.map(field => [field.label, field.field_type, field.required, field.profile_source]),
+    [['姓名', 'text', true, 'name'], ['聯絡方式', 'text', true, 'contact'],
+     ['生日', 'date', true, 'birthday'], ['參賽組別', 'select', true, null],
+     ['備註', 'textarea', false, null]]);
+  assert.deepEqual(demoFields[3].options, ['公開組', '混合組', '女子組']);
+  let demoEntries = await request(path + '/' + seeded.race_id + '/entries', 200, superActor);
+  assert.equal(demoEntries.entries.length, 1);
+  const demoEntry = demoEntries.entries[0];
+  assert.equal(demoEntry.id, seeded.entry_id);
+  assert.equal(demoEntry.member_name, '測試隊員');
+  assert.equal(demoEntry.member_nickname, '測試');
+  assert.equal(demoEntry.member_active, false);
+  assert.deepEqual(demoEntry.missing, ['參賽組別']);
+  assert.deepEqual(demoEntry.fields.filter(field => field.source === 'profile').map(field => field.label),
+    ['姓名', '聯絡方式', '生日']);
+  const demoMember = demoEntries.members.find(member => member.id === seeded.member_id);
+  assert.equal(demoMember.active, false);
+  assert.equal(demoMember.enrolled, true);
+  const demoProfile = (await request(profilesPath, 200, superActor)).members
+    .find(member => member.member_id === seeded.member_id);
+  assert.equal(demoProfile.has_profile, true);
+  assert.equal(demoProfile.active, false);
+  // Seeding again creates nothing and writes no second audit row.
+  const reseeded = await request(seedPath, 200, superActor, 'POST', {});
+  assert.equal(reseeded.changed, false);
+  assert.deepEqual(reseeded.created, { race: false, member: false, profile: false, entry: false, fields: [] });
+  assert.equal(reseeded.race_id, seeded.race_id);
+  assert.equal(reseeded.entry_id, seeded.entry_id);
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM race_events WHERE name='範例賽事（測試）'").get().n, 1);
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM dispatch_members WHERE name='測試隊員'").get().n, 1);
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_fields WHERE race_id=?').get(seeded.race_id).n, 5);
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_entries WHERE race_id=?').get(seeded.race_id).n, 1);
+  const seedAudit = sqlite.prepare(
+    "SELECT actor,action,target FROM audit_log WHERE action='race_demo.seeded' ORDER BY id").all();
+  assert.equal(seedAudit.length, 1);
+  assert.equal(seedAudit[0].target, seeded.race_id);
+  assert.doesNotMatch(JSON.stringify(seedAudit), /demo-contact|2000-01-01/);
+  // Removing the demo entry and seeding again restores only the entry.
+  await request(path + '/' + seeded.race_id + '/entries/' + seeded.entry_id, 200, superActor,
+    'DELETE', { version: demoEntry.version });
+  const restored = await request(seedPath, 201, superActor, 'POST', {});
+  assert.deepEqual(restored.created, { race: false, member: false, profile: false, entry: true, fields: [] });
+  demoEntries = await request(path + '/' + seeded.race_id + '/entries', 200, superActor);
+  assert.deepEqual(demoEntries.entries[0].missing, ['參賽組別']);
+  assert.equal(sqlite.prepare(
+    "SELECT count(*) AS n FROM audit_log WHERE action='race_demo.seeded'").get().n, 2);
+
+
   // Reopen the local file and reload via the Worker API, not an in-memory UI cache.
   sqlite.close();
   sqlite = new DatabaseSync(dbPath);
   rows = (await request(path, 200, superActor)).races;
   const edited = rows.find(race => race.id === created.id);
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
   assert.equal(edited.name, '合成修訂賽事');
   assert.equal(edited.supplement_deadline, null);
   assert.equal(edited.interest_deadline, draft.interest_deadline);
@@ -423,10 +488,10 @@ try {
      'race_entry.processed', 'race_entry.removed', 'race_entry.created', 'race_field.created', 'race_field_value.updated',
      'race_link.created', 'race_link.created', 'race_field_value.updated', 'race_link.created',
      'race_link.created', 'race_link.revoked']);
-  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events|synthetic-contact|member_profiles|race_links|race-entry|synthetic-supplement/);
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|範例賽事|測試隊員|race_events|synthetic-contact|demo-contact|member_profiles|race_links|race-entry|synthetic-supplement/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
-  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested|synthetic-contact|member_profiles|1990-01-02|race_links|race-entry|synthetic-supplement|race_field_values/);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|範例賽事|合成尚未公布簡章|合成欄位甲修訂|參賽組別|race_entries|interested|synthetic-contact|demo-contact|member_profiles|1990-01-02|2000-01-01|race_links|race-entry|synthetic-supplement|race_field_values/);
   assert.equal(exported.member_profiles, undefined);
 
   // Exercise the actual served admin script's tab selection and form/list rendering.
@@ -450,6 +515,9 @@ try {
   assert.match(panel.innerHTML, /尚未設定/);
   assert.match(panel.innerHTML, /data-action="edit-race"/);
   assert.match(panel.innerHTML, /data-action="race-fields"/);
+  assert.match(panel.innerHTML, /建立測試賽事與隊員/);
+  assert.match(panel.innerHTML, /data-action="seed-race-demo"/);
+  assert.match(panel.innerHTML, /範例賽事（測試）/);
   assert.match(vm.runInContext("raceFieldForm({ label:'<欄位>', field_type:'select', options:['甲'] })", context), /&lt;欄位&gt;/);
   await vm.runInContext(`showRaceFields('${created.id}')`, context);
   assert.match(panel.innerHTML, /合成欄位甲修訂/);
@@ -475,7 +543,7 @@ try {
   assert.match(panel.innerHTML, /隊員不需辦帳號/);
   assert.match(panel.innerHTML, /已登錄永久資料/);
   assert.match(panel.innerHTML, /data-action="edit-member-profile"/);
-  assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111/);
+  assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
   console.log('通過：既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染。');

@@ -15,6 +15,7 @@ const events = {
   'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
   'member_profile.updated': '更新隊員永久資料',
   'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
+  'race_demo.seeded': '建立測試賽事與隊員',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -248,6 +249,9 @@ async function showRaces() {
   if (!panel.isConnected || session.tab !== 'races') return;
   session.races = races;
   panel.innerHTML = `<section class="admin-card" id="race-editor"><h2>新增賽事草稿</h2>${raceForm()}</section>
+<section class="admin-card"><h2>實測用測試資料</h2>
+<p>一鍵建立「範例賽事（測試）」、範例欄位與停用的「測試隊員」（合成資料，已勾入報名名單，缺件只剩參賽組別），可直接實測欄位設定、報名名單與補件連結。重複按不會重複建立；測試隊員已停用並標記測試，不參與排船。賽事目前沒有刪除功能，測試後可把隊員移出名單、刪除欄位。</p>
+<div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">建立測試賽事與隊員</button></div></section>
 <section class="admin-card"><h2>賽事草稿列表</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
 <strong>${esc(race.name)}</strong><p>草稿</p>
 ${raceDeadlines.map(([key,label]) => `<p>${label}：${race[key] ? esc(race[key].replace('T', ' ')) : '尚未設定'}</p>`).join('')}
@@ -720,6 +724,12 @@ app.addEventListener('click', async event => {
       case 'clear-race':
         editRace();
         break;
+      case 'seed-race-demo': {
+        const seeded = await api('/admin/races/seed-demo', 'POST', {});
+        await showRaces();
+        message(seeded.changed ? '測試賽事與隊員已建立，可到「範例賽事（測試）」的報名名單實測。' : '測試資料已存在，沒有重複建立。');
+        break;
+      }
       case 'race-fields':
         await showRaceFields(id);
         break;

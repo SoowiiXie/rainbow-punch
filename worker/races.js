@@ -315,6 +315,96 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
   throw new RequestError(405, '此操作不適用。');
 }
 
+
+// One-click synthetic demo data so staff can try the flow before real races
+// or members exist. Fixed ids make seeding idempotent; the demo member is
+// inactive and labelled as test data so it does not pollute dispatch.
+// Public dispatch only shows published boat snapshots, never the roster.
+const raceDemoIds = {
+  race: '00000000-0000-4000-8000-000000000d01',
+  member: 'demo-test-member',
+  entry: '00000000-0000-4000-8000-000000000d02',
+};
+const raceDemoFields = [
+  ['00000000-0000-4000-8000-000000000d11', '姓名', 'text', 1, null, 10, 'name'],
+  ['00000000-0000-4000-8000-000000000d12', '聯絡方式', 'text', 1, null, 20, 'contact'],
+  ['00000000-0000-4000-8000-000000000d13', '生日', 'date', 1, null, 30, 'birthday'],
+  ['00000000-0000-4000-8000-000000000d14', '參賽組別', 'select', 1,
+    JSON.stringify(['公開組', '混合組', '女子組']), 40, null],
+  ['00000000-0000-4000-8000-000000000d15', '備註', 'textarea', 0, null, 50, null],
+];
+
+async function raceSeedDemoApi(request, db, method, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可建立測試資料。');
+  requireValue(method === 'POST', 405, '此操作不適用。');
+  await bodyOf(request);
+  if (account !== siteMcpActor) {
+    requireValue(await sql(db,
+      'SELECT id FROM accounts WHERE id=? AND active=1 AND must_change=0 AND auth_version=?',
+      account.id, account.auth_version).first(), 403, '帳號狀態已變更，請重新登入。');
+  }
+  const now = timestamp();
+  const [race, member, profile, entry, fields] = await Promise.all([
+    sql(db, 'SELECT id FROM race_events WHERE id=?', raceDemoIds.race).first(),
+    sql(db, 'SELECT id FROM dispatch_members WHERE id=?', raceDemoIds.member).first(),
+    sql(db, 'SELECT contact,birthday FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
+    sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
+      raceDemoIds.race, raceDemoIds.member).first(),
+    sql(db, 'SELECT ' + raceFieldColumns + ' FROM race_fields WHERE race_id=?', raceDemoIds.race).all(),
+  ]);
+  const existingFields = new Map(fields.results.map(field => [field.label, field]));
+  const created = { race: !race, member: !member, profile: !profile, entry: !entry, fields: [] };
+  const writes = [];
+  if (!race) writes.push(sql(db,
+    "INSERT INTO race_events (id,name,status,created_at,updated_at) VALUES (?,'範例賽事（測試）','draft',?,?)",
+    raceDemoIds.race, now, now));
+  if (!member) writes.push(sql(db,
+    'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes) VALUES (?,?,?,?,?,0,?)',
+    raceDemoIds.member, '測試隊員', '測試', null, '',
+    '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。'));
+  if (!profile) {
+    writes.push(sql(db,
+      'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notice_version,created_at,updated_at) ' +
+      'VALUES (?,?,?,?,?,?,?)', raceDemoIds.member, 'demo-contact-000',
+      '測試緊急聯絡人（合成資料）', '2000-01-01', '測試資料', now, now));
+  } else if (!profile.contact || !profile.birthday) {
+    // Fill blanks so carried-in fields work; never overwrite staff edits.
+    writes.push(sql(db,
+      "UPDATE member_profiles SET contact=CASE WHEN contact IS NULL OR contact='' THEN ? ELSE contact END," +
+      "birthday=CASE WHEN birthday IS NULL OR birthday='' THEN ? ELSE birthday END," +
+      'updated_at=?,version=version+1 WHERE member_id=?',
+      'demo-contact-000', '2000-01-01', now, raceDemoIds.member));
+  }
+  const fieldIds = {};
+  for (const [id, label, type, required, options, sortOrder, source] of raceDemoFields) {
+    const existing = existingFields.get(label);
+    fieldIds[label] = existing?.id ?? id;
+    if (!existing) {
+      created.fields.push(label);
+      writes.push(sql(db,
+        'INSERT INTO race_fields (id,race_id,label,field_type,required,options,sort_order,profile_source,created_at,updated_at) ' +
+        'VALUES (?,?,?,?,?,?,?,?,?,?)',
+        id, raceDemoIds.race, label, type, required, options, sortOrder, source, now, now));
+    } else if (existing.field_type !== type || Boolean(existing.required) !== Boolean(required) ||
+        (existing.options ?? null) !== options || (existing.profile_source ?? null) !== source) {
+      writes.push(sql(db,
+        'UPDATE race_fields SET field_type=?,required=?,options=?,profile_source=?,updated_at=?,version=version+1 WHERE id=?',
+        type, required, options, source, now, existing.id));
+    }
+  }
+  if (!entry) writes.push(sql(db,
+    "INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) " +
+    "VALUES (?,?,?,'interested',?,?,?)",
+    raceDemoIds.entry, raceDemoIds.race, raceDemoIds.member, now, now, now));
+  if (writes.length) {
+    await db.batch([...writes, audit(db, account.username, 'race_demo.seeded', raceDemoIds.race)]);
+  }
+  const anyCreated = created.race || created.member || created.profile || created.entry || created.fields.length > 0;
+  return json({ ok: true, race_id: raceDemoIds.race, member_id: raceDemoIds.member,
+    entry_id: entry?.id ?? raceDemoIds.entry, field_ids: fieldIds, created,
+    changed: writes.length > 0 }, anyCreated ? 201 : 200);
+}
+
 async function raceApi(request, db, method, id, account, child) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
   if (child?.type === 'fields') return raceFieldApi(request, db, method, id, child.id, account);
