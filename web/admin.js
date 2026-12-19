@@ -13,6 +13,7 @@ const events = {
   'race.created': '新增賽事草稿', 'race.updated': '修改賽事草稿',
   'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
   'race_entry.created': '新增隊員意願', 'race_entry.updated': '修改隊員意願', 'race_entry.processed': '修改報名處理狀態',
+  'member_profile.updated': '更新隊員永久資料',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -26,10 +27,10 @@ function initialAdminTab() {
   if (params.has('export')) return 'export';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['dispatch','river','notices','races','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
+  return ['dispatch','river','notices','races','members','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null };
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, memberProfiles: [] };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -100,6 +101,7 @@ function showLogin() {
   session.raceEntries = [];
   session.raceMembers = [];
   session.raceEntryRaceId = null;
+  session.memberProfiles = [];
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
   app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
@@ -127,6 +129,7 @@ function adminTabs(account) {
   ];
   if (account.role === 'super') tabs.push(
     ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5'],
+    ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0'],
     ['accounts', '職位帳號', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2'],
     ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8'],
     ['theme', '首頁主題', 'M3 11l9-8 9 8M6 10v10h12V10m-8 10v-5h4v5'],
@@ -337,6 +340,37 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
 <div class="admin-actions"><button class="subtle">更新處理狀態</button></div></form></li>`).join('')}</ul>` : '<p>還沒有意願紀錄。</p>'}</section>`;
 }
 
+function memberProfileForm(member = {}) {
+  return `<form class="admin-form" data-form="member-profile" data-id="${esc(member.member_id)}" data-version="${esc(member.version ?? 0)}">
+<div class="form-grid"><label>主要聯絡方式<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="電話、LINE ID 或 Email"></label>
+<label>緊急聯絡人<input name="emergency_contact" maxlength="200" value="${esc(member.emergency_contact)}" placeholder="姓名與電話"></label>
+<label>生日<input name="birthday" type="date" value="${esc(member.birthday)}"></label>
+<label>個資告知版本<input name="notice_version" maxlength="40" value="${esc(member.notice_version)}" placeholder="例如 2026-12"></label>
+<label>告知確認時間<input name="notice_confirmed_at" type="datetime-local" value="${esc(member.notice_confirmed_at?.slice(0, 16))}"></label></div>
+<small>幹部一次性登錄、永久保存，之後參賽可直接帶入；這不是隊員帳號，隊員不用辦帳號或記密碼。欄位都可留空逐步補齊，請勿填身分證、護照等高敏感資料。</small>
+<div class="admin-actions"><button>儲存隊員資料</button>
+<button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button></div></form>`;
+}
+
+async function showMembers() {
+  const panel = document.querySelector('#panel');
+  const { members } = await api('/admin/member-profiles');
+  if (!panel.isConnected || session.tab !== 'members') return;
+  session.memberProfiles = members;
+  panel.innerHTML = `<section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
+<p>幹部一次性登錄隊員的永久資料，不隨單場賽事刪除；隊員不需辦帳號。</p></section>
+<section class="admin-card"><h2>隊員名冊</h2>${members.length ? `<ul class="admin-list">${members.map(member => `<li>
+<strong>${esc(raceMemberName(member))}</strong>${member.active ? '' : '<p>停用</p>'}
+<p>${member.has_profile ? '已登錄永久資料' : '尚未登錄'}${member.contact ? ' · 聯絡方式已填' : ''}${member.emergency_contact ? ' · 緊急聯絡人已填' : ''}${member.birthday ? ' · 生日已填' : ''}</p>
+<div class="admin-actions"><button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯資料' : '登錄資料'}</button></div></li>`).join('')}</ul>` : '<p>名冊還沒有隊員，請先在排船管理建立隊員。</p>'}</section>`;
+}
+
+function editMemberProfile(member) {
+  const editor = document.querySelector('#member-profile-editor');
+  editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜永久資料</h2>${memberProfileForm(member)}`;
+  editor.querySelector('input').focus();
+}
+
 function roleSelect(role) {
   return `<label>權限<select name="role"><option value="admin">一般管理員</option><option value="super" ${role === 'super' ? 'selected' : ''}>超級管理員</option></select></label>`;
 }
@@ -457,7 +491,7 @@ async function refresh() {
   const panel = document.querySelector('#panel');
   const render = {
     notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
-    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces,
+    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, members: showMembers,
   }[session.tab];
   try { await render(); }
   catch (error) { if (panel.isConnected) throw error; }
@@ -542,6 +576,12 @@ app.addEventListener('submit', async event => {
         await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + id, 'PATCH', data);
         await showRaceEntries();
         message('報名處理狀態已更新。');
+        break;
+      case 'member-profile':
+        data.version = Number(form.dataset.version);
+        await api('/admin/member-profiles/' + encodeURIComponent(id), 'PUT', data);
+        await showMembers();
+        message('隊員永久資料已儲存。');
         break;
       case 'camera':
         await api('/admin/river', 'POST', { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
@@ -674,6 +714,12 @@ app.addEventListener('click', async event => {
         }
         break;
       }
+      case 'edit-member-profile':
+        editMemberProfile(session.memberProfiles.find(member => member.member_id === id));
+        break;
+      case 'clear-member-profile':
+        await showMembers();
+        break;
       case 'edit-camera':
       case 'clear-camera': {
         const editor = document.querySelector('#camera-editor');

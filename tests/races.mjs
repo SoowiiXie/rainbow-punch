@@ -58,6 +58,7 @@ try {
   sqlite.exec(readFileSync(new URL('0005_race_events.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0006_race_fields.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0007_race_entries.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0008_member_profiles.sql', migrations), 'utf8'));
   sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes) VALUES ('synthetic-member-2','合成隊員乙','乙','both',1,'')").run();
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
 
@@ -177,6 +178,46 @@ try {
     "INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES ('dup',?, 'synthetic-member','x','x')"
   ).run(created.id), /UNIQUE/);
 
+  // Stage 4: permanent member profile, staff-registered, no member account.
+  const profilesPath = '/api/admin/member-profiles';
+  let profileData = await request(profilesPath, 200, superActor);
+  assert.equal(profileData.members.length, 2);
+  assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member').has_profile, false);
+  const profileBody = { contact: 'synthetic-contact-000', emergency_contact: '合成緊急聯絡人 000',
+    birthday: '1990-01-02', notice_version: 'synthetic-v1', notice_confirmed_at: '2026-12-19T17:00', version: 0 };
+  const profileCreated = await request(profilesPath + '/synthetic-member', 201, superActor, 'PUT', profileBody);
+  assert.deepEqual(profileCreated, { member_id: 'synthetic-member', version: 1, created: true });
+  const profileUpdated = await request(profilesPath + '/synthetic-member', 200, superActor, 'PUT',
+    { ...profileBody, contact: 'synthetic-contact-111', version: 1 });
+  assert.deepEqual(profileUpdated, { member_id: 'synthetic-member', version: 2, created: false });
+  profileData = await request(profilesPath, 200, superActor);
+  const mineProfile = profileData.members.find(m => m.member_id === 'synthetic-member');
+  assert.equal(mineProfile.has_profile, true);
+  assert.equal(mineProfile.contact, 'synthetic-contact-111');
+  assert.equal(mineProfile.birthday, '1990-01-02');
+  assert.ok(mineProfile.notice_confirmed_at);
+  assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member-2').version, 0);
+  for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
+    await request(profilesPath, status, actor);
+    await request(profilesPath + '/synthetic-member', status, actor, 'PUT', { ...profileBody, version: 2 });
+  }
+  await request(profilesPath + '/synthetic-member', 403, superActor, 'PUT', { ...profileBody, version: 2 }, 'https://other.invalid');
+  await request(profilesPath + '/no-such-member', 404, superActor, 'PUT', { version: 0 });
+  await request(profilesPath + '/synthetic-member', 409, superActor, 'PUT', { ...profileBody, version: 1 });
+  await request(profilesPath + '/synthetic-member-2', 409, superActor, 'PUT', { version: 3 });
+  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { birthday: '1990-02-30', version: 2 });
+  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { birthday: '2999-01-01', version: 2 });
+  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { contact: 'x'.repeat(201), version: 2 });
+  await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { notice_confirmed_at: 'not-a-date', version: 2 });
+  await request(profilesPath, 405, superActor, 'POST', {});
+  // Audit records the action and member only, never profile values.
+  const profileAudit = sqlite.prepare("SELECT actor,action,target FROM audit_log WHERE action='member_profile.updated' ORDER BY id").all();
+  assert.equal(profileAudit.length, 2);
+  assert.ok(profileAudit.every(row => row.target === 'synthetic-member'));
+  assert.doesNotMatch(JSON.stringify(profileAudit), /synthetic-contact|1990-01-02/);
+  assert.throws(() => sqlite.prepare(
+    "INSERT INTO member_profiles(member_id,created_at,updated_at) VALUES ('synthetic-member','x','x')").run(), /UNIQUE|PRIMARY KEY/);
+
   // Reopen the local file and reload via the Worker API, not an in-memory UI cache.
   sqlite.close();
   sqlite = new DatabaseSync(dbPath);
@@ -193,10 +234,11 @@ try {
     ['race.created', 'race.updated', 'race_field.created', 'race_field.created', 'race_field.updated',
      'race_field.updated', 'race_field.deleted', 'race_entry.created', 'race_entry.updated',
      'race_entry.created', 'race_entry.processed']);
-  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events/);
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|race_events|synthetic-contact|member_profiles/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
-  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested/);
+  assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|合成尚未公布簡章|合成欄位甲修訂|race_entries|interested|synthetic-contact|member_profiles|1990-01-02/);
+  assert.equal(exported.member_profiles, undefined);
 
   // Exercise the actual served admin script's tab selection and form/list rendering.
   // A small DOM stub is enough to check markup wiring, not a browser interaction test.
@@ -229,7 +271,19 @@ try {
   assert.match(panel.innerHTML, /已確認/);
   assert.match(panel.innerHTML, /data-form="race-entry-process"/);
   assert.match(panel.innerHTML, /不收集補件個資/);
-  console.log('通過：既有資料保留、草稿與欄位定義、意願 upsert 與處理狀態、磁碟重開、驗證與版本衝突、未授權擋下、稽核、公開排船與匯出隔離、後台入口及表單渲染。');
+  assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='members')", context), true);
+  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='members')", context), false);
+  vm.runInContext("session.tab = 'members'", context);
+  await vm.runInContext('showMembers()', context);
+  assert.match(panel.innerHTML, /隊員資料/);
+  assert.match(panel.innerHTML, /幹部一次性登錄/);
+  assert.match(panel.innerHTML, /隊員不需辦帳號/);
+  assert.match(panel.innerHTML, /已登錄永久資料/);
+  assert.match(panel.innerHTML, /data-action="edit-member-profile"/);
+  assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111/);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
+  console.log('通過：既有資料保留、草稿與欄位定義、意願 upsert 與處理狀態、隊員永久資料登錄、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含欄位值、公開排船與匯出隔離、後台入口及表單渲染。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });

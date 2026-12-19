@@ -216,3 +216,74 @@ async function raceApi(request, db, method, id, account, child) {
   }
   throw new RequestError(405, '此操作不適用。');
 }
+
+// Stage 4: permanent member profiles, registered once by staff.
+// Members do not get accounts; LINE Login is a later, separate evaluation.
+function optionalProfileText(value, max, label) {
+  if (value === undefined || value === null || value === '') return null;
+  requireValue(typeof value === 'string' && value.trim().length <= max, 400, label + '最多 ' + max + ' 字。');
+  return value.trim() || null;
+}
+
+function validatedMemberProfile(body) {
+  const contact = optionalProfileText(body.contact, 200, '主要聯絡方式');
+  const emergency = optionalProfileText(body.emergency_contact, 200, '緊急聯絡人');
+  let birthday = null;
+  if (body.birthday !== undefined && body.birthday !== null && body.birthday !== '') {
+    requireValue(typeof body.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.birthday) &&
+      Number.isFinite(Date.parse(body.birthday)) &&
+      new Date(body.birthday + 'T00:00:00Z').toISOString().slice(0, 10) === body.birthday,
+      400, '生日格式有誤。');
+    requireValue(body.birthday <= new Date().toISOString().slice(0, 10), 400, '生日不可為未來日期。');
+    birthday = body.birthday;
+  }
+  const noticeVersion = optionalProfileText(body.notice_version, 40, '告知版本');
+  let noticeConfirmedAt = null;
+  if (body.notice_confirmed_at !== undefined && body.notice_confirmed_at !== null && body.notice_confirmed_at !== '') {
+    requireValue(typeof body.notice_confirmed_at === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?$/.test(body.notice_confirmed_at) &&
+      Number.isFinite(Date.parse(body.notice_confirmed_at)), 400, '告知確認時間格式有誤。');
+    noticeConfirmedAt = new Date(body.notice_confirmed_at).toISOString();
+  }
+  return [contact, emergency, birthday, noticeVersion, noticeConfirmedAt];
+}
+
+async function memberProfileApi(request, db, method, memberId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
+  if (!memberId && method === 'GET') {
+    const rows = await sql(db,
+      'SELECT m.id AS member_id,m.name,m.nickname,m.active,' +
+      'p.contact,p.emergency_contact,p.birthday,p.notice_version,p.notice_confirmed_at,' +
+      'p.version,p.created_at,p.updated_at ' +
+      'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
+      'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
+    return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
+      has_profile: row.version !== null, version: row.version ?? 0 })) });
+  }
+  if (memberId && method === 'PUT') {
+    const body = await bodyOf(request);
+    const values = validatedMemberProfile(body);
+    const member = await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first();
+    requireValue(member, 404, '找不到這位隊員。');
+    const prior = await sql(db, 'SELECT version FROM member_profiles WHERE member_id=?', memberId).first();
+    const now = timestamp();
+    if (!prior) {
+      requireValue(body.version === undefined || body.version === 0, 409, '隊員資料已修改，請重新整理後重試。');
+      await commitChange(db, sql(db,
+        'INSERT INTO member_profiles (member_id,contact,emergency_contact,birthday,notice_version,notice_confirmed_at,created_at,updated_at) ' +
+        'SELECT ?,?,?,?,?,?,?,? WHERE ' + actorGuard +
+        ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)',
+        memberId, ...values, now, now, ...actorBindings(account), memberId),
+        account, ['member_profile.updated'], memberId);
+      return json({ member_id: memberId, version: 1, created: true }, 201);
+    }
+    requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
+    await commitChange(db, sql(db,
+      'UPDATE member_profiles SET contact=?,emergency_contact=?,birthday=?,notice_version=?,notice_confirmed_at=?,updated_at=?,version=version+1 ' +
+      'WHERE member_id=? AND version=? AND ' + actorGuard,
+      ...values, now, memberId, prior.version, ...actorBindings(account)),
+      account, ['member_profile.updated'], memberId);
+    return json({ member_id: memberId, version: prior.version + 1, created: false });
+  }
+  throw new RequestError(405, '此操作不適用。');
+}

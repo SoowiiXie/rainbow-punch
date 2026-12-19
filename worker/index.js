@@ -186,6 +186,9 @@ async function api(request, env, url) {
     if (method === 'PATCH') return json(await writeThemes(db, await bodyOf(request), account));
     throw new RequestError(405, '此操作不適用。');
   }
+  const profiles = path.match(/^\/api\/admin\/member-profiles(?:\/([^/]+))?$/);
+  if (profiles) return memberProfileApi(request, db, method,
+    profiles[1] ? decodeURIComponent(profiles[1]) : null, account);
   const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries)(?:\/([a-f0-9-]{36}))?)?)?$/);
   if (races) return raceApi(request, db, method, races[1], account,
     races[2] ? { type: races[2], id: races[3] ?? null } : undefined);
