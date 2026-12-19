@@ -1278,6 +1278,7 @@ async function raceEntryPage(request, env, url) {
         return new Response(null, { status: 303, headers: { ...privateHeaders,
           Location: '/race-entry', 'Referrer-Policy': 'no-referrer' } });
       }
+      console.log('race-entry-post', JSON.stringify(input), JSON.stringify(fields.map(f=>[f.id,f.label,f.profile_source])));
       const profileInput = {};
       const valueInput = {};
       for (const field of fields) {
