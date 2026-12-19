@@ -859,6 +859,11 @@ async function raceApi(request, env, method, id, account, child) {
     await commitChange(db, sql(db,
       'INSERT INTO race_events (id,name,interest_deadline,supplement_deadline,official_deadline,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard,
       newId, ...values, now, now, ...actorBindings(account)), account, ['race.created'], newId);
+    // Fixed standard fields for every race; no field-definition UI.
+    await db.batch(raceDemoFields.map(([, label, type, required, options, sortOrder, source]) =>
+      sql(db, 'INSERT INTO race_fields (id,race_id,label,field_type,required,options,sort_order,profile_source,created_at,updated_at) ' +
+        'VALUES (?,?,?,?,?,?,?,?,?,?)', crypto.randomUUID(), newId, label, type, required, options,
+        sortOrder, source, now, now)));
     return json({ id: newId, version: 1 }, 201);
   }
   if (id && method === 'PATCH') {
@@ -1250,7 +1255,39 @@ async function raceEntryPage(request, env, url) {
         return new Response(null, { status: 303, headers: { ...privateHeaders,
           Location: '/race-entry', 'Referrer-Policy': 'no-referrer' } });
       }
-      await upsertFieldValues(db, entry, fields, input, false, { username: '隊員連結' }, link.race_id);
+      const profileInput = {};
+      const valueInput = {};
+      for (const field of fields) {
+        if (!(field.id in input)) continue;
+        if (field.profile_source) profileInput[field.profile_source] = input[field.id];
+        else valueInput[field.id] = input[field.id];
+      }
+      if (Object.keys(profileInput).length) {
+        const now = timestamp();
+        const writes = [];
+        if ('name' in profileInput && profileInput.name.trim()) {
+          writes.push(sql(db, 'UPDATE dispatch_members SET name=?,updated_at=? WHERE id=?',
+            profileInput.name.trim(), now, link.member_id));
+        }
+        const cols = { contact: 'contact', emergency_name: 'emergency_contact_name',
+          emergency_phone: 'emergency_contact_phone', birthday: 'birthday' };
+        const sets = [];
+        const binds = [];
+        for (const [source, col] of Object.entries(cols)) {
+          if (source in profileInput) { sets.push(col + '=?'); binds.push(profileInput[source].trim() || null); }
+        }
+        if (sets.length) {
+          writes.push(sql(db, 'INSERT INTO member_profiles (member_id,' +
+            sets.map(x => x.split('=')[0]).join(',') + ',created_at,updated_at) VALUES (?,' +
+            sets.map(() => '?').join(',') + ',?,?) ON CONFLICT(member_id) DO UPDATE SET ' +
+            sets.join(',') + ',updated_at=excluded.updated_at,version=member_profiles.version+1',
+            link.member_id, ...binds, now, now));
+        }
+        if (writes.length) await db.batch(writes);
+      }
+      if (Object.keys(valueInput).length) {
+        await upsertFieldValues(db, entry, fields, valueInput, false, { username: '隊員連結' }, link.race_id);
+      }
       await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
       return new Response(null, { status: 303, headers: { ...privateHeaders,
         Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
@@ -1301,7 +1338,7 @@ async function raceEntryPage(request, env, url) {
 ${link.supplement_deadline ? '<p>隊內補件截止：' + escapeHtml(link.supplement_deadline.replace('T', ' ')) + '</p>' : ''}
 ${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，謝謝你。</p>' : ''}
 <p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
-${carried.length ? '<p>以下資料由永久資料帶入，如有錯誤可直接修改後送出（只改本場賽事，不改永久資料）：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
+${carried.length ? '<p>以下資料由永久資料帶入，如有錯誤可直接修改後送出，會同步更新賽務資料：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
 <h2>參賽個人照片</h2>
 <p>要換照片直接選新檔案，選完自動上傳並取代舊照片，不用按下方送出。</p>

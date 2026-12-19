@@ -299,7 +299,7 @@ async function showRaces() {
 ${raceDeadlines.map(([key,label]) => `<p>${label}：${race[key] ? esc(race[key].replace('T', ' ')) : '尚未設定'}</p>`).join('')}
 <p>賽務：${race.officers?.length ? race.officers.map(officer => esc(officer.position) + '（' + esc(officer.username) + '）').join('、') : '尚未指派'}</p>
 <div class="admin-actions">${isSuper ? `<button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
-<button class="subtle" type="button" data-action="race-fields" data-id="${esc(race.id)}">欄位設定</button>` : ''}
+` : ''}
 <button class="subtle" type="button" data-action="race-entries" data-id="${esc(race.id)}">報名名單</button>
 <a class="button subtle" href="/api/admin/races/${esc(race.id)}/export" download>匯出已核對 CSV</a>
 <a class="button subtle" href="/api/admin/races/${esc(race.id)}/export?include_pending=1" download>含待確認匯出</a></div>
@@ -603,11 +603,9 @@ function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
   session.profileAttachmentMemberId = member.member_id;
   editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}
-<div id="member-races"><h3>各賽事補件資料</h3><p>載入中…</p></div>
 <div id="member-attachments"><h3>參賽個人照片</h3><p>載入中…</p></div>`;
   editor.querySelector('input').focus();
   loadMemberAttachments(member.member_id);
-  loadMemberRaces(member.member_id);
 }
 
 function roleSelect(role) {

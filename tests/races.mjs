@@ -664,7 +664,7 @@ try {
   assert.match(panel.innerHTML, /合成修訂賽事/);
   assert.match(panel.innerHTML, /尚未設定/);
   assert.match(panel.innerHTML, /data-action="edit-race"/);
-  assert.match(panel.innerHTML, /data-action="race-fields"/);
+  assert.doesNotMatch(panel.innerHTML, /data-action="race-fields"/);
   assert.match(panel.innerHTML, /建立測試賽事與隊員/);
   assert.match(panel.innerHTML, /data-action="seed-race-demo"/);
   assert.match(panel.innerHTML, /指派賽務/);
