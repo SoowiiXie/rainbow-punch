@@ -1,6 +1,6 @@
 // Deadlines are minute-precision Taiwan wall-clock values (YYYY-MM-DDTHH:mm).
 // Drafts may leave deadlines unset until an external organizer announces them.
-const raceFields = 'id,name,interest_deadline,supplement_deadline,official_deadline,status,version,created_at,updated_at';
+const raceFields = 'id,name,interest_deadline,supplement_deadline,official_deadline,status,submitted_at,submission_note,version,created_at,updated_at';
 const raceDeadlineFields = [
   ['interest_deadline', '隊內報名截止'],
   ['supplement_deadline', '隊內補件截止'],
@@ -67,6 +67,31 @@ async function draftRace(db, id) {
   const race = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE id=? AND status='draft'", id).first();
   requireValue(race, 404, '找不到賽事草稿。');
   return race;
+}
+
+// Stage 7: super admins run every race; a general admin (race officer) only
+// races they are assigned to in race_officers. Assignment itself, field
+// definitions and permanent profiles stay super-only.
+async function requireRaceAccess(db, raceId, account) {
+  const race = await draftRace(db, raceId);
+  if (account.role !== 'super') {
+    requireValue(await sql(db,
+      'SELECT 1 FROM race_officers WHERE race_id=? AND account_id=?', raceId, account.id).first(),
+      403, '你未被指派這場賽事。');
+  }
+  return race;
+}
+
+async function raceOfficersOf(db, raceIds) {
+  if (!raceIds.length) return new Map();
+  const rows = await sql(db,
+    'SELECT o.race_id,o.account_id,a.username,a.position FROM race_officers o ' +
+    'JOIN accounts a ON a.id=o.account_id WHERE o.race_id IN (' +
+    raceIds.map(() => '?').join(',') + ') ORDER BY a.username', ...raceIds).all();
+  const byRace = new Map(raceIds.map(id => [id, []]));
+  for (const row of rows.results) byRace.get(row.race_id)?.push(
+    { account_id: row.account_id, username: row.username, position: row.position });
+  return byRace;
 }
 
 async function raceFieldApi(request, db, method, raceId, fieldId, account) {
@@ -408,15 +433,144 @@ async function raceSeedDemoApi(request, db, method, account) {
     changed: writes.length > 0 }, anyCreated ? 201 : 200);
 }
 
-async function raceApi(request, db, method, id, account, child) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
-  if (child?.type === 'fields') return raceFieldApi(request, db, method, id, child.id, account);
-  if (child?.type === 'entries') return raceEntryApi(request, db, method, id, child.id, account, child.sub);
-  if (child?.type === 'links') return raceLinkApi(request, db, method, id, child.id, account);
-  if (!id && method === 'GET') {
-    const rows = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all();
-    return json({ races: rows.results });
+
+// Super-only assignment sync: account_ids is the full officer set for a race.
+async function raceOfficerApi(request, db, method, raceId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可指派賽務。');
+  await draftRace(db, raceId);
+  if (method === 'GET') {
+    const officers = await raceOfficersOf(db, [raceId]);
+    const accounts = await sql(db,
+      "SELECT id,username,position FROM accounts WHERE role='admin' AND active=1 ORDER BY username").all();
+    return json({ officers: officers.get(raceId), accounts: accounts.results });
   }
+  requireValue(method === 'PUT', 405, '此操作不適用。');
+  const body = await bodyOf(request);
+  requireValue(Array.isArray(body.account_ids) &&
+    body.account_ids.every(id => typeof id === 'string' && id.trim()), 400, '請選擇賽務帳號。');
+  const unique = [...new Set(body.account_ids)];
+  for (const accountId of unique) {
+    requireValue(await sql(db,
+      "SELECT id FROM accounts WHERE id=? AND role='admin' AND active=1", accountId).first(),
+      400, '賽務須為啟用中的一般管理員帳號。');
+  }
+  const current = await sql(db, 'SELECT account_id FROM race_officers WHERE race_id=?', raceId).all();
+  const currentIds = new Set(current.results.map(row => row.account_id));
+  const now = timestamp();
+  const writes = [];
+  for (const accountId of unique) {
+    if (!currentIds.has(accountId)) writes.push(sql(db,
+      'INSERT INTO race_officers (race_id,account_id,assigned_by,created_at) VALUES (?,?,?,?)',
+      raceId, accountId, account.username, now));
+  }
+  for (const accountId of currentIds) {
+    if (!unique.includes(accountId)) writes.push(sql(db,
+      'DELETE FROM race_officers WHERE race_id=? AND account_id=?', raceId, accountId));
+  }
+  if (writes.length) {
+    await db.batch([...writes, auditAfterWrite(db, account, ['race_officers.updated'], raceId)]);
+  }
+  const officers = await raceOfficersOf(db, [raceId]);
+  return json({ ok: true, officers: officers.get(raceId), changed: writes.length });
+}
+
+function csvCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  // Formula-injection guard: spreadsheet apps execute cells starting with
+  // = + - @ (after optional whitespace/tab/CR); prefix an apostrophe.
+  if (/^[\s\t\r]*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+// Export confirmed, complete entries as CSV in field sort order. Values come
+// from supplement answers or carried-in permanent profile data. The audit
+// detail records row/field counts only, never exported values.
+async function raceExportApi(request, db, method, raceId, account) {
+  requireValue(method === 'GET', 405, '此操作不適用。');
+  const race = await requireRaceAccess(db, raceId, account);
+  const includePending = new URL(request.url).searchParams.get('include_pending') === '1';
+  const fields = await raceFieldsOf(db, raceId);
+  requireValue(fields.length, 400, '尚未設定賽事欄位，無法匯出。');
+  const statuses = includePending ? ['confirmed', 'pending'] : ['confirmed'];
+  const rows = await sql(db, 'SELECT ' + raceEntryColumns +
+    ' FROM race_entries e JOIN dispatch_members m ON m.id=e.member_id ' +
+    'LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.race_id=? AND e.processing_status IN (' +
+    statuses.map(() => '?').join(',') + ') ORDER BY m.active DESC, m.nickname, m.name, e.id',
+    raceId, ...statuses).all();
+  const values = await sql(db,
+    'SELECT v.entry_id,v.field_id,v.value,v.checked_at,v.version FROM race_field_values v ' +
+    'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?', raceId).all();
+  const complete = rows.results
+    .map(row => entryFieldState(row, fields, values.results.filter(value => value.entry_id === row.id)))
+    .filter(state => !state.missing.length);
+  const lines = [fields.map(field => csvCell(field.label)).join(',')];
+  for (const state of complete) {
+    lines.push(state.fields.map(field =>
+      csvCell(field.field_type === 'checkbox' ? (field.value === '1' ? '是' : '') : field.value)).join(','));
+  }
+  await sql(db,
+    'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
+    account.username, timestamp(), 'race_export.created', raceId,
+    JSON.stringify({ rows: complete.length, fields: fields.length, include_pending: includePending })).run();
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' })
+    .format(new Date()).replaceAll('-', '');
+  const filename = race.name.replace(/[\\/:*?"<>|]/g, '_') + '-' + date + '.csv';
+  return new Response('\uFEFF' + lines.join('\r\n') + '\r\n', { headers: {
+    ...privateHeaders, 'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(filename) } });
+}
+
+// Mark submission with a proof note/link text; attachments are stage 8.
+async function raceSubmissionApi(request, db, method, raceId, account) {
+  requireValue(method === 'PUT', 405, '此操作不適用。');
+  const race = await requireRaceAccess(db, raceId, account);
+  const body = await bodyOf(request);
+  requireValue(typeof body.submitted === 'boolean', 400, '送件狀態有誤。');
+  requireValue(body.version === race.version, 409, '賽事已修改，請重新整理後重試。');
+  const note = optionalProfileText(body.submission_note, 1000, '送件備註');
+  const submittedAt = body.submitted ? (race.submitted_at ?? timestamp()) : null;
+  await commitChange(db, sql(db,
+    "UPDATE race_events SET submitted_at=?,submission_note=?,updated_at=?,version=version+1 " +
+    "WHERE id=? AND version=? AND status='draft' AND " + actorGuard,
+    submittedAt, body.submitted ? note : null, timestamp(), raceId, race.version,
+    ...actorBindings(account)),
+    account, [body.submitted ? 'race.submitted' : 'race.submission_cleared'], raceId);
+  return json({ ok: true, submitted_at: submittedAt,
+    submission_note: body.submitted ? note : null, version: race.version + 1 });
+}
+
+async function raceApi(request, db, method, id, account, child) {
+  if (child?.type === 'officers') return raceOfficerApi(request, db, method, id, account);
+  if (child?.type === 'export') return raceExportApi(request, db, method, id, account);
+  if (child?.type === 'submission') return raceSubmissionApi(request, db, method, id, account);
+  if (child?.type === 'fields') {
+    // Officers may read field definitions of assigned races; editing stays super-only.
+    if (method === 'GET') await requireRaceAccess(db, id, account);
+    else requireValue(account.role === 'super', 403, '僅超級管理員可修改賽事欄位。');
+    return raceFieldApi(request, db, method, id, child.id, account);
+  }
+  if (child?.type === 'entries' || child?.type === 'links') {
+    await requireRaceAccess(db, id, account);
+    return child.type === 'entries'
+      ? raceEntryApi(request, db, method, id, child.id, account, child.sub)
+      : raceLinkApi(request, db, method, id, child.id, account);
+  }
+  if (!id && method === 'GET') {
+    const rows = account.role === 'super'
+      ? await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all()
+      : await sql(db, "SELECT " + raceFields.split(',').map(column => 'r.' + column).join(',') +
+          " FROM race_events r JOIN race_officers o ON o.race_id=r.id " +
+          "WHERE r.status='draft' AND o.account_id=? ORDER BY r.updated_at DESC, r.id", account.id).all();
+    const officers = await raceOfficersOf(db, rows.results.map(race => race.id));
+    const result = { races: rows.results.map(race => ({ ...race, officers: officers.get(race.id) })) };
+    if (account.role === 'super') {
+      const accounts = await sql(db,
+        "SELECT id,username,position FROM accounts WHERE role='admin' AND active=1 ORDER BY username").all();
+      result.accounts = accounts.results;
+    }
+    return json(result);
+  }
+  requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
   if (!id && method === 'POST') {
     const values = validatedRace(await bodyOf(request));
     const newId = crypto.randomUUID();

@@ -23,7 +23,7 @@ async function collectBusiness(env, account) {
     sql(db, 'SELECT ' + noticeFields + ' FROM notices ORDER BY id'),
     sql(db, 'SELECT id,' + cameraFields + ',version FROM river_cameras ORDER BY sort_order, id'),
     sql(db, 'SELECT id,username,position,role,active,version,created_at,updated_at FROM accounts ORDER BY username'),
-    sql(db, 'SELECT id,actor,occurred_at,action,target FROM audit_log ORDER BY id'),
+    sql(db, 'SELECT id,actor,occurred_at,action,target,detail FROM audit_log ORDER BY id'),
     sql(db, "SELECT key,value FROM site_settings WHERE " + businessSettingFilter),
     ...dispatchQueries(db),
     publicationQuery(db),

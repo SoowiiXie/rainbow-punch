@@ -15,7 +15,8 @@ const events = {
   'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
   'member_profile.updated': '更新隊員賽務資料',
   'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
-  'race_demo.seeded': '建立測試賽事與隊員',
+  'race_demo.seeded': '建立測試賽事與隊員', 'race_officers.updated': '指派賽務',
+  'race_export.created': '匯出賽事名單', 'race.submitted': '標記賽事已送件', 'race.submission_cleared': '取消賽事送件標記',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -33,7 +34,7 @@ function initialAdminTab() {
   return ['dispatch','river','notices','races','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
 const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
@@ -106,6 +107,7 @@ function showLogin() {
   session.raceEntryRaceId = null;
   session.raceLinks = [];
   session.raceLinkOnce = null;
+  session.raceAccounts = [];
   session.memberProfiles = [];
   session.memberListQuery = '';
   session.memberListStatus = 'all';
@@ -134,9 +136,9 @@ function adminTabs(account) {
     ['notices', '公告管理', 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2'],
     ['dispatch', '排船管理', 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0'],
     ['river', '攝影機管理', 'M3 6h12v12H3zM15 10l6-3v10l-6-3'],
+    ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5'],
   ];
   if (account.role === 'super') tabs.push(
-    ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5'],
     ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0'],
     ['member-list', '隊員清單', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
     ['accounts', '職位帳號', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2'],
@@ -248,21 +250,46 @@ function raceForm(race = {}) {
 ${race.id ? '<button class="subtle" type="button" data-action="clear-race">取消編輯</button>' : ''}</div></form>`;
 }
 
+function raceOfficerForm(race) {
+  const assigned = new Set((race.officers ?? []).map(officer => officer.account_id));
+  return `<form class="admin-form" data-form="race-officers" data-id="${esc(race.id)}">
+<p>指派賽務（一般管理員）：被指派者只能處理這場賽事的報名名單、補件、連結、匯出與送件。</p>
+${session.raceAccounts.length ? session.raceAccounts.map(account =>
+  `<label class="check"><input type="checkbox" name="account_ids" value="${esc(account.id)}" ${assigned.has(account.id) ? 'checked' : ''}>${esc(account.position)}（${esc(account.username)}）</label>`).join('')
+  : '<p>還沒有啟用中的一般管理員帳號，請先到職位帳號建立。</p>'}
+<div class="admin-actions"><button class="subtle">儲存賽務指派</button></div></form>`;
+}
+
+function raceSubmissionForm(race) {
+  return `<form class="admin-form" data-form="race-submission" data-id="${esc(race.id)}" data-version="${esc(race.version)}">
+<p>${race.submitted_at ? '已送件：' + esc(race.submitted_at.replace('T', ' ').slice(0, 16)) : '尚未標記送件'}</p>
+<label>送件備註（證明連結或說明）<input name="submission_note" maxlength="1000" value="${esc(race.submission_note)}"></label>
+<div class="admin-actions">${race.submitted_at
+  ? '<button class="subtle" name="submitted" value="1">更新送件備註</button><button class="danger" name="submitted" value="0">取消送件標記</button>'
+  : '<button class="subtle" name="submitted" value="1">標記已送件</button>'}</div></form>`;
+}
+
 async function showRaces() {
   const panel = document.querySelector('#panel');
-  const { races } = await api('/admin/races');
+  const { races, accounts } = await api('/admin/races');
   if (!panel.isConnected || session.tab !== 'races') return;
   session.races = races;
-  panel.innerHTML = `<section class="admin-card" id="race-editor"><h2>新增賽事草稿</h2>${raceForm()}</section>
+  session.raceAccounts = accounts ?? [];
+  const isSuper = session.account?.role === 'super';
+  panel.innerHTML = `${isSuper ? `<section class="admin-card" id="race-editor"><h2>新增賽事草稿</h2>${raceForm()}</section>
 <section class="admin-card"><h2>實測用測試資料</h2>
 <p>一鍵建立「範例賽事（測試）」、範例欄位與停用的「測試隊員」（合成資料，已勾入報名名單，缺件只剩參賽組別），可直接實測欄位設定、報名名單與補件連結。重複按不會重複建立；測試隊員已停用並標記測試，不參與排船。賽事目前沒有刪除功能，測試後可把隊員移出名單、刪除欄位。</p>
-<div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">建立測試賽事與隊員</button></div></section>
-<section class="admin-card"><h2>賽事草稿列表</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
-<strong>${esc(race.name)}</strong><p>草稿</p>
+<div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">建立測試賽事與隊員</button></div></section>` : ''}
+<section class="admin-card"><h2>${isSuper ? '賽事草稿列表' : '我被指派的賽事'}</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
+<strong>${esc(race.name)}</strong><p>草稿${race.submitted_at ? ' · 已送件' : ''}</p>
 ${raceDeadlines.map(([key,label]) => `<p>${label}：${race[key] ? esc(race[key].replace('T', ' ')) : '尚未設定'}</p>`).join('')}
-<div class="admin-actions"><button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
-<button class="subtle" type="button" data-action="race-fields" data-id="${esc(race.id)}">欄位設定</button>
-<button class="subtle" type="button" data-action="race-entries" data-id="${esc(race.id)}">報名名單</button></div></li>`).join('')}</ul>` : '<p>還沒有賽事草稿。</p>'}</section>`;
+<p>賽務：${race.officers?.length ? race.officers.map(officer => esc(officer.position) + '（' + esc(officer.username) + '）').join('、') : '尚未指派'}</p>
+<div class="admin-actions">${isSuper ? `<button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
+<button class="subtle" type="button" data-action="race-fields" data-id="${esc(race.id)}">欄位設定</button>` : ''}
+<button class="subtle" type="button" data-action="race-entries" data-id="${esc(race.id)}">報名名單</button>
+<a class="button subtle" href="/api/admin/races/${esc(race.id)}/export" download>匯出已核對 CSV</a>
+<a class="button subtle" href="/api/admin/races/${esc(race.id)}/export?include_pending=1" download>含待確認匯出</a></div>
+${isSuper ? raceOfficerForm(race) : ''}${raceSubmissionForm(race)}</li>`).join('')}</ul>` : `<p>${isSuper ? '還沒有賽事草稿。' : '還沒有被指派的賽事，請聯絡超級管理員指派。'}</p>`}</section>`;
 }
 
 function editRace(race = {}) {
@@ -537,7 +564,7 @@ async function showAudit(before) {
   if (!panel.isConnected) return;
   panel.innerHTML = `<section class="admin-card"><h2>操作紀錄</h2>
 ${page.entries.length ? `<ul class="admin-list">${page.entries.map(log => `<li><strong>${esc(events[log.action] ?? log.action)}</strong>
-<p>${esc(log.actor)} · ${esc(log.target)}</p><time class="audit-time" datetime="${esc(log.occurred_at)}">${esc(logDate.format(new Date(log.occurred_at)))}</time></li>`).join('')}</ul>` : '<p>目前沒有操作紀錄。</p>'}
+<p>${esc(log.actor)} · ${esc(log.target)}${log.detail ? ' · ' + esc(log.detail) : ''}</p><time class="audit-time" datetime="${esc(log.occurred_at)}">${esc(logDate.format(new Date(log.occurred_at)))}</time></li>`).join('')}</ul>` : '<p>目前沒有操作紀錄。</p>'}
 <div class="admin-actions">${before ? '<button class="subtle" type="button" data-action="audit-page">回到最新</button>' : ''}
 ${page.next ? `<button type="button" data-action="audit-page" data-id="${page.next}">較早紀錄</button>` : ''}</div></section>`;
 }
@@ -720,6 +747,19 @@ app.addEventListener('submit', async event => {
         message('限時連結已產生，只顯示這一次，請立即複製。');
         break;
       }
+      case 'race-officers':
+        await api('/admin/races/' + id + '/officers', 'PUT',
+          { account_ids: new FormData(form).getAll('account_ids') });
+        await showRaces();
+        message('賽務指派已儲存。');
+        break;
+      case 'race-submission':
+        await api('/admin/races/' + id + '/submission', 'PUT',
+          { submitted: event.submitter?.value === '1', submission_note: data.submission_note,
+            version: Number(form.dataset.version) });
+        await showRaces();
+        message(event.submitter?.value === '1' ? '已標記送件。' : '已取消送件標記。');
+        break;
       case 'member-create': {
         const created = await api('/admin/dispatch/member', 'POST',
           { ...data, name: id ? form.dataset.name : data.name, id: id || undefined,

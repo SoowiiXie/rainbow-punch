@@ -80,6 +80,7 @@ try {
   sqlite.prepare("INSERT INTO member_profiles(member_id,contact,created_at,updated_at) VALUES ('legacy-profile-member','legacy-contact','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')").run();
   sqlite.exec(readFileSync(new URL('0011_member_serial.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0012_profile_notes.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0013_race_officers.sql', migrations), 'utf8'));
   // 0012: roster notes move into race profiles; roster column cleared.
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-notes-member').notes, '舊主檔備註');
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-profile-member').notes, '舊檔備註');
@@ -97,7 +98,9 @@ try {
   seedAccount('synthetic-pending', 'super', 'c', 1, 1);
   seedAccount('synthetic-disabled', 'super', 'd', 0);
   const superActor = 'synthetic-super';
-  assert.deepEqual(await request(path, 200, superActor), { races: [] });
+  const emptyRaces = await request(path, 200, superActor);
+  assert.deepEqual(emptyRaces.races, []);
+  assert.deepEqual(emptyRaces.accounts.map(account => account.username), ['synthetic-admin']);
   const draft = { name: '合成測試龍舟賽 <測試>', interest_deadline: '2027-03-01T18:30',
     supplement_deadline: '2027-03-03T21:00', official_deadline: '2027-03-05T12:00' };
   const created = await request(path, 201, superActor, 'POST', { ...draft, status: 'published' });
@@ -110,7 +113,9 @@ try {
   assert.equal(rows[0].version, 1);
 
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403], ['synthetic-disabled', 401]]) {
-    await request(path, status, actor);
+    // General admins may list races, but only ones assigned to them (none yet).
+    if (actor === 'synthetic-admin') assert.deepEqual((await request(path, 200, actor)).races, []);
+    else await request(path, status, actor);
     await request(path, status, actor, 'POST', draft);
     await request(target, status, actor, 'PATCH', { name: '不可修改', version: 1 });
   }
@@ -563,8 +568,9 @@ try {
   assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && m.has_profile && m.notes === '合成備註'));
   assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
-  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), false);
+  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), true);
   assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
+  vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
   await vm.runInContext('showRaces()', context);
   assert.match(panel.innerHTML, /合成修訂賽事/);
   assert.match(panel.innerHTML, /尚未設定/);
@@ -572,6 +578,12 @@ try {
   assert.match(panel.innerHTML, /data-action="race-fields"/);
   assert.match(panel.innerHTML, /建立測試賽事與隊員/);
   assert.match(panel.innerHTML, /data-action="seed-race-demo"/);
+  assert.match(panel.innerHTML, /指派賽務/);
+  assert.match(panel.innerHTML, /data-form="race-officers"/);
+  assert.match(panel.innerHTML, /匯出已核對 CSV/);
+  assert.match(panel.innerHTML, /含待確認匯出/);
+  assert.match(panel.innerHTML, /標記已送件|更新送件備註/);
+  assert.match(panel.innerHTML, /data-form="race-submission"/);
   assert.match(panel.innerHTML, /範例賽事（測試）/);
   assert.match(vm.runInContext("raceFieldForm({ label:'<欄位>', field_type:'select', options:['甲'] })", context), /&lt;欄位&gt;/);
   await vm.runInContext(`showRaceFields('${created.id}')`, context);
@@ -771,7 +783,122 @@ try {
   const limited = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
     ip: '203.0.113.9', body: 'id=no-such&version=1&nickname=x' });
   assert.equal(limited.status, 429);
-  console.log('通過：既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染、流水號配號、前台隊員清單與公開編輯。');
+
+  // Stage 7: officer assignment, permission matrix, CSV export, submission.
+  const officer = 'synthetic-admin';
+  const raceA = await request(path, 201, superActor, 'POST', { name: '合成賽務賽事甲' });
+  const raceB = await request(path, 201, superActor, 'POST', { name: '合成賽務賽事乙' });
+  const aPath = path + '/' + raceA.id;
+  const bPath = path + '/' + raceB.id;
+  const nameField = await request(aPath + '/fields', 201, superActor, 'POST',
+    { label: '姓名', field_type: 'text', required: true, profile_source: 'name', sort_order: 10 });
+  const groupField = await request(aPath + '/fields', 201, superActor, 'POST',
+    { label: '組別', field_type: 'select', required: true, options: ['公開組', '混合組'], sort_order: 20 });
+  const formulaField = await request(aPath + '/fields', 201, superActor, 'POST',
+    { label: '公式欄', field_type: 'text', required: false, sort_order: 30 });
+  await request(aPath + '/entries', 200, superActor, 'POST',
+    { member_ids: ['synthetic-member', 'synthetic-member-2'] });
+  let aEntries = (await request(aPath + '/entries', 200, superActor)).entries;
+  const aEntry1 = aEntries.find(entry => entry.member_id === 'synthetic-member');
+  const aEntry2 = aEntries.find(entry => entry.member_id === 'synthetic-member-2');
+  await request(aPath + '/entries/' + aEntry1.id + '/values', 200, superActor, 'PUT',
+    { values: { [groupField.id]: '公開組', [formulaField.id]: '=2+2' }, checked: true });
+  await request(aPath + '/entries/' + aEntry2.id + '/values', 200, superActor, 'PUT',
+    { values: { [groupField.id]: '混合組', [formulaField.id]: '@SUM(A1:A2)' }, checked: true });
+  await request(aPath + '/entries/' + aEntry1.id, 200, superActor, 'PATCH',
+    { processing_status: 'confirmed', version: aEntry1.version });
+  // Unassigned officer is blocked everywhere on both races.
+  for (const blocked of [aPath, bPath]) {
+    await request(blocked + '/entries', 403, officer);
+    await request(blocked + '/fields', 403, officer);
+    await request(blocked + '/links', 403, officer);
+    await request(blocked + '/export', 403, officer);
+    await request(blocked + '/submission', 403, officer, 'PUT', { submitted: true, version: 1 });
+    await request(blocked + '/officers', 403, officer, 'PUT', { account_ids: [officer] });
+  }
+  assert.deepEqual((await request(path, 200, officer)).races, []);
+  // Assignment validation: super accounts cannot be officers.
+  await request(aPath + '/officers', 400, superActor, 'PUT', { account_ids: [superActor] });
+  await request(aPath + '/officers', 400, superActor, 'PUT', { account_ids: ['no-such-account'] });
+  const assigned = await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [officer] });
+  assert.equal(assigned.changed, 1);
+  assert.deepEqual(assigned.officers.map(item => item.username), [officer]);
+  const officerRaces = (await request(path, 200, officer)).races;
+  assert.deepEqual(officerRaces.map(race => race.id), [raceA.id]);
+  assert.equal(officerRaces[0].officers[0].username, officer);
+  // Assigned officer: entries, missing, values, links, field read.
+  aEntries = (await request(aPath + '/entries', 200, officer)).entries;
+  assert.equal(aEntries.length, 2);
+  assert.deepEqual(aEntries.find(entry => entry.id === aEntry1.id).missing, []);
+  await request(aPath + '/entries/' + aEntry2.id + '/values', 200, officer, 'PUT',
+    { values: { [formulaField.id]: '@SUM(A1:A2)' }, checked: true });
+  const officerLink = await request(aPath + '/links', 201, officer, 'POST',
+    { member_id: 'synthetic-member-2', days: 3 });
+  assert.match(officerLink.url, /\/race-entry\/[A-Za-z0-9_-]{43}$/);
+  assert.equal((await request(aPath + '/fields', 200, officer)).fields.length, 3);
+  // Officer cannot edit fields, assignment, profiles, race, or create races.
+  await request(aPath + '/fields', 403, officer, 'POST', { label: '不可新增', field_type: 'text' });
+  await request(aPath + '/fields/' + nameField.id, 403, officer, 'PATCH', { label: '不可修改', version: 1 });
+  await request(aPath + '/fields/' + nameField.id, 403, officer, 'DELETE', { version: 1 });
+  await request(aPath + '/officers', 403, officer, 'PUT', { account_ids: [] });
+  await request(profilesPath, 403, officer);
+  await request(aPath, 403, officer, 'PATCH', { name: '不可修改', version: 1 });
+  await request(path, 403, officer, 'POST', { name: '不可建立' });
+  // Cross-race access stays blocked.
+  await request(bPath + '/entries', 403, officer);
+  await request(bPath + '/export', 403, officer);
+  await request(bPath + '/links', 403, officer);
+  // Export: confirmed+complete only by default, BOM, order, formula guard.
+  const csv = await raw(aPath + '/export', { cookie: cookies[officer] });
+  assert.equal(csv.status, 200, csv.text.slice(0, 200));
+  assert.match(csv.headers.get('Content-Type'), /text\/csv; charset=utf-8/);
+  assert.match(csv.headers.get('Content-Disposition'), /attachment; filename\*=UTF-8''/);
+  assert.ok(csv.text.startsWith('"姓名","組別","公式欄"'));
+  const csvBytes = new Uint8Array(await (await worker.fetch(new Request('https://test.invalid' + aPath + '/export',
+    { headers: { Cookie: cookies[officer] } }), env)).arrayBuffer());
+  assert.deepEqual([...csvBytes.slice(0, 3)], [0xEF, 0xBB, 0xBF]);
+  assert.match(csv.text, /"合成隊員","公開組","'=2\+2"/);
+  assert.doesNotMatch(csv.text, /混合組|SUM/);
+  const csvPending = await raw(aPath + '/export?include_pending=1', { cookie: cookies[officer] });
+  assert.match(csvPending.text, /"合成隊員乙","混合組","'@SUM\(A1:A2\)"/);
+  const exportAudit = sqlite.prepare(
+    "SELECT actor,action,target,detail FROM audit_log WHERE action='race_export.created' ORDER BY id").all();
+  assert.equal(exportAudit.length, 3);
+  assert.deepEqual(JSON.parse(exportAudit[0].detail), { rows: 1, fields: 3, include_pending: false });
+  assert.deepEqual(JSON.parse(exportAudit[1].detail), { rows: 1, fields: 3, include_pending: false });
+  assert.deepEqual(JSON.parse(exportAudit[2].detail), { rows: 2, fields: 3, include_pending: true });
+  assert.doesNotMatch(JSON.stringify(exportAudit), /公開組|混合組|合成隊員|=2\+2/);
+  assert.equal(exportAudit[0].actor, officer);
+  // Submission proof note by officer, version-guarded, then cleared.
+  const raceVersion = officerRaces[0].version;
+  await request(aPath + '/submission', 409, officer, 'PUT',
+    { submitted: true, submission_note: '證明', version: raceVersion + 9 });
+  const submission = await request(aPath + '/submission', 200, officer, 'PUT',
+    { submitted: true, submission_note: 'https://example.invalid/proof', version: raceVersion });
+  assert.ok(submission.submitted_at);
+  assert.equal(submission.submission_note, 'https://example.invalid/proof');
+  const cleared = await request(aPath + '/submission', 200, officer, 'PUT',
+    { submitted: false, version: submission.version });
+  assert.equal(cleared.submitted_at, null);
+  assert.equal(cleared.submission_note, null);
+  const officerAudit = sqlite.prepare(
+    "SELECT action FROM audit_log WHERE target=? AND action IN ('race_officers.updated','race.submitted','race.submission_cleared') ORDER BY id")
+    .all(raceA.id).map(row => row.action);
+  assert.deepEqual(officerAudit, ['race_officers.updated', 'race.submitted', 'race.submission_cleared']);
+  // Officer UI: assigned list only, no create/fields/assign controls.
+  vm.runInContext("session.account = { role:'admin' }; session.tab = 'races'", context);
+  await vm.runInContext('showRaces()', context);
+  assert.match(panel.innerHTML, /我被指派的賽事/);
+  assert.match(panel.innerHTML, /匯出已核對 CSV/);
+  assert.match(panel.innerHTML, /data-form="race-submission"/);
+  assert.doesNotMatch(panel.innerHTML, /新增賽事草稿|欄位設定|data-form="race-officers"|建立測試賽事與隊員/);
+  vm.runInContext("session.account = { role:'super' }", context);
+  // Unassigning revokes access immediately.
+  await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [] });
+  await request(aPath + '/entries', 403, officer);
+  assert.deepEqual((await request(path, 200, officer)).races, []);
+
+  console.log('通過：賽務指派與權限、匯出與送件、既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染、流水號配號、前台隊員清單與公開編輯。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });
