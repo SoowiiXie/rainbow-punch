@@ -84,6 +84,12 @@ function statusIn(container) {
   return target;
 }
 
+function setRaceEntryStatus(entryId, kind, text, tone = 'success') {
+  const target = [...document.querySelectorAll('[data-race-entry-status]')]
+    .find(element => element.dataset.raceEntryStatus === kind + ':' + entryId);
+  if (target) inlineStatus(target, text, tone);
+}
+
 function message(text = '', error = false, target) {
   if (!text) {
     inlineStatus(flash);
@@ -395,22 +401,23 @@ ${isSuper ? '<p>保留期限到期後，可清除本場全部補件值與附件�
 <form class="admin-form" data-form="race-entry-values" data-id="${esc(entry.id)}">
 ${entry.fields.map(field => `<label>${esc(field.label)}${field.required ? '（必填）' : '（選填）'}${field.missing ? ' · 缺件' : ''}${field.checked_at ? ' · 已核對' : ''}${raceValueInput(field)}</label>`).join('')}
 <label class="check"><input type="checkbox" name="checked">標記已核對</label>
-<div class="admin-actions"><button class="subtle">儲存補件值（幹部代填）</button></div></form>
+<div class="admin-actions"><button>儲存補件值（幹部代填）</button></div></form>
 <p>附件：${entry.attachments?.length ? '' : '尚無'}</p>
 ${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
 <p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
 <div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}" download>下載附件</a>
-<button class="danger" type="button" data-action="delete-race-attachment" data-id="${esc(item.id)}">刪除附件</button></div></li>`).join('')}</ul>` : ''}
+<button class="danger" type="button" data-action="delete-race-attachment" data-id="${esc(item.id)}" data-entry-id="${esc(entry.id)}">刪除附件</button></div></li>`).join('')}</ul>` : ''}
 <form class="admin-form" data-form="race-attachment-upload" data-id="${esc(entry.id)}">
-<label>上傳附件（JPG、PNG 或 PDF，5MB 以內）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
 <label>對應欄位（選填）<select name="field_id"><option value="">不指定</option>${entry.fields.map(field =>
   `<option value="${esc(field.field_id)}">${esc(field.label)}</option>`).join('')}</select></label>
-<div class="admin-actions"><button class="subtle">上傳附件</button></div></form>
-<form class="admin-form" data-form="race-entry-process" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">
-<label>處理狀態<select name="processing_status">${raceProcessingStatuses.map(([value, label]) =>
+<label>上傳附件（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+</form>
+<div data-inline-status data-race-entry-status="attachment:${esc(entry.id)}" role="status" aria-live="polite"></div>
+<form class="admin-form" data-form="race-entry-process" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}" data-current-status="${esc(entry.processing_status)}">
+<label>處理狀態（選完自動儲存）<select name="processing_status">${raceProcessingStatuses.map(([value, label]) =>
   `<option value="${value}" ${entry.processing_status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-<div class="admin-actions"><button class="subtle">更新處理狀態</button>
-<button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">移出名單</button></div></form></li>`).join('')}</ul>` : '<p>還沒有報名隊員，請在上方勾選。</p>'}</section>
+<div data-inline-status data-race-entry-status="process:${esc(entry.id)}" role="status" aria-live="polite"></div>
+<div class="admin-actions"><button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">移出名單</button></div></form></li>`).join('')}</ul>` : '<p>還沒有報名隊員，請在上方勾選。</p>'}</section>
 <section class="admin-card"><h2>隊員補件限時連結</h2>
 <p>一人一場專屬連結，隊員點開只填自己的缺件欄位，不需辦帳號；請用已確認的管道私下傳給隊員，不要公開張貼。重新產生會撤銷該隊員先前的連結。</p>
 ${session.raceLinkOnce ? `<form class="admin-form"><label>新連結（只顯示這一次，請立即複製傳給隊員）
@@ -754,18 +761,6 @@ app.addEventListener('submit', async event => {
         message('補件值已儲存。');
         break;
       }
-      case 'race-entry-process':
-        data.version = Number(form.dataset.version);
-        await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + id, 'PATCH', data);
-        await showRaceEntries();
-        message('報名處理狀態已更新。');
-        break;
-      case 'race-attachment-upload':
-        await apiForm('/admin/races/' + session.raceEntryRaceId + '/entries/' + id + '/attachments',
-          new FormData(form));
-        await showRaceEntries();
-        message('附件已上傳。');
-        break;
       case 'race-link': {
         data.days = Number(data.days);
         const created = await api('/admin/races/' + session.raceEntryRaceId + '/links', 'POST', data);
@@ -872,11 +867,69 @@ app.addEventListener('input', event => {
   }
 });
 
-app.addEventListener('change', event => {
+app.addEventListener('change', async event => {
   if (event.target.id === 'member-list-status') {
     session.memberListStatus = event.target.value;
     session.memberListPage = 1;
     renderMemberListResults();
+    return;
+  }
+  const form = event.target.closest?.('form[data-form]');
+  if (!form || form.dataset.busy) return;
+  const entryId = form.dataset.id;
+  if (form.dataset.form === 'race-attachment-upload' && event.target.name === 'file' &&
+      event.target.files?.length) {
+    form.dataset.busy = '1';
+    const formData = new FormData(form);
+    const controls = [...form.querySelectorAll('input, select')];
+    controls.forEach(control => { control.disabled = true; });
+    setRaceEntryStatus(entryId, 'attachment', '附件上傳中…', 'neutral');
+    try {
+      await apiForm('/admin/races/' + session.raceEntryRaceId + '/entries/' + entryId + '/attachments',
+        formData);
+      await showRaceEntries();
+      setRaceEntryStatus(entryId, 'attachment', '✓ 附件已上傳。');
+    } catch (error) {
+      if (error.status === 401) showLogin();
+      else {
+        setRaceEntryStatus(entryId, 'attachment',
+          error instanceof ApiError ? error.message : '附件上傳失敗，請稍後再試。', 'error');
+        event.target.value = '';
+      }
+    } finally {
+      if (form.isConnected) {
+        controls.forEach(control => { control.disabled = false; });
+        delete form.dataset.busy;
+      }
+    }
+    return;
+  }
+  if (form.dataset.form === 'race-entry-process' && event.target.name === 'processing_status') {
+    form.dataset.busy = '1';
+    const previous = form.dataset.currentStatus;
+    const removeButton = form.querySelector('[data-action="remove-race-entry"]');
+    event.target.disabled = true;
+    if (removeButton) removeButton.disabled = true;
+    setRaceEntryStatus(entryId, 'process', '處理狀態儲存中…', 'neutral');
+    try {
+      await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + entryId, 'PATCH',
+        { processing_status: event.target.value, version: Number(form.dataset.version) });
+      await showRaceEntries();
+      setRaceEntryStatus(entryId, 'process', '✓ 處理狀態已儲存。');
+    } catch (error) {
+      if (error.status === 401) showLogin();
+      else {
+        event.target.value = previous;
+        setRaceEntryStatus(entryId, 'process',
+          error instanceof ApiError ? error.message : '處理狀態儲存失敗，請稍後再試。', 'error');
+      }
+    } finally {
+      if (form.isConnected) {
+        event.target.disabled = false;
+        if (removeButton) removeButton.disabled = false;
+        delete form.dataset.busy;
+      }
+    }
   }
 });
 
@@ -1002,7 +1055,7 @@ app.addEventListener('click', async event => {
         if (confirm('確定要刪除這個附件？檔案會一併移除。')) {
           await api('/admin/races/' + session.raceEntryRaceId + '/attachments/' + id, 'DELETE');
           await showRaceEntries();
-          message('附件已刪除。');
+          setRaceEntryStatus(button.dataset.entryId, 'attachment', '附件已刪除。');
         }
         break;
       case 'purge-race-supplements':

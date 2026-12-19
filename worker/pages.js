@@ -230,7 +230,7 @@ async function page(url, env, request) {
     });
   }
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/race-entry.js': raceEntryScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });

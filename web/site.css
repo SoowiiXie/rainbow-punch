@@ -87,11 +87,11 @@ nav a:hover,nav a[aria-current]{color:#005fa7;text-decoration:underline}
 .dispatch-tabs{display:flex;gap:.23rem;margin:.7rem 0;border-bottom:1px solid var(--line)}
 .dispatch-tabs button{min-width:0;padding:.35rem .8rem;background:transparent;color:var(--ink);border:0;border-bottom:3px solid transparent;border-radius:0;font-size:.91rem}
 .dispatch-tabs [aria-current]{border-bottom-color:var(--navy);background:#eeecfb}
-.central-page [data-inline-status],.central-page [data-sheet-feedback],.central-page [data-paste-feedback],.central-page [data-save-feedback],.central-page [data-sheet-settings-feedback],.inline-state{border-left:3px solid #82788e;background:#f1edf5;padding:.48rem .65rem;margin:.5rem 0;font-size:.93rem}
-.central-page [data-inline-status]:empty,.central-page [data-sheet-feedback]:empty,.central-page [data-paste-feedback]:empty,.central-page [data-save-feedback]:empty,.central-page [data-sheet-settings-feedback]:empty{display:none}
-.central-page [data-tone="success"]{border-color:#276d4c;background:#e3f0e5;color:#1b513b}
-.central-page [data-tone="warning"]{border-color:#a36b13;background:#fff0d9;color:#522a10}
-.central-page [data-tone="error"],.central-page #flash[data-tone="error"]{border-color:#a8342e;background:#ffe8e0;color:#711c15}
+[data-inline-status],.central-page [data-sheet-feedback],.central-page [data-paste-feedback],.central-page [data-save-feedback],.central-page [data-sheet-settings-feedback],.inline-state{border-left:3px solid #82788e;background:#f1edf5;padding:.48rem .65rem;margin:.5rem 0;font-size:.93rem}
+[data-inline-status]:empty,.central-page [data-sheet-feedback]:empty,.central-page [data-paste-feedback]:empty,.central-page [data-save-feedback]:empty,.central-page [data-sheet-settings-feedback]:empty{display:none}
+[data-inline-status][data-tone="success"],.central-page [data-tone="success"]{border-color:#276d4c;background:#e3f0e5;color:#1b513b}
+[data-inline-status][data-tone="warning"],.central-page [data-tone="warning"]{border-color:#a36b13;background:#fff0d9;color:#522a10}
+[data-inline-status][data-tone="error"],.central-page [data-tone="error"],.central-page #flash[data-tone="error"]{border-color:#a8342e;background:#ffe8e0;color:#711c15}
 .import-steps{display:flex;flex-wrap:wrap;gap:.25rem .65rem;padding:0;margin:.35rem 0 .8rem;list-style:none;font-size:.89rem}
 .import-steps li:not(:last-child)::after{content:"›";padding-left:.65rem;color:#716684}
 .import-start label,.import-source>label{display:grid;gap:.2rem;margin:.5rem 0;font-weight:650}

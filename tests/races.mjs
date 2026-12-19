@@ -596,6 +596,24 @@ try {
   assert.match(panel.innerHTML, /已確認/);
   assert.match(panel.innerHTML, /data-form="race-entry-process"/);
   assert.match(panel.innerHTML, /data-form="race-entry-values"/);
+  assert.match(panel.innerHTML, /<button>儲存補件值（幹部代填）<\/button>/);
+  assert.doesNotMatch(panel.innerHTML, /<button class="subtle">儲存補件值/);
+  assert.match(panel.innerHTML, /data-form="race-attachment-upload"/);
+  assert.ok(panel.innerHTML.indexOf('對應欄位（選填）') <
+    panel.innerHTML.indexOf('選完自動上傳'), 'attachment field select comes before file input');
+  assert.match(panel.innerHTML, /data-race-entry-status="attachment:/);
+  assert.match(panel.innerHTML, /data-race-entry-status="process:/);
+  assert.match(panel.innerHTML, /處理狀態（選完自動儲存）/);
+  assert.doesNotMatch(panel.innerHTML, />上傳附件<\/button>|>更新處理狀態<\/button>/);
+  assert.match(panel.innerHTML, /<button class="danger" type="button" data-action="remove-race-entry"/);
+  assert.match(source, /form\.dataset\.form === 'race-attachment-upload'/);
+  assert.match(source, /form\.dataset\.form === 'race-entry-process'/);
+  assert.match(source, /✓ 附件已上傳/);
+  assert.match(source, /✓ 處理狀態已儲存/);
+  assert.ok(source.indexOf('const formData = new FormData(form)') <
+    source.indexOf('controls.forEach(control => { control.disabled = true; })'),
+    'admin captures FormData before disabling upload controls');
+  assert.doesNotMatch(source, /case 'race-attachment-upload':|case 'race-entry-process':/);
   assert.match(panel.innerHTML, /尚缺：聯絡方式/);
   assert.match(panel.innerHTML, /隊員補件限時連結/);
   assert.match(panel.innerHTML, /data-form="race-link"/);
@@ -904,7 +922,7 @@ try {
   const pngBytes = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4]);
   const pdfBytes = new TextEncoder().encode('%PDF-1.7 synthetic');
   const upload = async (url, { actor, cookie, bytes = pngBytes, type = 'image/png',
-      filename = '合成隊員證件-secret.png', fieldId, origin = 'https://test.invalid' } = {}) => {
+      filename = '合成隊員證件-secret.png', fieldId, origin = 'https://test.invalid', accept } = {}) => {
     const form = new FormData();
     form.set('file', new File([bytes], filename, { type }));
     if (fieldId) form.set('field_id', fieldId);
@@ -912,6 +930,7 @@ try {
     if (actor) headers.set('Cookie', cookies[actor]);
     if (cookie) headers.set('Cookie', cookie);
     if (origin) headers.set('Origin', origin);
+    if (accept) headers.set('Accept', accept);
     const response = await worker.fetch(new Request('https://test.invalid' + url,
       { method: 'POST', headers, body: form, redirect: 'manual' }), env);
     return { status: response.status, headers: response.headers, text: await response.text() };
@@ -985,9 +1004,30 @@ try {
   assert.match(attachMemberPage.text, /附件/);
   assert.match(attachMemberPage.text, /合成隊員證件-secret\.png/);
   assert.match(attachMemberPage.text, /enctype="multipart\/form-data"/);
+  assert.match(attachMemberPage.text, /data-race-attachment-form/);
+  assert.match(attachMemberPage.text, /data-race-attachment-status/);
+  assert.match(attachMemberPage.text, /src="\/race-entry\.js"/);
+  assert.ok(attachMemberPage.text.indexOf('對應欄位（選填）') <
+    attachMemberPage.text.indexOf('選完自動上傳'), 'member field select comes before file input');
+  assert.doesNotMatch(attachMemberPage.text, />上傳附件<\/button>/);
+  const raceEntryScript = await request('/race-entry.js', 200);
+  assert.match(raceEntryScript, /addEventListener\('change'/);
+  assert.match(raceEntryScript, /Accept: 'application\/json'/);
+  assert.match(raceEntryScript, /✓ 附件已上傳/);
+  assert.ok(raceEntryScript.indexOf('const formData = new FormData(form)') <
+    raceEntryScript.indexOf('controls.forEach(control => { control.disabled = true; })'),
+    'member captures FormData before disabling upload controls');
+  const memberUploadError = await upload('/race-entry/attachments', { cookie: attachMemberCookie,
+    type: 'text/plain', filename: 'x.txt', accept: 'application/json' });
+  assert.equal(memberUploadError.status, 400, memberUploadError.text);
+  assert.match(JSON.parse(memberUploadError.text).error, /只接受 JPG、PNG 或 PDF/);
+  assert.equal(bucketObjects.size, 1);
   const memberUpload = await upload('/race-entry/attachments', { cookie: attachMemberCookie,
-    bytes: pdfBytes, type: 'application/pdf', filename: '切結書-secret.pdf' });
-  assert.equal(memberUpload.status, 303, memberUpload.text);
+    bytes: pdfBytes, type: 'application/pdf', filename: '切結書-secret.pdf',
+    accept: 'application/json' });
+  assert.equal(memberUpload.status, 201, memberUpload.text);
+  assert.equal(JSON.parse(memberUpload.text).attachment.filename, '切結書-secret.pdf');
+  assert.equal(JSON.parse(memberUpload.text).attachment.object_key, undefined);
   assert.equal(bucketObjects.size, 2);
   const memberAttachments = sqlite.prepare(
     "SELECT id,filename,uploaded_by FROM race_attachments WHERE entry_id=? AND status='active' ORDER BY created_at, id")
@@ -1038,6 +1078,9 @@ try {
   await vm.runInContext(`showRaceEntries('${raceA.id}')`, context);
   assert.match(panel.innerHTML, /合成隊員證件-secret\.png/);
   assert.match(panel.innerHTML, /data-form="race-attachment-upload"/);
+  assert.ok(panel.innerHTML.indexOf('對應欄位（選填）') <
+    panel.innerHTML.indexOf('選完自動上傳'), 'admin field select comes before file input');
+  assert.doesNotMatch(panel.innerHTML, />上傳附件<\/button>|>更新處理狀態<\/button>/);
   assert.match(panel.innerHTML, /下載附件/);
   assert.match(panel.innerHTML, /data-action="delete-race-attachment"/);
   assert.match(panel.innerHTML, /data-action="purge-race-supplements"/);

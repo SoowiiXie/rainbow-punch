@@ -1012,7 +1012,8 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
 }
 
 function raceEntryHtml(title, content, status = 200, headers = {}) {
-  return new Response(shell(title + '｜彩虹重擊 Rainbow Punch', content, '/race-entry', 'official'), { status, headers: {
+  return new Response(shell(title + '｜彩虹重擊 Rainbow Punch', content, '/race-entry', 'official',
+    '<script src="/race-entry.js" defer></script>'), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'",
     'Referrer-Policy': 'no-referrer', ...headers } });
@@ -1053,6 +1054,7 @@ async function raceEntrySession(db, request) {
 // indistinguishable from unknown ids.
 async function raceEntryAttachments(request, env, url) {
   const db = env.DB;
+  const wantsJson = request.headers.get('Accept')?.includes('application/json');
   const link = await raceEntrySession(db, request);
   if (!link) return raceEntryInvalid();
   const entry = await sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
@@ -1066,8 +1068,9 @@ async function raceEntryAttachments(request, env, url) {
         (request.headers.get('CF-Connecting-IP') ?? 'unknown'), 30]]);
       requireAttachmentBucket(env);
       const upload = await validatedAttachmentUpload(request);
-      await storeRaceAttachment(env, db, link.race_id, entry, upload, '隊員連結');
+      const attachment = await storeRaceAttachment(env, db, link.race_id, entry, upload, '隊員連結');
       await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
+      if (wantsJson) return json({ ok: true, attachment: attachmentView(attachment) }, 201);
       return new Response(null, { status: 303, headers: { ...privateHeaders,
         Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
     }
@@ -1083,6 +1086,7 @@ async function raceEntryAttachments(request, env, url) {
       Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
   } catch (error) {
     if (error instanceof RequestError) {
+      if (wantsJson) return json({ error: error.message }, error.status);
       if (error.status === 404) return raceEntryInvalid();
       return raceEntryHtml('附件', `<main id="main" class="section wrap">
 <section class="admin-card"><h1>附件操作未完成</h1><p>${escapeHtml(error.message)}</p>
@@ -1201,19 +1205,20 @@ ${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，�
 ${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
 <h2>附件</h2>
-${attachments.length ? '<ul class="admin-list">' + attachments.map(item => '<li><strong>' +
+<ul class="admin-list" data-race-attachment-list>${attachments.map(item => '<li><strong>' +
   escapeHtml(item.filename) + '</strong><p>' + escapeHtml(item.content_type) + ' · ' +
   Math.max(1, Math.round(item.size / 1024)) + ' KB' +
   (fieldLabel(item.field_id) ? ' · ' + escapeHtml(fieldLabel(item.field_id)) : '') + '</p>' +
   '<div class="admin-actions"><a class="button subtle" href="/race-entry/attachments/' + item.id +
   '" download>下載</a><form method="post" action="/race-entry/attachments/' + item.id +
-  '/delete"><button class="danger">刪除附件</button></form></div></li>').join('') + '</ul>'
-  : '<p>還沒有上傳附件。</p>'}
-${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data">
-<label>上傳附件（JPG、PNG 或 PDF，5MB 以內）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+  '/delete"><button class="danger">刪除附件</button></form></div></li>').join('')}</ul>
+${attachments.length ? '' : '<p data-race-attachment-empty>還沒有上傳附件。</p>'}
+${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data" data-race-attachment-form>
 <label>對應欄位（選填）<select name="field_id"><option value="">不指定</option>${fields.map(field =>
   '<option value="' + field.id + '">' + escapeHtml(field.label) + '</option>').join('')}</select></label>
-<div class="admin-actions"><button>上傳附件</button></div></form>`
+<label>上傳附件（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+</form>
+<div data-inline-status data-race-attachment-status role="status" aria-live="polite"></div>`
   : '<p>附件儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
 ${editable.length ? `<form class="admin-form" method="post" action="/race-entry">
 ${editable.map(field => '<label>' + escapeHtml(field.label) + (field.required ? '（必填）' : '（選填）') +
