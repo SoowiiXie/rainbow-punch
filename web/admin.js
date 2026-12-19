@@ -559,8 +559,7 @@ function editMember(member = {}) {
 
 function memberAttachmentList(attachments) {
   if (!attachments.length) return '<p>這位隊員在各賽事還沒有參賽個人照片。</p>';
-  return `<ul class="admin-list">${attachments.map(item => `<li><h3>參賽個人照片</h3><strong>${esc(item.filename)}</strong>
-<p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
+  return `<ul class="admin-list">${attachments.map(item => `<li><p>參賽個人照片</p><p>${esc(item.filename)}</p>
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" alt="${esc(item.filename)} 預覽" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}" download>下載參賽個人照片</a>
 <button class="danger" type="button" data-action="delete-member-attachment" data-id="${esc(item.id)}" data-race-id="${esc(item.race_id)}" data-member-id="${esc(session.profileAttachmentMemberId)}">刪除參賽個人照片</button></div></li>`).join('')}</ul>`;
@@ -603,6 +602,7 @@ function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
   session.profileAttachmentMemberId = member.member_id;
   editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}
+<div id="member-race-link-result"></div>
 <div id="member-attachments"><p>參賽個人照片載入中…</p></div>
 <div id="member-races"></div>`;
   editor.querySelector('input').focus();
@@ -1120,7 +1120,7 @@ app.addEventListener('click', async event => {
       case 'member-race-link': {
         const created = await api('/admin/races/' + button.dataset.raceId + '/links', 'POST',
           { member_id: button.dataset.memberId, days: 7 });
-        const slot = document.querySelector('[data-member-race-link="' + button.dataset.raceId + '"]');
+        const slot = document.querySelector('#member-race-link-result');
         if (slot) slot.innerHTML = '<label>補件連結（只顯示這一次，請立即複製傳給隊員）' +
           '<input readonly value="' + esc(created.url) + '"></label>';
         message('補件連結已產生，只顯示這一次，請立即複製。');
