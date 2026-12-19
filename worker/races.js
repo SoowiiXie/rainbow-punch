@@ -587,16 +587,6 @@ function requireAttachmentBucket(env) {
   return env.ATTACHMENTS;
 }
 
-function requireSameOrigin(request) {
-  const origin = request.headers.get('Origin');
-  const requestHost = new URL(request.url).host;
-  // Some mobile browsers (e.g. Samsung Internet) omit Origin on same-origin
-  // form posts but send Sec-Fetch-Site: same-origin; accept that, still
-  // reject cross-site posts and mismatched origins.
-  const secFetchSite = request.headers.get('Sec-Fetch-Site');
-  requireValue(origin ? origin === 'https://' + requestHost
-    : (!secFetchSite || secFetchSite === 'same-origin'), 403, '請從本站操作。');
-}
 
 function attachmentAudit(db, actor, action, raceId, attachment) {
   return sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
@@ -1200,7 +1190,11 @@ async function raceEntryPage(request, env, url) {
   }
   const fields = await raceFieldsOf(db, link.race_id);
   if (request.method === 'POST') {
-    try { requireSameOrigin(request); } catch { return raceEntryInvalid(403); }
+    try { requireSameOrigin(request); } catch (error) {
+      return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>補件未送出</h1><p>${escapeHtml(error.message)}</p>
+<p><a href="/race-entry">回到補件頁</a></p></section></main>`, 403);
+    }
     requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
       415, '需要表單請求。');
     const raw = await request.text();

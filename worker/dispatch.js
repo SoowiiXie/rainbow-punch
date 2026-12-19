@@ -459,10 +459,7 @@ ${page < pages ? '<a class="button subtle" href="' + link(page + 1) + '">下一�
 }
 
 async function publicMemberEdit(db, request, url) {
-  const origin = request.headers.get('Origin');
-  const secFetchSite = request.headers.get('Sec-Fetch-Site');
-  requireValue(origin ? origin === url.origin
-    : (!secFetchSite || secFetchSite === 'same-origin'), 403, '請從本站操作。');
+  requireSameOrigin(request);
   requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/x-www-form-urlencoded',
     415, '需要表單請求。');
   await rateLimit(db, [['public-member-ip:' + (request.headers.get('CF-Connecting-IP') ?? 'unknown'), 30]]);

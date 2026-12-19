@@ -1247,8 +1247,22 @@ try {
   // Regression: mobile browsers may omit Origin on same-origin form posts
   // and send only Sec-Fetch-Site: same-origin; deleting own photo must work
   // and the supplement link session must stay valid afterwards.
-  assert.equal((await raw('/race-entry/attachments/' + memberPdf.id + '/delete',
-    { method: 'POST', cookie: attachMemberCookie, secFetchSite: 'cross-site', body: '' })).status, 403);
+  const crossSiteDelete = await raw('/race-entry/attachments/' + memberPdf.id + '/delete',
+    { method: 'POST', cookie: attachMemberCookie, secFetchSite: 'cross-site', body: '' });
+  assert.equal(crossSiteDelete.status, 403);
+  assert.match(crossSiteDelete.text, /sec-fetch-site: cross-site/);
+  // Same-site (not same-origin) without Origin is accepted by the guard:
+  // it must fail later on the unknown attachment, not with 403.
+  assert.equal((await raw('/race-entry/attachments/' + '0'.repeat(8) + '-0000-4000-8000-000000000000/delete',
+    { method: 'POST', cookie: attachMemberCookie, secFetchSite: 'same-site', body: '' })).status, 404);
+  // Origin with same host but http scheme is accepted by the guard too.
+  assert.equal((await raw('/race-entry/attachments/' + '0'.repeat(8) + '-0000-4000-8000-000000000000/delete',
+    { method: 'POST', cookie: attachMemberCookie, origin: 'http://test.invalid', body: '' })).status, 404);
+  // Mismatched origin host still rejected, with diagnostic values.
+  const badOrigin = await raw('/race-entry/attachments/' + memberPdf.id + '/delete',
+    { method: 'POST', cookie: attachMemberCookie, origin: 'https://evil.invalid', body: '' });
+  assert.equal(badOrigin.status, 403);
+  assert.match(badOrigin.text, /origin: https:\/\/evil\.invalid/);
   const memberDelete = await raw('/race-entry/attachments/' + memberPdf.id + '/delete',
     { method: 'POST', cookie: attachMemberCookie, secFetchSite: 'same-origin', body: '' });
   assert.equal(memberDelete.status, 303, memberDelete.text);
