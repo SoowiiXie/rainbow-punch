@@ -581,13 +581,33 @@ async function loadMemberAttachments(memberId) {
   }
 }
 
+async function loadMemberRaces(memberId) {
+  const target = document.querySelector('#member-races');
+  if (!target) return;
+  try {
+    const { races } = await api('/admin/member-profiles/' + encodeURIComponent(memberId) + '/races');
+    if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
+    target.innerHTML = '<h3>各賽事補件資料</h3>' + (races.length ? races.map(race => `
+<section class="admin-card"><h4>${esc(race.race_name)}</h4>
+<p>${race.missing.length ? '⚠ 資料不全，尚缺：' + esc(race.missing.join('、')) : '必填欄位已齊全'}${race.has_photo ? '' : ' · ⚠ 缺參賽個人照片'}${staleWarning(race.profile_updated_at) ? ' · ' + staleWarning(race.profile_updated_at) : ''}</p>
+<form class="admin-form" data-form="member-race-values" data-id="${esc(race.entry_id)}" data-race-id="${esc(race.race_id)}" data-member-id="${esc(memberId)}">
+${race.fields.map(field => `<label>${esc(field.label)}${field.required ? '（必填）' : '（選填）'}${field.missing ? ' · 缺件' : ''}${raceValueInput(field)}</label>`).join('')}
+<div class="admin-actions"><button>儲存這場賽事資料</button></div></form></section>`).join('')
+      : '<p>這位隊員目前沒有報名任何賽事。</p>');
+  } catch (error) {
+    if (target.isConnected) target.innerHTML = '<h3>各賽事補件資料</h3><p>載入失敗。</p>';
+  }
+}
+
 function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
   session.profileAttachmentMemberId = member.member_id;
   editor.innerHTML = `<h2>${esc(raceMemberName(member))}｜賽務資料</h2>${memberProfileForm(member)}
+<div id="member-races"><h3>各賽事補件資料</h3><p>載入中…</p></div>
 <div id="member-attachments"><h3>參賽個人照片</h3><p>載入中…</p></div>`;
   editor.querySelector('input').focus();
   loadMemberAttachments(member.member_id);
+  loadMemberRaces(member.member_id);
 }
 
 function roleSelect(role) {
@@ -800,6 +820,17 @@ app.addEventListener('submit', async event => {
           { values, checked: Boolean(data.checked) });
         await showRaceEntries();
         message('補件值已儲存。');
+        break;
+      }
+      case 'member-race-values': {
+        const values = {};
+        for (const [key, value] of Object.entries(data)) {
+          if (key.startsWith('field_')) values[key.slice(6)] = value;
+        }
+        await api('/admin/races/' + form.dataset.raceId + '/entries/' + id + '/values', 'PUT',
+          { values, checked: false });
+        await loadMemberRaces(form.dataset.memberId);
+        message('賽事資料已儲存。');
         break;
       }
       case 'race-link': {

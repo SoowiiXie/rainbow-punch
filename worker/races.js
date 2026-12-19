@@ -918,6 +918,28 @@ async function memberAttachmentsApi(request, db, method, memberId, account) {
   return json({ attachments: rows.results });
 }
 
+async function memberRacesApi(request, db, method, memberId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員賽事資料。');
+  requireValue(method === 'GET', 405, '此操作不適用。');
+  const entries = await sql(db, 'SELECT ' + raceEntryColumns + ',r.name AS race_name ' +
+    'FROM race_entries e JOIN race_events r ON r.id=e.race_id ' +
+    'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
+    'WHERE e.member_id=? ORDER BY r.created_at, r.id', memberId).all();
+  const races = [];
+  for (const entry of entries.results) {
+    const fields = await raceFieldsOf(db, entry.race_id);
+    const values = await sql(db,
+      'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
+    const attachments = await sql(db,
+      "SELECT id FROM race_attachments WHERE entry_id=? AND status='active'", entry.id).all();
+    races.push({ race_id: entry.race_id, race_name: entry.race_name, entry_id: entry.id,
+      processing_status: entry.processing_status, has_photo: attachments.results.length > 0,
+      profile_updated_at: entry.profile_updated_at,
+      ...entryFieldState(entry, fields, values.results) });
+  }
+  return json({ races });
+}
+
 async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {
