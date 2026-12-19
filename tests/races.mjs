@@ -685,12 +685,10 @@ try {
   assert.match(panel.innerHTML, /報名名單/);
   assert.match(panel.innerHTML, /合成隊員/);
   assert.doesNotMatch(panel.innerHTML, /data-form="race-entry-process"/);
-  assert.match(panel.innerHTML, /data-form="race-entry-values"/);
-  assert.match(panel.innerHTML, /<button>儲存補件值（幹部代填）<\/button>/);
+  assert.doesNotMatch(panel.innerHTML, /data-form="race-entry-values"/);
   assert.doesNotMatch(panel.innerHTML, /<button class="subtle">儲存補件值/);
-  assert.match(panel.innerHTML, /data-form="race-attachment-upload"/);
+  assert.doesNotMatch(panel.innerHTML, /data-form="race-attachment-upload"/);
   assert.doesNotMatch(panel.innerHTML, /對應欄位/);
-  assert.match(panel.innerHTML, /data-race-entry-status="attachment:/);
   assert.doesNotMatch(panel.innerHTML, /處理狀態/);
   assert.doesNotMatch(panel.innerHTML, />上傳參賽個人照片<\/button>|>更新處理狀態<\/button>/);
   assert.match(panel.innerHTML, /<button class="danger" type="button" data-action="remove-race-entry"/);
@@ -1309,18 +1307,18 @@ try {
   vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
   await vm.runInContext(`showRaceEntries('${raceA.id}')`, context);
   assert.match(panel.innerHTML, /合成隊員證件-secret\.png/);
-  assert.match(panel.innerHTML, /data-form="race-attachment-upload"/);
+  assert.doesNotMatch(panel.innerHTML, /data-form="race-attachment-upload"/);
   assert.doesNotMatch(panel.innerHTML, /對應欄位/);
   assert.doesNotMatch(panel.innerHTML, />上傳參賽個人照片<\/button>|>更新處理狀態<\/button>/);
   assert.match(panel.innerHTML, /下載參賽個人照片/);
-  assert.match(panel.innerHTML, /更換參賽個人照片/);
+  assert.doesNotMatch(panel.innerHTML, /更換參賽個人照片/);
   assert.match(panel.innerHTML, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(panel.innerHTML, /data-action="delete-race-attachment"/);
   assert.match(panel.innerHTML, /data-action="purge-race-supplements"/);
   vm.runInContext("session.account = { role:'admin' }", context);
   await vm.runInContext(`showRaceEntries('${raceA.id}')`, context);
   assert.doesNotMatch(panel.innerHTML, /purge-race-supplements/);
-  assert.match(panel.innerHTML, /data-form="race-attachment-upload"/);
+  assert.doesNotMatch(panel.innerHTML, /data-form="race-attachment-upload"/);
   vm.runInContext("session.account = { role:'super' }", context);
   assert.match(vm.runInContext(
     "memberProfileForm({ member_id:'m1', version:2, member_version:3, name:'合成' })", context),
