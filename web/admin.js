@@ -374,9 +374,21 @@ const raceMemberName = member => member.nickname ? member.nickname + '（' + mem
 
 function raceEntryForm() {
   return `<form class="admin-form" data-form="race-entry">
-<p>幹部勾選要報名的隊員，永久資料會自動帶入，缺的欄位再請隊員用限時連結補齊。隊員不需勾選意願，避免多報或漏報。</p>
-${session.raceMembers.map(member => `<label class="check"><input type="checkbox" name="member_ids" value="${esc(member.id)}" ${member.enrolled ? 'checked' : ''}>${esc(raceMemberName(member))}${member.active ? '' : '（停用）'}</label>`).join('')}
+<p>輸入編號、綽號或姓名搜尋，勾選要報名的隊員（含備取）。缺的資料再請隊員用限時連結補齊。</p>
+<label>搜尋隊員<input id="race-member-query" type="search" placeholder="編號、綽號或姓名"></label>
+<div id="race-member-picker">${raceMemberPicker()}</div>
 <div class="admin-actions"><button>儲存報名名單</button></div></form>`;
+}
+
+function raceMemberPicker(query = '') {
+  const q = query.trim().toLowerCase().replace(/^#/, '');
+  const matches = session.raceMembers.filter(member => member.enrolled || !q ||
+    String(member.serial_no ?? '').includes(q) ||
+    String(member.serial_no ?? '').padStart(3, '0').includes(q) ||
+    (member.nickname ?? '').toLowerCase().includes(q) ||
+    (member.name ?? '').toLowerCase().includes(q));
+  if (!matches.length) return '<p>找不到符合的隊員。</p>';
+  return matches.map(member => `<label class="check"><input type="checkbox" name="member_ids" value="${esc(member.id)}" ${member.enrolled ? 'checked' : ''}>#${esc(String(member.serial_no ?? '').padStart(3, '0'))} ${esc(raceMemberName(member))}${member.active ? '' : '（停用）'}</label>`).join('');
 }
 
 function raceValueInput(field) {
@@ -930,6 +942,14 @@ app.addEventListener('submit', async event => {
 });
 
 app.addEventListener('input', event => {
+  if (event.target.id === 'race-member-query') {
+    for (const input of document.querySelectorAll('input[name="member_ids"]')) {
+      const member = session.raceMembers.find(item => item.id === input.value);
+      if (member) member.enrolled = input.checked;
+    }
+    const picker = document.querySelector('#race-member-picker');
+    if (picker) picker.innerHTML = raceMemberPicker(event.target.value);
+  }
   if (event.target.id === 'member-list-query') {
     session.memberListQuery = event.target.value;
     session.memberListPage = 1;

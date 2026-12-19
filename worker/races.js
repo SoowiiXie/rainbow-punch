@@ -269,7 +269,7 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
       'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
       "WHERE a.status='active' ORDER BY a.created_at, a.id").all();
     const members = await sql(db,
-      'SELECT id,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
+      'SELECT id,serial_no,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
     const enrolled = new Set(rows.results.map(row => row.member_id));
     return json({
       entries: rows.results.map(row => ({ ...row, member_active: Boolean(row.member_active),
