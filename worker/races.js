@@ -208,7 +208,8 @@ function validatedFieldValue(field, raw) {
 async function raceFieldsOf(db, raceId) {
   const rows = await sql(db, 'SELECT ' + raceFieldColumns +
     ' FROM race_fields WHERE race_id=? ORDER BY sort_order, created_at, id', raceId).all();
-  return rows.results;
+  // Race-level notes were removed 2026-12-20; hide legacy note fields.
+  return rows.results.filter(field => !(field.label === '備註' && !field.profile_source));
 }
 
 // Missing = required field with neither a supplement value nor a carried-in
@@ -381,7 +382,6 @@ const raceDemoFields = [
   ['00000000-0000-4000-8000-000000000d13', '生日', 'date', 1, null, 30, 'birthday'],
   ['00000000-0000-4000-8000-000000000d14', '參賽組別', 'select', 1,
     JSON.stringify(['公開組', '混合組', '女子組']), 40, null],
-  ['00000000-0000-4000-8000-000000000d15', '備註', 'textarea', 0, null, 50, null],
 ];
 
 async function raceSeedDemoApi(request, db, method, account) {

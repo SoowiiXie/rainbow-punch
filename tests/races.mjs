@@ -201,7 +201,7 @@ try {
   const fieldsPath = target + '/fields';
   const standardFields = (await request(fieldsPath, 200, superActor)).fields;
   assert.deepEqual(standardFields.map(field => field.label),
-    ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註']);
+    ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別']);
   for (const field of standardFields) {
     await request(fieldsPath + '/' + field.id, 200, superActor, 'DELETE', { version: field.version });
   }
@@ -540,9 +540,9 @@ try {
   const seeded = await request(seedPath, 201, superActor, 'POST', {});
   assert.equal(seeded.changed, true);
   assert.deepEqual(seeded.created, { race: true, member: true, profile: true, entry: true,
-    fields: ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註'] });
+    fields: ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別'] });
   assert.ok(seeded.race_id && seeded.member_id && seeded.entry_id);
-  assert.deepEqual(Object.keys(seeded.field_ids), ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別', '備註']);
+  assert.deepEqual(Object.keys(seeded.field_ids), ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別']);
   const demoRace = (await request(path, 200, superActor)).races.find(race => race.id === seeded.race_id);
   assert.equal(demoRace.name, '範例賽事（測試）');
   assert.equal(demoRace.status, 'draft');
@@ -551,8 +551,7 @@ try {
     [['姓名', 'text', true, 'name'], ['聯絡電話', 'text', true, 'contact'],
      ['緊急聯絡人', 'text', true, 'emergency_name'],
      ['緊急聯絡人電話', 'text', true, 'emergency_phone'],
-     ['生日', 'date', true, 'birthday'], ['參賽組別', 'select', true, null],
-     ['備註', 'textarea', false, null]]);
+     ['生日', 'date', true, 'birthday'], ['參賽組別', 'select', true, null]]);
   assert.deepEqual(demoFields[5].options, ['公開組', '混合組', '女子組']);
   let demoEntries = await request(path + '/' + seeded.race_id + '/entries', 200, superActor);
   assert.equal(demoEntries.entries.length, 1);
@@ -585,7 +584,7 @@ try {
   assert.equal(reseeded.entry_id, seeded.entry_id);
   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM race_events WHERE name='範例賽事（測試）'").get().n, 1);
   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM dispatch_members WHERE name='測試隊員'").get().n, 1);
-  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_fields WHERE race_id=?').get(seeded.race_id).n, 7);
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_fields WHERE race_id=?').get(seeded.race_id).n, 6);
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM race_entries WHERE race_id=?').get(seeded.race_id).n, 1);
   const seedAudit = sqlite.prepare(
     "SELECT actor,action,target FROM audit_log WHERE action='race_demo.seeded' ORDER BY id").all();
@@ -626,7 +625,7 @@ try {
   assert.equal(edited.status, 'draft');
   assert.equal(edited.version, 2);
   assert.deepEqual(sqlite.prepare("SELECT action FROM audit_log WHERE target=? ORDER BY id").all(created.id).map(row => row.action),
-    ['race.created', 'race.updated', ...Array(7).fill('race_field.deleted'), 'race_field.created', 'race_field.created', 'race_field.updated',
+    ['race.created', 'race.updated', ...Array(6).fill('race_field.deleted'), 'race_field.created', 'race_field.created', 'race_field.updated',
      'race_field.updated', 'race_field.deleted', 'race_field.created', 'race_entry.created',
      'race_entry.processed', 'race_entry.removed', 'race_entry.created', 'race_field.created', 'race_field_value.updated',
      'race_link.created', 'race_link.created', 'race_field_value.updated', 'race_link.created',
