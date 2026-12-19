@@ -81,6 +81,7 @@ try {
   sqlite.exec(readFileSync(new URL('0011_member_serial.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0012_profile_notes.sql', migrations), 'utf8'));
   sqlite.exec(readFileSync(new URL('0013_race_officers.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0014_race_attachments.sql', migrations), 'utf8'));
   // 0012: roster notes move into race profiles; roster column cleared.
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-notes-member').notes, '舊主檔備註');
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-profile-member').notes, '舊檔備註');
@@ -898,7 +899,211 @@ try {
   await request(aPath + '/entries', 403, officer);
   assert.deepEqual((await request(path, 200, officer)).races, []);
 
-  console.log('通過：賽務指派與權限、匯出與送件、既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染、流水號配號、前台隊員清單與公開編輯。');
+
+  // Stage 8: attachments (private R2), retention purge, isolation summary.
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4]);
+  const pdfBytes = new TextEncoder().encode('%PDF-1.7 synthetic');
+  const upload = async (url, { actor, cookie, bytes = pngBytes, type = 'image/png',
+      filename = '合成隊員證件-secret.png', fieldId, origin = 'https://test.invalid' } = {}) => {
+    const form = new FormData();
+    form.set('file', new File([bytes], filename, { type }));
+    if (fieldId) form.set('field_id', fieldId);
+    const headers = new Headers();
+    if (actor) headers.set('Cookie', cookies[actor]);
+    if (cookie) headers.set('Cookie', cookie);
+    if (origin) headers.set('Origin', origin);
+    const response = await worker.fetch(new Request('https://test.invalid' + url,
+      { method: 'POST', headers, body: form, redirect: 'manual' }), env);
+    return { status: response.status, headers: response.headers, text: await response.text() };
+  };
+  const entryAttachmentsPath = aPath + '/entries/' + aEntry1.id + '/attachments';
+  // Unassigned officer blocked; super gets 503 until R2 is bound.
+  await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [officer] });
+  assert.equal(env.ATTACHMENTS, undefined);
+  const unbound = await upload(entryAttachmentsPath, { actor: superActor });
+  assert.equal(unbound.status, 503, unbound.text);
+  assert.match(unbound.text, /附件儲存尚未開通/);
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer })).status, 503);
+  await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [] });
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer })).status, 403);
+  await request(entryAttachmentsPath, 403, officer);
+  // Fake private R2 bucket.
+  const bucketObjects = new Map();
+  env.ATTACHMENTS = {
+    async put(key, bytes, options) { bucketObjects.set(key, { bytes: new Uint8Array(bytes), options }); },
+    async get(key) { const found = bucketObjects.get(key); return found ? { body: found.bytes } : null; },
+    async delete(key) { bucketObjects.delete(key); },
+  };
+  await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [officer] });
+  // Validation: type, magic bytes, size, field, origin.
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer, type: 'text/plain',
+    filename: 'x.txt' })).status, 400);
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer,
+    bytes: new TextEncoder().encode('not a png') })).status, 400);
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer, type: 'application/pdf',
+    filename: 'x.pdf' })).status, 400);
+  const oversize = new Uint8Array(5 * 1024 * 1024 + 1); oversize.set(pngBytes);
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer, bytes: oversize })).status, 413);
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer,
+    fieldId: '00000000-0000-0000-0000-000000000000' })).status, 400);
+  assert.equal((await upload(entryAttachmentsPath, { actor: officer,
+    origin: 'https://other.invalid' })).status, 403);
+  assert.equal(bucketObjects.size, 0);
+  // Officer uploads for an assigned race entry.
+  const uploaded = await upload(entryAttachmentsPath, { actor: officer, fieldId: groupField.id });
+  assert.equal(uploaded.status, 201, uploaded.text);
+  const attachment = JSON.parse(uploaded.text).attachment;
+  assert.equal(attachment.filename, '合成隊員證件-secret.png');
+  assert.equal(attachment.object_key, undefined);
+  assert.equal(bucketObjects.size, 1);
+  const [objectKey] = [...bucketObjects.keys()];
+  assert.doesNotMatch(objectKey, /合成|secret/);
+  assert.equal(bucketObjects.get(objectKey).options.httpMetadata.contentType, 'image/png');
+  const listed = await request(entryAttachmentsPath, 200, officer);
+  assert.equal(listed.storage_ready, true);
+  assert.deepEqual(listed.attachments.map(item => item.id), [attachment.id]);
+  const entriesWithAttachment = (await request(aPath + '/entries', 200, officer)).entries;
+  assert.equal(entriesWithAttachment.find(entry => entry.id === aEntry1.id).attachments[0].id, attachment.id);
+  // Download by officer and super; cross-race and unassigned blocked.
+  const downloadPath = aPath + '/attachments/' + attachment.id;
+  const downloaded = await raw(downloadPath, { cookie: cookies[officer] });
+  assert.equal(downloaded.status, 200);
+  assert.match(downloaded.headers.get('Content-Type'), /image\/png/);
+  assert.match(downloaded.headers.get('Content-Disposition'), /attachment; filename\*=UTF-8''/);
+  await request(bPath + '/attachments/' + attachment.id, 403, officer);
+  await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [] });
+  await request(downloadPath, 403, officer);
+  await request(entryAttachmentsPath, 403, officer);
+  await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [officer] });
+  // Member link: upload own PDF, list/download own, cannot touch other's.
+  const memberLink = await request(aPath + '/links', 201, officer, 'POST',
+    { member_id: 'synthetic-member', days: 3 });
+  const attachExchange = await raw('/race-entry/' + tokenOf(memberLink.url));
+  assert.equal(attachExchange.status, 303);
+  const attachMemberCookie = attachExchange.headers.get('Set-Cookie').split(';')[0];
+  const attachMemberPage = await raw('/race-entry', { cookie: attachMemberCookie });
+  assert.match(attachMemberPage.text, /附件/);
+  assert.match(attachMemberPage.text, /合成隊員證件-secret\.png/);
+  assert.match(attachMemberPage.text, /enctype="multipart\/form-data"/);
+  const memberUpload = await upload('/race-entry/attachments', { cookie: attachMemberCookie,
+    bytes: pdfBytes, type: 'application/pdf', filename: '切結書-secret.pdf' });
+  assert.equal(memberUpload.status, 303, memberUpload.text);
+  assert.equal(bucketObjects.size, 2);
+  const memberAttachments = sqlite.prepare(
+    "SELECT id,filename,uploaded_by FROM race_attachments WHERE entry_id=? AND status='active' ORDER BY created_at, id")
+    .all(aEntry1.id);
+  assert.equal(memberAttachments.length, 2);
+  const memberPdf = memberAttachments.find(item => item.filename === '切結書-secret.pdf');
+  assert.equal(memberPdf.uploaded_by, '隊員連結');
+  assert.equal((await raw('/race-entry/attachments/' + memberPdf.id, { cookie: attachMemberCookie })).status, 200);
+  // Another member's link sees neither the attachment nor the entry.
+  const otherLink = await request(aPath + '/links', 201, officer, 'POST',
+    { member_id: 'synthetic-member-2', days: 3 });
+  const otherExchange = await raw('/race-entry/' + tokenOf(otherLink.url));
+  const attachOtherCookie = otherExchange.headers.get('Set-Cookie').split(';')[0];
+  const attachOtherPage = await raw('/race-entry', { cookie: attachOtherCookie });
+  assert.doesNotMatch(attachOtherPage.text, /secret/);
+  assert.equal((await raw('/race-entry/attachments/' + attachment.id, { cookie: attachOtherCookie })).status, 404);
+  assert.equal((await raw('/race-entry/attachments/' + attachment.id + '/delete',
+    { method: 'POST', cookie: attachOtherCookie, origin: 'https://test.invalid', body: '' })).status, 404);
+  // Audit records id/size/type only, never filenames.
+  const attachmentAudit = sqlite.prepare(
+    "SELECT actor,action,target,detail FROM audit_log WHERE action LIKE 'race_attachment.%' ORDER BY id").all();
+  assert.equal(attachmentAudit.length, 2);
+  assert.deepEqual(JSON.parse(attachmentAudit[0].detail),
+    { attachment_id: attachment.id, size: pngBytes.length, content_type: 'image/png' });
+  assert.doesNotMatch(JSON.stringify(attachmentAudit), /secret|合成隊員證件|切結書/);
+  // Isolation summary: public dispatch, front member list, MCP, business export.
+  const secretPattern = /合成隊員證件-secret|切結書-secret|race_attachments|race-attachments|synthetic-contact|公開組/;
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), secretPattern);
+  assert.doesNotMatch((await raw('/members')).text, secretPattern);
+  assert.doesNotMatch(JSON.stringify(await request('/api/admin/export', 200, superActor)), secretPattern);
+  const mcpCall = async (name, args) => {
+    env.RP_MCP_OWNER_EMAIL = 'owner@test.invalid';
+    const response = await worker.fetch(new Request('https://test.invalid/mcp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json',
+        'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'synthetic-owner' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: { name, arguments: args } }) }), env);
+    return response.text();
+  };
+  const toolsList = await worker.fetch(new Request('https://test.invalid/mcp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env);
+  assert.doesNotMatch(await toolsList.text(), /race|attachment|賽事|附件/);
+  assert.doesNotMatch(await mcpCall('site_query', { section: 'members', limit: 50 }), secretPattern);
+  assert.doesNotMatch(await mcpCall('site_export', { action: 'download' }), secretPattern);
+  // Admin UI: attachments, upload form, super-only purge controls.
+  vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
+  await vm.runInContext(`showRaceEntries('${raceA.id}')`, context);
+  assert.match(panel.innerHTML, /合成隊員證件-secret\.png/);
+  assert.match(panel.innerHTML, /data-form="race-attachment-upload"/);
+  assert.match(panel.innerHTML, /下載附件/);
+  assert.match(panel.innerHTML, /data-action="delete-race-attachment"/);
+  assert.match(panel.innerHTML, /data-action="purge-race-supplements"/);
+  vm.runInContext("session.account = { role:'admin' }", context);
+  await vm.runInContext(`showRaceEntries('${raceA.id}')`, context);
+  assert.doesNotMatch(panel.innerHTML, /purge-race-supplements/);
+  assert.match(panel.innerHTML, /data-form="race-attachment-upload"/);
+  vm.runInContext("session.account = { role:'super' }", context);
+  assert.match(vm.runInContext(
+    "memberProfileForm({ member_id:'m1', version:2, member_version:3, name:'合成' })", context),
+    /data-action="purge-member-race-data"/);
+  // Delete: officer soft-deletes, object removed, download gone.
+  const deleted = await request(downloadPath, 200, officer, 'DELETE', {});
+  assert.deepEqual(deleted, { ok: true, object_deleted: true });
+  assert.equal(bucketObjects.size, 1);
+  await request(downloadPath, 404, officer);
+  assert.equal(sqlite.prepare('SELECT status,deleted_at FROM race_attachments WHERE id=?')
+    .get(attachment.id).status, 'deleted');
+  assert.ok(sqlite.prepare('SELECT deleted_at FROM race_attachments WHERE id=?')
+    .get(attachment.id).deleted_at);
+  // Race purge: officer blocked, confirm required, values+attachments cleared.
+  await request(aPath + '/purge-supplements', 403, officer, 'POST', { confirm: true });
+  await request(aPath + '/purge-supplements', 400, superActor, 'POST', {});
+  const purgedRace = await request(aPath + '/purge-supplements', 200, superActor, 'POST', { confirm: true });
+  assert.ok(purgedRace.purged.values >= 3);
+  assert.equal(purgedRace.purged.attachments, 2);
+  assert.equal(bucketObjects.size, 0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM race_field_values v ' +
+    'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?').get(raceA.id).n, 0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM race_attachments a ' +
+    'JOIN race_entries e ON e.id=a.entry_id WHERE e.race_id=?').get(raceA.id).n, 0);
+  assert.equal((await request(aPath + '/entries', 200, superActor)).entries.length, 2);
+  const purgeAudit = sqlite.prepare(
+    "SELECT actor,action,target,detail FROM audit_log WHERE action='race_supplements.purged'").all();
+  assert.equal(purgeAudit.length, 1);
+  assert.doesNotMatch(JSON.stringify(purgeAudit), /secret/);
+  // Departed-member purge: profile, values, attachments, links; roster stays.
+  await request(aPath + '/entries/' + aEntry2.id + '/values', 200, superActor, 'PUT',
+    { values: { [groupField.id]: '混合組' }, checked: true });
+  const member2Upload = await upload(aPath + '/entries/' + aEntry2.id + '/attachments',
+    { actor: superActor, filename: '退隊附件-secret.jpg', type: 'image/jpeg',
+      bytes: new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]) });
+  assert.equal(member2Upload.status, 201, member2Upload.text);
+  assert.equal(bucketObjects.size, 1);
+  await request(profilesPath + '/synthetic-member-2/purge', 403, officer, 'POST', { confirm: true });
+  await request(profilesPath + '/synthetic-member-2/purge', 400, superActor, 'POST', {});
+  const purgedMember = await request(profilesPath + '/synthetic-member-2/purge', 200, superActor,
+    'POST', { confirm: true });
+  assert.equal(purgedMember.purged.attachments, 1);
+  assert.ok(purgedMember.purged.values >= 1);
+  assert.ok(purgedMember.purged.links >= 1);
+  assert.equal(bucketObjects.size, 0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM member_profiles WHERE member_id=?')
+    .get('synthetic-member-2').n, 0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM race_links WHERE member_id=?')
+    .get('synthetic-member-2').n, 0);
+  assert.ok(sqlite.prepare('SELECT id FROM dispatch_members WHERE id=?').get('synthetic-member-2'));
+  assert.doesNotMatch(JSON.stringify(sqlite.prepare(
+    "SELECT actor,action,target,detail FROM audit_log WHERE action='member_race_data.purged'").all()), /secret/);
+  // Unbinding R2 again: uploads return 503, page shows the notice.
+  delete env.ATTACHMENTS;
+  assert.equal((await upload(entryAttachmentsPath, { actor: superActor })).status, 503);
+  const unboundPage = await raw('/race-entry', { cookie: attachMemberCookie });
+  assert.match(unboundPage.text, /附件儲存尚未開通/);
+
+  console.log('通過：附件與清除工具及隔離彙總、賽務指派與權限、匯出與送件、既有資料保留、草稿與欄位定義、幹部勾選報名、永久資料帶入與缺件計算、補件代填與隊員連結填寫、磁碟重開、驗證與版本衝突、未授權擋下、稽核不含個資值、公開排船與匯出隔離、後台渲染、流水號配號、前台隊員清單與公開編輯。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });

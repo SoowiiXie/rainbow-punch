@@ -249,6 +249,10 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
     const values = await sql(db,
       'SELECT v.entry_id,v.field_id,v.value,v.checked_at,v.version FROM race_field_values v ' +
       'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?', raceId).all();
+    const attachments = await sql(db,
+      'SELECT a.id,a.entry_id,a.field_id,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
+      'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
+      "WHERE e.race_id=? AND a.status='active' ORDER BY a.created_at, a.id", raceId).all();
     const members = await sql(db,
       'SELECT id,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
     const enrolled = new Set(rows.results.map(row => row.member_id));
@@ -256,6 +260,7 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
       entries: rows.results.map(row => ({ ...row, member_active: Boolean(row.member_active),
         profile: { contact: row.profile_contact, emergency_contact: row.profile_emergency_contact,
           birthday: row.profile_birthday },
+        attachments: attachments.results.filter(item => item.entry_id === row.id),
         ...entryFieldState(row, fields, values.results.filter(value => value.entry_id === row.id)) })),
       members: members.results.map(row => ({ ...row, active: Boolean(row.active),
         enrolled: enrolled.has(row.id) })),
@@ -539,7 +544,243 @@ async function raceSubmissionApi(request, db, method, raceId, account) {
     submission_note: body.submitted ? note : null, version: race.version + 1 });
 }
 
-async function raceApi(request, db, method, id, account, child) {
+// Stage 8: supplement attachments in a private R2 bucket (binding
+// ATTACHMENTS). The bucket is not provisioned yet, so every attachment
+// operation checks env.ATTACHMENTS first and returns 503 with setup
+// instructions instead of failing obscurely; wrangler.jsonc deliberately
+// has no r2_buckets entry until the bucket exists. D1 stores only the
+// object key and metadata; object keys contain no filename or member name,
+// and audit detail records attachment id/size/type only, never the filename
+// (filenames often contain member names).
+const raceAttachmentMaxSize = 5 * 1024 * 1024;
+const raceAttachmentTypes = {
+  'image/jpeg': { extension: 'jpg', magic: [0xFF, 0xD8, 0xFF] },
+  'image/png': { extension: 'png', magic: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] },
+  'application/pdf': { extension: 'pdf', magic: [0x25, 0x50, 0x44, 0x46, 0x2D] }, // %PDF-
+};
+const raceAttachmentColumns = 'a.id,a.entry_id,a.field_id,a.object_key,a.filename,a.content_type,' +
+  'a.size,a.status,a.uploaded_by,a.created_at,a.updated_at,a.deleted_at,e.race_id,e.member_id';
+
+function requireAttachmentBucket(env) {
+  requireValue(env?.ATTACHMENTS && typeof env.ATTACHMENTS.put === 'function' &&
+    typeof env.ATTACHMENTS.get === 'function' && typeof env.ATTACHMENTS.delete === 'function',
+    503, '附件儲存尚未開通：請先建立私人 R2 bucket 並綁定 ATTACHMENTS 後重新部署（見上線清單）。');
+  return env.ATTACHMENTS;
+}
+
+function requireSameOrigin(request) {
+  const origin = request.headers.get('Origin');
+  const requestHost = new URL(request.url).host;
+  requireValue(origin === 'https://' + requestHost ||
+    (!origin && !request.headers.has('Sec-Fetch-Site')), 403, '請從本站操作。');
+}
+
+function attachmentAudit(db, actor, action, raceId, attachment) {
+  return sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
+    actor, timestamp(), action, raceId, JSON.stringify({ attachment_id: attachment.id,
+      size: attachment.size, content_type: attachment.content_type }));
+}
+
+function attachmentView(row) {
+  const { object_key, race_id, member_id, ...view } = row;
+  return view;
+}
+
+async function validatedAttachmentUpload(request) {
+  requireSameOrigin(request);
+  requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'multipart/form-data',
+    415, '需要 multipart 上傳。');
+  let form;
+  try { form = await request.formData(); } catch { throw new RequestError(400, '上傳格式有誤。'); }
+  const file = form.get('file');
+  requireValue(file && typeof file.arrayBuffer === 'function' && typeof file.size === 'number',
+    400, '請選擇附件檔案。');
+  const type = raceAttachmentTypes[file.type];
+  requireValue(type, 400, '附件只接受 JPG、PNG 或 PDF。');
+  requireValue(file.size >= 1 && file.size <= raceAttachmentMaxSize, 413, '附件大小須在 5MB 以內。');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  requireValue(bytes.length === file.size && bytes.length <= raceAttachmentMaxSize,
+    413, '附件大小須在 5MB 以內。');
+  requireValue(type.magic.every((byte, index) => bytes[index] === byte),
+    400, '附件內容與檔案類型不符。');
+  const fieldId = form.get('field_id');
+  requireValue(fieldId === null || fieldId === '' || typeof fieldId === 'string', 400, '欄位格式有誤。');
+  const rawName = typeof file.name === 'string' ? file.name.split(/[\\/]/).pop() : '';
+  const filename = rawName.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 200) ||
+    'attachment.' + type.extension;
+  return { bytes, filename, contentType: file.type, extension: type.extension,
+    fieldId: fieldId || null };
+}
+
+async function storeRaceAttachment(env, db, raceId, entry, upload, actor) {
+  const bucket = requireAttachmentBucket(env);
+  if (upload.fieldId) {
+    requireValue(await sql(db, 'SELECT id FROM race_fields WHERE id=? AND race_id=?',
+      upload.fieldId, raceId).first(), 400, '欄位不存在。');
+  }
+  const id = crypto.randomUUID();
+  const objectKey = 'race-attachments/' + raceId + '/' + entry.id + '/' + id + '.' + upload.extension;
+  const now = timestamp();
+  const attachment = { id, entry_id: entry.id, field_id: upload.fieldId, object_key: objectKey,
+    filename: upload.filename, content_type: upload.contentType, size: upload.bytes.length,
+    status: 'active', uploaded_by: actor, created_at: now, updated_at: now, deleted_at: null };
+  await bucket.put(objectKey, upload.bytes, { httpMetadata: { contentType: upload.contentType } });
+  try {
+    await db.batch([
+      sql(db, 'INSERT INTO race_attachments (id,entry_id,field_id,object_key,filename,content_type,' +
+        'size,status,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        id, entry.id, upload.fieldId, objectKey, upload.filename, upload.contentType,
+        upload.bytes.length, 'active', actor, now, now),
+      attachmentAudit(db, actor, 'race_attachment.uploaded', raceId, attachment),
+    ]);
+  } catch (error) {
+    // Do not leave an unreferenced object behind if the metadata write fails.
+    try { await bucket.delete(objectKey); } catch { /* orphan cleanup is in the launch checklist */ }
+    throw error;
+  }
+  return attachment;
+}
+
+async function raceAttachmentRow(db, attachmentId) {
+  return sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM race_attachments a ' +
+    'JOIN race_entries e ON e.id=a.entry_id WHERE a.id=?', attachmentId).first();
+}
+
+async function downloadRaceAttachment(env, attachment) {
+  const bucket = requireAttachmentBucket(env);
+  requireValue(attachment.status === 'active', 404, '找不到附件。');
+  const object = await bucket.get(attachment.object_key);
+  requireValue(object, 404, '找不到附件檔案。');
+  return new Response(object.body, { headers: { ...privateHeaders,
+    'Content-Type': attachment.content_type, 'Content-Length': String(attachment.size),
+    'Content-Security-Policy': 'sandbox',
+    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(attachment.filename) } });
+}
+
+// Soft-delete first so access is revoked immediately, then remove the R2
+// object. If object removal fails the row stays deleted (undownloadable)
+// and the orphan is reported for manual cleanup.
+async function deleteRaceAttachment(env, db, attachment, actor) {
+  const bucket = requireAttachmentBucket(env);
+  requireValue(attachment.status === 'active', 404, '找不到附件。');
+  const now = timestamp();
+  const results = await db.batch([
+    sql(db, "UPDATE race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
+      "WHERE id=? AND status='active'", now, now, attachment.id),
+    attachmentAudit(db, actor, 'race_attachment.deleted', attachment.race_id, attachment),
+  ]);
+  requireValue(results[0].meta.changes === 1, 409, '附件已刪除。');
+  let objectDeleted = true;
+  try { await bucket.delete(attachment.object_key); } catch { objectDeleted = false; }
+  return { ok: true, object_deleted: objectDeleted };
+}
+
+// Admin attachment API: assigned officers and super admins, same gate as
+// entries/links. List/upload are per entry; download/delete per attachment.
+async function raceAttachmentApi(request, env, method, raceId, account, child) {
+  const db = env.DB;
+  await requireRaceAccess(db, raceId, account);
+  if (child.type === 'entries') {
+    const entry = await sql(db, 'SELECT id,member_id FROM race_entries WHERE id=? AND race_id=?',
+      child.id, raceId).first();
+    requireValue(entry, 404, '找不到報名紀錄。');
+    if (method === 'GET') {
+      const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM race_attachments a ' +
+        'JOIN race_entries e ON e.id=a.entry_id ' +
+        "WHERE a.entry_id=? AND a.status='active' ORDER BY a.created_at, a.id", entry.id).all();
+      return json({ attachments: rows.results.map(attachmentView),
+        storage_ready: Boolean(env?.ATTACHMENTS) });
+    }
+    requireValue(method === 'POST', 405, '此操作不適用。');
+    requireAttachmentBucket(env);
+    const upload = await validatedAttachmentUpload(request);
+    const attachment = await storeRaceAttachment(env, db, raceId, entry, upload, account.username);
+    return json({ attachment: attachmentView(attachment) }, 201);
+  }
+  const attachment = await raceAttachmentRow(db, child.id);
+  requireValue(attachment && attachment.race_id === raceId, 404, '找不到附件。');
+  if (method === 'GET') return downloadRaceAttachment(env, attachment);
+  if (method === 'DELETE') {
+    requireSameOrigin(request);
+    return json(await deleteRaceAttachment(env, db, attachment, account.username));
+  }
+  throw new RequestError(405, '此操作不適用。');
+}
+
+async function purgeAttachmentObjects(env, attachments) {
+  if (!attachments.length) return 0;
+  const bucket = requireAttachmentBucket(env);
+  for (const attachment of attachments) await bucket.delete(attachment.object_key);
+  return attachments.length;
+}
+
+// Retention cleanup (super only, explicit confirm): clear every supplement
+// value and attachment of one race. Entries, fields and permanent profiles
+// stay. Audit detail records counts only.
+async function racePurgeSupplementsApi(request, env, method, raceId, account) {
+  const db = env.DB;
+  requireValue(account.role === 'super', 403, '僅超級管理員可清除補件資料。');
+  requireValue(method === 'POST', 405, '此操作不適用。');
+  await draftRace(db, raceId);
+  const body = await bodyOf(request);
+  requireValue(body.confirm === true, 400, '清除補件資料須二次確認（confirm: true）。');
+  const attachments = (await sql(db, 'SELECT a.id,a.object_key,a.size,a.content_type ' +
+    'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id WHERE e.race_id=?', raceId).all()).results;
+  const values = await sql(db, 'SELECT COUNT(*) AS n FROM race_field_values v ' +
+    'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?', raceId).first();
+  await purgeAttachmentObjects(env, attachments);
+  await db.batch([
+    sql(db, 'DELETE FROM race_field_values WHERE entry_id IN ' +
+      '(SELECT id FROM race_entries WHERE race_id=?)', raceId),
+    sql(db, 'DELETE FROM race_attachments WHERE entry_id IN ' +
+      '(SELECT id FROM race_entries WHERE race_id=?)', raceId),
+    sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
+      account.username, timestamp(), 'race_supplements.purged', raceId,
+      JSON.stringify({ values: values.n, attachments: attachments.length })),
+  ]);
+  return json({ ok: true, purged: { values: values.n, attachments: attachments.length } });
+}
+
+// Departed-member cleanup (super only, explicit confirm): remove the
+// permanent race profile, every supplement value and attachment, and all
+// supplement links. The roster row and entry processing status stay so
+// dispatch and historical entry counts are untouched.
+async function memberRaceDataPurgeApi(request, env, method, memberId, account) {
+  const db = env.DB;
+  requireValue(account.role === 'super', 403, '僅超級管理員可清除隊員賽務資料。');
+  requireValue(method === 'POST', 405, '此操作不適用。');
+  const body = await bodyOf(request);
+  requireValue(body.confirm === true, 400, '清除隊員賽務資料須二次確認（confirm: true）。');
+  requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
+    404, '找不到這位隊員。');
+  const attachments = (await sql(db, 'SELECT a.id,a.object_key,a.size,a.content_type ' +
+    'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id WHERE e.member_id=?', memberId).all()).results;
+  const counts = await sql(db,
+    'SELECT (SELECT COUNT(*) FROM member_profiles WHERE member_id=?) AS profiles,' +
+    '(SELECT COUNT(*) FROM race_field_values v JOIN race_entries e ON e.id=v.entry_id ' +
+    ' WHERE e.member_id=?) AS supplement_values,' +
+    '(SELECT COUNT(*) FROM race_links WHERE member_id=?) AS links',
+    memberId, memberId, memberId).first();
+  await purgeAttachmentObjects(env, attachments);
+  await db.batch([
+    sql(db, 'DELETE FROM race_attachments WHERE entry_id IN ' +
+      '(SELECT id FROM race_entries WHERE member_id=?)', memberId),
+    sql(db, 'DELETE FROM race_field_values WHERE entry_id IN ' +
+      '(SELECT id FROM race_entries WHERE member_id=?)', memberId),
+    sql(db, 'DELETE FROM race_links WHERE member_id=?', memberId),
+    sql(db, 'DELETE FROM member_profiles WHERE member_id=?', memberId),
+    sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
+      account.username, timestamp(), 'member_race_data.purged', memberId,
+      JSON.stringify({ profiles: counts.profiles, values: counts.supplement_values,
+        attachments: attachments.length, links: counts.links })),
+  ]);
+  return json({ ok: true, purged: { profiles: counts.profiles, values: counts.supplement_values,
+    attachments: attachments.length, links: counts.links } });
+}
+
+
+async function raceApi(request, env, method, id, account, child) {
+  const db = env.DB;
   if (child?.type === 'officers') return raceOfficerApi(request, db, method, id, account);
   if (child?.type === 'export') return raceExportApi(request, db, method, id, account);
   if (child?.type === 'submission') return raceSubmissionApi(request, db, method, id, account);
@@ -548,6 +789,12 @@ async function raceApi(request, db, method, id, account, child) {
     if (method === 'GET') await requireRaceAccess(db, id, account);
     else requireValue(account.role === 'super', 403, '僅超級管理員可修改賽事欄位。');
     return raceFieldApi(request, db, method, id, child.id, account);
+  }
+  if (child?.type === 'attachments' || child?.sub === 'attachments') {
+    return raceAttachmentApi(request, env, method, id, account, child);
+  }
+  if (child?.type === 'purge-supplements') {
+    return racePurgeSupplementsApi(request, env, method, id, account);
   }
   if (child?.type === 'entries' || child?.type === 'links') {
     await requireRaceAccess(db, id, account);
@@ -801,8 +1048,57 @@ async function raceEntrySession(db, request) {
   return link;
 }
 
+// Member attachment routes under the supplement link session. The session
+// alone decides whose entry this is; attachment ids of other members are
+// indistinguishable from unknown ids.
+async function raceEntryAttachments(request, env, url) {
+  const db = env.DB;
+  const link = await raceEntrySession(db, request);
+  if (!link) return raceEntryInvalid();
+  const entry = await sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
+    link.race_id, link.member_id).first();
+  if (!entry) return raceEntryInvalid();
+  try {
+    if (url.pathname === '/race-entry/attachments') {
+      requireValue(request.method === 'POST', 405, '此操作不適用。');
+      requireSameOrigin(request);
+      await rateLimit(db, [['race-attachment-ip:' +
+        (request.headers.get('CF-Connecting-IP') ?? 'unknown'), 30]]);
+      requireAttachmentBucket(env);
+      const upload = await validatedAttachmentUpload(request);
+      await storeRaceAttachment(env, db, link.race_id, entry, upload, '隊員連結');
+      await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
+      return new Response(null, { status: 303, headers: { ...privateHeaders,
+        Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
+    }
+    const match = url.pathname.match(/^\/race-entry\/attachments\/([a-f0-9-]{36})(\/delete)?$/);
+    requireValue(match, 404, '找不到附件。');
+    const attachment = await raceAttachmentRow(db, match[1]);
+    requireValue(attachment && attachment.entry_id === entry.id, 404, '找不到附件。');
+    if (!match[2] && request.method === 'GET') return downloadRaceAttachment(env, attachment);
+    requireValue(match[2] && request.method === 'POST', 405, '此操作不適用。');
+    requireSameOrigin(request);
+    await deleteRaceAttachment(env, db, attachment, '隊員連結');
+    return new Response(null, { status: 303, headers: { ...privateHeaders,
+      Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
+  } catch (error) {
+    if (error instanceof RequestError) {
+      if (error.status === 404) return raceEntryInvalid();
+      return raceEntryHtml('附件', `<main id="main" class="section wrap">
+<section class="admin-card"><h1>附件操作未完成</h1><p>${escapeHtml(error.message)}</p>
+<p><a href="/race-entry">回到補件頁</a></p></section></main>`, error.status);
+    }
+    throw error;
+  }
+}
+
+
 async function raceEntryPage(request, env, url) {
   const db = env.DB;
+  if (url.pathname === '/race-entry/attachments' ||
+      url.pathname.startsWith('/race-entry/attachments/')) {
+    return raceEntryAttachments(request, env, url);
+  }
   const token = url.pathname === '/race-entry' ? null : url.pathname.slice('/race-entry/'.length);
   if (token !== null) {
     // Exchange the link token for a short HttpOnly session, then redirect so
@@ -871,6 +1167,10 @@ async function raceEntryPage(request, env, url) {
   const values = await sql(db,
     'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
   const state = entryFieldState(link, fields, values.results);
+  const attachments = (await sql(db,
+    'SELECT id,field_id,filename,content_type,size,created_at FROM race_attachments ' +
+    "WHERE entry_id=? AND status='active' ORDER BY created_at, id", entry.id).all()).results;
+  const fieldLabel = id => fields.find(field => field.id === id)?.label;
   const inputFor = field => {
     const name = 'field_' + field.id;
     const value = field.value ?? '';
@@ -900,6 +1200,21 @@ ${url.searchParams.get('saved') === '1' ? '<p role="status">補件已儲存，�
 <p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
 ${carried.length ? '<p>已由隊員永久資料帶入：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
+<h2>附件</h2>
+${attachments.length ? '<ul class="admin-list">' + attachments.map(item => '<li><strong>' +
+  escapeHtml(item.filename) + '</strong><p>' + escapeHtml(item.content_type) + ' · ' +
+  Math.max(1, Math.round(item.size / 1024)) + ' KB' +
+  (fieldLabel(item.field_id) ? ' · ' + escapeHtml(fieldLabel(item.field_id)) : '') + '</p>' +
+  '<div class="admin-actions"><a class="button subtle" href="/race-entry/attachments/' + item.id +
+  '" download>下載</a><form method="post" action="/race-entry/attachments/' + item.id +
+  '/delete"><button class="danger">刪除附件</button></form></div></li>').join('') + '</ul>'
+  : '<p>還沒有上傳附件。</p>'}
+${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data">
+<label>上傳附件（JPG、PNG 或 PDF，5MB 以內）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>對應欄位（選填）<select name="field_id"><option value="">不指定</option>${fields.map(field =>
+  '<option value="' + field.id + '">' + escapeHtml(field.label) + '</option>').join('')}</select></label>
+<div class="admin-actions"><button>上傳附件</button></div></form>`
+  : '<p>附件儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
 ${editable.length ? `<form class="admin-form" method="post" action="/race-entry">
 ${editable.map(field => '<label>' + escapeHtml(field.label) + (field.required ? '（必填）' : '（選填）') +
   inputFor(field) + '</label>').join('')}

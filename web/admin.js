@@ -16,7 +16,7 @@ const events = {
   'member_profile.updated': '更新隊員賽務資料',
   'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
   'race_demo.seeded': '建立測試賽事與隊員', 'race_officers.updated': '指派賽務',
-  'race_export.created': '匯出賽事名單', 'race.submitted': '標記賽事已送件', 'race.submission_cleared': '取消賽事送件標記',
+  'race_export.created': '匯出賽事名單', 'race_attachment.uploaded': '上傳賽事附件', 'race_attachment.deleted': '刪除賽事附件', 'race_supplements.purged': '清除賽事補件資料', 'member_race_data.purged': '清除隊員賽務資料', 'race.submitted': '標記賽事已送件', 'race.submission_cleared': '取消賽事送件標記',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
@@ -44,6 +44,14 @@ class ApiError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+async function apiForm(path, formData) {
+  const response = await fetch('/api' + path, { method: 'POST', credentials: 'same-origin',
+    cache: 'no-store', body: formData });
+  const body = await response.json();
+  if (!response.ok) throw new ApiError(response.status, body.error ?? '操作失敗。');
+  return body;
 }
 
 async function api(path, method = 'GET', payload) {
@@ -376,7 +384,9 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
   session.raceEntries = entries;
   session.raceMembers = members;
   session.raceLinks = links;
+  const isSuper = session.account?.role === 'super';
   panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? '賽事')}｜報名名單</h2>${raceEntryForm()}
+${isSuper ? '<p>保留期限到期後，可清除本場全部補件值與附件（名單、欄位與永久資料保留）。</p><div class="admin-actions"><button class="danger" type="button" data-action="purge-race-supplements">清除本場補件資料</button></div>' : ''}
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
 <section class="admin-card"><h2>報名隊員與缺件</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
@@ -386,6 +396,16 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
 ${entry.fields.map(field => `<label>${esc(field.label)}${field.required ? '（必填）' : '（選填）'}${field.missing ? ' · 缺件' : ''}${field.checked_at ? ' · 已核對' : ''}${raceValueInput(field)}</label>`).join('')}
 <label class="check"><input type="checkbox" name="checked">標記已核對</label>
 <div class="admin-actions"><button class="subtle">儲存補件值（幹部代填）</button></div></form>
+<p>附件：${entry.attachments?.length ? '' : '尚無'}</p>
+${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
+<p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
+<div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}" download>下載附件</a>
+<button class="danger" type="button" data-action="delete-race-attachment" data-id="${esc(item.id)}">刪除附件</button></div></li>`).join('')}</ul>` : ''}
+<form class="admin-form" data-form="race-attachment-upload" data-id="${esc(entry.id)}">
+<label>上傳附件（JPG、PNG 或 PDF，5MB 以內）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>對應欄位（選填）<select name="field_id"><option value="">不指定</option>${entry.fields.map(field =>
+  `<option value="${esc(field.field_id)}">${esc(field.label)}</option>`).join('')}</select></label>
+<div class="admin-actions"><button class="subtle">上傳附件</button></div></form>
 <form class="admin-form" data-form="race-entry-process" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">
 <label>處理狀態<select name="processing_status">${raceProcessingStatuses.map(([value, label]) =>
   `<option value="${value}" ${entry.processing_status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
@@ -419,7 +439,8 @@ function memberProfileForm(member = {}) {
 <label>備註<textarea name="notes" rows="2" maxlength="1200" placeholder="選填，賽務備註">${esc(member.notes)}</textarea></label>
 <small>姓名與下列賽務資料由幹部一次性登錄、永久保存，之後參賽可直接帶入；這不是隊員帳號，隊員不用辦帳號或記密碼。欄位都可留空逐步補齊，請勿填身分證、護照等高敏感資料。</small>
 <div class="admin-actions"><button>儲存賽務資料</button>
-<button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button></div></form>`;
+<button class="subtle" type="button" data-action="clear-member-profile">取消編輯</button>
+${member.member_id ? `<button class="danger" type="button" data-action="purge-member-race-data" data-id="${esc(member.member_id)}">清除賽務資料（退隊）</button>` : ''}</div></form>`;
 }
 
 const memberPreferences = [['','未設定'],['L','左槳'],['R','右槳'],['both','均可'],['L>R','左>右'],['R>L','左<右']];
@@ -739,6 +760,12 @@ app.addEventListener('submit', async event => {
         await showRaceEntries();
         message('報名處理狀態已更新。');
         break;
+      case 'race-attachment-upload':
+        await apiForm('/admin/races/' + session.raceEntryRaceId + '/entries/' + id + '/attachments',
+          new FormData(form));
+        await showRaceEntries();
+        message('附件已上傳。');
+        break;
       case 'race-link': {
         data.days = Number(data.days);
         const created = await api('/admin/races/' + session.raceEntryRaceId + '/links', 'POST', data);
@@ -969,6 +996,33 @@ app.addEventListener('click', async event => {
             { version: Number(button.dataset.version) });
           await showRaceEntries();
           message('已移出報名名單。');
+        }
+        break;
+      case 'delete-race-attachment':
+        if (confirm('確定要刪除這個附件？檔案會一併移除。')) {
+          await api('/admin/races/' + session.raceEntryRaceId + '/attachments/' + id, 'DELETE');
+          await showRaceEntries();
+          message('附件已刪除。');
+        }
+        break;
+      case 'purge-race-supplements':
+        if (confirm('確定要清除本場全部補件值與附件？此操作無法復原。') &&
+            confirm('再次確認：名單與永久資料保留，補件值與附件全數清除。')) {
+          const result = await api('/admin/races/' + session.raceEntryRaceId + '/purge-supplements',
+            'POST', { confirm: true });
+          await showRaceEntries();
+          message('已清除補件值 ' + result.purged.values + ' 筆、附件 ' + result.purged.attachments + ' 個。');
+        }
+        break;
+      case 'purge-member-race-data':
+        if (confirm('確定要清除這位隊員的賽務資料（永久資料、補件值、附件與補件連結）？此操作無法復原。') &&
+            confirm('再次確認：排船名冊保留，賽務資料全數清除。')) {
+          const result = await api('/admin/member-profiles/' + encodeURIComponent(id) + '/purge',
+            'POST', { confirm: true });
+          if (session.tab === 'member-list') await showMemberList(); else await showMembers();
+          message('已清除賽務資料：永久資料 ' + result.purged.profiles + ' 筆、補件值 ' +
+            result.purged.values + ' 筆、附件 ' + result.purged.attachments + ' 個、連結 ' +
+            result.purged.links + ' 條。');
         }
         break;
       case 'revoke-race-link':

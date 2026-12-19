@@ -186,12 +186,15 @@ async function api(request, env, url) {
     if (method === 'PATCH') return json(await writeThemes(db, await bodyOf(request), account));
     throw new RequestError(405, '此操作不適用。');
   }
+  const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
+  if (profilePurge) return memberRaceDataPurgeApi(request, env, method,
+    decodeURIComponent(profilePurge[1]), account);
   const profiles = path.match(/^\/api\/admin\/member-profiles(?:\/([^/]+))?$/);
   if (profiles) return memberProfileApi(request, db, method,
     profiles[1] ? decodeURIComponent(profiles[1]) : null, account);
   if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, db, method, account);
-  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission)(?:\/([a-f0-9-]{36})(?:\/(values))?)?)?)?$/);
-  if (races) return raceApi(request, db, method, races[1], account,
+  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission|attachments|purge-supplements)(?:\/([a-f0-9-]{36})(?:\/(values|attachments))?)?)?)?$/);
+  if (races) return raceApi(request, env, method, races[1], account,
     races[2] ? { type: races[2], id: races[3] ?? null, sub: races[4] ?? null } : undefined);
   if (path === '/api/admin/river') return manageRiver(request, env, account);
   if (path === '/api/admin/export' && method === 'GET') return exportBusiness(env, account);

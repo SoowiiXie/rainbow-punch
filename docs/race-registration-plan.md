@@ -72,6 +72,16 @@
 - 送件留證：`PUT /api/admin/races/:raceId/submission`（`submitted` 布林、`submission_note` 證明連結／說明文字、`version` 守衛）；可標記、更新備註、取消。稽核 `race.submitted`／`race.submission_cleared`。檔案附件留待第 8 項。
 - 財務可見範圍、訓練角色與弱密碼強化依 12/21 會議決議，未在本項變更。
 
+### 第 8 項「附件、資安檢查與正式上線」（程式完成，待開通與決議）
+
+- `drizzle/0014_race_attachments.sql`：`race_attachments`（`entry_id` cascade、`field_id` 可空且欄位刪除時 SET NULL、`object_key` 唯一、檔名、類型、大小、狀態、uploaded_by、時間、`deleted_at`）。檔案本體放私人 R2，D1 只存物件鍵與中繼資料；物件鍵不含檔名或姓名。
+- R2 尚未開通：`wrangler.jsonc` 刻意不加不存在的 bucket 綁定（避免部署失敗）；程式以 `env.ATTACHMENTS` 是否存在判斷，未綁定時上傳／下載／刪除回 503 並明示待開通。開通步驟（建 private bucket `rainbow-punch-attachments`、加 `r2_buckets` 綁定 `ATTACHMENTS`、重新部署）見 `docs/race-registration-launch-checklist.md`。
+- 附件 API（指派賽務／超級管理員，沿用第 7 項權限閘門）：`GET/POST /api/admin/races/:raceId/entries/:entryId/attachments`（清單／multipart 上傳）、`GET/DELETE /api/admin/races/:raceId/attachments/:attachmentId`（Worker 驗權下載／軟刪加刪 R2 物件）。隊員補件連結：`POST /race-entry/attachments` 上傳自己的附件、`GET /race-entry/attachments/:id` 下載、`POST /race-entry/attachments/:id/delete` 刪除；他人附件與不存在回應一致。後台報名名單與隊員補件頁皆有附件清單、上傳與刪除介面，未開通時明示。
+- 限制：僅 JPG／PNG／PDF、5MB 以內、magic bytes 與宣告類型須相符、同源檢查、隊員上傳 IP rate limit。稽核 `race_attachment.uploaded`／`race_attachment.deleted`，detail 只記附件 ID、大小與類型，不記檔名（檔名可能含姓名）。
+- 保留期限清除工具（僅超級管理員、須 `confirm: true` 二次確認）：`POST /api/admin/races/:raceId/purge-supplements` 清除本場全部補件值與附件（名單、欄位、永久資料保留）；`POST /api/admin/member-profiles/:memberId/purge` 退隊清除（永久資料、全部補件值、附件與補件連結；排船名冊與報名處理狀態保留）。有附件但 R2 未綁定時回 503 不清除，避免失去物件追蹤。稽核 `race_supplements.purged`／`member_race_data.purged`，detail 只記筆數。
+- 資安隔離測試彙總（`tests/races.mjs` 第 8 項段落）：公開排船、前台隊員清單、MCP 工具清單與查詢／匯出、業務 JSON 匯出皆不含賽務資料、補件值與附件中繼資料；附件權限（未指派賽務、跨場、甲隊員讀乙附件）、類型／大小／magic 驗證、未綁 R2 的 503、清除工具與稽核不含檔名。
+- 正式上線待辦見 `docs/race-registration-launch-checklist.md`：12/21 會議決議、R2 開通、個資告知定版、弱密碼強化（現行下限 4 字元）、合成資料完整演練與備援。完成前只用合成資料，不開放真人補件與附件。
+
 ### 實測用測試資料（一鍵建立）
 
 - 後台賽事管理頁「建立測試賽事與隊員」按鈕，`POST /api/admin/races/seed-demo`（僅超級管理員、同源、稽核 `race_demo.seeded`；路由在 `:raceId` 比對之前，不會被吃掉）。
@@ -88,19 +98,9 @@ npm run test:races
 npm run test:dispatch
 ```
 
-`tests/races.mjs` 涵蓋賽務指派權限矩陣（未指派／跨場阻擋、指派可操作、解除即失效）、匯出內容與公式防護及稽核計數、送件標記、欄位定義與帶入來源、幹部勾選加入／移除、帶出永久資料、缺件計算、補件值代填與隊員連結填寫驗證、隊員永久資料、限時連結安全、唯一性、權限阻擋、版本衝突、稽核不含個資值與 token、匯出隔離、測試資料冪等建立與後台渲染。禁止使用 wrangler remote、正式 D1 migration 或部署指令做本機驗收；正式 migration 與部署由站主流程處理。
-
-## 後續規劃（第 8 項）
-
-> 以下規劃由 Muse 在未看到 GPT 原始八項清單的情況下，依 `docs/race-registration-meeting-proposal.md` 先寫的一版，2026-12-19 經站主授權制定並調整：隊員永久保存、幹部登錄不辦帳號、幹部勾選報名不要意願表單、連結只供補件。GPT 原清單若日後找回，以站主確認後的新版為準。
-
-### 第 8 項「附件、資安檢查與正式上線」
-
-- 若需圖檔：私人 R2 存檔案本體，D1 只存關聯、物件鍵與狀態，Worker 驗權下載；限制類型與大小。
-- 上線前檢查：公開排船、MCP、業務 JSON 匯出、日誌、備份不得帶出報名、補件與永久資料；刪除與保留期限、備份還原保護驗證。
-- 用假資料完整演練後才開放真人資料。
+`tests/races.mjs` 涵蓋附件上傳／下載／刪除權限與類型大小驗證、未綁 R2 的 503、保留期限清除工具、公開／MCP／匯出隔離彙總、賽務指派權限矩陣（未指派／跨場阻擋、指派可操作、解除即失效）、匯出內容與公式防護及稽核計數、送件標記、欄位定義與帶入來源、幹部勾選加入／移除、帶出永久資料、缺件計算、補件值代填與隊員連結填寫驗證、隊員永久資料、限時連結安全、唯一性、權限阻擋、版本衝突、稽核不含個資值與 token、匯出隔離、測試資料冪等建立與後台渲染。禁止使用 wrangler remote、正式 D1 migration 或部署指令做本機驗收；正式 migration 與部署由站主流程處理。
 
 ## 接手資訊
 
-- 下一項為第 8 項「附件、資安檢查與正式上線」。第 7 項已完成賽務指派、權限矩陣、CSV 匯出與送件標記。接手前先讀根目錄 `AGENTS.md`、本文件、第 1 項交接與會議提案，並同步最新 `main`。正式部署分支為 `main`，站主委託的小幅變更可直接推 main；隊員與其 AI 開分支 PR 到 main。
-- 未決事項：正式欄位待核准空白報名表；個資收集範圍、保留期限、賽務授權、財務可見範圍等 12/21 會議決議。決議前各階段只用合成資料，不收集真人個資。
+- 八項程式皆已完成；正式上線真人資料前，依 `docs/race-registration-launch-checklist.md` 完成 R2 開通、個資告知定版、弱密碼強化與合成資料演練。接手前先讀根目錄 `AGENTS.md`、本文件、上線清單與會議提案，並同步最新 `main`。正式部署分支為 `main`，站主委託的小幅變更可直接推 main；隊員與其 AI 開分支 PR 到 main。
+- 未決事項：正式欄位待核准空白報名表；個資收集範圍、保留期限、財務可見範圍等 12/21 會議決議。決議前只用合成資料，不收集真人個資或附件。
