@@ -4,13 +4,13 @@
 
 - **正式網站**：https://rainbow-punch.e64009117.workers.dev/
 - **程式碼授權**：[MIT License](LICENSE)（正式隊徽與美術素材除外，詳見[授權說明](#授權)）
-- **協作與技術**：ChatGPT（GPT）主導架構與排船等核心功能、Muse 主導賽事報名與隊員登錄系統開發（固定賽事欄位、搜尋選人名單、永久資料帶出、限時補件連結、賽務授權、CSV 匯出與照片管理）、Antigravity／GitHub Copilot 參與介面、文件與流程改進、Cloudflare Workers、D1 與 R2 提供部署、資料庫與附件儲存，並以 Google Sheets API 唯讀串接既有排船試算表。
+- **協作與技術**：ChatGPT（GPT）主導架構與排船等核心功能、Muse 主導賽事報名與隊員登錄系統開發（固定賽事欄位、搜尋選人名單、永久資料帶出、限時補件連結、賽務授權、CSV 匯出與照片管理）、Antigravity／GitHub Copilot 參與介面、文件與流程改進，Gemini 透過隊員的 PR 加入頁尾署名。Cloudflare Workers、D1 與 R2 提供部署、資料庫與附件儲存，並以 Google Sheets API 唯讀串接既有排船試算表。
 
 > **English Overview**
 >
-> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)**, with race registration and member enrollment led by **Muse**, and refined alongside **Antigravity** and **GitHub Copilot**—it runs in production on **Cloudflare Workers + D1 + R2** (private bucket for registration attachments) with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge.
+> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)**, with race registration and member enrollment led by **Muse**, and refined alongside **Antigravity** and **GitHub Copilot**—it runs in production on **Cloudflare Workers + D1 + R2** (private bucket for registration attachments) with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge. A team member used **Gemini** to contribute its footer credit through a GitHub pull request.
 >
-> The platform handles daily practices, left/right boat weight balancing and seating snapshots, live river-condition monitoring, and themed announcements. Its race-registration system—built for a roster of 100+ members—replaces the spreadsheets and chat threads volunteer officers previously used to chase down entry data: permanent member profiles are registered once and carried into each race automatically, missing items are computed per entry, and members complete only their own gaps through expiring, account-free supplement links. Officer-scoped permissions, CSV export for organizer submission, private R2 attachment storage with image previews, audit logging, and legacy data-purge endpoints round out a mobile-first workflow designed around Taiwan's race-entry requirements. Code is **MIT-licensed** (team logos and campaign artwork excluded), developed under explicit multi-AI Git conventions in [`AGENTS.md`](AGENTS.md) with optimistic locking, audit logging, and business-data JSON export (excluding private race profiles and attachments).
+> The platform handles daily practices, left/right boat weight balancing and seating snapshots, live river-condition monitoring, and themed announcements. Its race-registration system—built for a roster of 100+ members—is designed to reduce the spreadsheet and chat follow-up required of volunteer officers: permanent member profiles are registered once and carried into each race automatically, missing items are computed per entry, and members complete only their own gaps through expiring, account-free supplement links. Officer-scoped permissions, CSV export for organizer submission, R2 attachment storage with image previews, and audit logging support a mobile-first workflow for Taiwan's race-entry requirements. Use with real member data is pending team approval and the checks in the [launch checklist](docs/race-registration-launch-checklist.md). Code is **MIT-licensed** (team logos and campaign artwork excluded), developed under explicit multi-AI Git conventions in [`AGENTS.md`](AGENTS.md) with optimistic locking, audit logging, and business-data JSON export (excluding private race profiles and attachments).
 
 ## 核心功能
 
@@ -19,7 +19,7 @@
 | **排船系統** | 支援 Google Sheets 唯讀直讀（預設來源＋最多 8 個額外來源）與矩形複製貼上匯入、左右槳側重量與差值核對、匯入確認後直接發布（預設公開）、公開快照查詢 | `/dispatch`、`/central?dispatch=1` |
 | **河道監控** | 集中顯示啟用中的即時影像／YouTube 直播與外部備援連結，定時刷新不儲存畫面 | `/river`、`/central?river=1` |
 | **首頁與公告管理** | 支援正式版與競選主題切換，公告可設定 `shared`、`official` 或 `campaign` 顯示範圍與排程日期 | `/`、`/central` |
-| **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，提供 9 項 MCP 工具操作查詢、公告、排船、匯入、帳號與匯出，共用正式 D1 與稽核紀錄 | 私人 ChatGPT 外掛 |
+| **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，提供 9 項既有 MCP 工具，涵蓋公告、排船、匯入、帳號及業務匯出，賽事工具規劃中 | 私人 ChatGPT 外掛 |
 | **賽事報名與隊員登錄**（Muse 主導） | 為一百多位隊員設計的賽事報名系統，取代幹部用試算表與群組訊息逐一追資料：隊員賽務資料登錄一次、每場賽事自動帶出，幹部以編號、綽號或姓名搜尋選出含備取的名單，系統即時標示缺件與久未更新警告，隊員以限時連結（免帳號）補齊或更正自己的資料與照片。含固定賽事欄位與可自定義船別、賽務權限分級、CSV 匯出、R2 private bucket 照片儲存與縮圖預覽、稽核紀錄 | `/central?admin=races`、`/central?admin=member-list` |
 | **公開隊員清單** | 流水號（補零顯示如 #001）、暱稱、體重與槳側公開查詢，任何人可編輯一般資料（姓名與啟用狀態除外）；賽務資料與附件不公開；前台每頁 30 筆。後台隊員清單每頁 10 筆並顯示最新附件縮圖 | `/members` |
 | **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、既有業務 JSON 匯出（不含賽務個資及附件） | `/central` |
@@ -47,7 +47,7 @@ flowchart LR
 ## 多 AI 協作與工程實務
 
 - **協作規範**：[`AGENTS.md`](AGENTS.md) 明訂 commit 訊息格式（`工具名稱：繁體中文摘要`）、`main` 直推與 PR 分工、跨 AI 額度節制與最小驗收原則。
-- **資料與權限**：Session 採 HTTPS 同源 HttpOnly Cookie（D1 僅存 SHA-256 雜湊）、密碼以獨立 salt 的 PBKDF2 儲存、關鍵寫入皆檢查樂觀鎖 `version` 或 `updated_at`，並寫入 `audit_log`（MCP 寫入標記為 `site-mcp`）。賽事附件存於 Cloudflare R2 private bucket（公開存取停用），物件名稱不含隊員姓名，下載與預覽皆經 Worker 權限檢查後才提供。
+- **資料與權限**：Session 採 HTTPS 同源 HttpOnly Cookie（D1 僅存 SHA-256 雜湊）、密碼以獨立 salt 的 PBKDF2 儲存、關鍵寫入皆檢查樂觀鎖 `version` 或 `updated_at`，並寫入 `audit_log`（MCP 寫入標記為 `site-mcp`）。賽事附件透過 Worker 存取 R2，物件名稱不含隊員姓名。下載與預覽使用 Worker 權限檢查，正式 bucket 的公開設定及跨場驗收見[上線清單](docs/race-registration-launch-checklist.md)。
 - **公開透明與可攜性**：提供超級管理員既有業務 JSON 匯出（不包含賽事報名、永久賽務資料或附件，並非整庫備份）；伺服器秘密均存放於執行階段環境變數，唯讀 Google 服務帳戶憑證不會傳送至瀏覽器。
 - **授權邊界清楚**：程式碼與文件採 MIT 授權，同時明確排除隊徽、角色與競選素材，避免社群品牌遭誤用。
 
@@ -57,7 +57,7 @@ flowchart LR
    - *現況*：已完成 9 項工具並於站主私人 ChatGPT Sites 外掛穩定運作。
    - *下一步*：先新增站主私人 MCP 的賽事查詢與管理工具（現有 9 項尚無此功能），同步 Cloudflare Worker 與 Sites 轉接；幹部共享授權另待決議。
 2. **多 AI 協作開發流程**：
-   - *現況*：已實際由 ChatGPT、Muse、Antigravity 與 GitHub Copilot 透過共同的 Git 規範與自動部署協作維護。
+   - *現況*：ChatGPT、Muse、Antigravity 與 GitHub Copilot 依共同規範協作。隊員也已使用 Gemini 完成頁尾署名的分支、PR 與站主合併流程。 [PR #4](https://github.com/SoowiiXie/rainbow-punch/pull/4)
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
 3. **LINE Bot 查詢入口**：
    - *現況*：規劃中（可沿用維護者既有 LINE Bot 專案經驗）。
@@ -140,7 +140,7 @@ npm run test:races
 </details>
 
 <details>
-<summary><strong>第 03 項｜河道監控與完整匯出</strong></summary>
+<summary><strong>第 03 項｜河道監控與業務匯出</strong></summary>
 
 - **公開與管理 API**：公開頁 `/river` 與唯讀 `GET /api/river` 只讀取啟用的攝影機；靜態影像於畫面可見時約每 60 秒更新一次，不保存畫面；直播支援 YouTube 嵌入網址，並保留外部觀看入口。兩級管理員皆可在 `/central?river=1` 或透過 `GET` / `POST /api/admin/river` 管理來源（修改需帶入 `id` 與 `version`，欄位包含 `location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active`；模式為 `embed,image,link,pending`）。
 - **初始化設定**：`0002_river.sql` 建立資料表。新部署可在 Worker 環境設定 `RIVER_INITIAL_CAMERAS` 放入來源陣列（每筆須含唯一 `id`），僅於 D1 首次初始化時匯入，後續以後台設定為準。
@@ -194,8 +194,8 @@ npm run test:races
 - **固定欄位與自定義船別**：賽事欄位固定為姓名、聯絡電話、緊急聯絡人與電話、生日與參賽組別，全部先準備好；船別／組別可依每場出船自定義並隨時新增（例如男子組一船、二船、備取）。幹部以編號、綽號或姓名搜尋選人名單。
 - **缺件計算與限時補件連結**：系統即時標示每位隊員缺哪些資料；缺件隊員收到限時連結（預設 7 天、可撤銷重發，伺服器只存 SHA-256 雜湊），點開補齊或更正自己的資料（直接寫回賽務資料）與更換照片，看不到他人資料。
 - **權限分級**：超級管理員指派賽務人員，賽務只看被指派的賽事，可管理名單、缺件、補件連結與匯出；隊員永久資料管理頁限超級管理員，被指派賽務仍可讀取該場名單所需欄位。
-- **匯出**：一鍵 CSV 匯出資料齊全的名單（含試算表公式注入防護）；現行後端仍以舊處理狀態過濾，正式送件前須核對備取、船別與主辦方格式。
-- **照片管理**：參賽個人照片一人一張、全賽事共用，不留每場歷史（JPG／PNG／PDF、單檔 5MB 以內），存於 Cloudflare R2 private bucket，公開存取停用、物件名稱不含姓名；後台與補件頁皆有縮圖預覽，下載與預覽都經權限檢查，選完檔案自動上傳取代舊照。名單即時警告資料不全、缺照片與賽務資料超過半年／一年／兩年／三年沒更新（取資料與照片較新的更新時間）。
+- **匯出**：可下載 CSV（含試算表公式注入防護）。現行匯出仍會依舊處理狀態與文字欄位完整度篩選，照片缺件也不構成匯出阻擋。正式送件前須核對人數、備取、船別、照片與主辦方格式。
+- **照片管理**：參賽個人照片一人一張、全賽事共用，不留每場歷史（JPG／PNG／PDF、單檔 5MB 以內），透過 Worker 存入 R2，物件名稱不含姓名；後台與補件頁皆有縮圖預覽，下載與預覽都經權限檢查，選完檔案自動上傳取代舊照。名單即時警告資料不全、缺照片與賽務資料超過半年／一年／兩年／三年沒更新（取資料與照片較新的更新時間）。
 - **稽核**：關鍵操作寫入稽核紀錄（不記錄個資內容）。
 - **正式使用狀態**：12/20 簡化定版取消隊員自行勾選意願、可設定欄位 UI、截止日管理、處理狀態與送件標記；部分舊 API／欄位仍保留。真人資料開放、保留期限及財務可見範圍待 12/21 會議。原始碼查核發現的未完成收尾與驗收界線見 [上線清單](docs/race-registration-launch-checklist.md)。
 - **隊員清單**：公開清單 `/members` 顯示流水號、暱稱、體重與槳側；後台清單分頁瀏覽並顯示最新附件縮圖，方便幹部快速核對。
