@@ -39,11 +39,11 @@
 
 | 項次 | 工作及完成條件 | 主要接手位置 | 狀態 |
 | --- | --- | --- | --- |
-| R1 | 照片真正跨賽事共用：以隊員為穩定歸屬，沿用既有 R2 物件及授權；驗證跨場讀取、取代、移出名單不誤刪，並保留補件與後台預覽。若需 migration，先盤點相容性、不刪舊表及既有資料。 | worker/races.js、drizzle、相關附件路由 | 程式及合成資料 API 測試完成；等待正式 migration／部署 |
-| R2 | 補件與主檔一致：伺服器限定隊員只改五項個人資料，組別唯讀；固定欄位與主檔讀取一致，舊補件值不能遮蔽最新個人資料，沿用必要驗證與稽核。 | worker/races.js、web/race-entry.js | 程式及合成資料 API 測試完成；等待 R1 migration／部署 |
-| R3 | 舊流程與 CSV 收尾：關閉不再需要的欄位設定／截止日／狀態／送件及清除寫入入口，保留相容資料結構；匯出與幹部選定名單及備取組別一致，清掉舊介面提示與多餘按鈕，避免誤刪。 | worker/races.js、worker/index.js、web/admin.js、drizzle/0020 | 程式及合成資料 API 測試完成；等待正式 migration／部署 |
-| R4 | MCP 賽事工具：新增 race_query、race_manage，先支援賽事、選人名單、組別與缺件摘要，沿用授權、版本與稽核，更新並驗證既有 Sites relay 帳號及工具清單；敏感資料能力等會議決議。 | worker/mcp-schema.js、worker/mcp.js、worker/races.js、Sites relay | Worker 程式與合成測試完成；正式 Sites relay 同步及發布待辦 |
-| R5 | 會議決議及上線驗收：依決議處理個資告知、可見範圍、保留期限、帳號強化、送件備援與備份；用合成資料跑必要受影響流程，站主實際操作驗收後再決定真人收件。 | docs/race-registration-launch-checklist.md、會議提案及受影響程式 | 上線清單與會議資料已同步；待正式 migration／部署、Sites 轉接、站主驗收及會議決議 |
+| R1 | 照片真正跨賽事共用：以隊員為穩定歸屬，沿用既有 R2 物件及授權；驗證跨場讀取、取代、移出名單不誤刪，並保留補件與後台預覽。若需 migration，先盤點相容性、不刪舊表及既有資料。 | worker/races.js、drizzle、相關附件路由 | 程式及合成資料 API 測試完成；正式 Worker 已發布 |
+| R2 | 補件與主檔一致：伺服器限定隊員只改五項個人資料，組別唯讀；固定欄位與主檔讀取一致，舊補件值不能遮蔽最新個人資料，沿用必要驗證與稽核。 | worker/races.js、web/race-entry.js | 程式及合成資料 API 測試完成；正式 Worker 已發布 |
+| R3 | 舊流程與 CSV 收尾：關閉不再需要的欄位設定／截止日／狀態／送件及清除寫入入口，保留相容資料結構；匯出與幹部選定名單及備取組別一致，清掉舊介面提示與多餘按鈕，避免誤刪。 | worker/races.js、worker/index.js、web/admin.js、drizzle/0020 | 程式及合成資料 API 測試完成；正式 Worker 已發布 |
+| R4 | MCP 賽事工具：新增 race_query、race_manage，先支援賽事、選人名單、組別與缺件摘要，沿用授權、版本與稽核，更新並驗證既有 Sites relay 帳號及工具清單；敏感資料能力等會議決議。 | worker/mcp-schema.js、worker/mcp.js、worker/races.js、Sites relay | Worker、Sites relay 已發布；新工具待新對話實際呼叫 |
+| R5 | 會議決議及上線驗收：依決議處理個資告知、可見範圍、保留期限、帳號強化、送件備援與備份；用合成資料跑必要受影響流程，站主實際操作驗收後再決定真人收件。 | docs/race-registration-launch-checklist.md、會議提案及受影響程式 | 上線清單與會議資料已同步；Worker、Sites 已發布，待站主驗收及會議決議 |
 
 ### 交接方式
 
@@ -79,4 +79,6 @@
 
 ## 2026-12-20 正式部署指示
 
-站主明確指示部署；整合原工作分支 R1–R5 與最新 main（保留 Gemini 協作及頁尾修改）。正式 Workers Builds 的 main 建置由 `scripts/build.sh` 成功產出後執行 `npx --yes wrangler d1 migrations apply DB --remote`，失敗即中止建置、保留原 Worker；本機與非 main 分支不操作遠端 D1。已用模擬 npx 驗證環境條件與失敗阻斷，實際正式 migration／部署結果尚待確認。若建置 token 缺 D1 權限，須由站主於 Cloudflare 更新建置 token 或另行套用 migration；不可略過遷移硬部署。Sites relay 同步、會議決議及站主正式驗收仍待完成。
+站主明確指示部署；整合原工作分支 R1–R5 與最新 main（保留 Gemini 協作及頁尾修改）。正式 Workers Builds 的 main 建置由 `scripts/build.sh` 成功產出後執行 `npx --yes wrangler d1 migrations apply DB --remote`，失敗即中止建置、保留原 Worker；本機與非 main 分支不操作遠端 D1。已用模擬 npx 驗證環境條件與失敗阻斷，Cloudflare GitHub check 已回報 success（版本 d4a5607d-ac5e-434f-996d-1e7cfaccabfb），正式部署成功；未直接查詢正式 D1 migration 紀錄。若建置 token 缺 D1 權限，須由站主於 Cloudflare 更新建置 token 或另行套用 migration；不可略過遷移硬部署。Sites relay v37（commit 21128cc）已發布成功，保留原公開範圍、站主驗權及簽章轉接；本機驗證 11 項工具與未授權拒絕、未設定 relay 不回寫 Sites D1。正式既有 site_query overview 呼叫成功。新 race_query／race_manage 尚未出現在當前對話工具清單，待新對話刷新後做唯讀及合成寫入驗證。會議決議及站主正式操作驗收仍待完成。
+
+> 最新上線紀錄：`9332a28` 正式 Cloudflare 建置及部署成功；Sites v37 正式發布成功。上文敘述工作分支或待發布的段落為歷史交接紀錄。真人收件仍待會議及站主核准。

@@ -60,4 +60,6 @@
 
 ## 2026-12-20 正式部署指示
 
-站主明確指示部署；整合原工作分支 R1–R5 與最新 main（保留 Gemini 協作及頁尾修改）。正式 Workers Builds 的 main 建置由 `scripts/build.sh` 成功產出後執行 `npx --yes wrangler d1 migrations apply DB --remote`，失敗即中止建置、保留原 Worker；本機與非 main 分支不操作遠端 D1。已用模擬 npx 驗證環境條件與失敗阻斷，實際正式 migration／部署結果尚待確認。若建置 token 缺 D1 權限，須由站主於 Cloudflare 更新建置 token 或另行套用 migration；不可略過遷移硬部署。Sites relay 同步、會議決議及站主正式驗收仍待完成。
+站主明確指示部署；整合原工作分支 R1–R5 與最新 main（保留 Gemini 協作及頁尾修改）。正式 Workers Builds 的 main 建置由 `scripts/build.sh` 成功產出後執行 `npx --yes wrangler d1 migrations apply DB --remote`，失敗即中止建置、保留原 Worker；本機與非 main 分支不操作遠端 D1。已用模擬 npx 驗證環境條件與失敗阻斷，Cloudflare GitHub check 已回報 success（版本 d4a5607d-ac5e-434f-996d-1e7cfaccabfb），正式部署成功；未直接查詢正式 D1 migration 紀錄。若建置 token 缺 D1 權限，須由站主於 Cloudflare 更新建置 token 或另行套用 migration；不可略過遷移硬部署。Sites relay v37（commit 21128cc）已發布成功，保留原公開範圍、站主驗權及簽章轉接；本機驗證 11 項工具與未授權拒絕、未設定 relay 不回寫 Sites D1。正式既有 site_query overview 呼叫成功。新 race_query／race_manage 尚未出現在當前對話工具清單，待新對話刷新後做唯讀及合成寫入驗證。會議決議及站主正式操作驗收仍待完成。
+
+> 最新上線紀錄：`9332a28` 正式 Cloudflare 建置及部署成功；Sites v37 正式發布成功。上文敘述工作分支或待發布的段落為歷史交接紀錄。真人收件仍待會議及站主核准。
