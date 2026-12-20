@@ -10,6 +10,9 @@ const events = {
   'account.username_changed': '修改職位登入帳號', 'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
+  'fee.created': '新增收費項目', 'fee.updated': '修改收費項目',
+  'fee_method.created': '新增繳款方式', 'fee_method.updated': '修改繳款方式',
+  'fee_entry.added': '加入應繳名單', 'fee_entry.updated': '修改個別應繳金額', 'fee_entry.removed': '移出應繳名單',
   'race.created': '新增賽事', 'race.updated': '修改賽事草稿',
   'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
   'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.group_updated': '更新參賽組別', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
@@ -31,7 +34,7 @@ function initialAdminTab() {
   if (params.get('tab') === 'members') return 'members';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['dispatch','river','notices','races','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
+  return ['dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
@@ -153,6 +156,7 @@ function adminTabs(account) {
     ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5'],
   ];
   if (account.role === 'super') tabs.push(
+    ['fees', '繳費管理', 'M4 6h16v12H4zM4 10h16M8 14h4'],
     ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0'],
     ['member-list', '隊員清單', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
     ['accounts', '職位帳號', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2'],
@@ -246,6 +250,64 @@ function editNotice(notice) {
   const editor = document.querySelector('#editor');
   editor.innerHTML = `<h2>${notice.id ? '編輯公告' : '新增公告'}</h2>${noticeForm(notice)}`;
   editor.querySelector('input').focus();
+}
+
+
+const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[]};
+const feeMemberLabel = m => '#'+String(m.serial_no ?? '').padStart(3,'0')+' '+[m.nickname,m.name].filter(Boolean).join('／');
+const feeMoney = n => 'NT$ '+Number(n).toLocaleString('zh-TW');
+function feeItemForm(f={}) {
+  return `<form class="admin-form" data-form="fee-item" data-id="${esc(f.id)}" data-version="${esc(f.version)}">
+<label>收費項目<input name="name" maxlength="120" required value="${esc(f.name)}"></label>
+<label>預設應繳金額（元）<input type="number" name="default_amount" min="0" step="1" required value="${esc(f.default_amount ?? '')}"></label>
+<label class="check"><input type="checkbox" name="active" ${f.active !== false ? 'checked' : ''}>啟用</label>
+<div class="admin-actions"><button>${f.id ? '儲存變更' : '新增收費項目'}</button>${f.id ? '<button type="button" class="subtle" data-action="fee-clear">取消編輯</button>' : ''}</div></form>`;
+}
+function feeMethodForm(m={}) {
+  return `<form class="admin-form" data-form="fee-method" data-id="${esc(m.id)}" data-version="${esc(m.version)}">
+<label>繳款方式<input name="name" maxlength="80" required value="${esc(m.name)}"></label>
+<label>收款資訊<textarea name="instructions" maxlength="1200" rows="3">${esc(m.instructions)}</textarea></label>
+<label class="check"><input type="checkbox" name="active" ${m.active !== false ? 'checked' : ''}>啟用</label>
+<div class="admin-actions"><button>${m.id ? '儲存變更' : '新增方式'}</button>${m.id ? '<button type="button" class="subtle" data-action="fee-method-clear">取消編輯</button>' : ''}</div></form>`;
+}
+function editFee(f={}) {
+  const target = document.querySelector('#fee-editor');
+  if (target) target.innerHTML = '<h2>'+(f.id ? '編輯收費項目' : '新增收費項目')+'</h2>'+feeItemForm(f);
+  target?.scrollIntoView({block:'nearest'});
+}
+function editFeeMethod(m={}) {
+  const target = document.querySelector('#fee-method-editor');
+  if (target) target.innerHTML = '<h2>'+(m.id ? '編輯繳款方式' : '新增繳款方式')+'</h2>'+feeMethodForm(m);
+  target?.scrollIntoView({block:'nearest'});
+}
+async function showFees() {
+  const panel = document.querySelector('#panel');
+  const [{items},{methods}] = await Promise.all([api('/admin/fees'),api('/admin/fees/methods')]);
+  if (!panel.isConnected || session.tab !== 'fees') return;
+  Object.assign(feeState,{items,methods,current:null,candidates:[],selected:new Set()});
+  panel.innerHTML = `<section class="admin-card" id="fee-editor"><h2>新增收費項目</h2>${feeItemForm()}</section>
+<section class="admin-card"><h2>收費項目</h2>${items.length ? items.map(f=>`<div class="admin-list"><strong>${esc(f.name)}</strong><p>${f.active ? '啟用' : '停用'}｜預設 ${feeMoney(f.default_amount)}｜${f.member_count} 人｜應收 ${feeMoney(f.total_amount)}</p><div class="admin-actions"><button class="subtle" data-action="fee-edit" data-id="${esc(f.id)}">編輯</button><button data-action="fee-roster" data-id="${esc(f.id)}">應繳名單</button></div></div>`).join('') : '<p>尚未新增收費項目。</p>'}</section>
+<section class="admin-card"><h2>繳款方式</h2>${methods.map(m=>`<div class="admin-list"><strong>${esc(m.name)}｜${m.active ? '啟用' : '停用'}</strong><p style="white-space:pre-wrap">${esc(m.instructions || '尚未填寫收款資訊')}</p><button class="subtle" data-action="fee-method-edit" data-id="${esc(m.id)}">編輯</button></div>`).join('')}</section>
+<section class="admin-card" id="fee-method-editor"><h2>新增繳款方式</h2>${feeMethodForm()}</section>`;
+}
+function feeCandidateRows(query='') {
+  const q=query.trim().toLowerCase().replace(/^#/,'');
+  const matches=feeState.candidates.filter(m=>!q||feeMemberLabel(m).toLowerCase().includes(q));
+  return matches.length ? matches.map(m=>`<label class="check"><input type="checkbox" name="fee_member_ids" value="${esc(m.id)}" ${feeState.selected.has(m.id)?'checked':''}>${esc(feeMemberLabel(m))}</label>`).join('') : '<p>沒有符合的候選隊員。</p>';
+}
+function syncFeeSelection() {
+  for(const input of document.querySelectorAll('input[name="fee_member_ids"]')) {
+    if(input.checked) feeState.selected.add(input.value); else feeState.selected.delete(input.value);
+  }
+}
+async function showFeeEntries(id=feeState.current) {
+  const panel=document.querySelector('#panel');
+  const {item,entries,candidates}=await api('/admin/fees/'+encodeURIComponent(id)+'/entries');
+  if(!panel.isConnected || session.tab!=='fees') return;
+  Object.assign(feeState,{current:id,candidates,selected:new Set()});
+  panel.innerHTML=`<section class="admin-card"><button class="subtle" data-action="fee-back">返回收費項目</button><h2>${esc(item.name)}｜應繳名單</h2><p>預設 ${feeMoney(item.default_amount)}｜${entries.length} 人｜應收 ${feeMoney(entries.reduce((sum,e)=>sum+e.amount,0))}</p><p>個別金額留空即沿用項目預設。</p>
+${entries.map(e=>`<form class="admin-form" data-form="fee-amount" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}"><strong>${esc(feeMemberLabel(e))}${e.active?'':'（停用）'}｜${feeMoney(e.amount)}</strong><label>個別金額（元）<input type="number" min="0" step="1" name="amount_override" placeholder="${esc(item.default_amount)}" value="${esc(e.amount_override)}"></label><div class="admin-actions"><button class="subtle">儲存金額</button><button type="button" class="subtle" data-action="fee-member-remove" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">移出名單</button></div></form>`).join('') || '<p>尚未加入隊員。</p>'}</section>
+<section class="admin-card"><h2>加入隊員</h2><form class="admin-form" data-form="fee-add"><label>搜尋隊員<input id="fee-member-query" type="search" placeholder="編號、綽號或姓名"></label><div class="admin-actions"><button class="subtle" type="button" data-action="fee-select-all">勾選所有候選</button><button class="subtle" type="button" data-action="fee-select-none">取消全部勾選</button></div><div id="fee-member-picker">${feeCandidateRows()}</div><div class="admin-actions"><button>加入應繳名單</button></div></form></section>`;
 }
 
 const raceDeadlines = [
@@ -660,7 +722,7 @@ async function refresh() {
   const panel = document.querySelector('#panel');
   const render = {
     notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
-    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, members: showMembers, 'member-list': showMemberList,
+    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
   }[session.tab];
   try { await render(); }
   catch (error) { if (panel.isConnected) throw error; }
@@ -719,6 +781,24 @@ app.addEventListener('submit', async event => {
         await showNotices();
         message(id ? '公告已更新。' : '公告已新增。');
         break;
+      case 'fee-item':
+      case 'fee-method': {
+        const isMethod = form.dataset.form === 'fee-method';
+        const payload = {name:data.name,active:form.elements.active.checked};
+        if(isMethod) payload.instructions=data.instructions;
+        else payload.default_amount=Number(data.default_amount);
+        if(id) payload.version=Number(form.dataset.version);
+        await api('/admin/fees'+(isMethod?'/methods':'')+(id?'/'+encodeURIComponent(id):''),id?'PATCH':'POST',payload);
+        await showFees(); message('已儲存。'); break;
+      }
+      case 'fee-add':
+        syncFeeSelection();
+        if(!feeState.selected.size) {message('請先勾選隊員。',true,feedback);break;}
+        await api('/admin/fees/'+feeState.current+'/entries','POST',{member_ids:[...feeState.selected]});
+        await showFeeEntries(); message('應繳名單已新增。'); break;
+      case 'fee-amount':
+        await api('/admin/fees/'+feeState.current+'/entries/'+encodeURIComponent(id),'PATCH',{amount_override:data.amount_override.trim()===''?null:Number(data.amount_override),version:Number(form.dataset.version)});
+        await showFeeEntries(); message('個別金額已儲存。'); break;
       case 'race':
         if (id) data.version = Number(form.dataset.version);
         await api('/admin/races' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
@@ -823,6 +903,10 @@ app.addEventListener('submit', async event => {
 });
 
 app.addEventListener('input', event => {
+  if (event.target.id === 'fee-member-query') {
+    syncFeeSelection();
+    document.querySelector('#fee-member-picker').innerHTML=feeCandidateRows(event.target.value);
+  }
   if (event.target.id === 'race-member-query') {
     for (const input of document.querySelectorAll('input[name="member_ids"]')) {
       const member = session.raceMembers.find(item => item.id === input.value);
@@ -920,6 +1004,22 @@ app.addEventListener('click', async event => {
           await api('/admin/notices/' + id, 'DELETE');
           await showNotices();
           message('公告已刪除。');
+        }
+        break;
+      case 'fee-edit': editFee(feeState.items.find(f=>f.id===id)); break;
+      case 'fee-clear': editFee(); break;
+      case 'fee-method-edit': editFeeMethod(feeState.methods.find(m=>m.id===id)); break;
+      case 'fee-method-clear': editFeeMethod(); break;
+      case 'fee-roster': await showFeeEntries(id); break;
+      case 'fee-back': await showFees(); break;
+      case 'fee-select-all':
+      case 'fee-select-none':
+        feeState.selected=new Set(action==='fee-select-all'?feeState.candidates.map(m=>m.id):[]);
+        document.querySelector('#fee-member-picker').innerHTML=feeCandidateRows(document.querySelector('#fee-member-query').value); break;
+      case 'fee-member-remove':
+        if(confirm('確定移出這名隊員？')) {
+          await api('/admin/fees/'+feeState.current+'/entries/'+encodeURIComponent(id),'DELETE',{version:Number(button.dataset.version)});
+          await showFeeEntries(); message('已移出名單。');
         }
         break;
       case 'edit-race':

@@ -7,6 +7,7 @@
     "validate": "node scripts/validate-artifact.mjs",
     "test:dispatch": "node tests/dispatch.mjs",
     "test:river": "node tests/river.mjs",
-    "test:races": "node tests/races.mjs"
+    "test:races": "node tests/races.mjs",
+    "test:fees": "node tests/fees.mjs"
   }
 }
