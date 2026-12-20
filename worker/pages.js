@@ -9,6 +9,8 @@ const routes = [
     description: '幹部登入後管理公告與隊務', image: 'campaign-organizer-power-paddle.webp' },
   { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '槳晚安：隊員清單', line: '比起選票，更喜歡你🗳️',
     description: '查看隊員暱稱、體重與槳側，也可更新自己的一般資料', image: 'jiang-wan-an.webp?v=2' },
+  { url: '/fees', nav: '隊員繳費', campaignNav: '隊員繳費', title: '伯洋槳：隊員繳費', line: '比起對帳，更喜歡你🧮',
+    description: '隊費、活動及賽事費用登記（開發中）', image: 'campaign-boyang-paddle.webp' },
 ];
 
 function themedUrl(path, theme, query = '') {
@@ -46,6 +48,7 @@ const navIcons = {
   '/members': navIcon(
     '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.2.2 3.7 1.6 4.2 4"/>',
   ),
+  '/fees': navIcon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2"/>'),
   '/central': navIcon(
     '<g transform="rotate(40 12 12)"><path d="M9.7 3.3h4.6M12 3.3v9"/>' +
     '<path d="M12 12.3c1.3 0 2.1 1 2.25 2.45l.45 4.25c.12 1.2-.85 1.7-2.7 1.7s-2.82-.5-2.7-1.7l.45-4.25c.15-1.45.95-2.45 2.25-2.45Z"/></g>',
@@ -270,6 +273,9 @@ async function page(url, env, request) {
     content = result.content;
     status = result.status;
     title = '隊員清單';
+  } else if (path === '/fees') {
+    title = '隊員繳費';
+    content = `<main id="main" class="section wrap placeholder-page"><h1>伯洋槳：隊員繳費</h1><img src="/campaign/campaign-boyang-paddle.webp" width="200" height="300" alt="伯洋槳，頭上有三隻小水滴鳥，手持計算機"><p>繳費功能開發中，尚未開放繳費登記或上傳證明。</p><a class="button dark" href="${themedUrl(campaign ? '/campaign' : '/official', theme)}">回首頁</a></main>`;
   } else if (path === '/dispatch') {
     content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme);
     title = campaign ? '智慧交通局｜龍舟排船系統' : '排船系統';
