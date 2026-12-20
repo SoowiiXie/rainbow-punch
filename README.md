@@ -19,7 +19,7 @@
 | **排船系統** | 支援 Google Sheets 唯讀直讀（預設來源＋最多 8 個額外來源）與矩形複製貼上匯入、左右槳側重量與差值核對、匯入確認後直接發布（預設公開）、公開快照查詢 | `/dispatch`、`/central?dispatch=1` |
 | **河道監控** | 集中顯示啟用中的即時影像／YouTube 直播與外部備援連結，定時刷新不儲存畫面 | `/river`、`/central?river=1` |
 | **首頁與公告管理** | 支援正式版與競選主題切換，公告可設定 `shared`、`official` 或 `campaign` 顯示範圍與排程日期 | `/`、`/central` |
-| **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，提供 9 項既有 MCP 工具，涵蓋公告、排船、匯入、帳號及業務匯出，賽事工具規劃中 | 私人 ChatGPT 外掛 |
+| **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，提供 9 項既有 MCP 工具，涵蓋公告、排船、匯入、帳號及業務匯出，賽事工具已於 Worker 新增，待轉接站同步 | 私人 ChatGPT 外掛 |
 | **賽事報名與隊員登錄**（Muse 主導） | 為一百多位隊員設計的賽事報名系統，取代幹部用試算表與群組訊息逐一追資料：隊員賽務資料登錄一次、每場賽事自動帶出，幹部以編號、綽號或姓名搜尋選出含備取的名單，系統即時標示缺件與久未更新警告，隊員以限時連結（免帳號）補齊或更正自己的資料與照片。含固定賽事欄位與可自定義船別、賽務權限分級、CSV 匯出、R2 private bucket 照片儲存與縮圖預覽、稽核紀錄 | `/central?admin=races`、`/central?admin=member-list` |
 | **公開隊員清單** | 流水號（補零顯示如 #001）、暱稱、體重與槳側公開查詢，任何人可編輯一般資料（姓名與啟用狀態除外）；賽務資料與附件不公開；前台每頁 30 筆。後台隊員清單每頁 10 筆並顯示最新附件縮圖 | `/members` |
 | **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、既有業務 JSON 匯出（不含賽務個資及附件） | `/central` |
@@ -55,7 +55,7 @@ flowchart LR
 
 1. **共享 AI 外掛（MCP）**：
    - *現況*：已完成 9 項工具並於站主私人 ChatGPT Sites 外掛穩定運作。
-   - *下一步*：先新增站主私人 MCP 的賽事查詢與管理工具（現有 9 項尚無此功能），同步 Cloudflare Worker 與 Sites 轉接；幹部共享授權另待決議。
+   - *下一步*：站主私人 MCP 的 `race_query`／`race_manage` 已完成程式及合成資料測試，待 Cloudflare 正式部署及 Sites relay 同步後可用；幹部共享授權另待決議。
 2. **多 AI 協作開發流程**：
    - *現況*：ChatGPT、Muse、Antigravity、Gemini 與 GitHub Copilot 依共同規範參與協作。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
@@ -84,7 +84,8 @@ npm run test:races
   - `0003_account_metadata.sql`：帳號 `version`、`created_at`、`updated_at`
   - `0004_notice_audience.sql`：公告適用主題 `audience`（`shared` / `official` / `campaign`）
   - `0005`–`0014`、`0017`、`0018`：賽事報名與隊員登錄（賽事、欄位、報名名單、隊員永久資料、限時連結、補件值、流水號、賽務授權、附件、緊急聯絡人拆欄、社群帳號）
-- **正式部署**：Cloudflare Workers Builds 會從 GitHub 的 `main` 自動建置部署，Observability logs 設定已寫入 `wrangler.jsonc`，網站運行於 Cloudflare Workers、正式業務資料存於 D1、賽事附件存於 R2 private bucket；ChatGPT Sites 僅負責既有私人 MCP 的身分驗證與轉接。
+  - `0019`、`0020`：隊員共用照片與每場組別，保留歷史資料。
+- **正式部署**：Cloudflare Workers Builds 會從 GitHub 的 `main` 自動建置部署；正式分支建置時先套用待執行的 D1 migration，失敗即停止部署；本機及非 main 建置不執行遠端 migration。Observability logs 設定已寫入 `wrangler.jsonc`，網站運行於 Cloudflare Workers、正式業務資料存於 D1、賽事附件存於 R2 private bucket；ChatGPT Sites 僅負責既有私人 MCP 的身分驗證與轉接。
 - **自行部署**：建立自己的 Worker、D1 與 private R2 bucket，在 `wrangler.jsonc` 設定 Worker 名稱、`DB` 與 `ATTACHMENTS` 綁定；若需 Google Sheets 直讀，再設定唯讀服務帳戶機密。
 
 ## 授權
@@ -202,6 +203,6 @@ npm run test:races
 
 ### 技術組成
 
-Cloudflare Workers（邊緣運算與 API）、D1（SQLite 資料庫，含循序 migration）、R2（private bucket 附件儲存），前端為手機優先的輕量介面；依站主交接，R2 上傳與補件表單已實測；本次原始碼查核未重跑正式環境。照片目前仍透過報名紀錄關聯，跨場下載、移出名單與清除風險待修正。系統與既有排船、公告共用同一套帳號、權限與稽核基礎設施。
+Cloudflare Workers（邊緣運算與 API）、D1（SQLite 資料庫，含循序 migration）、R2（private bucket 附件儲存），前端為手機優先的輕量介面；依站主交接，R2 上傳與補件表單已實測；本次原始碼查核未重跑正式環境。R1–R4 已通過本機合成資料測試：照片依隊員共用、個人資料直接讀寫主檔、組別按賽事保存；舊表保留。正式部署結果尚待確認，MCP 轉接同步待辦。系統與既有排船、公告共用同一套帳號、權限與稽核基礎設施。
 
 </details>

@@ -25,6 +25,10 @@
 
 ## 目前資料與上線狀態
 
-同一個 Cloudflare D1，使用既有 `dispatch_members.id` 關聯 `member_profiles` 與 `race_entries`，同場同人一筆。限時連結獨立保存雜湊、到期與撤銷資料；R2 用於個人照片。跨賽事照片共用是定版目標，現行仍依附報名紀錄，需先完成 [上線清單](race-registration-launch-checklist.md) 的跨場讀取／移除及權限收尾。
+同一個 Cloudflare D1，使用既有 `dispatch_members.id` 關聯 `member_profiles` 與 `race_entries`，同場同人一筆。限時連結獨立保存雜湊、到期與撤銷資料；R2 用於個人照片。第二輪工作分支已以 `member_race_attachments.member_id` 真正跨賽事共用照片，組別直接存於 `race_entries.group_name`，固定個人資料從主檔帶入。舊資料不刪。R1–R4 合成資料測試通過；正式 main 仍為舊版本，須依 [上線清單](race-registration-launch-checklist.md) 完成 migration、Worker 與 Sites relay 發布及驗收。
 
 R2 綁定、上傳及補件表單儲存已由站主回報實測成功；API 測試不等於瀏覽器操作驗收。個資告知、密碼、保留政策和財務可見範圍未定。正式站已部署程式不代表已核准真人收件，會議決議及合成資料驗收前不收真人資料。
+
+## 後續財務需求（待討論）
+
+站主預計下一輪開發隊員繳款功能，先確認財務需要的識別及收費資料、可見範圍；實際收費流程與資料表待站主另行討論，不視為本次會議已決議。

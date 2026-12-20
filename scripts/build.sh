@@ -32,4 +32,11 @@ NODE
 cp "$project_root/.openai/hosting.json" "$dist_root/.openai/hosting.json"
 cp -R "$project_root/drizzle" "$dist_root/drizzle"
 
+
+# Workers Builds only: production schema must be current before deploying.
+# Do not run remote migrations from local builds or branch previews.
+if [[ "${WORKERS_CI:-}" == "1" && "${WORKERS_CI_BRANCH:-}" == "main" ]]; then
+  (cd "$project_root" && npx --yes wrangler d1 migrations apply DB --remote)
+fi
+
 echo "Built $dist_root"
