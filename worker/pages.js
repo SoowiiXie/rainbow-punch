@@ -194,7 +194,7 @@ function serviceSection(theme) {
 <h2>隊務服務</h2><a href="${stickers}" target="_blank" rel="noopener noreferrer">LINE 貼圖「龍舟三槳」</a></div>
 <div class="portal-list">
 ${routes.map(({ url, title, line, description, image }) => `<a class="portal-card" href="${themedUrl(url,theme)}">
-<img class="portal-art" src="/campaign/${image}" alt="" loading="lazy">
+<span class="portal-art-frame"><img class="portal-art" src="/campaign/${image}" alt="" loading="lazy"></span>
 <div><h3>${title}</h3><p class="portal-line">（${line}）</p><p>${description}</p></div></a>`).join('')}</div></section>`;
 }
 
