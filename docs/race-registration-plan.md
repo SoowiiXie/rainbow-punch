@@ -43,7 +43,7 @@
 | R2 | 補件與主檔一致：伺服器限定隊員只改五項個人資料，組別唯讀；固定欄位與主檔讀取一致，舊補件值不能遮蔽最新個人資料，沿用必要驗證與稽核。 | worker/races.js、web/race-entry.js | 程式及合成資料 API 測試完成；正式 Worker 已發布 |
 | R3 | 舊流程與 CSV 收尾：關閉不再需要的欄位設定／截止日／狀態／送件及清除寫入入口，保留相容資料結構；匯出與幹部選定名單及備取組別一致，清掉舊介面提示與多餘按鈕，避免誤刪。 | worker/races.js、worker/index.js、web/admin.js、drizzle/0020 | 程式及合成資料 API 測試完成；正式 Worker 已發布 |
 | R4 | MCP 賽事工具：新增 race_query、race_manage，先支援賽事、選人名單、組別與缺件摘要，沿用授權、版本與稽核，更新並驗證既有 Sites relay 帳號及工具清單；敏感資料能力等會議決議。 | worker/mcp-schema.js、worker/mcp.js、worker/races.js、Sites relay | Worker、Sites relay 已發布；新工具待新對話實際呼叫 |
-| R5 | 會議決議及上線驗收：依決議處理個資告知、可見範圍、保留期限、帳號強化、送件備援與備份；用合成資料跑必要受影響流程，站主實際操作驗收後再決定真人收件。 | docs/race-registration-launch-checklist.md、會議提案及受影響程式 | 上線清單與會議資料已同步；Worker、Sites 已發布，待站主驗收及會議決議 |
+| R5 | 會議決議及上線驗收：依決議處理個資告知、可見範圍、保留期限、個人幹部帳號及賽事授權、送件備援與備份；用合成資料跑必要受影響流程，站主實際操作驗收後再決定真人收件。 | docs/race-registration-launch-checklist.md、會議提案及受影響程式 | 上線清單與會議資料已同步；Worker、Sites 已發布，待站主驗收及會議決議 |
 
 ### 交接方式
 
