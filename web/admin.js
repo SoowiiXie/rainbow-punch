@@ -410,7 +410,7 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
   session.raceLinks = links;
   const isSuper = session.account?.role === 'super';
   panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? '賽事')}｜報名名單</h2>${raceEntryForm()}
-${isSuper ? '<p>保留期限到期後，可清除本場全部補件值與參賽個人照片（名單、欄位與永久資料保留）。</p><div class="admin-actions"><button class="danger" type="button" data-action="purge-race-supplements">清除本場補件資料</button></div>' : ''}
+${isSuper ? '<p>保留期限到期後，可清除本場全部補件值（名單、欄位、永久資料與共用照片保留）。</p><div class="admin-actions"><button class="danger" type="button" data-action="purge-race-supplements">清除本場補件資料</button></div>' : ''}
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
 <section class="admin-card"><h2>報名隊員與缺件</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
@@ -525,7 +525,7 @@ ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li 
 <span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}·${member.has_profile ? '賽務已登錄' : '賽務未登錄'}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact_name && member.emergency_contact_phone ? '·緊急✓' : member.emergency_contact_name || member.emergency_contact_phone ? '·緊急△' : ''}${member.birthday ? '·生日✓' : ''}</span>
 <span class="member-row-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
 <button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button></span>
-${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/races/${esc(member.latest_image_race_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/races/${esc(member.latest_image_race_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : ''}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
+${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : ''}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一頁</button>
 <span>第 ${page} / ${pages} 頁</span>
 <button class="subtle" type="button" data-action="member-list-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一頁</button></div>`;
@@ -560,9 +560,9 @@ function editMember(member = {}) {
 function memberAttachmentList(attachments) {
   if (!attachments.length) return '<p>這位隊員在各賽事還沒有參賽個人照片。</p>';
   return `<ul class="admin-list">${attachments.map(item => `<li><h3>參賽個人照片</h3><p><small>${esc(item.filename)}<br>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
-${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}?inline=1" alt="${esc(item.filename)} 預覽" loading="lazy"></a>` : ''}
-<div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(item.race_id)}/attachments/${esc(item.id)}" download>下載參賽個人照片</a>
-<button class="danger" type="button" data-action="delete-member-attachment" data-id="${esc(item.id)}" data-race-id="${esc(item.race_id)}" data-member-id="${esc(session.profileAttachmentMemberId)}">刪除參賽個人照片</button></div></li>`).join('')}</ul>`;
+${item.content_type.startsWith('image/') ? `<a href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" alt="${esc(item.filename)} 預覽" loading="lazy"></a>` : ''}
+<div class="admin-actions"><a class="button subtle" href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}" download>下載參賽個人照片</a>
+<button class="danger" type="button" data-action="delete-member-attachment" data-id="${esc(item.id)}" data-member-id="${esc(session.profileAttachmentMemberId)}">刪除參賽個人照片</button></div></li>`).join('')}</ul>`;
 }
 
 async function loadMemberAttachments(memberId) {
@@ -1142,23 +1142,23 @@ app.addEventListener('click', async event => {
         }
         break;
       case 'delete-race-attachment':
-        if (confirm('確定要刪除這張參賽個人照片？檔案會一併移除。')) {
+        if (confirm('確定要刪除這張共用參賽個人照片？所有賽事都會失去這張照片。')) {
           await api('/admin/races/' + session.raceEntryRaceId + '/attachments/' + id, 'DELETE');
           await showRaceEntries();
           setRaceEntryStatus(button.dataset.entryId, 'attachment', '參賽個人照片已刪除。');
         }
         break;
       case 'delete-member-attachment':
-        if (confirm('確定要刪除這張參賽個人照片？檔案會一併移除。')) {
-          await api('/admin/races/' + button.dataset.raceId + '/attachments/' + id, 'DELETE');
+        if (confirm('確定要刪除這張共用參賽個人照片？所有賽事都會失去這張照片。')) {
+          await api('/admin/member-profiles/' + encodeURIComponent(button.dataset.memberId) + '/attachments/' + id, 'DELETE');
           await loadMemberAttachments(button.dataset.memberId);
           const status = document.querySelector('[data-member-attachment-status]');
           if (status) inlineStatus(status, '參賽個人照片已刪除。', 'success');
         }
         break;
       case 'purge-race-supplements':
-        if (confirm('確定要清除本場全部補件值與參賽個人照片？此操作無法復原。') &&
-            confirm('再次確認：名單與永久資料保留，補件值與參賽個人照片全數清除。')) {
+        if (confirm('確定要清除本場全部補件值？共用照片會保留，此操作無法復原。') &&
+            confirm('再次確認：名單、永久資料與共用照片保留，本場補件值全數清除。')) {
           const result = await api('/admin/races/' + session.raceEntryRaceId + '/purge-supplements',
             'POST', { confirm: true });
           await showRaceEntries();

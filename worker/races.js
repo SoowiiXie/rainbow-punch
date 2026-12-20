@@ -265,9 +265,9 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
       'SELECT v.entry_id,v.field_id,v.value,v.checked_at,v.version FROM race_field_values v ' +
       'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?', raceId).all();
     const attachments = await sql(db,
-      'SELECT a.id,a.entry_id,e.member_id,a.field_id,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
-      'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
-      "WHERE a.status='active' ORDER BY a.created_at, a.id").all();
+      'SELECT a.id,a.member_id,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
+      'FROM member_race_attachments a JOIN race_entries e ON e.member_id=a.member_id ' +
+      "WHERE e.race_id=? AND a.status='active' ORDER BY a.created_at, a.id", raceId).all();
     const members = await sql(db,
       'SELECT id,serial_no,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
     const enrolled = new Set(rows.results.map(row => row.member_id));
@@ -567,22 +567,18 @@ async function raceSubmissionApi(request, db, method, raceId, account) {
     submission_note: body.submitted ? note : null, version: race.version + 1 });
 }
 
-// Stage 8: supplement attachments in a private R2 bucket (binding
-// ATTACHMENTS). The bucket is not provisioned yet, so every attachment
-// operation checks env.ATTACHMENTS first and returns 503 with setup
-// instructions instead of failing obscurely; wrangler.jsonc deliberately
-// has no r2_buckets entry until the bucket exists. D1 stores only the
-// object key and metadata; object keys contain no filename or member name,
-// and audit detail records attachment id/size/type only, never the filename
-// (filenames often contain member names).
+// R1: member-owned photos in private R2. D1 stores metadata only.
+// A race officer can access a photo only through an assigned race with
+// that member currently enrolled; the super-only member route does not
+// depend on any race. Object keys and audit details contain no filenames.
 const raceAttachmentMaxSize = 5 * 1024 * 1024;
 const raceAttachmentTypes = {
   'image/jpeg': { extension: 'jpg', magic: [0xFF, 0xD8, 0xFF] },
   'image/png': { extension: 'png', magic: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] },
   'application/pdf': { extension: 'pdf', magic: [0x25, 0x50, 0x44, 0x46, 0x2D] }, // %PDF-
 };
-const raceAttachmentColumns = 'a.id,a.entry_id,a.field_id,a.object_key,a.filename,a.content_type,' +
-  'a.size,a.status,a.uploaded_by,a.created_at,a.updated_at,a.deleted_at,e.race_id,e.member_id';
+const raceAttachmentColumns = 'a.id,a.member_id,a.object_key,a.filename,a.content_type,' +
+  'a.size,a.status,a.uploaded_by,a.created_at,a.updated_at,a.deleted_at';
 
 function requireAttachmentBucket(env) {
   requireValue(env?.ATTACHMENTS && typeof env.ATTACHMENTS.put === 'function' &&
@@ -599,8 +595,8 @@ function attachmentAudit(db, actor, action, raceId, attachment) {
 }
 
 function attachmentView(row) {
-  const { object_key, race_id, member_id, ...view } = row;
-  return view;
+  const { object_key, member_id, ...view } = row;
+  return { ...view, field_id: null };
 }
 
 async function validatedAttachmentUpload(request) {
@@ -620,48 +616,40 @@ async function validatedAttachmentUpload(request) {
     413, '參賽個人照片大小須在 5MB 以內。');
   requireValue(type.magic.every((byte, index) => bytes[index] === byte),
     400, '參賽個人照片內容與檔案類型不符。');
-  // Uploads are always the member's race photo; no field assignment.
-  const fieldId = null;
+  // Uploads are always the member's shared photo; no field assignment.
   const rawName = typeof file.name === 'string' ? file.name.split(/[\\/]/).pop() : '';
   const filename = rawName.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 200) ||
     'attachment.' + type.extension;
-  return { bytes, filename, contentType: file.type, extension: type.extension,
-    fieldId: fieldId || null };
+  return { bytes, filename, contentType: file.type, extension: type.extension };
 }
 
 async function storeRaceAttachment(env, db, raceId, entry, upload, actor) {
   const bucket = requireAttachmentBucket(env);
-  if (upload.fieldId) {
-    requireValue(await sql(db, 'SELECT id FROM race_fields WHERE id=? AND race_id=?',
-      upload.fieldId, raceId).first(), 400, '欄位不存在。');
-  }
   const id = crypto.randomUUID();
-  const objectKey = 'race-attachments/' + raceId + '/' + entry.id + '/' + id + '.' + upload.extension;
+  const objectKey = 'race-attachments/members/' + id + '.' + upload.extension;
   const now = timestamp();
-  const attachment = { id, entry_id: entry.id, field_id: upload.fieldId, object_key: objectKey,
+  const attachment = { id, member_id: entry.member_id, object_key: objectKey,
     filename: upload.filename, content_type: upload.contentType, size: upload.bytes.length,
     status: 'active', uploaded_by: actor, created_at: now, updated_at: now, deleted_at: null };
-  // One current photo per member across all races: a new upload replaces
-  // any existing active photo; no per-race photo history is kept.
   const replaced = (await sql(db, 'SELECT ' + raceAttachmentColumns +
-    ' FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
-    "WHERE e.member_id=? AND a.status='active'", entry.member_id).all()).results;
+    " FROM member_race_attachments a WHERE a.member_id=? AND a.status='active'", entry.member_id).all()).results;
   await bucket.put(objectKey, upload.bytes, { httpMetadata: { contentType: upload.contentType } });
   try {
+    // Retire only the rows observed above. The partial unique index rejects
+    // overlapping uploads instead of silently leaving two active photos.
     await db.batch([
-      sql(db, 'INSERT INTO race_attachments (id,entry_id,field_id,object_key,filename,content_type,' +
-        'size,status,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-        id, entry.id, upload.fieldId, objectKey, upload.filename, upload.contentType,
-        upload.bytes.length, 'active', actor, now, now),
-      attachmentAudit(db, actor, 'race_attachment.uploaded', raceId, attachment),
       ...replaced.flatMap(old => [
-        sql(db, "UPDATE race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
+        sql(db, "UPDATE member_race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
           "WHERE id=? AND status='active'", now, now, old.id),
         attachmentAudit(db, actor, 'race_attachment.deleted', raceId, old),
       ]),
+      sql(db, 'INSERT INTO member_race_attachments (id,member_id,object_key,filename,content_type,' +
+        'size,status,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        id, entry.member_id, objectKey, upload.filename, upload.contentType,
+        upload.bytes.length, 'active', actor, now, now),
+      attachmentAudit(db, actor, 'race_attachment.uploaded', raceId, attachment),
     ]);
   } catch (error) {
-    // Do not leave an unreferenced object behind if the metadata write fails.
     try { await bucket.delete(objectKey); } catch { /* orphan cleanup is in the launch checklist */ }
     throw error;
   }
@@ -672,8 +660,8 @@ async function storeRaceAttachment(env, db, raceId, entry, upload, actor) {
 }
 
 async function raceAttachmentRow(db, attachmentId) {
-  return sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM race_attachments a ' +
-    'JOIN race_entries e ON e.id=a.entry_id WHERE a.id=?', attachmentId).first();
+  return sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM member_race_attachments a WHERE a.id=?',
+    attachmentId).first();
 }
 
 async function downloadRaceAttachment(env, attachment, inline = false) {
@@ -693,14 +681,14 @@ async function downloadRaceAttachment(env, attachment, inline = false) {
 // Soft-delete first so access is revoked immediately, then remove the R2
 // object. If object removal fails the row stays deleted (undownloadable)
 // and the orphan is reported for manual cleanup.
-async function deleteRaceAttachment(env, db, attachment, actor) {
+async function deleteRaceAttachment(env, db, attachment, actor, auditTarget) {
   const bucket = requireAttachmentBucket(env);
   requireValue(attachment.status === 'active', 404, '找不到參賽個人照片。');
   const now = timestamp();
   const results = await db.batch([
-    sql(db, "UPDATE race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
+    sql(db, "UPDATE member_race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
       "WHERE id=? AND status='active'", now, now, attachment.id),
-    attachmentAudit(db, actor, 'race_attachment.deleted', attachment.race_id, attachment),
+    attachmentAudit(db, actor, 'race_attachment.deleted', auditTarget, attachment),
   ]);
   requireValue(results[0].meta.changes === 1, 409, '參賽個人照片已刪除。');
   let objectDeleted = true;
@@ -718,9 +706,8 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
       child.id, raceId).first();
     requireValue(entry, 404, '找不到報名紀錄。');
     if (method === 'GET') {
-      const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM race_attachments a ' +
-        'JOIN race_entries e ON e.id=a.entry_id ' +
-        "WHERE a.entry_id=? AND a.status='active' ORDER BY a.created_at, a.id", entry.id).all();
+      const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM member_race_attachments a ' +
+        "WHERE a.member_id=? AND a.status='active'", entry.member_id).all();
       return json({ attachments: rows.results.map(attachmentView),
         storage_ready: Boolean(env?.ATTACHMENTS) });
     }
@@ -731,12 +718,14 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
     return json({ attachment: attachmentView(attachment) }, 201);
   }
   const attachment = await raceAttachmentRow(db, child.id);
-  requireValue(attachment && attachment.race_id === raceId, 404, '找不到參賽個人照片。');
+  requireValue(attachment && await sql(db,
+    'SELECT 1 FROM race_entries WHERE race_id=? AND member_id=?', raceId, attachment.member_id).first(),
+    404, '找不到參賽個人照片。');
   if (method === 'GET') return downloadRaceAttachment(env, attachment,
     new URL(request.url).searchParams.get('inline') === '1');
   if (method === 'DELETE') {
     requireSameOrigin(request);
-    return json(await deleteRaceAttachment(env, db, attachment, account.username));
+    return json(await deleteRaceAttachment(env, db, attachment, account.username, raceId));
   }
   throw new RequestError(405, '此操作不適用。');
 }
@@ -749,7 +738,7 @@ async function purgeAttachmentObjects(env, attachments) {
 }
 
 // Retention cleanup (super only, explicit confirm): clear every supplement
-// value and attachment of one race. Entries, fields and permanent profiles
+// value of one race. Member-owned photos, entries, fields and permanent profiles
 // stay. Audit detail records counts only.
 async function racePurgeSupplementsApi(request, env, method, raceId, account) {
   const db = env.DB;
@@ -758,21 +747,16 @@ async function racePurgeSupplementsApi(request, env, method, raceId, account) {
   await draftRace(db, raceId);
   const body = await bodyOf(request);
   requireValue(body.confirm === true, 400, '清除補件資料須二次確認（confirm: true）。');
-  const attachments = (await sql(db, 'SELECT a.id,a.object_key,a.size,a.content_type ' +
-    'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id WHERE e.race_id=?', raceId).all()).results;
   const values = await sql(db, 'SELECT COUNT(*) AS n FROM race_field_values v ' +
     'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?', raceId).first();
-  await purgeAttachmentObjects(env, attachments);
   await db.batch([
     sql(db, 'DELETE FROM race_field_values WHERE entry_id IN ' +
       '(SELECT id FROM race_entries WHERE race_id=?)', raceId),
-    sql(db, 'DELETE FROM race_attachments WHERE entry_id IN ' +
-      '(SELECT id FROM race_entries WHERE race_id=?)', raceId),
     sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
       account.username, timestamp(), 'race_supplements.purged', raceId,
-      JSON.stringify({ values: values.n, attachments: attachments.length })),
+      JSON.stringify({ values: values.n, attachments: 0 })),
   ]);
-  return json({ ok: true, purged: { values: values.n, attachments: attachments.length } });
+  return json({ ok: true, purged: { values: values.n, attachments: 0 } });
 }
 
 // Departed-member cleanup (super only, explicit confirm): remove the
@@ -787,8 +771,8 @@ async function memberRaceDataPurgeApi(request, env, method, memberId, account) {
   requireValue(body.confirm === true, 400, '清除隊員賽務資料須二次確認（confirm: true）。');
   requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
     404, '找不到這位隊員。');
-  const attachments = (await sql(db, 'SELECT a.id,a.object_key,a.size,a.content_type ' +
-    'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id WHERE e.member_id=?', memberId).all()).results;
+  const attachments = (await sql(db, 'SELECT id,object_key,size,content_type ' +
+    'FROM member_race_attachments WHERE member_id=?', memberId).all()).results;
   const counts = await sql(db,
     'SELECT (SELECT COUNT(*) FROM member_profiles WHERE member_id=?) AS profiles,' +
     '(SELECT COUNT(*) FROM race_field_values v JOIN race_entries e ON e.id=v.entry_id ' +
@@ -797,8 +781,7 @@ async function memberRaceDataPurgeApi(request, env, method, memberId, account) {
     memberId, memberId, memberId).first();
   await purgeAttachmentObjects(env, attachments);
   await db.batch([
-    sql(db, 'DELETE FROM race_attachments WHERE entry_id IN ' +
-      '(SELECT id FROM race_entries WHERE member_id=?)', memberId),
+    sql(db, 'DELETE FROM member_race_attachments WHERE member_id=?', memberId),
     sql(db, 'DELETE FROM race_field_values WHERE entry_id IN ' +
       '(SELECT id FROM race_entries WHERE member_id=?)', memberId),
     sql(db, 'DELETE FROM race_links WHERE member_id=?', memberId),
@@ -928,22 +911,27 @@ function validatedMemberProfile(body) {
   return [contact, emergencyName, emergencyPhone, birthday, notes];
 }
 
-// Attachments belong to race data: super admins see a member's attachments
-// across all races from the member profile editor. Download/delete reuse
-// the per-race attachment endpoint (super admins pass requireRaceAccess for
-// every race), so this only lists metadata with the race name.
-async function memberAttachmentsApi(request, db, method, memberId, account) {
+// Member-profile photo route is super-only and has no race dependency.
+async function memberAttachmentsApi(request, env, method, memberId, account, attachmentId) {
+  const db = env.DB;
   requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員參賽個人照片。');
-  requireValue(method === 'GET', 405, '此操作不適用。');
   requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
     404, '找不到這位隊員。');
-  const rows = await sql(db,
-    'SELECT a.id,a.entry_id,a.field_id,a.filename,a.content_type,a.size,a.uploaded_by,' +
-    'a.created_at,e.race_id,r.name AS race_name,f.label AS field_label ' +
-    'FROM race_attachments a JOIN race_entries e ON e.id=a.entry_id ' +
-    'JOIN race_events r ON r.id=e.race_id LEFT JOIN race_fields f ON f.id=a.field_id ' +
-    "WHERE e.member_id=? AND a.status='active' ORDER BY r.name, a.created_at, a.id", memberId).all();
-  return json({ attachments: rows.results });
+  if (!attachmentId && method === 'GET') {
+    const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM member_race_attachments a ' +
+      "WHERE a.member_id=? AND a.status='active'", memberId).all();
+    return json({ attachments: rows.results.map(attachmentView) });
+  }
+  requireValue(attachmentId, 405, '此操作不適用。');
+  const attachment = await raceAttachmentRow(db, attachmentId);
+  requireValue(attachment && attachment.member_id === memberId, 404, '找不到參賽個人照片。');
+  if (method === 'GET') return downloadRaceAttachment(env, attachment,
+    new URL(request.url).searchParams.get('inline') === '1');
+  if (method === 'DELETE') {
+    requireSameOrigin(request);
+    return json(await deleteRaceAttachment(env, db, attachment, account.username, memberId));
+  }
+  throw new RequestError(405, '此操作不適用。');
 }
 
 async function memberRacesApi(request, db, method, memberId, account) {
@@ -953,15 +941,15 @@ async function memberRacesApi(request, db, method, memberId, account) {
     'FROM race_entries e JOIN race_events r ON r.id=e.race_id ' +
     'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
     'WHERE e.member_id=? ORDER BY r.created_at, r.id', memberId).all();
+  const photo = await sql(db,
+    "SELECT id FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
   const races = [];
   for (const entry of entries.results) {
     const fields = await raceFieldsOf(db, entry.race_id);
     const values = await sql(db,
       'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
-    const attachments = await sql(db,
-      "SELECT id FROM race_attachments WHERE entry_id=? AND status='active'", entry.id).all();
     races.push({ race_id: entry.race_id, race_name: entry.race_name, entry_id: entry.id,
-      processing_status: entry.processing_status, has_photo: attachments.results.length > 0,
+      processing_status: entry.processing_status, has_photo: Boolean(photo),
       profile_updated_at: entry.profile_updated_at,
       ...entryFieldState(entry, fields, values.results) });
   }
@@ -980,10 +968,9 @@ async function memberProfileApi(request, db, method, memberId, account) {
       'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
     // Latest image attachment per member for the admin list thumbnail.
     // This endpoint is super-only, so the ids never reach other APIs;
-    // the image itself still goes through the per-race inline endpoint.
+    // the image itself goes through the super-only member endpoint.
     const images = await sql(db,
-      'SELECT e.member_id,a.id,e.race_id FROM race_attachments a ' +
-      'JOIN race_entries e ON e.id=a.entry_id ' +
+      'SELECT a.member_id,a.id FROM member_race_attachments a ' +
       "WHERE a.status='active' AND a.content_type LIKE 'image/%' " +
       'ORDER BY a.created_at DESC, a.id DESC').all();
     const latestImage = new Map();
@@ -992,8 +979,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
     }
     return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
       has_profile: row.version !== null, version: row.version ?? 0,
-      latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,
-      latest_image_race_id: latestImage.get(row.member_id)?.race_id ?? null })) });
+      latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null })) });
   }
   if (memberId && method === 'PUT') {
     const body = await bodyOf(request);
@@ -1195,7 +1181,7 @@ async function raceEntryAttachments(request, env, url) {
       url.searchParams.get('inline') === '1');
     requireValue(match[2] && request.method === 'POST', 405, '此操作不適用。');
     requireSameOrigin(request);
-    await deleteRaceAttachment(env, db, attachment, '隊員連結');
+    await deleteRaceAttachment(env, db, attachment, '隊員連結', link.race_id);
     return new Response(null, { status: 303, headers: { ...privateHeaders,
       Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
   } catch (error) {
@@ -1334,9 +1320,8 @@ async function raceEntryPage(request, env, url) {
     'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
   const state = entryFieldState(link, fields, values.results);
   const attachments = (await sql(db,
-    'SELECT a.id,a.field_id,a.filename,a.content_type,a.size,a.created_at FROM race_attachments a ' +
-    'JOIN race_entries e ON e.id=a.entry_id ' +
-    "WHERE e.member_id=? AND a.status='active' ORDER BY a.created_at, a.id", link.member_id).all()).results;
+    'SELECT a.id,a.filename,a.content_type,a.size,a.created_at FROM member_race_attachments a ' +
+    "WHERE a.member_id=? AND a.status='active'", link.member_id).all()).results;
   const inputFor = field => {
     const name = 'field_' + field.field_id;
     const value = field.value ?? '';

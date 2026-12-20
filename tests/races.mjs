@@ -139,9 +139,17 @@ try {
     assert.match(ddl, /REFERENCES "?race_fields"?\(id\)/);
     assert.doesNotMatch(ddl, /0017/);
   }
-  sqlite.prepare("DELETE FROM race_attachments WHERE id='legacy-attachment'").run();
+  // R1: migrate the existing object key without modifying or dropping legacy metadata.
+  sqlite.prepare("INSERT INTO race_attachments(id,entry_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('older-attachment','legacy-entry','older-key','older.jpg','image/jpeg',10,'synthetic','a','a')").run();
+  sqlite.exec(readFileSync(new URL('0019_member_race_attachments.sql', migrations), 'utf8'));
+  assert.equal(sqlite.prepare('SELECT object_key FROM member_race_attachments WHERE member_id=?').get('legacy-emg-1').object_key, 'legacy-object-key');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM race_attachments WHERE entry_id=?').get('legacy-entry').n, 2);
+  assert.throws(() => sqlite.prepare("INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('second','legacy-emg-1','second-key','second.jpg','image/jpeg',10,'synthetic','x','x')").run(), /UNIQUE/);
+  assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
   sqlite.prepare("DELETE FROM race_field_values WHERE id='legacy-value'").run();
   sqlite.prepare("DELETE FROM race_entries WHERE id='legacy-entry'").run();
+  assert.equal(sqlite.prepare('SELECT object_key FROM member_race_attachments WHERE member_id=?').get('legacy-emg-1').object_key, 'legacy-object-key');
+  sqlite.prepare("DELETE FROM member_race_attachments WHERE member_id='legacy-emg-1'").run();
   sqlite.prepare("DELETE FROM race_fields WHERE race_id='legacy-race'").run();
   sqlite.prepare("DELETE FROM race_events WHERE id='legacy-race'").run();
   for (const [id] of legacyEmergency) {
@@ -745,13 +753,12 @@ try {
   vm.runInContext(`session.savedProfiles = session.memberProfiles;
     session.memberProfiles = [
       { member_id:'thumb-1', serial_no:1, name:'合成縮圖', nickname:'縮圖', active:true, has_profile:true,
-        latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        latest_image_race_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
+        latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
       { member_id:'thumb-2', serial_no:2, name:'合成無圖', nickname:'無圖', active:true, has_profile:false,
-        latest_image_attachment_id:null, latest_image_race_id:null }];
+        latest_image_attachment_id:null }];
     session.memberListQuery = ''; session.memberListStatus = 'all'; session.memberListPage = 1`, context);
   const thumbResults = vm.runInContext('memberListResults()', context);
-  assert.match(thumbResults, /class="member-thumb" src="\/api\/admin\/races\/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\/attachments\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\?inline=1"/);
+  assert.match(thumbResults, /class="member-thumb" src="\/api\/admin\/member-profiles\/thumb-1\/attachments\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\?inline=1"/);
   assert.match(thumbResults, /target="_blank"/);
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
   // Thumbnail sits right of the name; serials are zero-padded to 3 digits.
@@ -1151,8 +1158,11 @@ try {
   const memberAttachmentsPath = '/api/admin/member-profiles/' + aEntry1.member_id + '/attachments';
   const profileAttachments = await request(memberAttachmentsPath, 200, superActor);
   assert.deepEqual(profileAttachments.attachments.map(item => item.id), [attachment.id]);
-  assert.equal(profileAttachments.attachments[0].race_id, raceA.id);
-  assert.ok(profileAttachments.attachments[0].race_name);
+  assert.equal(profileAttachments.attachments[0].race_id, undefined);
+  const memberPhotoPath = memberAttachmentsPath + '/' + attachment.id;
+  assert.equal((await raw(memberPhotoPath + '?inline=1', { cookie: cookies[superActor] })).status, 200);
+  await request(memberPhotoPath, 403, officer);
+  await request(profilesPath + '/synthetic-member-2/attachments/' + attachment.id, 404, superActor);
   assert.equal(profileAttachments.attachments[0].object_key, undefined);
   await request(memberAttachmentsPath, 403, officer);
   await request('/api/admin/member-profiles/no-such-member/attachments', 404, superActor);
@@ -1162,9 +1172,8 @@ try {
   const listWithThumb = (await request(profilesPath, 200, superActor)).members;
   const thumbMember = listWithThumb.find(m => m.member_id === aEntry1.member_id);
   assert.equal(thumbMember.latest_image_attachment_id, attachment.id);
-  assert.equal(thumbMember.latest_image_race_id, raceA.id);
-  assert.equal(listWithThumb.find(m => m.member_id !== aEntry1.member_id &&
-    m.latest_image_attachment_id === null).latest_image_race_id, null);
+  assert.ok(listWithThumb.some(m => m.member_id !== aEntry1.member_id &&
+    m.latest_image_attachment_id === null));
   const publicAfterUpload = await raw('/members');
   assert.doesNotMatch(publicAfterUpload.text, new RegExp(attachment.id + '|latest_image'));
   const entriesWithAttachment = (await request(aPath + '/entries', 200, officer)).entries;
@@ -1180,6 +1189,22 @@ try {
   assert.match(inlineView.headers.get('Content-Type'), /image\/png/);
   assert.match(inlineView.headers.get('Content-Disposition'), /^inline;/);
   await request(bPath + '/attachments/' + attachment.id, 403, officer);
+  await request(bPath + '/officers', 200, superActor, 'PUT', { account_ids: [officer] });
+  // Being assigned to a race alone does not grant access to an unrelated member.
+  await request(bPath + '/attachments/' + attachment.id, 404, officer);
+  await request(bPath + '/entries', 200, superActor, 'POST', { member_ids: ['synthetic-member'] });
+  const bEntry = (await request(bPath + '/entries', 200, officer)).entries[0];
+  assert.equal(bEntry.attachments[0].id, attachment.id);
+  assert.equal((await request(bPath + '/entries/' + bEntry.id + '/attachments', 200, officer)).attachments[0].id, attachment.id);
+  assert.equal((await raw(bPath + '/attachments/' + attachment.id + '?inline=1', { cookie: cookies[officer] })).status, 200);
+  assert.ok((await request(profilesPath + '/synthetic-member/races', 200, superActor)).races
+    .filter(r => [raceA.id,raceB.id].includes(r.race_id)).every(r => r.has_photo));
+  await request(bPath + '/entries/' + bEntry.id, 200, superActor, 'DELETE', { version: bEntry.version });
+  await request(bPath + '/attachments/' + attachment.id, 404, officer);
+  assert.equal((await raw(memberPhotoPath, { cookie: cookies[superActor] })).status, 200);
+  assert.equal(bucketObjects.size, 1);
+  // Re-enroll so the replacement through race A can be checked from B too.
+  await request(bPath + '/entries', 200, superActor, 'POST', { member_ids: ['synthetic-member'] });
   await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [] });
   await request(downloadPath, 403, officer);
   await request(entryAttachmentsPath, 403, officer);
@@ -1223,10 +1248,13 @@ try {
   assert.equal(JSON.parse(memberUpload.text).attachment.object_key, undefined);
   assert.equal(bucketObjects.size, 1, 'new photo replaces old object');
   const memberAttachments = sqlite.prepare(
-    "SELECT id,filename,uploaded_by FROM race_attachments WHERE entry_id=? AND status='active' ORDER BY created_at, id")
-    .all(aEntry1.id);
-  assert.equal(memberAttachments.length, 1, 'one current photo per member per race');
+    "SELECT id,filename,uploaded_by FROM member_race_attachments WHERE member_id=? AND status='active' ORDER BY created_at, id")
+    .all(aEntry1.member_id);
+  assert.equal(memberAttachments.length, 1, 'one current photo per member across races');
   const memberPdf = memberAttachments.find(item => item.filename === '切結書-secret.pdf');
+  assert.equal((await request(bPath + '/entries', 200, officer)).entries[0].attachments[0].id, memberPdf.id);
+  assert.equal((await raw(bPath + '/attachments/' + memberPdf.id, { cookie: cookies[officer] })).status, 200);
+  await request(bPath + '/attachments/' + attachment.id, 404, officer);
   assert.equal(memberPdf.uploaded_by, '隊員連結');
   assert.equal((await raw('/race-entry/attachments/' + memberPdf.id, { cookie: attachMemberCookie })).status, 200);
   const pdfInline = await raw('/race-entry/attachments/' + memberPdf.id + '?inline=1',
@@ -1329,7 +1357,7 @@ try {
     "filename:'合成隊員證件-secret.png', content_type:'image/png', size:2048, uploaded_by:'officer' }])",
     context);
   assert.doesNotMatch(memberAttachmentHtml, /賽事：合成賽事/);
-  assert.match(memberAttachmentHtml, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
+  assert.match(memberAttachmentHtml, /class="attachment-thumb" src="\/api\/admin\/member-profiles\/m1\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(memberAttachmentHtml, /data-action="delete-member-attachment"/);
   assert.match(vm.runInContext('memberAttachmentList([])', context), /還沒有參賽個人照片/);
   // Delete: officer soft-deletes, object removed, download gone.
@@ -1337,21 +1365,29 @@ try {
   assert.deepEqual(deleted, { ok: true, object_deleted: true });
   assert.equal(bucketObjects.size, 0);
   await request(aPath + '/attachments/' + currentPhoto.id, 404, officer);
-  assert.equal(sqlite.prepare('SELECT status,deleted_at FROM race_attachments WHERE id=?')
+  assert.equal(sqlite.prepare('SELECT status,deleted_at FROM member_race_attachments WHERE id=?')
     .get(currentPhoto.id).status, 'deleted');
-  assert.ok(sqlite.prepare('SELECT deleted_at FROM race_attachments WHERE id=?')
+  assert.ok(sqlite.prepare('SELECT deleted_at FROM member_race_attachments WHERE id=?')
     .get(currentPhoto.id).deleted_at);
-  // Race purge: officer blocked, confirm required, values+attachments cleared.
+  // Race purge must not touch a current shared photo.
+  const purgePhoto = await upload(entryAttachmentsPath, { actor: superActor });
+  assert.equal(purgePhoto.status, 201, purgePhoto.text);
+  const purgePhotoId = JSON.parse(purgePhoto.text).attachment.id;
   await request(aPath + '/purge-supplements', 403, officer, 'POST', { confirm: true });
   await request(aPath + '/purge-supplements', 400, superActor, 'POST', {});
   const purgedRace = await request(aPath + '/purge-supplements', 200, superActor, 'POST', { confirm: true });
   assert.ok(purgedRace.purged.values >= 3);
-  assert.equal(purgedRace.purged.attachments, 3);
+  assert.equal(purgedRace.purged.attachments, 0);
+  assert.equal(bucketObjects.size, 1);
+  assert.equal((await raw(bPath + '/attachments/' + purgePhotoId, { cookie: cookies[officer] })).status, 200);
+  // Remove the member from one race and verify the same photo survives.
+  const currentB = (await request(bPath + '/entries', 200, officer)).entries[0];
+  await request(bPath + '/entries/' + currentB.id, 200, superActor, 'DELETE', { version: currentB.version });
+  assert.equal((await raw(memberAttachmentsPath + '/' + purgePhotoId, { cookie: cookies[superActor] })).status, 200);
+  await request(memberAttachmentsPath + '/' + purgePhotoId, 200, superActor, 'DELETE', {});
   assert.equal(bucketObjects.size, 0);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM race_field_values v ' +
     'JOIN race_entries e ON e.id=v.entry_id WHERE e.race_id=?').get(raceA.id).n, 0);
-  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM race_attachments a ' +
-    'JOIN race_entries e ON e.id=a.entry_id WHERE e.race_id=?').get(raceA.id).n, 0);
   assert.equal((await request(aPath + '/entries', 200, superActor)).entries.length, 2);
   const purgeAudit = sqlite.prepare(
     "SELECT actor,action,target,detail FROM audit_log WHERE action='race_supplements.purged'").all();
