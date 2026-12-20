@@ -8,7 +8,7 @@
 
 > **English Overview**
 >
-> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)**, with race registration and member enrollment led by **Muse**, and with contributions from **Antigravity**, **Gemini**, and **GitHub Copilot**—it runs in production on **Cloudflare Workers + D1 + R2** (private bucket for registration attachments) with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge.
+> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)**, with race registration and member enrollment led by **Muse**, and with contributions from **Antigravity**, **Gemini**, and **GitHub Copilot**—it runs in production on **Cloudflare Workers + D1 + R2** (private bucket for registration attachments and payment proofs) with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge.
 >
 > The platform handles daily practices, left/right boat weight balancing and seating snapshots, live river-condition monitoring, and themed announcements. Its race-registration system—built for a roster of 100+ members—is designed to reduce the spreadsheet and chat follow-up required of volunteer officers: permanent member profiles are registered once and carried into each race automatically, missing items are computed per entry, and members complete only their own gaps through expiring, account-free supplement links. Officer-scoped permissions, CSV export for organizer submission, R2 attachment storage with image previews, and audit logging support a mobile-first workflow for Taiwan's race-entry requirements. Use with real member data is pending team approval and the checks in the [launch checklist](docs/race-registration-launch-checklist.md). Code is **MIT-licensed** (team logos and campaign artwork excluded), developed under explicit multi-AI Git conventions in [`AGENTS.md`](AGENTS.md) with optimistic locking, audit logging, and business-data JSON export (excluding private race profiles and attachments).
 
@@ -19,10 +19,11 @@
 | **排船系統** | 支援 Google Sheets 唯讀直讀（預設來源＋最多 8 個額外來源）與矩形複製貼上匯入、左右槳側重量與差值核對、匯入確認後直接發布（預設公開）、公開快照查詢 | `/dispatch`、`/central?dispatch=1` |
 | **河道監控** | 集中顯示啟用中的即時影像／YouTube 直播與外部備援連結，定時刷新不儲存畫面 | `/river`、`/central?river=1` |
 | **首頁與公告管理** | 支援正式版與競選主題切換，公告可設定 `shared`、`official` 或 `campaign` 顯示範圍與排程日期 | `/`、`/central` |
-| **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，提供 9 項既有 MCP 工具，涵蓋公告、排船、匯入、帳號及業務匯出，賽事工具已於 Worker 新增，待轉接站同步 | 私人 ChatGPT 外掛 |
+| **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，Worker 定義 13 項 MCP 工具，涵蓋公告、排船、匯入、帳號、賽事、繳費及一般業務匯出；實際外掛可用版本視 Sites relay 發布 | 私人 ChatGPT 外掛 |
 | **賽事報名與隊員登錄**（Muse 主導） | 為一百多位隊員設計的賽事報名系統，取代幹部用試算表與群組訊息逐一追資料：隊員賽務資料登錄一次、每場賽事自動帶出，幹部以編號、綽號或姓名搜尋選出含備取的名單，系統即時標示缺件與久未更新警告，隊員以限時連結（免帳號）補齊或更正自己的資料與照片。含固定賽事欄位與可自定義船別、賽務權限分級、CSV 匯出、R2 private bucket 照片儲存與縮圖預覽、稽核紀錄 | `/central?admin=races`、`/central?admin=member-list` |
+| **隊員繳費** | 免登入選隊員與款項、登記實際金額、銀行轉帳末五碼、必傳繳款證明、同一項目可更新；財務後台可設定應繳／自願報名、金額、方式、篩選排序、合計、更正、私人證明及完整名單 CSV；正式收件須由站主開啟 | `/fees`、`/central?admin=fees` |
 | **公開隊員清單** | 流水號（補零顯示如 #001）、暱稱、體重與槳側公開查詢，任何人可編輯一般資料（姓名與啟用狀態除外）；賽務資料與附件不公開；前台每頁 30 筆。後台隊員清單每頁 10 筆並顯示最新附件縮圖 | `/members` |
-| **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、既有業務 JSON 匯出（不含賽務個資及附件） | `/central` |
+| **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、既有業務 JSON 匯出（不含賽務個資、繳費資料及附件） | `/central` |
 
 ## 畫面預覽
 
@@ -55,7 +56,7 @@ flowchart LR
 
 1. **共享 AI 外掛（MCP）**：
    - *現況*：已完成 9 項工具並於站主私人 ChatGPT Sites 外掛穩定運作。
-   - *下一步*：站主私人 MCP 的 `race_query`／`race_manage` 已完成程式及合成資料測試，待 Cloudflare 正式部署及 Sites relay 同步後可用；幹部共享授權另待決議。
+   - *下一步*：站主私人 MCP 的 `race_query`／`race_manage` 已完成程式及合成資料測試，已加入 Sites relay；繳費工具定義及交接見[隊員繳費計畫](docs/fee-management-plan.md)；幹部共享授權另待決議。
 2. **多 AI 協作開發流程**：
    - *現況*：ChatGPT、Muse、Antigravity、Gemini 與 GitHub Copilot 依共同規範參與協作。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
@@ -165,6 +166,8 @@ npm run test:races
 | `dispatch_import` | 結構化資料、TSV、已設定的 Sheets；預設預覽，發布須指定公開狀態 |
 | `account_query` | 讀取職位帳號及版本（既有帳號未記錄時間保留為空值） |
 | `account_manage` | 建立、改登入名稱或權限、停用、重設；指定隨機初始密碼時僅在當次回傳 |
+| `race_query` / `race_manage` | 賽事及報名名單查詢與管理，不傳賽務個資或附件 |
+| `fee_query` / `fee_manage` | 查詢收費、名單、已登記金額與方式；建立、編輯款項、加入／移出未繳名單與應繳額，不傳證明、末五碼或更改付款狀態 |
 | `site_export` | 查詢匯出範圍、操作紀錄或單一 MCP `application/json` 內嵌資源 |
 
 寫入操作均須先查詢最新識別碼與版本（`version` 或 `updated_at`）再執行。隊務管理亦支援登入名稱修改（保留 ID 與既有操作紀錄，舊 Session 失效）。需要產出檔案時可使用隊務管理的下載入口；MCP 匯出以單一資源傳輸，實際上限視客戶端而定。
@@ -203,6 +206,7 @@ npm run test:races
 
 ### 技術組成
 
-Cloudflare Workers（邊緣運算與 API）、D1（SQLite 資料庫，含循序 migration）、R2（private bucket 附件儲存），前端為手機優先的輕量介面；依站主交接，R2 上傳與補件表單已實測；本次原始碼查核未重跑正式環境。R1–R4 已通過本機合成資料測試：照片依隊員共用、個人資料直接讀寫主檔、組別按賽事保存；舊表保留。正式部署結果尚待確認，MCP 轉接同步待辦。系統與既有排船、公告共用同一套帳號、權限與稽核基礎設施。
+Cloudflare Workers（邊緣運算與 API）、D1（SQLite 資料庫，含循序 migration）、R2（private bucket 附件儲存），前端為手機優先的輕量介面；依站主交接，R2 上傳與補件表單已實測；本次原始碼查核未重跑正式環境。R1–R4 已通過本機合成資料測試：照片依隊員共用、個人資料直接讀寫主檔、組別按賽事保存；舊表保留。正式站手動驗收由站主進行。系統與既有排船、公告共用同一套帳號、權限與稽核基礎設施。
 
 </details>
+

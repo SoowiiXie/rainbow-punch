@@ -59,6 +59,14 @@ const siteMcpTools = [
     inputSchema: mcpObject({ action:mcpEnum('create_race','update_race','add_member','remove_member','set_group'),
       race_id:mcpId, member_id:mcpId, entry_id:mcpId, version:mcpVersion, name:mcpString(120),
       groups:mcpItems(mcpString(80),50), group_name:{ type:['string','null'], maxLength:80 } }, ['action']), annotations:{ destructiveHint:true } },
+  { name: 'fee_query', description: '站主私人查詢收費項目、名單和繳款方式。entries 須指定 fee_id，可按編號、綽號、隊員 ID、狀態或方式篩選；回傳金額及有無證明，不回傳姓名、末五碼、其他說明、收款資訊及證明檔案。自願報名未繳不是欠款。',
+    inputSchema:mcpObject({ section:mcpEnum('items','entries','methods'), fee_id:mcpId, q:mcpString(120),
+      status:mcpEnum('paid','unpaid','mismatch'), method_id:mcpId, limit:mcpLimit, offset:mcpInt(0,100000) },['section']), annotations:{readOnlyHint:true} },
+  { name: 'fee_manage', description: '站主明確要求時建立收費項目（create_item，name、default_amount），編輯（update_item，fee_id、version），批次加入隊員（add_members，fee_id、member_ids），移出未繳隊員（remove_member，fee_id、member_id、version），調整應繳金額（set_amount，fee_id、member_id、version、amount_override，null 還原預設）。先查最新 ID 與版本；不登記或撤銷付款、不開放收件、不改收款資料。' + mcpRules,
+    inputSchema:mcpObject({ action:mcpEnum('create_item','update_item','add_members','remove_member','set_amount'),
+      fee_id:mcpId, version:mcpVersion, name:mcpString(120), default_amount:mcpInt(0,Number.MAX_SAFE_INTEGER),
+      fee_kind:mcpEnum('required','voluntary'), active:mcpBool, member_ids:mcpItems(mcpString(160),500),
+      member_id:mcpString(160), amount_override:{type:['integer','null'],minimum:0,maximum:Number.MAX_SAFE_INTEGER} },['action']), annotations:{destructiveHint:true} },
   { name: 'site_export', description: '查詢匯出範圍、下載單一完整業務 JSON，或按日期、操作類型、對象分頁查操作紀錄。僅在站主明確要求完整匯出時取得私人備份。',
     inputSchema: mcpObject({ action: mcpEnum('scope','download','audit'), ...mcpDates, event: mcpString(100),
       target: mcpString(), actor: mcpString(), limit: mcpLimit, offset: mcpInt(0,100000) }, ['action']), annotations: { readOnlyHint: true } },
@@ -88,3 +96,4 @@ function validateMcpValue(schema, value, label = 'arguments') {
     value.forEach((entry, i) => validateMcpValue(schema.items, entry, label + '[' + i + ']'));
   }
 }
+

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import worker from '../dist/server/index.js';
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
-for(const file of ['0000_foundation','0001_dispatch','0003_account_metadata','0011_member_serial','0021_fee_management','0022_fee_payments','0023_fee_bank_last5'])
-  sqlite.exec(readFileSync(new URL('../drizzle/'+file+'.sql',import.meta.url),'utf8'));
+for(const file of readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())
+  sqlite.exec(readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
 function statement(query,args=[]){
   const run=()=>{
     const h=sqlite.prepare(query);
@@ -311,3 +311,71 @@ assert.equal(filter(samples,{...state,filter:'mismatch',methodFilter:'bank_trans
 assert.equal(filter(samples,{...state,filter:'unpaid'}).total,0);
 assert.equal(filter(samples,{...state,query:'does not match'}).visible.length,0);
 console.log('PASS: actual payment amount under/over, required proof, method/last-five filtering, amount sorting and filtered totals.');
+
+
+// P6: authorized CSV, exact five-digit text, spreadsheet injection mitigation.
+sqlite.prepare('UPDATE dispatch_members SET nickname=? WHERE id=?').run('=1+1','m2');
+const adminHeader=role=>role?{Cookie:'__Host-rp_session='+ (role==='super'?'a':'b').repeat(64)}:{};
+async function exportFee(role) {
+  return worker.fetch(new Request('https://example.test/api/admin/fees/'+event.id+'/export',{headers:adminHeader(role)}),env);
+}
+assert.equal((await exportFee(null)).status,401);
+assert.equal((await exportFee('admin')).status,403);
+const csvResponse=await exportFee('super');
+assert.equal(csvResponse.status,200);
+assert.equal(csvResponse.headers.get('Cache-Control'),'no-store');
+assert.ok(csvResponse.headers.get('Content-Type').includes('text/csv'));
+const csvBytes=new Uint8Array(await csvResponse.arrayBuffer());
+assert.deepEqual([...csvBytes.slice(0,3)],[239,187,191]);
+const csv=new TextDecoder().decode(csvBytes);
+assert.ok(csv.includes('"00123"'));assert.ok(csv.includes('"\'=1+1"'));assert.ok(csv.includes('"950","1000","50"'));
+assert.ok(!csv.includes('fee-proofs/'));assert.ok(!csv.includes(above.proof_key));
+assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='fee.exported'").get().n,1);
+console.log('PASS: super-only finance CSV, BOM, exact last five, formula escaping, no attachment keys, audit.');
+
+const mcpEnv={...env,RP_MCP_OWNER_EMAIL:'owner@example.test'};
+async function rpc(method,params,auth='owner'){
+  const headers={'Content-Type':'application/json'};
+  if(auth){headers['oai-authenticated-user-id']='synthetic';headers['oai-authenticated-user-email']=auth+'@example.test';}
+  const res=await worker.fetch(new Request('https://example.test/mcp',{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),mcpEnv);
+  return {status:res.status,...await res.json()};
+}
+const mcp=async(name,args,expected=200)=>{
+  const r=await rpc('tools/call',{name,arguments:args});
+  const result=JSON.parse(r.result.content[0].text);
+  assert.equal(r.result.isError?result.status:200,expected,JSON.stringify(result));
+  return result;
+};
+assert.equal((await rpc('tools/call',{name:'fee_query',arguments:{section:'items'}},null)).status,401);
+assert.equal((await rpc('tools/call',{name:'fee_query',arguments:{section:'items'}},'other')).status,403);
+assert.ok((await rpc('tools/list')).result.tools.some(t=>t.name==='fee_manage'));
+const q=await mcp('fee_query',{section:'entries',fee_id:event.id,status:'mismatch',method_id:'bank_transfer'});
+assert.equal(q.total,1);assert.equal(q.items[0].member_id,'m2');assert.equal(q.summary.paid_total,1000);
+assert.equal(q.items[0].has_proof,true);
+assert.ok(!JSON.stringify(q).includes('00123'));
+for(const key of ['name','bank_last5','proof_key','payment_note','proof_filename']) assert.ok(!Object.hasOwn(q.items[0],key));
+assert.ok(!(await mcp('fee_query',{section:'methods'})).items.some(m=>Object.hasOwn(m,'instructions')));
+await mcp('fee_query',{section:'entries'},400);
+await mcp('fee_manage',{action:'remove_member',fee_id:event.id,member_id:'m2',version:above.version},409);
+await mcp('fee_manage',{action:'create_item',name:'bad',default_amount:1,paid_amount:1},400);
+const mcpItem=await mcp('fee_manage',{action:'create_item',name:'合成 MCP',default_amount:123});
+await mcp('fee_manage',{action:'update_item',fee_id:mcpItem.id,version:1,name:'合成 MCP 2'});
+await mcp('fee_manage',{action:'update_item',fee_id:mcpItem.id,version:1,name:'stale'},409);
+assert.equal((await mcp('fee_manage',{action:'add_members',fee_id:mcpItem.id,member_ids:['m1','m2']})).added,2);
+const first=await mcp('fee_query',{section:'entries',fee_id:mcpItem.id,limit:1});
+assert.equal(first.nextOffset,1);
+await mcp('fee_manage',{action:'set_amount',fee_id:mcpItem.id,member_id:'m1',version:1,amount_override:77});
+assert.equal((await mcp('fee_query',{section:'entries',fee_id:mcpItem.id,q:'001'})).items[0].amount,77);
+await mcp('fee_manage',{action:'remove_member',fee_id:mcpItem.id,member_id:'m1',version:2});
+assert.equal((await mcp('fee_query',{section:'entries',fee_id:mcpItem.id})).total,1);
+const business=await worker.fetch(new Request('https://example.test/api/admin/export',{headers:adminHeader('super')}),env);
+assert.equal(business.status,200);
+const businessData=await business.text();
+const dispatch=await worker.fetch(new Request('https://example.test/api/dispatch'),env);
+assert.equal(dispatch.status,200);
+const mcpExport=await rpc('tools/call',{name:'site_export',arguments:{action:'download'}});
+assert.ok(!mcpExport.result.isError);
+for(const data of [businessData,await dispatch.text(),JSON.stringify(mcpExport.result),JSON.stringify(await publicCall('?member=2&fee='+event.id))])
+  for(const secret of ['fee-proofs/','bank_last5','proof_key','paid_amount','fee_entries','00123','合成尾牙'])
+    if(secret!=='合成尾牙'||!data.includes('"registration_enabled"')) assert.ok(!data.includes(secret),secret);
+console.log('PASS: MCP owner authorization, schema/versions, fee query/write, paid removal protected, private fields excluded from MCP/public dispatch/general backups.');

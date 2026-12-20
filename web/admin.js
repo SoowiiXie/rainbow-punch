@@ -376,7 +376,7 @@ async function showFeeEntries(id=feeState.current){
   Object.assign(feeState,{current:id,candidates,methods,selected:new Set()});
   const voluntary=item.fee_kind==='voluntary', paid=entries.filter(e=>e.paid_at), unpaid=entries.filter(e=>!e.paid_at), mismatched=paid.filter(e=>e.paid_amount!==e.amount);
   const total=paid.reduce((sum,e)=>sum+e.paid_amount,0);
-  panel.innerHTML=`<section class="admin-card"><button class="subtle" data-action="fee-back">返回收費項目</button><h2>${esc(item.name)}｜財務對帳</h2><div class="admin-actions"><button class="subtle" data-action="fee-share" data-id="${esc(id)}">複製收費連結</button></div>
+  panel.innerHTML=`<section class="admin-card"><button class="subtle" data-action="fee-back">返回收費項目</button><h2>${esc(item.name)}｜財務對帳</h2><div class="admin-actions"><button class="subtle" data-action="fee-share" data-id="${esc(id)}">複製收費連結</button><a class="button subtle" href="/api/admin/fees/${esc(id)}/export" download>匯出完整名單 CSV</a></div>
 <p>預設 ${feeMoney(item.default_amount)}｜${feeKindLabel(item.fee_kind)}｜名單 ${entries.length} 人</p>
 <p>${voluntary?'已報名':'已繳費'} ${paid.length} 人｜${voluntary?'未報名':'未繳費'} ${unpaid.length} 人｜已登記 ${feeMoney(total)}｜金額不符 ${mismatched.length} 人</p>
 ${voluntary?'':`<p>應收合計 ${feeMoney(entries.reduce((sum,e)=>sum+e.amount,0))}｜未繳應收 ${feeMoney(unpaid.reduce((sum,e)=>sum+e.amount,0))}</p>`}
@@ -1256,3 +1256,4 @@ app.addEventListener('click', async event => {
     if (error.status !== 401) await handleError(error);
   }
 })();
+

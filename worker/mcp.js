@@ -46,7 +46,7 @@ async function siteMcp(request, env) {
   // Sites may fetch protocol and schema metadata when publishing the canonical plugin.
   if (input.method === 'server/discover') return mcpResult(id, { supportedVersions: [mcpProtocol], capabilities: { tools: {} } });
   if (input.method === 'initialize') return mcpResult(id, { protocolVersion: mcpProtocol, capabilities: { tools: {} },
-    serverInfo: { name: '彩虹重擊', version: '1.2.0' }, instructions: mcpRules });
+    serverInfo: { name: '彩虹重擊', version: '1.3.0' }, instructions: mcpRules });
   if (input.method === 'notifications/initialized') return new Response(null, { status: 202 });
   if (input.method === 'tools/list') return mcpResult(id, { tools: siteMcpTools });
   if (input.method !== 'tools/call') return mcpError(id, -32601, '不支援此 MCP 方法。');
@@ -97,6 +97,8 @@ async function callSiteTool(name, args, env) {
     case 'account_manage': return siteMcpAccountWrite(env.DB, args);
     case 'race_query': return siteMcpRaceQuery(env, args);
     case 'race_manage': return siteMcpRaceManage(env, args);
+    case 'fee_query': return siteMcpFeeQuery(env,args);
+    case 'fee_manage': return siteMcpFeeManage(env,args);
     case 'site_export': return siteMcpExport(env, args);
   }
 }
@@ -333,7 +335,7 @@ async function siteMcpAccountWrite(db, args) {
 
 async function siteMcpExport(env, args) {
   if (args.action === 'scope') return { schemaVersion:5, transport:'單一 application/json 內嵌資源',
-    includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'] };
+    includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'], excludes:['賽務個資及附件','繳費名單、金額、末五碼及證明內容（財務 CSV 另行授權匯出）'] };
   if (args.action === 'audit') {
     mcpDateFilter(args);
     return mcpRows(env.DB, { select:'SELECT id,actor,occurred_at,action,target FROM audit_log', order:'id DESC' }, args,
@@ -402,4 +404,59 @@ async function siteMcpRaceManage(env, args) {
   if (method === 'PATCH') requireValue(Object.hasOwn(args,'group_name'),400,'須指定 group_name。');
   return mcpResponse(await raceApi(request(method,method === 'DELETE' ? {version} : {version,group_name}),
     env,method,race_id,siteMcpActor,{ type:'entries',id:entry_id }));
+}
+
+
+async function siteMcpFeeQuery(env,args) {
+  const {section,fee_id,q='',status,method_id,limit=20,offset=0}=args;
+  requireValue(section==='entries' ? feeIdValid(fee_id) : !status && !method_id,400,'狀態及方式篩選只適用名單，且名單須指定有效 fee_id。');
+  requireValue(section!=='methods' || !fee_id,400,'方式查詢不適用 fee_id。');
+  const query=(id,part)=>feeManageApi(null,env,'GET',siteMcpActor,id,part).then(mcpResponse);
+  const matches=(...values)=>values.some(v=>String(v??'').toLowerCase().includes(q.trim().toLowerCase()));
+  let items,summary;
+  if(section==='items') {
+    const data=await query();
+    items=data.items.filter(f=>(!fee_id||f.id===fee_id)&&matches(f.id,f.name))
+      .map(({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count})=>
+        ({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count}));
+  } else if(section==='methods') {
+    items=(await query('methods')).methods.filter(m=>matches(m.id,m.name)).map(({id,name,active,version})=>({id,name,active,version}));
+  } else {
+    const data=await query(fee_id,'entries');
+    items=data.entries.filter(e=>matches(e.member_id,e.nickname,e.serial_no,'#'+String(e.serial_no).padStart(3,'0'),String(e.serial_no).padStart(3,'0')) &&
+      (!status || (status==='paid'?!!e.paid_at:status==='unpaid'?!e.paid_at:!!e.paid_at&&e.paid_amount!==e.amount)) &&
+      (!method_id || e.payment_method_id===method_id))
+      .map(({member_id,serial_no,nickname,active,amount,amount_override,version,paid_at,paid_amount,payment_method_id,payment_method_name,has_proof,payment_updated_at})=>
+        ({member_id,serial_no,nickname,active:Boolean(active),amount,amount_override,version,paid:Boolean(paid_at),paid_amount,
+          payment_method_id,payment_method_name,has_proof:Boolean(has_proof),payment_updated_at}));
+    summary={fee_kind:data.item.fee_kind,member_count:items.length,paid_count:items.filter(e=>e.paid).length,
+      paid_total:items.reduce((sum,e)=>sum+(e.paid?e.paid_amount:0),0),
+      mismatch_count:items.filter(e=>e.paid&&e.paid_amount!==e.amount).length};
+  }
+  return {items:items.slice(offset,offset+limit),total:items.length,nextOffset:offset+limit<items.length?offset+limit:null,...(summary?{summary}:{})};
+}
+async function siteMcpFeeManage(env,args) {
+  const {action,fee_id,member_id,member_ids,version,name,default_amount,fee_kind,active,amount_override}=args;
+  const allowed={
+    create_item:['name','default_amount','fee_kind','active'],update_item:['fee_id','version','name','default_amount','fee_kind','active'],
+    add_members:['fee_id','member_ids'],remove_member:['fee_id','member_id','version'],set_amount:['fee_id','member_id','version','amount_override']
+  }[action];
+  requireValue(Object.keys(args).every(k=>k==='action'||allowed.includes(k)),400,'此操作包含不適用的參數。');
+  const write=(method,body,id,section,member)=>feeManageApi(new Request('https://internal.invalid/api/admin/fees',{
+    method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  }),env,method,siteMcpActor,id,section,member).then(mcpResponse);
+  if(action==='create_item') return write('POST',{name,default_amount,fee_kind:fee_kind??'required',active:active??true});
+  requireValue(feeIdValid(fee_id),400,'須指定有效 fee_id。');
+  if(action==='add_members') return write('POST',{member_ids},fee_id,'entries');
+  requireValue(Number.isSafeInteger(version),400,'須提供最新 version。');
+  if(action==='update_item') {
+    requireValue(['name','default_amount','fee_kind','active'].some(k=>Object.hasOwn(args,k)),400,'須提供欲更新欄位。');
+    const prior=await feeItem(env.DB,fee_id);
+    return write('PATCH',{version,name:name??prior.name,default_amount:default_amount??prior.default_amount,
+      fee_kind:fee_kind??prior.fee_kind,active:active??Boolean(prior.active)},fee_id);
+  }
+  requireValue(member_id,400,'須提供 member_id。');
+  if(action==='remove_member') return write('DELETE',{version},fee_id,'entries',member_id);
+  requireValue(Object.hasOwn(args,'amount_override'),400,'須指定 amount_override（null 還原預設）。');
+  return write('PATCH',{version,amount_override},fee_id,'entries',member_id);
 }

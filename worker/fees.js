@@ -273,3 +273,25 @@ async function feeFinanceApi(request,env,account,method,id,memberId) {
   if(upload) await feeRetireProof(upload.bucket,entry.proof_key,upload.key);
   return json({ok:true,paid:true},entry.paid_at?200:201);
 }
+
+
+// Dedicated finance export: never include R2 keys, proof URLs or file contents.
+function feeCsvCell(value) {
+  let text = String(value ?? '');
+  if (typeof value !== 'number' && (/^[\s]*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text))) text = "'" + text;
+  return '"' + text.replaceAll('"','""') + '"';
+}
+async function feeCsvExport(env,account,method,id) {
+  requireValue(account.role==='super',403,'僅超級管理員可匯出繳費名單。');
+  requireValue(method==='GET',405,'此操作不適用。');
+  const {item,entries}=await mcpResponse(await feeManageApi(null,env,'GET',account,id,'entries'));
+  const rows=[['流水號','綽號','姓名','狀態','應繳金額','登記金額','差額（登記－應繳）','繳款方式','帳號末五碼','其他說明','更新時間','有證明']];
+  for(const e of entries) rows.push([
+    e.serial_no,e.nickname,e.name,e.paid_at?(item.fee_kind==='voluntary'?'已報名':'已繳費'):(item.fee_kind==='voluntary'?'未報名':'未繳費'),
+    e.amount,e.paid_at?e.paid_amount:null,e.paid_at?e.paid_amount-e.amount:null,e.payment_method_name,e.bank_last5,e.payment_note,e.payment_updated_at,e.has_proof?'是':'否'
+  ]);
+  await audit(env.DB,account.username,'fee.exported',id).run();
+  return new Response('\uFEFF'+rows.map(row=>row.map(feeCsvCell).join(',')).join('\r\n')+'\r\n',{
+    headers:{...privateHeaders,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="fee-'+id+'.csv"'}
+  });
+}

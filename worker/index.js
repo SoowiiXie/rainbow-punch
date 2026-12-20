@@ -222,6 +222,8 @@ async function api(request, env, url) {
   if(feeFinance) return feeFinanceApi(request,env,account,method,feeFinance[1],decodeURIComponent(feeFinance[2]));
   const feeProof = path.match(/^\/api\/admin\/fees\/([a-f0-9-]{36})\/entries\/([^/]+)\/proof$/);
   if(feeProof) return feeProofApi(request,env,account,method,feeProof[1],decodeURIComponent(feeProof[2]));
+  const feeExport = path.match(/^\/api\/admin\/fees\/([a-f0-9-]{36})\/export$/);
+  if(feeExport) return feeCsvExport(env,account,method,feeExport[1]);
   const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
   if (fees) return feeManageApi(request,env,method,account,fees[1],fees[2],fees[3] ? decodeURIComponent(fees[3]) : null);
   if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, db, method, account);
@@ -291,3 +293,4 @@ export default {
     }
   },
 };
+
