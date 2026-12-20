@@ -1,14 +1,14 @@
 # 賽事報名｜正式上線清單
 
-更新：2026-12-20，依站主簡化定版與 GPT 查核 main d21c0e7。八階段程式已完成交接，不等同真人資料上線。正式部署存在，但會議決議與必要驗收前僅使用合成資料。
+更新：2026-12-20，依站主簡化定版及第二輪 R1–R4 工作分支 `4b43e4e`。正式 main 查核仍為 `13a9792`。八階段程式已完成交接，不等同真人資料上線。正式部署存在，但會議決議與必要驗收前僅使用合成資料。
 
 ## 1. 已知完成／實測範圍
 
 - [x] 原始碼有 R2 `ATTACHMENTS` 綁定（`rainbow-punch-attachments`）及 Workers Observability logs 設定。
 - [x] 站主回報 R2 上傳成功、補件 field_undefined 問題修正後表單實測成功；此為站主回報，不是 GPT 重跑的結果。
 - [x] 新賽事預設固定六欄，隊員選人、賽務資料、限時補件及附件功能存在。
-- `npm run test:races` 驗證合成資料直接送 API（不涵蓋實際瀏覽器操作；第二輪已加入 HTML 表單欄位名稱及 POST API 的合成資料回歸，不能宣稱已經站主實際操作驗收。
-- 附件維持 JPG／PNG／PDF、5MB 上限。私人 bucket 的實際公開設定、完整跨場生命周期仍須確認。
+- `npm run test:races` 驗證合成資料直接送 API（不涵蓋實際瀏覽器操作）；第二輪已加入 HTML 表單欄位名稱及 POST API 的合成資料回歸，不能宣稱已經站主實際操作驗收。
+- 附件維持 JPG／PNG／PDF、5MB 上限。私人 bucket 的實際公開設定、完整跨場生命週期已通過本機測試，正式環境仍須確認。
 
 ## 2. 12/21 會議待決
 
@@ -24,6 +24,7 @@
 - [x] R1：新增隊員層級照片表，搬移既有 active 照片 object key，跨場讀取／替換／移出名單經合成資料測試。舊表及物件不在 migration 刪除，重複舊物件依保留政策處理。
 - [x] R2：隊員補件只改五項主檔資料，組別伺服器唯讀，版本／資料驗證及稽核；跨場取最新主檔。
 - [x] R3：固定六欄直接帶入，組別保存於 race_entries.group_name，race_events.groups_json 記可選組別；舊表與欄位保留，舊寫入、送件、清除及欄位設定已停用。全名單 CSV（缺件留白，含備取）；歷史賽事只顯示賽事｜船別；賽事頁僅保留連結撤銷，產生移至隊員頁。
+- [x] R4：新增 `race_query`／`race_manage`；已測站主授權、白名單、版本、名單維護、稽核與合成 ECDSA 簽章轉接／防重送。正式 Sites relay 與私人外掛未更新。
 - [ ] 依序套用 0019、0020 D1 migration，再部署新 Worker；不得在新舊版本切換期間操作照片或組別。工作分支已通過 npm run test:races，本機 SQLite/R2 shim 不是正式環境測試。正式站仍待部署，舊資料不能靠舊 Worker 回滾直接寫回。
 - [ ] 站主驗收及會議決議：私人 R2 實際設定與清理政策、公共一般資料匿名修改／社群帳號風險、資料告知、權限、保留期限、備份。
 
@@ -36,11 +37,23 @@
 - [ ] 公開排船、公開清單、一般 JSON 匯出、現有 MCP、日誌及每月備份不誤帶賽務資料或附件。現有業務 JSON 匯出並非完整賽務備份；獨立受限的備份／復原政策待定。
 - [ ] 真人上線由站主依會議結論核准。
 
-## 5. 下一項：MCP 賽事工具
+## 5. 正式部署順序（R5）
 
-現有 9 項 MCP 不具備賽事管理及完整賽務主檔／報名操作。現有 member_manage 可改部分隊員資料（含備註），不能據此認定完整賽務功能已開通。
+目前 `main` 尚未包含 R1–R4；工作分支 `gpt/r1-member-photo` 程式基準 `4b43e4e`。已查核 `wrangler.jsonc` 指向既有 D1 `rainbow-punch`，migration 目錄為 `drizzle`，但無法由 GitHub 確認 Workers Builds 實際部署命令或正式 D1 已執行的 migration。未操作正式 D1、未觸發部署、未操作瀏覽器。
 
-1. `worker/mcp-schema.js`：定義 `race_query`／`race_manage`、嚴格 action 與參數；先做賽事／名單／缺件摘要及建立賽事、加入移除名單、設定組別。預設不回傳個資，不開放清除及個資批次匯出。
-2. `worker/mcp.js`：註冊 dispatch，沿用站主驗證與 actor；`worker/races.js` 共用既有業務驗證、版本檢查及稽核，不另建資料存取捷徑。敏感資料修改、補件連結發放及匯出權限等會議確認。
-3. 檢查既有 `worker/index.js` relay 簽章、時效、nonce、工具 allowlist／schema；沿用既有機制，有必要才改路由。同步實際 Sites relay 專案工具清單、轉接與私人外掛，確認非站主／未授權工具被拒絕；只改 Cloudflare 無法讓已發布 MCP 自動新增工具。
-4. 合成資料測試直連 API 與已簽章 relay；不在日誌留下個資或補件明碼 token，並記錄實測範圍。開放幹部共享及敏感資料存取須另經站主確認。
+1. 確認正式 D1 目標及已套用的 migration；先保有可復原的 D1 備份。會議確認保留政策前，不刪除舊表或舊 R2 物件。
+2. 在切換期間暫停賽務資料、照片及組別寫入。依序套用 `0019_member_race_attachments.sql`、`0020_race_group_name.sql`；核對一名成員僅有一筆 active 照片、新組別與原本資料一致（舊資料保留）。若 Workers Builds 已配置自動 migration，確認確實先遷移、成功才部署，再同步 main；否則由有正式 D1 權限者先套用，確認後再快轉 main。不需要 PR。
+3. Cloudflare 部署新 Worker 後，確認新版本及 D1/R2 綁定正常。新版本已開始寫入後，不可只回滾舊 Worker 就恢復舊表寫入；先暫停寫入並評估新舊資料同步，避免遺失資料。
+4. 在既有 Sites 轉接站同步兩個工具的 schema，保留站主授權、簽章、nonce、allowlist 及既有轉接。2026-12-20 Git 存取因 TLS 憑證鏈驗證失敗停止；恢復可信連線後才更新，不關閉 TLS 驗證。發布既有 Sites 後同步私人外掛，確認工具實際可用及未授權呼叫拒絕；勿將 Cloudflare 資料切回 Sites D1。
+5. 沿用 R1–R4 已通過的本機合成資料測試。部署後只驗證受影響正式 API/MCP（讀取、必要隔離合成寫入），以及由站主自行操作第 4 節的頁面。無法驗證即如實留待辦，不重跑無關模組。
+6. 12/21 會議確認個資告知、角色權限、保留期限及送件備援，按實際決議局部調整；站主核准後才開始真人資料收件。
+
+### 開啟位置
+
+- [正式網站](https://rainbow-punch.e64009117.workers.dev/) ／ [隊務後台](https://rainbow-punch.e64009117.workers.dev/central) ／ [公開隊員清單](https://rainbow-punch.e64009117.workers.dev/members)
+- [Cloudflare 控制台](https://dash.cloudflare.com/)（Workers & Pages → rainbow-punch，及 D1 資料庫）
+- [共用開發及交接紀錄](race-registration-plan.md)
+
+## 6. 下一輪預留
+
+隊員繳款功能等站主討論需求後開工。與賽務資料權限、財務可見範圍一起確認，但不預先新增資料表、頁面或工具。尚未決議前不假設收費方式。

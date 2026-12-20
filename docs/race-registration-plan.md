@@ -43,7 +43,7 @@
 | R2 | 補件與主檔一致：伺服器限定隊員只改五項個人資料，組別唯讀；固定欄位與主檔讀取一致，舊補件值不能遮蔽最新個人資料，沿用必要驗證與稽核。 | worker/races.js、web/race-entry.js | 程式及合成資料 API 測試完成；等待 R1 migration／部署 |
 | R3 | 舊流程與 CSV 收尾：關閉不再需要的欄位設定／截止日／狀態／送件及清除寫入入口，保留相容資料結構；匯出與幹部選定名單及備取組別一致，清掉舊介面提示與多餘按鈕，避免誤刪。 | worker/races.js、worker/index.js、web/admin.js、drizzle/0020 | 程式及合成資料 API 測試完成；等待正式 migration／部署 |
 | R4 | MCP 賽事工具：新增 race_query、race_manage，先支援賽事、選人名單、組別與缺件摘要，沿用授權、版本與稽核，更新並驗證既有 Sites relay 帳號及工具清單；敏感資料能力等會議決議。 | worker/mcp-schema.js、worker/mcp.js、worker/races.js、Sites relay | Worker 程式與合成測試完成；正式 Sites relay 同步及發布待辦 |
-| R5 | 會議決議及上線驗收：依決議處理個資告知、可見範圍、保留期限、帳號強化、送件備援與備份；用合成資料跑必要受影響流程，站主實際操作驗收後再決定真人收件。 | docs/race-registration-launch-checklist.md、會議提案及受影響程式 | 等待會議 |
+| R5 | 會議決議及上線驗收：依決議處理個資告知、可見範圍、保留期限、帳號強化、送件備援與備份；用合成資料跑必要受影響流程，站主實際操作驗收後再決定真人收件。 | docs/race-registration-launch-checklist.md、會議提案及受影響程式 | 上線清單與會議資料已同步；待正式 migration／部署、Sites 轉接、站主驗收及會議決議 |
 
 ### 交接方式
 
@@ -62,6 +62,8 @@
 - 本機測試新增 MCP 工具清單、未授權拒絕、選人去重、分頁、組別及版本衝突、移出、稽核、欄位白名單、既有 site_query／site_export 隔離、合成 ECDSA 簽章的完整 Sites → Cloudflare 查詢及寫入與重送拒絕。非正式外掛／資料實測。
 - Sites relay 正式站（彩虹重擊 Rainbow Punch，project appgprj_6b21ef81e77481918e5e0c262b0b1eb8，v36，保留現有公開網站與站主私人 MCP 驗權）已辨識。原始碼存取因 Git TLS 憑證鏈不受信任而停止，未變更或發布 Sites。待正式 Cloudflare 套用 0019、0020、發布同一 Worker 後，取得可信 Git 連線，在既有 Sites relay 同步 `worker/mcp-schema.js` 的兩個工具宣告及必要版本資訊、保留原轉接和驗權、不接回 Sites D1；發布既有 Site、同步既有私人外掛工具清單，實際查詢並以合成資料驗證寫入。不另建新 Sites 或外掛。
 - 正式發布仍待確認正式 D1 0019、0020 migrations 依序套用及部署；無正式 D1 工具，未推 main。先確認資料備份／遷移順序、部署與快取狀態，再同步 relay；站主自行瀏覽驗收，AI 不主動操作瀏覽器。
+
+- R5 於 2026-12-20 整理 [正式部署／驗收清單](race-registration-launch-checklist.md) 與 [會議提案](race-registration-meeting-proposal.md)。確認 `wrangler.jsonc` 指向原 D1 且 migration 目錄正確；無正式 Cloudflare 管理能力，尚未確認實際部署指令及 D1 遷移狀態。沿用 R4 合成資料測試，不重跑未異動程式；正式部署及會議決議前不得宣稱完成上線驗收。下一個接手點為清單第 5 節，依序處理正式 D1、main 同步及 Worker、Sites relay。隊員繳款可先討論需求，不先開發。
 
 ## 第三輪預留：隊員繳款功能（尚未討論需求）
 

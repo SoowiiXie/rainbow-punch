@@ -55,7 +55,7 @@ flowchart LR
 
 1. **共享 AI 外掛（MCP）**：
    - *現況*：已完成 9 項工具並於站主私人 ChatGPT Sites 外掛穩定運作。
-   - *下一步*：先新增站主私人 MCP 的賽事查詢與管理工具（現有 9 項尚無此功能），同步 Cloudflare Worker 與 Sites 轉接；幹部共享授權另待決議。
+   - *下一步*：第二輪工作分支已新增站主私人 MCP `race_query`／`race_manage` 並通過合成資料測試。正式 MCP 仍為 9 項；待 D1 migration、Cloudflare Worker 部署、Sites relay 工具清單與私人外掛同步後才可使用。幹部共享授權另待決議。
 2. **多 AI 協作開發流程**：
    - *現況*：已實際由 ChatGPT、Muse、Antigravity 與 GitHub Copilot 透過共同的 Git 規範與自動部署協作維護。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
@@ -203,6 +203,6 @@ npm run test:races
 
 ### 技術組成
 
-Cloudflare Workers（邊緣運算與 API）、D1（SQLite 資料庫，含循序 migration）、R2（private bucket 附件儲存），前端為手機優先的輕量介面；依站主交接，R2 上傳與補件表單已實測；本次原始碼查核未重跑正式環境。第二輪 R1–R3 已在工作分支完成程式及合成資料 API 測試：隊員共用照片由 member_race_attachments 保存，組別直接記於 race_entries.group_name，可選組別記於 race_events.groups_json；舊欄位與補件值保留但不再由正式流程讀寫。正式站仍待 0019、0020 migrations 與部署。系統與既有排船、公告共用同一套帳號、權限與稽核基礎設施。
+Cloudflare Workers（邊緣運算與 API）、D1（SQLite 資料庫，含循序 migration）、R2（private bucket 附件儲存），前端為手機優先的輕量介面；依站主交接，R2 上傳與補件表單已實測；本次原始碼查核未重跑正式環境。第二輪 R1–R4 已在工作分支完成程式及合成資料 API 測試：隊員共用照片由 member_race_attachments 保存，組別直接記於 race_entries.group_name，可選組別記於 race_events.groups_json；舊欄位與補件值保留但不再由正式流程讀寫。正式站仍待 0019、0020 migrations 與部署，私人 MCP 賽事工具亦待 Sites relay 同步。系統與既有排船、公告共用同一套帳號、權限與稽核基礎設施。
 
 </details>
