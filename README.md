@@ -4,11 +4,11 @@
 
 - **正式網站**：https://rainbow-punch.e64009117.workers.dev/
 - **程式碼授權**：[MIT License](LICENSE)（正式隊徽與美術素材除外，詳見[授權說明](#授權)）
-- **協作與技術**：ChatGPT（GPT）主導架構與排船等核心功能、Muse 主導賽事報名與隊員登錄系統開發（固定賽事欄位、搜尋選人名單、永久資料帶出、限時補件連結、賽務授權、CSV 匯出與照片管理）、Antigravity／GitHub Copilot 參與介面、文件與流程改進，Gemini 透過隊員的 PR 加入頁尾署名。Cloudflare Workers、D1 與 R2 提供部署、資料庫與附件儲存，並以 Google Sheets API 唯讀串接既有排船試算表。
+- **協作與技術**：ChatGPT（GPT）主導架構與排船等核心功能、Muse 主導賽事報名與隊員登錄系統開發（固定賽事欄位、搜尋選人名單、永久資料帶出、限時補件連結、賽務授權、CSV 匯出與照片管理）、Antigravity／GitHub Copilot 參與介面、文件與流程改進，Gemini 也參與專案協作。Cloudflare Workers、D1 與 R2 提供部署、資料庫與附件儲存，並以 Google Sheets API 唯讀串接既有排船試算表。
 
 > **English Overview**
 >
-> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)**, with race registration and member enrollment led by **Muse**, and refined alongside **Antigravity** and **GitHub Copilot**—it runs in production on **Cloudflare Workers + D1 + R2** (private bucket for registration attachments) with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge. A team member used **Gemini** to contribute its footer credit through a GitHub pull request.
+> **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan. Built and maintained collaboratively with AI—architected with **ChatGPT (GPT)**, with race registration and member enrollment led by **Muse**, and with contributions from **Antigravity**, **GitHub Copilot**, and **Gemini**—it runs in production on **Cloudflare Workers + D1 + R2** (private bucket for registration attachments) with read-only **Google Sheets API** integration and a private **ChatGPT Sites MCP** bridge.
 >
 > The platform handles daily practices, left/right boat weight balancing and seating snapshots, live river-condition monitoring, and themed announcements. Its race-registration system—built for a roster of 100+ members—is designed to reduce the spreadsheet and chat follow-up required of volunteer officers: permanent member profiles are registered once and carried into each race automatically, missing items are computed per entry, and members complete only their own gaps through expiring, account-free supplement links. Officer-scoped permissions, CSV export for organizer submission, R2 attachment storage with image previews, and audit logging support a mobile-first workflow for Taiwan's race-entry requirements. Use with real member data is pending team approval and the checks in the [launch checklist](docs/race-registration-launch-checklist.md). Code is **MIT-licensed** (team logos and campaign artwork excluded), developed under explicit multi-AI Git conventions in [`AGENTS.md`](AGENTS.md) with optimistic locking, audit logging, and business-data JSON export (excluding private race profiles and attachments).
 
@@ -57,7 +57,7 @@ flowchart LR
    - *現況*：已完成 9 項工具並於站主私人 ChatGPT Sites 外掛穩定運作。
    - *下一步*：先新增站主私人 MCP 的賽事查詢與管理工具（現有 9 項尚無此功能），同步 Cloudflare Worker 與 Sites 轉接；幹部共享授權另待決議。
 2. **多 AI 協作開發流程**：
-   - *現況*：ChatGPT、Muse、Antigravity 與 GitHub Copilot 依共同規範協作。隊員也已使用 Gemini 完成頁尾署名的分支、PR 與站主合併流程。 [PR #4](https://github.com/SoowiiXie/rainbow-punch/pull/4)
+   - *現況*：ChatGPT、Muse、Antigravity、GitHub Copilot 與 Gemini 依共同規範參與協作。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
 3. **LINE Bot 查詢入口**：
    - *現況*：規劃中（可沿用維護者既有 LINE Bot 專案經驗）。
