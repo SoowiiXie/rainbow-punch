@@ -204,8 +204,10 @@ async function api(request, env, url) {
     throw new RequestError(405, '此操作不適用。');
   }
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
-  if (profilePurge) return memberRaceDataPurgeApi(request, env, method,
-    decodeURIComponent(profilePurge[1]), account);
+  if (profilePurge) {
+    requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
+    throw new RequestError(405, '清除賽務資料已停用，請使用停用隊員功能。');
+  }
   const profileAttachments = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/attachments(?:\/([a-f0-9-]{36}))?$/);
   if (profileAttachments) return memberAttachmentsApi(request, env, method,
     decodeURIComponent(profileAttachments[1]), account, profileAttachments[2]);

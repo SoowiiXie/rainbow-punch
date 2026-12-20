@@ -12,7 +12,7 @@ const events = {
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
   'race.created': '新增賽事', 'race.updated': '修改賽事草稿',
   'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
-  'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
+  'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.group_updated': '更新參賽組別', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
   'member_profile.updated': '更新隊員賽務資料',
   'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
   'race_demo.seeded': '建立測試賽事與隊員', 'race_officers.updated': '指派賽務',
@@ -266,20 +266,11 @@ ${race.id ? '<button class="subtle" type="button" data-action="clear-race">取�
 function raceOfficerForm(race) {
   const assigned = new Set((race.officers ?? []).map(officer => officer.account_id));
   return `<form class="admin-form" data-form="race-officers" data-id="${esc(race.id)}">
-<p>指派賽務（一般管理員）：被指派者只能處理這場賽事的報名名單、補件、連結、匯出與送件。</p>
+<p>指派賽務（一般管理員）：被指派者只能處理這場賽事的報名名單、補件連結與匯出。</p>
 ${session.raceAccounts.length ? session.raceAccounts.map(account =>
   `<label class="check"><input type="checkbox" name="account_ids" value="${esc(account.id)}" ${assigned.has(account.id) ? 'checked' : ''}>${esc(account.position)}（${esc(account.username)}）</label>`).join('')
   : '<p>還沒有啟用中的一般管理員帳號，請先到職位帳號建立。</p>'}
 <div class="admin-actions"><button class="subtle">儲存賽務指派</button></div></form>`;
-}
-
-function raceSubmissionForm(race) {
-  return `<form class="admin-form" data-form="race-submission" data-id="${esc(race.id)}" data-version="${esc(race.version)}">
-<p>${race.submitted_at ? '已送件：' + esc(race.submitted_at.replace('T', ' ').slice(0, 16)) : '尚未標記送件'}</p>
-<label>送件備註（證明連結或說明）<input name="submission_note" maxlength="1000" value="${esc(race.submission_note)}"></label>
-<div class="admin-actions">${race.submitted_at
-  ? '<button class="subtle" name="submitted" value="1">更新送件備註</button><button class="danger" name="submitted" value="0">取消送件標記</button>'
-  : '<button class="subtle" name="submitted" value="1">標記已送件</button>'}</div></form>`;
 }
 
 async function showRaces() {
@@ -291,7 +282,7 @@ async function showRaces() {
   const isSuper = session.account?.role === 'super';
   panel.innerHTML = `${isSuper ? `<section class="admin-card" id="race-editor"><h2>新增賽事</h2>${raceForm()}</section>
 <section class="admin-card"><h2>實測用測試資料</h2>
-<p>一鍵建立「範例賽事（測試）」、範例欄位與停用的「測試隊員」（合成資料，已勾入報名名單，缺件只剩參賽組別），可直接實測欄位設定、報名名單與補件連結。重複按不會重複建立；測試隊員已停用並標記測試，不參與排船。賽事目前沒有刪除功能，測試後可把隊員移出名單、刪除欄位。</p>
+<p>一鍵建立「範例賽事（測試）」與停用的「測試隊員」（合成資料，已勾入報名名單，缺件只剩參賽組別），可直接實測報名名單與補件連結。重複按不會重複建立；測試隊員已停用並標記測試，不參與排船。賽事目前沒有刪除功能，測試後可把隊員移出名單。</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">建立測試賽事與隊員</button></div></section>` : ''}
 <section class="admin-card"><h2>${isSuper ? '賽事列表' : '我被指派的賽事'}</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
 <strong>${esc(race.name)}</strong>
@@ -299,7 +290,7 @@ async function showRaces() {
 <div class="admin-actions">${isSuper ? `<button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
 ` : ''}
 <button class="subtle" type="button" data-action="race-entries" data-id="${esc(race.id)}">報名名單</button>
-<a class="button subtle" href="/api/admin/races/${esc(race.id)}/export?include_pending=1" download>匯出名單 CSV</a></div>
+<a class="button subtle" href="/api/admin/races/${esc(race.id)}/export" download>匯出名單 CSV</a></div>
 ${isSuper ? raceOfficerForm(race) : ''}</li>`).join('')}</ul>` : `<p>${isSuper ? '還沒有賽事。' : '還沒有被指派的賽事，請聯絡超級管理員指派。'}</p>`}</section>`;
 }
 
@@ -309,55 +300,6 @@ function editRace(race = {}) {
   editor.querySelector('input').focus();
 }
 
-const raceFieldTypes = [
-  ['text', '單行文字'], ['textarea', '多行文字'], ['number', '數字'],
-  ['date', '日期'], ['select', '下拉選單'], ['checkbox', '勾選'],
-];
-const raceFieldTypeName = type => raceFieldTypes.find(([value]) => value === type)?.[1] ?? type;
-
-function raceFieldForm(field = {}) {
-  const options = Array.isArray(field.options) ? field.options.join('\n') : '';
-  return `<form class="admin-form" data-form="race-field" data-id="${esc(field.id)}" data-version="${esc(field.version)}">
-<label>欄位名稱<input name="label" maxlength="80" required value="${esc(field.label)}"></label>
-<div class="form-grid"><label>欄位類型<select name="field_type">${raceFieldTypes.map(([value, label]) =>
-    `<option value="${value}" ${field.field_type === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-<label>排序<input name="sort_order" type="number" min="0" max="9999" step="1" value="${esc(field.sort_order ?? '')}" placeholder="留白自動排最後"></label>
-<label>永久資料帶入<select name="profile_source"><option value="">不帶入，隊員補件</option>${[['name','姓名'],['nickname','暱稱'],['contact','聯絡電話'],['emergency_name','緊急聯絡人'],['emergency_phone','緊急聯絡人電話'],['emergency_contact','緊急聯絡人＋電話（舊合併）'],['birthday','生日'],['weight','體重'],['preference','慣用槳側']].map(([value,label]) => `<option value="${value}" ${field.profile_source === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
-<label class="check"><input type="checkbox" name="required" ${field.required ? 'checked' : ''}>必填</label>
-<label>下拉選項（每行一項，僅下拉選單需要）<textarea name="options" rows="4" maxlength="4000">${esc(options)}</textarea></label>
-<small>這裡只設定欄位定義，不收集報名資料；正式欄位待核准的空白報名表確認。</small>
-<div class="admin-actions"><button>${field.id ? '儲存變更' : '新增欄位'}</button>
-${field.id ? '<button class="subtle" type="button" data-action="clear-race-field">取消編輯</button>' : ''}</div></form>`;
-}
-
-async function showRaceFields(raceId = session.raceFieldRaceId) {
-  const panel = document.querySelector('#panel');
-  const race = session.races.find(item => item.id === raceId);
-  const { fields } = await api('/admin/races/' + raceId + '/fields');
-  if (!panel.isConnected || session.tab !== 'races') return;
-  session.raceFieldRaceId = raceId;
-  session.raceFields = fields;
-  panel.innerHTML = `<section class="admin-card" id="race-field-editor"><h2>${esc(race?.name ?? '賽事')}｜欄位設定</h2>${raceFieldForm()}
-<div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
-<section class="admin-card"><h2>欄位列表</h2>${fields.length ? `<ul class="admin-list">${fields.map((field, index) => `<li>
-<strong>${esc(field.label)}</strong><p>${esc(raceFieldTypeName(field.field_type))}${field.required ? ' · 必填' : ' · 選填'} · 排序 ${esc(field.sort_order)}</p>
-${field.profile_source ? `<p>由永久資料帶入：${esc(field.profile_source)}</p>` : ''}${field.options?.length ? `<p>選項：${field.options.map(esc).join('、')}</p>` : ''}
-<div class="admin-actions"><button class="subtle" type="button" data-action="edit-race-field" data-id="${esc(field.id)}">編輯</button>
-<button class="subtle" type="button" data-action="move-race-field" data-id="${esc(field.id)}" data-direction="-1" ${index === 0 ? 'disabled' : ''}>上移</button>
-<button class="subtle" type="button" data-action="move-race-field" data-id="${esc(field.id)}" data-direction="1" ${index === fields.length - 1 ? 'disabled' : ''}>下移</button>
-<button class="danger" type="button" data-action="delete-race-field" data-id="${esc(field.id)}">刪除</button></div></li>`).join('')}</ul>` : '<p>還沒有設定欄位。</p>'}</section>`;
-}
-
-function editRaceField(field = {}) {
-  const editor = document.querySelector('#race-field-editor');
-  const race = session.races.find(item => item.id === session.raceFieldRaceId);
-  editor.innerHTML = `<h2>${esc(race?.name ?? '賽事')}｜${field.id ? '編輯欄位' : '欄位設定'}</h2>${raceFieldForm(field)}
-<div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div>`;
-  editor.querySelector('input').focus();
-}
-
-const raceProcessingStatuses = [['pending', '待處理'], ['confirmed', '已確認'], ['rejected', '不受理']];
-const raceStatusName = (options, value) => options.find(([key]) => key === value)?.[1] ?? value;
 const staleWarning = (...times) => {
   const latest = times.filter(Boolean).sort().at(-1);
   if (!latest) return '⚠ 賽務資料尚未登錄';
@@ -389,35 +331,33 @@ function raceMemberPicker(query = '') {
   return matches.map(member => `<label class="check"><input type="checkbox" name="member_ids" value="${esc(member.id)}" ${member.enrolled ? 'checked' : ''}>#${esc(String(member.serial_no ?? '').padStart(3, '0'))} ${esc(raceMemberName(member))}${member.active ? '' : '（停用）'}</label>`).join('');
 }
 
-function raceValueInput(field) {
-  const name = 'field_' + field.field_id;
-  if (field.field_type === 'textarea') return `<textarea name="${name}" rows="3" maxlength="5000">${esc(field.value ?? '')}</textarea>`;
-  if (field.field_type === 'select') return `<select name="${name}"><option value="">請選擇</option>${field.options.map(option => `<option value="${esc(option)}" ${option === field.value ? 'selected' : ''}>${esc(option)}</option>`).join('')}</select>`;
-  if (field.field_type === 'checkbox') return `<input type="checkbox" name="${name}" value="1" ${field.value === '1' ? 'checked' : ''}>`;
-  const type = field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text';
-  return `<input type="${type}" name="${name}" maxlength="1000" value="${esc(field.value ?? '')}">`;
+function raceGroupInput(entry, groups) {
+  const options = [...new Set([...groups, ...(entry.group_name ? [entry.group_name] : [])])];
+  return '<select name="group_name"><option value="">尚未選船別</option>' + options.map(option =>
+    '<option value="' + esc(option) + '"' + (option === entry.group_name ? ' selected' : '') + '>' +
+    esc(option) + '</option>').join('') + '</select>';
 }
 
 async function showRaceEntries(raceId = session.raceEntryRaceId) {
   const panel = document.querySelector('#panel');
   const race = session.races.find(item => item.id === raceId);
-  const [{ entries, members }, { links }] = await Promise.all([
+  const [{ entries, members, groups }, { links }] = await Promise.all([
     api('/admin/races/' + raceId + '/entries'), api('/admin/races/' + raceId + '/links')]);
   if (!panel.isConnected || session.tab !== 'races') return;
   session.raceEntryRaceId = raceId;
   session.raceEntries = entries;
   session.raceMembers = members;
   session.raceLinks = links;
-  const isSuper = session.account?.role === 'super';
   panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? '賽事')}｜報名名單</h2>${raceEntryForm()}
-${isSuper ? '<p>保留期限到期後，可清除本場全部補件值（名單、欄位、永久資料與共用照片保留）。</p><div class="admin-actions"><button class="danger" type="button" data-action="purge-race-supplements">清除本場補件資料</button></div>' : ''}
+<p>名單共 ${entries.length} 人（含備取），CSV 匯出全部名單，缺件欄位留白。</p>
+<a class="button subtle" href="/api/admin/races/${esc(raceId)}/export" download>匯出名單 CSV</a>
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
 <section class="admin-card"><h2>報名隊員與缺件</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
 <p>${entry.missing.length ? '⚠ 資料不全，尚缺：' + esc(entry.missing.join('、')) : '必填欄位已齊全'}${entry.attachments?.length ? '' : ' · ⚠ 缺參賽個人照片'}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
 <p>永久資料：聯絡電話${entry.profile.contact ? '已填' : '未填'} · 緊急聯絡人${entry.profile.emergency_contact_name ? '已填' : '未填'} · 緊急聯絡人電話${entry.profile.emergency_contact_phone ? '已填' : '未填'} · 生日${entry.profile.birthday ? '已填' : '未填'}</p>
 ${entry.fields.filter(field => field.profile_source).map(field => `<p>${esc(field.label)}：${esc(field.value ?? '尚未填寫')}</p>`).join('')}
-${entry.fields.filter(field => !field.profile_source).map(field => `<form class="admin-form" data-form="race-entry-values" data-id="${esc(entry.id)}"><label>${esc(field.label)}（幹部選）${raceValueInput(field)}</label></form>`).join('')}
+<form class="admin-form" data-form="race-entry-group" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}"><label>參賽組別（幹部選）${raceGroupInput(entry, groups ?? [])}</label></form>
 <p>參賽個人照片：${entry.attachments?.length ? '' : '尚無'}</p>
 ${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
 <p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</small></p>
@@ -426,15 +366,7 @@ ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(race
 <button class="danger" type="button" data-action="delete-race-attachment" data-id="${esc(item.id)}" data-entry-id="${esc(entry.id)}">刪除參賽個人照片</button></div></li>`).join('')}</ul>` : ''}
 <div class="admin-actions"><button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">移出名單</button></div></li>`).join('')}</ul>` : '<p>還沒有報名隊員，請在上方勾選。</p>'}</section>
 <section class="admin-card"><h2>隊員補件限時連結</h2>
-<p>一人一場專屬連結，隊員點開只填自己的缺件欄位，不需辦帳號；請用已確認的管道私下傳給隊員，不要公開張貼。重新產生會撤銷該隊員先前的連結。</p>
-${session.raceLinkOnce ? `<form class="admin-form"><label>新連結（只顯示這一次，請立即複製傳給隊員）
-<input id="race-link-once" readonly value="${esc(session.raceLinkOnce)}"></label>
-<div class="admin-actions"><button type="button" data-action="copy-race-link">複製連結</button></div></form>` : ''}
-<form class="admin-form" data-form="race-link">
-<div class="form-grid"><label>隊員<select name="member_id" required>${members.map(member =>
-    `<option value="${esc(member.id)}">${esc(raceMemberName(member))}${member.active ? '' : '（停用）'}</option>`).join('')}</select></label>
-<label>有效天數<input name="days" type="number" min="1" max="30" value="7" required></label></div>
-<div class="admin-actions"><button>產生補件連結</button></div></form>
+<p>請在隊員清單的賽務資料編輯頁產生個人補件連結。</p>
 ${links.length ? `<ul class="admin-list">${links.map(link => `<li>
 <strong>${esc(raceMemberName({ name: link.member_name, nickname: link.member_nickname }))}</strong>
 <p>${{ active: '有效', expired: '已過期', revoked: '已撤銷' }[link.status] ?? esc(link.status)} · 到期：${esc(link.expires_at.replace('T', ' ').slice(0, 16))}${link.last_used_at ? ' · 最後使用：' + esc(link.last_used_at.replace('T', ' ').slice(0, 16)) : ''}</p>
@@ -586,9 +518,7 @@ async function loadMemberRaces(memberId) {
     const { races } = await api('/admin/member-profiles/' + encodeURIComponent(memberId) + '/races');
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
     target.innerHTML = races.length ? '<h3>歷史賽事</h3>' + races.map(race => {
-      const group = race.fields.find(field => !field.profile_source)?.value;
-      return `<p>${esc(race.race_name)}｜${esc(group ?? '尚未選船別')}${race.missing.length ? ' ⚠ 尚缺：' + esc(race.missing.join('、')) : ''}</p>
-<div data-member-race-link="${esc(race.race_id)}"></div>`; }).join('') : '';
+      return `<p>${esc(race.race_name)}｜${esc(race.group_name ?? '尚未選船別')}</p>`; }).join('') : '';
     const slot = document.querySelector('#member-race-link-slot');
     if (slot && races.length) slot.innerHTML = races.map(race =>
       '<button class="subtle" type="button" data-action="member-race-link" data-race-id="' + esc(race.race_id) +
@@ -797,62 +727,23 @@ app.addEventListener('submit', async event => {
           message(id ? '賽事草稿已更新。' : '賽事草稿已新增。');
         }
         break;
-      case 'race-field':
-        data.required = Boolean(data.required);
-        if (data.field_type !== 'select') data.options = '';
-        if (id) data.version = Number(form.dataset.version);
-        await api('/admin/races/' + session.raceFieldRaceId + '/fields' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
-        await showRaceFields();
-        message(id ? '賽事欄位已更新。' : '賽事欄位已新增。');
-        break;
       case 'race-entry':
         await api('/admin/races/' + session.raceEntryRaceId + '/entries', 'POST',
           { member_ids: new FormData(form).getAll('member_ids') });
         await showRaceEntries();
         message('報名名單已儲存。');
         break;
-      case 'race-entry-values': {
-        const values = {};
-        for (const [key, value] of Object.entries(data)) {
-          if (key.startsWith('field_')) values[key.slice(6)] = value;
-        }
-        await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + id + '/values', 'PUT',
-          { values, checked: Boolean(data.checked) });
+      case 'race-entry-group':
+        await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + id, 'PATCH',
+          { group_name: data.group_name, version: Number(form.dataset.version) });
         await showRaceEntries();
-        message('補件值已儲存。');
+        message('參賽組別已儲存。');
         break;
-      }
-      case 'member-race-values': {
-        const values = {};
-        for (const [key, value] of Object.entries(data)) {
-          if (key.startsWith('field_')) values[key.slice(6)] = value;
-        }
-        await api('/admin/races/' + form.dataset.raceId + '/entries/' + id + '/values', 'PUT',
-          { values, checked: false });
-        await loadMemberRaces(form.dataset.memberId);
-        message('賽事資料已儲存。');
-        break;
-      }
-      case 'race-link': {
-        data.days = Number(data.days);
-        const created = await api('/admin/races/' + session.raceEntryRaceId + '/links', 'POST', data);
-        session.raceLinkOnce = created.url;
-        await showRaceEntries();
-        message('限時連結已產生，只顯示這一次，請立即複製。');
-        break;
-      }
       case 'race-officers':
         await api('/admin/races/' + id + '/officers', 'PUT',
           { account_ids: new FormData(form).getAll('account_ids') });
         await showRaces();
         message('賽務指派已儲存。');
-        break;
-      case 'race-submission':
-        await api('/admin/races/' + id + '/submission', 'PUT',
-          { submitted: event.submitter?.value === '1', submission_note: data.submission_note,
-            version: Number(form.dataset.version) });
-        await showRaces();
-        message(event.submitter?.value === '1' ? '已標記送件。' : '已取消送件標記。');
         break;
       case 'member-create': {
         const created = await api('/admin/dispatch/member', 'POST',
@@ -956,7 +847,7 @@ app.addEventListener('change', async event => {
   }
   const form = event.target.closest?.('form[data-form]');
   if (!form || form.dataset.busy) return;
-  if (form.dataset.form === 'race-entry-values') { form.requestSubmit(); return; }
+  if (form.dataset.form === 'race-entry-group') { form.requestSubmit(); return; }
   const entryId = form.dataset.id;
   if (form.dataset.form === 'race-attachment-upload' && event.target.name === 'file' &&
       event.target.files?.length) {
@@ -985,33 +876,7 @@ app.addEventListener('change', async event => {
     }
     return;
   }
-  if (form.dataset.form === 'race-entry-process' && event.target.name === 'processing_status') {
-    form.dataset.busy = '1';
-    const previous = form.dataset.currentStatus;
-    const removeButton = form.querySelector('[data-action="remove-race-entry"]');
-    event.target.disabled = true;
-    if (removeButton) removeButton.disabled = true;
-    setRaceEntryStatus(entryId, 'process', '處理狀態儲存中…', 'neutral');
-    try {
-      await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + entryId, 'PATCH',
-        { processing_status: event.target.value, version: Number(form.dataset.version) });
-      await showRaceEntries();
-      setRaceEntryStatus(entryId, 'process', '✓ 處理狀態已儲存。');
-    } catch (error) {
-      if (error.status === 401) showLogin();
-      else {
-        event.target.value = previous;
-        setRaceEntryStatus(entryId, 'process',
-          error instanceof ApiError ? error.message : '處理狀態儲存失敗，請稍後再試。', 'error');
-      }
-    } finally {
-      if (form.isConnected) {
-        event.target.disabled = false;
-        if (removeButton) removeButton.disabled = false;
-        delete form.dataset.busy;
-      }
-    }
-  }
+
 });
 
 window.addEventListener('popstate', async () => {
@@ -1069,9 +934,6 @@ app.addEventListener('click', async event => {
         message(seeded.changed ? '測試賽事與隊員已建立，可到「範例賽事（測試）」的報名名單實測。' : '測試資料已存在，沒有重複建立。');
         break;
       }
-      case 'race-fields':
-        await showRaceFields(id);
-        break;
       case 'race-entries':
         await showRaceEntries(id);
         break;
@@ -1085,38 +947,6 @@ app.addEventListener('click', async event => {
         session.raceLinkOnce = null;
         await showRaces();
         break;
-      case 'edit-race-field':
-        editRaceField(session.raceFields.find(field => field.id === id));
-        break;
-      case 'clear-race-field':
-        editRaceField();
-        break;
-      case 'delete-race-field': {
-        const field = session.raceFields.find(item => item.id === id);
-        if (confirm('確定要刪除欄位「' + field.label + '」？')) {
-          await api('/admin/races/' + session.raceFieldRaceId + '/fields/' + id, 'DELETE', { version: field.version });
-          await showRaceFields();
-          message('賽事欄位已刪除。');
-        }
-        break;
-      }
-      case 'move-race-field': {
-        const index = session.raceFields.findIndex(field => field.id === id);
-        const other = session.raceFields[index + Number(button.dataset.direction)];
-        const field = session.raceFields[index];
-        if (field && other) {
-          const orders = field.sort_order === other.sort_order
-            ? [index * 10, (index + Number(button.dataset.direction)) * 10]
-            : [other.sort_order, field.sort_order];
-          await api('/admin/races/' + session.raceFieldRaceId + '/fields/' + field.id, 'PATCH',
-            { sort_order: orders[0], version: field.version });
-          await api('/admin/races/' + session.raceFieldRaceId + '/fields/' + other.id, 'PATCH',
-            { sort_order: orders[1], version: other.version });
-          await showRaceFields();
-          message('欄位順序已更新。');
-        }
-        break;
-      }
       case 'member-race-link': {
         const created = await api('/admin/races/' + button.dataset.raceId + '/links', 'POST',
           { member_id: button.dataset.memberId, days: 7 });
@@ -1134,7 +964,7 @@ app.addEventListener('click', async event => {
         break;
       }
       case 'remove-race-entry':
-        if (confirm('確定要把這位隊員移出報名名單？補件值會一併刪除。')) {
+        if (confirm('確定要把這位隊員移出報名名單？隊員賽務資料及照片仍保留。')) {
           await api('/admin/races/' + session.raceEntryRaceId + '/entries/' + id, 'DELETE',
             { version: Number(button.dataset.version) });
           await showRaceEntries();
@@ -1154,26 +984,6 @@ app.addEventListener('click', async event => {
           await loadMemberAttachments(button.dataset.memberId);
           const status = document.querySelector('[data-member-attachment-status]');
           if (status) inlineStatus(status, '參賽個人照片已刪除。', 'success');
-        }
-        break;
-      case 'purge-race-supplements':
-        if (confirm('確定要清除本場全部補件值？共用照片會保留，此操作無法復原。') &&
-            confirm('再次確認：名單、永久資料與共用照片保留，本場補件值全數清除。')) {
-          const result = await api('/admin/races/' + session.raceEntryRaceId + '/purge-supplements',
-            'POST', { confirm: true });
-          await showRaceEntries();
-          message('已清除補件值 ' + result.purged.values + ' 筆、參賽個人照片 ' + result.purged.attachments + ' 張。');
-        }
-        break;
-      case 'purge-member-race-data':
-        if (confirm('確定要清除這位隊員的賽務資料（永久資料、補件值、參賽個人照片與補件連結）？此操作無法復原。') &&
-            confirm('再次確認：排船名冊保留，賽務資料全數清除。')) {
-          const result = await api('/admin/member-profiles/' + encodeURIComponent(id) + '/purge',
-            'POST', { confirm: true });
-          if (session.tab === 'member-list') await showMemberList(); else await showMembers();
-          message('已清除賽務資料：永久資料 ' + result.purged.profiles + ' 筆、補件值 ' +
-            result.purged.values + ' 筆、參賽個人照片 ' + result.purged.attachments + ' 張、連結 ' +
-            result.purged.links + ' 條。');
         }
         break;
       case 'revoke-race-link':
