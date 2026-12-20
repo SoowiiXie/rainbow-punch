@@ -1299,7 +1299,74 @@ try {
   const toolsList = await worker.fetch(new Request('https://test.invalid/mcp', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env);
-  assert.doesNotMatch(await toolsList.text(), /race|attachment|賽事|附件/);
+  const listedTools = (await toolsList.json()).result.tools.map(t => t.name);
+  assert.ok(listedTools.includes('race_query') && listedTools.includes('race_manage'));
+  const raceMcp = async (name,args,status) => {
+    const response = JSON.parse(await mcpCall(name,args));
+    const data = JSON.parse(response.result.content[0].text);
+    if (status) { assert.equal(response.result.isError,true); assert.equal(data.status,status); }
+    else assert.ok(!response.result.isError,JSON.stringify(data));
+    return data;
+  };
+  const unauthorized = await worker.fetch(new Request('https://test.invalid/mcp', {
+    method:'POST', headers:{ 'Content-Type':'application/json',
+      'oai-authenticated-user-email':'not-owner@test.invalid','oai-authenticated-user-id':'other' },
+    body:JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',
+      params:{name:'race_manage',arguments:{action:'create_race',name:'禁止新增'}}}) }),env);
+  assert.equal(unauthorized.status,403);
+  const mcpRace = await raceMcp('race_manage',{action:'create_race',name:'MCP 合成賽事',groups:['測試組','備取']});
+  await raceMcp('race_manage',{action:'update_race',race_id:mcpRace.id,version:1,name:'MCP 合成更新'});
+  await raceMcp('race_manage',{action:'update_race',race_id:mcpRace.id,version:1,name:'舊版本'},409);
+  const queried = await raceMcp('race_query',{section:'races',race_id:mcpRace.id});
+  assert.equal(queried.items[0].name,'MCP 合成更新');
+  assert.equal(queried.items[0].version,2);
+  assert.equal((await raceMcp('race_query',{section:'races',q:'MCP 合成',limit:1})).total,1);
+  await raceMcp('race_query',{section:'entries'},400);
+  await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'});
+  await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member-2'});
+  await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'});
+  let roster = await raceMcp('race_query',{section:'entries',race_id:mcpRace.id});
+  assert.equal(roster.total,2);
+  const mcpEntry = roster.items.find(e=>e.member_id==='synthetic-member');
+  assert.deepEqual(Object.keys(mcpEntry).sort(),['id','race_id','member_id','serial_no','nickname','active','group_name','version','missing','has_photo'].sort());
+  assert.doesNotMatch(JSON.stringify(roster),/synthetic-contact|合成隊員證件-secret|profile_contact|birthday|object_key|filename|token/);
+  assert.ok(Array.isArray(mcpEntry.missing));
+  assert.equal((await raceMcp('race_query',{section:'entries',race_id:mcpRace.id,limit:1})).nextOffset,1);
+  await raceMcp('race_manage',{action:'set_group',race_id:mcpRace.id,entry_id:mcpEntry.id,version:mcpEntry.version,group_name:'不存在'},400);
+  const set = await raceMcp('race_manage',{action:'set_group',race_id:mcpRace.id,entry_id:mcpEntry.id,version:mcpEntry.version,group_name:'備取'});
+  roster = await raceMcp('race_query',{section:'entries',race_id:mcpRace.id,q:'synthetic-member'});
+  assert.equal(roster.items.find(e=>e.id===mcpEntry.id).group_name,'備取');
+  await raceMcp('race_manage',{action:'remove_member',race_id:mcpRace.id,entry_id:mcpEntry.id,version:mcpEntry.version},409);
+  await raceMcp('race_manage',{action:'remove_member',race_id:mcpRace.id,entry_id:mcpEntry.id,version:set.version});
+  assert.equal((await raceMcp('race_query',{section:'entries',race_id:mcpRace.id})).total,1);
+
+  const mcpAudit = sqlite.prepare("SELECT action FROM audit_log WHERE actor='site-mcp' AND target=?").all(mcpRace.id).map(row=>row.action);
+  for (const action of ['race.created','race.updated','race_entry.created','race_entry.group_updated','race_entry.removed']) assert.ok(mcpAudit.includes(action),action);
+  await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member',name:'不應接受'},400);
+  // Exercise the actual Sites signer and Cloudflare verifier with synthetic keys and DB.
+  const pair = await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const relayEnv = {...env,RP_CLOUDFLARE_HOSTED:'1',RP_MCP_RELAY_ORIGIN:'https://relay.test.invalid',
+    RP_MCP_RELAY_PUBLIC_KEY:Buffer.from(await crypto.subtle.exportKey('spki',pair.publicKey)).toString('base64')};
+  env.RP_MCP_RELAY_URL = 'https://relay.test.invalid/_sites/mcp';
+  env.RP_MCP_RELAY_PRIVATE_KEY = Buffer.from(await crypto.subtle.exportKey('pkcs8',pair.privateKey)).toString('base64');
+  const originalFetch = globalThis.fetch;
+  let signedRequest;
+  try {
+    globalThis.fetch = async (url,init) => {
+      signedRequest = new Request(url,init);
+      return worker.fetch(signedRequest.clone(),relayEnv);
+    };
+    const forwarded = await raceMcp('race_query',{section:'races',race_id:mcpRace.id});
+    assert.equal(forwarded.items[0].id,mcpRace.id);
+    const relayUpdate = await raceMcp('race_manage',{action:'update_race',race_id:mcpRace.id,version:2,name:'MCP 轉接更新'});
+    assert.equal(relayUpdate.version,3);
+    assert.equal((await worker.fetch(signedRequest.clone(),relayEnv)).status,409);
+    assert.equal((await worker.fetch(new Request(env.RP_MCP_RELAY_URL,{method:'POST',body:'{}'}),relayEnv)).status,401);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete env.RP_MCP_RELAY_URL;
+    delete env.RP_MCP_RELAY_PRIVATE_KEY;
+  }
   assert.doesNotMatch(await mcpCall('site_query', { section: 'members', limit: 50 }), secretPattern);
   assert.doesNotMatch(await mcpCall('site_export', { action: 'download' }), secretPattern);
   // Officer re-uploads after the member deleted theirs, for admin UI checks.
@@ -1378,7 +1445,7 @@ try {
   const unboundPage = await raw('/race-entry', { cookie: attachMemberCookie });
   assert.match(unboundPage.text, /參賽個人照片儲存尚未開通/);
 
-  console.log('通過：照片共用、舊清除與送件功能停用、固定六欄、組別搬移與分場設定、全名單 CSV、既有資料保留、賽務授權、補件與主檔一致、版本衝突、稽核及公開隔離、後台渲染、流水號與公開隊員清單。');
+  console.log('通過：賽事 MCP 查詢、管理、授權、簽章轉接與防重送、照片共用、舊清除與送件功能停用、固定六欄、組別搬移與分場設定、全名單 CSV、既有資料保留、賽務授權、補件與主檔一致、版本衝突、稽核及公開隔離、後台渲染、流水號與公開隊員清單。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });

@@ -18,7 +18,7 @@
 | 階段 | 現況及接手位置 |
 | --- | --- |
 | 1 賽事管理 | `drizzle/0005_race_events.sql`、`worker/races.js`、`web/admin.js`；保留建立、編輯賽事 |
-| 2 欄位設定 | `drizzle/0006_race_fields.sql`；原通用欄位機制仍在後端，新賽事預設六欄；前台設定 UI 已取消 |
+| 2 欄位設定 | `drizzle/0006_race_fields.sql`；R3 後舊表僅保留歷史，不再參與正式讀寫；固定六欄 |
 | 3 報名名單 | `drizzle/0007_race_entries.sql`；幹部搜尋選人，race_id＋member_id 唯一；舊意願與處理狀態保留相容 |
 | 4 隊員賽務資料 | `member_profiles` 與既有 `dispatch_members.id` 一對一關聯，隊員清單獨立；緊急聯絡人拆欄與社群帳號見 migrations 0017、0018 |
 | 5 限時連結 | `worker/races.js`、`web/race-entry.js`；隊員僅補自己的資料，更新隊員主檔 |
@@ -42,7 +42,7 @@
 | R1 | 照片真正跨賽事共用：以隊員為穩定歸屬，沿用既有 R2 物件及授權；驗證跨場讀取、取代、移出名單不誤刪，並保留補件與後台預覽。若需 migration，先盤點相容性、不刪舊表及既有資料。 | worker/races.js、drizzle、相關附件路由 | 程式及合成資料 API 測試完成；等待正式 migration／部署 |
 | R2 | 補件與主檔一致：伺服器限定隊員只改五項個人資料，組別唯讀；固定欄位與主檔讀取一致，舊補件值不能遮蔽最新個人資料，沿用必要驗證與稽核。 | worker/races.js、web/race-entry.js | 程式及合成資料 API 測試完成；等待 R1 migration／部署 |
 | R3 | 舊流程與 CSV 收尾：關閉不再需要的欄位設定／截止日／狀態／送件及清除寫入入口，保留相容資料結構；匯出與幹部選定名單及備取組別一致，清掉舊介面提示與多餘按鈕，避免誤刪。 | worker/races.js、worker/index.js、web/admin.js、drizzle/0020 | 程式及合成資料 API 測試完成；等待正式 migration／部署 |
-| R4 | MCP 賽事工具：新增 race_query、race_manage，先支援賽事、選人名單、組別與缺件摘要，沿用授權、版本與稽核，更新並驗證既有 Sites relay 帳號及工具清單；敏感資料能力等會議決議。 | worker/mcp-schema.js、worker/mcp.js、worker/races.js、Sites relay | 未開始 |
+| R4 | MCP 賽事工具：新增 race_query、race_manage，先支援賽事、選人名單、組別與缺件摘要，沿用授權、版本與稽核，更新並驗證既有 Sites relay 帳號及工具清單；敏感資料能力等會議決議。 | worker/mcp-schema.js、worker/mcp.js、worker/races.js、Sites relay | Worker 程式與合成測試完成；正式 Sites relay 同步及發布待辦 |
 | R5 | 會議決議及上線驗收：依決議處理個資告知、可見範圍、保留期限、帳號強化、送件備援與備份；用合成資料跑必要受影響流程，站主實際操作驗收後再決定真人收件。 | docs/race-registration-launch-checklist.md、會議提案及受影響程式 | 等待會議 |
 
 ### 交接方式
@@ -58,7 +58,16 @@
 - R3 依站主確認簡化模型，接續 R2 commit `a937f25`。新增 `drizzle/0020_race_group_name.sql`：race_events.groups_json 存可選組別，race_entries.group_name 存單一隊員的組別；從舊參賽組別／組別／船別欄位及值搬移，優先定版名稱，保留舊表、原欄位及資料。所有賽事只讀 dispatch_members／member_profiles／member_race_attachments 共用資料；race_fields／race_field_values 不再參與正式讀寫。舊 fields GET 僅投影固定六欄，舊欄位寫入、values、截止、處理狀態、submission、兩種清除 API 已停止，移除相關介面及賽事頁產生連結入口（隊員頁入口保留；賽事頁仍能撤銷連結）。歷史賽事只顯示賽事｜船別。
 - CSV 匯出全部已選名單（含備取、缺件與舊狀態，不漏列），缺值留白，固定六欄與公式注入防護，實際正式送件仍由賽務核對。組別更新走 entry PATCH，保留版本檢查。舊已選但未列在選項中的組別仍顯示，不擅自清空。
 - R3 本機 `npm run test:races` 通過：0019/0020 legacy fixture 搬移及原資料保留、同人不同賽事組別及最新主檔、舊 API 禁止、完整 CSV（包括缺件、備取及舊 rejected；公式防護）、權限、R1/R2 回歸。未操作瀏覽器／正式 D1/R2。
-- 下一個開發點：R4（MCP 工具）。正式發布仍待同一分支的 0019、0020 migrations 依序套用及部署；無正式 D1 工具，未推 main。
+- R4 接續 R3 commit `d3bac0d`：新增 `race_query`（races / entries；選名單、組別、版本、缺件名稱及有無照片；以隊員 ID、編號、綽號查詢）及 `race_manage`（建立、編輯名稱及組別選項、加入單一隊員、移出、設定組別）。以站主私人 MCP 授權、既有簽章轉接與賽事 API 執行，不新增資料表、不擴大隊員或幹部權限。姓名查找可用既有 site_query members；新工具不回傳姓名、聯絡電話、緊急聯絡資訊、生日、照片名稱、本體、連結或賽務備註，不新增敏感補件／匯出能力。
+- 本機測試新增 MCP 工具清單、未授權拒絕、選人去重、分頁、組別及版本衝突、移出、稽核、欄位白名單、既有 site_query／site_export 隔離、合成 ECDSA 簽章的完整 Sites → Cloudflare 查詢及寫入與重送拒絕。非正式外掛／資料實測。
+- Sites relay 正式站（彩虹重擊 Rainbow Punch，project appgprj_6b21ef81e77481918e5e0c262b0b1eb8，v36，保留現有公開網站與站主私人 MCP 驗權）已辨識。原始碼存取因 Git TLS 憑證鏈不受信任而停止，未變更或發布 Sites。待正式 Cloudflare 套用 0019、0020、發布同一 Worker 後，取得可信 Git 連線，在既有 Sites relay 同步 `worker/mcp-schema.js` 的兩個工具宣告及必要版本資訊、保留原轉接和驗權、不接回 Sites D1；發布既有 Site、同步既有私人外掛工具清單，實際查詢並以合成資料驗證寫入。不另建新 Sites 或外掛。
+- 正式發布仍待確認正式 D1 0019、0020 migrations 依序套用及部署；無正式 D1 工具，未推 main。先確認資料備份／遷移順序、部署與快取狀態，再同步 relay；站主自行瀏覽驗收，AI 不主動操作瀏覽器。
+
+## 第三輪預留：隊員繳款功能（尚未討論需求）
+
+- 2026-12-20 站主指示：完成本輪賽事收尾後，另行討論隊員繳款功能。暫不建立任何繳款資料表、頁面、MCP 或權限；不假設繳費項目、金額、收款及對帳流程。
+- 開工前依站主討論結果確認繳款類型、名單／隊員主鍵、金額與實收紀錄、收款確認、可見範圍及歷史資料需求；沿用現有隊員主檔，不為繳款重建隊員資料。另列工作項次並記錄接手位置。
+
 
 ## 部署及驗收
 

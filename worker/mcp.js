@@ -95,6 +95,8 @@ async function callSiteTool(name, args, env) {
     case 'dispatch_import': return siteMcpImport(env, args);
     case 'account_query': return siteMcpAccounts(env.DB, args);
     case 'account_manage': return siteMcpAccountWrite(env.DB, args);
+    case 'race_query': return siteMcpRaceQuery(env, args);
+    case 'race_manage': return siteMcpRaceManage(env, args);
     case 'site_export': return siteMcpExport(env, args);
   }
 }
@@ -343,4 +345,61 @@ async function siteMcpExport(env, args) {
   return { mcpContent:[{ type:'text', text:name }, { type:'resource', resource:{
     uri:'rainbow-punch://export/' + name, mimeType:'application/json', text:JSON.stringify(data),
   } }] };
+}
+
+// Keep the existing race API as the single writer, including its version and audit checks.
+// Only explicitly approved summary fields are returned to the private MCP.
+async function siteMcpRaceQuery(env, args) {
+  const { section, race_id, q = '', limit = 20, offset = 0 } = args;
+  const needle = q.trim().toLowerCase();
+  let items;
+  if (section === 'races') {
+    const data = await mcpResponse(await raceApi(null, env, 'GET', null, siteMcpActor));
+    items = data.races.filter(r => (!race_id || r.id === race_id) &&
+      (!needle || [r.id,r.name].some(v => v.toLowerCase().includes(needle))))
+      .map(({ id,name,groups,version }) => ({ id,name,groups,version }));
+  } else {
+    requireValue(race_id, 400, '查詢報名名單須指定 race_id。');
+    const data = await mcpResponse(await raceApi(null, env, 'GET', race_id, siteMcpActor, { type:'entries' }));
+    const members = new Map(data.members.map(m => [m.id,m]));
+    items = data.entries.map(e => ({
+      id:e.id, race_id:e.race_id, member_id:e.member_id,
+      serial_no:members.get(e.member_id)?.serial_no, nickname:e.member_nickname,
+      active:e.member_active, group_name:e.group_name, version:e.version,
+      missing:e.missing, has_photo:e.attachments.length > 0,
+    })).filter(e => !needle || [e.member_id,e.nickname,String(e.serial_no),
+      String(e.serial_no).padStart(3,'0'), '#' + String(e.serial_no).padStart(3,'0')]
+      .some(v => String(v ?? '').toLowerCase().includes(needle)));
+  }
+  return { items:items.slice(offset,offset + limit), total:items.length,
+    nextOffset:offset + limit < items.length ? offset + limit : null };
+}
+
+async function siteMcpRaceManage(env, args) {
+  const { action, race_id, entry_id, member_id, version, name, groups, group_name } = args;
+  const permitted = {
+    create_race:['name','groups'], update_race:['race_id','version','name','groups'],
+    add_member:['race_id','member_id'], remove_member:['race_id','entry_id','version'],
+    set_group:['race_id','entry_id','version','group_name'],
+  }[action];
+  requireValue(Object.keys(args).every(k => k === 'action' || permitted.includes(k)), 400, '此操作包含不適用的參數。');
+  const request = (method, body) => new Request('https://internal.invalid/api/admin/races',
+    { method, headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+  if (action === 'create_race') {
+    return mcpResponse(await raceApi(request('POST',{ name,groups }), env,'POST',null,siteMcpActor));
+  }
+  requireValue(race_id, 400, '必須指定 race_id。');
+  if (action === 'update_race') {
+    requireValue(Number.isInteger(version) && (name !== undefined || groups !== undefined), 400, '須指定最新 version 及欲更新欄位。');
+    return mcpResponse(await raceApi(request('PATCH',{ name,groups,version }),env,'PATCH',race_id,siteMcpActor));
+  }
+  if (action === 'add_member') {
+    requireValue(member_id,400,'必須指定 member_id。');
+    return mcpResponse(await raceApi(request('POST',{ member_id }),env,'POST',race_id,siteMcpActor,{ type:'entries' }));
+  }
+  requireValue(entry_id && Number.isInteger(version),400,'須指定 entry_id 及最新 version。');
+  const method = action === 'remove_member' ? 'DELETE' : 'PATCH';
+  if (method === 'PATCH') requireValue(Object.hasOwn(args,'group_name'),400,'須指定 group_name。');
+  return mcpResponse(await raceApi(request(method,method === 'DELETE' ? {version} : {version,group_name}),
+    env,method,race_id,siteMcpActor,{ type:'entries',id:entry_id }));
 }
