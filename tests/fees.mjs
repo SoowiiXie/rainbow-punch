@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import worker from '../dist/server/index.js';
 
@@ -95,7 +96,7 @@ assert.deepEqual(await publicCall('?member=1'),{items:[],methods:[],registration
 const page=await worker.fetch(new Request('https://example.test/fees'),env);
 assert.equal(page.status,200);
 const html=await page.text();
-for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5'])
+for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5','fee-paid-amount'])
   assert.ok(html.includes('id="'+name+'"'),name);
 assert.ok(html.includes('src="/fees.js"'));
 assert.ok(html.includes('尚未開放繳費登記及上傳證明'));
@@ -112,9 +113,10 @@ const preview=await publicCall('?member=1&fee='+event.id);
 assert.deepEqual(preview.items,[{id:event.id,name:'合成尾牙',fee_kind:'voluntary',amount:900,paid:false}]);
 assert.equal(preview.registration_enabled,false);
 const png=Uint8Array.of(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1);
-async function payment({member='1',fee=event.id,method='other',amount='900',bytes=png,type='image/png',last5='',origin='https://example.test'}={},expected=201){
+async function payment({member='1',fee=event.id,method='other',amount='900',paidAmount=null,bytes=png,type='image/png',last5='',origin='https://example.test'}={},expected=201){
   const form=new FormData();
   form.set('member',member);form.set('fee_id',fee);form.set('method_id',method);form.set('amount',amount);
+  if(paidAmount!==null)form.set('paid_amount',paidAmount);
   form.set('note','合成說明');form.set('bank_last5',last5);if(bytes!==null)form.set('file',new File([bytes],'private-name.png',{type}));
   const res=await worker.fetch(new Request('https://example.test/api/fees',{method:'POST',headers:{Origin:origin},body:form}),env);
   const data=await res.json();
@@ -265,3 +267,47 @@ assert.equal((await call('')).items.find(f=>f.id===event.id).paid_count,1);
 assert.equal((await worker.fetch(new Request('https://example.test/api/admin/fees/'+event.id+'/entries/m2/proof',{headers:{Cookie:'__Host-rp_session='+'a'.repeat(64)}}),env)).status,404);
 assert.ok(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action IN ('fee.payment_manual','fee.payment_corrected','fee.payment_revoked')").get().n>=4);
 console.log('PASS: finance authorization, required proof, manual registration, amount mismatch/totals, corrections retaining or replacing proof, stale version, revocation and proof removal.');
+
+await call('/settings','PATCH',{registration_enabled:true});
+await payment({member:'2',amount:'950',paidAmount:'-1'},400);
+await payment({member:'2',amount:'950',paidAmount:'1.5'},400);
+await payment({member:'2',amount:'950',paidAmount:''},400);
+await payment({member:'2',amount:'900',paidAmount:'800'},409);
+await payment({member:'2',amount:'950',paidAmount:'800',method:'bank_transfer',last5:'00123',bytes:null},400);
+await payment({member:'2',amount:'950',paidAmount:'800',method:'bank_transfer',last5:'00123'});
+const below=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_id=?').get(event.id,'m2');
+assert.equal(below.amount_override,950);assert.equal(below.paid_amount,800);
+assert.equal((await call('')).items.find(i=>i.id===event.id).mismatch_count,1);
+await payment({member:'2',amount:'950',paidAmount:'1000',method:'bank_transfer',last5:'00123'},200);
+const above=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_id=?').get(event.id,'m2');
+assert.equal(above.paid_amount,1000);
+assert.equal(above.amount_override,950);
+assert.ok(!objects.has(below.proof_key));
+assert.equal((await publicCall('?member=2&fee='+event.id)).items[0].amount,950);
+assert.ok(!JSON.stringify(await publicCall('?member=2&fee='+event.id)).includes('paid_amount'));
+const summary=(await call('')).items.find(i=>i.id===event.id);
+assert.equal(summary.paid_total,1900);
+assert.equal(summary.mismatch_count,1);
+await call('/settings','PATCH',{registration_enabled:false});
+
+// The same client-side filter/sort function, without launching a browser.
+const adminSource=readFileSync(new URL('../web/admin.js',import.meta.url),'utf8');
+const filter=runInNewContext(adminSource.slice(adminSource.indexOf('function feeFilterResult('),adminSource.indexOf('function filterFeeEntries('))+'\nfeeFilterResult');
+const samples=[
+ {dataset:{name:'#001 first',serial:'1',status:'paid',mismatch:'0',method:'line_pay',last5:'',amount:'900',paidAmount:'900'}},
+ {dataset:{name:'#002 second',serial:'2',status:'paid',mismatch:'1',method:'bank_transfer',last5:'00123',amount:'950',paidAmount:'1000'}},
+ {dataset:{name:'#003 third',serial:'3',status:'unpaid',mismatch:'0',method:'',last5:'',amount:'1000',paidAmount:''}},
+ {dataset:{name:'#004 fourth',serial:'4',status:'paid',mismatch:'0',method:'line_pay',last5:'',amount:'1200',paidAmount:'1200'}},
+];
+const ids=result=>Array.from(result.visible,row=>row.dataset.serial);
+const state={query:'',filter:'all',methodFilter:'all',sort:'paid_desc'};
+assert.deepEqual(ids(filter(samples,state)),['4','2','1','3']);
+assert.deepEqual(ids(filter(samples,{...state,sort:'paid_asc'})),['1','2','4','3']);
+assert.deepEqual(ids(filter(samples,{...state,sort:'serial'})),['1','2','3','4']);
+const line=filter(samples,{...state,methodFilter:'line_pay'});
+assert.deepEqual(ids(line),['4','1']);assert.equal(line.total,2100);assert.equal(line.paidCount,2);
+assert.deepEqual(ids(filter(samples,{...state,query:'00123'})),['2']);
+assert.equal(filter(samples,{...state,filter:'mismatch',methodFilter:'bank_transfer'}).total,1000);
+assert.equal(filter(samples,{...state,filter:'unpaid'}).total,0);
+assert.equal(filter(samples,{...state,query:'does not match'}).visible.length,0);
+console.log('PASS: actual payment amount under/over, required proof, method/last-five filtering, amount sorting and filtered totals.');

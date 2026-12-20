@@ -6,6 +6,7 @@
   const instructions=byId('fee-instructions'), other=byId('fee-other'), otherNote=byId('fee-other-note');
   const replace=byId('fee-replace');
   const last5Field=byId('fee-bank-last5-field'), last5=byId('fee-bank-last5');
+  const paidAmount=byId('fee-paid-amount'), difference=byId('fee-amount-difference');
   const form=byId('fee-payment-form'), file=byId('fee-file'), submit=byId('fee-submit'), submitStatus=byId('fee-submit-status');
   const params=new URLSearchParams(location.search), presetFee=params.get('fee'), presetMember=params.get('member');
   let members=[], items=[], methods=[], generation=0, registrationEnabled=false, submitting=false, replacing=false;
@@ -45,6 +46,14 @@
     const transfer=selected.id==='bank_transfer' && registrationEnabled;
     last5Field.hidden=!transfer; last5.required=transfer; last5.disabled=!transfer;
   }
+  function showDifference(){
+    const selected=items.find(f=>f.id===item.value);
+    const actual=paidAmount.valueAsNumber;
+    const delta=selected&&Number.isSafeInteger(actual)&&actual>=0?actual-selected.amount:0;
+    difference.hidden=!delta;
+    difference.textContent=delta?'與應繳金額相差 '+(delta>0?'多繳 ':'少繳 ')+'NT$ '+Math.abs(delta).toLocaleString('zh-TW')+'，仍可登記。':'';
+  }
+  paidAmount.addEventListener('input',showDifference);
   function selectItem(){
     replacing=false;
     replace.hidden=true;
@@ -54,6 +63,7 @@
     clearMethod();
     if(!selected) return;
     byId('fee-amount').textContent='NT$ '+Number(selected.amount).toLocaleString('zh-TW');
+    paidAmount.value=String(selected.amount);showDifference();
     byId('fee-kind-note').hidden=selected.fee_kind!=='voluntary';
     byId('fee-already-paid').hidden=!selected.paid;
     byId('fee-already-paid').textContent=selected.fee_kind==='voluntary'?'✓ 已繳費，報名成功。':'✓ 已登記繳費。';
@@ -101,16 +111,18 @@
     if(!selected||(selected.paid&&!replacing)||!method.value||!file.files[0]) return;
     if(file.files[0].size>5*1024*1024){submitStatus.textContent='證明檔案須在 5MB 以內。';return;}
     if(method.value==='bank_transfer' && !/^[0-9]{5}$/.test(last5.value)){submitStatus.textContent='銀行轉帳必須填寫帳號末五碼。';return;}
+    if(!Number.isSafeInteger(paidAmount.valueAsNumber)||paidAmount.valueAsNumber<0){submitStatus.textContent='請填寫實際繳款金額（非負整數）。';return;}
     const wasPaid=selected.paid;
     const payload=new FormData(form);
     payload.set('member',member.value);
     payload.set('fee_id',selected.id);
     payload.set('method_id',method.value);
     payload.set('amount',String(selected.amount));
+    payload.set('paid_amount',String(paidAmount.valueAsNumber));
     payload.set('note',otherNote.value);
     if(method.value==='bank_transfer') payload.set('bank_last5',last5.value);
     submitting=true;
-    for(const control of [query,member,item,method,otherNote,last5,file,submit])control.disabled=true;
+    for(const control of [query,member,item,method,otherNote,last5,paidAmount,file,submit])control.disabled=true;
     submitStatus.textContent='正在上傳證明…';
     try{
       const response=await fetch('/api/fees',{method:'POST',body:payload});
@@ -123,7 +135,7 @@
     }catch(error){submitStatus.textContent=error.message;}
     finally{
       submitting=false;
-      for(const control of [query,member,item,method,otherNote,file,submit])control.disabled=false;
+      for(const control of [query,member,item,method,otherNote,paidAmount,file,submit])control.disabled=false;
       last5.disabled=last5Field.hidden;
     }
   });

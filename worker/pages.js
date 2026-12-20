@@ -292,6 +292,8 @@ async function page(url, env, request) {
 <div id="fee-instructions" hidden><h3>收款資訊</h3><p id="fee-instructions-text"></p></div>
 <label id="fee-other" hidden>其他方式說明<input id="fee-other-note" name="note" maxlength="200" placeholder="請說明繳款方式"></label>
 <form id="fee-payment-form" class="admin-form" enctype="multipart/form-data" hidden>
+<label>實際繳款金額（元）<input id="fee-paid-amount" name="paid_amount" type="number" min="0" step="1" required></label>
+<p id="fee-amount-difference" role="status" hidden></p>
 <label id="fee-bank-last5-field" hidden>轉帳帳號末五碼<input id="fee-bank-last5" name="bank_last5" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="例如 00123" disabled></label>
 <label>繳款證明<input type="file" id="fee-file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
 <small>JPG、PNG、PDF，5MB 以內。證明僅供授權幹部查看。</small>

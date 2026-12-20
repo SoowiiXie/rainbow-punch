@@ -153,7 +153,11 @@ async function submitFeePayment(request,env) {
   requireValue(feeIdValid(feeId) && typeof methodId==='string' && methodId.length<=60,400,'收費項目或繳款方式有誤。');
   const amountText=form.get('amount');
   requireValue(typeof amountText==='string' && /^\d+$/.test(amountText),400,'金額格式有誤。');
-  const amount=feeAmount(Number(amountText));
+  const amount=feeAmount(Number(amountText)); // expected amount displayed on the page
+  // Older clients omit paid_amount; their registration still defaults to the expected amount.
+  const paidText=form.get('paid_amount')??amountText;
+  requireValue(typeof paidText==='string' && /^\d+$/.test(paidText),400,'實際繳款金額須為非負整數。');
+  const paidAmount=feeAmount(Number(paidText));
   const note=form.get('note')??'';
   requireValue(typeof note==='string' && note.length<=200,400,'其他方式說明最多 200 字。');
   const entry=await sql(db,'SELECT e.member_id,e.version,e.paid_at,e.proof_key,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id JOIN dispatch_members m ON m.id=e.member_id WHERE f.id=? AND f.active=1 AND m.active=1 AND m.serial_no=?',feeId,serial).first();
@@ -169,7 +173,7 @@ async function submitFeePayment(request,env) {
   const now=timestamp();
   try {
     const [result]=await db.batch([
-      sql(db,"UPDATE fee_entries SET paid_at=COALESCE(paid_at,?),paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,bank_last5=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND EXISTS(SELECT 1 FROM site_settings WHERE key='fee_registration_enabled' AND value='1') AND EXISTS(SELECT 1 FROM fee_items f WHERE f.id=fee_entries.fee_id AND f.active=1 AND COALESCE(fee_entries.amount_override,f.default_amount)=?) AND EXISTS(SELECT 1 FROM dispatch_members m WHERE m.id=fee_entries.member_id AND m.active=1) AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND active=1 AND version=?)",now,amount,methodId,paymentMethod.name,methodId==='other'?note.trim():'',bankLast5,key,filename,contentType,size,now,feeId,entry.member_id,entry.version,amount,methodId,paymentMethod.version),
+      sql(db,"UPDATE fee_entries SET paid_at=COALESCE(paid_at,?),paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,bank_last5=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND EXISTS(SELECT 1 FROM site_settings WHERE key='fee_registration_enabled' AND value='1') AND EXISTS(SELECT 1 FROM fee_items f WHERE f.id=fee_entries.fee_id AND f.active=1 AND COALESCE(fee_entries.amount_override,f.default_amount)=?) AND EXISTS(SELECT 1 FROM dispatch_members m WHERE m.id=fee_entries.member_id AND m.active=1) AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND active=1 AND version=?)",now,paidAmount,methodId,paymentMethod.name,methodId==='other'?note.trim():'',bankLast5,key,filename,contentType,size,now,feeId,entry.member_id,entry.version,amount,methodId,paymentMethod.version),
       sql(db,"INSERT INTO audit_log(actor,occurred_at,action,target) SELECT '隊員自助繳費',?,?,? WHERE changes()=1",now,entry.paid_at?'fee.payment_updated':'fee.payment_submitted',feeId)
     ]);
     requireValue(result.meta.changes===1,409,'繳費資料已變更，請重新載入。');
