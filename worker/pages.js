@@ -6,7 +6,7 @@ const routes = [
   { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '力量槳：排船系統', line: '比起肌肉，更喜歡你💪',
     description: '查看練習場次與排船', image: 'campaign-organizer-power-paddle.webp' },
   { url: '/fees', nav: '隊員繳費', campaignNav: '隊員繳費', title: '中長槳：隊員繳費', line: '比起坐正，更喜歡你👓',
-    description: '隊費、活動及賽事費用登記（開發中）', image: 'campaign-manager-middle-paddle.webp' },
+    description: '查詢隊費、活動及賽事應繳金額（預覽）', image: 'campaign-manager-middle-paddle.webp' },
   { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '伯洋槳：隊員清單', line: '比起水滴，更喜歡你💧',
     description: '查詢及更新隊員資料', image: 'campaign-boyang-paddle.webp?v=2' },
   { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '槳晚安：隊務管理', line: '比起牛奶，更喜歡你🍼',
@@ -234,7 +234,7 @@ async function page(url, env, request) {
     });
   }
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/race-entry.js': raceEntryScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/race-entry.js': raceEntryScript, '/fees.js': feeScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -275,7 +275,22 @@ async function page(url, env, request) {
     title = '隊員清單';
   } else if (path === '/fees') {
     title = '隊員繳費';
-    content = `<main id="main" class="section wrap placeholder-page"><h1>中長槳：隊員繳費</h1><img src="/campaign/campaign-manager-middle-paddle.webp" width="200" height="300" alt="中長槳"><p>繳費功能開發中，尚未開放繳費登記或上傳證明。</p><a class="button dark" href="${themedUrl(campaign ? '/campaign' : '/official', theme)}">回首頁</a></main>`;
+    content = `<main id="main" class="section wrap fee-page"><div class="section-head"><h1>隊員繳費</h1></div>
+<section class="admin-card fee-card"><div class="admin-form">
+<label>搜尋隊員<input id="fee-query" type="search" placeholder="輸入綽號或流水號（例如 001）" autocomplete="off"></label>
+<label>選擇隊員<select id="fee-member" disabled><option value="">載入隊員中…</option></select></label>
+<p id="fee-status" role="status" aria-live="polite"></p>
+<div id="fee-items" hidden><div class="admin-form">
+<label>應繳項目<select id="fee-item"><option value="">請選擇</option></select></label>
+<div id="fee-details" hidden><div class="admin-form">
+<div class="fee-amount"><span>應繳金額</span><strong id="fee-amount"></strong></div>
+<label>繳款方式<select id="fee-method"><option value="">請選擇</option></select></label>
+<div id="fee-instructions" hidden><h3>收款資訊</h3><p id="fee-instructions-text"></p></div>
+<label id="fee-other" hidden>其他方式說明<input id="fee-other-note" maxlength="200" placeholder="請說明繳款方式"></label>
+</div></div></div></div>
+<p class="fee-preview-note">目前僅開放查詢預覽，尚未開放繳費登記及上傳證明。請勿依此頁進行正式繳款。</p>
+</div></section></main>`;
+    script = '<script src="/fees.js" defer></script>';
   } else if (path === '/dispatch') {
     content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme);
     title = campaign ? '智慧交通局｜龍舟排船系統' : '排船系統';

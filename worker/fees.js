@@ -94,3 +94,19 @@ async function feeManageApi(request,db,method,account,id,section,memberId) {
   }
   throw new RequestError(405,'此操作不適用。');
 }
+
+// P3: public read-only self-service. Identify members by their existing public serial and nickname.
+async function publicFeeApi(db,url,method) {
+  requireValue(method==='GET',405,'繳費登記尚未開放。');
+  const serial=url.searchParams.get('member');
+  if(serial===null) {
+    const rows=await sql(db,'SELECT serial_no,nickname FROM dispatch_members WHERE active=1 AND serial_no IS NOT NULL ORDER BY serial_no').all();
+    return json({members:rows.results});
+  }
+  requireValue(/^\d{1,15}$/.test(serial) && Number(serial)>0,400,'隊員編號有誤。');
+  const member=await sql(db,'SELECT id FROM dispatch_members WHERE serial_no=? AND active=1',Number(serial)).first();
+  requireValue(member,404,'找不到啟用中的隊員。');
+  const {results:items}=await sql(db,'SELECT f.id,f.name,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 ORDER BY f.created_at DESC,f.id',member.id).all();
+  const methods=items.length ? (await sql(db,"SELECT id,name,instructions FROM fee_methods WHERE active=1 ORDER BY CASE id WHEN 'bank_transfer' THEN 0 WHEN 'line_pay' THEN 1 WHEN 'other' THEN 3 ELSE 2 END,name").all()).results : [];
+  return json({items,methods});
+}

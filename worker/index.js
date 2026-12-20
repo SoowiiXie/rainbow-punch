@@ -175,6 +175,7 @@ async function api(request, env, url) {
   const db = env.DB;
   const path = url.pathname;
   const method = request.method;
+  if (path === '/api/fees') return publicFeeApi(db,url,method);
   if (path === '/api/notices' && method === 'GET') {
     const requested = url.searchParams.get('theme');
     const theme = requested === 'campaign' && (await readThemes(db)).campaign_enabled ? 'campaign' : 'official';

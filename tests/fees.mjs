@@ -66,3 +66,34 @@ assert.equal((await call('/methods')).methods.find(m=>m.id===custom.id).active,f
 assert.ok(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'fee%'").get().n>=8);
 assert.equal((await call('')).items[0].member_count,1);
 console.log('PASS: fee API permissions, seed methods, create/edit, members/dedup, amount override/reset, removal, method settings, audit.');
+
+async function publicCall(query='',method='GET',expected=200){
+  const res=await worker.fetch(new Request('https://example.test/api/fees'+query,{method}),env);
+  const data=await res.json();
+  assert.equal(res.status,expected,JSON.stringify(data));
+  assert.equal(res.headers.get('Cache-Control'),'no-store');
+  return data;
+}
+assert.deepEqual((await publicCall()).members,[{serial_no:1,nickname:'暱稱m1'},{serial_no:2,nickname:'暱稱m2'}]);
+assert.deepEqual((await publicCall('?member=001')).items,[{id,name:'合成新隊費',amount:600}]);
+assert.deepEqual((await publicCall('?member=2')),{items:[],methods:[]});
+await publicCall('?member=3','GET',404);
+await publicCall('?member=unknown','GET',400);
+await publicCall('?member=1','POST',405);
+const available=(await publicCall('?member=1')).methods;
+assert.deepEqual(available.map(m=>m.id),['bank_transfer','line_pay','other']);
+assert.deepEqual(available[0],{id:'bank_transfer',name:'銀行轉帳',instructions:'合成帳號'});
+await call(roster+'/m1','PATCH',{amount_override:0,version:3});
+assert.equal((await publicCall('?member=1')).items[0].amount,0);
+await call('/'+id,'PATCH',{name:'合成新隊費',default_amount:600,active:false,version:2});
+assert.deepEqual(await publicCall('?member=1'),{items:[],methods:[]});
+const page=await worker.fetch(new Request('https://example.test/fees'),env);
+assert.equal(page.status,200);
+const html=await page.text();
+for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note'])
+  assert.ok(html.includes('id="'+name+'"'),name);
+assert.ok(html.includes('src="/fees.js"'));
+assert.ok(html.includes('尚未開放繳費登記及上傳證明'));
+assert.ok(!html.includes('type="file"'));
+assert.equal((await worker.fetch(new Request('https://example.test/fees.js'),env)).status,200);
+console.log('PASS: public fee preview, active-only members/items/methods, per-member isolation, zero override, no write endpoint or private member data, served page/script.');
