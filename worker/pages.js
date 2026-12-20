@@ -285,7 +285,8 @@ async function page(url, env, request) {
 <div id="fee-details" hidden><div class="admin-form">
 <div class="fee-amount"><span>應繳金額</span><strong id="fee-amount"></strong></div>
 <p id="fee-kind-note" hidden>自願報名：完成繳費即完成報名。</p>
-<p id="fee-already-paid" role="status" hidden>✓ 已登記繳費，如需更正請洽幹部。</p>
+<p id="fee-already-paid" role="status" hidden>✓ 已登記繳費。</p>
+<button id="fee-replace" class="subtle" type="button" hidden>更新繳費資料</button>
 <div id="fee-unpaid"><div class="admin-form">
 <label>繳款方式<select id="fee-method"><option value="">請選擇</option></select></label>
 <div id="fee-instructions" hidden><h3>收款資訊</h3><p id="fee-instructions-text"></p></div>

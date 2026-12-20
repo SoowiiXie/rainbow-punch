@@ -95,7 +95,7 @@ assert.deepEqual(await publicCall('?member=1'),{items:[],methods:[],registration
 const page=await worker.fetch(new Request('https://example.test/fees'),env);
 assert.equal(page.status,200);
 const html=await page.text();
-for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note'])
+for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note','fee-replace'])
   assert.ok(html.includes('id="'+name+'"'),name);
 assert.ok(html.includes('src="/fees.js"'));
 assert.ok(html.includes('尚未開放繳費登記及上傳證明'));
@@ -144,19 +144,46 @@ assert.equal(paid.proof_filename,'payment-proof.png');
 assert.ok(paid.proof_key.startsWith('fee-proofs/'));
 assert.equal((await publicCall('?member=1&fee='+event.id)).items[0].paid,true);
 assert.equal((await publicCall('?member=2&fee='+event.id)).items[0].paid,false);
-assert.equal((await publicCall('?member=1&fee='+event.id)).methods.length,0);
+assert.equal((await publicCall('?member=1&fee='+event.id)).methods.length,3);
 assert.ok(!JSON.stringify(await publicCall('?member=1')).includes('proof'));
-await payment({},409);
+// An invalid replacement must not touch the original record or proof.
+await payment({bytes:Uint8Array.of(1,2,3)},400);
 assert.equal(objects.size,1);
-await call('/'+event.id+'/entries/m1','DELETE',{version:paid.version},'super',409);
+assert.ok(objects.has(paid.proof_key));
+const replacement=Uint8Array.of(...png,2);
+assert.deepEqual(await payment({method:'bank_transfer',bytes:replacement},200),{ok:true,paid:true});
+const updated=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_id=?').get(event.id,'m1');
+assert.equal(updated.paid_at,paid.paid_at);
+assert.equal(updated.version,paid.version+1);
+assert.equal(updated.payment_method_id,'bank_transfer');
+assert.notEqual(updated.proof_key,paid.proof_key);
+assert.equal(objects.size,1);
+assert.ok(!objects.has(paid.proof_key));
+assert.deepEqual(objects.get(updated.proof_key),replacement);
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM fee_entries WHERE fee_id=? AND member_id=?').get(event.id,'m1').n,1);
+assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='fee.payment_updated'").get().n,1);
+// Simulate a concurrent row update after upload, before the guarded D1 write.
+const originalPut=env.ATTACHMENTS.put;
+env.ATTACHMENTS.put=async (key,bytes,meta)=>{
+  await originalPut(key,bytes,meta);
+  sqlite.prepare('UPDATE fee_entries SET version=version+1 WHERE fee_id=? AND member_id=?').run(event.id,'m1');
+};
+await payment({bytes:Uint8Array.of(...png,3)},409);
+env.ATTACHMENTS.put=originalPut;
+assert.equal(objects.size,1);
+assert.ok(objects.has(updated.proof_key));
+assert.equal(sqlite.prepare('SELECT proof_key FROM fee_entries WHERE fee_id=? AND member_id=?').get(event.id,'m1').proof_key,updated.proof_key);
+await call('/'+event.id+'/entries/m1','DELETE',{version:updated.version+1},'super',409);
 const proofURL='https://example.test/api/admin/fees/'+event.id+'/entries/m1/proof';
 for(const [token,expected] of [['',401],['b'.repeat(64),403],['a'.repeat(64),200]]){
   const res=await worker.fetch(new Request(proofURL,{headers:{Cookie:token?'__Host-rp_session='+token:''}}),env);
   assert.equal(res.status,expected);
-  if(expected===200){assert.deepEqual(new Uint8Array(await res.arrayBuffer()),png);assert.equal(res.headers.get('Content-Type'),'image/png');}
+  if(expected===200){assert.deepEqual(new Uint8Array(await res.arrayBuffer()),replacement);assert.equal(res.headers.get('Content-Type'),'image/png');}
 }
 assert.equal((await call('/'+event.id+'/entries')).entries.find(e=>e.member_id==='m1').has_proof,1);
 await call('/settings','PATCH',{registration_enabled:false});
 await payment({member:'2'},403);
+await payment({member:'1'},403);
+assert.ok(objects.has(updated.proof_key));
 assert.equal(objects.size,1);
-console.log('PASS: voluntary registration, prefilling, launch switch, payment/proof, duplicate, invalid files, unauthorized proof and privacy.');
+console.log('PASS: voluntary registration, prefilling, launch switch, payment/proof, replacement and old proof deletion, invalid files, unauthorized proof and privacy.');

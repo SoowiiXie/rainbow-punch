@@ -75,7 +75,7 @@ async function feeManageApi(request,env,method,account,id,section,memberId) {
   if (id && section === 'entries') {
     const item = await feeItem(db,id);
     if (!memberId && method === 'GET') {
-      const entries = await sql(db,'SELECT e.member_id,e.amount_override,COALESCE(e.amount_override,?) AS amount,e.version,e.paid_at,e.paid_amount,e.payment_method_name,e.payment_note,(e.proof_key IS NOT NULL) AS has_proof,m.serial_no,m.nickname,m.name,m.active FROM fee_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.fee_id=? ORDER BY m.active DESC,m.serial_no,m.id',item.default_amount,id).all();
+      const entries = await sql(db,'SELECT e.member_id,e.amount_override,COALESCE(e.amount_override,?) AS amount,e.version,e.paid_at,e.updated_at AS payment_updated_at,e.paid_amount,e.payment_method_name,e.payment_note,(e.proof_key IS NOT NULL) AS has_proof,m.serial_no,m.nickname,m.name,m.active FROM fee_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.fee_id=? ORDER BY m.active DESC,m.serial_no,m.id',item.default_amount,id).all();
       const candidates = await sql(db,'SELECT id,serial_no,nickname,name FROM dispatch_members m WHERE active=1 AND NOT EXISTS(SELECT 1 FROM fee_entries e WHERE e.fee_id=? AND e.member_id=m.id) ORDER BY serial_no,id',id).all();
       return json({item:feeView(item),entries:entries.results,candidates:candidates.results});
     }
@@ -136,7 +136,7 @@ async function publicFeeApi(request,env,url,method) {
   const member=await sql(db,'SELECT id FROM dispatch_members WHERE serial_no=? AND active=1',feeSerial(serial)).first();
   requireValue(member,404,'找不到啟用中的隊員。');
   const {results:items}=await sql(db,'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 AND (? IS NULL OR f.id=?) ORDER BY f.created_at DESC,f.id',member.id,feeId,feeId).all();
-  const methods=items.some(i=>!i.paid) ? (await sql(db,"SELECT id,name,instructions FROM fee_methods WHERE active=1 ORDER BY CASE id WHEN 'bank_transfer' THEN 0 WHEN 'line_pay' THEN 1 WHEN 'other' THEN 3 ELSE 2 END,name").all()).results : [];
+  const methods=items.length ? (await sql(db,"SELECT id,name,instructions FROM fee_methods WHERE active=1 ORDER BY CASE id WHEN 'bank_transfer' THEN 0 WHEN 'line_pay' THEN 1 WHEN 'other' THEN 3 ELSE 2 END,name").all()).results : [];
   return json({items:items.map(i=>({...i,paid:Boolean(i.paid)})),methods,registration_enabled});
 }
 async function submitFeePayment(request,env) {
@@ -156,9 +156,8 @@ async function submitFeePayment(request,env) {
   const amount=feeAmount(Number(amountText));
   const note=form.get('note')??'';
   requireValue(typeof note==='string' && note.length<=200,400,'其他方式說明最多 200 字。');
-  const entry=await sql(db,'SELECT e.member_id,e.version,e.paid_at,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id JOIN dispatch_members m ON m.id=e.member_id WHERE f.id=? AND f.active=1 AND m.active=1 AND m.serial_no=?',feeId,serial).first();
+  const entry=await sql(db,'SELECT e.member_id,e.version,e.paid_at,e.proof_key,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id JOIN dispatch_members m ON m.id=e.member_id WHERE f.id=? AND f.active=1 AND m.active=1 AND m.serial_no=?',feeId,serial).first();
   requireValue(entry,404,'找不到適用的收費項目。');
-  requireValue(!entry.paid_at,409,'已登記繳費，請勿重複送出；如需更正請洽幹部。');
   requireValue(amount===entry.amount,409,'應繳金額已變更，請重新載入頁面。');
   const paymentMethod=await sql(db,'SELECT id,name,version FROM fee_methods WHERE id=? AND active=1',methodId).first();
   requireValue(paymentMethod,400,'請選擇啟用中的繳款方式。');
@@ -177,10 +176,10 @@ async function submitFeePayment(request,env) {
   await bucket.put(key,bytes,{httpMetadata:{contentType:file.type}});
   try {
     const [result]=await db.batch([
-      sql(db,"UPDATE fee_entries SET paid_at=?,paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND paid_at IS NULL AND EXISTS(SELECT 1 FROM site_settings WHERE key='fee_registration_enabled' AND value='1') AND EXISTS(SELECT 1 FROM fee_items f WHERE f.id=fee_entries.fee_id AND f.active=1 AND COALESCE(fee_entries.amount_override,f.default_amount)=?) AND EXISTS(SELECT 1 FROM dispatch_members m WHERE m.id=fee_entries.member_id AND m.active=1) AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND active=1 AND version=?)",now,amount,methodId,paymentMethod.name,methodId==='other'?note.trim():'',key,filename,file.type,bytes.length,now,feeId,entry.member_id,entry.version,amount,methodId,paymentMethod.version),
-      sql(db,"INSERT INTO audit_log(actor,occurred_at,action,target) SELECT '隊員自助繳費',?,'fee.payment_submitted',? WHERE changes()=1",now,feeId)
+      sql(db,"UPDATE fee_entries SET paid_at=COALESCE(paid_at,?),paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND EXISTS(SELECT 1 FROM site_settings WHERE key='fee_registration_enabled' AND value='1') AND EXISTS(SELECT 1 FROM fee_items f WHERE f.id=fee_entries.fee_id AND f.active=1 AND COALESCE(fee_entries.amount_override,f.default_amount)=?) AND EXISTS(SELECT 1 FROM dispatch_members m WHERE m.id=fee_entries.member_id AND m.active=1) AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND active=1 AND version=?)",now,amount,methodId,paymentMethod.name,methodId==='other'?note.trim():'',key,filename,file.type,bytes.length,now,feeId,entry.member_id,entry.version,amount,methodId,paymentMethod.version),
+      sql(db,"INSERT INTO audit_log(actor,occurred_at,action,target) SELECT '隊員自助繳費',?,?,? WHERE changes()=1",now,entry.paid_at?'fee.payment_updated':'fee.payment_submitted',feeId)
     ]);
-    requireValue(result.meta.changes===1,409,'繳費資料已變更或已登記，請重新載入。');
+    requireValue(result.meta.changes===1,409,'繳費資料已變更，請重新載入。');
   }catch(error){
     // Do not delete a committed proof if the database response was interrupted.
     let retained=true;
@@ -188,7 +187,15 @@ async function submitFeePayment(request,env) {
     if(!retained) try{await bucket.delete(key);}catch{}
     throw error;
   }
-  return json({ok:true,paid:true},201);
+  // The new object is now referenced by D1; only then retire the old object.
+  if(entry.proof_key && entry.proof_key!==key) {
+    try {await bucket.delete(entry.proof_key);}
+    catch {
+      try {await bucket.delete(entry.proof_key);}
+      catch {console.warn('Unable to remove replaced fee proof',entry.proof_key);}
+    }
+  }
+  return json({ok:true,paid:true},entry.paid_at?200:201);
 }
 async function feeProofApi(request,env,account,method,id,memberId) {
   requireValue(account.role==='super',403,'僅超級管理員可讀取繳款證明。');

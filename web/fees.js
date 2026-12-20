@@ -4,9 +4,10 @@
   const query=byId('fee-query'), member=byId('fee-member'), item=byId('fee-item'), method=byId('fee-method');
   const status=byId('fee-status'), itemsBox=byId('fee-items'), details=byId('fee-details');
   const instructions=byId('fee-instructions'), other=byId('fee-other'), otherNote=byId('fee-other-note');
+  const replace=byId('fee-replace');
   const form=byId('fee-payment-form'), file=byId('fee-file'), submit=byId('fee-submit'), submitStatus=byId('fee-submit-status');
   const params=new URLSearchParams(location.search), presetFee=params.get('fee'), presetMember=params.get('member');
-  let members=[], items=[], methods=[], generation=0, registrationEnabled=false, submitting=false;
+  let members=[], items=[], methods=[], generation=0, registrationEnabled=false, submitting=false, replacing=false;
   const serialLabel=n=>String(n).padStart(3,'0');
   const memberLabel=m=>'#'+serialLabel(m.serial_no)+' '+(m.nickname || '隊員');
   function options(select,placeholder,list,value,label){
@@ -41,6 +42,8 @@
     form.hidden=!registrationEnabled;
   }
   function selectItem(){
+    replacing=false;
+    replace.hidden=true;
     const selected=items.find(f=>f.id===item.value);
     details.hidden=!selected;
     options(method,methods.length?'請選擇繳款方式':'尚無啟用的繳款方式',methods,m=>m.id,m=>m.name);
@@ -49,10 +52,20 @@
     byId('fee-amount').textContent='NT$ '+Number(selected.amount).toLocaleString('zh-TW');
     byId('fee-kind-note').hidden=selected.fee_kind!=='voluntary';
     byId('fee-already-paid').hidden=!selected.paid;
-    byId('fee-already-paid').textContent=selected.fee_kind==='voluntary'?'✓ 已繳費，報名成功。':'✓ 已登記繳費，如需更正請洽幹部。';
+    byId('fee-already-paid').textContent=selected.fee_kind==='voluntary'?'✓ 已繳費，報名成功。':'✓ 已登記繳費。';
     byId('fee-unpaid').hidden=selected.paid;
+    replace.hidden=!(selected.paid&&registrationEnabled&&methods.length);
     submit.textContent=selected.fee_kind==='voluntary'?'完成繳費及報名':'登記已繳費';
   }
+  replace.addEventListener('click',()=>{
+    const selected=items.find(f=>f.id===item.value);
+    if(submitting||!registrationEnabled||!selected?.paid) return;
+    replacing=true;
+    replace.hidden=true;
+    byId('fee-unpaid').hidden=false;
+    submit.textContent='更新繳費資料';
+    method.focus();
+  });
   async function selectMember(){
     const current=++generation;
     items=[]; methods=[]; itemsBox.hidden=true; details.hidden=true; clearMethod();
@@ -81,8 +94,9 @@
     event.preventDefault();
     if(submitting||!registrationEnabled) return;
     const selected=items.find(f=>f.id===item.value);
-    if(!selected||selected.paid||!method.value||!file.files[0]) return;
+    if(!selected||(selected.paid&&!replacing)||!method.value||!file.files[0]) return;
     if(file.files[0].size>5*1024*1024){submitStatus.textContent='證明檔案須在 5MB 以內。';return;}
+    const wasPaid=selected.paid;
     const payload=new FormData(form);
     payload.set('member',member.value);
     payload.set('fee_id',selected.id);
@@ -98,7 +112,7 @@
       if(!response.ok) throw new Error(data.error||'登記失敗。');
       selected.paid=true;
       selectItem();
-      status.textContent=selected.fee_kind==='voluntary'?'✓ 繳費成功，報名完成。':'✓ 繳費登記成功。';
+      status.textContent=wasPaid?'✓ 繳費資料已更新。':selected.fee_kind==='voluntary'?'✓ 繳費成功，報名完成。':'✓ 繳費登記成功。';
       item.options[item.selectedIndex].textContent=selected.name+'（已繳費）';
     }catch(error){submitStatus.textContent=error.message;}
     finally{
