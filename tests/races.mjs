@@ -388,6 +388,13 @@ try {
   const otherEntry = entryData.entries.find(row => row.member_id === 'synthetic-member-2');
   assert.deepEqual(otherEntry.missing, ['合成欄位甲修訂', '聯絡方式']);
   const textFieldId = mineEntry.fields.find(field => field.label === '合成欄位甲修訂').field_id;
+  const carriedId = contactState.field_id;
+  await request(entriesPath + '/' + mineEntry.id + '/values', 400, superActor, 'PUT',
+    { values: { [carriedId]: 'must-not-override' } });
+  sqlite.prepare("INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('legacy-override',?,?,'legacy-stale-contact','x','x')")
+    .run(mineEntry.id, carriedId);
+  assert.equal((await request(entriesPath, 200, superActor)).entries.find(e => e.id === mineEntry.id)
+    .fields.find(f => f.field_id === carriedId).value, 'synthetic-contact-111');
   await request(entriesPath + '/' + mineEntry.id + '/values', 400, superActor, 'PUT',
     { values: { 'no-such-field': 'x' } });
   await request(entriesPath + '/00000000-0000-0000-0000-000000000000/values', 404, superActor, 'PUT',
@@ -479,24 +486,75 @@ try {
   assert.doesNotMatch(memberPage.text, /interest_status|參賽意願/);
   assert.doesNotMatch(memberPage.text, new RegExp(tokenA));
 
-  // Submitting updates only the session member's entry; a forged member_id
-  // in the form is ignored, and cross-origin posts are refused.
-  const crossOrigin = await raw('/race-entry', { method: 'POST', cookie: cookieA,
-    body: 'field_' + textFieldId + '=x', origin: 'https://other.invalid' });
-  assert.equal(crossOrigin.status, 403);
-  const submitted = await raw('/race-entry', { method: 'POST', cookie: cookieA,
-    body: 'field_' + textFieldId + '=synthetic-supplement-a&member_id=synthetic-member-2',
-    origin: 'https://test.invalid' });
-  assert.equal(submitted.status, 303);
+  // Read actual form input names and versions from the rendered HTML.
+  const formVersions = page => {
+    const form = new URLSearchParams();
+    for (const field of ['member_version', 'profile_version']) {
+      const match = page.text.match(new RegExp('name="' + field + '" value="(\\d+)"'));
+      assert.ok(match, field);
+      form.set(field, match[1]);
+    }
+    return form;
+  };
+  for (const field of ['name','contact','emergency_name','emergency_phone','birthday'])
+    assert.match(memberPage.text, new RegExp('name="profile_' + field + '"'));
+  assert.doesNotMatch(memberPage.text, new RegExp('name="field_' + textFieldId + '"'));
+  assert.doesNotMatch(memberPage.text, /legacy-stale-contact/);
+  const versions = formVersions(memberPage);
+  const submit = (params, origin = 'https://test.invalid') =>
+    raw('/race-entry', { method: 'POST', cookie: cookieA, body: params.toString(), origin });
+  const forged = new URLSearchParams(versions);
+  forged.set('field_' + textFieldId, 'synthetic-supplement-a');
+  forged.set('profile_contact','must-not-save');
+  assert.equal((await submit(forged)).status, 400);
+  const badDate = new URLSearchParams(versions);
+  badDate.set('profile_birthday','2999-01-01');
+  badDate.set('profile_contact','must-not-save');
+  assert.equal((await submit(badDate)).status, 400);
+  assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('synthetic-member').contact, 'synthetic-contact-111');
+  const valid = new URLSearchParams(versions);
+  valid.set('profile_name','合成隊員（修改）');
+  valid.set('profile_contact','synthetic-contact-r2');
+  valid.set('profile_emergency_name','合成緊急聯絡人');
+  valid.set('profile_emergency_phone','0900000000');
+  valid.set('profile_birthday','1990-01-02');
+  valid.set('member_id','synthetic-member-2');
+  assert.equal((await submit(valid, 'https://other.invalid')).status, 403);
+  const submitted = await submit(valid);
+  assert.equal(submitted.status, 303, submitted.text);
   assert.equal(submitted.headers.get('Location'), '/race-entry?saved=1');
+  assert.equal((await submit(valid)).status, 409, 'old form cannot overwrite newer profile');
   entryData = await request(entriesPath, 200, superActor);
   mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
-  assert.deepEqual(mineEntry.missing, []);
-  assert.equal(mineEntry.fields.find(field => field.field_id === textFieldId).value, 'synthetic-supplement-a');
+  assert.deepEqual(mineEntry.missing, ['合成欄位甲修訂']);
+  assert.equal(mineEntry.member_name, '合成隊員（修改）');
+  assert.equal(mineEntry.fields.find(field => field.field_id === carriedId).value, 'synthetic-contact-r2');
+  assert.equal(mineEntry.fields.find(field => field.field_id === textFieldId).value, null);
   assert.equal(mineEntry.processing_status, 'confirmed');
   assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member-2')
     .fields.find(field => field.field_id === textFieldId).value, 'synthetic-supplement-b');
-  assert.match((await raw('/race-entry?saved=1', { cookie: cookieA })).text, /補件成功/);
+  const storedProfile = sqlite.prepare('SELECT * FROM member_profiles WHERE member_id=?').get('synthetic-member');
+  assert.equal(storedProfile.emergency_contact_phone, '0900000000');
+  assert.equal(storedProfile.notes, profileBody.notes);
+  assert.equal(storedProfile.version, Number(versions.get('profile_version')) + 1);
+  assert.equal(sqlite.prepare('SELECT version FROM dispatch_members WHERE id=?').get('synthetic-member').version,
+    Number(versions.get('member_version')) + 1);
+  assert.equal(sqlite.prepare('SELECT value FROM race_field_values WHERE id=?').get('legacy-override').value, 'legacy-stale-contact');
+  const refreshed = await raw('/race-entry?saved=1', { cookie: cookieA });
+  assert.match(refreshed.text, /補件成功/);
+  assert.match(refreshed.text, /synthetic-contact-r2/);
+  const clear = formVersions(refreshed);
+  clear.set('profile_contact','');
+  clear.set('profile_name','合成隊員');
+  assert.equal((await submit(clear)).status, 303);
+  assert.equal((await request(entriesPath, 200, superActor)).entries.find(e => e.id === mineEntry.id)
+    .fields.find(f => f.field_id === carriedId).value, null, 'cleared master is not replaced by legacy value');
+  const restore = formVersions(await raw('/race-entry', { cookie: cookieA }));
+  restore.set('profile_contact','synthetic-contact-r2');
+  assert.equal((await submit(restore)).status, 303);
+  const supplementAudit = sqlite.prepare("SELECT actor,action,target,detail FROM audit_log WHERE actor='隊員連結' AND action='member_profile.updated'").all();
+  assert.equal(supplementAudit.length, 3);
+  assert.doesNotMatch(JSON.stringify(supplementAudit), /synthetic-contact-r2|0900000000|1990-01-02/);
   const emptySubmit = await raw('/race-entry', { method: 'POST', cookie: cookieA,
     body: 'member_id=synthetic-member-2', origin: 'https://test.invalid' });
   assert.equal(emptySubmit.status, 303);
@@ -636,7 +694,7 @@ try {
     ['race.created', 'race.updated', ...Array(6).fill('race_field.deleted'), 'race_field.created', 'race_field.created', 'race_field.updated',
      'race_field.updated', 'race_field.deleted', 'race_field.created', 'race_entry.created',
      'race_entry.processed', 'race_entry.removed', 'race_entry.created', 'race_field.created', 'race_field_value.updated',
-     'race_link.created', 'race_link.created', 'race_field_value.updated', 'race_link.created',
+     'race_link.created', 'race_link.created', 'race_link.created',
      'race_link.created', 'race_link.revoked']);
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|範例賽事|測試隊員|race_events|synthetic-contact|demo-contact|member_profiles|race_links|race-entry|synthetic-supplement/);
   const exported = await request('/api/admin/export', 200, superActor);
@@ -1194,6 +1252,7 @@ try {
   await request(bPath + '/attachments/' + attachment.id, 404, officer);
   await request(bPath + '/entries', 200, superActor, 'POST', { member_ids: ['synthetic-member'] });
   const bEntry = (await request(bPath + '/entries', 200, officer)).entries[0];
+  assert.equal(bEntry.profile.contact, 'synthetic-contact-r2');
   assert.equal(bEntry.attachments[0].id, attachment.id);
   assert.equal((await request(bPath + '/entries/' + bEntry.id + '/attachments', 200, officer)).attachments[0].id, attachment.id);
   assert.equal((await raw(bPath + '/attachments/' + attachment.id + '?inline=1', { cookie: cookies[officer] })).status, 200);
@@ -1216,6 +1275,16 @@ try {
   assert.equal(attachExchange.status, 303);
   const attachMemberCookie = attachExchange.headers.get('Set-Cookie').split(';')[0];
   const attachMemberPage = await raw('/race-entry', { cookie: attachMemberCookie });
+  const groupAttack = formVersions(attachMemberPage);
+  groupAttack.set('field_' + groupField.id, '混合組');
+  groupAttack.set('profile_contact','must-not-save');
+  assert.equal((await raw('/race-entry', { method: 'POST', cookie: attachMemberCookie,
+    origin: 'https://test.invalid', body: groupAttack.toString() })).status, 400);
+  assert.equal((await request(aPath + '/entries', 200, officer)).entries.find(e => e.id === aEntry1.id)
+    .fields.find(f => f.field_id === groupField.id).value, '公開組');
+  assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('synthetic-member').contact, 'synthetic-contact-r2');
+  assert.match(attachMemberPage.text, /組別：公開組/);
+  assert.doesNotMatch(attachMemberPage.text, new RegExp('name="field_' + groupField.id + '"'));
   assert.match(attachMemberPage.text, /參賽個人照片/);
   assert.match(attachMemberPage.text, /合成隊員證件-secret\.png/);
   assert.match(attachMemberPage.text, /enctype="multipart\/form-data"/);

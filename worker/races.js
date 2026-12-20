@@ -165,7 +165,7 @@ const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.interest_status,e.process
   'p.emergency_contact AS profile_emergency_contact,' +
   'p.emergency_contact_name AS profile_emergency_name,' +
   'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday,' +
-  'p.updated_at AS profile_updated_at';
+  'p.updated_at AS profile_updated_at,m.version AS member_version,COALESCE(p.version,0) AS profile_version';
 
 function profileSourceValue(entry, source) {
   // Legacy combined source: name and phone joined, falling back to the
@@ -217,7 +217,9 @@ async function raceFieldsOf(db, raceId) {
 function entryFieldState(entry, fields, values) {
   const byField = new Map(values.map(row => [row.field_id, row]));
   const states = fields.map(field => {
-    const stored = byField.get(field.id);
+    // The member master is authoritative, including when a field is cleared.
+    // Preserve any old per-entry rows but never let them override the master.
+    const stored = field.profile_source ? null : byField.get(field.id);
     const carried = field.profile_source ? profileSourceValue(entry, field.profile_source) : null;
     return { field_id: field.id, label: field.label, field_type: field.field_type,
       required: Boolean(field.required), options: field.options ? JSON.parse(field.options) : [],
@@ -236,9 +238,9 @@ async function upsertFieldValues(db, entry, fields, input, checked, account, rac
   for (const [fieldId, raw] of Object.entries(input)) {
     const field = byId.get(fieldId);
     requireValue(field, 400, '欄位不存在。');
+    requireValue(!field.profile_source, 400, '隊員賽務資料請至隊員清單或補件連結修改。');
     const value = validatedFieldValue(field, raw);
-    const carried = field.profile_source ? profileSourceValue(entry, field.profile_source) : null;
-    if (value === null || value === carried) {
+    if (value === null) {
       writes.push(sql(db, 'DELETE FROM race_field_values WHERE entry_id=? AND field_id=?', entry.id, fieldId));
     } else {
       writes.push(sql(db,
@@ -1125,7 +1127,7 @@ function raceEntryInvalid(status = 404) {
 
 async function activeRaceLink(db, column, hash) {
   const link = await sql(db,
-    'SELECT l.id,l.race_id,l.member_id,l.expires_at,l.revoked_at,l.session_expires_at,' +
+    'SELECT l.id,l.race_id,l.member_id,l.expires_at,l.revoked_at,l.session_expires_at,l.session_hash,' +
     'r.name AS race_name,r.supplement_deadline,m.name AS member_name,m.nickname AS member_nickname,' +
     'm.weight AS member_weight,m.preference AS member_preference,' +
     'p.contact AS profile_contact,p.emergency_contact AS profile_emergency_contact,' +
@@ -1197,6 +1199,63 @@ async function raceEntryAttachments(request, env, url) {
 }
 
 
+// R2: a supplement link edits only the five personal fields, regardless
+// of legacy per-race field definitions. All values live in the member master.
+const supplementProfileFields = [
+  ['name', '姓名', 'text', 100],
+  ['contact', '聯絡電話', 'text', 200],
+  ['emergency_name', '緊急聯絡人', 'text', 100],
+  ['emergency_phone', '緊急聯絡人電話', 'text', 40],
+  ['birthday', '生日', 'date', 10],
+];
+
+async function saveSupplementProfile(db, link, entry, form) {
+  const allowed = new Set(['member_id', 'member_version', 'profile_version',
+    ...supplementProfileFields.map(([source]) => 'profile_' + source)]);
+  for (const key of form.keys()) {
+    requireValue(allowed.has(key) && form.getAll(key).length === 1,
+      400, '僅能修改個人賽務資料，參賽組別由幹部設定。');
+  }
+  if (!supplementProfileFields.some(([source]) => form.has('profile_' + source))) return false;
+  const memberVersion = form.get('member_version');
+  const profileVersion = form.get('profile_version');
+  requireValue(memberVersion === String(entry.member_version) &&
+    profileVersion === String(entry.profile_version), 409, '資料已變更，請重新開啟補件頁後再儲存。');
+  const value = source => form.has('profile_' + source)
+    ? form.get('profile_' + source) : profileSourceValue(entry, source);
+  const name = String(value('name') ?? '').trim();
+  requireValue(name.length <= 100 && (name || entry.member_nickname), 400, '姓名最多 100 字，姓名與暱稱至少填一項。');
+  const [contact, emergencyName, emergencyPhone, birthday] = validatedMemberProfile({
+    contact: value('contact'), emergency_contact_name: value('emergency_name'),
+    emergency_contact_phone: value('emergency_phone'), birthday: value('birthday')
+  });
+  const now = timestamp();
+  // Guard the entire batch by the active session, enrollment and versions
+  // at write time. D1 batch is transactional; changes() gates each write
+  // and audit, preventing a partial profile/name update on a stale form.
+  const results = await db.batch([
+    sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=? AND session_hash=? AND revoked_at IS NULL ' +
+      'AND expires_at>? AND session_expires_at>? ' +
+      'AND EXISTS (SELECT 1 FROM race_entries WHERE id=? AND race_id=? AND member_id=?) ' +
+      'AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=?) ' +
+      'AND COALESCE((SELECT version FROM member_profiles WHERE member_id=?),0)=?',
+      now, link.id, link.session_hash, now, now, entry.id, link.race_id, link.member_id,
+      link.member_id, entry.member_version, link.member_id, entry.profile_version),
+    sql(db, 'UPDATE dispatch_members SET name=?,updated_at=?,version=version+1 WHERE id=? AND changes()=1',
+      name, now, link.member_id),
+    sql(db, 'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,created_at,updated_at) ' +
+      'SELECT ?,?,?,?,?,?,? WHERE changes()=1 ON CONFLICT(member_id) DO UPDATE SET ' +
+      'contact=excluded.contact,emergency_contact_name=excluded.emergency_contact_name,' +
+      'emergency_contact_phone=excluded.emergency_contact_phone,birthday=excluded.birthday,' +
+      'updated_at=excluded.updated_at,version=member_profiles.version+1',
+      link.member_id, contact, emergencyName, emergencyPhone, birthday, now, now),
+    auditAfterWrite(db, { username: '隊員連結' }, ['member_profile.updated'], link.member_id),
+  ]);
+  requireValue(results[0].meta.changes === 1 && results[1].meta.changes === 1 && results[2].meta.changes === 1,
+    409, '資料已變更，請重新開啟補件頁後再儲存。');
+  return true;
+}
+
 async function raceEntryPage(request, env, url) {
   const db = env.DB;
   if (url.pathname === '/race-entry/attachments' ||
@@ -1252,52 +1311,9 @@ async function raceEntryPage(request, env, url) {
       const raw = await request.text();
       requireValue(raw.length <= 20000, 413, '內容過長。');
       const form = new URLSearchParams(raw);
-      // The session alone decides whose entry this is; any member_id in the
-      // submitted form is ignored, so one member cannot write for another.
-      const input = {};
-      for (const field of fields) {
-        const key = 'field_' + field.id;
-        if (form.has(key)) input[field.id] = form.get(key);
-        else if (field.field_type === 'checkbox' && form.has('present_' + field.id)) input[field.id] = '';
-      }
-      if (!Object.keys(input).length) {
-        return new Response(null, { status: 303, headers: { ...privateHeaders,
-          Location: '/race-entry', 'Referrer-Policy': 'no-referrer' } });
-      }
-      const profileInput = {};
-      const valueInput = {};
-      for (const field of fields) {
-        if (!(field.id in input)) continue;
-        if (field.profile_source) profileInput[field.profile_source] = input[field.id];
-        else valueInput[field.id] = input[field.id];
-      }
-      if (Object.keys(profileInput).length) {
-        const now = timestamp();
-        const writes = [];
-        if ('name' in profileInput && profileInput.name.trim()) {
-          writes.push(sql(db, 'UPDATE dispatch_members SET name=?,updated_at=? WHERE id=?',
-            profileInput.name.trim(), now, link.member_id));
-        }
-        const cols = { contact: 'contact', emergency_name: 'emergency_contact_name',
-          emergency_phone: 'emergency_contact_phone', birthday: 'birthday' };
-        const sets = [];
-        const binds = [];
-        for (const [source, col] of Object.entries(cols)) {
-          if (source in profileInput) { sets.push(col + '=?'); binds.push(profileInput[source].trim() || null); }
-        }
-        if (sets.length) {
-          writes.push(sql(db, 'INSERT INTO member_profiles (member_id,' +
-            sets.map(x => x.split('=')[0]).join(',') + ',created_at,updated_at) VALUES (?,' +
-            sets.map(() => '?').join(',') + ',?,?) ON CONFLICT(member_id) DO UPDATE SET ' +
-            sets.map(x => x.split('=')[0] + '=excluded.' + x.split('=')[0]).join(',') + ',updated_at=excluded.updated_at,version=member_profiles.version+1',
-            link.member_id, ...binds, now, now));
-        }
-        if (writes.length) await db.batch(writes);
-      }
-      if (Object.keys(valueInput).length) {
-        await upsertFieldValues(db, entry, fields, valueInput, false, { username: '隊員連結' }, link.race_id);
-      }
-      await sql(db, 'UPDATE race_links SET last_used_at=? WHERE id=?', timestamp(), link.id).run();
+      const saved = await saveSupplementProfile(db, link, entry, form);
+      if (!saved) return new Response(null, { status: 303, headers: { ...privateHeaders,
+        Location: '/race-entry', 'Referrer-Policy': 'no-referrer' } });
       return new Response(null, { status: 303, headers: { ...privateHeaders,
         Location: '/race-entry?saved=1', 'Referrer-Policy': 'no-referrer' } });
     } catch (error) {
@@ -1318,30 +1334,13 @@ async function raceEntryPage(request, env, url) {
   }
   const values = await sql(db,
     'SELECT field_id,value,checked_at,version FROM race_field_values WHERE entry_id=?', entry.id).all();
-  const state = entryFieldState(link, fields, values.results);
+  const state = entryFieldState(entry, fields, values.results);
   const attachments = (await sql(db,
     'SELECT a.id,a.filename,a.content_type,a.size,a.created_at FROM member_race_attachments a ' +
     "WHERE a.member_id=? AND a.status='active'", link.member_id).all()).results;
-  const inputFor = field => {
-    const name = 'field_' + field.field_id;
-    const value = field.value ?? '';
-    if (field.field_type === 'textarea') {
-      return '<textarea name="' + name + '" rows="4" maxlength="5000">' + escapeHtml(value) + '</textarea>';
-    }
-    if (field.field_type === 'select') {
-      return '<select name="' + name + '"><option value="">請選擇</option>' + field.options.map(option =>
-        '<option value="' + escapeHtml(option) + '"' + (option === value ? ' selected' : '') + '>' +
-        escapeHtml(option) + '</option>').join('') + '</select>';
-    }
-    if (field.field_type === 'checkbox') {
-      return '<input type="hidden" name="present_' + field.field_id + '" value="1">' +
-        '<input type="checkbox" name="' + name + '" value="1"' + (value === '1' ? ' checked' : '') + '>';
-    }
-    const type = field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text';
-    return '<input type="' + type + '" name="' + name + '" maxlength="1000" value="' + escapeHtml(value) + '">';
-  };
-  const editable = state.fields.filter(field => field.profile_source);
-  const carried = state.fields.filter(field => field.source === 'profile');
+  const editable = supplementProfileFields.map(([source, label, type, max]) =>
+    ({ source, label, type, max, value: profileSourceValue(entry, source) ?? '' }));
+  const carried = editable.filter(field => field.value);
   return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
 <section class="admin-card"><p class="kicker">賽事補件</p>
 <h1>${escapeHtml(link.race_name)}</h1>
@@ -1349,7 +1348,7 @@ async function raceEntryPage(request, env, url) {
 ${link.supplement_deadline ? '<p>隊內補件截止：' + escapeHtml(link.supplement_deadline.replace('T', ' ')) + '</p>' : ''}
 ${url.searchParams.get('saved') === '1' ? '<p role="status"><strong>✓ 補件成功，資料已儲存。</strong></p>' : ''}
 <p>${state.missing.length ? '尚缺：' + escapeHtml(state.missing.join('、')) : '必填欄位已齊全。'}</p>
-${state.fields.filter(field => !field.profile_source).map(field =>
+${state.fields.filter(field => !field.profile_source && ['參賽組別','組別'].includes(field.label)).map(field =>
   '<p>' + escapeHtml(field.label) + '：' + escapeHtml(field.value ?? '尚未由幹部選定') + '</p>').join('')}
 ${carried.length ? '<p>以下資料由永久資料帶入，如有錯誤可直接修改後送出，會同步更新賽務資料：' + escapeHtml(carried.map(field => field.label).join('、')) + '</p>' : ''}
 <small>個資告知（占位，正式版待 12/21 會議確認）：本表單資料僅供本場賽事報名使用，將提供給主辦方辦理報名；如需更正或刪除，請聯絡賽務。</small>
@@ -1372,9 +1371,12 @@ ${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/
 </form>
 <div data-inline-status data-race-attachment-status role="status" aria-live="polite"></div>`
   : '<p>參賽個人照片儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
-${editable.length ? `<form class="admin-form" method="post" action="/race-entry">
-${editable.map(field => '<label>' + escapeHtml(field.label) + (field.required ? '（必填）' : '（選填）') +
-  inputFor(field) + '</label>').join('')}
-<div class="admin-actions"><button>送出欄位補件</button></div></form>` : '<p>目前沒有需要你填寫的欄位。</p>'}
+<form class="admin-form" method="post" action="/race-entry">
+<input type="hidden" name="member_version" value="${entry.member_version}">
+<input type="hidden" name="profile_version" value="${entry.profile_version}">
+${editable.map(field => '<label>' + escapeHtml(field.label) +
+  '<input type="' + field.type + '" name="profile_' + field.source + '" maxlength="' + field.max +
+  '" value="' + escapeHtml(field.value) + '"></label>').join('')}
+<div class="admin-actions"><button>送出欄位補件</button></div></form>
 </section></main>`);
 }
