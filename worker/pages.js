@@ -3,10 +3,10 @@ const stickers = 'https://store.line.me/stickershop/product/30598133/zh-Hant';
 const routes = [
   { url: '/river', nav: '河道監控', campaignNav: '智慧河道監控中心', title: '起步槳：河道即時影像', line: '比起默契，更喜歡你😍',
     description: '在出發前查看河道狀況', image: 'campaign-spokesperson-start-paddle.webp?v=2' },
-  { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '中長槳：排船系統', line: '比起坐正，更喜歡你👓',
-    description: '查看練習場次與排船', image: 'campaign-manager-middle-paddle.webp' },
-  { url: '/fees', nav: '隊員繳費', campaignNav: '隊員繳費', title: '力量槳：隊員繳費', line: '比起肌肉，更喜歡你💪',
-    description: '隊費、活動及賽事費用登記（開發中）', image: 'campaign-organizer-power-paddle.webp' },
+  { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '力量槳：排船系統', line: '比起肌肉，更喜歡你💪',
+    description: '查看練習場次與排船', image: 'campaign-organizer-power-paddle.webp' },
+  { url: '/fees', nav: '隊員繳費', campaignNav: '隊員繳費', title: '中長槳：隊員繳費', line: '比起坐正，更喜歡你👓',
+    description: '隊費、活動及賽事費用登記（開發中）', image: 'campaign-manager-middle-paddle.webp' },
   { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '伯洋槳：隊員清單', line: '比起水滴，更喜歡你💧',
     description: '查詢及更新隊員資料', image: 'campaign-boyang-paddle.webp?v=2' },
   { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '槳晚安：隊務管理', line: '比起牛奶，更喜歡你🍼',
@@ -275,7 +275,7 @@ async function page(url, env, request) {
     title = '隊員清單';
   } else if (path === '/fees') {
     title = '隊員繳費';
-    content = `<main id="main" class="section wrap placeholder-page"><h1>力量槳：隊員繳費</h1><img src="/campaign/campaign-organizer-power-paddle.webp" width="200" height="312" alt="力量槳"><p>繳費功能開發中，尚未開放繳費登記或上傳證明。</p><a class="button dark" href="${themedUrl(campaign ? '/campaign' : '/official', theme)}">回首頁</a></main>`;
+    content = `<main id="main" class="section wrap placeholder-page"><h1>中長槳：隊員繳費</h1><img src="/campaign/campaign-manager-middle-paddle.webp" width="200" height="300" alt="中長槳"><p>繳費功能開發中，尚未開放繳費登記或上傳證明。</p><a class="button dark" href="${themedUrl(campaign ? '/campaign' : '/official', theme)}">回首頁</a></main>`;
   } else if (path === '/dispatch') {
     content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme);
     title = campaign ? '智慧交通局｜龍舟排船系統' : '排船系統';
