@@ -6,7 +6,7 @@ import worker from '../dist/server/index.js';
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
-for(const file of ['0000_foundation','0001_dispatch','0003_account_metadata','0011_member_serial','0021_fee_management','0022_fee_payments'])
+for(const file of ['0000_foundation','0001_dispatch','0003_account_metadata','0011_member_serial','0021_fee_management','0022_fee_payments','0023_fee_bank_last5'])
   sqlite.exec(readFileSync(new URL('../drizzle/'+file+'.sql',import.meta.url),'utf8'));
 function statement(query,args=[]){
   const run=()=>{
@@ -95,7 +95,7 @@ assert.deepEqual(await publicCall('?member=1'),{items:[],methods:[],registration
 const page=await worker.fetch(new Request('https://example.test/fees'),env);
 assert.equal(page.status,200);
 const html=await page.text();
-for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note','fee-replace'])
+for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5'])
   assert.ok(html.includes('id="'+name+'"'),name);
 assert.ok(html.includes('src="/fees.js"'));
 assert.ok(html.includes('尚未開放繳費登記及上傳證明'));
@@ -112,10 +112,10 @@ const preview=await publicCall('?member=1&fee='+event.id);
 assert.deepEqual(preview.items,[{id:event.id,name:'合成尾牙',fee_kind:'voluntary',amount:900,paid:false}]);
 assert.equal(preview.registration_enabled,false);
 const png=Uint8Array.of(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1);
-async function payment({member='1',fee=event.id,method='other',amount='900',bytes=png,type='image/png',origin='https://example.test'}={},expected=201){
+async function payment({member='1',fee=event.id,method='other',amount='900',bytes=png,type='image/png',last5='',origin='https://example.test'}={},expected=201){
   const form=new FormData();
   form.set('member',member);form.set('fee_id',fee);form.set('method_id',method);form.set('amount',amount);
-  form.set('note','合成說明');form.set('file',new File([bytes],'private-name.png',{type}));
+  form.set('note','合成說明');form.set('bank_last5',last5);if(bytes!==null)form.set('file',new File([bytes],'private-name.png',{type}));
   const res=await worker.fetch(new Request('https://example.test/api/fees',{method:'POST',headers:{Origin:origin},body:form}),env);
   const data=await res.json();
   assert.equal(res.status,expected,JSON.stringify(data));
@@ -131,6 +131,11 @@ await payment({fee:id},404);
 await payment({amount:'901'},409);
 await payment({method:custom.id},400);
 await payment({bytes:Uint8Array.of(1,2,3)},400);
+await payment({bytes:null},400);
+await payment({method:'bank_transfer',last5:'00123',bytes:null},400);
+await payment({method:'bank_transfer'},400);
+await payment({method:'bank_transfer',last5:'1234'},400);
+await payment({method:'bank_transfer',last5:'12x45'},400);
 await payment({type:'text/plain'},400);
 await payment({bytes:new Uint8Array(5*1024*1024+1)},413);
 assert.equal(objects.size,0);
@@ -140,6 +145,7 @@ const paid=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_i
 assert.equal(paid.paid_amount,900);
 assert.equal(paid.payment_method_id,'other');
 assert.equal(paid.payment_note,'合成說明');
+assert.equal(paid.bank_last5,null);
 assert.equal(paid.proof_filename,'payment-proof.png');
 assert.ok(paid.proof_key.startsWith('fee-proofs/'));
 assert.equal((await publicCall('?member=1&fee='+event.id)).items[0].paid,true);
@@ -151,11 +157,14 @@ await payment({bytes:Uint8Array.of(1,2,3)},400);
 assert.equal(objects.size,1);
 assert.ok(objects.has(paid.proof_key));
 const replacement=Uint8Array.of(...png,2);
-assert.deepEqual(await payment({method:'bank_transfer',bytes:replacement},200),{ok:true,paid:true});
+assert.deepEqual(await payment({method:'bank_transfer',last5:'00123',bytes:replacement},200),{ok:true,paid:true});
 const updated=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_id=?').get(event.id,'m1');
 assert.equal(updated.paid_at,paid.paid_at);
 assert.equal(updated.version,paid.version+1);
 assert.equal(updated.payment_method_id,'bank_transfer');
+assert.equal(updated.bank_last5,'00123');
+assert.ok(!JSON.stringify(await publicCall('?member=1')).includes('00123'));
+assert.equal((await call('/'+event.id+'/entries')).entries.find(e=>e.member_id==='m1').bank_last5,'00123');
 assert.notEqual(updated.proof_key,paid.proof_key);
 assert.equal(objects.size,1);
 assert.ok(!objects.has(paid.proof_key));
@@ -181,9 +190,15 @@ for(const [token,expected] of [['',401],['b'.repeat(64),403],['a'.repeat(64),200
   if(expected===200){assert.deepEqual(new Uint8Array(await res.arrayBuffer()),replacement);assert.equal(res.headers.get('Content-Type'),'image/png');}
 }
 assert.equal((await call('/'+event.id+'/entries')).entries.find(e=>e.member_id==='m1').has_proof,1);
+await payment({method:'line_pay',last5:'99999'},200);
+const changed=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_id=?').get(event.id,'m1');
+assert.equal(changed.bank_last5,null);
+assert.equal(changed.payment_method_id,'line_pay');
+assert.ok(!objects.has(updated.proof_key));
+assert.ok(objects.has(changed.proof_key));
 await call('/settings','PATCH',{registration_enabled:false});
 await payment({member:'2'},403);
 await payment({member:'1'},403);
-assert.ok(objects.has(updated.proof_key));
+assert.ok(objects.has(changed.proof_key));
 assert.equal(objects.size,1);
-console.log('PASS: voluntary registration, prefilling, launch switch, payment/proof, replacement and old proof deletion, invalid files, unauthorized proof and privacy.');
+console.log('PASS: voluntary registration, prefilling, launch switch, payment/proof, replacement and old proof deletion, invalid files, required transfer suffix/attachment, leading zero, non-transfer clearing, unauthorized proof and privacy.');
