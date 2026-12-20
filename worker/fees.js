@@ -51,7 +51,7 @@ async function feeManageApi(request,env,method,account,id,section,memberId) {
     throw new RequestError(405,'此操作不適用。');
   }
   if (!id && method === 'GET') {
-    const rows = await sql(db,'SELECT f.*,COUNT(e.member_id) AS member_count,COALESCE(SUM(CASE WHEN e.member_id IS NOT NULL THEN COALESCE(e.amount_override,f.default_amount) ELSE 0 END),0) AS total_amount FROM fee_items f LEFT JOIN fee_entries e ON e.fee_id=f.id GROUP BY f.id ORDER BY f.active DESC,f.created_at DESC,f.id').all();
+    const rows = await sql(db,'SELECT f.*,COUNT(e.member_id) AS member_count,COALESCE(SUM(CASE WHEN e.member_id IS NOT NULL THEN COALESCE(e.amount_override,f.default_amount) ELSE 0 END),0) AS total_amount,COUNT(e.paid_at) AS paid_count,COALESCE(SUM(CASE WHEN e.paid_at IS NOT NULL THEN e.paid_amount ELSE 0 END),0) AS paid_total,COALESCE(SUM(CASE WHEN e.paid_at IS NOT NULL AND e.paid_amount<>COALESCE(e.amount_override,f.default_amount) THEN 1 ELSE 0 END),0) AS mismatch_count FROM fee_items f LEFT JOIN fee_entries e ON e.fee_id=f.id GROUP BY f.id ORDER BY f.active DESC,f.created_at DESC,f.id').all();
     return json({items:rows.results.map(feeView),registration_enabled:await feeRegistrationEnabled(db)});
   }
   if ((!id && method === 'POST') || (id && !section && method === 'PATCH')) {
@@ -75,7 +75,7 @@ async function feeManageApi(request,env,method,account,id,section,memberId) {
   if (id && section === 'entries') {
     const item = await feeItem(db,id);
     if (!memberId && method === 'GET') {
-      const entries = await sql(db,'SELECT e.member_id,e.amount_override,COALESCE(e.amount_override,?) AS amount,e.version,e.paid_at,e.updated_at AS payment_updated_at,e.paid_amount,e.payment_method_name,e.payment_note,e.bank_last5,(e.proof_key IS NOT NULL) AS has_proof,m.serial_no,m.nickname,m.name,m.active FROM fee_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.fee_id=? ORDER BY m.active DESC,m.serial_no,m.id',item.default_amount,id).all();
+      const entries = await sql(db,'SELECT e.member_id,e.amount_override,COALESCE(e.amount_override,?) AS amount,e.version,e.paid_at,e.updated_at AS payment_updated_at,e.paid_amount,e.payment_method_id,e.payment_method_name,e.payment_note,e.bank_last5,(e.proof_key IS NOT NULL) AS has_proof,m.serial_no,m.nickname,m.name,m.active FROM fee_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.fee_id=? ORDER BY m.active DESC,m.serial_no,m.id',item.default_amount,id).all();
       const candidates = await sql(db,'SELECT id,serial_no,nickname,name FROM dispatch_members m WHERE active=1 AND NOT EXISTS(SELECT 1 FROM fee_entries e WHERE e.fee_id=? AND e.member_id=m.id) ORDER BY serial_no,id',id).all();
       return json({item:feeView(item),entries:entries.results,candidates:candidates.results});
     }
@@ -98,7 +98,7 @@ async function feeManageApi(request,env,method,account,id,section,memberId) {
       const prior = await sql(db,'SELECT version,paid_at FROM fee_entries WHERE fee_id=? AND member_id=?',id,memberId).first();
       requireValue(prior,404,'找不到隊員應繳紀錄。');
       requireValue(body.version===prior.version,409,'應繳紀錄已修改，請重新整理。');
-      requireValue(!prior.paid_at,409,'已繳費紀錄不可直接移除或修改金額，請由財務對帳更正。');
+      if(method==='DELETE') requireValue(!prior.paid_at,409,'已繳費紀錄不可直接移除，請先撤銷繳費登記。');
       const bindings = [id,memberId,prior.version,...actorBindings(account)];
       const write = method==='DELETE' ? sql(db,'DELETE FROM fee_entries WHERE fee_id=? AND member_id=? AND version=? AND '+actorGuard,...bindings)
         : sql(db,'UPDATE fee_entries SET amount_override=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND '+actorGuard,feeAmount(body.amount_override,true),timestamp(),...bindings);
@@ -164,40 +164,20 @@ async function submitFeePayment(request,env) {
   const rawLast5=form.get('bank_last5');
   const bankLast5=methodId==='bank_transfer' && typeof rawLast5==='string' ? rawLast5.trim() : null;
   if(methodId==='bank_transfer') requireValue(bankLast5 && /^[0-9]{5}$/.test(bankLast5),400,'銀行轉帳必須填寫帳號末五碼（五位數字）。');
-  const file=form.get('file');
-  requireValue(file && typeof file.arrayBuffer==='function' && typeof file.size==='number',400,'請選擇繳款證明。');
-  const type=Object.hasOwn(raceAttachmentTypes,file.type)?raceAttachmentTypes[file.type]:null;
-  requireValue(type,400,'繳款證明只接受 JPG、PNG 或 PDF。');
-  requireValue(file.size>=1 && file.size<=raceAttachmentMaxSize,413,'證明檔案須在 5MB 以內。');
-  const bytes=new Uint8Array(await file.arrayBuffer());
-  requireValue(bytes.length===file.size && type.magic.every((byte,i)=>bytes[i]===byte),400,'證明內容與檔案類型不符。');
-  const filename='payment-proof.'+type.extension;
-  const bucket=env.ATTACHMENTS;
-  requireValue(bucket && typeof bucket.put==='function' && typeof bucket.get==='function' && typeof bucket.delete==='function',503,'繳款證明儲存尚未開通。');
-  const key='fee-proofs/'+crypto.randomUUID()+'.'+type.extension;
+  const upload=await feeProofUpload(form.get('file'),env);
+  const {bucket,key,filename,contentType,size}=upload;
   const now=timestamp();
-  await bucket.put(key,bytes,{httpMetadata:{contentType:file.type}});
   try {
     const [result]=await db.batch([
-      sql(db,"UPDATE fee_entries SET paid_at=COALESCE(paid_at,?),paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,bank_last5=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND EXISTS(SELECT 1 FROM site_settings WHERE key='fee_registration_enabled' AND value='1') AND EXISTS(SELECT 1 FROM fee_items f WHERE f.id=fee_entries.fee_id AND f.active=1 AND COALESCE(fee_entries.amount_override,f.default_amount)=?) AND EXISTS(SELECT 1 FROM dispatch_members m WHERE m.id=fee_entries.member_id AND m.active=1) AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND active=1 AND version=?)",now,amount,methodId,paymentMethod.name,methodId==='other'?note.trim():'',bankLast5,key,filename,file.type,bytes.length,now,feeId,entry.member_id,entry.version,amount,methodId,paymentMethod.version),
+      sql(db,"UPDATE fee_entries SET paid_at=COALESCE(paid_at,?),paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,bank_last5=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND EXISTS(SELECT 1 FROM site_settings WHERE key='fee_registration_enabled' AND value='1') AND EXISTS(SELECT 1 FROM fee_items f WHERE f.id=fee_entries.fee_id AND f.active=1 AND COALESCE(fee_entries.amount_override,f.default_amount)=?) AND EXISTS(SELECT 1 FROM dispatch_members m WHERE m.id=fee_entries.member_id AND m.active=1) AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND active=1 AND version=?)",now,amount,methodId,paymentMethod.name,methodId==='other'?note.trim():'',bankLast5,key,filename,contentType,size,now,feeId,entry.member_id,entry.version,amount,methodId,paymentMethod.version),
       sql(db,"INSERT INTO audit_log(actor,occurred_at,action,target) SELECT '隊員自助繳費',?,?,? WHERE changes()=1",now,entry.paid_at?'fee.payment_updated':'fee.payment_submitted',feeId)
     ]);
     requireValue(result.meta.changes===1,409,'繳費資料已變更，請重新載入。');
   }catch(error){
-    // Do not delete a committed proof if the database response was interrupted.
-    let retained=true;
-    try{retained=Boolean(await sql(db,'SELECT 1 FROM fee_entries WHERE proof_key=?',key).first());}catch{}
-    if(!retained) try{await bucket.delete(key);}catch{}
+    await feeDiscardUpload(db,upload);
     throw error;
   }
-  // The new object is now referenced by D1; only then retire the old object.
-  if(entry.proof_key && entry.proof_key!==key) {
-    try {await bucket.delete(entry.proof_key);}
-    catch {
-      try {await bucket.delete(entry.proof_key);}
-      catch {console.warn('Unable to remove replaced fee proof',entry.proof_key);}
-    }
-  }
+  await feeRetireProof(bucket,entry.proof_key,key);
   return json({ok:true,paid:true},entry.paid_at?200:201);
 }
 async function feeProofApi(request,env,account,method,id,memberId) {
@@ -209,4 +189,83 @@ async function feeProofApi(request,env,account,method,id,memberId) {
   const obj=await env.ATTACHMENTS.get(row.proof_key);
   requireValue(obj,404,'找不到繳款證明檔案。');
   return new Response(obj.body,{headers:{...privateHeaders,'Content-Type':row.proof_content_type,'Content-Length':String(row.proof_size),'Content-Security-Policy':'sandbox','Content-Disposition':(row.proof_content_type.startsWith('image/')?'inline':'attachment')+"; filename*=UTF-8''"+encodeURIComponent(row.proof_filename)}});
+}
+
+async function feeProofUpload(file,env) {
+  requireValue(file && typeof file.arrayBuffer==='function' && typeof file.size==='number',400,'請選擇繳款證明。');
+  const type=Object.hasOwn(raceAttachmentTypes,file.type)?raceAttachmentTypes[file.type]:null;
+  requireValue(type,400,'繳款證明只接受 JPG、PNG 或 PDF。');
+  requireValue(file.size>=1 && file.size<=raceAttachmentMaxSize,413,'證明檔案須在 5MB 以內。');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  requireValue(bytes.length===file.size && type.magic.every((byte,i)=>bytes[i]===byte),400,'證明內容與檔案類型不符。');
+  const filename='payment-proof.'+type.extension;
+  const bucket=env.ATTACHMENTS;
+  requireValue(bucket && typeof bucket.put==='function' && typeof bucket.get==='function' && typeof bucket.delete==='function',503,'繳款證明儲存尚未開通。');
+  const key='fee-proofs/'+crypto.randomUUID()+'.'+type.extension;
+  await bucket.put(key,bytes,{httpMetadata:{contentType:file.type}});
+  return {bucket,key,filename,contentType:file.type,size:bytes.length};
+}
+async function feeRetireProof(bucket,oldKey,newKey=null) {
+  if(!oldKey || oldKey===newKey) return;
+  try {await bucket.delete(oldKey);}
+  catch {
+    try {await bucket.delete(oldKey);}
+    catch {console.warn('Unable to remove replaced or revoked fee proof',oldKey);}
+  }
+}
+async function feeDiscardUpload(db,upload) {
+  if(!upload) return;
+  let retained=true;
+  try{retained=Boolean(await sql(db,'SELECT 1 FROM fee_entries WHERE proof_key=?',upload.key).first());}catch{}
+  if(!retained) await feeRetireProof(upload.bucket,upload.key);
+}
+
+// P5: super administrators correct the same obligation row; there is no approval queue.
+async function feeFinanceApi(request,env,account,method,id,memberId) {
+  requireValue(account.role==='super',403,'僅超級管理員可處理財務對帳。');
+  const db=env.DB;
+  requireValue(['POST','DELETE'].includes(method),405,'此操作不適用。');
+  const entry=await sql(db,'SELECT * FROM fee_entries WHERE fee_id=? AND member_id=?',id,memberId).first();
+  requireValue(entry,404,'找不到隊員應繳紀錄。');
+  const now=timestamp();
+  if(method==='DELETE') {
+    const body=await bodyOf(request);
+    requireValue(body.version===entry.version,409,'繳費資料已變更，請重新整理。');
+    requireValue(entry.paid_at,409,'目前沒有已繳紀錄。');
+    if(entry.proof_key) requireValue(env.ATTACHMENTS && typeof env.ATTACHMENTS.delete==='function',503,'繳款證明儲存尚未開通。');
+    await commitChange(db,sql(db,'UPDATE fee_entries SET paid_at=NULL,paid_amount=NULL,payment_method_id=NULL,payment_method_name=NULL,payment_note=NULL,bank_last5=NULL,proof_key=NULL,proof_filename=NULL,proof_content_type=NULL,proof_size=NULL,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND '+actorGuard,now,id,memberId,entry.version,...actorBindings(account)),account,['fee.payment_revoked'],id);
+    await feeRetireProof(env.ATTACHMENTS,entry.proof_key);
+    return json({ok:true,paid:false});
+  }
+  requireSameOrigin(request);
+  requireValue(request.headers.get('Content-Type')?.split(';')[0]==='multipart/form-data',415,'需要繳費資料表單。');
+  requireValue(Number(request.headers.get('Content-Length')||0)<=raceAttachmentMaxSize+32768,413,'證明檔案須在 5MB 以內。');
+  let form;
+  try{form=await request.formData();}catch{throw new RequestError(400,'上傳格式有誤。');}
+  const version=form.get('version');
+  requireValue(typeof version==='string' && /^\d+$/.test(version) && Number(version)===entry.version,409,'繳費資料已變更，請重新整理。');
+  const amountText=form.get('paid_amount');
+  requireValue(typeof amountText==='string' && /^\d+$/.test(amountText),400,'請填寫非負整數金額。');
+  const amount=feeAmount(Number(amountText));
+  const methodId=form.get('method_id');
+  requireValue(typeof methodId==='string' && methodId.length<=60,400,'請選擇繳款方式。');
+  const chosen=await sql(db,'SELECT id,name,active,version FROM fee_methods WHERE id=?',methodId).first();
+  requireValue(chosen && (chosen.active || methodId===entry.payment_method_id),400,'請選擇啟用中的繳款方式。');
+  const note=form.get('note')??'';
+  requireValue(typeof note==='string' && note.length<=200,400,'其他方式說明最多 200 字。');
+  const raw=form.get('bank_last5');
+  const last5=methodId==='bank_transfer' && typeof raw==='string'?raw.trim():null;
+  if(methodId==='bank_transfer') requireValue(last5 && /^[0-9]{5}$/.test(last5),400,'銀行轉帳必須填寫帳號末五碼（五位數字）。');
+  const file=form.get('file');
+  const hasFile=file && typeof file.arrayBuffer==='function' && (file.size>0 || Boolean(file.name));
+  requireValue(hasFile || entry.proof_key,400,'請選擇繳款證明。');
+  const upload=hasFile?await feeProofUpload(file,env):null;
+  try {
+    await commitChange(db,sql(db,"UPDATE fee_entries SET paid_at=COALESCE(paid_at,?),paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,bank_last5=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND version=? AND (active=1 OR id=fee_entries.payment_method_id)) AND "+actorGuard,now,amount,methodId,chosen.name,methodId==='other'?note.trim():'',last5,upload?.key??entry.proof_key,upload?.filename??entry.proof_filename,upload?.contentType??entry.proof_content_type,upload?.size??entry.proof_size,now,id,memberId,entry.version,methodId,chosen.version,...actorBindings(account)),account,[entry.paid_at?'fee.payment_corrected':'fee.payment_manual'],id);
+  }catch(error){
+    await feeDiscardUpload(db,upload);
+    throw error;
+  }
+  if(upload) await feeRetireProof(upload.bucket,entry.proof_key,upload.key);
+  return json({ok:true,paid:true},entry.paid_at?200:201);
 }

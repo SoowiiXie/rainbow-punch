@@ -218,6 +218,8 @@ async function api(request, env, url) {
   const profiles = path.match(/^\/api\/admin\/member-profiles(?:\/([^/]+))?$/);
   if (profiles) return memberProfileApi(request, db, method,
     profiles[1] ? decodeURIComponent(profiles[1]) : null, account);
+  const feeFinance = path.match(/^\/api\/admin\/fees\/([a-f0-9-]{36})\/entries\/([^/]+)\/payment$/);
+  if(feeFinance) return feeFinanceApi(request,env,account,method,feeFinance[1],decodeURIComponent(feeFinance[2]));
   const feeProof = path.match(/^\/api\/admin\/fees\/([a-f0-9-]{36})\/entries\/([^/]+)\/proof$/);
   if(feeProof) return feeProofApi(request,env,account,method,feeProof[1],decodeURIComponent(feeProof[2]));
   const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
