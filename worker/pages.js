@@ -8,7 +8,7 @@ const routes = [
   { url: '/fees', nav: '隊員繳費', campaignNav: '隊員繳費', title: '力量槳：隊員繳費', line: '比起肌肉，更喜歡你💪',
     description: '隊費、活動及賽事費用登記（開發中）', image: 'campaign-organizer-power-paddle.webp' },
   { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '伯洋槳：隊員清單', line: '比起水滴，更喜歡你💧',
-    description: '查看隊員暱稱、體重與槳側，也可更新自己的一般資料', image: 'campaign-boyang-paddle.webp?v=2' },
+    description: '查詢及更新隊員資料', image: 'campaign-boyang-paddle.webp?v=2' },
   { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '槳晚安：隊務管理', line: '比起牛奶，更喜歡你🍼',
     description: '幹部登入後管理公告與隊務', image: 'jiang-wan-an.webp?v=2' },
 ];
