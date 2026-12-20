@@ -10,6 +10,7 @@ const events = {
   'account.username_changed': '修改職位登入帳號', 'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
+  'fee.settings_updated': '切換公開繳費登記', 'fee.payment_submitted': '隊員登記繳費',
   'fee.created': '新增收費項目', 'fee.updated': '修改收費項目',
   'fee_method.created': '新增繳款方式', 'fee_method.updated': '修改繳款方式',
   'fee_entry.added': '加入應繳名單', 'fee_entry.updated': '修改個別應繳金額', 'fee_entry.removed': '移出應繳名單',
@@ -255,10 +256,13 @@ function editNotice(notice) {
 
 const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[]};
 const feeMemberLabel = m => '#'+String(m.serial_no ?? '').padStart(3,'0')+' '+[m.nickname,m.name].filter(Boolean).join('／');
+const feeKindLabel = kind=>kind==='voluntary'?'自願報名':'應繳款項';
+function feeShareLink(id,serial){const url=new URL('/fees',location.origin);url.searchParams.set('fee',id);if(serial)url.searchParams.set('member',serial);return url.href;}
 const feeMoney = n => 'NT$ '+Number(n).toLocaleString('zh-TW');
 function feeItemForm(f={}) {
   return `<form class="admin-form" data-form="fee-item" data-id="${esc(f.id)}" data-version="${esc(f.version)}">
 <label>收費項目<input name="name" maxlength="120" required value="${esc(f.name)}"></label>
+<label>收費類型<select name="fee_kind"><option value="required" ${f.fee_kind!=='voluntary'?'selected':''}>應繳款項（未繳需提醒）</option><option value="voluntary" ${f.fee_kind==='voluntary'?'selected':''}>自願報名（有繳才算報名）</option></select></label>
 <label>預設應繳金額（元）<input type="number" name="default_amount" min="0" step="1" required value="${esc(f.default_amount ?? '')}"></label>
 <label class="check"><input type="checkbox" name="active" ${f.active !== false ? 'checked' : ''}>啟用</label>
 <div class="admin-actions"><button>${f.id ? '儲存變更' : '新增收費項目'}</button>${f.id ? '<button type="button" class="subtle" data-action="fee-clear">取消編輯</button>' : ''}</div></form>`;
@@ -282,11 +286,12 @@ function editFeeMethod(m={}) {
 }
 async function showFees() {
   const panel = document.querySelector('#panel');
-  const [{items},{methods}] = await Promise.all([api('/admin/fees'),api('/admin/fees/methods')]);
+  const [{items,registration_enabled},{methods}] = await Promise.all([api('/admin/fees'),api('/admin/fees/methods')]);
   if (!panel.isConnected || session.tab !== 'fees') return;
   Object.assign(feeState,{items,methods,current:null,candidates:[],selected:new Set()});
-  panel.innerHTML = `<section class="admin-card" id="fee-editor"><h2>新增收費項目</h2>${feeItemForm()}</section>
-<section class="admin-card"><h2>收費項目</h2>${items.length ? items.map(f=>`<div class="admin-list"><strong>${esc(f.name)}</strong><p>${f.active ? '啟用' : '停用'}｜預設 ${feeMoney(f.default_amount)}｜${f.member_count} 人｜應收 ${feeMoney(f.total_amount)}</p><div class="admin-actions"><button class="subtle" data-action="fee-edit" data-id="${esc(f.id)}">編輯</button><button data-action="fee-roster" data-id="${esc(f.id)}">應繳名單</button></div></div>`).join('') : '<p>尚未新增收費項目。</p>'}</section>
+  panel.innerHTML = `<section class="admin-card"><h2>公開繳費登記</h2><p>${registration_enabled?'已開放繳費登記':'尚未開放（僅查詢預覽）'}</p><button class="subtle" data-action="fee-registration" data-id="${registration_enabled?'0':'1'}">${registration_enabled?'關閉繳費登記':'開放繳費登記'}</button></section>
+<section class="admin-card" id="fee-editor"><h2>新增收費項目</h2>${feeItemForm()}</section>
+<section class="admin-card"><h2>收費項目</h2>${items.length ? items.map(f=>`<div class="admin-list"><strong>${esc(f.name)}</strong><p>${f.active ? '啟用' : '停用'}｜${feeKindLabel(f.fee_kind)}｜預設 ${feeMoney(f.default_amount)}｜${f.fee_kind==='voluntary'?'可報名 '+f.member_count+' 人':f.member_count+' 人｜應收 '+feeMoney(f.total_amount)}</p><div class="admin-actions"><button class="subtle" data-action="fee-edit" data-id="${esc(f.id)}">編輯</button><button data-action="fee-roster" data-id="${esc(f.id)}">應繳名單</button><button class="subtle" data-action="fee-share" data-id="${esc(f.id)}">複製收費連結</button></div></div>`).join('') : '<p>尚未新增收費項目。</p>'}</section>
 <section class="admin-card"><h2>繳款方式</h2>${methods.map(m=>`<div class="admin-list"><strong>${esc(m.name)}｜${m.active ? '啟用' : '停用'}</strong><p style="white-space:pre-wrap">${esc(m.instructions || '尚未填寫收款資訊')}</p><button class="subtle" data-action="fee-method-edit" data-id="${esc(m.id)}">編輯</button></div>`).join('')}</section>
 <section class="admin-card" id="fee-method-editor"><h2>新增繳款方式</h2>${feeMethodForm()}</section>`;
 }
@@ -305,8 +310,10 @@ async function showFeeEntries(id=feeState.current) {
   const {item,entries,candidates}=await api('/admin/fees/'+encodeURIComponent(id)+'/entries');
   if(!panel.isConnected || session.tab!=='fees') return;
   Object.assign(feeState,{current:id,candidates,selected:new Set()});
-  panel.innerHTML=`<section class="admin-card"><button class="subtle" data-action="fee-back">返回收費項目</button><h2>${esc(item.name)}｜應繳名單</h2><p>預設 ${feeMoney(item.default_amount)}｜${entries.length} 人｜應收 ${feeMoney(entries.reduce((sum,e)=>sum+e.amount,0))}</p><p>個別金額留空即沿用項目預設。</p>
-${entries.map(e=>`<form class="admin-form" data-form="fee-amount" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}"><strong>${esc(feeMemberLabel(e))}${e.active?'':'（停用）'}｜${feeMoney(e.amount)}</strong><label>個別金額（元）<input type="number" min="0" step="1" name="amount_override" placeholder="${esc(item.default_amount)}" value="${esc(e.amount_override)}"></label><div class="admin-actions"><button class="subtle">儲存金額</button><button type="button" class="subtle" data-action="fee-member-remove" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">移出名單</button></div></form>`).join('') || '<p>尚未加入隊員。</p>'}</section>
+  panel.innerHTML=`<section class="admin-card"><button class="subtle" data-action="fee-back">返回收費項目</button><h2>${esc(item.name)}｜${feeKindLabel(item.fee_kind)}名單</h2><div class="admin-actions"><button class="subtle" data-action="fee-share" data-id="${esc(id)}">複製收費連結</button></div><p>預設 ${feeMoney(item.default_amount)}｜${item.fee_kind==='voluntary'?'可報名 '+entries.length+' 人':entries.length+' 人｜應收 '+feeMoney(entries.reduce((sum,e)=>sum+e.amount,0))}</p><p>個別金額留空即沿用項目預設。</p>
+${entries.map(e=>`<form class="admin-form" data-form="fee-amount" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}"><strong>${esc(feeMemberLabel(e))}${e.active?'':'（停用）'}｜${feeMoney(e.amount)}｜${e.paid_at?(item.fee_kind==='voluntary'?'已報名':'已繳費'):(item.fee_kind==='voluntary'?'未報名':'未繳費')}</strong>${e.paid_at? `<p>登記金額 ${feeMoney(e.paid_amount)}｜${esc(e.payment_method_name)}${e.has_proof? `｜<a href="/api/admin/fees/${esc(id)}/entries/${encodeURIComponent(e.member_id)}/proof" target="_blank" rel="noopener">查看證明</a>`:''}</p>` : ''}
+${e.paid_at?'':`<label>個別金額（元）<input type="number" min="0" step="1" name="amount_override" placeholder="${esc(item.default_amount)}" value="${esc(e.amount_override)}"></label>`}
+<div class="admin-actions"><button type="button" class="subtle" data-action="fee-share" data-id="${esc(id)}" data-serial="${esc(e.serial_no)}">複製個人繳費連結</button>${e.paid_at?'':`<button class="subtle">儲存金額</button><button type="button" class="subtle" data-action="fee-member-remove" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">移出名單</button>`}</div></form>`).join('') || '<p>尚未加入隊員。</p>'}</section>
 <section class="admin-card"><h2>加入隊員</h2><form class="admin-form" data-form="fee-add"><label>搜尋隊員<input id="fee-member-query" type="search" placeholder="編號、綽號或姓名"></label><div class="admin-actions"><button class="subtle" type="button" data-action="fee-select-all">勾選所有候選</button><button class="subtle" type="button" data-action="fee-select-none">取消全部勾選</button></div><div id="fee-member-picker">${feeCandidateRows()}</div><div class="admin-actions"><button>加入應繳名單</button></div></form></section>`;
 }
 
@@ -786,7 +793,7 @@ app.addEventListener('submit', async event => {
         const isMethod = form.dataset.form === 'fee-method';
         const payload = {name:data.name,active:form.elements.active.checked};
         if(isMethod) payload.instructions=data.instructions;
-        else payload.default_amount=Number(data.default_amount);
+        else {payload.default_amount=Number(data.default_amount);payload.fee_kind=data.fee_kind;}
         if(id) payload.version=Number(form.dataset.version);
         await api('/admin/fees'+(isMethod?'/methods':'')+(id?'/'+encodeURIComponent(id):''),id?'PATCH':'POST',payload);
         await showFees(); message('已儲存。'); break;
@@ -1006,6 +1013,15 @@ app.addEventListener('click', async event => {
           message('公告已刪除。');
         }
         break;
+      case 'fee-registration':
+        if(id==='1'&&!confirm('確認已可正式收集繳款證明？'))break;
+        await api('/admin/fees/settings','PATCH',{registration_enabled:id==='1'});
+        await showFees();message('公開繳費登記設定已更新。');break;
+      case 'fee-share': {
+        const link=feeShareLink(id,button.dataset.serial);
+        try{await navigator.clipboard.writeText(link);message('已複製繳費連結。');}catch{prompt('複製繳費連結',link);}
+        break;
+      }
       case 'fee-edit': editFee(feeState.items.find(f=>f.id===id)); break;
       case 'fee-clear': editFee(); break;
       case 'fee-method-edit': editFeeMethod(feeState.methods.find(m=>m.id===id)); break;

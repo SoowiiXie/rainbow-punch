@@ -175,7 +175,7 @@ async function api(request, env, url) {
   const db = env.DB;
   const path = url.pathname;
   const method = request.method;
-  if (path === '/api/fees') return publicFeeApi(db,url,method);
+  if (path === '/api/fees') return publicFeeApi(request,env,url,method);
   if (path === '/api/notices' && method === 'GET') {
     const requested = url.searchParams.get('theme');
     const theme = requested === 'campaign' && (await readThemes(db)).campaign_enabled ? 'campaign' : 'official';
@@ -218,8 +218,10 @@ async function api(request, env, url) {
   const profiles = path.match(/^\/api\/admin\/member-profiles(?:\/([^/]+))?$/);
   if (profiles) return memberProfileApi(request, db, method,
     profiles[1] ? decodeURIComponent(profiles[1]) : null, account);
-  const fees = path.match(/^\/api\/admin\/fees(?:\/(methods|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
-  if (fees) return feeManageApi(request,db,method,account,fees[1],fees[2],fees[3] ? decodeURIComponent(fees[3]) : null);
+  const feeProof = path.match(/^\/api\/admin\/fees\/([a-f0-9-]{36})\/entries\/([^/]+)\/proof$/);
+  if(feeProof) return feeProofApi(request,env,account,method,feeProof[1],decodeURIComponent(feeProof[2]));
+  const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
+  if (fees) return feeManageApi(request,env,method,account,fees[1],fees[2],fees[3] ? decodeURIComponent(fees[3]) : null);
   if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, db, method, account);
   const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission|attachments|purge-supplements)(?:\/([a-f0-9-]{36})(?:\/(values|attachments))?)?)?)?$/);
   if (races) return raceApi(request, env, method, races[1], account,

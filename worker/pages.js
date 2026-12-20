@@ -6,7 +6,7 @@ const routes = [
   { url: '/dispatch', nav: '排船系統', campaignNav: '智慧交通局', title: '力量槳：排船系統', line: '比起肌肉，更喜歡你💪',
     description: '查看練習場次與排船', image: 'campaign-organizer-power-paddle.webp' },
   { url: '/fees', nav: '隊員繳費', campaignNav: '隊員繳費', title: '中長槳：隊員繳費', line: '比起坐正，更喜歡你👓',
-    description: '查詢隊費、活動及賽事應繳金額（預覽）', image: 'campaign-manager-middle-paddle.webp' },
+    description: '隊費、活動及賽事費用登記', image: 'campaign-manager-middle-paddle.webp' },
   { url: '/members', nav: '隊員清單', campaignNav: '隊員清單', title: '伯洋槳：隊員清單', line: '比起水滴，更喜歡你💧',
     description: '查詢及更新隊員資料', image: 'campaign-boyang-paddle.webp?v=2' },
   { url: '/central', nav: '隊務管理', campaignNav: '中央黨部', title: '槳晚安：隊務管理', line: '比起牛奶，更喜歡你🍼',
@@ -275,7 +275,7 @@ async function page(url, env, request) {
     title = '隊員清單';
   } else if (path === '/fees') {
     title = '隊員繳費';
-    content = `<main id="main" class="section wrap fee-page"><div class="section-head"><h1>隊員繳費</h1></div>
+    content = `<main id="main" class="section wrap fee-page"><div class="section-head"><h1 id="fee-title">隊員繳費</h1></div>
 <section class="admin-card fee-card"><div class="admin-form">
 <label>搜尋隊員<input id="fee-query" type="search" placeholder="輸入綽號或流水號（例如 001）" autocomplete="off"></label>
 <label>選擇隊員<select id="fee-member" disabled><option value="">載入隊員中…</option></select></label>
@@ -284,11 +284,20 @@ async function page(url, env, request) {
 <label>應繳項目<select id="fee-item"><option value="">請選擇</option></select></label>
 <div id="fee-details" hidden><div class="admin-form">
 <div class="fee-amount"><span>應繳金額</span><strong id="fee-amount"></strong></div>
+<p id="fee-kind-note" hidden>自願報名：完成繳費即完成報名。</p>
+<p id="fee-already-paid" role="status" hidden>✓ 已登記繳費，如需更正請洽幹部。</p>
+<div id="fee-unpaid"><div class="admin-form">
 <label>繳款方式<select id="fee-method"><option value="">請選擇</option></select></label>
 <div id="fee-instructions" hidden><h3>收款資訊</h3><p id="fee-instructions-text"></p></div>
-<label id="fee-other" hidden>其他方式說明<input id="fee-other-note" maxlength="200" placeholder="請說明繳款方式"></label>
+<label id="fee-other" hidden>其他方式說明<input id="fee-other-note" name="note" maxlength="200" placeholder="請說明繳款方式"></label>
+<form id="fee-payment-form" class="admin-form" enctype="multipart/form-data" hidden>
+<label>繳款證明<input type="file" id="fee-file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<small>JPG、PNG、PDF，5MB 以內。證明僅供授權幹部查看。</small>
+<button id="fee-submit" type="submit">登記已繳費</button>
+<p id="fee-submit-status" role="status" aria-live="polite"></p>
+</form></div></div>
 </div></div></div></div>
-<p class="fee-preview-note">目前僅開放查詢預覽，尚未開放繳費登記及上傳證明。請勿依此頁進行正式繳款。</p>
+<p class="fee-preview-note" id="fee-closed">目前僅開放查詢預覽，尚未開放繳費登記及上傳證明。請勿依此頁進行正式繳款。</p>
 </div></section></main>`;
     script = '<script src="/fees.js" defer></script>';
   } else if (path === '/dispatch') {

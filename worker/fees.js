@@ -14,8 +14,19 @@ async function feeItem(db,id) {
   requireValue(item,404,'找不到收費項目。');
   return item;
 }
-async function feeManageApi(request,db,method,account,id,section,memberId) {
+async function feeManageApi(request,env,method,account,id,section,memberId) {
+  const db=env.DB;
   requireValue(account.role === 'super',403,'僅超級管理員可管理繳費項目。');
+  if (id === 'settings' && !section && !memberId) {
+    if(method==='GET') return json({registration_enabled:await feeRegistrationEnabled(db)});
+    if(method==='PATCH') {
+      const body=await bodyOf(request);
+      const enabled=feeActive(body.registration_enabled);
+      await commitChange(db,sql(db,"INSERT INTO site_settings(key,value) SELECT 'fee_registration_enabled',? WHERE "+actorGuard+" ON CONFLICT(key) DO UPDATE SET value=excluded.value",String(enabled),...actorBindings(account)),account,['fee.settings_updated'],'fee_registration_enabled');
+      return json({registration_enabled:Boolean(enabled)});
+    }
+    throw new RequestError(405,'此操作不適用。');
+  }
   if (id === 'methods') {
     requireValue(!memberId && (!section || /^[a-zA-Z0-9_-]{1,60}$/.test(section)),400,'繳款方式格式有誤。');
     if (!section && method === 'GET') return json({ methods:(await sql(db,
@@ -41,28 +52,30 @@ async function feeManageApi(request,db,method,account,id,section,memberId) {
   }
   if (!id && method === 'GET') {
     const rows = await sql(db,'SELECT f.*,COUNT(e.member_id) AS member_count,COALESCE(SUM(CASE WHEN e.member_id IS NOT NULL THEN COALESCE(e.amount_override,f.default_amount) ELSE 0 END),0) AS total_amount FROM fee_items f LEFT JOIN fee_entries e ON e.fee_id=f.id GROUP BY f.id ORDER BY f.active DESC,f.created_at DESC,f.id').all();
-    return json({items:rows.results.map(feeView)});
+    return json({items:rows.results.map(feeView),registration_enabled:await feeRegistrationEnabled(db)});
   }
   if ((!id && method === 'POST') || (id && !section && method === 'PATCH')) {
     const body = await bodyOf(request);
     const name = requiredText(body.name,120,'收費項目');
     const amount = feeAmount(body.default_amount);
+    const kind=body.fee_kind ?? (id ? (await feeItem(db,id)).fee_kind : 'required');
+    requireValue(['required','voluntary'].includes(kind),400,'請選擇收費類型。');
     const active = feeActive(body.active);
     const now = timestamp();
     if (!id) {
       const newId = crypto.randomUUID();
-      await commitChange(db,sql(db,'INSERT INTO fee_items(id,name,default_amount,active,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE '+actorGuard,newId,name,amount,active,now,now,...actorBindings(account)),account,['fee.created'],newId);
+      await commitChange(db,sql(db,'INSERT INTO fee_items(id,name,default_amount,active,created_at,updated_at,fee_kind) SELECT ?,?,?,?,?,?,? WHERE '+actorGuard,newId,name,amount,active,now,now,kind,...actorBindings(account)),account,['fee.created'],newId);
       return json({id:newId,version:1},201);
     }
     const prior = await feeItem(db,id);
     requireValue(body.version === prior.version,409,'收費項目已修改，請重新整理。');
-    await commitChange(db,sql(db,'UPDATE fee_items SET name=?,default_amount=?,active=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND '+actorGuard,name,amount,active,now,id,prior.version,...actorBindings(account)),account,['fee.updated'],id);
+    await commitChange(db,sql(db,'UPDATE fee_items SET name=?,default_amount=?,active=?,updated_at=?,fee_kind=?,version=version+1 WHERE id=? AND version=? AND '+actorGuard,name,amount,active,now,kind,id,prior.version,...actorBindings(account)),account,['fee.updated'],id);
     return json({ok:true,version:prior.version+1});
   }
   if (id && section === 'entries') {
     const item = await feeItem(db,id);
     if (!memberId && method === 'GET') {
-      const entries = await sql(db,'SELECT e.member_id,e.amount_override,COALESCE(e.amount_override,?) AS amount,e.version,m.serial_no,m.nickname,m.name,m.active FROM fee_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.fee_id=? ORDER BY m.active DESC,m.serial_no,m.id',item.default_amount,id).all();
+      const entries = await sql(db,'SELECT e.member_id,e.amount_override,COALESCE(e.amount_override,?) AS amount,e.version,e.paid_at,e.paid_amount,e.payment_method_name,e.payment_note,(e.proof_key IS NOT NULL) AS has_proof,m.serial_no,m.nickname,m.name,m.active FROM fee_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.fee_id=? ORDER BY m.active DESC,m.serial_no,m.id',item.default_amount,id).all();
       const candidates = await sql(db,'SELECT id,serial_no,nickname,name FROM dispatch_members m WHERE active=1 AND NOT EXISTS(SELECT 1 FROM fee_entries e WHERE e.fee_id=? AND e.member_id=m.id) ORDER BY serial_no,id',id).all();
       return json({item:feeView(item),entries:entries.results,candidates:candidates.results});
     }
@@ -82,9 +95,10 @@ async function feeManageApi(request,db,method,account,id,section,memberId) {
     }
     if (memberId && ['PATCH','DELETE'].includes(method)) {
       const body = await bodyOf(request);
-      const prior = await sql(db,'SELECT version FROM fee_entries WHERE fee_id=? AND member_id=?',id,memberId).first();
+      const prior = await sql(db,'SELECT version,paid_at FROM fee_entries WHERE fee_id=? AND member_id=?',id,memberId).first();
       requireValue(prior,404,'找不到隊員應繳紀錄。');
       requireValue(body.version===prior.version,409,'應繳紀錄已修改，請重新整理。');
+      requireValue(!prior.paid_at,409,'已繳費紀錄不可直接移除或修改金額，請由財務對帳更正。');
       const bindings = [id,memberId,prior.version,...actorBindings(account)];
       const write = method==='DELETE' ? sql(db,'DELETE FROM fee_entries WHERE fee_id=? AND member_id=? AND version=? AND '+actorGuard,...bindings)
         : sql(db,'UPDATE fee_entries SET amount_override=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND '+actorGuard,feeAmount(body.amount_override,true),timestamp(),...bindings);
@@ -95,18 +109,94 @@ async function feeManageApi(request,db,method,account,id,section,memberId) {
   throw new RequestError(405,'此操作不適用。');
 }
 
-// P3: public read-only self-service. Identify members by their existing public serial and nickname.
-async function publicFeeApi(db,url,method) {
-  requireValue(method==='GET',405,'繳費登記尚未開放。');
+// P3/P4: public self-service, only the existing public member serial/nickname.
+async function feeRegistrationEnabled(db) {
+  const row=await sql(db,"SELECT value FROM site_settings WHERE key='fee_registration_enabled'").first();
+  return row?.value==='1';
+}
+function feeIdValid(id) {return typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);}
+function feeSerial(value) {
+  requireValue(typeof value==='string' && /^\d{1,15}$/.test(value) && Number(value)>0,400,'隊員編號有誤。');
+  return Number(value);
+}
+async function publicFeeApi(request,env,url,method) {
+  const db=env.DB;
+  if(method==='POST') return submitFeePayment(request,env);
+  requireValue(method==='GET',405,'此操作不適用。');
   const serial=url.searchParams.get('member');
+  const registration_enabled=await feeRegistrationEnabled(db);
+  const feeId=url.searchParams.get('fee');
+  if(feeId!==null) requireValue(feeIdValid(feeId),400,'收費項目格式有誤。');
   if(serial===null) {
     const rows=await sql(db,'SELECT serial_no,nickname FROM dispatch_members WHERE active=1 AND serial_no IS NOT NULL ORDER BY serial_no').all();
-    return json({members:rows.results});
+    const fee=feeId ? await sql(db,'SELECT id,name,fee_kind FROM fee_items WHERE id=? AND active=1',feeId).first() : null;
+    if(feeId) requireValue(fee,404,'此收費項目不存在或已停用。');
+    return json({members:rows.results,registration_enabled,fee});
   }
-  requireValue(/^\d{1,15}$/.test(serial) && Number(serial)>0,400,'隊員編號有誤。');
-  const member=await sql(db,'SELECT id FROM dispatch_members WHERE serial_no=? AND active=1',Number(serial)).first();
+  const member=await sql(db,'SELECT id FROM dispatch_members WHERE serial_no=? AND active=1',feeSerial(serial)).first();
   requireValue(member,404,'找不到啟用中的隊員。');
-  const {results:items}=await sql(db,'SELECT f.id,f.name,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 ORDER BY f.created_at DESC,f.id',member.id).all();
-  const methods=items.length ? (await sql(db,"SELECT id,name,instructions FROM fee_methods WHERE active=1 ORDER BY CASE id WHEN 'bank_transfer' THEN 0 WHEN 'line_pay' THEN 1 WHEN 'other' THEN 3 ELSE 2 END,name").all()).results : [];
-  return json({items,methods});
+  const {results:items}=await sql(db,'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 AND (? IS NULL OR f.id=?) ORDER BY f.created_at DESC,f.id',member.id,feeId,feeId).all();
+  const methods=items.some(i=>!i.paid) ? (await sql(db,"SELECT id,name,instructions FROM fee_methods WHERE active=1 ORDER BY CASE id WHEN 'bank_transfer' THEN 0 WHEN 'line_pay' THEN 1 WHEN 'other' THEN 3 ELSE 2 END,name").all()).results : [];
+  return json({items:items.map(i=>({...i,paid:Boolean(i.paid)})),methods,registration_enabled});
+}
+async function submitFeePayment(request,env) {
+  const db=env.DB;
+  requireSameOrigin(request);
+  requireValue(await feeRegistrationEnabled(db),403,'繳費登記尚未開放。');
+  requireValue(request.headers.get('Content-Type')?.split(';')[0]==='multipart/form-data',415,'請上傳繳款證明。');
+  const length=Number(request.headers.get('Content-Length')||0);
+  requireValue(length<=raceAttachmentMaxSize+32768,413,'證明檔案須在 5MB 以內。');
+  let form;
+  try{form=await request.formData();}catch{throw new RequestError(400,'上傳格式有誤。');}
+  const serial=feeSerial(form.get('member'));
+  const feeId=form.get('fee_id'),methodId=form.get('method_id');
+  requireValue(feeIdValid(feeId) && typeof methodId==='string' && methodId.length<=60,400,'收費項目或繳款方式有誤。');
+  const amountText=form.get('amount');
+  requireValue(typeof amountText==='string' && /^\d+$/.test(amountText),400,'金額格式有誤。');
+  const amount=feeAmount(Number(amountText));
+  const note=form.get('note')??'';
+  requireValue(typeof note==='string' && note.length<=200,400,'其他方式說明最多 200 字。');
+  const entry=await sql(db,'SELECT e.member_id,e.version,e.paid_at,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id JOIN dispatch_members m ON m.id=e.member_id WHERE f.id=? AND f.active=1 AND m.active=1 AND m.serial_no=?',feeId,serial).first();
+  requireValue(entry,404,'找不到適用的收費項目。');
+  requireValue(!entry.paid_at,409,'已登記繳費，請勿重複送出；如需更正請洽幹部。');
+  requireValue(amount===entry.amount,409,'應繳金額已變更，請重新載入頁面。');
+  const paymentMethod=await sql(db,'SELECT id,name,version FROM fee_methods WHERE id=? AND active=1',methodId).first();
+  requireValue(paymentMethod,400,'請選擇啟用中的繳款方式。');
+  const file=form.get('file');
+  requireValue(file && typeof file.arrayBuffer==='function' && typeof file.size==='number',400,'請選擇繳款證明。');
+  const type=Object.hasOwn(raceAttachmentTypes,file.type)?raceAttachmentTypes[file.type]:null;
+  requireValue(type,400,'繳款證明只接受 JPG、PNG 或 PDF。');
+  requireValue(file.size>=1 && file.size<=raceAttachmentMaxSize,413,'證明檔案須在 5MB 以內。');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  requireValue(bytes.length===file.size && type.magic.every((byte,i)=>bytes[i]===byte),400,'證明內容與檔案類型不符。');
+  const filename='payment-proof.'+type.extension;
+  const bucket=env.ATTACHMENTS;
+  requireValue(bucket && typeof bucket.put==='function' && typeof bucket.get==='function' && typeof bucket.delete==='function',503,'繳款證明儲存尚未開通。');
+  const key='fee-proofs/'+crypto.randomUUID()+'.'+type.extension;
+  const now=timestamp();
+  await bucket.put(key,bytes,{httpMetadata:{contentType:file.type}});
+  try {
+    const [result]=await db.batch([
+      sql(db,"UPDATE fee_entries SET paid_at=?,paid_amount=?,payment_method_id=?,payment_method_name=?,payment_note=?,proof_key=?,proof_filename=?,proof_content_type=?,proof_size=?,updated_at=?,version=version+1 WHERE fee_id=? AND member_id=? AND version=? AND paid_at IS NULL AND EXISTS(SELECT 1 FROM site_settings WHERE key='fee_registration_enabled' AND value='1') AND EXISTS(SELECT 1 FROM fee_items f WHERE f.id=fee_entries.fee_id AND f.active=1 AND COALESCE(fee_entries.amount_override,f.default_amount)=?) AND EXISTS(SELECT 1 FROM dispatch_members m WHERE m.id=fee_entries.member_id AND m.active=1) AND EXISTS(SELECT 1 FROM fee_methods WHERE id=? AND active=1 AND version=?)",now,amount,methodId,paymentMethod.name,methodId==='other'?note.trim():'',key,filename,file.type,bytes.length,now,feeId,entry.member_id,entry.version,amount,methodId,paymentMethod.version),
+      sql(db,"INSERT INTO audit_log(actor,occurred_at,action,target) SELECT '隊員自助繳費',?,'fee.payment_submitted',? WHERE changes()=1",now,feeId)
+    ]);
+    requireValue(result.meta.changes===1,409,'繳費資料已變更或已登記，請重新載入。');
+  }catch(error){
+    // Do not delete a committed proof if the database response was interrupted.
+    let retained=true;
+    try{retained=Boolean(await sql(db,'SELECT 1 FROM fee_entries WHERE proof_key=?',key).first());}catch{}
+    if(!retained) try{await bucket.delete(key);}catch{}
+    throw error;
+  }
+  return json({ok:true,paid:true},201);
+}
+async function feeProofApi(request,env,account,method,id,memberId) {
+  requireValue(account.role==='super',403,'僅超級管理員可讀取繳款證明。');
+  requireValue(method==='GET',405,'此操作不適用。');
+  const row=await sql(env.DB,'SELECT proof_key,proof_filename,proof_content_type,proof_size FROM fee_entries WHERE fee_id=? AND member_id=? AND paid_at IS NOT NULL',id,memberId).first();
+  requireValue(row?.proof_key,404,'找不到繳款證明。');
+  requireValue(env.ATTACHMENTS,503,'繳款證明儲存尚未開通。');
+  const obj=await env.ATTACHMENTS.get(row.proof_key);
+  requireValue(obj,404,'找不到繳款證明檔案。');
+  return new Response(obj.body,{headers:{...privateHeaders,'Content-Type':row.proof_content_type,'Content-Length':String(row.proof_size),'Content-Security-Policy':'sandbox','Content-Disposition':(row.proof_content_type.startsWith('image/')?'inline':'attachment')+"; filename*=UTF-8''"+encodeURIComponent(row.proof_filename)}});
 }
