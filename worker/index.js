@@ -209,6 +209,8 @@ async function api(request, env, url) {
     requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
     throw new RequestError(405, '清除賽務資料已停用，請使用停用隊員功能。');
   }
+  const profileLine = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/line-binding$/);
+  if (profileLine) return memberLineUnbindApi(db, method, decodeURIComponent(profileLine[1]), account);
   const profileAttachments = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/attachments(?:\/([a-f0-9-]{36}))?$/);
   if (profileAttachments) return memberAttachmentsApi(request, env, method,
     decodeURIComponent(profileAttachments[1]), account, profileAttachments[2]);

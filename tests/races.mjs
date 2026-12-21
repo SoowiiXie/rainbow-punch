@@ -149,6 +149,8 @@ try {
   sqlite.prepare("INSERT INTO race_fields(id,race_id,label,field_type,required,sort_order,options,created_at,updated_at) VALUES ('legacy-group','legacy-race','參賽組別','select',1,30,?,'x','x')").run(JSON.stringify(['舊船別','備取']));
   sqlite.prepare("INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('legacy-group-value','legacy-entry','legacy-group','備取','x','x')").run();
   sqlite.exec(readFileSync(new URL('0020_race_group_name.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0024_line_bindings.sql', migrations), 'utf8'));
+  sqlite.exec(readFileSync(new URL('0025_line_binding_profile.sql', migrations), 'utf8'));
   assert.equal(sqlite.prepare("SELECT group_name FROM race_entries WHERE id='legacy-entry'").get().group_name, '備取');
   assert.deepEqual(JSON.parse(sqlite.prepare("SELECT groups_json FROM race_events WHERE id='legacy-race'").get().groups_json), ['舊船別','備取']);
   assert.equal(sqlite.prepare("SELECT value FROM race_field_values WHERE id='legacy-group-value'").get().value, '備取');

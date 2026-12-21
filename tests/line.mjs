@@ -35,6 +35,9 @@ assert.equal((await call(verify)).status, 401, '缺少簽章');
 
 const sent = [];
 let weatherFails = false;
+const profileCalls = [];
+let profileFails = false;
+let profilePicture = 'https://profile.line-scdn.net/abc123/def';
 globalThis.fetch = async (url, init) => {
   if (String(url).includes('open-meteo')) {
     if (weatherFails) return new Response('x', { status: 500 });
@@ -42,6 +45,11 @@ globalThis.fetch = async (url, init) => {
     return Response.json(Array.from({ length: n }, (_, i) => ({ location_id: i,
       current: { time: '2026-12-17T23:45', temperature_2m: 21 + i, apparent_temperature: 20, wind_speed_10m: 5, wind_gusts_10m: 9, weather_code: 61, is_day: 0 },
       hourly: { time: ['2026-12-17T23:00', '2026-12-18T00:00'], precipitation_probability: [40, 65] } })));
+  }
+  if (String(url).startsWith('https://api.line.me/v2/bot/profile/')) {
+    profileCalls.push(String(url));
+    if (profileFails) return new Response('x', { status: 500 });
+    return Response.json({ displayName: '  小明LINE  ', pictureUrl: profilePicture, statusMessage: '不該存' });
   }
   sent.push({ url, init }); return new Response('{}');
 };
@@ -171,6 +179,13 @@ assert.match((await as('綁定 1 測試甲', u1))[0].text, /綁定完成：#001 
 assert.match((await as('綁定 2 測試乙', u1))[0].text, /你已綁定 #001/, '已綁定者不能覆蓋');
 assert.match((await as('綁定 #1 測試甲', u2))[0].text, /已綁定其他 LINE 帳號/, '一名隊員只能綁一個 LINE');
 assert.match((await as('我的綁定', u1))[0].text, /#001 測試甲/);
+{
+  const row = db.prepare('SELECT display_name,picture_url FROM line_bindings WHERE member_id=(SELECT id FROM dispatch_members WHERE serial_no=1)').get();
+  assert.equal(row.display_name, '小明LINE', '綁定時記錄 LINE 名稱（去空白）');
+  assert.equal(row.picture_url, 'https://profile.line-scdn.net/abc123/def');
+  assert.ok(profileCalls.every(url => url.endsWith('/U1')), '只查本人的 profile');
+  assert.ok(!JSON.stringify(row).includes('不該存'), '不存狀態訊息');
+}
 assert.match((await as('綁定狀態', u2))[0].text, /尚未綁定/);
 let mine = await as('排船 自己', u1);
 assert.equal(mine[0].contents.contents.length, 1); assert.match(JSON.stringify(mine[0]), /我的船[\s\S]*fff0a8/);
@@ -180,7 +195,18 @@ assert.match((await as('排船 自己', u2))[0].text, /還沒綁定/);
 assert.match((await as('解除綁定', group))[0].text, /只能在私人聊天/);
 assert.match((await as('解除綁定', u2))[0].text, /沒有綁定/);
 assert.match((await as('解除綁定', u1))[0].text, /已解除與 #001 測試甲/);
-assert.match((await as('綁定 1 測試甲', u2))[0].text, /綁定完成/, '解除後其他人可綁定');
+profileFails = true;
+assert.match((await as('綁定 1 測試甲', u2))[0].text, /綁定完成/, '解除後其他人可綁定；取不到 LINE 資料也不影響綁定');
+{
+  const row = db.prepare('SELECT display_name,picture_url FROM line_bindings WHERE member_id=(SELECT id FROM dispatch_members WHERE serial_no=1)').get();
+  assert.equal(row.display_name, null);
+  assert.equal(row.picture_url, null);
+}
+profileFails = false;
+profilePicture = 'https://evil.example/x.png';
+await as('我的綁定', u2);
+assert.equal(db.prepare('SELECT picture_url FROM line_bindings WHERE member_id=(SELECT id FROM dispatch_members WHERE serial_no=1)').get().picture_url, null, '非 LINE 圖床網址不儲存');
+profilePicture = 'https://profile.line-scdn.net/abc123/def';
 assert.match((await as('排船 自己', u1))[0].text, /還沒綁定/);
 
 const member1 = () => db.prepare("SELECT nickname,name,weight,preference,notes,version FROM dispatch_members WHERE id='m1'").get();

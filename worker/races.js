@@ -643,6 +643,15 @@ async function memberRacesApi(request, db, method, memberId, account) {
   return json({ races });
 }
 
+// 後台解除隊員的 LINE 綁定（誤綁處理）。僅超級管理員；不回傳也不經手 line_user_id。
+async function memberLineUnbindApi(db, method, memberId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
+  requireValue(method === 'DELETE', 405, '此操作不適用。');
+  await commitChange(db, sql(db, 'DELETE FROM line_bindings WHERE member_id=? AND ' + actorGuard, memberId, ...actorBindings(account)),
+    account, ['line_binding.removed'], memberId, '此隊員目前沒有 LINE 綁定。');
+  return json({ ok: true });
+}
+
 async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {
@@ -650,8 +659,10 @@ async function memberProfileApi(request, db, method, memberId, account) {
       'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.social_type,m.social_account,' +
       'm.updated_at AS member_updated_at,m.version AS member_version,' +
       'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.notes,' +
-      'p.version,p.created_at,p.updated_at ' +
+      'p.version,p.created_at,p.updated_at,' +
+      'lb.bound_at AS line_bound_at,lb.display_name AS line_name,lb.picture_url AS line_picture ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
+      'LEFT JOIN line_bindings lb ON lb.member_id=m.id ' +
       'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
     // Latest image attachment per member for the admin list thumbnail.
     // This endpoint is super-only, so the ids never reach other APIs;
@@ -665,7 +676,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
       if (!latestImage.has(image.member_id)) latestImage.set(image.member_id, image);
     }
     return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
-      has_profile: row.version !== null, version: row.version ?? 0,
+      has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
       latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null })) });
   }
   if (memberId && method === 'PUT') {

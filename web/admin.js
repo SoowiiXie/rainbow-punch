@@ -17,7 +17,7 @@ const events = {
   'race.created': '新增賽事', 'race.updated': '修改賽事草稿',
   'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
   'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.group_updated': '更新參賽組別', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
-  'member_profile.updated': '更新隊員賽務資料',
+  'member_profile.updated': '更新隊員賽務資料', 'line_binding.removed': '解除隊員 LINE 綁定',
   'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
   'race_demo.seeded': '建立測試賽事與隊員', 'race_officers.updated': '指派賽務',
   'race_export.created': '匯出賽事名單', 'race_attachment.uploaded': '上傳參賽個人照片', 'race_attachment.deleted': '刪除參賽個人照片', 'race_supplements.purged': '清除賽事補件資料', 'member_race_data.purged': '清除隊員賽務資料', 'race.submitted': '標記賽事已送件', 'race.submission_cleared': '取消賽事送件標記',
@@ -597,6 +597,8 @@ ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li 
 <span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}·${member.has_profile ? '賽務已登錄' : '賽務未登錄'}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact_name && member.emergency_contact_phone ? '·緊急✓' : member.emergency_contact_name || member.emergency_contact_phone ? '·緊急△' : ''}${member.birthday ? '·生日✓' : ''}</span>
 <span class="member-row-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
 <button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button></span>
+${member.line_bound ? `<span class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}LINE 已綁定：${esc(member.line_name || '（未取得名稱）')}
+<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除 LINE 綁定</button></span>` : ''}
 ${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : ''}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一頁</button>
 <span>第 ${page} / ${pages} 頁</span>
@@ -1208,6 +1210,15 @@ app.addEventListener('click', async event => {
       case 'edit-member':
         editMember(session.memberProfiles.find(member => member.member_id === id));
         break;
+      case 'member-line-unbind': {
+        const member = session.memberProfiles.find(item => item.member_id === id);
+        if (!member || !confirm('確定解除 #' + formatSerial(member.serial_no) + ' ' + raceMemberName(member) + ' 的 LINE 綁定？對方之後可以重新綁定。')) break;
+        await api('/admin/member-profiles/' + encodeURIComponent(id) + '/line-binding', 'DELETE');
+        session.memberProfiles = (await api('/admin/member-profiles')).members;
+        document.querySelector('#member-list-results').innerHTML = memberListResults();
+        message('已解除 LINE 綁定。');
+        break;
+      }
       case 'clear-member':
         document.querySelector('#member-editor').innerHTML = '';
         break;

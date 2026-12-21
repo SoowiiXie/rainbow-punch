@@ -3,6 +3,7 @@
 // 未設定 Secret 時此路由回 404，不影響其他網站功能。
 const lineWebhookPath = '/line/webhook';
 const lineReplyApi = 'https://api.line.me/v2/bot/message/reply';
+const lineProfileApi = 'https://api.line.me/v2/bot/profile/';
 
 async function lineSignatureValid(secret, raw, signature) {
   if (!signature) return false;
@@ -198,6 +199,20 @@ async function lineBindingOf(env, userId) {
 }
 
 const lineMemberLabel = member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || '隊員#' + formatSerial(member.serial_no));
+// 綁定時記錄 LINE 顯示名稱與頭像網址（僅後台超級管理員核對身分用，解除綁定時一併刪除）。
+// 盡力而為：取不到不影響綁定；頭像只收 LINE 官方圖床網址，後台 CSP 也只開放該網域。
+async function lineRefreshProfile(env, userId) {
+  try {
+    const response = await fetch(lineProfileApi + encodeURIComponent(userId), {
+      headers: { Authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN }, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return;
+    const profile = await response.json();
+    const name = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 100) : '';
+    const picture = typeof profile.pictureUrl === 'string' && /^https:\/\/profile\.line-scdn\.net\/[\w\-./]+$/.test(profile.pictureUrl) ? profile.pictureUrl : null;
+    await sql(env.DB, 'UPDATE line_bindings SET display_name=?,picture_url=? WHERE line_user_id=?', name || null, picture, userId).run();
+  } catch (error) { console.error('LINE profile failed', error?.message); }
+}
+
 const lineText = text => [{ type: 'text', text }];
 
 async function lineBind(env, event, argument) {
@@ -213,7 +228,8 @@ async function lineBind(env, event, argument) {
   try {
     await sql(env.DB, 'INSERT INTO line_bindings(line_user_id,member_id,bound_at) VALUES (?,?,?)', event.source.userId, member.id, timestamp()).run();
   } catch { return lineText(taken); }
-  return lineText('綁定完成：' + lineMemberLabel(member) + '。現在可以傳「排船 自己」查看自己的排船。');
+  await lineRefreshProfile(env, event.source.userId);
+  return lineText('綁定完成：' + lineMemberLabel(member) + '。現在可以傳「排船 自己」查看自己的排船。\n為了讓幹部在誤綁時能核對，系統會記錄你的 LINE 名稱與頭像，解除綁定時一併刪除。');
 }
 
 async function lineUnbind(env, event) {
@@ -226,6 +242,7 @@ async function lineUnbind(env, event) {
 
 async function lineBindingStatus(env, event) {
   const current = await lineBindingOf(env, event.source?.userId);
+  if (current) await lineRefreshProfile(env, event.source.userId);
   return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。' : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
 }
 
