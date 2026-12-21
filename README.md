@@ -4,14 +4,14 @@
 
 - **正式網站**：https://rainbow-punch.e64009117.workers.dev/
 - **程式碼授權**：[MIT License](LICENSE)（正式隊徽與美術素材除外，詳見[授權說明](#授權)）
-- **AI 協作**：ChatGPT（GPT）主導系統架構、排船及財務管理；Muse 主導賽事報名與隊員登錄；Antigravity、Gemini、GitHub Copilot 與 Claude 共同參與專案開發。
+- **AI 協作**：ChatGPT（GPT）主導系統架構、排船及財務管理；Muse 主導賽事報名與隊員登錄；Claude 負責 LINE Bot；Antigravity、Gemini、GitHub Copilot 共同參與專案開發。
 - **技術架構**：Cloudflare Workers、D1、R2、Google Sheets API（唯讀）及 ChatGPT Sites MCP。
 
 > **English Overview**
 >
 > **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan, built to reduce administrative work for volunteers and make the sport more accessible.
 >
-> **AI collaboration:** ChatGPT (GPT) leads system architecture, boat scheduling, and fee management; Muse leads race registration and member enrollment. Antigravity, Gemini, GitHub Copilot, and Claude also contribute to the project.
+> **AI collaboration:** ChatGPT (GPT) leads system architecture, boat scheduling, and fee management; Muse leads race registration and member enrollment; Claude is responsible for the LINE Bot. Antigravity, Gemini, and GitHub Copilot also contribute to the project.
 >
 > **Technology:** Cloudflare Workers, D1, private R2 storage, read-only Google Sheets API integration, and a private ChatGPT Sites MCP bridge.
 >
@@ -65,10 +65,10 @@ flowchart LR
    - *現況*：已定義 13 項工具；既有 9 項工具加上賽事與繳費各 2 項，Sites relay v38 已發布。
    - *下一步*：`race_query`／`race_manage` 與 `fee_query`／`fee_manage` 已完成程式及合成資料測試；新增工具的正式呼叫待驗證，幹部共享授權另待決議。
 2. **多 AI 協作開發流程**：
-   - *現況*：ChatGPT、Muse、Antigravity、Gemini、GitHub Copilot 與 Claude 依共同規範參與協作。
+   - *現況*：ChatGPT、Muse、Claude、Antigravity、Gemini 與 GitHub Copilot 依共同規範參與協作，其中 Claude 負責 LINE Bot。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
-3. **LINE Bot**（Claude 協作開發）：
-   - *現況*：第一階段完成並已部署：Webhook 骨架（`POST /line/webhook`，原始請求簽章驗證）與測試指令，程式在 [`worker/line.js`](worker/line.js)，與網站共用同一個 Worker、D1 及 R2，不另建資料庫。LINE 官方帳號與 Channel 串接待站主設定；尚未開放隊員使用。
+3. **LINE Bot**（Claude 負責）：
+   - *現況*：第一階段已完成並部署：Webhook 骨架（`POST /line/webhook`，原始請求簽章驗證）與測試指令，程式在 [`worker/line.js`](worker/line.js)，與網站共用同一個 Worker、D1 及 R2，不另建資料庫。LINE 官方帳號與 Channel 串接待站主設定；尚未開放隊員使用。
    - *下一步*：依序加入公告、隊員公開資料、天氣與河道、排船座位圖查詢及隊員綁定，採被動回覆、免費方案。需求、架構與接手位置見 [`docs/line-bot-plan.md`](docs/line-bot-plan.md)。
 
 ## 建置與驗證
