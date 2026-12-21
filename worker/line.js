@@ -201,6 +201,14 @@ async function lineBindingOf(env, userId) {
 const lineMemberLabel = member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || '隊員#' + formatSerial(member.serial_no));
 // 綁定時記錄 LINE 顯示名稱與頭像網址（僅後台超級管理員核對身分用，解除綁定時一併刪除）。
 // 盡力而為：取不到不影響綁定；頭像只收 LINE 官方圖床網址，後台 CSP 也只開放該網域。
+function lineAvatarUrl(value) {
+  if (typeof value !== 'string' || value.length > 500) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'profile.line-scdn.net' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+
 async function lineRefreshProfile(env, userId) {
   try {
     const response = await fetch(lineProfileApi + encodeURIComponent(userId), {
@@ -208,7 +216,7 @@ async function lineRefreshProfile(env, userId) {
     if (!response.ok) return;
     const profile = await response.json();
     const name = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 100) : '';
-    const picture = typeof profile.pictureUrl === 'string' && /^https:\/\/profile\.line-scdn\.net\/[\w\-./]+$/.test(profile.pictureUrl) ? profile.pictureUrl : null;
+    const picture = lineAvatarUrl(profile.pictureUrl);
     await sql(env.DB, 'UPDATE line_bindings SET display_name=?,picture_url=? WHERE line_user_id=?', name || null, picture, userId).run();
   } catch (error) { console.error('LINE profile failed', error?.message); }
 }
