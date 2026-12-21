@@ -68,4 +68,15 @@ db.exec('DELETE FROM notices');
 sent.length = 0;
 await call(b, sign(b));
 assert.match(JSON.parse(sent[0].init.body).messages[0].text, /沒有有效公告/);
+
+const addMember = db.prepare("INSERT INTO dispatch_members(id,serial_no,name,nickname,weight,preference,active,notes) VALUES (?,?,'真名',?,?,?,?,'')");
+for (const m of [['m1', 1, '測試甲', 65.5, 'R', 1], ['m2', 2, '測試乙', null, 'L', 1], ['m3', 3, '停用者', 70, 'R', 0]]) addMember.run(...m);
+const ask = async text => { const q = event(text); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages[0].text : null; };
+assert.match(await ask('隊員 測試甲'), /#001 測試甲・65.5 kg・右槳/);
+assert.match(await ask('查隊員 2'), /#002 測試乙・體重未知・左槳/);
+assert.match(await ask('隊員 #1'), /#001/);
+assert.match(await ask('隊員 停用'), /找不到/);
+assert.match(await ask('隊員'), /請輸入編號或暱稱/);
+assert.equal(await ask('隊員們好啊'), null, '閒聊不觸發');
+assert.doesNotMatch(await ask('隊員 測試'), /停用者|social/);
 console.log('LINE webhook tests passed');

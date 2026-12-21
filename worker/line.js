@@ -32,11 +32,26 @@ async function lineNotices(env) {
   return shown;
 }
 
+const lineMemberLimit = 10;
+
+// 隊員公開查詢：只用網站公開欄位（編號、暱稱、體重、槳側），沿用 publicMembers()。
+async function lineMembers(env, keyword) {
+  if (!keyword) return [{ type: 'text', text: '請輸入編號或暱稱，例如：隊員 12 或 隊員 阿水\n完整清單：' + publicSiteOrigin + '/members' }];
+  const { rows, total } = await publicMembers(env.DB, keyword, 1);
+  if (!rows.length) return [{ type: 'text', text: '找不到符合「' + keyword + '」的隊員。' }];
+  const lines = rows.slice(0, lineMemberLimit).map(m => '#' + formatSerial(m.serial_no) + ' ' + (m.nickname || '隊員#' + formatSerial(m.serial_no)) +
+    '・' + (m.weight == null ? '體重未知' : m.weight + ' kg') + '・' + (publicPreferenceLabels[m.preference] ?? m.preference));
+  const more = total > lines.length ? '\n共 ' + total + ' 位，只列前 ' + lines.length + ' 位，請輸入更精確的關鍵字。' : '';
+  return [{ type: 'text', text: lines.join('\n') + more + '\n' + publicSiteOrigin + '/members?q=' + encodeURIComponent(keyword) }];
+}
+
 async function lineCommand(text, event, env) {
   const command = text.trim().toLowerCase();
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
-  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：公告、測試、說明。排船、天氣、隊員查詢開發中。' }];
+  const member = /^(?:查)?隊員(?:清單)?(?:\s+(.+))?$/.exec(text.trim());
+  if (member) return lineMembers(env, (member[1] ?? '').trim());
+  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：公告、隊員 編號或暱稱、測試、說明。排船、天氣開發中。' }];
   return null;
 }
 
