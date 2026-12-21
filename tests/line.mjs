@@ -46,7 +46,7 @@ globalThis.fetch = async (url, init) => {
   sent.push({ url, init }); return new Response('{}');
 };
 const event = (text, source = { type: 'user', userId: 'U1' }) => JSON.stringify({ events: [{ type: 'message', replyToken: 'r1', source, message: { type: 'text', text } }] });
-for (const [text, expect] of [['測試', 1], ['路人閒聊', 0]]) {
+for (const [text, expect] of [['測試', 1], ['路人閒聊', 1]]) {
   sent.length = 0;
   const body = event(text);
   assert.equal((await call(body, sign(body))).status, 200);
@@ -94,7 +94,8 @@ assert.match(await ask('查隊員 2'), /#002 測試乙・體重未知・左槳/)
 assert.match(await ask('隊員 #1'), /#001/);
 assert.match(await ask('隊員 停用'), /找不到/);
 assert.match(await ask('隊員'), /請輸入編號或暱稱/);
-assert.equal(await ask('隊員們好啊'), null, '閒聊不觸發');
+const askGroup = async text => { const q = event(text, { type: 'group', groupId: 'G1', userId: 'U9' }); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages[0].text : null; };
+assert.equal(await askGroup('隊員們好啊'), null, '閒聊不觸發');
 assert.doesNotMatch(await ask('隊員 測試'), /停用者|social/);
 
 const camera = (id, watch) => ({ id, location: '合成碼頭', name: '合成' + id, source_name: 's', source_code: 'c', provider: 'p', image_url: '', watch_url: watch, mode: 'link', active: true, sort_order: 1, description: '' });
@@ -154,7 +155,7 @@ m = await msgs('排船 13/45'); assert.match(m[0].text, /日期格式看不懂/)
 db.exec("UPDATE site_settings SET value='0' WHERE key='dispatch.namesPublic'");
 m = await msgs('排船'); assert.doesNotMatch(JSON.stringify(m[0]), /隊員甲1|隊員乙/); assert.match(JSON.stringify(m[0]), /尚未開放名單/);
 m = await msgs('排船 隊員乙'); assert.match(m[0].text, /尚未開放排船名單/);
-assert.equal(await ask('排船表好難看'), null, '一般聊天不觸發');
+assert.equal(await askGroup('排船表好難看'), null, '一般聊天不觸發');
 
 db.exec("UPDATE site_settings SET value='1' WHERE key='dispatch.namesPublic'");
 makeBoat('mine', { date: day(1), venue: '合成碼頭M' }, '我的船', ['測試甲', '別人']);
@@ -203,5 +204,29 @@ assert.match((await as('改體重 清除', u2))[0].text, /體重未知/);
 assert.equal(member1().weight, null);
 assert.ok(member1().version > v0, '版本遞增');
 assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE actor='line' AND action='dispatch.member'").get(), '有稽核紀錄');
-assert.equal(await as('改裝車好貴', u2), null, '一般聊天不觸發');
+assert.equal(await as('改裝車好貴', group), null, '一般聊天不觸發');
+
+// 沒有空格的寫法與說明
+const full = s => s.replace(/[0-9\/]/g, c => c === '/' ? '／' : String.fromCharCode(c.charCodeAt(0) + 0xFEE0));
+assert.equal((await as('排船' + d, u1))[0].type, 'flex', '排船12/25');
+assert.equal((await as('排船　' + full(d), u1))[0].type, 'flex', '全形空格與全形數字');
+assert.match((await as('排船今天', u1))[0].text ?? JSON.stringify((await as('排船今天', u1))[0]), /排船|找不到|今天/);
+assert.match((await as('綁定2測試乙', u1))[0].text, /綁定完成：#002 測試乙/, '綁定12阿水');
+assert.match((await as('改體重65', u1))[0].text, /已更新體重：#002 測試乙・65 kg/);
+assert.match((await as('改體重 66kg', u1))[0].text, /66 kg/);
+assert.match((await as('改槳側右', u1))[0].text, /右槳/);
+assert.match((await as('改暱稱新乙', u1))[0].text, /已更新暱稱：#002 新乙/);
+assert.match((await as('隊員2', u1))[0].text, /#002 新乙/);
+assert.match((await as('查隊員2', u1))[0].text, /#002 新乙/);
+assert.equal(await as('改暱稱好麻煩', group), null, '群組閒聊不觸發');
+assert.equal(await as('綁定好麻煩', group), null);
+assert.equal(await as('改體重好難', group), null);
+assert.equal(await as('隊員們好啊', group), null);
+assert.equal(await as('排船表好難看', group), null);
+assert.match((await as('今天好累', u1))[0].text, /傳「說明」/, '私聊看不懂時提示');
+assert.equal(await as('今天好累', group), null, '群組不插話');
+for (const word of ['說明', 'help', '指令']) {
+  const help = (await as(word, group))[0].text;
+  for (const key of ['排船', '公告', '天氣', '隊員', '綁定', '改體重', '改槳側', '改暱稱', '解除綁定']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+}
 console.log('LINE webhook tests passed');

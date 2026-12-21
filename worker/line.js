@@ -202,7 +202,7 @@ const lineText = text => [{ type: 'text', text }];
 
 async function lineBind(env, event, argument) {
   if (event.source?.type !== 'user' || !event.source.userId) return lineText('綁定只能在私人聊天進行，請點我的頭像另開聊天室，再傳「綁定 編號 暱稱」。');
-  const input = /^#?(\d+)\s+(.+)$/.exec(argument);
+  const input = /^#?(\d+)\s*(.+)$/.exec(argument);
   if (!input) return lineText('請傳「綁定 編號 暱稱」，例如：綁定 12 阿水。編號與暱稱可在「隊員 暱稱」查到。');
   const current = await lineBindingOf(env, event.source.userId);
   if (current) return lineText('你已綁定 ' + lineMemberLabel(current) + '。要更換請先傳「解除綁定」。');
@@ -273,23 +273,70 @@ async function lineMembers(env, keyword) {
   return [{ type: 'text', text: lines.join('\n') + more + '\n' + publicSiteOrigin + '/members?q=' + encodeURIComponent(keyword) }];
 }
 
-async function lineCommand(text, event, env) {
-  const command = text.trim().toLowerCase();
+const lineHelp = [
+  '【彩虹重擊 Bot 指令】',
+  '',
+  '排船',
+  '・排船　今天起的排船（座位圖）',
+  '・排船 12/25　指定日期（也可寫 排船12/25、排船 明天）',
+  '・排船 阿水　查某人的船（名字前面要空一格）',
+  '・排船 自己　我的排船（需先綁定）',
+  '',
+  '查詢',
+  '・公告　最新公告',
+  '・天氣　練習地點天氣與河道監控',
+  '・隊員 阿水　或　隊員 12　查隊員公開資料',
+  '',
+  '隊員專屬（綁定後，在私人聊天使用）',
+  '・綁定 12 阿水　編號＋暱稱（也可寫 綁定12阿水）',
+  '・改體重 65　・改槳側 左　・改暱稱 新暱稱',
+  '・我的綁定　・解除綁定',
+  '',
+  '群組裡只有傳指令才會回覆，平常聊天不會打擾。',
+].join('\n');
+
+// 指令與參數之間通常要空一格；沒空格時，只有參數形式明確（日期、數字等）才接受，避免群組閒聊被誤觸發。
+function lineArgument(text, name, loose) {
+  if (!text.startsWith(name)) return undefined;
+  const rest = text.slice(name.length);
+  if (!rest) return '';
+  if (/^\s/.test(rest)) return rest.trim();
+  return loose?.test(rest) ? rest.trim() : undefined;
+}
+
+const lineLoose = {
+  dispatch: /^(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}[-/.月]\d{1,2}日?|今天|明天|後天|自己)(?:\s*第\d+頁)?$|^第\d+頁$/,
+  bind: /^#?\d+\s*\S/,
+  weight: /^\d+(?:\.\d+)?\s*(?:kg|公斤)?$|^(?:清除|未知|不填)$/i,
+  side: /^(?:左|右|均可|左>右|左<右|未設定|l|r|both|l>r|r>l)$/i,
+  member: /^#?\d+$/,
+};
+
+async function lineCommand(raw, event, env) {
+  const text = raw.normalize('NFKC').trim();
+  const command = text.toLowerCase();
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
+  if (['說明', 'help', '幫助', '指令', '?'].includes(command)) return [{ type: 'text', text: lineHelp }];
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
-  const edit = /^改(體重|槳側|暱稱)(?:\s+(.+))?$/.exec(text.trim());
-  if (edit) return lineEditMember(env, event, { 體重: 'weight', 槳側: 'preference', 暱稱: 'nickname' }[edit[1]], (edit[2] ?? '').trim());
-  const bind = /^綁定(?:\s+(.+))?$/.exec(text.trim());
-  if (bind) return lineBind(env, event, (bind[1] ?? '').trim());
+  const privateChat = event.source?.type === 'user';
+  for (const [name, field, loose] of [['改體重', 'weight', lineLoose.weight], ['改槳側', 'preference', lineLoose.side],
+    ['改暱稱', 'nickname', privateChat ? /^\S/ : null]]) {
+    const argument = lineArgument(text, name, loose);
+    if (argument !== undefined) return lineEditMember(env, event, field, argument);
+  }
   if (command === '解除綁定') return lineUnbind(env, event);
   if (['我的綁定', '綁定狀態'].includes(command)) return lineBindingStatus(env, event);
-  const dispatch = /^排船(?:\s+(.+))?$/.exec(text.trim());
-  if (dispatch) return lineDispatch(env, (dispatch[1] ?? '').trim(), event);
-  const member = /^(?:查)?隊員(?:清單)?(?:\s+(.+))?$/.exec(text.trim());
-  if (member) return lineMembers(env, (member[1] ?? '').trim());
-  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：排船（可加日期、姓名或「自己」，如 排船 12/25、排船 阿水）、綁定 編號 暱稱、改體重／改槳側／改暱稱、公告、天氣、隊員 編號或暱稱、測試、說明。' }];
-  return null;
+  const bind = lineArgument(text, '綁定', lineLoose.bind);
+  if (bind !== undefined) return lineBind(env, event, bind);
+  const dispatch = lineArgument(text, '排船', lineLoose.dispatch);
+  if (dispatch !== undefined) return lineDispatch(env, dispatch, event);
+  for (const name of ['查隊員', '隊員清單', '隊員']) {
+    const member = lineArgument(text, name, lineLoose.member);
+    if (member !== undefined) return lineMembers(env, member);
+  }
+  // 私人聊天中，看不懂時給提示；群組一律不插話。
+  return privateChat ? [{ type: 'text', text: '不太懂這句話。傳「說明」可以看所有指令。' }] : null;
 }
 
 async function lineReply(env, replyToken, messages) {
