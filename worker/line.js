@@ -15,12 +15,28 @@ async function lineSignatureValid(secret, raw, signature) {
   return mismatch === 0;
 }
 
-// 指令分派：只在被明確呼叫時回覆。後續功能（排船、天氣、公告、隊員）在此新增。
+// 指令分派：只在被明確呼叫時回覆。後續功能（排船、天氣、隊員）在此新增。
 // 回傳 LINE 訊息物件陣列；回傳 null 代表不回覆（群組一般聊天不插話）。
+const lineNoticeLimit = 4;
+
+async function lineNotices(env) {
+  const notices = await publicNotices(env.DB, 'official');
+  if (!notices.length) return [{ type: 'text', text: '目前沒有有效公告。' }];
+  const shown = notices.slice(0, lineNoticeLimit).map(n => {
+    const text = '【' + n.category + '】' + n.title + '\n' + n.publish_date + (n.pinned ? '（置頂）' : '') + '\n' + n.body +
+      (n.link_url ? '\n' + (n.link_label || '相關連結') + '：' + n.link_url : '');
+    return { type: 'text', text: text.length > 4500 ? text.slice(0, 4490) + '…（全文請見網站）' : text };
+  });
+  const more = notices.length - shown.length;
+  shown.push({ type: 'text', text: (more > 0 ? '另有 ' + more + ' 則公告，' : '') + '完整公告：' + publicSiteOrigin + '/#notices' });
+  return shown;
+}
+
 async function lineCommand(text, event, env) {
   const command = text.trim().toLowerCase();
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
-  if (command === '說明' || command === 'help') return [{ type: 'text', text: '目前為基礎版本，可使用：測試、說明。排船、天氣、公告等功能開發中。' }];
+  if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
+  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：公告、測試、說明。排船、天氣、隊員查詢開發中。' }];
   return null;
 }
 

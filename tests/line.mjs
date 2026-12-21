@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 
 const source = readFileSync(new URL('../dist/server/index.js', import.meta.url));
 const { default: worker } = await import('data:text/javascript;base64,' + source.toString('base64'));
+const db = new DatabaseSync(':memory:');
+for (const name of readdirSync(new URL('../drizzle/', import.meta.url)).sort()) {
+  db.exec(readFileSync(new URL('../drizzle/' + name, import.meta.url), 'utf8'));
+}
+const statement = (query, args = []) => ({
+  bind: (...values) => statement(query, values),
+  all: () => ({ results: db.prepare(query).all(...args) }),
+  first: () => db.prepare(query).all(...args)[0] ?? null,
+});
 const secret = 'test-secret';
-const env = { LINE_CHANNEL_SECRET: secret, LINE_CHANNEL_ACCESS_TOKEN: 'test-token' };
+const env = { LINE_CHANNEL_SECRET: secret, LINE_CHANNEL_ACCESS_TOKEN: 'test-token', DB: { prepare: statement } };
 const call = (body, signature, e = env) => worker.fetch(new Request('https://x.test/line/webhook', {
   method: 'POST', body, headers: signature === undefined ? {} : { 'x-line-signature': signature } }), e);
 const sign = body => createHmac('sha256', secret).update(body).digest('base64');
@@ -31,4 +41,31 @@ await call(body, sign(body));
 assert.equal(sent[0].url, 'https://api.line.me/v2/bot/message/reply');
 assert.equal(sent[0].init.headers.Authorization, 'Bearer test-token');
 assert.equal(JSON.parse(sent[0].init.body).replyToken, 'r1');
+
+const insert = db.prepare("INSERT INTO notices(id,title,body,category,publish_date,link_url,link_label,pinned,visible,created_at,created_by,updated_at,updated_by,audience) VALUES (?,?,?,?,?,?,?,?,?,'t','t','t','t',?)");
+const rows = [
+  ['1', '合成置頂', '置頂內容', '隊務公告', '2026-01-01', 'https://example.invalid/a', '報名', 1, 1, 'shared'],
+  ['2', '合成一般', '一般內容', '練習通知', '2026-01-02', null, null, 0, 1, 'official'],
+  ['3', '合成隱藏', '不應出現', '其他', '2026-01-03', null, null, 0, 0, 'shared'],
+  ['4', '合成未來', '不應出現', '其他', '2999-01-01', null, null, 0, 1, 'shared'],
+  ['5', '合成競選', '不應出現', '其他', '2026-01-04', null, null, 0, 1, 'campaign'],
+];
+for (const row of rows) insert.run(...row);
+let b = event('公告');
+sent.length = 0;
+await call(b, sign(b));
+let texts = JSON.parse(sent[0].init.body).messages.map(m => m.text).join('\n');
+assert.match(texts, /合成置頂[\s\S]*置頂內容[\s\S]*報名：https:\/\/example.invalid\/a/);
+assert.ok(texts.indexOf('合成置頂') < texts.indexOf('合成一般'), '置頂排前');
+assert.doesNotMatch(texts, /不應出現|合成隱藏|合成未來|合成競選/);
+assert.match(texts, /完整公告：https:\/\/rainbow-punch/);
+for (let i = 10; i < 16; i++) insert.run(String(i), '多則' + i, '內容', '其他', '2026-02-0' + (i - 9), null, null, 0, 1, 'shared');
+sent.length = 0;
+await call(b, sign(b));
+const messages = JSON.parse(sent[0].init.body).messages;
+assert.ok(messages.length <= 5 && /另有 \d+ 則公告/.test(messages.at(-1).text), '超過上限時說明剩餘數量');
+db.exec('DELETE FROM notices');
+sent.length = 0;
+await call(b, sign(b));
+assert.match(JSON.parse(sent[0].init.body).messages[0].text, /沒有有效公告/);
 console.log('LINE webhook tests passed');
