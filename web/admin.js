@@ -541,8 +541,8 @@ function memberMasterForm(member = {}) {
 <label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
 <label>社群帳號類型<select name="social_type"><option value="" ${member.social_type ? '' : 'selected'}>未填</option><option value="line" ${member.social_type === 'line' ? 'selected' : ''}>Line</option><option value="instagram" ${member.social_type === 'instagram' ? 'selected' : ''}>Instagram</option></select></label>
 <label>社群帳號<input name="social_account" maxlength="100" value="${esc(member.social_account)}" placeholder="不公開展示"></label></div>
-${editing && member.line_bound ? `<div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>LINE 已綁定：${esc(member.line_name || '（未取得名稱）')}</span>
-<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除 LINE 綁定</button></div>` : ''}
+${editing ? `<div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}<span class="member-line-name">${member.line_bound ? esc(member.line_name || '已綁定') : '未綁定'}</span>
+${member.line_bound ? `<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除綁定</button>` : ''}</div>` : ''}
 <label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
 <p><small>社群帳號是唯一不展示的一般資料，前台隊員清單不顯示。${editing ? '一般資料最後更新：' + (member.member_updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.member_updated_at))) : '尚未更新') : ''}</small></p>
 <small>${editing ? '姓名與備註請到賽務資料編輯。' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>

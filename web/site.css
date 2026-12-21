@@ -362,7 +362,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .member-row-admin .member-row-actions{justify-content:flex-end;align-self:end;margin-left:0}
 .member-thumb-link{position:absolute;top:.55rem;right:.7rem;line-height:0}
 .member-thumb{display:block;width:48px;height:48px;object-fit:cover;border:1px solid var(--line);border-radius:4px;background:white}
-.member-line{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.4rem}.member-line .member-thumb{width:40px;height:40px;border-radius:50%}
+.member-line{display:flex;align-items:center;gap:.6rem;margin-top:.4rem}.member-line .member-thumb{width:40px;height:40px;border-radius:50%;flex:none}.member-line-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.central-page .member-line button{flex:none;white-space:nowrap;font-size:.93rem;padding:.45rem .72rem}
 
 /* Public fee preview */
 .fee-page{padding-block:clamp(1.4rem,4vw,3rem);min-height:65vh}.fee-page .fee-card{max-width:40rem}.fee-page .admin-form [hidden]{display:none}.fee-page #fee-status:empty{display:none}.fee-amount{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.8rem;background:var(--paper);border:1px solid var(--line);border-radius:4px}.fee-amount strong{font-size:1.4rem}.fee-page #fee-instructions-text{white-space:pre-wrap;overflow-wrap:anywhere}.fee-preview-note{font-size:.9rem;color:var(--muted);margin-bottom:0}

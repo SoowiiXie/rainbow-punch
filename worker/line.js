@@ -201,10 +201,6 @@ async function lineBindingOf(env, userId) {
 const lineMemberLabel = member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || '隊員#' + formatSerial(member.serial_no));
 // 綁定時記錄 LINE 顯示名稱與頭像網址（僅後台超級管理員核對身分用，解除綁定時一併刪除）。
 // 盡力而為：取不到不影響綁定；頭像只收 LINE 官方圖床網址，後台 CSP 也只開放該網域。
-function lineUrlHost(value) {
-  try { return new URL(value).hostname.slice(0, 60); } catch { return '非網址'; }
-}
-
 function lineAvatarUrl(value) {
   if (typeof value !== 'string' || value.length > 500) return null;
   try {
@@ -217,13 +213,12 @@ async function lineRefreshProfile(env, userId) {
   try {
     const response = await fetch(lineProfileApi + encodeURIComponent(userId), {
       headers: { Authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN }, signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return '取得失敗（' + response.status + '）';
+    if (!response.ok) return;
     const profile = await response.json();
     const name = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 100) : '';
     const picture = lineAvatarUrl(profile.pictureUrl);
     await sql(env.DB, 'UPDATE line_bindings SET display_name=?,picture_url=? WHERE line_user_id=?', name || null, picture, userId).run();
-    return picture ? '已記錄' : profile.pictureUrl ? '網址不符（' + lineUrlHost(profile.pictureUrl) + '）' : 'LINE 未提供頭像';
-  } catch (error) { console.error('LINE profile failed', error?.message); return '取得失敗'; }
+  } catch (error) { console.error('LINE profile failed', error?.message); }
 }
 
 const lineText = text => [{ type: 'text', text }];
@@ -255,8 +250,8 @@ async function lineUnbind(env, event) {
 
 async function lineBindingStatus(env, event) {
   const current = await lineBindingOf(env, event.source?.userId);
-  const profileStatus = current ? await lineRefreshProfile(env, event.source.userId) : null;
-  return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。\nLINE 名稱與頭像：' + profileStatus : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
+  if (current) await lineRefreshProfile(env, event.source.userId);
+  return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。' : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
 }
 
 // 隊員自助修改：只限私人聊天、已綁定者、本人的一般資料（暱稱、體重、槳側）。
