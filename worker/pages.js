@@ -265,7 +265,7 @@ async function page(url, env, request) {
   } else if (path === '/central') {
     content = central(theme);
     title = campaign ? '中央黨部' : '隊務管理';
-    csp += "; img-src 'self' https://profile.line-scdn.net";
+    csp += "; img-src 'self' https://*.line-scdn.net";
     script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
   } else if (path === '/river') {
     content = riverPage(cameras, url.origin, theme);

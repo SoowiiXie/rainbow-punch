@@ -204,8 +204,11 @@ assert.match((await as('綁定 1 測試甲', u2))[0].text, /綁定完成/, '解�
 }
 profileFails = false;
 profilePicture = 'https://evil.example/x.png';
-await as('我的綁定', u2);
+assert.match((await as('我的綁定', u2))[0].text, /網址不符（evil\.example）/);
 assert.equal(db.prepare('SELECT picture_url FROM line_bindings WHERE member_id=(SELECT id FROM dispatch_members WHERE serial_no=1)').get().picture_url, null, '非 LINE 圖床網址不儲存');
+profilePicture = 'https://obs.line-scdn.net/0hAbc/x?type=1';
+await as('我的綁定', u2);
+assert.equal(db.prepare('SELECT picture_url FROM line_bindings WHERE member_id=(SELECT id FROM dispatch_members WHERE serial_no=1)').get().picture_url, 'https://obs.line-scdn.net/0hAbc/x?type=1', 'LINE 其他圖床子網域可儲存');
 profilePicture = 'https://profile.line-scdn.net/abc123/def';
 assert.match((await as('排船 自己', u1))[0].text, /還沒綁定/);
 
