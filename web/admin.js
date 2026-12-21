@@ -541,6 +541,8 @@ function memberMasterForm(member = {}) {
 <label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
 <label>社群帳號類型<select name="social_type"><option value="" ${member.social_type ? '' : 'selected'}>未填</option><option value="line" ${member.social_type === 'line' ? 'selected' : ''}>Line</option><option value="instagram" ${member.social_type === 'instagram' ? 'selected' : ''}>Instagram</option></select></label>
 <label>社群帳號<input name="social_account" maxlength="100" value="${esc(member.social_account)}" placeholder="不公開展示"></label></div>
+${editing && member.line_bound ? `<div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>LINE 已綁定：${esc(member.line_name || '（未取得名稱）')}</span>
+<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除 LINE 綁定</button></div>` : ''}
 <label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
 <p><small>社群帳號是唯一不展示的一般資料，前台隊員清單不顯示。${editing ? '一般資料最後更新：' + (member.member_updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.member_updated_at))) : '尚未更新') : ''}</small></p>
 <small>${editing ? '姓名與備註請到賽務資料編輯。' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>
@@ -597,8 +599,6 @@ ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li 
 <span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}·${member.has_profile ? '賽務已登錄' : '賽務未登錄'}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact_name && member.emergency_contact_phone ? '·緊急✓' : member.emergency_contact_name || member.emergency_contact_phone ? '·緊急△' : ''}${member.birthday ? '·生日✓' : ''}</span>
 <span class="member-row-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
 <button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button></span>
-${member.line_bound ? `<span class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}LINE 已綁定：${esc(member.line_name || '（未取得名稱）')}
-<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除 LINE 綁定</button></span>` : ''}
 ${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : ''}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一頁</button>
 <span>第 ${page} / ${pages} 頁</span>
@@ -1216,6 +1216,7 @@ app.addEventListener('click', async event => {
         await api('/admin/member-profiles/' + encodeURIComponent(id) + '/line-binding', 'DELETE');
         session.memberProfiles = (await api('/admin/member-profiles')).members;
         document.querySelector('#member-list-results').innerHTML = memberListResults();
+        editMember(session.memberProfiles.find(item => item.member_id === id));
         message('已解除 LINE 綁定。');
         break;
       }
