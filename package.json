@@ -1,5 +1,5 @@
 {
-  "name": "sites-worker-esm-starter",
+  "name": "rainbow-punch",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,9 @@
     "test:river": "node tests/river.mjs",
     "test:races": "node tests/races.mjs",
     "test:fees": "node tests/fees.mjs",
-    "test:line": "node tests/line.mjs"
+    "test:line": "node tests/line.mjs",
+    "test:themes": "node tests/themes.mjs",
+    "test:river-weather": "node tests/river-weather.mjs",
+    "test": "npm run build && npm run validate && npm run test:dispatch && npm run test:river && npm run test:races && npm run test:fees && npm run test:line && npm run test:themes && npm run test:river-weather"
   }
 }

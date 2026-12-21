@@ -28,11 +28,29 @@
 - `modules/<功能>/` 集中伺服器、頁面、後台表單及操作；`auth/`、`mcp/` 和 `shared/` 是跨功能共用範圍。
 - `worker/index.js` 仍是 HTTP、MCP relay 與 Worker fetch 入口；`shared/page-router.js` 及 `shared/admin-router.js` 保留共用路由。新增介面時可能需協調這些檔。
 - `scripts/source-manifest.json` 定義後端與前端組裝順序。維持現有串接式建置，並非各檔獨立 ES module；同一 bundle 的共用函式／常數不可重複命名。新增 JS 檔須放入相應 manifest 清單；不要直接修改生成的 dist。
-- `web/campaign/` 保留既有美術素材及授權範圍；`shared/site.css` 為全站共用 CSS。公開靜態資源 URL 如 /admin.js、/fees.js、/site.css 不變。
-- `drizzle/` 仍集中保存依序執行的 DDL；不得將已部署 migration 移入模組或改號。資料表與 R2 跨功能關聯見各模組說明。
+- `web/campaign/` 保留既有美術素材及授權範圍；只能放 PNG、SVG、WebP，建置會掃描整個資料夾，放入 README.md 等其他格式會使建置失敗，素材說明見 [campaign-assets.md](campaign-assets.md)。`shared/site.css` 為全站共用 CSS。公開靜態資源 URL 如 /admin.js、/fees.js、/site.css 不變。
+- `drizzle/` 仍集中保存依序執行的 DDL；不得將已部署 migration 移入模組或改號。新增 migration 由站主統一處理，見 [功能負責人與直推規範](module-ownership.md)。資料表與 R2 跨功能關聯見各模組說明。
+
+## 跨模組相依
+
+只列跨模組使用的資料表、函式與 API，不列內部函式。新增或移除跨模組使用時更新此表。
+
+| 修改的模組 | 被其他模組使用的部分 | 可能受影響 | 建議測試 |
+|---|---|---|---|
+| 隊員 members | `dispatch_members`（各功能的隊員鍵）、`member_profiles`、`member_race_attachments`、`modules/members/attachments.js` | 排船、賽事、繳費（直接查詢 `dispatch_members`）、LINE、MCP | test:dispatch、test:races、test:fees、test:line |
+| 繳費 fees | `fee_items`、`fee_entries`、`fee_methods`；LINE 我的繳費直接查詢，MCP `fee_query`／`fee_manage` | LINE、MCP | test:fees、test:line、test:river |
+| 排船 dispatch | `dispatch_practices`、`dispatch_boats`、發布快照、`publicDispatch()` | LINE、MCP、匯出 | test:dispatch、test:line、test:river |
+| 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；補件寫回隊員主檔 | 隊員、MCP | test:races |
+| 公告 notices | `notices`、`publicNotices()`（`modules/notices/public.js`） | 首頁、LINE、MCP、匯出 | test:river、test:themes、test:line |
+| 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations` | LINE（天氣）、MCP、匯出 | test:river、test:river-weather、test:line |
+| 登入與權限 auth | `accounts`、`sessions`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
+| 共用介面 shared | `shared/page-shell.js`、`layout.js`、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
+| Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
+
+此表由站主統籌（`module-map.md` 屬站主管理）。功能負責人發現相依變更時，通知站主更新，或經站主授權後與功能程式同批修改。此表依各模組 README 與程式引用整理，若發現遺漏請回報。
 
 ## AI 修改流程
 
-先讀 AGENTS.md、同步 main，再讀此索引與對應 README。只改負責模組及必要共用點，涉及其他模組、MCP、資料庫或頁面路由時先查相依。對應功能測試前先執行 npm run build；npm run validate 會檢查生成 Worker 與前端 JS 語法。瀏覽器驗收由站主操作。會議結論與待辦仍以現行 docs/ 中的業務規劃及站主指示為準。
+先讀 AGENTS.md、同步 main，再讀此索引與對應 README。只改負責模組及必要共用點，涉及其他模組、MCP、資料庫或頁面路由時先查相依。測試會載入 dist，須先執行 npm run build；npm run validate 會檢查生成 Worker 與前端 JS 語法；`npm test` 一次建置、驗證並執行全部測試。推送前驗證依修改類型分級，見 AGENTS.md。瀏覽器驗收由站主操作。會議結論與待辦仍以現行 docs/ 中的業務規劃及站主指示為準。
 
 舊規劃、會議紀錄、歷史 commit 若提到 worker/races.js 等舊路徑，請以本索引與各模組 README 的新位置為準。授權與分支策略依 AGENTS.md 及 module-ownership.md；資料夾分工不是 GitHub 技術層級的寫入限制。
