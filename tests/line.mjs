@@ -255,8 +255,13 @@ assert.equal(await as('排船表好難看', group), null);
 assert.match((await as('今天好累', u1))[0].text, /傳「說明」/, '私聊看不懂時提示');
 assert.equal(await as('今天好累', group), null, '群組不插話');
 for (const word of ['說明', 'help', '指令']) {
-  const help = (await as(word, group))[0].text;
-  for (const key of ['排船', '公告', '天氣', '隊員', '綁定', '改體重', '改槳側', '改暱稱', '解除綁定']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  const message = (await as(word, group))[0];
+  assert.equal(message.type, 'flex');
+  assert.equal(message.contents.type, 'carousel');
+  assert.equal(message.contents.contents.length, 3, '說明三張卡片');
+  const help = JSON.stringify(message);
+  assert.ok(help.length < 50000);
+  for (const key of ['排船 12/25', '排船 阿水', '排船 自己', '公告', '天氣', '隊員 阿水', '綁定 12 阿水', '只需要綁定一次', '我的繳費', '改體重', '改槳側', '改暱稱', '我的綁定', '解除綁定']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
 }
 
 // 我的繳費
@@ -304,5 +309,5 @@ db.prepare("INSERT INTO fee_entries(fee_id,member_id,amount_override,version,cre
   assert.ok(many.split('應繳 NT$').length - 1 === 10, '最多列 10 項');
   assert.ok(many.length < 50000);
 }
-assert.ok((await as('說明', u1))[0].text.includes('我的繳費'), '說明包含我的繳費');
+assert.ok(JSON.stringify((await as('說明', u1))[0]).includes('我的繳費'), '說明包含我的繳費');
 console.log('LINE webhook tests passed');

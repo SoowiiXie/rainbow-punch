@@ -337,28 +337,44 @@ async function lineMembers(env, keyword) {
   return [{ type: 'text', text: lines.join('\n') + more + '\n' + publicSiteOrigin + '/members?q=' + encodeURIComponent(keyword) }];
 }
 
-const lineHelp = [
-  '【彩虹重擊 Bot 指令】',
-  '',
-  '排船',
-  '・排船　今天起的排船（座位圖）',
-  '・排船 12/25　指定日期（也可寫 排船12/25、排船 明天）',
-  '・排船 阿水　查某人的船（名字前面要空一格）',
-  '・排船 自己　我的排船（需先綁定）',
-  '',
-  '查詢',
-  '・公告　最新公告',
-  '・天氣　練習地點天氣與河道監控',
-  '・隊員 阿水　或　隊員 12　查隊員公開資料',
-  '',
-  '隊員專屬（綁定後，在私人聊天使用）',
-  '・綁定 12 阿水　編號＋暱稱（也可寫 綁定12阿水）',
-  '・改體重 65　・改槳側 左　・改暱稱 新暱稱',
-  '・我的綁定　・解除綁定',
-  '・我的繳費　查自己的應繳項目與繳費狀態',
-  '',
-  '群組裡只有傳指令才會回覆，平常聊天不會打擾。',
-].join('\n');
+// 說明：Flex 輪播三張卡片（一般功能／隊員身分綁定／隊員專屬功能），每項「指令範例＋簡短用途」。
+// 只列主要操作；別名、空格規則等細節不放。指令本身以 lineCommand() 為準，改指令時請同步更新這裡。
+const lineHelpRainbow = ['#e5484d', '#f5a524', '#f2d43d', '#3da66a', '#3b82f6', '#8b5cf6'];
+const lineHelpItem = (command, purpose) => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: 'lg', contents: [
+  { type: 'text', text: command, weight: 'bold', size: 'md', color: '#171743', wrap: true },
+  { type: 'text', text: purpose, size: 'xs', color: '#625b71', wrap: true }] });
+const lineHelpNote = text => ({ type: 'text', text, size: 'xs', color: '#625b71', wrap: true, margin: 'xl' });
+const lineHelpBubble = (step, title, accent, contents) => ({ type: 'bubble', size: 'mega',
+  header: { type: 'box', layout: 'vertical', paddingAll: 'lg', backgroundColor: '#fff9f3', contents: [
+    { type: 'box', layout: 'horizontal', height: '4px', contents: lineHelpRainbow.map(color => ({ type: 'box', layout: 'vertical', flex: 1, backgroundColor: color, contents: [{ type: 'filler' }] })) },
+    { type: 'text', text: '彩虹重擊 Bot 說明　' + step + '／3', size: 'xs', color: '#625b71', margin: 'lg' },
+    { type: 'text', text: title, weight: 'bold', size: 'xl', color: accent, margin: 'sm' }] },
+  body: { type: 'box', layout: 'vertical', paddingAll: 'lg', contents } });
+
+const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明：一般功能、隊員身分綁定、隊員專屬功能', contents: { type: 'carousel', contents: [
+  lineHelpBubble(1, '一般功能', '#e8590c', [
+    lineHelpItem('公告', '最新隊務公告'),
+    lineHelpItem('排船', '今天起的排船座位圖'),
+    lineHelpItem('排船 12/25', '指定日期的排船'),
+    lineHelpItem('排船 阿水', '查某人的船（名字前要空一格）'),
+    lineHelpItem('天氣', '練習地點天氣與河道監控'),
+    lineHelpItem('隊員 阿水', '查隊員公開資料（也可用編號：隊員 12）'),
+    lineHelpNote('在群組裡，只有傳指令我才會回覆，平常聊天不會打擾。')]),
+  lineHelpBubble(2, '隊員身分綁定', '#2b8a3e', [
+    lineHelpItem('① 點我的頭像，開啟私人聊天', '綁定只能在私人聊天進行'),
+    lineHelpItem('② 傳「綁定 編號 暱稱」', '範例：綁定 12 阿水'),
+    lineHelpNote('只需要綁定一次。編號與暱稱可傳「隊員 暱稱」查到。綁錯了，傳「解除綁定」就能重來。'),
+    lineHelpNote('綁定只用來辨識你是誰，不會開放任何額外權限。')]),
+  lineHelpBubble(3, '隊員專屬功能', '#1971c2', [
+    lineHelpItem('排船 自己', '我的排船'),
+    lineHelpItem('我的繳費', '應繳項目與繳費狀態'),
+    lineHelpItem('改體重 65', '修改體重（清除：改體重 清除）'),
+    lineHelpItem('改槳側 左', '修改槳側（左、右、均可）'),
+    lineHelpItem('改暱稱 新暱稱', '修改暱稱'),
+    lineHelpItem('我的綁定', '查看綁定狀態'),
+    lineHelpItem('解除綁定', '解除綁定'),
+    lineHelpNote('需先綁定；修改與繳費請在私人聊天使用。')]),
+] } }];
 
 // 指令與參數之間通常要空一格；沒空格時，只有參數形式明確（日期、數字等）才接受，避免群組閒聊被誤觸發。
 function lineArgument(text, name, loose) {
@@ -381,7 +397,7 @@ async function lineCommand(raw, event, env) {
   const text = raw.normalize('NFKC').trim();
   const command = text.toLowerCase();
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
-  if (['說明', 'help', '幫助', '指令', '?'].includes(command)) return [{ type: 'text', text: lineHelp }];
+  if (['說明', 'help', '幫助', '指令', '?'].includes(command)) return lineHelpMessage();
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
   const privateChat = event.source?.type === 'user';
