@@ -96,6 +96,94 @@ async function lineWeather(env) {
     contents: cameras.map((camera, index) => lineWeatherBubble(camera, usable ? forecasts[index] : undefined)) } }];
 }
 
+// 排船查詢：沿用 publicDispatch()，只使用網站公開的資料；名單未公開時不顯示座位。
+const lineBoatPageSize = 5;
+const lineWeekdays = '日一二三四五六';
+
+function lineParseDate(text) {
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const shift = days => new Date(Date.parse(today) + days * 86400000).toISOString().slice(0, 10);
+  if (text === '今天') return today;
+  if (text === '明天') return shift(1);
+  if (text === '後天') return shift(2);
+  const match = /^(?:(\d{4})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?$/.exec(text);
+  if (!match) return null;
+  const pad = value => String(value).padStart(2, '0');
+  let year = Number(match[1] || today.slice(0, 4));
+  let date = year + '-' + pad(match[2]) + '-' + pad(match[3]);
+  if (!match[1] && Date.parse(date) < Date.parse(today) - 180 * 86400000) date = (++year) + date.slice(4);
+  return dateOk(date) ? date : '';
+}
+
+function lineSeatCell(seat, highlight) {
+  if (!seat) return { type: 'text', text: '空位', size: 'xs', color: '#aab4be', flex: 5, gravity: 'center' };
+  const weight = validDisplayWeight(seat.weight) ? Number(seat.weight) + ' kg' : '—';
+  const preference = paddleLabels[seat.preference] && paddleLabels[seat.preference] !== '未設定' ? paddleLabels[seat.preference] : '—';
+  return { type: 'box', layout: 'vertical', flex: 5, paddingAll: '3px', cornerRadius: 'sm', ...(highlight ? { backgroundColor: '#fff0a8' } : {}),
+    contents: [{ type: 'text', text: seat.name, size: 'sm', weight: 'bold', maxLines: 1, color: seat.other ? '#c2570c' : '#12304d' },
+      { type: 'text', text: weight + '・' + preference + (seat.other ? '・他船' : ''), size: 'xxs', color: '#667788' }] };
+}
+
+function lineBoatBubble(boat, namesPublic, keyword) {
+  const mark = keyword ? normalizeName(keyword) : '';
+  const seats = new Map((boat.seats ?? []).map(seat => [seat.side + seat.row, seat]));
+  const hit = seat => Boolean(mark && seat && normalizeName(seat.name).includes(mark));
+  const text = (value, extra = {}) => ({ type: 'text', text: value, wrap: true, ...extra });
+  const body = [text([boat.kind, boat.training, boat.rows + ' 排'].filter(Boolean).join('・'), { size: 'xs', color: '#667788' })];
+  if (namesPublic) {
+    body.push(text('教練 ' + (boat.coach || '—') + '　熱身 ' + (boat.warmup || '—'), { size: 'xs', color: '#667788' }),
+      { type: 'box', layout: 'horizontal', margin: 'md', contents: [
+        text('左槳', { size: 'xs', color: '#667788', flex: 5, align: 'center' }), text('排', { size: 'xs', color: '#667788', flex: 1, align: 'center' }),
+        text('右槳', { size: 'xs', color: '#667788', flex: 5, align: 'center' })] });
+    for (let row = 1; row <= boat.rows; row++) {
+      const left = seats.get('L' + row);
+      const right = seats.get('R' + row);
+      body.push({ type: 'box', layout: 'horizontal', margin: 'xs', contents: [lineSeatCell(left, hit(left)),
+        text(String(row), { size: 'xs', color: '#99a5b0', flex: 1, align: 'center', gravity: 'center' }), lineSeatCell(right, hit(right))] });
+    }
+    const helmInfo = (validDisplayWeight(boat.helmWeight) ? Number(boat.helmWeight) + ' kg' : '—') + '・' +
+      (paddleLabels[boat.helmPreference] && paddleLabels[boat.helmPreference] !== '未設定' ? paddleLabels[boat.helmPreference] : '—');
+    body.push(text('舵手 ' + (boat.helm || '—') + '（' + helmInfo + '）', { size: 'sm', margin: 'md' }));
+    const w = boat.weights;
+    if (w) body.push(text('左重 ' + w.left + '　右重 ' + w.right + '　左右差 ' + (w.difference > 0 ? '+' : '') + w.difference + '　' +
+      (w.missing || w.helmMissing ? '已知小計 ' : '總重 ') + w.total + ' kg' + (w.missing ? '（有 ' + w.missing + ' 筆體重未知）' : ''), { size: 'xxs', color: '#667788', margin: 'sm' }));
+  } else body.push(text('隊伍尚未開放名單及座位，請見網站。', { size: 'sm', margin: 'md', color: '#667788' }));
+  const site = publicSiteOrigin + '/dispatch?date=' + boat.date;
+  return { type: 'bubble', size: 'mega',
+    header: { type: 'box', layout: 'vertical', backgroundColor: '#e8f2fb', contents: [
+      text(boat.date + '（星期' + lineWeekdays[new Date(boat.date).getUTCDay()] + '）' + boat.starts + '–' + boat.ends, { size: 'xs', color: '#0b6fb8' }),
+      text(boat.venue, { size: 'sm', weight: 'bold' }), text(boat.name, { size: 'lg', weight: 'bold', color: '#12304d' })] },
+    body: { type: 'box', layout: 'vertical', spacing: 'none', contents: body },
+    footer: { type: 'box', layout: 'vertical', contents: [{ type: 'button', height: 'sm', action: { type: 'uri', label: '完整排船網站', uri: site } }] } };
+}
+
+async function lineDispatch(env, argument) {
+  const pageMatch = /\s*第\s*(\d+)\s*頁$/.exec(argument);
+  const page = pageMatch ? Math.max(1, Number(pageMatch[1])) : 1;
+  const query = pageMatch ? argument.slice(0, pageMatch.index).trim() : argument;
+  const date = lineParseDate(query);
+  if (date === '') return [{ type: 'text', text: '日期格式看不懂，請輸入例如：排船 12/25 或 排船 2026-12-25。' }];
+  const keyword = date ? '' : query;
+  const url = new URL('https://line.invalid/' + (date ? '?date=' + date : ''));
+  const { namesPublic, boats: all } = await publicDispatch(env.DB, url);
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  let boats = date ? all : all.filter(boat => boat.date >= today);
+  if (keyword) {
+    if (!namesPublic) return [{ type: 'text', text: '隊伍尚未開放排船名單，無法依姓名查詢。完整排船：' + publicSiteOrigin + '/dispatch' }];
+    const mark = normalizeName(keyword);
+    boats = boats.filter(boat => boat.seats?.some(seat => normalizeName(seat.name).includes(mark)));
+  }
+  const label = date ? date + ' ' : keyword ? '「' + keyword + '」' : '';
+  if (!boats.length) return [{ type: 'text', text: (date ? '找不到 ' + date + ' 已發布的排船。' : keyword ? '今天起沒有符合「' + keyword + '」的已發布排船。' : '今天起沒有已發布的排船。') + '\n完整排船：' + publicSiteOrigin + '/dispatch' }];
+  const pages = Math.ceil(boats.length / lineBoatPageSize);
+  if (page > pages) return [{ type: 'text', text: '只有 ' + pages + ' 頁。' }];
+  const shown = boats.slice((page - 1) * lineBoatPageSize, page * lineBoatPageSize);
+  const base = '排船' + (query ? ' ' + query : '');
+  const summary = { type: 'text', text: label + '共 ' + boats.length + ' 艘船（第 ' + page + '/' + pages + ' 頁）\n完整排船：' + publicSiteOrigin + '/dispatch' + (date ? '?date=' + date : '') };
+  if (page < pages) summary.quickReply = { items: [{ type: 'action', action: { type: 'message', label: '下一頁', text: base + ' 第' + (page + 1) + '頁' } }] };
+  return [{ type: 'flex', altText: label + '排船第 ' + page + ' 頁', contents: { type: 'carousel', contents: shown.map(boat => lineBoatBubble(boat, namesPublic, keyword)) } }, summary];
+}
+
 const lineMemberLimit = 10;
 
 // 隊員公開查詢：只用網站公開欄位（編號、暱稱、體重、槳側），沿用 publicMembers()。
@@ -114,9 +202,11 @@ async function lineCommand(text, event, env) {
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
+  const dispatch = /^排船(?:\s+(.+))?$/.exec(text.trim());
+  if (dispatch) return lineDispatch(env, (dispatch[1] ?? '').trim());
   const member = /^(?:查)?隊員(?:清單)?(?:\s+(.+))?$/.exec(text.trim());
   if (member) return lineMembers(env, (member[1] ?? '').trim());
-  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：公告、天氣、隊員 編號或暱稱、測試、說明。排船查詢開發中。' }];
+  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：排船（可加日期或姓名，如 排船 12/25、排船 阿水）、公告、天氣、隊員 編號或暱稱、測試、說明。' }];
   return null;
 }
 
