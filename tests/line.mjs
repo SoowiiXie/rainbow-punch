@@ -261,6 +261,7 @@ for (const word of ['說明', 'help', '指令']) {
   assert.equal(message.contents.contents.length, 3, '說明三張卡片');
   const help = JSON.stringify(message);
   assert.ok(help.length < 50000);
+  assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
   for (const key of ['排船 12/25', '排船 阿水', '排船 自己', '公告', '天氣', '隊員 阿水', '綁定 12 阿水', '只需要綁定一次', '我的繳費', '改體重', '改槳側', '改暱稱', '我的綁定', '解除綁定']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
 }
 

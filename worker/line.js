@@ -347,12 +347,17 @@ const lineHelpItem = (command, purpose) => ({ type: 'box', layout: 'vertical', s
   { type: 'text', text: command, weight: 'bold', size: 'md', color: '#171743', wrap: true },
   { type: 'text', text: purpose, size: 'xs', color: '#625b71', wrap: true }] });
 const lineHelpNote = text => ({ type: 'text', text, size: 'xs', color: '#625b71', wrap: true, margin: 'xl' });
-const lineHelpBubble = (step, title, accent, contents) => ({ type: 'bubble', size: 'mega',
+const lineInstagramUrl = 'https://www.instagram.com/rainbowpunch.tw/';
+const lineHelpLinks = { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
+  { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '彩重官網', uri: publicSiteOrigin + '/' } },
+  { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: 'Instagram', uri: lineInstagramUrl } }] };
+const lineHelpBubble = (step, title, accent, contents, footer) => ({ type: 'bubble', size: 'mega',
   header: { type: 'box', layout: 'vertical', paddingAll: 'lg', backgroundColor: '#fff9f3', contents: [
     { type: 'box', layout: 'horizontal', height: '4px', contents: lineHelpRainbow.map(color => ({ type: 'box', layout: 'vertical', flex: 1, backgroundColor: color, contents: [{ type: 'filler' }] })) },
     { type: 'text', text: '彩虹重擊 Bot 說明　' + step + '／3', size: 'xs', color: '#625b71', margin: 'lg' },
     { type: 'text', text: title, weight: 'bold', size: 'xl', color: accent, margin: 'sm' }] },
-  body: { type: 'box', layout: 'vertical', paddingAll: 'lg', contents } });
+  body: { type: 'box', layout: 'vertical', paddingAll: 'lg', contents },
+  ...(footer ? { footer } : {}) });
 
 const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明：一般功能、隊員身分綁定、隊員專屬功能', contents: { type: 'carousel', contents: [
   lineHelpBubble(1, '一般功能', '#e8590c', [
@@ -362,7 +367,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
     lineHelpItem('排船 阿水', '查某人的船（名字前要空一格）'),
     lineHelpItem('天氣', '練習地點天氣與河道監控'),
     lineHelpItem('隊員 阿水', '查隊員公開資料（也可用編號：隊員 12）'),
-    lineHelpNote('在群組裡，只有傳指令我才會回覆，平常聊天不會打擾。')]),
+    lineHelpNote('在群組裡，只有傳指令我才會回覆，平常聊天不會打擾。')], lineHelpLinks),
   lineHelpBubble(2, '隊員身分綁定', '#2b8a3e', [
     lineHelpItem('① 點我的頭像，開啟私人聊天', '綁定只能在私人聊天進行'),
     lineHelpItem('② 傳「綁定 編號 暱稱」', '範例：綁定 12 阿水'),
