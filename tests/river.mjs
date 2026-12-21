@@ -138,7 +138,8 @@ const toolRequest = (name, args) => ({ jsonrpc:'2.0', id:1, method:'tools/call',
 await call('/mcp', 401, toolRequest('site_query', { section:'overview' }));
 await call('/mcp', 403, toolRequest('site_query', { section:'overview' }), null, null, 'other@example.invalid');
 const listed = await call('/mcp', 200, { jsonrpc:'2.0', id:1, method:'tools/list' });
-assert.equal(listed.result.result.tools.length, 9);
+assert.equal(listed.result.result.tools.length, 13);
+for (const name of ['race_query', 'race_manage', 'fee_query', 'fee_manage']) assert.ok(listed.result.result.tools.some(tool => tool.name === name));
 async function mcp(name, args, errorStatus) {
   const { result: rpc } = await call('/mcp', 200, toolRequest(name, args), null, null, env.RP_MCP_OWNER_EMAIL);
   const result = rpc.result;
@@ -212,4 +213,4 @@ assert.equal(bundle[1].resource.mimeType, 'application/json');
 assert.doesNotMatch(bundle[1].resource.text, /password_hash|token_hash|aBc4|pbkdf2|SYNTHETIC_/);
 const audited = await mcp('site_export', { action:'audit', event:'account.username_changed', actor:'site-mcp' });
 assert.equal(audited.items[0].target, 'mcp-test-old → mcp-test-new');
-console.log('通過：MCP 八工具、無權限拒絕、公告及攝影機、排船與歷史、帳號改名、四字元重設、舊 Session 失效、JSON 與紀錄。');
+console.log('通過：MCP 13 項工具清單及既有操作、無權限拒絕、公告及攝影機、排船與歷史、帳號改名、四字元重設、舊 Session 失效、JSON 與紀錄。');

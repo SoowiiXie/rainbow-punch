@@ -1,0 +1,32 @@
+const encoder = new TextEncoder();
+const cookieName = '__Host-rp_session';
+const sessionLifetime = 12 * 60 * 60 * 1000;
+const hashRounds = 100000;
+const categories = ['練習通知', '隊務公告', '聚餐活動', '新生招募', '其他'];
+const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function requireValue(condition, status, message) {
+  if (!condition) throw new RequestError(status, message);
+}
+
+function json(data, status = 200, headers = {}) {
+  return Response.json(data, { status, headers: { ...privateHeaders, ...headers } });
+}
+
+const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
+const random = bytes => hex(crypto.getRandomValues(new Uint8Array(bytes)));
+const digest = async value => hex(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
+const timestamp = () => new Date().toISOString();
+
+function sql(db, statement, ...values) {
+  const prepared = db.prepare(statement);
+  return values.length ? prepared.bind(...values) : prepared;
+}
+

@@ -94,17 +94,20 @@ for (const [page, active, theme] of [
   const activeLink = nav.split(`href="${active}" aria-current="page">`)[1]?.split('</a>')[0] ?? '';
   assert.match(activeLink, /^<span class="nav-current-mark"><svg class="nav-icon"/, theme);
   assert.match(activeLink, /<img class="nav-active-icon" src="\/campaign\/loading-dragon-boat\.svg\?v=2" alt="">/, theme);
-  assert.equal((nav.match(/<svg class="nav-icon"/g) ?? []).length, 5);
+  assert.equal((nav.match(/<svg class="nav-icon"/g) ?? []).length, 7);
 }
 for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=campaign']]) {
   const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
   assert.match(services, /<h2>隊務服務<\/h2><a href="https:\/\/store\.line\.me\/stickershop\/product\/30598133\/zh-Hant" target="_blank"/);
   const cards = [...services.matchAll(/<a class="portal-card" href="([^"]+)">([\s\S]*?)<\/a>/g)];
-  assert.equal(cards.length, 3);
+  assert.equal(cards.length, 5);
+  assert.match(services, /href="https:\/\/line\.me\/R\/ti\/p\/@838rusyp"[^>]*>[\s\S]*歐噴槳：LINE Bot/);
   for (const [index, [url, title, line, image]] of [
-    ['/river', '起步槳：河道即時影像', '比起默契，更喜歡你😍', 'campaign-spokesperson-start-paddle.webp'],
-    ['/dispatch', '中長槳：排船系統', '比起坐正，更喜歡你👓', 'campaign-manager-middle-paddle.webp'],
-    ['/central', '力量槳：隊務管理', '比起肌肉，更喜歡你💪', 'campaign-organizer-power-paddle.webp'],
+    ['/river', '起步槳：河道即時影像', '比起默契，更喜歡你😍', 'campaign-spokesperson-start-paddle.webp?v=2'],
+    ['/dispatch', '力量槳：排船系統', '比起肌肉，更喜歡你💪', 'campaign-organizer-power-paddle.webp'],
+    ['/fees', '中長槳：隊員繳費', '比起坐正，更喜歡你👓', 'campaign-manager-middle-paddle.webp'],
+    ['/members', '伯洋槳：隊員清單', '比起水滴，更喜歡你💧', 'campaign-boyang-paddle.webp?v=2'],
+    ['/central', '槳晚安：隊務管理', '比起牛奶，更喜歡你🍼', 'jiang-wan-an.webp?v=2'],
   ].entries()) {
     const [, href, content] = cards[index];
     assert.equal(href, url + suffix);
@@ -148,7 +151,7 @@ assert.match(campaignAtRoot, /<body data-theme="campaign">/);
 assert.match(campaignAtRoot, /<title>彩虹重擊 Rainbow Punch<\/title>/);
 assert.match(campaignAtRoot, /property="og:title" content="彩虹重擊 Rainbow Punch"/);
 assert.match(campaignAtRoot, /property="og:image" content="[^"]*\/team-logo\.png"/);
-assert.match(campaignAtRoot, /property="og:url" content="https:\/\/rainbow-punch\.shapedfrond3\.chatgpt\.site\/"/);
+assert.match(campaignAtRoot, /property="og:url" content="https:\/\/rainbow-punch\.e64009117\.workers\.dev\/"/);
 assert.doesNotMatch(campaignAtRoot.split('</head>')[0], /槳晚安|競選/);
 assert.match(await html('/campaign'), /property="og:title" content="槳晚安競選總部/);
 assert.equal((await set(reopened.version, { campaign_enabled:false })).status, 409);

@@ -1,12 +1,14 @@
 # 賽事管理｜第 1 項交接
 
+> 2026/12/21 模組化後的程式位置見 [功能模組索引](module-map.md)；下文既有階段進度／歷史紀錄保留原意。
+
 基準 main：`998b3571404faae3c7e5ac8a1ead5b163682b952`。已讀取 12/21 資訊組會議提案、阿水開發規範及根目錄 AGENTS.md。
 
 ## 已完成範圍
 
 - `drizzle/0005_race_events.sql`：同一 D1 新增 `race_events`，一場賽事一個 UUID；名稱、三個截止時間、草稿狀態、版本、建立及異動時間。
-- `worker/races.js`：GET /api/admin/races、POST /api/admin/races、PATCH /api/admin/races/:id。沿用 session、初始密碼限制、同源 JSON、超級管理員檢查、版本衝突及操作稽核。僅草稿可編輯；不接受發布或刪除。
-- `web/admin.js`：/central?admin=races，沿用既有後台樣式；一般管理員沒有入口，直接呼叫 API 仍會拒絕。
+- `modules/races/ 與 modules/members/`：GET /api/admin/races、POST /api/admin/races、PATCH /api/admin/races/:id。沿用 session、初始密碼限制、同源 JSON、超級管理員檢查、版本衝突及操作稽核。僅草稿可編輯；不接受發布或刪除。
+- `modules/races/admin.js、admin-actions.js`：/central?admin=races，沿用既有後台樣式；一般管理員沒有入口，直接呼叫 API 仍會拒絕。
 - 草稿名稱必填；截止未公布可留白。期限採台灣時間 YYYY-MM-DDTHH:mm；已填期限須依意願、補件、官方送件順序（允許相同時間）。
 - 未新增個資、報名、附件或後續階段資料表；未更動排船、MCP、業務資料匯出、README、頁尾或正式部署設定。現階段業務匯出不收錄賽事草稿內容，但既有稽核紀錄照常留下賽事 UUID。
 

@@ -1,0 +1,11 @@
+async function manage(request, db, path, method, account) {
+  const notices = path.match(/^\/api\/admin\/notices(?:\/([a-f0-9-]{36}))?$/);
+  if (notices) return manageNotices(db, method, notices[1], account, method === 'GET' ? undefined : await bodyOf(request));
+  const accounts = path.match(/^\/api\/admin\/accounts(?:\/([a-f0-9-]{36})(\/reset)?)?$/);
+  if (accounts || path === '/api/admin/audit') {
+    requireValue(account.role === 'super', 403, '僅超級管理員可以使用。');
+    if (accounts) return manageAccounts(db, method, accounts[1], accounts[2], account, method === 'GET' ? undefined : await bodyOf(request));
+    return auditPageApi(request, db, method);
+  }
+  throw new RequestError(404, '找不到此功能。');
+}

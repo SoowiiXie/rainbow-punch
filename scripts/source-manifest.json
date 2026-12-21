@@ -1,0 +1,95 @@
+{
+  "server": [
+    "shared/runtime.js",
+    "auth/validation.js",
+    "shared/text.js",
+    "auth/session.js",
+    "shared/request.js",
+    "auth/login.js",
+    "worker/index.js",
+    "modules/notices/fields.js",
+    "shared/actor.js",
+    "auth/account-fields.js",
+    "modules/notices/validation.js",
+    "shared/write.js",
+    "modules/notices/server.js",
+    "auth/accounts.js",
+    "modules/audit/server.js",
+    "shared/manage-router.js",
+    "modules/races/server.js",
+    "modules/members/attachments.js",
+    "modules/races/routes.js",
+    "modules/members/profiles.js",
+    "modules/races/supplement.js",
+    "modules/fees/server.js",
+    "modules/home/themes.js",
+    "shared/dispatch-helpers.js",
+    "modules/dispatch/practice.js",
+    "modules/members/validation.js",
+    "modules/dispatch/boats.js",
+    "modules/members/master.js",
+    "modules/dispatch/server.js",
+    "modules/members/public.js",
+    "modules/dispatch/sheets.js",
+    "modules/river/server.js",
+    "modules/export/server.js",
+    "mcp/schema.js",
+    "mcp/server.js",
+    "modules/line/server.js",
+    "shared/page-shell.js",
+    "modules/notices/public.js",
+    "shared/layout.js",
+    "modules/home/server.js",
+    "modules/notices/markup.js",
+    "modules/home/services.js",
+    "shared/page-router.js",
+    "modules/dispatch/page.js",
+    "modules/fees/page.js",
+    "modules/dispatch/table.js"
+  ],
+  "assets": {
+    "styles": [
+      "shared/site.css"
+    ],
+    "adminScript": [
+      "shared/admin-core.js",
+      "modules/notices/admin.js",
+      "modules/fees/admin.js",
+      "modules/races/admin.js",
+      "modules/members/admin.js",
+      "auth/admin.js",
+      "modules/audit/admin.js",
+      "modules/river/admin.js",
+      "modules/export/admin.js",
+      "modules/home/admin.js",
+      "modules/audit/admin-actions.js",
+      "modules/fees/admin-actions.js",
+      "modules/home/admin-actions.js",
+      "modules/members/admin-actions.js",
+      "modules/notices/admin-actions.js",
+      "modules/races/admin-actions.js",
+      "modules/river/admin-actions.js",
+      "auth/admin-actions.js",
+      "shared/admin-router.js"
+    ],
+    "dispatchScript": [
+      "modules/dispatch/admin.js"
+    ],
+    "tableScript": [
+      "modules/dispatch/table.js"
+    ],
+    "riverScript": [
+      "modules/river/public.js",
+      "modules/river/weather.js"
+    ],
+    "navigationScript": [
+      "shared/navigation.js"
+    ],
+    "raceEntryScript": [
+      "modules/races/public.js"
+    ],
+    "feeScript": [
+      "modules/fees/public.js"
+    ]
+  }
+}

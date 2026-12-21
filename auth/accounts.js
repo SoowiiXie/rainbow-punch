@@ -1,0 +1,60 @@
+async function manageAccounts(db, method, id, reset, account, body) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可以管理職位帳號。');
+  if (!id && method === 'GET') {
+    const rows = await sql(db, 'SELECT ' + accountFields + ' FROM accounts ORDER BY active DESC, role DESC, username').all();
+    return json({ accounts: rows.results.map(accountView) });
+  }
+  const actor = actorBindings(account);
+  if (!id && method === 'POST') {
+    const username = usernameOf(body.username);
+    const position = requiredText(body.position, 60, '職位');
+    requireValue(['admin', 'super'].includes(body.role), 400, '請選擇有效權限。');
+    requireValue(body.active === undefined || typeof body.active === 'boolean', 400, '啟用狀態格式不符。');
+    const hash = await passwordHash(validatePassword(body.password));
+    const newId = crypto.randomUUID();
+    const now = timestamp();
+    await commitChange(db, sql(db,
+      'INSERT OR IGNORE INTO accounts (id,username,position,role,active,password_hash,must_change,created_at,updated_at) SELECT ?,?,?,?,?,?,1,?,? WHERE ' + actorGuard,
+      newId, username, position, body.role, Number(body.active ?? true), hash, now, now, ...actor), account, ['account.created'], username, '帳號已存在或登入狀態已變更。');
+    return json({ id: newId, version: 1 }, 201);
+  }
+  const prior = id && await sql(db, 'SELECT * FROM accounts WHERE id = ?', id).first();
+  requireValue(prior, 404, '找不到職位帳號。');
+  if (body.version !== undefined) requireValue(body.version === prior.version, 409, '職位帳號已修改，請重新查詢。');
+  if (reset && method === 'POST') {
+    requireValue(prior.id !== account.id, 400, '請使用修改自己的密碼。');
+    const password = validatePassword(body.password);
+    const [, rounds, salt] = prior.password_hash.split('$');
+    requireValue(!fixedEqual(await passwordHash(password, salt, Number(rounds)), prior.password_hash), 400, '重設密碼須與原密碼不同。');
+    await commitChange(db, sql(db,
+      'UPDATE accounts SET password_hash=?, must_change=1, auth_version=auth_version+1, version=version+1, updated_at=? WHERE id=? AND version=? AND ' + actorGuard,
+      await passwordHash(password), timestamp(), id, prior.version, ...actor), account, ['account.password_reset'], prior.username);
+    return json({ ok: true, version: prior.version + 1 });
+  }
+  if (!reset && method === 'PATCH') {
+    const username = body.username === undefined ? prior.username : usernameOf(body.username);
+    const position = body.position === undefined ? prior.position : requiredText(body.position, 60, '職位');
+    const role = body.role === undefined ? prior.role : body.role;
+    const activeFlag = body.active === undefined ? Boolean(prior.active) : body.active;
+    requireValue(['admin', 'super'].includes(role) && typeof activeFlag === 'boolean', 400, '請指定有效權限與啟用狀態。');
+    const active = Number(activeFlag);
+    const renamed = username !== prior.username;
+    if (renamed) {
+      requireValue(!await sql(db, 'SELECT 1 FROM accounts WHERE username=? AND id<>?', username, id).first(), 409, '新登入帳號已被使用。');
+    }
+    const events = [];
+    if (renamed) events.push('account.username_changed');
+    if (position !== prior.position) events.push('account.position_changed');
+    if (role !== prior.role) events.push('account.role_changed');
+    if (active !== prior.active) events.push(active ? 'account.enabled' : 'account.disabled');
+    if (!events.length) return json({ ok: true, version: prior.version });
+    await commitChange(db, sql(db,
+      "UPDATE OR IGNORE accounts SET username=?,position=?,role=?,active=?,auth_version=auth_version+?,version=version+1,updated_at=? WHERE id=? AND version=? AND " + actorGuard +
+      " AND (role <> 'super' OR active = 0 OR (? = 'super' AND ? = 1) OR EXISTS (SELECT 1 FROM accounts other WHERE other.id <> ? AND other.role = 'super' AND other.active = 1))",
+      username, position, role, active, Number(renamed || role !== prior.role || active !== prior.active), timestamp(), id, prior.version, ...actor, role, active, id),
+    account, events, renamed ? prior.username + ' → ' + username : username, '請保留至少一個啟用的超級管理員，並確認新帳號未被占用及版本仍有效。');
+    return json({ ok: true, version: prior.version + 1 });
+  }
+  throw new RequestError(405, '此操作不適用。');
+}
+

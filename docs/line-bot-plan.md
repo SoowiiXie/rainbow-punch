@@ -1,14 +1,16 @@
 # LINE Bot 開發計畫與交接
 
+> 2026/12/21 模組化後的程式位置見 [功能模組索引](module-map.md)；下文既有階段進度／歷史紀錄保留原意。
+
 最後更新：2026-12-21（Claude，階段 1 至 4-03 已完成，待站主驗收）。接手 AI 請先讀本文件、`AGENTS.md` 及最新 commit，已定案需求不必重新討論。
 
 ## 架構（已採用）
 
-- 整合在現有 Worker：`worker/line.js`，路由 `POST /line/webhook`（於 `worker/index.js` 分派，`scripts/build.sh` 已納入合併清單）。
+- 整合在現有 Worker：`modules/line/server.js`，路由 `POST /line/webhook`（於 `worker/index.js` 分派，`scripts/source-manifest.json` 已納入合併清單）。
 - 沿用既有 D1／R2／API 與業務邏輯，不另建資料庫。僅為綁定新增 `line_bindings`（`drizzle/0024`、`0025`），其餘功能不新增資料表。無額外固定費用，不使用付費 AI API。
 - 未設定 Secrets 時 `/line/webhook` 回 404，不影響網站。
 - 簽章：以 Channel Secret 對原始 body 做 HMAC-SHA256 並以 Base64 比對 `x-line-signature`（固定時間比較）。驗證請求（空 events）回 200。
-- 指令入口：`worker/line.js` 的 `lineCommand()`；回傳 `null` 代表不回覆（群組不插話）。回覆使用 Reply API。
+- 指令入口：`modules/line/server.js` 的 `lineCommand()`；回傳 `null` 代表不回覆（群組不插話）。回覆使用 Reply API。
 - Secrets：`LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`（Cloudflare Secrets，不進 Git）。
 - 測試：`npm run build && npm run test:line`（合成簽章與事件，不連 LINE）。
 
@@ -16,8 +18,8 @@
 
 1. 定位：私聊與群組皆可；被動觸發，群組一般聊天不插話；不強制綁定；不稱隊員為「會員」。
 2. 隊員綁定：僅私聊；輸入隊員編號＋暱稱，兩者皆須符合主檔；LINE User ID 與隊員主鍵一對一永久關聯；不覆蓋既有綁定；可自行解綁、幹部可協助解除。編號與暱稱為公開資訊，綁定僅供辨識，不得藉此取得敏感個資、私人附件、補件授權或幹部權限。
-3. 排船查詢（核心）：預設今天及未來已發布公開排船，依日期、時段、船次排序；完整座位圖（Flex 或動態圖片皆可）；多船分開；過多時分頁，不省略；附完整排船網站連結；支援指定日期、姓名／暱稱篩選（含無主檔的臨時參與者）、已綁定者查自己。參考 `worker/dispatch.js`、`web/dispatch*.js`、`GET /api/dispatch`。注意既有 API 筆數限制與公開範圍。
-4. 天氣與河道：直接在 LINE 呈現練習地點天氣（沿用 `worker/river.js`、`web/river-weather.js`）；卡片可直接開啟外部攝影機網址，攝影機沿用既有管理設定。
+3. 排船查詢（核心）：預設今天及未來已發布公開排船，依日期、時段、船次排序；完整座位圖（Flex 或動態圖片皆可）；多船分開；過多時分頁，不省略；附完整排船網站連結；支援指定日期、姓名／暱稱篩選（含無主檔的臨時參與者）、已綁定者查自己。參考 `modules/dispatch/`、`modules/dispatch/`、`GET /api/dispatch`。注意既有 API 筆數限制與公開範圍。
+4. 天氣與河道：直接在 LINE 呈現練習地點天氣（沿用 `modules/river/server.js`、`modules/river/weather.js`）；卡片可直接開啟外部攝影機網址，攝影機沿用既有管理設定。
 5. 公告：直接顯示近期有效公告標題與內容，沿用 `GET /api/notices` 邏輯，不建 LINE 專用資料。
 6. 隊員清單：一般功能查公開欄位；已綁定者可改自己的體重、槳側等一般資料，共用既有驗證，不擴大到賽務或幹部操作。
 7. 公告推播（後續、低優先）：與網站發布獨立；幹部手動、僅限指定群組、可重複推播；沿用公告管理權限；記錄結果／時間／操作人；免費額度用盡須告知；預設免費方案；屆時再建表。

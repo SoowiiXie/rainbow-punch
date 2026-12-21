@@ -1,0 +1,160 @@
+// Stage 4: permanent member profiles, registered once by staff.
+// Members do not get accounts; LINE Login is a later, separate evaluation.
+function optionalProfileText(value, max, label) {
+  if (value === undefined || value === null || value === '') return null;
+  requireValue(typeof value === 'string' && value.trim().length <= max, 400, label + '最多 ' + max + ' 字。');
+  return value.trim() || null;
+}
+
+function validatedMemberProfile(body) {
+  const contact = optionalProfileText(body.contact, 200, '聯絡電話');
+  const emergencyName = optionalProfileText(body.emergency_contact_name, 100, '緊急聯絡人');
+  const emergencyPhone = optionalProfileText(body.emergency_contact_phone, 40, '緊急聯絡人電話');
+  let birthday = null;
+  if (body.birthday !== undefined && body.birthday !== null && body.birthday !== '') {
+    requireValue(typeof body.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.birthday) &&
+      Number.isFinite(Date.parse(body.birthday)) &&
+      new Date(body.birthday + 'T00:00:00Z').toISOString().slice(0, 10) === body.birthday,
+      400, '生日格式有誤。');
+    requireValue(body.birthday <= new Date().toISOString().slice(0, 10), 400, '生日不可為未來日期。');
+    birthday = body.birthday;
+  }
+  const notes = optionalProfileText(body.notes, 1200, '賽務備註');
+  return [contact, emergencyName, emergencyPhone, birthday, notes];
+}
+
+// Member-profile photo route is super-only and has no race dependency.
+async function memberAttachmentsApi(request, env, method, memberId, account, attachmentId) {
+  const db = env.DB;
+  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員參賽個人照片。');
+  requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
+    404, '找不到這位隊員。');
+  if (!attachmentId && method === 'GET') {
+    const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM member_race_attachments a ' +
+      "WHERE a.member_id=? AND a.status='active'", memberId).all();
+    return json({ attachments: rows.results.map(attachmentView) });
+  }
+  requireValue(attachmentId, 405, '此操作不適用。');
+  const attachment = await raceAttachmentRow(db, attachmentId);
+  requireValue(attachment && attachment.member_id === memberId, 404, '找不到參賽個人照片。');
+  if (method === 'GET') return downloadRaceAttachment(env, attachment,
+    new URL(request.url).searchParams.get('inline') === '1');
+  if (method === 'DELETE') {
+    requireSameOrigin(request);
+    return json(await deleteRaceAttachment(env, db, attachment, account.username, memberId));
+  }
+  throw new RequestError(405, '此操作不適用。');
+}
+
+async function memberRacesApi(request, db, method, memberId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員賽事資料。');
+  requireValue(method === 'GET', 405, '此操作不適用。');
+  const entries = await sql(db, 'SELECT ' + raceEntryColumns + ',r.name AS race_name,r.groups_json ' +
+    'FROM race_entries e JOIN race_events r ON r.id=e.race_id ' +
+    'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
+    'WHERE e.member_id=? ORDER BY r.created_at, r.id', memberId).all();
+  const photo = await sql(db,
+    "SELECT id FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
+  const races = [];
+  for (const entry of entries.results) {
+    races.push({ race_id:entry.race_id, race_name:entry.race_name, entry_id:entry.id,
+      group_name:entry.group_name, has_photo:Boolean(photo), profile_updated_at:entry.profile_updated_at,
+      ...entryFieldState(entry, entry) });
+  }
+  return json({ races });
+}
+
+// 後台解除隊員的 LINE 綁定（誤綁處理）。僅超級管理員；不回傳也不經手 line_user_id。
+async function memberLineUnbindApi(db, method, memberId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
+  requireValue(method === 'DELETE', 405, '此操作不適用。');
+  await commitChange(db, sql(db, 'DELETE FROM line_bindings WHERE member_id=? AND ' + actorGuard, memberId, ...actorBindings(account)),
+    account, ['line_binding.removed'], memberId, '此隊員目前沒有 LINE 綁定。');
+  return json({ ok: true });
+}
+
+async function memberProfileApi(request, db, method, memberId, account) {
+  requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
+  if (!memberId && method === 'GET') {
+    const rows = await sql(db,
+      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.social_type,m.social_account,' +
+      'm.updated_at AS member_updated_at,m.version AS member_version,' +
+      'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.notes,' +
+      'p.version,p.created_at,p.updated_at,' +
+      'lb.bound_at AS line_bound_at,lb.display_name AS line_name,lb.picture_url AS line_picture ' +
+      'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
+      'LEFT JOIN line_bindings lb ON lb.member_id=m.id ' +
+      'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
+    // Latest image attachment per member for the admin list thumbnail.
+    // This endpoint is super-only, so the ids never reach other APIs;
+    // the image itself goes through the super-only member endpoint.
+    const images = await sql(db,
+      'SELECT a.member_id,a.id FROM member_race_attachments a ' +
+      "WHERE a.status='active' AND a.content_type LIKE 'image/%' " +
+      'ORDER BY a.created_at DESC, a.id DESC').all();
+    const latestImage = new Map();
+    for (const image of images.results) {
+      if (!latestImage.has(image.member_id)) latestImage.set(image.member_id, image);
+    }
+    return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
+      has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
+      latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null })) });
+  }
+  if (memberId && method === 'PUT') {
+    const body = await bodyOf(request);
+    const values = validatedMemberProfile(body);
+    const member = await sql(db, 'SELECT id,name,nickname,version FROM dispatch_members WHERE id=?', memberId).first();
+    requireValue(member, 404, '找不到這位隊員。');
+    // 姓名屬賽務資料，在此編輯；變更時須帶 member_version，與 profile
+    // version 一起守衛，兩筆寫入同批完成，任一版本衝突都不寫入。
+    let nameChange = null;
+    if (body.name !== undefined) {
+      requireValue(typeof body.name === 'string' && body.name.trim().length <= 100, 400, '姓名最多 100 字。');
+      const name = body.name.trim();
+      requireValue(name || member.nickname, 400, '姓名與暱稱至少填一項。');
+      if (name !== member.name) {
+        requireValue(body.member_version === member.version, 409, '隊員一般資料已修改，請重新整理後重試。');
+        nameChange = name;
+      }
+    }
+    const prior = await sql(db, 'SELECT version FROM member_profiles WHERE member_id=?', memberId).first();
+    const now = timestamp();
+    const actor = actorBindings(account);
+    if (!prior) requireValue(body.version === undefined || body.version === 0, 409, '隊員資料已修改，請重新整理後重試。');
+    else requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
+    const profileWrite = prior
+      ? sql(db,
+        'UPDATE member_profiles SET contact=?,emergency_contact_name=?,emergency_contact_phone=?,birthday=?,notes=?,updated_at=?,version=version+1 ' +
+        'WHERE member_id=? AND version=? AND ' + actorGuard +
+        (nameChange === null ? '' : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)'),
+        ...values, now, memberId, prior.version, ...actor,
+        ...(nameChange === null ? [] : [memberId, member.version + 1, nameChange]))
+      : sql(db,
+        'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,notes,created_at,updated_at) ' +
+        'SELECT ?,?,?,?,?,?,?,? WHERE ' + actorGuard +
+        (nameChange === null
+          ? ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)'
+          : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)' +
+            ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)'),
+        memberId, ...values, now, now, ...actor, memberId,
+        ...(nameChange === null ? [] : [member.version + 1, nameChange, memberId]));
+    if (nameChange === null) {
+      await commitChange(db, profileWrite, account, ['member_profile.updated'], memberId);
+    } else {
+      const nameWrite = sql(db,
+        'UPDATE dispatch_members SET name=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard +
+        (prior
+          ? ' AND EXISTS (SELECT 1 FROM member_profiles WHERE member_id=? AND version=?)'
+          : ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)'),
+        nameChange, memberId, member.version, ...actor, memberId, ...(prior ? [prior.version] : []));
+      const results = await db.batch([nameWrite, profileWrite,
+        auditAfterWrite(db, account, ['member_profile.updated', 'dispatch.member'], memberId)]);
+      requireValue(results[0].meta.changes === 1 && results[1].meta.changes === 1,
+        409, '隊員資料已修改，請重新整理後重試。');
+    }
+    return json({ member_id: memberId, version: (prior?.version ?? 0) + 1, created: !prior,
+      member_version: member.version + (nameChange === null ? 0 : 1) }, prior ? 200 : 201);
+  }
+  throw new RequestError(405, '此操作不適用。');
+}
+

@@ -291,7 +291,7 @@ assert.equal(summary.mismatch_count,1);
 await call('/settings','PATCH',{registration_enabled:false});
 
 // The same client-side filter/sort function, without launching a browser.
-const adminSource=readFileSync(new URL('../web/admin.js',import.meta.url),'utf8');
+const adminSource=readFileSync(new URL('../modules/fees/admin.js',import.meta.url),'utf8');
 const filter=runInNewContext(adminSource.slice(adminSource.indexOf('function feeFilterResult('),adminSource.indexOf('function filterFeeEntries('))+'\nfeeFilterResult');
 const samples=[
  {dataset:{name:'#001 first',serial:'1',status:'paid',mismatch:'0',method:'line_pay',last5:'',amount:'900',paidAmount:'900'}},

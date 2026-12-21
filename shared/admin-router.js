@@ -1,0 +1,216 @@
+async function refresh() {
+  if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
+  showShell();
+  if (session.account.mustChange || session.tab === 'password') return showPassword();
+  const panel = document.querySelector('#panel');
+  const render = {
+    notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
+    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
+  }[session.tab];
+  try { await render(); }
+  catch (error) { if (panel.isConnected) throw error; }
+}
+
+async function handleError(error, target) {
+  if (error.status === 401 && session.account) showLogin();
+  message(error instanceof ApiError ? error.message : '無法連線。請稍後再試。', true, target);
+}
+
+app.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  if (form.closest('[data-dispatch-root]')) return;
+  event.preventDefault();
+  const button = event.submitter;
+  if (button) button.disabled = true;
+  const feedback = statusIn(form);
+  message('', false, feedback);
+  const data = Object.fromEntries(new FormData(form));
+  const id = form.dataset.id;
+  try {
+    const handlers = {
+      'setup': authAdminSubmit,
+      'login': authAdminSubmit,
+      'password': authAdminSubmit,
+      'account': authAdminSubmit,
+      'edit-account': authAdminSubmit,
+      'reset': authAdminSubmit,
+      'theme': homeAdminSubmit,
+      'notice': noticesAdminSubmit,
+      'fee-item': feesAdminSubmit,
+      'fee-method': feesAdminSubmit,
+      'fee-add': feesAdminSubmit,
+      'fee-finance': feesAdminSubmit,
+      'fee-amount': feesAdminSubmit,
+      'race': racesAdminSubmit,
+      'race-entry': racesAdminSubmit,
+      'race-entry-group': racesAdminSubmit,
+      'race-officers': racesAdminSubmit,
+      'member-create': membersAdminSubmit,
+      'member-import': membersAdminSubmit,
+      'member-profile': membersAdminSubmit,
+      'camera': riverAdminSubmit
+    };
+    if (Object.hasOwn(handlers, form.dataset.form)) await handlers[form.dataset.form](form, data, id, feedback);
+  } catch (error) {
+    await handleError(error, feedback);
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
+
+app.addEventListener('input', event => {
+  if (event.target.id === 'fee-entry-query') {feeState.query=event.target.value;filterFeeEntries();}
+  if (event.target.id === 'fee-member-query') {
+    syncFeeSelection();
+    document.querySelector('#fee-member-picker').innerHTML=feeCandidateRows(event.target.value);
+  }
+  if (event.target.id === 'race-member-query') {
+    for (const input of document.querySelectorAll('input[name="member_ids"]')) {
+      const member = session.raceMembers.find(item => item.id === input.value);
+      if (member) member.enrolled = input.checked;
+    }
+    const picker = document.querySelector('#race-member-picker');
+    if (picker) picker.innerHTML = raceMemberPicker(event.target.value);
+  }
+  if (event.target.id === 'member-list-query') {
+    session.memberListQuery = event.target.value;
+    session.memberListPage = 1;
+    renderMemberListResults();
+  }
+});
+
+app.addEventListener('change', async event => {
+  if(event.target.id==='fee-entry-filter'){feeState.filter=event.target.value;filterFeeEntries();return;}
+  if(event.target.id==='fee-method-filter'){feeState.methodFilter=event.target.value;filterFeeEntries();return;}
+  if(event.target.id==='fee-sort'){feeState.sort=event.target.value;filterFeeEntries();return;}
+  const finance=event.target.closest?.('form[data-form="fee-finance"]');
+  if(finance && event.target.name==='method_id'){
+    const bank=event.target.value==='bank_transfer',other=event.target.value==='other';
+    finance.querySelector('[data-fee-bank]').hidden=!bank;finance.elements.bank_last5.required=bank;finance.elements.bank_last5.disabled=!bank;
+    finance.querySelector('[data-fee-other]').hidden=!other;finance.elements.note.disabled=!other;return;
+  }
+  if (event.target.id === 'member-list-status') {
+    session.memberListStatus = event.target.value;
+    session.memberListPage = 1;
+    renderMemberListResults();
+    return;
+  }
+  const form = event.target.closest?.('form[data-form]');
+  if (!form || form.dataset.busy) return;
+  if (form.dataset.form === 'race-entry-group') { form.requestSubmit(); return; }
+  const entryId = form.dataset.id;
+  if (form.dataset.form === 'race-attachment-upload' && event.target.name === 'file' &&
+      event.target.files?.length) {
+    form.dataset.busy = '1';
+    const formData = new FormData(form);
+    const controls = [...form.querySelectorAll('input, select')];
+    controls.forEach(control => { control.disabled = true; });
+    setRaceEntryStatus(entryId, 'attachment', '參賽個人照片上傳中…', 'neutral');
+    try {
+      await apiForm('/admin/races/' + session.raceEntryRaceId + '/entries/' + entryId + '/attachments',
+        formData);
+      await showRaceEntries();
+      setRaceEntryStatus(entryId, 'attachment', '✓ 參賽個人照片已上傳。');
+    } catch (error) {
+      if (error.status === 401) showLogin();
+      else {
+        setRaceEntryStatus(entryId, 'attachment',
+          error instanceof ApiError ? error.message : '參賽個人照片上傳失敗，請稍後再試。', 'error');
+        event.target.value = '';
+      }
+    } finally {
+      if (form.isConnected) {
+        controls.forEach(control => { control.disabled = false; });
+        delete form.dataset.busy;
+      }
+    }
+    return;
+  }
+
+});
+
+window.addEventListener('popstate', async () => {
+  if (!session.account) return;
+  stashDispatchImport(document.querySelector('[data-dispatch-root]'));
+  message();
+  session.tab = initialAdminTab();
+  if (session.tab === 'dispatch') dispatch.tab = initialDispatchView().tab;
+  try { await refresh(); }
+  catch (error) { await handleError(error); }
+});
+
+app.addEventListener('click', async event => {
+  const link = event.target.closest('a[data-admin-tab]');
+  if (link && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    try { await changeAdminTab(link.dataset.adminTab); }
+    catch (error) { await handleError(error); }
+    return;
+  }
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const { action, id } = button.dataset;
+  message();
+  button.disabled = true;
+  try {
+    const handlers = {
+      'logout': authAdminClick,
+      'edit-account': authAdminClick,
+      'reset': authAdminClick,
+      'clear-account': authAdminClick,
+      'edit-notice': noticesAdminClick,
+      'clear-notice': noticesAdminClick,
+      'delete-notice': noticesAdminClick,
+      'fee-registration': feesAdminClick,
+      'fee-share': feesAdminClick,
+      'fee-edit': feesAdminClick,
+      'fee-clear': feesAdminClick,
+      'fee-method-edit': feesAdminClick,
+      'fee-method-clear': feesAdminClick,
+      'fee-roster': feesAdminClick,
+      'fee-back': feesAdminClick,
+      'fee-select-all': feesAdminClick,
+      'fee-select-none': feesAdminClick,
+      'fee-payment-revoke': feesAdminClick,
+      'fee-member-remove': feesAdminClick,
+      'edit-race': racesAdminClick,
+      'clear-race': racesAdminClick,
+      'seed-race-demo': racesAdminClick,
+      'race-entries': racesAdminClick,
+      'back-races': racesAdminClick,
+      'copy-race-link': racesAdminClick,
+      'remove-race-entry': racesAdminClick,
+      'delete-race-attachment': racesAdminClick,
+      'revoke-race-link': racesAdminClick,
+      'member-race-link': membersAdminClick,
+      'delete-member-attachment': membersAdminClick,
+      'new-member': membersAdminClick,
+      'edit-member': membersAdminClick,
+      'member-line-unbind': membersAdminClick,
+      'clear-member': membersAdminClick,
+      'edit-member-profile': membersAdminClick,
+      'clear-member-profile': membersAdminClick,
+      'member-list-page': membersAdminClick,
+      'edit-camera': riverAdminClick,
+      'clear-camera': riverAdminClick,
+      'audit-page': auditAdminClick
+    };
+    if (Object.hasOwn(handlers, action)) await handlers[action](action, id, button);
+  } catch (error) {
+    await handleError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+(async () => {
+  try {
+    session.account = (await api('/session')).account;
+    await refresh();
+  } catch (error) {
+    showLogin();
+    if (error.status !== 401) await handleError(error);
+  }
+})();
+

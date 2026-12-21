@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import worker from '../dist/server/index.js';
 
-const source = await readFile(new URL('../web/river-weather.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../modules/river/weather.js', import.meta.url), 'utf8');
 const points = [[25.0743,121.5303],[25.081,121.518],[25.0915,121.511]];
 const panels = points.map(([lat,lon]) => {
   const fields = new Map();

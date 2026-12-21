@@ -1,0 +1,25 @@
+function fixedEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
+async function passwordHash(password, salt = random(16), rounds = hashRounds) {
+  const rawSalt = Uint8Array.from(salt.match(/../g), pair => parseInt(pair, 16));
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: rawSalt, iterations: rounds, hash: 'SHA-256' }, key, 256);
+  return 'pbkdf2-sha256$' + rounds + '$' + salt + '$' + hex(bits);
+}
+
+function usernameOf(value) {
+  const username = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  requireValue(/^[a-z][a-z0-9_-]{2,31}$/.test(username), 400, '帳號須以英文字母開頭，長度 3–32 字元，可用小寫英數、底線或連字號。');
+  return username;
+}
+
+function validatePassword(value) {
+  requireValue(typeof value === 'string' && value.length >= 4 && value.length <= 128, 400, '密碼長度須為 4–128 字元。');
+  return value;
+}
+

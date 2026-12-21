@@ -752,7 +752,7 @@ try {
   // Layout: thumbnail pinned top-right (absolute, out of flow) so the edit
   // buttons and row height are identical with or without a photo; name/meta
   // reserve the thumbnail width, actions span the full row right-aligned.
-  const siteCss = readFileSync(new URL('../web/site.css', import.meta.url), 'utf8');
+  const siteCss = readFileSync(new URL('../shared/site.css', import.meta.url), 'utf8');
   assert.match(siteCss, /\.member-row-admin\{position:relative;display:grid;[^}]*grid-template-rows:auto auto 1fr;[^}]*min-height:112px\}/);
   assert.match(siteCss, /\.member-thumb-link\{position:absolute;top:\.55rem;right:\.7rem/);
   assert.match(siteCss, /\.member-row-admin \.member-name,\.member-row-admin \.member-meta\{max-width:calc\(100% - 60px\)/);
