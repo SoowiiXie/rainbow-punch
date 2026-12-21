@@ -24,7 +24,14 @@
 
 ## 尚未定案（僅記錄，不開發）
 
-賽事查詢與補件連結授權方式；繳費查詢與跳轉帶入編號；Bot 正式名稱與形象；正式指令與別名；Rich Menu；Quick Reply／Flex 設計；其他通知提醒。
+賽事查詢與補件連結授權方式；繳費查詢與跳轉帶入編號；正式指令與別名；Rich Menu；Quick Reply／Flex 設計；其他通知提醒。
+
+## Bot 吉祥物（2026-12-21，GPT）
+
+- 角色名稱：歐噴槳。六色彩虹頭（紅、橙、黃、綠、藍、紫）、親切五官、龍舟槳握柄與揮手造型。
+- 全身透明 WebP：`web/campaign/campaign-open-paddle.webp`（459×817）。
+- LINE 官方帳號大頭照 PNG：`web/campaign/campaign-open-paddle-avatar.png`（768×768，134 KB，符合 3 MB 上傳限制）。
+- 大頭照由站主在 LINE 官方帳號後台設定；本次只新增美術素材及交接，不變更 Bot 功能或首頁。
 
 ## 開發順序與完成條件
 
