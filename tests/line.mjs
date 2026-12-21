@@ -9,13 +9,20 @@ const db = new DatabaseSync(':memory:');
 for (const name of readdirSync(new URL('../drizzle/', import.meta.url)).sort()) {
   db.exec(readFileSync(new URL('../drizzle/' + name, import.meta.url), 'utf8'));
 }
-const statement = (query, args = []) => ({
-  bind: (...values) => statement(query, values),
-  all: () => ({ results: db.prepare(query).all(...args) }),
-  first: () => db.prepare(query).all(...args)[0] ?? null,
-});
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args) };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+const batch = statements => {
+  db.exec('BEGIN');
+  try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
+};
 const secret = 'test-secret';
-const env = { LINE_CHANNEL_SECRET: secret, LINE_CHANNEL_ACCESS_TOKEN: 'test-token', DB: { prepare: statement } };
+const env = { LINE_CHANNEL_SECRET: secret, LINE_CHANNEL_ACCESS_TOKEN: 'test-token', DB: { prepare: statement, batch } };
 const call = (body, signature, e = env) => worker.fetch(new Request('https://x.test/line/webhook', {
   method: 'POST', body, headers: signature === undefined ? {} : { 'x-line-signature': signature } }), e);
 const sign = body => createHmac('sha256', secret).update(body).digest('base64');
@@ -27,7 +34,17 @@ assert.equal((await call(verify, 'bad')).status, 401, '簽章錯誤');
 assert.equal((await call(verify)).status, 401, '缺少簽章');
 
 const sent = [];
-globalThis.fetch = async (url, init) => { sent.push({ url, init }); return new Response('{}'); };
+let weatherFails = false;
+globalThis.fetch = async (url, init) => {
+  if (String(url).includes('open-meteo')) {
+    if (weatherFails) return new Response('x', { status: 500 });
+    const n = new URL(url).searchParams.get('latitude').split(',').length;
+    return Response.json(Array.from({ length: n }, (_, i) => ({ location_id: i,
+      current: { time: '2026-12-17T23:45', temperature_2m: 21 + i, apparent_temperature: 20, wind_speed_10m: 5, wind_gusts_10m: 9, weather_code: 61, is_day: 0 },
+      hourly: { time: ['2026-12-17T23:00', '2026-12-18T00:00'], precipitation_probability: [40, 65] } })));
+  }
+  sent.push({ url, init }); return new Response('{}');
+};
 const event = text => JSON.stringify({ events: [{ type: 'message', replyToken: 'r1', message: { type: 'text', text } }] });
 for (const [text, expect] of [['測試', 1], ['路人閒聊', 0]]) {
   sent.length = 0;
@@ -79,4 +96,20 @@ assert.match(await ask('隊員 停用'), /找不到/);
 assert.match(await ask('隊員'), /請輸入編號或暱稱/);
 assert.equal(await ask('隊員們好啊'), null, '閒聊不觸發');
 assert.doesNotMatch(await ask('隊員 測試'), /停用者|social/);
+
+const camera = (id, watch) => ({ id, location: '合成碼頭', name: '合成' + id, source_name: 's', source_code: 'c', provider: 'p', image_url: '', watch_url: watch, mode: 'link', active: true, sort_order: 1, description: '' });
+env.RIVER_INITIAL_CAMERAS = JSON.stringify([camera('pb113', 'https://example.invalid/watch'), camera('dajia', 'https://example.invalid/dajia'), camera('other', 'https://example.invalid/x')]);
+const askRaw = async text => { const q = event(text); sent.length = 0; await call(q, sign(q)); return JSON.parse(sent[0].init.body).messages[0]; };
+let flex = await askRaw('天氣');
+assert.equal(flex.type, 'flex');
+assert.equal(flex.contents.contents.length, 2, '只列有氣象座標的地點');
+const first = flex.contents.contents[0];
+assert.equal(first.action.uri, 'https://example.invalid/dajia', '卡片直接開外部攝影機');
+assert.equal(first.footer.contents[0].action.uri, 'https://example.invalid/dajia');
+assert.match(JSON.stringify(first), /小雨[\s\S]*21 °C[\s\S]*65%/);
+assert.equal(flex.contents.contents[1].action.uri, 'https://example.invalid/watch');
+weatherFails = true;
+flex = await askRaw('天氣');
+assert.match(JSON.stringify(flex), /氣象資訊暫時無法取得/);
+assert.equal(flex.contents.contents[0].action.uri, 'https://example.invalid/dajia', '氣象失敗仍可開攝影機');
 console.log('LINE webhook tests passed');

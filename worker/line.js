@@ -32,6 +32,70 @@ async function lineNotices(env) {
   return shown;
 }
 
+// 天氣與河道：地點與攝影機沿用 river.js（cameraList、riverWeatherLocations），氣象來源同網站使用的 Open-Meteo。
+const lineWeatherConditions = {
+  0: ['☀️', '晴朗'], 1: ['🌤️', '大致晴朗'], 2: ['⛅', '局部多雲'], 3: ['☁️', '陰天'], 45: ['🌫️', '霧'], 48: ['🌫️', '霧淞'],
+  51: ['🌦️', '小毛毛雨'], 53: ['🌦️', '中等毛毛雨'], 55: ['🌧️', '濃密毛毛雨'], 56: ['🌧️', '小凍毛毛雨'], 57: ['🌧️', '濃密凍毛毛雨'],
+  61: ['🌧️', '小雨'], 63: ['🌧️', '中雨'], 65: ['🌧️', '大雨'], 66: ['🌧️', '小凍雨'], 67: ['🌧️', '大凍雨'],
+  71: ['🌨️', '小雪'], 73: ['🌨️', '中雪'], 75: ['🌨️', '大雪'], 77: ['🌨️', '雪粒'],
+  80: ['🌦️', '小陣雨'], 81: ['🌧️', '中等陣雨'], 82: ['🌧️', '強陣雨'], 85: ['🌨️', '小陣雪'], 86: ['🌨️', '大陣雪'],
+  95: ['⛈️', '雷雨'], 96: ['⛈️', '雷雨伴小冰雹'], 99: ['⛈️', '雷雨伴大冰雹'],
+};
+
+async function lineForecasts(places) {
+  try {
+    const url = new URL('https://api.open-meteo.com/v1/forecast');
+    url.search = new URLSearchParams({
+      latitude: places.map(place => place[0]).join(','), longitude: places.map(place => place[1]).join(','),
+      current: 'weather_code,temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,is_day',
+      hourly: 'precipitation_probability', timezone: 'Asia/Taipei', past_hours: '1', forecast_hours: '2',
+      temperature_unit: 'celsius', wind_speed_unit: 'kmh',
+    });
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data) ? data : [data];
+  } catch { return []; }
+}
+
+function lineWeatherBubble(camera, forecast) {
+  const current = forecast?.current;
+  const num = (value, unit) => Number.isFinite(value) ? value + unit : '—';
+  const row = (label, value) => ({ type: 'box', layout: 'horizontal', contents: [
+    { type: 'text', text: label, size: 'sm', color: '#667788', flex: 3 },
+    { type: 'text', text: value, size: 'sm', align: 'end', flex: 4 }] });
+  const watch = /^https:\/\//.test(camera.watch_url ?? '') ? camera.watch_url : null;
+  const body = [{ type: 'text', text: camera.name, weight: 'bold', size: 'lg', wrap: true }];
+  if (typeof current?.time === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(current.time)) {
+    const [icon, description] = lineWeatherConditions[current.weather_code] ?? ['', '—'];
+    const start = Date.parse(current.time.slice(0, 13) + ':00Z');
+    const end = new Date(start + 3600000).toISOString().slice(0, 16);
+    const index = forecast.hourly?.time?.indexOf(end) ?? -1;
+    const rain = index < 0 ? undefined : forecast.hourly.precipitation_probability?.[index];
+    body.push({ type: 'text', text: (current.is_day === 0 && [0, 1].includes(current.weather_code) ? '🌙' : icon) + ' ' + description + '  ' + num(current.temperature_2m, ' °C'), size: 'xl', margin: 'md', wrap: true },
+      row('體感', num(current.apparent_temperature, ' °C')),
+      row('降雨機率 ' + current.time.slice(11, 13) + ':00–' + end.slice(11, 16), num(rain, '%')),
+      row('風速', num(current.wind_speed_10m, ' km/h')), row('陣風', num(current.wind_gusts_10m, ' km/h')),
+      { type: 'text', text: '模型資料時間 ' + current.time.replace('T', ' ') + '（台灣時間）', size: 'xs', color: '#99a5b0', margin: 'md', wrap: true });
+  } else body.push({ type: 'text', text: '氣象資訊暫時無法取得', margin: 'md', color: '#667788' });
+  body.push({ type: 'text', text: '氣象為模型估計，實際下水以現場及隊伍判斷為準。資料：Open-Meteo', size: 'xs', color: '#99a5b0', wrap: true });
+  const bubble = { type: 'bubble', size: 'kilo', body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: body } };
+  if (watch) {
+    bubble.action = { type: 'uri', label: '河道監控', uri: watch };
+    bubble.footer = { type: 'box', layout: 'vertical', contents: [{ type: 'button', style: 'primary', height: 'sm', action: { type: 'uri', label: '河道監控', uri: watch } }] };
+  }
+  return bubble;
+}
+
+async function lineWeather(env) {
+  const cameras = (await cameraList(env, true)).filter(camera => Object.hasOwn(riverWeatherLocations, camera.id)).slice(0, 12);
+  if (!cameras.length) return [{ type: 'text', text: '目前沒有可顯示天氣的練習地點。' }];
+  const forecasts = await lineForecasts(cameras.map(camera => riverWeatherLocations[camera.id]));
+  const usable = forecasts.length === cameras.length;
+  return [{ type: 'flex', altText: '練習地點天氣與河道監控', contents: { type: 'carousel',
+    contents: cameras.map((camera, index) => lineWeatherBubble(camera, usable ? forecasts[index] : undefined)) } }];
+}
+
 const lineMemberLimit = 10;
 
 // 隊員公開查詢：只用網站公開欄位（編號、暱稱、體重、槳側），沿用 publicMembers()。
@@ -49,9 +113,10 @@ async function lineCommand(text, event, env) {
   const command = text.trim().toLowerCase();
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
+  if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
   const member = /^(?:查)?隊員(?:清單)?(?:\s+(.+))?$/.exec(text.trim());
   if (member) return lineMembers(env, (member[1] ?? '').trim());
-  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：公告、隊員 編號或暱稱、測試、說明。排船、天氣開發中。' }];
+  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：公告、天氣、隊員 編號或暱稱、測試、說明。排船查詢開發中。' }];
   return null;
 }
 
