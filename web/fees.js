@@ -8,6 +8,8 @@
   const last5Field=byId('fee-bank-last5-field'), last5=byId('fee-bank-last5');
   const paidAmount=byId('fee-paid-amount'), difference=byId('fee-amount-difference');
   const form=byId('fee-payment-form'), file=byId('fee-file'), submit=byId('fee-submit'), submitStatus=byId('fee-submit-status');
+  const preview=byId('fee-file-preview'), previewImage=byId('fee-preview-image'), previewLabel=byId('fee-preview-label'), previewName=byId('fee-preview-name');
+  let previewUrl=null;
   const params=new URLSearchParams(location.search), presetFee=params.get('fee'), presetMember=params.get('member');
   let members=[], items=[], methods=[], generation=0, registrationEnabled=false, submitting=false, replacing=false;
   const serialLabel=n=>String(n).padStart(3,'0');
@@ -30,7 +32,42 @@
     registrationEnabled=value===true;
     byId('fee-closed').hidden=registrationEnabled;
   }
-  function clearMethod(){
+  function clearPreview(){
+    if(previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl=null;
+    preview.hidden=true;
+    previewImage.hidden=true;
+    previewImage.removeAttribute('src');
+    previewLabel.textContent='';
+    previewName.textContent='';
+    submit.before(preview);
+  }
+  file.addEventListener('change',()=>{
+    clearPreview();
+    submitStatus.textContent='';
+    const chosen=file.files[0];
+    if(!chosen) return;
+    if(chosen.size>5*1024*1024){
+      file.value='';
+      submitStatus.textContent='證明檔案須在 5MB 以內。';
+      return;
+    }
+    if(!['image/jpeg','image/png','application/pdf'].includes(chosen.type)){
+      file.value='';
+      submitStatus.textContent='證明只接受 JPG、PNG 或 PDF。';
+      return;
+    }
+    previewLabel.textContent='本次選擇的證明';
+    previewName.textContent=chosen.name;
+    if(chosen.type.startsWith('image/')){
+      previewUrl=URL.createObjectURL(chosen);
+      previewImage.src=previewUrl;
+      previewImage.hidden=false;
+    }
+    preview.hidden=false;
+  });
+  function clearMethod({keepPreview=false}={}){
+    if(!keepPreview) clearPreview();
     instructions.hidden=true; other.hidden=true; otherNote.value=''; file.value='';
     last5Field.hidden=true; last5.value=''; last5.required=false; last5.disabled=true;
     form.hidden=true; submitStatus.textContent='';
@@ -54,13 +91,13 @@
     difference.textContent=delta?'與應繳金額相差 '+(delta>0?'多繳 ':'少繳 ')+'NT$ '+Math.abs(delta).toLocaleString('zh-TW')+'，仍可登記。':'';
   }
   paidAmount.addEventListener('input',showDifference);
-  function selectItem(){
+  function selectItem({keepPreview=false}={}){
     replacing=false;
     replace.hidden=true;
     const selected=items.find(f=>f.id===item.value);
     details.hidden=!selected;
     options(method,methods.length?'請選擇繳款方式':'尚無啟用的繳款方式',methods,m=>m.id,m=>m.name);
-    clearMethod();
+    clearMethod({keepPreview});
     if(!selected) return;
     byId('fee-amount').textContent='NT$ '+Number(selected.amount).toLocaleString('zh-TW');
     paidAmount.value=String(selected.amount);showDifference();
@@ -129,7 +166,13 @@
       const data=await response.json();
       if(!response.ok) throw new Error(data.error||'登記失敗。');
       selected.paid=true;
-      selectItem();
+      selectItem({keepPreview:true});
+      // Keep only this local file preview visible after the successful submission.
+      // It is never loaded from R2 or from another member's payment record.
+      if(!preview.hidden){
+        previewLabel.textContent='✓ 本次已上傳的證明';
+        form.after(preview);
+      }
       status.textContent=wasPaid?'✓ 繳費資料已更新。':selected.fee_kind==='voluntary'?'✓ 繳費成功，報名完成。':'✓ 繳費登記成功。';
       item.options[item.selectedIndex].textContent=selected.name+'（已繳費）';
     }catch(error){submitStatus.textContent=error.message;}

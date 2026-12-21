@@ -274,6 +274,7 @@ async function page(url, env, request) {
     status = result.status;
     title = '隊員清單';
   } else if (path === '/fees') {
+    csp += "; img-src 'self' blob:";
     title = '隊員繳費';
     content = `<main id="main" class="section wrap fee-page"><div class="section-head"><h1 id="fee-title">隊員繳費</h1></div>
 <section class="admin-card fee-card"><div class="admin-form">
@@ -297,6 +298,7 @@ async function page(url, env, request) {
 <label id="fee-bank-last5-field" hidden>轉帳帳號末五碼<input id="fee-bank-last5" name="bank_last5" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="例如 00123" disabled></label>
 <label>繳款證明<input type="file" id="fee-file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
 <small>JPG、PNG、PDF，5MB 以內。證明僅供授權幹部查看。</small>
+<figure id="fee-file-preview" class="fee-file-preview" hidden><figcaption><strong id="fee-preview-label"></strong><span id="fee-preview-name"></span></figcaption><img id="fee-preview-image" alt="本次選擇的繳款證明" hidden></figure>
 <button id="fee-submit" type="submit">登記已繳費</button>
 <p id="fee-submit-status" role="status" aria-live="polite"></p>
 </form></div></div>
