@@ -68,8 +68,8 @@ flowchart LR
    - *現況*：ChatGPT、Muse、Claude、Antigravity、Gemini 與 GitHub Copilot 依共同規範參與協作，其中 Claude 負責 LINE Bot。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
 3. **LINE Bot**（Claude 負責）：
-   - *現況*：第一階段已完成並部署：Webhook 骨架（`POST /line/webhook`，原始請求簽章驗證）與測試指令，程式在 [`worker/line.js`](worker/line.js)，與網站共用同一個 Worker、D1 及 R2，不另建資料庫。LINE 官方帳號與 Channel 串接待站主設定；尚未開放隊員使用。
-   - *下一步*：依序加入公告、隊員公開資料、天氣與河道、排船座位圖查詢及隊員綁定，採被動回覆、免費方案。需求、架構與接手位置見 [`docs/line-bot-plan.md`](docs/line-bot-plan.md)。
+   - *現況*：已上線（LINE 官方帳號「歐噴槳」，好友連結見首頁「歐噴槳」卡片）。被動回覆、免費方案，群組平常聊天不插話；Webhook `POST /line/webhook` 以原始請求簽章驗證，程式在 [`worker/line.js`](worker/line.js)，與網站共用同一個 Worker、D1 及 R2。指令：`公告`、`排船`（日期／姓名／全隊座位圖）、`天氣`（含河道攝影機）、`隊員`、`說明`；隊員在私人聊天以編號加暱稱綁定後，可用 `排船 自己`、`我的繳費`（只讀，登記仍在 `/fees` 完成）、`改體重`、`改槳側`、`改暱稱`。綁定只用於辨識，不授予額外權限；幹部可在後台「隊員清單」的編輯一般資料中解除綁定。LINE 後台另設有圖文選單。
+   - *下一步*：公告推播到指定群組（低優先）；賽事查詢等尚未定案。需求、架構與接手位置見 [`docs/line-bot-plan.md`](docs/line-bot-plan.md)。
 
 ## 建置與驗證
 
@@ -82,6 +82,7 @@ npm run test:dispatch
 npm run test:river
 npm run test:races
 npm run test:fees
+npm run test:line
 ```
 
 - `tests/` 目錄另包含 `river-weather.mjs` 與 `themes.mjs`。
@@ -95,6 +96,7 @@ npm run test:fees
   - `0005`–`0014`、`0017`、`0018`：賽事報名與隊員登錄（賽事、欄位、報名名單、隊員永久資料、限時連結、補件值、流水號、賽務授權、附件、緊急聯絡人拆欄、社群帳號）
   - `0019`、`0020`：隊員共用照片與每場組別，保留歷史資料。
   - `0021`–`0023`：收費項目、隊員應繳名單、繳款方式、繳費登記、證明及銀行轉帳末五碼。
+  - `0024`、`0025`：LINE 隊員綁定（`line_bindings`），及綁定時記錄的 LINE 顯示名稱與頭像網址。
 - **正式部署**：Cloudflare Workers Builds 會從 GitHub 的 `main` 自動建置部署；正式分支建置時先套用待執行的 D1 migration，失敗即停止部署；本機及非 main 建置不執行遠端 migration。Observability logs 設定已寫入 `wrangler.jsonc`，網站運行於 Cloudflare Workers、正式業務資料存於 D1、賽務照片與繳款證明存於 R2 private bucket；ChatGPT Sites 僅負責既有私人 MCP 的身分驗證與轉接。
 - **自行部署**：建立自己的 Worker、D1 與 private R2 bucket，在 `wrangler.jsonc` 設定 Worker 名稱、`DB` 與 `ATTACHMENTS` 綁定；若需 Google Sheets 直讀，再設定唯讀服務帳戶機密。
 

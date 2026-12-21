@@ -1,11 +1,11 @@
 # LINE Bot 開發計畫與交接
 
-最後更新：2026-12-21（Claude，第一階段）。接手 AI 請先讀本文件、`AGENTS.md` 及最新 commit，已定案需求不必重新討論。
+最後更新：2026-12-21（Claude，階段 1 至 4-03 已完成，待站主驗收）。接手 AI 請先讀本文件、`AGENTS.md` 及最新 commit，已定案需求不必重新討論。
 
 ## 架構（已採用）
 
 - 整合在現有 Worker：`worker/line.js`，路由 `POST /line/webhook`（於 `worker/index.js` 分派，`scripts/build.sh` 已納入合併清單）。
-- 沿用既有 D1／R2／API 與業務邏輯，不另建資料庫、不新增資料表。無額外固定費用，不使用付費 AI API。
+- 沿用既有 D1／R2／API 與業務邏輯，不另建資料庫。僅為綁定新增 `line_bindings`（`drizzle/0024`、`0025`），其餘功能不新增資料表。無額外固定費用，不使用付費 AI API。
 - 未設定 Secrets 時 `/line/webhook` 回 404，不影響網站。
 - 簽章：以 Channel Secret 對原始 body 做 HMAC-SHA256 並以 Base64 比對 `x-line-signature`（固定時間比較）。驗證請求（空 events）回 200。
 - 指令入口：`worker/line.js` 的 `lineCommand()`；回傳 `null` 代表不回覆（群組不插話）。回覆使用 Reply API。
