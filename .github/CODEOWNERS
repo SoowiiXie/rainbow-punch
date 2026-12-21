@@ -1,0 +1,57 @@
+# 負責區域；不限制 GitHub Write 或直接推送。
+# 站主保有全域權限；陳龍加入後更新排船、賽事、訓練負責人。
+* @SoowiiXie
+
+# 財務
+/modules/fees/ @chunyaocheng
+/modules/treasury/ @chunyaocheng
+/modules/finance/ @chunyaocheng
+/modules/accounting/ @chunyaocheng
+/tests/fees.mjs @chunyaocheng
+/docs/fee-management-plan.md @chunyaocheng
+
+# 排船、賽事、訓練（暫由站主代管）
+/modules/dispatch/ @SoowiiXie
+/modules/races/ @SoowiiXie
+/modules/training/ @SoowiiXie
+/tests/dispatch.mjs @SoowiiXie
+/tests/races.mjs @SoowiiXie
+/docs/race-registration-*.md @SoowiiXie
+
+# 站主：隊員、登入、LINE Bot
+/modules/members/ @SoowiiXie
+/modules/line/ @SoowiiXie
+/auth/ @SoowiiXie
+/tests/line.mjs @SoowiiXie
+/docs/line-bot-plan.md @SoowiiXie
+
+# 行政
+/modules/home/ @kyletseng9681-alt
+/modules/notices/ @kyletseng9681-alt
+/modules/river/ @kyletseng9681-alt
+/modules/audit/ @kyletseng9681-alt
+/modules/export/ @kyletseng9681-alt
+/modules/recruitment/ @kyletseng9681-alt
+/modules/rooms/ @kyletseng9681-alt
+/modules/meetings/ @kyletseng9681-alt
+/web/campaign/ @kyletseng9681-alt
+/shared/layout.js @kyletseng9681-alt
+/shared/site.css @kyletseng9681-alt
+/shared/page-shell.js @kyletseng9681-alt
+/shared/navigation.js @kyletseng9681-alt
+/tests/themes.mjs @kyletseng9681-alt
+/tests/river.mjs @kyletseng9681-alt
+/tests/river-weather.mjs @kyletseng9681-alt
+/docs/race-registration-meeting-proposal.md @kyletseng9681-alt
+/docs/meetings/ @kyletseng9681-alt
+
+# 跨功能基礎設施與規範（站主統籌）
+/mcp/ @SoowiiXie
+/worker/ @SoowiiXie
+/drizzle/ @SoowiiXie
+/scripts/ @SoowiiXie
+/.github/ @SoowiiXie
+/AGENTS.md @SoowiiXie
+/docs/module-map.md @SoowiiXie
+/docs/module-ownership.md @SoowiiXie
+/wrangler.jsonc @SoowiiXie

@@ -22,6 +22,8 @@
 
 ## 架構與分工
 
+- 功能負責人、直接推送 main 及共用檔案協作，見 [功能負責人與直推規範](module-ownership.md)。
+
 - 模組化單體：仍是單一 Cloudflare Worker、原有 D1、私人 R2。沒有搬資料、改 API 合約或新增 migration。
 - `modules/<功能>/` 集中伺服器、頁面、後台表單及操作；`auth/`、`mcp/` 和 `shared/` 是跨功能共用範圍。
 - `worker/index.js` 仍是 HTTP、MCP relay 與 Worker fetch 入口；`shared/page-router.js` 及 `shared/admin-router.js` 保留共用路由。新增介面時可能需協調這些檔。
@@ -33,4 +35,4 @@
 
 先讀 AGENTS.md、同步 main，再讀此索引與對應 README。只改負責模組及必要共用點，涉及其他模組、MCP、資料庫或頁面路由時先查相依。對應功能測試前先執行 npm run build；npm run validate 會檢查生成 Worker 與前端 JS 語法。瀏覽器驗收由站主操作。會議結論與待辦仍以現行 docs/ 中的業務規劃及站主指示為準。
 
-舊規劃、會議紀錄、歷史 commit 若提到 worker/races.js 等舊路徑，請以本索引與各模組 README 的新位置為準。授權與分支策略仍依 AGENTS.md；資料夾分工不等於 GitHub 已開通資料夾層級寫入權限。
+舊規劃、會議紀錄、歷史 commit 若提到 worker/races.js 等舊路徑，請以本索引與各模組 README 的新位置為準。授權與分支策略依 AGENTS.md 及 module-ownership.md；資料夾分工不是 GitHub 技術層級的寫入限制。
