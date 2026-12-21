@@ -4,14 +4,14 @@
 
 - **正式網站**：https://rainbow-punch.e64009117.workers.dev/
 - **程式碼授權**：[MIT License](LICENSE)（正式隊徽與美術素材除外，詳見[授權說明](#授權)）
-- **AI 協作**：ChatGPT（GPT）主導系統架構、排船及財務管理；Muse 主導賽事報名與隊員登錄；Antigravity、Gemini、GitHub Copilot 共同參與專案開發。
+- **AI 協作**：ChatGPT（GPT）主導系統架構、排船及財務管理；Muse 主導賽事報名與隊員登錄；Antigravity、Gemini、GitHub Copilot 與 Claude 共同參與專案開發。
 - **技術架構**：Cloudflare Workers、D1、R2、Google Sheets API（唯讀）及 ChatGPT Sites MCP。
 
 > **English Overview**
 >
 > **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan, built to reduce administrative work for volunteers and make the sport more accessible.
 >
-> **AI collaboration:** ChatGPT (GPT) leads system architecture, boat scheduling, and fee management; Muse leads race registration and member enrollment. Antigravity, Gemini, and GitHub Copilot also contribute to the project.
+> **AI collaboration:** ChatGPT (GPT) leads system architecture, boat scheduling, and fee management; Muse leads race registration and member enrollment. Antigravity, Gemini, GitHub Copilot, and Claude also contribute to the project.
 >
 > **Technology:** Cloudflare Workers, D1, private R2 storage, read-only Google Sheets API integration, and a private ChatGPT Sites MCP bridge.
 >
@@ -65,7 +65,7 @@ flowchart LR
    - *現況*：已定義 13 項工具；既有 9 項工具加上賽事與繳費各 2 項，Sites relay v38 已發布。
    - *下一步*：`race_query`／`race_manage` 與 `fee_query`／`fee_manage` 已完成程式及合成資料測試；新增工具的正式呼叫待驗證，幹部共享授權另待決議。
 2. **多 AI 協作開發流程**：
-   - *現況*：ChatGPT、Muse、Antigravity、Gemini 與 GitHub Copilot 依共同規範參與協作。
+   - *現況*：ChatGPT、Muse、Antigravity、Gemini、GitHub Copilot 與 Claude 依共同規範參與協作。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
 3. **LINE Bot**：
    - *現況*：規劃中：將參考維護者既有 LINE Bot 專案與現有網站 API，功能範圍尚待需求討論。
