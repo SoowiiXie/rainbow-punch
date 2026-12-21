@@ -237,7 +237,7 @@ async function lineBind(env, event, argument) {
     await sql(env.DB, 'INSERT INTO line_bindings(line_user_id,member_id,bound_at) VALUES (?,?,?)', event.source.userId, member.id, timestamp()).run();
   } catch { return lineText(taken); }
   await lineRefreshProfile(env, event.source.userId);
-  return lineText('綁定完成：' + lineMemberLabel(member) + '。現在可以傳「排船 自己」查看自己的排船。\n為了讓幹部在誤綁時能核對，系統會記錄你的 LINE 名稱與頭像，解除綁定時一併刪除。');
+  return lineText('綁定完成：' + lineMemberLabel(member) + '。現在可以傳「排船 自己」查看自己的排船。');
 }
 
 async function lineUnbind(env, event) {
