@@ -258,4 +258,51 @@ for (const word of ['說明', 'help', '指令']) {
   const help = (await as(word, group))[0].text;
   for (const key of ['排船', '公告', '天氣', '隊員', '綁定', '改體重', '改槳側', '改暱稱', '解除綁定']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
 }
+
+// 我的繳費
+const uNew = { type: 'user', userId: 'U9' };
+assert.match((await as('我的繳費', group))[0].text, /只能在私人聊天/);
+assert.equal(await as('繳費', group), null, '群組單說「繳費」不觸發');
+assert.match((await as('我的繳費', uNew))[0].text, /尚未綁定[\s\S]*綁定 編號 暱稱[\s\S]*\/fees/);
+assert.match((await as('我的繳費', u1))[0].text, /沒有應繳項目/);
+const m2 = db.prepare('SELECT id FROM dispatch_members WHERE serial_no=2').get().id;
+const feeNow = '2026-12-01T00:00:00Z';
+const addFee = (id, name, amount, kind, active, created) => db.prepare('INSERT INTO fee_items(id,name,default_amount,active,version,created_at,updated_at,fee_kind) VALUES (?,?,?,?,1,?,?,?)').run(id, name, amount, active, created, feeNow, kind);
+addFee('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', '年費', 300, 'required', 1, '2026-12-01T00:00:03Z');
+addFee('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', '端午報名', 500, 'voluntary', 1, '2026-12-01T00:00:02Z');
+addFee('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', '停用項目', 100, 'required', 0, '2026-12-01T00:00:01Z');
+db.prepare("INSERT INTO fee_entries(fee_id,member_id,amount_override,version,created_at,updated_at,paid_at,paid_amount,payment_method_name,payment_note,bank_last5,proof_key) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',?,NULL,1,?,?,?,300,'銀行轉帳','秘密備註','54321','proof/secret.jpg')").run(m2, feeNow, feeNow, feeNow);
+db.prepare("INSERT INTO fee_entries(fee_id,member_id,amount_override,version,created_at,updated_at) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',?,450,1,?,?)").run(m2, feeNow, feeNow);
+db.prepare("INSERT INTO fee_entries(fee_id,member_id,amount_override,version,created_at,updated_at) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3',?,NULL,1,?,?)").run(m2, feeNow, feeNow);
+{
+  const closed = (await as('我的繳費', u1))[0];
+  const json = JSON.stringify(closed);
+  assert.equal(closed.type, 'flex');
+  assert.match(closed.altText, /1 項未繳/);
+  assert.ok(json.includes('年費') && json.includes('端午報名') && !json.includes('停用項目'), '只列啟用項目');
+  assert.ok(json.includes('應繳 NT$450') && json.includes('自願・報名') && json.includes('必繳'), '金額採個人覆寫值並標示類型');
+  assert.ok(json.includes('✓ 已繳') && json.includes('未繳'));
+  assert.ok(json.includes('尚未開放繳費登記'));
+  assert.ok(!json.includes('"uri"'), '未開放登記時沒有任何連結按鈕');
+  for (const secret of ['秘密備註', '54321', 'proof', '銀行轉帳']) assert.ok(!json.includes(secret), '不外洩：' + secret);
+  db.prepare("INSERT INTO site_settings(key,value) VALUES ('fee_registration_enabled','1')").run();
+  const open = (await as('我的繳費', u1))[0];
+  const openJson = JSON.stringify(open);
+  assert.ok(!openJson.includes('尚未開放'));
+  assert.ok(openJson.includes('https://rainbow-punch.e64009117.workers.dev/fees?member=2&fee=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'), '未繳項目帶入編號與收費項目');
+  assert.ok(!openJson.includes('fee=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'), '已繳項目不放登記連結');
+  assert.ok(openJson.includes('"label":"開啟繳費網頁"'));
+  assert.ok(openJson.length < 50000);
+  assert.equal((await as('繳費', u1))[0].type, 'flex', '私聊可只說「繳費」');
+  assert.equal((await as('繳費狀態', u1))[0].type, 'flex');
+  for (let i = 4; i <= 14; i++) {
+    addFee('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa' + String(i).padStart(2, '0'), '項目' + i, 10, 'required', 1, '2026-11-01T00:00:' + String(i).padStart(2, '0') + 'Z');
+    db.prepare("INSERT INTO fee_entries(fee_id,member_id,version,created_at,updated_at) VALUES (?,?,1,?,?)").run('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa' + String(i).padStart(2, '0'), m2, feeNow, feeNow);
+  }
+  const many = JSON.stringify((await as('我的繳費', u1))[0]);
+  assert.ok(many.includes('另有項目未列出'));
+  assert.ok(many.split('應繳 NT$').length - 1 === 10, '最多列 10 項');
+  assert.ok(many.length < 50000);
+}
+assert.ok((await as('說明', u1))[0].text.includes('我的繳費'), '說明包含我的繳費');
 console.log('LINE webhook tests passed');

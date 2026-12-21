@@ -248,6 +248,45 @@ async function lineUnbind(env, event) {
   return lineText('已解除與 ' + lineMemberLabel(current) + ' 的綁定。');
 }
 
+// 我的繳費：只讀。沿用網站公開繳費 API 的查詢條件（fee_entries／fee_items），不新增資料表；
+// 只顯示項目名稱、應繳金額與已繳／未繳，不顯示實繳金額、繳款方式、後五碼、備註或證明。
+// 實際登記仍在網站完成：未繳項目帶入隊員編號與收費項目開啟 /fees。
+const lineFeeLimit = 10;
+
+async function lineFees(env, event) {
+  if (event.source?.type !== 'user') return lineText('「我的繳費」只能在私人聊天使用，請點我的頭像另開聊天室。');
+  const site = publicSiteOrigin + '/fees';
+  const me = await lineBindingOf(env, event.source.userId);
+  if (!me) return lineText('你尚未綁定隊員身分，無法直接查詢。請在私人聊天傳「綁定 編號 暱稱」（例如：綁定 12 阿水），或直接到繳費網頁：' + site);
+  const open = await feeRegistrationEnabled(env.DB);
+  const rows = (await sql(env.DB, 'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid ' +
+    'FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 ORDER BY f.created_at DESC,f.id LIMIT ?', me.id, lineFeeLimit + 1).all()).results;
+  if (!rows.length) return lineText(lineMemberLabel(me) + ' 目前沒有應繳項目。');
+  const shown = rows.slice(0, lineFeeLimit);
+  const link = fee => site + '?member=' + me.serial_no + (fee ? '&fee=' + encodeURIComponent(fee) : '');
+  const row = item => {
+    const unpaid = !item.paid && open;
+    return { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', ...(unpaid ? { action: { type: 'uri', label: '登記繳費', uri: link(item.id) } } : {}),
+      contents: [
+        { type: 'box', layout: 'horizontal', contents: [
+          { type: 'text', text: item.name, wrap: true, flex: 4, size: 'sm', weight: 'bold' },
+          { type: 'text', text: item.paid ? '✓ 已繳' : '未繳', flex: 1, size: 'sm', align: 'end', weight: 'bold', color: item.paid ? '#276d4c' : '#a8342e' }] },
+        { type: 'text', size: 'xs', color: '#666666', text: (item.fee_kind === 'voluntary' ? '自願・報名　' : '必繳　') + '應繳 NT$' + item.amount + (unpaid ? '　點此登記 ›' : '') }] };
+  };
+  const unpaidCount = shown.filter(item => !item.paid).length;
+  const notes = [];
+  if (rows.length > lineFeeLimit) notes.push('另有項目未列出，請至網頁查看。');
+  if (!open) notes.push('目前尚未開放繳費登記。');
+  const footer = open ? [{ type: 'button', style: 'primary', height: 'sm', action: { type: 'uri', label: '開啟繳費網頁', uri: link() } }] : [];
+  return [{ type: 'flex', altText: '我的繳費：' + (unpaidCount ? unpaidCount + ' 項未繳' : '全部已繳'), contents: { type: 'bubble', size: 'mega',
+    header: { type: 'box', layout: 'vertical', contents: [
+      { type: 'text', text: '我的繳費', weight: 'bold', size: 'lg' },
+      { type: 'text', text: lineMemberLabel(me) + '　' + (unpaidCount ? unpaidCount + ' 項未繳' : '全部已繳'), size: 'xs', color: '#666666' }] },
+    body: { type: 'box', layout: 'vertical', contents: [...shown.map(row),
+      ...notes.map(text => ({ type: 'text', text, size: 'xs', color: '#666666', wrap: true, margin: 'lg' }))] },
+    ...(footer.length ? { footer: { type: 'box', layout: 'vertical', contents: footer } } : {}) } }];
+}
+
 async function lineBindingStatus(env, event) {
   const current = await lineBindingOf(env, event.source?.userId);
   if (current) await lineRefreshProfile(env, event.source.userId);
@@ -316,6 +355,7 @@ const lineHelp = [
   '・綁定 12 阿水　編號＋暱稱（也可寫 綁定12阿水）',
   '・改體重 65　・改槳側 左　・改暱稱 新暱稱',
   '・我的綁定　・解除綁定',
+  '・我的繳費　查自己的應繳項目與繳費狀態',
   '',
   '群組裡只有傳指令才會回覆，平常聊天不會打擾。',
 ].join('\n');
@@ -352,6 +392,7 @@ async function lineCommand(raw, event, env) {
   }
   if (command === '解除綁定') return lineUnbind(env, event);
   if (['我的綁定', '綁定狀態'].includes(command)) return lineBindingStatus(env, event);
+  if (['我的繳費', '繳費狀態'].includes(command) || (command === '繳費' && privateChat)) return lineFees(env, event);
   const bind = lineArgument(text, '綁定', lineLoose.bind);
   if (bind !== undefined) return lineBind(env, event, bind);
   const dispatch = lineArgument(text, '排船', lineLoose.dispatch);
