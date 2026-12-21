@@ -197,7 +197,9 @@ function serviceSection(theme) {
 <div class="portal-list">
 ${routes.map(({ url, title, line, description, image }) => `<a class="portal-card" href="${themedUrl(url,theme)}">
 <span class="portal-art-frame"><img class="portal-art" src="/campaign/${image}" alt="" loading="lazy"></span>
-<div><h3>${title}</h3><p class="portal-line">（${line}）</p><p>${description}</p></div></a>`).join('')}</div></section>`;
+<div><h3>${title}</h3><p class="portal-line">（${line}）</p><p>${description}</p></div></a>`).join('')}
+<article class="portal-card"><span class="portal-art-frame"><img class="portal-art" src="/campaign/campaign-open-paddle.webp?v=2" alt="" loading="lazy"></span>
+<div><h3>歐噴槳：LINE Bot</h3><p class="portal-line">（比起彩虹，我更喜歡你🌈）</p><p>LINE 隊務小幫手（籌備中）</p></div></article></div></section>`;
 }
 
 function teamPhoto(alt) {

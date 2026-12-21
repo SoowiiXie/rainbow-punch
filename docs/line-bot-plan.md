@@ -28,10 +28,9 @@
 
 ## Bot 吉祥物（2026-12-21，GPT）
 
-- 角色名稱：歐噴槳。六色彩虹頭（紅、橙、黃、綠、藍、紫）、親切五官、龍舟槳握柄與揮手造型。
-- 全身透明 WebP：`web/campaign/campaign-open-paddle.webp`（459×817）。
-- LINE 官方帳號大頭照 PNG：`web/campaign/campaign-open-paddle-avatar.png`（768×768，134 KB，符合 3 MB 上傳限制）。
-- 大頭照由站主在 LINE 官方帳號後台設定；本次只新增美術素材及交接，不變更 Bot 功能或首頁。
+- 歐噴槳：六色彩虹拳隊徽瀏海、實心黑圓眼、短槳柄、彩重隊徽及揮手造型。
+- 共用全身透明 WebP：`web/campaign/campaign-open-paddle.webp`（800×1200）；不另製作大頭照。
+- 首頁隊務服務已新增歐噴槳卡片，位於槳晚安下方，台詞「比起彩虹，我更喜歡你🌈」。LINE Bot 籌備中，卡片暫無連結。
 
 ## 開發順序與完成條件
 
