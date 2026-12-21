@@ -55,5 +55,5 @@
 
 ## 目前狀態與接手位置
 
-- 已推送 `main` 並部署。LINE 官方帳號「歐噴槳」（`@838rusyp`，好友連結 `https://line.me/R/ti/p/@838rusyp`）已串接，Secrets 已設定，Webhook Verify 成功，私聊與群組皆回覆「測試」，群組閒聊不回覆。頁尾已加入好友連結（角色圖由站主另請 GPT 設計，完成後再替換圖示）。
+- 已推送 `main` 並部署。LINE 官方帳號「歐噴槳」（`@838rusyp`，好友連結 `https://line.me/R/ti/p/@838rusyp`）已串接，Secrets 已設定，Webhook Verify 成功，私聊與群組皆回覆「測試」，群組閒聊不回覆。首頁「歐噴槳：LINE Bot」卡片連到好友連結（角色圖由站主另請 GPT 設計，完成後再替換）。
 - 接手：從 `lineCommand()` 開始加指令（建議先公告、再排船）。
