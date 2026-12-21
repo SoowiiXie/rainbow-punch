@@ -3,7 +3,7 @@
 彩虹重擊是一支性別友善的龍舟隊，隊員以男同志、女同志為主，也歡迎不同性別與性傾向的夥伴；我們相信龍舟不分身分，任何人都能上船揮槳。本專案服務隊伍的日常運作，透過數位工具減輕志工幹部負擔，也希望讓更多元的人以更低門檻參與中華傳統龍舟文化。
 
 - **正式網站**：https://rainbow-punch.e64009117.workers.dev/
-- **程式碼授權**：[MIT License](LICENSE)（正式隊徽與美術素材除外，詳見[授權說明](#授權)）
+- **程式碼授權**：[MIT License／授權說明](LICENSE)（正式隊徽與美術素材除外）
 - **AI 協作**：ChatGPT（GPT）主導系統架構、排船及財務管理；Muse 主導賽事報名與隊員登錄；Claude 負責 LINE Bot；Antigravity、Gemini、GitHub Copilot 共同參與專案開發。
 - **技術架構**：Cloudflare Workers、D1、R2、Google Sheets API（唯讀）及 ChatGPT Sites MCP。
 

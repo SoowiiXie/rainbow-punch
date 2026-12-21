@@ -195,7 +195,7 @@ async function lineDispatch(env, argument, event) {
 // 綁定只用於辨識（編號與暱稱為公開資訊），不授予任何額外權限。
 async function lineBindingOf(env, userId) {
   if (!userId) return null;
-  return sql(env.DB, 'SELECT m.id,m.serial_no,m.nickname,m.name FROM line_bindings b JOIN dispatch_members m ON m.id=b.member_id WHERE b.line_user_id=?', userId).first();
+  return sql(env.DB, 'SELECT m.id,m.serial_no,m.nickname,m.name,m.active FROM line_bindings b JOIN dispatch_members m ON m.id=b.member_id WHERE b.line_user_id=?', userId).first();
 }
 
 const lineMemberLabel = member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || '隊員#' + formatSerial(member.serial_no));
@@ -258,8 +258,10 @@ async function lineFees(env, event) {
   const site = publicSiteOrigin + '/fees';
   const me = await lineBindingOf(env, event.source.userId);
   if (!me) return lineText('你尚未綁定隊員身分，無法直接查詢。請在私人聊天傳「綁定 編號 暱稱」（例如：綁定 12 阿水），或直接到繳費網頁：' + site);
+  if (!me.active) return lineText('你的隊員資料目前已停用，請洽幹部確認。');
   const open = await feeRegistrationEnabled(env.DB);
-  const rows = (await sql(env.DB, 'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid ' +
+  const rows = (await sql(env.DB, 'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid, ' +
+    'SUM(CASE WHEN e.paid_at IS NULL THEN 1 ELSE 0 END) OVER () AS unpaid_count ' +
     'FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 ORDER BY f.created_at DESC,f.id LIMIT ?', me.id, lineFeeLimit + 1).all()).results;
   if (!rows.length) return lineText(lineMemberLabel(me) + ' 目前沒有應繳項目。');
   const shown = rows.slice(0, lineFeeLimit);
@@ -273,7 +275,8 @@ async function lineFees(env, event) {
           { type: 'text', text: item.paid ? '✓ 已繳' : '未繳', flex: 1, size: 'sm', align: 'end', weight: 'bold', color: item.paid ? '#276d4c' : '#a8342e' }] },
         { type: 'text', size: 'xs', color: '#666666', text: (item.fee_kind === 'voluntary' ? '自願・報名　' : '必繳　') + '應繳 NT$' + item.amount + (unpaid ? '　點此登記 ›' : '') }] };
   };
-  const unpaidCount = shown.filter(item => !item.paid).length;
+  // 視窗函式在 LIMIT 前統計所有啟用項目，避免第 11 項之後的未繳項目被漏算。
+  const unpaidCount = Number(rows[0].unpaid_count);
   const notes = [];
   if (rows.length > lineFeeLimit) notes.push('另有項目未列出，請至網頁查看。');
   if (!open) notes.push('目前尚未開放繳費登記。');

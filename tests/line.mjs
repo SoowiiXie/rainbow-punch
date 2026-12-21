@@ -308,6 +308,20 @@ db.prepare("INSERT INTO fee_entries(fee_id,member_id,amount_override,version,cre
   assert.ok(many.includes('另有項目未列出'));
   assert.ok(many.split('應繳 NT$').length - 1 === 10, '最多列 10 項');
   assert.ok(many.length < 50000);
+  assert.match((await as('我的繳費', u1))[0].altText, /12 項未繳/, '摘要統計所有啟用項目，包含未列出的項目');
+  // 先把前 10 筆設為已繳，剩餘未顯示的項目仍必須算入摘要。
+  db.prepare("UPDATE fee_entries SET paid_at=? WHERE member_id=? AND fee_id IN (SELECT id FROM fee_items WHERE active=1 ORDER BY created_at DESC,id LIMIT 10)").run(feeNow, m2);
+  const hiddenUnpaid = (await as('我的繳費', u1))[0];
+  assert.match(hiddenUnpaid.altText, /3 項未繳/, '前 10 項全繳仍不得宣稱全部已繳');
+  assert.match(hiddenUnpaid.contents.header.contents[1].text, /3 項未繳/);
+  db.prepare('UPDATE dispatch_members SET active=0 WHERE id=?').run(m2);
+  const inactive = (await as('我的繳費', u1))[0];
+  assert.equal(inactive.type, 'text');
+  assert.match(inactive.text, /已停用/);
+  assert.doesNotMatch(inactive.text, /年費|端午報名|\/fees/);
+  assert.match((await as('我的綁定', u1))[0].text, /已綁定/, '停用不自動清除綁定，仍可解除綁定');
+  db.prepare('UPDATE dispatch_members SET active=1 WHERE id=?').run(m2);
+  assert.equal((await as('我的繳費', u1))[0].type, 'flex', '重新啟用即恢復查詢');
 }
 assert.ok(JSON.stringify((await as('說明', u1))[0]).includes('我的繳費'), '說明包含我的繳費');
 console.log('LINE webhook tests passed');
