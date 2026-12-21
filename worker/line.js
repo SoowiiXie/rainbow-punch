@@ -229,6 +229,37 @@ async function lineBindingStatus(env, event) {
   return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。' : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
 }
 
+// 隊員自助修改：只限私人聊天、已綁定者、本人的一般資料（暱稱、體重、槳側）。
+// 驗證與更新沿用網站公開編輯的 memberData() 及版本檢查，不碰賽務資料與幹部操作。
+const lineEditLabels = { weight: '體重', preference: '槳側', nickname: '暱稱' };
+
+async function lineEditMember(env, event, field, raw) {
+  if (event.source?.type !== 'user' || !event.source.userId) return lineText('修改資料只能在私人聊天進行。');
+  const bound = await lineBindingOf(env, event.source.userId);
+  if (!bound) return lineText('請先綁定隊員身分：在私人聊天傳「綁定 編號 暱稱」。');
+  if (!raw) return lineText('請在指令後面加上新的內容，例如：改體重 65、改槳側 左、改暱稱 新暱稱。');
+  await rateLimit(env.DB, [['line-member:' + event.source.userId, 30]]);
+  const prior = await sql(env.DB, 'SELECT id,name,nickname,weight,preference,version,active FROM dispatch_members WHERE id=?', bound.id).first();
+  if (!prior?.active) return lineText('找不到你的隊員資料，請洽幹部。');
+  const next = { name: prior.name, nickname: prior.nickname, weight: prior.weight ?? '', preference: prior.preference };
+  if (field === 'weight') next.weight = /^(?:清除|未知|不填)$/.test(raw) ? '' : raw.replace(/\s*(?:公斤|kg)$/i, '');
+  else if (field === 'nickname') next.nickname = raw;
+  else {
+    const preference = paddlePreference(raw === '未設定' ? '' : raw);
+    if (preference === null) return lineText('槳側請輸入：左、右、均可、左>右、左<右，或「未設定」。');
+    next.preference = preference;
+  }
+  const member = memberData(next);
+  const results = await env.DB.batch([
+    sql(env.DB, 'UPDATE dispatch_members SET nickname=?,weight=?,preference=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND active=1',
+      member.nickname, member.weight, member.preference, timestamp(), prior.id, prior.version),
+    auditAfterWrite(env.DB, { username: 'line' }, ['dispatch.member'], prior.id),
+  ]);
+  if (results[0].meta.changes !== 1) return lineText('資料剛被更新，請再傳一次指令。');
+  return lineText('已更新' + lineEditLabels[field] + '：' + lineMemberLabel({ serial_no: bound.serial_no, nickname: member.nickname }) + '・' +
+    (member.weight == null ? '體重未知' : member.weight + ' kg') + '・' + (publicPreferenceLabels[member.preference] ?? member.preference));
+}
+
 const lineMemberLimit = 10;
 
 // 隊員公開查詢：只用網站公開欄位（編號、暱稱、體重、槳側），沿用 publicMembers()。
@@ -247,6 +278,8 @@ async function lineCommand(text, event, env) {
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
+  const edit = /^改(體重|槳側|暱稱)(?:\s+(.+))?$/.exec(text.trim());
+  if (edit) return lineEditMember(env, event, { 體重: 'weight', 槳側: 'preference', 暱稱: 'nickname' }[edit[1]], (edit[2] ?? '').trim());
   const bind = /^綁定(?:\s+(.+))?$/.exec(text.trim());
   if (bind) return lineBind(env, event, (bind[1] ?? '').trim());
   if (command === '解除綁定') return lineUnbind(env, event);
@@ -255,7 +288,7 @@ async function lineCommand(text, event, env) {
   if (dispatch) return lineDispatch(env, (dispatch[1] ?? '').trim(), event);
   const member = /^(?:查)?隊員(?:清單)?(?:\s+(.+))?$/.exec(text.trim());
   if (member) return lineMembers(env, (member[1] ?? '').trim());
-  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：排船（可加日期、姓名或「自己」，如 排船 12/25、排船 阿水）、綁定 編號 暱稱、公告、天氣、隊員 編號或暱稱、測試、說明。' }];
+  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：排船（可加日期、姓名或「自己」，如 排船 12/25、排船 阿水）、綁定 編號 暱稱、改體重／改槳側／改暱稱、公告、天氣、隊員 編號或暱稱、測試、說明。' }];
   return null;
 }
 
@@ -287,6 +320,7 @@ async function lineWebhook(request, env) {
       const messages = await lineCommand(event.message.text, event, env);
       if (messages) await lineReply(env, event.replyToken, messages);
     } catch (error) {
+      if (error instanceof RequestError) { await lineReply(env, event.replyToken, [{ type: 'text', text: error.message }]); continue; }
       console.error('LINE event failed', error.name, error.message);
     }
   }
