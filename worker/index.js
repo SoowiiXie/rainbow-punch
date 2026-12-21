@@ -281,6 +281,7 @@ export default {
       const url = new URL(request.url);
       if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
       if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
+      if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
       if (url.pathname === '/race-entry' || url.pathname.startsWith('/race-entry/')) {
         return await raceEntryPage(request, env, url);
       }

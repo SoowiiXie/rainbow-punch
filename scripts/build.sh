@@ -6,7 +6,7 @@ dist_root="$project_root/dist"
 
 rm -rf "$dist_root"
 mkdir -p "$dist_root/server" "$dist_root/.openai"
-cat "$project_root"/worker/{index,manage,races,fees,themes,dispatch,sheets,river,export,mcp-schema,mcp,pages}.js > "$dist_root/server/index.js"
+cat "$project_root"/worker/{index,manage,races,fees,themes,dispatch,sheets,river,export,mcp-schema,mcp,line,pages}.js > "$dist_root/server/index.js"
 cat "$project_root/web/dispatch-table.js" >> "$dist_root/server/index.js"
 node - "$project_root" "$dist_root/server/index.js" <<'NODE'
 const { readFileSync, appendFileSync, readdirSync } = require('node:fs');

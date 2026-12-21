@@ -1,0 +1,59 @@
+// LINE Bot：Webhook 入口。與網站共用同一個 Worker、D1 及 R2，不另建業務資料。
+// 憑證由 Cloudflare Secrets 提供：LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN。
+// 未設定 Secret 時此路由回 404，不影響其他網站功能。
+const lineWebhookPath = '/line/webhook';
+const lineReplyApi = 'https://api.line.me/v2/bot/message/reply';
+
+async function lineSignatureValid(secret, raw, signature) {
+  if (!signature) return false;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const expected = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, raw))));
+  if (expected.length !== signature.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i++) mismatch |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  return mismatch === 0;
+}
+
+// 指令分派：只在被明確呼叫時回覆。後續功能（排船、天氣、公告、隊員）在此新增。
+// 回傳 LINE 訊息物件陣列；回傳 null 代表不回覆（群組一般聊天不插話）。
+async function lineCommand(text, event, env) {
+  const command = text.trim().toLowerCase();
+  if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
+  if (command === '說明' || command === 'help') return [{ type: 'text', text: '目前為基礎版本，可使用：測試、說明。排船、天氣、公告等功能開發中。' }];
+  return null;
+}
+
+async function lineReply(env, replyToken, messages) {
+  const response = await fetch(lineReplyApi, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN },
+    body: JSON.stringify({ replyToken, messages: messages.slice(0, 5) }),
+  });
+  if (!response.ok) console.error('LINE reply failed', response.status);
+}
+
+async function lineWebhook(request, env) {
+  if (!env.LINE_CHANNEL_SECRET || !env.LINE_CHANNEL_ACCESS_TOKEN) {
+    return Response.json({ error: '尚未設定 LINE Bot。' }, { status: 404 });
+  }
+  if (request.method !== 'POST') return Response.json({ error: '此操作不適用。' }, { status: 405 });
+  const raw = await request.arrayBuffer();
+  if (raw.byteLength > 1_000_000 ||
+      !await lineSignatureValid(env.LINE_CHANNEL_SECRET, raw, request.headers.get('x-line-signature'))) {
+    return Response.json({ error: '簽章無效。' }, { status: 401 });
+  }
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return Response.json({ error: '格式無效。' }, { status: 400 }); }
+  for (const event of Array.isArray(body.events) ? body.events : []) {
+    // LINE 驗證請求使用假 replyToken，且可能無 events，皆直接回 200。
+    if (event.type !== 'message' || event.message?.type !== 'text' || !event.replyToken) continue;
+    try {
+      const messages = await lineCommand(event.message.text, event, env);
+      if (messages) await lineReply(env, event.replyToken, messages);
+    } catch (error) {
+      console.error('LINE event failed', error.name, error.message);
+    }
+  }
+  return Response.json({ ok: true });
+}
