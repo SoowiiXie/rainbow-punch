@@ -213,12 +213,13 @@ async function lineRefreshProfile(env, userId) {
   try {
     const response = await fetch(lineProfileApi + encodeURIComponent(userId), {
       headers: { Authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN }, signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return;
+    if (!response.ok) return '取得失敗（' + response.status + '）';
     const profile = await response.json();
     const name = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 100) : '';
     const picture = lineAvatarUrl(profile.pictureUrl);
     await sql(env.DB, 'UPDATE line_bindings SET display_name=?,picture_url=? WHERE line_user_id=?', name || null, picture, userId).run();
-  } catch (error) { console.error('LINE profile failed', error?.message); }
+    return picture ? '已記錄' : profile.pictureUrl ? '網址格式不符' : 'LINE 未提供頭像';
+  } catch (error) { console.error('LINE profile failed', error?.message); return '取得失敗'; }
 }
 
 const lineText = text => [{ type: 'text', text }];
@@ -250,8 +251,8 @@ async function lineUnbind(env, event) {
 
 async function lineBindingStatus(env, event) {
   const current = await lineBindingOf(env, event.source?.userId);
-  if (current) await lineRefreshProfile(env, event.source.userId);
-  return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。' : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
+  const profileStatus = current ? await lineRefreshProfile(env, event.source.userId) : null;
+  return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。\nLINE 名稱與頭像：' + profileStatus : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
 }
 
 // 隊員自助修改：只限私人聊天、已綁定者、本人的一般資料（暱稱、體重、槳側）。
