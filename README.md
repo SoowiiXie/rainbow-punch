@@ -67,9 +67,9 @@ flowchart LR
 2. **多 AI 協作開發流程**：
    - *現況*：ChatGPT、Muse、Antigravity、Gemini、GitHub Copilot 與 Claude 依共同規範參與協作。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
-3. **LINE Bot**：
-   - *現況*：規劃中：將參考維護者既有 LINE Bot 專案與現有網站 API，功能範圍尚待需求討論。
-   - *下一步*：原始構想為在 LINE 查詢公開排船與公告；下一步確認功能定位、互動方式及部署架構後再實作。
+3. **LINE Bot**（Claude 協作開發）：
+   - *現況*：第一階段完成並已部署：Webhook 骨架（`POST /line/webhook`，原始請求簽章驗證）與測試指令，程式在 [`worker/line.js`](worker/line.js)，與網站共用同一個 Worker、D1 及 R2，不另建資料庫。LINE 官方帳號與 Channel 串接待站主設定；尚未開放隊員使用。
+   - *下一步*：依序加入公告、隊員公開資料、天氣與河道、排船座位圖查詢及隊員綁定，採被動回覆、免費方案。需求、架構與接手位置見 [`docs/line-bot-plan.md`](docs/line-bot-plan.md)。
 
 ## 建置與驗證
 
