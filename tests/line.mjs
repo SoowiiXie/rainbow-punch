@@ -45,7 +45,7 @@ globalThis.fetch = async (url, init) => {
   }
   sent.push({ url, init }); return new Response('{}');
 };
-const event = text => JSON.stringify({ events: [{ type: 'message', replyToken: 'r1', message: { type: 'text', text } }] });
+const event = (text, source = { type: 'user', userId: 'U1' }) => JSON.stringify({ events: [{ type: 'message', replyToken: 'r1', source, message: { type: 'text', text } }] });
 for (const [text, expect] of [['測試', 1], ['路人閒聊', 0]]) {
   sent.length = 0;
   const body = event(text);
@@ -155,4 +155,30 @@ db.exec("UPDATE site_settings SET value='0' WHERE key='dispatch.namesPublic'");
 m = await msgs('排船'); assert.doesNotMatch(JSON.stringify(m[0]), /隊員甲1|隊員乙/); assert.match(JSON.stringify(m[0]), /尚未開放名單/);
 m = await msgs('排船 隊員乙'); assert.match(m[0].text, /尚未開放排船名單/);
 assert.equal(await ask('排船表好難看'), null, '一般聊天不觸發');
+
+db.exec("UPDATE site_settings SET value='1' WHERE key='dispatch.namesPublic'");
+makeBoat('mine', { date: day(1), venue: '合成碼頭M' }, '我的船', ['測試甲', '別人']);
+const as = async (text, source) => { const q = event(text, source); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages : null; };
+const u1 = { type: 'user', userId: 'U1' }, u2 = { type: 'user', userId: 'U2' }, group = { type: 'group', groupId: 'G1', userId: 'U1' };
+assert.match((await as('綁定 1 測試甲', group))[0].text, /只能在私人聊天/);
+assert.match((await as('綁定', u1))[0].text, /綁定 編號 暱稱/);
+assert.match((await as('綁定 1 錯的暱稱', u1))[0].text, /編號與暱稱不符/);
+assert.match((await as('綁定 3 停用者', u1))[0].text, /編號與暱稱不符/, '停用隊員不能綁定');
+assert.match((await as('綁定 99 測試甲', u1))[0].text, /編號與暱稱不符/);
+assert.match((await as('排船 自己', u1))[0].text, /還沒綁定/);
+assert.match((await as('綁定 1 測試甲', u1))[0].text, /綁定完成：#001 測試甲/);
+assert.match((await as('綁定 2 測試乙', u1))[0].text, /你已綁定 #001/, '已綁定者不能覆蓋');
+assert.match((await as('綁定 #1 測試甲', u2))[0].text, /已綁定其他 LINE 帳號/, '一名隊員只能綁一個 LINE');
+assert.match((await as('我的綁定', u1))[0].text, /#001 測試甲/);
+assert.match((await as('綁定狀態', u2))[0].text, /尚未綁定/);
+let mine = await as('排船 自己', u1);
+assert.equal(mine[0].contents.contents.length, 1); assert.match(JSON.stringify(mine[0]), /我的船[\s\S]*fff0a8/);
+assert.match(mine[1].text, /你的共 1 艘/);
+assert.match((await as('排船 自己', group))[0].contents.contents[0].header.contents[2].text, /我的船/, '群組內已綁定者也可查自己');
+assert.match((await as('排船 自己', u2))[0].text, /還沒綁定/);
+assert.match((await as('解除綁定', group))[0].text, /只能在私人聊天/);
+assert.match((await as('解除綁定', u2))[0].text, /沒有綁定/);
+assert.match((await as('解除綁定', u1))[0].text, /已解除與 #001 測試甲/);
+assert.match((await as('綁定 1 測試甲', u2))[0].text, /綁定完成/, '解除後其他人可綁定');
+assert.match((await as('排船 自己', u1))[0].text, /還沒綁定/);
 console.log('LINE webhook tests passed');

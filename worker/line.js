@@ -124,10 +124,9 @@ function lineSeatCell(seat, highlight) {
       { type: 'text', text: weight + '・' + preference + (seat.other ? '・他船' : ''), size: 'xxs', color: '#667788' }] };
 }
 
-function lineBoatBubble(boat, namesPublic, keyword) {
-  const mark = keyword ? normalizeName(keyword) : '';
+function lineBoatBubble(boat, namesPublic, matches) {
   const seats = new Map((boat.seats ?? []).map(seat => [seat.side + seat.row, seat]));
-  const hit = seat => Boolean(mark && seat && normalizeName(seat.name).includes(mark));
+  const hit = seat => Boolean(matches && seat && matches(seat.name));
   const text = (value, extra = {}) => ({ type: 'text', text: value, wrap: true, ...extra });
   const body = [text([boat.kind, boat.training, boat.rows + ' 排'].filter(Boolean).join('・'), { size: 'xs', color: '#667788' })];
   if (namesPublic) {
@@ -157,23 +156,30 @@ function lineBoatBubble(boat, namesPublic, keyword) {
     footer: { type: 'box', layout: 'vertical', contents: [{ type: 'button', height: 'sm', action: { type: 'uri', label: '完整排船網站', uri: site } }] } };
 }
 
-async function lineDispatch(env, argument) {
+async function lineDispatch(env, argument, event) {
   const pageMatch = /\s*第\s*(\d+)\s*頁$/.exec(argument);
   const page = pageMatch ? Math.max(1, Number(pageMatch[1])) : 1;
   const query = pageMatch ? argument.slice(0, pageMatch.index).trim() : argument;
   const date = lineParseDate(query);
   if (date === '') return [{ type: 'text', text: '日期格式看不懂，請輸入例如：排船 12/25 或 排船 2026-12-25。' }];
-  const keyword = date ? '' : query;
+  let keyword = date ? '' : query;
+  let matches = keyword ? name => normalizeName(name).includes(normalizeName(keyword)) : null;
+  if (keyword === '自己') {
+    const me = await lineBindingOf(env, event.source?.userId);
+    if (!me) return [{ type: 'text', text: '你還沒綁定隊員身分。請在私人聊天傳「綁定 編號 暱稱」，例如：綁定 12 阿水。' }];
+    const aliases = [me.nickname, me.name].filter(Boolean).map(normalizeName);
+    matches = name => aliases.includes(normalizeName(name));
+    keyword = '自己';
+  }
   const url = new URL('https://line.invalid/' + (date ? '?date=' + date : ''));
   const { namesPublic, boats: all } = await publicDispatch(env.DB, url);
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   let boats = date ? all : all.filter(boat => boat.date >= today);
   if (keyword) {
     if (!namesPublic) return [{ type: 'text', text: '隊伍尚未開放排船名單，無法依姓名查詢。完整排船：' + publicSiteOrigin + '/dispatch' }];
-    const mark = normalizeName(keyword);
-    boats = boats.filter(boat => boat.seats?.some(seat => normalizeName(seat.name).includes(mark)));
+    boats = boats.filter(boat => boat.seats?.some(seat => matches(seat.name)));
   }
-  const label = date ? date + ' ' : keyword ? '「' + keyword + '」' : '';
+  const label = date ? date + ' ' : keyword === '自己' ? '你的' : keyword ? '「' + keyword + '」' : '';
   if (!boats.length) return [{ type: 'text', text: (date ? '找不到 ' + date + ' 已發布的排船。' : keyword ? '今天起沒有符合「' + keyword + '」的已發布排船。' : '今天起沒有已發布的排船。') + '\n完整排船：' + publicSiteOrigin + '/dispatch' }];
   const pages = Math.ceil(boats.length / lineBoatPageSize);
   if (page > pages) return [{ type: 'text', text: '只有 ' + pages + ' 頁。' }];
@@ -181,7 +187,46 @@ async function lineDispatch(env, argument) {
   const base = '排船' + (query ? ' ' + query : '');
   const summary = { type: 'text', text: label + '共 ' + boats.length + ' 艘船（第 ' + page + '/' + pages + ' 頁）\n完整排船：' + publicSiteOrigin + '/dispatch' + (date ? '?date=' + date : '') };
   if (page < pages) summary.quickReply = { items: [{ type: 'action', action: { type: 'message', label: '下一頁', text: base + ' 第' + (page + 1) + '頁' } }] };
-  return [{ type: 'flex', altText: label + '排船第 ' + page + ' 頁', contents: { type: 'carousel', contents: shown.map(boat => lineBoatBubble(boat, namesPublic, keyword)) } }, summary];
+  return [{ type: 'flex', altText: label + '排船第 ' + page + ' 頁', contents: { type: 'carousel', contents: shown.map(boat => lineBoatBubble(boat, namesPublic, matches)) } }, summary];
+}
+
+// 隊員綁定：僅限私人聊天；編號與暱稱皆須符合啟用中的隊員主檔；一個 LINE 帳號對一名隊員，一名隊員只能綁一個 LINE 帳號。
+// 綁定只用於辨識（編號與暱稱為公開資訊），不授予任何額外權限。
+async function lineBindingOf(env, userId) {
+  if (!userId) return null;
+  return sql(env.DB, 'SELECT m.id,m.serial_no,m.nickname,m.name FROM line_bindings b JOIN dispatch_members m ON m.id=b.member_id WHERE b.line_user_id=?', userId).first();
+}
+
+const lineMemberLabel = member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || '隊員#' + formatSerial(member.serial_no));
+const lineText = text => [{ type: 'text', text }];
+
+async function lineBind(env, event, argument) {
+  if (event.source?.type !== 'user' || !event.source.userId) return lineText('綁定只能在私人聊天進行，請點我的頭像另開聊天室，再傳「綁定 編號 暱稱」。');
+  const input = /^#?(\d+)\s+(.+)$/.exec(argument);
+  if (!input) return lineText('請傳「綁定 編號 暱稱」，例如：綁定 12 阿水。編號與暱稱可在「隊員 暱稱」查到。');
+  const current = await lineBindingOf(env, event.source.userId);
+  if (current) return lineText('你已綁定 ' + lineMemberLabel(current) + '。要更換請先傳「解除綁定」。');
+  const member = await sql(env.DB, 'SELECT id,serial_no,nickname FROM dispatch_members WHERE active=1 AND serial_no=?', Number(input[1])).first();
+  if (!member || !member.nickname || normalizeName(member.nickname) !== normalizeName(input[2])) return lineText('編號與暱稱不符，請確認後重新輸入。');
+  const taken = '此隊員已綁定其他 LINE 帳號。若是誤綁，請洽幹部協助解除。';
+  if (await sql(env.DB, 'SELECT 1 AS x FROM line_bindings WHERE member_id=?', member.id).first()) return lineText(taken);
+  try {
+    await sql(env.DB, 'INSERT INTO line_bindings(line_user_id,member_id,bound_at) VALUES (?,?,?)', event.source.userId, member.id, timestamp()).run();
+  } catch { return lineText(taken); }
+  return lineText('綁定完成：' + lineMemberLabel(member) + '。現在可以傳「排船 自己」查看自己的排船。');
+}
+
+async function lineUnbind(env, event) {
+  if (event.source?.type !== 'user' || !event.source.userId) return lineText('解除綁定只能在私人聊天進行。');
+  const current = await lineBindingOf(env, event.source.userId);
+  if (!current) return lineText('你目前沒有綁定隊員身分。');
+  await sql(env.DB, 'DELETE FROM line_bindings WHERE line_user_id=?', event.source.userId).run();
+  return lineText('已解除與 ' + lineMemberLabel(current) + ' 的綁定。');
+}
+
+async function lineBindingStatus(env, event) {
+  const current = await lineBindingOf(env, event.source?.userId);
+  return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。' : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
 }
 
 const lineMemberLimit = 10;
@@ -202,11 +247,15 @@ async function lineCommand(text, event, env) {
   if (command === '測試' || command === 'ping') return [{ type: 'text', text: '彩虹重擊 Bot 運作中 🌈' }];
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
+  const bind = /^綁定(?:\s+(.+))?$/.exec(text.trim());
+  if (bind) return lineBind(env, event, (bind[1] ?? '').trim());
+  if (command === '解除綁定') return lineUnbind(env, event);
+  if (['我的綁定', '綁定狀態'].includes(command)) return lineBindingStatus(env, event);
   const dispatch = /^排船(?:\s+(.+))?$/.exec(text.trim());
-  if (dispatch) return lineDispatch(env, (dispatch[1] ?? '').trim());
+  if (dispatch) return lineDispatch(env, (dispatch[1] ?? '').trim(), event);
   const member = /^(?:查)?隊員(?:清單)?(?:\s+(.+))?$/.exec(text.trim());
   if (member) return lineMembers(env, (member[1] ?? '').trim());
-  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：排船（可加日期或姓名，如 排船 12/25、排船 阿水）、公告、天氣、隊員 編號或暱稱、測試、說明。' }];
+  if (command === '說明' || command === 'help') return [{ type: 'text', text: '可用指令：排船（可加日期、姓名或「自己」，如 排船 12/25、排船 阿水）、綁定 編號 暱稱、公告、天氣、隊員 編號或暱稱、測試、說明。' }];
   return null;
 }
 
