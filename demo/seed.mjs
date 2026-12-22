@@ -195,7 +195,8 @@ export async function buildSeed(worker, { superPassword, adminPassword, today })
       'AND NOT EXISTS(SELECT 1 FROM notices)) THEN 1 ELSE 0 END',
     'DROP TABLE demo_seed_guard',
     `INSERT OR REPLACE INTO site_settings(key,value) VALUES ('demo.dataset',${literal(day)})`,
-    'DELETE FROM sessions', 'DELETE FROM login_limits',
+    'CREATE TABLE IF NOT EXISTS demo_objects(key TEXT PRIMARY KEY NOT NULL, body BLOB NOT NULL)',
+    'DELETE FROM demo_objects', 'DELETE FROM sessions', 'DELETE FROM login_limits',
     ...[...tables].reverse().map(table => 'DELETE FROM ' + table),
     "DELETE FROM site_settings WHERE key<>'demo.dataset'",
   ];
