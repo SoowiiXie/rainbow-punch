@@ -319,11 +319,11 @@ ${carried.length ? '<p>以下資料由永久資料帶入，如有錯誤可直接
   '" download>下載</a><form method="post" action="/race-entry/attachments/' + item.id +
   '/delete"><button class="danger">刪除參賽個人照片</button></form></div></li>').join('')}</ul>
 ${attachments.length ? '' : '<p data-race-attachment-empty>還沒有上傳參賽個人照片。</p>'}
-${env.ATTACHMENTS ? `<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data" data-race-attachment-form>
+${env.ATTACHMENTS ? '' : '<p>參賽個人照片儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
+<form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data" data-race-attachment-form>
 <label>${attachments.length ? '更換參賽個人照片（選新檔案取代目前照片）' : '上傳參賽個人照片'}（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
 </form>
-<div data-inline-status data-race-attachment-status role="status" aria-live="polite"></div>`
-  : '<p>參賽個人照片儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
+<div data-inline-status data-race-attachment-status role="status" aria-live="polite"></div>
 <form class="admin-form" method="post" action="/race-entry">
 <input type="hidden" name="member_version" value="${entry.member_version}">
 <input type="hidden" name="profile_version" value="${entry.profile_version}">

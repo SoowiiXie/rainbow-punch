@@ -44,7 +44,7 @@ const lineMessages = {
   retry: ['LINE 登入未完成，請在同一個瀏覽器再按一次。', true],
   session: ['原登入已失效，請重新登入後再綁定。', true],
   failed: ['無法向 LINE 確認身分，請稍後再試。', true],
-  unavailable: ['LINE 登入尚未設定。', true],
+  unavailable: ['LINE 登入目前無法使用（此網站尚未啟用或設定異常），請改用帳號密碼登入。', true],
 };
 
 function lineIdentityRow(line, label) {
@@ -71,24 +71,15 @@ function lineLoginLink(mode, label) {
   return `<a class="button line-button" href="/line/login${search ? '?' + search : ''}">${label}</a>`;
 }
 
-async function lineLoginState() {
-  try { return await api('/line-login'); } catch { return null; }
-}
-
-async function showLineLogin() {
-  const box = document.querySelector('[data-line-login]');
-  const state = await lineLoginState();
-  if (state && !state.enabled && box?.isConnected) box.remove();
-}
-
+// 按鈕與設定卡一律顯示：未設定憑證或讀取失敗時，按下後由訊息說明，不讓功能消失。
 async function showLineSettings() {
   const card = document.querySelector('[data-line-settings]');
-  const state = await lineLoginState();
-  if (!state || !card?.isConnected || (!state.enabled && !state.linked)) return;
-  card.innerHTML = state.linked
+  let state = null;
+  try { state = await api('/line-login'); } catch { /* 讀取失敗仍顯示綁定入口 */ }
+  if (!card?.isConnected) return;
+  card.innerHTML = state?.linked
     ? `<h2>LINE 登入</h2>${lineIdentityRow(state.linked, '已綁定')}<p>要更換 LINE 請先解除綁定。</p>
 <div class="admin-actions"><button type="button" class="subtle" data-action="line-unlink">解除 LINE 綁定</button></div>`
     : `<h2>LINE 登入</h2><p>綁定自己的 LINE 後，可直接用 LINE 登入這個帳號，權限不變；帳號密碼仍可使用。</p>
 <div class="admin-actions">${lineLoginLink('link', '綁定 LINE')}</div>`;
-  card.hidden = false;
 }

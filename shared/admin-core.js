@@ -133,15 +133,14 @@ function showLogin() {
   session.memberListPage = 1;
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
-  // LINE 按鈕先行顯示（避免讀取後版面跳動）；未設定 LINE Login 時再移除。
+  // LINE 按鈕一律顯示；未設定時按下後提示改用帳密。
   app.innerHTML = `<section class="admin-card auth-card login-card"><h2>${setup ? '首次設定' : '幹部登入'}</h2>
-${setup ? '' : `<div class="login-line" data-line-login>${lineLoginLink('login', '使用 LINE 登入')}<p class="line-divider">或用職位帳號</p></div>`}
+${setup ? '' : `<div class="login-line">${lineLoginLink('login', '使用 LINE 登入')}<p class="line-divider">或用職位帳號</p></div>`}
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
 ${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
 ${passwordInput('password', setup ? '初始密碼（至少 4 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
 <button>${setup ? '建立超級管理員' : '登入'}</button></form></section>`;
-  if (!setup) showLineLogin();
 }
 
 function showPassword() {
@@ -150,7 +149,7 @@ function showPassword() {
 ${mandatory ? '<p>請先修改初始或重設密碼，再重新登入。</p>' : ''}
 <form data-form="password" class="admin-form">${passwordInput('current', '目前密碼', 'current-password')}
 ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('confirm', '再次輸入新密碼')}
-<div><button>更新密碼</button></div></form></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings hidden></section>'}`;
+<div><button>更新密碼</button></div></form></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings><h2>LINE 登入</h2></section>'}`;
   if (!mandatory) showLineSettings();
 }
 
