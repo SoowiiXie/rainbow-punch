@@ -51,6 +51,7 @@
     "modules/dispatch/server.js",
     "modules/training/server.js",
     "modules/training/attendance.js",
+    "modules/training/stats.js",
     "modules/activities/server.js",
     "modules/activities/contract.js",
     "modules/calendar/export.js",
@@ -88,6 +89,8 @@
       "modules/races/admin.js",
       "modules/training/admin.js",
       "modules/training/attendance-admin.js",
+      "modules/training/stats-view.js",
+      "modules/training/stats-admin.js",
       "modules/activities/admin.js",
       "modules/members/admin.js",
       "auth/line-messages.js",
@@ -145,6 +148,10 @@
     "activityScript": [
       "shared/calendar-links.js",
       "modules/activities/client.js"
+    ],
+    "attendanceScript": [
+      "modules/training/stats-view.js",
+      "modules/training/stats-client.js"
     ],
     "trainingScript": [
       "modules/training/client.js"

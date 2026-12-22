@@ -1,6 +1,6 @@
 // 訓練管理：賽季 → 練習日 → 當日意願。只有 dispatch 權限時唯讀。
-const trainingState = { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null };
-const resetTrainingView = () => Object.assign(trainingState, { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null });
+const trainingState = { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null, stats: false };
+const resetTrainingView = () => Object.assign(trainingState, { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null, stats: false });
 const trainingLabels = { yes: '參加', no: '不參加', maybe: '尚未確定', none: '未填寫' };
 const trainingStates = { open: '開放填寫中', not_open: '尚未開放', expired: '已截止', closed: '已關閉填寫', cancelled: '已取消', season_closed: '賽季未開放' };
 const trainingSeasonStates = { draft: '草稿', active: '進行中', closed: '已結束' };
@@ -28,12 +28,13 @@ ${season.id ? '<p><small>修改規則不會改動已建立的練習日；需要�
 
 async function showTraining() {
   if (trainingState.attendance && can('training')) return showAttendance(trainingState.attendance);
+  if (trainingState.stats && can('training')) return showAttendanceStats();
   if (trainingState.day) return showTrainingDay(trainingState.day.day.id);
   if (trainingState.season) return showTrainingSeason(trainingState.season.season.id);
   const panel = document.querySelector('#panel');
   const { seasons } = await api('/admin/training/seasons');
   if (!panel.isConnected || session.tab !== 'training') return;
-  panel.innerHTML = `<section class="admin-card"><h2>賽季與練習日</h2>${seasons.length ? `<ul class="admin-list">${seasons.map(season => `<li><strong>${esc(season.name)}</strong> <span class="admin-tag">${trainingSeasonStates[season.status]}</span>
+  panel.innerHTML = `<section class="admin-card"><h2>賽季與練習日</h2>${can('training') ? '<div class="admin-actions"><button type="button" class="subtle" data-action="attendance-stats-open">出席統計</button></div>' : ''}${seasons.length ? `<ul class="admin-list">${seasons.map(season => `<li><strong>${esc(season.name)}</strong> <span class="admin-tag">${trainingSeasonStates[season.status]}</span>
 <p>${season.start_date} – ${season.end_date} · ${season.day_count} 個練習日 · 截止：${trainingRuleText(season.deadline_rule)}</p><div class="admin-actions"><button type="button" data-action="training-open" data-id="${season.id}">查看練習日與意願</button></div></li>`).join('')}</ul>` : '<p>目前沒有賽季。</p>'}</section>
 ${can('training') ? `<section class="admin-card"><h2>新增賽季</h2><p>先建立草稿、加入練習日，確認後再啟用；啟用前隊員看不到。</p>${trainingSeasonForm()}</section>` : ''}`;
 }

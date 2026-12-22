@@ -172,9 +172,11 @@ async function attendanceAdminApi(request, env, method, id, finalize, account) {
 // ---- 共用讀取介面 ----
 // 某範圍的練習日與正式出席紀錄。days 含未結案與已取消的日期；records 只含已結案的日期，未確認的登記不會出現。
 // countable：已結案且未取消，才可列入統計或計費。corrected：結案後曾更正。呼叫端自行驗權；統計（7-6）使用。
-async function attendanceRecords(db, { seasonId = null, from = null, to = null, memberId = null } = {}) {
-  const filter = '(? IS NULL OR d.season_id=?) AND (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?)';
-  const bindings = [seasonId, seasonId, from, from, to, to];
+// seasonIds 可一次給多個賽季；日期全站唯一，合併不會重複。
+async function attendanceRecords(db, { seasonId = null, seasonIds = seasonId === null ? null : [seasonId], from = null, to = null, memberId = null } = {}) {
+  const filter = '(? IS NULL OR d.season_id IN (SELECT value FROM json_each(?))) AND (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?)';
+  const seasons = seasonIds && JSON.stringify(seasonIds);
+  const bindings = [seasons, seasons, from, from, to, to];
   const [days, records] = await db.batch([
     sql(db, "SELECT d.id AS practice_day_id,d.season_id,d.practice_date,d.status='cancelled' AS cancelled,d.attendance_finalized_at AS finalized_at,d.attendance_version AS version,d.version AS day_version,d.updated_at FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE s.status<>'draft' AND " + filter + ' ORDER BY d.practice_date', ...bindings),
     sql(db, 'SELECT t.practice_day_id,t.member_id,t.expected,t.status,t.version,t.updated_at,t.updated_at>d.attendance_finalized_at AS corrected FROM practice_attendance t JOIN practice_days d ON d.id=t.practice_day_id WHERE d.attendance_finalized_at IS NOT NULL AND (? IS NULL OR t.member_id=?) AND ' + filter + ' ORDER BY d.practice_date,t.member_id', memberId, memberId, ...bindings),
@@ -207,10 +209,11 @@ async function markAttendance(db, account, { date, memberId, status, note, via =
 }
 
 // 本人出席紀錄：今天以前的練習日。未完成的日期只回「尚未確認」，不透露暫時的登記；不含備註與其他人的資料。
-async function memberAttendance(db, memberId, from, to) {
+async function memberAttendance(db, memberId, from, to, seasonIds = null) {
+  const seasons = seasonIds && JSON.stringify(seasonIds);
   const today = taipeiToday(timestamp());
   const { results } = await sql(db, "SELECT d.id,d.practice_date,d.venue,d.status='cancelled' AS cancelled,d.attendance_finalized_at AS finalized_at,s.name AS season_name,t.expected,t.status,t.updated_at>d.attendance_finalized_at AS corrected " +
-    "FROM practice_days d JOIN seasons s ON s.id=d.season_id LEFT JOIN practice_attendance t ON t.practice_day_id=d.id AND t.member_id=? AND d.attendance_finalized_at IS NOT NULL WHERE s.status<>'draft' AND d.practice_date BETWEEN ? AND ? AND d.practice_date<=? ORDER BY d.practice_date DESC", memberId, from, to, today).all();
+    "FROM practice_days d JOIN seasons s ON s.id=d.season_id LEFT JOIN practice_attendance t ON t.practice_day_id=d.id AND t.member_id=? AND d.attendance_finalized_at IS NOT NULL WHERE s.status<>'draft' AND (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?) AND (? IS NULL OR d.season_id IN (SELECT value FROM json_each(?))) AND d.practice_date<=? ORDER BY d.practice_date DESC", memberId, from, from, to, to, seasons, seasons, today).all();
   return results.map(({ finalized_at, cancelled, expected, status, corrected, ...day }) => {
     const shown = cancelled ? null : status;
     return { ...day, cancelled: Boolean(cancelled), confirmed: Boolean(finalized_at) && !cancelled, status: shown, expected: shown ? Boolean(expected) : null, corrected: Boolean(shown && corrected) };

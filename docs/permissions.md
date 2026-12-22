@@ -2,7 +2,7 @@
 
 更新：2026/12/22（第七階段 7-2）。程式定義只在 `auth/access.js`，資料存 `accounts.role` 與 `account_roles`。
 
-> 第七階段進度（2026/12/23）：7-1～7-5 已完成，本文件已更新；7-6 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-6 已完成，本文件已更新；7-7 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 帳號等級
 
@@ -80,8 +80,9 @@
 
 同船以發布快照中的隊員 id 判斷，不用姓名。被列為教練或舵手**不會**取得後台權限。
 
-## 出席（7-5）
+## 出席與出席率（7-5、7-6）
 
 - 登記、完成與更正只限 `training` 與超管；`dispatch` 不能讀取出席名單，只看得到某天是否已完成。
 - 隊員只看得到自己的結果與是否已確認，看不到備註與其他人的紀錄。
+- 出席率：隊員只看得到自己的統計；全隊與他人的統計只限 `training` 與超管，`dispatch`、`finance` 都不行。
 - 財務日後由伺服器端讀取已完成日期的必要欄位，不含備註，也不因此取得訓練後台。

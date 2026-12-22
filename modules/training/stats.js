@@ -1,0 +1,91 @@
+// 出席率統計：每次由 attendanceRecords() 即時計算，不另存結果，所以更正、補登、取消與恢復會立即反映。
+// 暫定口徑（2026/12/23，正式政策未定）：只供訓練參考，不用於參賽資格。新隊員起算日與請假扣除尚未定案，這裡不做任何推定。
+//   賽季出席率 = 本人實際出席日數 ÷ 期間內已完成確認且未取消的練習日數；臨時出席計入分子。
+//   應到出席率 = 應到且實際出席日數 ÷ 應到日數；臨時出席都不計，請假留在分母並另外列出。
+const attendanceStatsLimits = { seasons: 12, days: 800 };
+
+// 分母為零時 percent 為 null，畫面顯示「—」，不是 0%。
+const attendanceRate = (count, days) => ({ count, days, percent: days ? Math.round(count / days * 1000) / 10 : null });
+
+// records 為同一位隊員、且日期可計（countable）的紀錄；held 為可計的練習日數。每人每日最多一筆，同日多船不會重複。
+function attendanceStats(records, held) {
+  const count = test => records.filter(test).length;
+  const present = count(row => row.status === 'present');
+  const expected = count(row => row.expected);
+  const extra = count(row => row.status === 'present' && !row.expected);
+  return { present, extra, expected, no_show: count(row => row.status === 'no_show'), excused: count(row => row.status === 'excused'),
+    season_rate: attendanceRate(present, held), expected_rate: attendanceRate(present - extra, expected) };
+}
+
+// 期間內各隊員的統計。days：held 可計日數、pending 已到但尚未確認、cancelled 已取消；未來的日期都不算。
+async function attendanceStatistics(db, period) {
+  const today = taipeiToday(timestamp());
+  const { days, records } = await attendanceRecords(db, period);
+  const countable = new Set(days.filter(day => day.countable).map(day => day.practice_day_id));
+  const byMember = new Map();
+  for (const record of records) if (countable.has(record.practice_day_id)) byMember.set(record.member_id, [...(byMember.get(record.member_id) ?? []), record]);
+  const held = countable.size;
+  return { days: { held, pending: days.filter(day => !day.finalized && !day.cancelled && day.practice_date <= today).length, cancelled: days.filter(day => day.cancelled && day.practice_date <= today).length },
+    of: memberId => attendanceStats(byMember.get(memberId) ?? [], held), members: new Set(byMember.keys()) };
+}
+
+// 進行中的賽季：已啟用且今天在期間內；有重疊時取較晚開始的。沒有就回傳 undefined，由畫面請使用者自行選擇期間。
+const currentAttendanceSeason = (seasons, today) => seasons.filter(season => season.status === 'active' && season.start_date <= today && today <= season.end_date).sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
+const attendanceSeasons = async db => (await sql(db, "SELECT id,name,start_date,end_date,status FROM seasons WHERE status<>'draft' ORDER BY start_date DESC,name").all()).results;
+
+// ?season=（可重複）、?from=&to=；都沒帶時為進行中的賽季。賽季與日期同時指定時取交集。period 為 null 代表沒有可顯示的期間。
+async function attendancePeriod(db, params) {
+  const today = taipeiToday(timestamp());
+  const seasons = await attendanceSeasons(db);
+  const ids = [...new Set(params.getAll('season'))];
+  const [from, to] = ['from', 'to'].map(key => params.get(key));
+  if (!ids.length && !from && !to) {
+    const current = currentAttendanceSeason(seasons, today);
+    return { today, seasons, period: current ? { seasonIds: [current.id], from: null, to: null } : null, is_default: true };
+  }
+  requireValue(ids.length <= attendanceStatsLimits.seasons, 400, '一次最多合併 ' + attendanceStatsLimits.seasons + ' 個賽季。');
+  requireValue(ids.every(id => seasons.some(season => season.id === id)), 404, '找不到賽季，請重新整理。');
+  if (from || to) {
+    requiredDate(from, '開始日期');
+    requiredDate(to, '結束日期');
+    requireValue(from <= to, 400, '結束日期不可早於開始日期。');
+    requireValue(to <= dateAdd(from, attendanceStatsLimits.days), 400, '日期範圍過大，請縮小範圍。');
+  }
+  return { today, seasons, period: { seasonIds: ids.length ? ids : null, from: from || null, to: to || null }, is_default: false };
+}
+const attendancePeriodView = ({ today, seasons, period, is_default }) => ({ today, seasons, period: period && { season_ids: period.seasonIds ?? [], from: period.from, to: period.to }, is_default, provisional: true });
+
+// 某位隊員的統計與歷史紀錄；本人頁與幹部查看個人都用這個，不含備註。
+async function memberAttendanceStats(db, memberId, params) {
+  const selection = await attendancePeriod(db, params);
+  const { period } = selection;
+  if (!period) return { ...attendancePeriodView(selection), days: null, stats: null, history: [] };
+  const [statistics, history] = await Promise.all([attendanceStatistics(db, { ...period, memberId }), memberAttendance(db, memberId, period.from, period.to, period.seasonIds)]);
+  return { ...attendancePeriodView(selection), days: statistics.days, stats: statistics.of(memberId), history };
+}
+
+// 隊員首頁（7-7）使用：進行中賽季的本人摘要；沒有進行中的賽季時回傳 null。
+async function memberSeasonAttendance(db, memberId) {
+  const { seasons, period, days, stats } = await memberAttendanceStats(db, memberId, new URLSearchParams());
+  return period && { season: seasons.find(season => season.id === period.season_ids[0]), days, ...stats, provisional: true };
+}
+
+// GET /api/admin/training/stats：全隊統計；/stats/members/:id 為單一隊員與歷史。只限 training 與超管。
+async function attendanceStatsApi(env, url, method, account, memberId) {
+  requirePermission(account, 'training');
+  requireValue(method === 'GET', 405, '此操作不適用。');
+  const db = env.DB;
+  const fields = 'SELECT id AS member_id,serial_no,name,nickname,active FROM dispatch_members';
+  const view = member => ({ ...dispatchMemberView(member, account), active: Boolean(member.active) });
+  if (memberId) {
+    const member = await sql(db, fields + ' WHERE id=?', memberId).first();
+    requireValue(member, 404, '找不到隊員資料。');
+    return json({ member: view(member), ...await memberAttendanceStats(db, memberId, url.searchParams) });
+  }
+  const selection = await attendancePeriod(db, url.searchParams);
+  if (!selection.period) return json({ ...attendancePeriodView(selection), days: null, members: [] });
+  const statistics = await attendanceStatistics(db, selection.period);
+  // 啟用中的隊員全部列出；停用隊員只在期間內有紀錄時列出。
+  const { results } = await sql(db, fields + ' WHERE active=1 OR id IN (SELECT value FROM json_each(?)) ORDER BY serial_no', JSON.stringify([...statistics.members])).all();
+  return json({ ...attendancePeriodView(selection), days: statistics.days, members: results.map(member => ({ ...view(member), ...statistics.of(member.member_id) })) });
+}

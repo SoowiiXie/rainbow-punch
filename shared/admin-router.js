@@ -23,6 +23,10 @@ app.addEventListener('submit', async event => {
   if (!(form instanceof HTMLFormElement)) return;
   if (form.closest('[data-dispatch-root]')) return;
   event.preventDefault();
+  if (form.matches('[data-attendance-period]')) {
+    try { await attendanceStatsPeriod(form); } catch (error) { await handleError(error); }
+    return;
+  }
   const button = event.submitter;
   if (button) button.disabled = true;
   const feedback = statusIn(form);
@@ -74,6 +78,7 @@ app.addEventListener('submit', async event => {
 app.addEventListener('input', event => {
   trainingAdminInput(event.target);
   attendanceAdminInput(event.target);
+  attendanceStatsInput(event.target);
   activityAdminInput(event.target);
   if (event.target.id === 'fee-entry-query') {feeState.query=event.target.value;filterFeeEntries();}
   if (event.target.id === 'fee-member-query') {
@@ -102,6 +107,7 @@ app.addEventListener('input', event => {
 app.addEventListener('change', async event => {
   trainingAdminChange(event.target);
   attendanceAdminChange(event.target);
+  attendanceStatsChange(event.target).catch(handleError);
   void activityAdminChange(event.target);
   if(event.target.id==='fee-entry-filter'){feeState.filter=event.target.value;filterFeeEntries();return;}
   if(event.target.id==='fee-method-filter'){feeState.methodFilter=event.target.value;filterFeeEntries();return;}
@@ -245,6 +251,9 @@ app.addEventListener('click', async event => {
       'training-edit': trainingAdminClick,
       'training-exception-revoke': trainingAdminClick,
       'attendance-open': attendanceAdminClick,
+      'attendance-stats-open': attendanceStatsClick,
+      'attendance-stats-member': attendanceStatsClick,
+      'attendance-stats-back': attendanceStatsClick,
       'attendance-back': attendanceAdminClick,
       'attendance-reload': attendanceAdminClick,
       'attendance-mark': attendanceAdminClick,

@@ -8,8 +8,9 @@
 - self.js：本人 API、意願寫入 `saveTrainingIntentions()`、`memberTrainingDays()`、待辦提醒 `trainingReminder()`。
 - server.js：幹部 API、`practiceCandidates()`、通知。
 - attendance.js、attendance-admin.js：出席（見下方「出席」）。
+- stats.js：出席率統計；stats-view.js 共用畫面片段；stats-client.js 本人元件與 `/attendance` 頁；stats-admin.js 後台統計（見下方「出席率」）。
 - page.js、client.js：隊員頁 `/training`；admin.js、admin-actions.js：後台「訓練管理」。
-- 測試 `npm run test:training`、`npm run test:attendance`（固定時鐘，全部合成資料）。
+- 測試 `npm run test:training`、`npm run test:attendance`、`npm run test:attendance-stats`（固定時鐘，全部合成資料）。
 
 ## 資料表（0033）
 
@@ -75,11 +76,11 @@ const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
 | 0 | `not_expected` | 原在名單上，確認不需出席 |
 
 - **結案前的名單**＝ `practiceBoatRoster()` 的隊員（即時計算，槳手、舵手、教練都預設應到）＋已儲存的例外與手動加入者。改船重新公布後名單自動更新；已登記的例外不會被覆蓋，人已不在船上時會標示。資料表在結案前只存例外與手動加入者。
-- **結案**：待確認者轉為已出席，整份名單、完成時間、操作者與版本在同一交易寫入。須帶畫面上看到的 `version` 與 `roster_key`，名單或船次有變就拒絕。未來、已取消、草稿賽季與空名單不能結案；每天只能結案一次，沒有重新開啟。
+- **結案**：待確認者轉為已出席，整份名單、完成時間、操作者與版本在同一交易寫入。須帶畫面上看到的 `version` 與 `roster_key`，名單或船次有變就拒絕。未來、已取消、草稿賽季與空名單不能結案；每天只能結案一次；整日重新開啟暫不提供（阿水、GPT 2026/12/23 確認）。
 - **結案後**只看儲存的紀錄，改船、取消公布、改體重、停用隊員都不影響。修改一律走更正：須帶 `correction: true`，版本遞增並寫稽核（前後狀態，不含備註）。不能改回待確認或刪除，誤加的人改為「不需出席」。
 - **取消已結案的練習日**須帶 `confirm_finalized: true`。紀錄保留但退出統計，恢復後還原。
 - 停用隊員不能新加入，已在名單上的可以繼續登記與更正。只有文字姓名的人不列入，後台會提示核對。
-- 備註可能是請假理由，只給有 `training` 的人；本人頁、財務契約與稽核都不含。
+- 備註可能是請假理由，只給有 `training` 的人與超管，不開放本人查看（已確認）；本人頁、財務契約與稽核都不含。
 - 出席不發通知。
 
 | API | 權限 |
@@ -89,12 +90,12 @@ const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
 | `POST …/attendance/finalize` `{ version, roster_key }` | `training` |
 | `GET /api/me/training/attendance?from=&to=` | 本人；到今天為止的練習日，未結案只回尚未確認 |
 
-### 給統計（7-6）、財務與 LINE Bot（7-8）
+### 給統計、財務與 LINE Bot（7-8）
 
 以下為內部函式，沒有對外 API，由呼叫端先驗權。
 
 ```js
-// 7-6 統計。days 含未結案與取消的日期；分母只用 countable（已結案且未取消）。records 只有已結案日期的紀錄
+// 統計（stats.js 已使用）。seasonId 為單季，seasonIds 可合併多季。days 含未結案與取消的日期；分母只用 countable（已結案且未取消）。records 只有已結案日期的紀錄
 const { days, records } = await attendanceRecords(db, { seasonId, from, to, memberId });
 
 // 財務：每人每日一列，只有已結案日期
@@ -112,6 +113,42 @@ await markAttendance(db, account, { date: '2027-01-09', memberId, status: 'no_sh
 
 - 會檢查 `training` 權限、日期、取消與名單，限制與網站相同；已結案時視為更正。重複傳送回 `changed: false`。
 - 姓名轉成隊員 id、同名時請使用者選擇、群組授權與回覆文字由 LINE 模組處理；不要在群組回覆名單或備註。
+
+## 出席率（7-6，沒有 migration）
+
+由 `attendanceRecords()` 即時計算，沒有另存結果，更正、補登、取消與恢復會立即反映。
+
+| 指標 | 分子 | 分母 |
+|---|---|---|
+| 賽季出席率 | 本人實際出席日數（含臨時出席） | 期間內已完成確認且未取消的練習日數 |
+| 應到出席率 | 應到且實際出席日數（不含臨時出席） | 本人應到日數（請假留在分母） |
+
+- **暫定口徑，只供訓練參考，不得用於參賽資格。** 新隊員起算日與請假扣除尚未定案，程式不做推定；畫面與 API（`provisional: true`）都有標示。
+- 未來、尚未確認與已取消的日期都不算；尚未確認的天數另外列出。日期全站唯一，一人一天一筆，因此二刷、期間重疊的賽季與重複指定都不會重複計算。
+- 分母為零時 `percent` 為 `null`，顯示「—」。有練習日但沒有出席才是 0%。百分比四捨五入到小數一位，同時附分子與分母。
+- 「不需出席」不算應到；沒有任何紀錄的日期顯示「未安排」，不算缺席，但仍在賽季出席率的分母內。
+
+| API | 權限 |
+|---|---|
+| `GET /api/me/training/stats` | 本人統計與歷史 |
+| `GET /api/admin/training/stats` | `training` 與超管；全隊。啟用隊員全列，停用隊員只在期間內有紀錄時列出 |
+| `GET /api/admin/training/stats/members/:id` | `training` 與超管；單一隊員統計與歷史，不含備註 |
+
+三者的期間參數相同：`season`（可重複，最多 12 個）、`from` 與 `to`（須同時帶，最長 800 天）；同時指定時取交集。都沒帶時為進行中的賽季（已啟用且今天在期間內，重疊時取較晚開始的）；沒有的話 `period`、`stats` 為 `null`，畫面請使用者自行選擇。
+
+### 7-7 隊員首頁重用
+
+```js
+// 前端：另外載入 /attendance.js，把摘要放進指定元素。只顯示進行中賽季的賽季出席率與 /attendance 連結
+void window.rpAttendance?.mount(root.querySelector('[data-home-attendance]'), { compact: true });
+// 或在 HTML 寫 <div data-my-attendance="compact"></div>，載入後自動顯示
+
+// 伺服器端要自己組畫面時：沒有進行中的賽季回傳 null
+const summary = await memberSeasonAttendance(db, memberId);
+// { season, days: { held, pending, cancelled }, present, extra, expected, no_show, excused, season_rate: { count, days, percent }, expected_rate, provisional }
+```
+
+- 元件自己取資料、處理未登入與空狀態，不接受指定隊員；完整頁為 `/attendance`，目前由「練習意願」頁進入，導覽留 7-7 整理。
 
 ## 通知
 

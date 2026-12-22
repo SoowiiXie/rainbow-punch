@@ -93,6 +93,10 @@ async function trainingSelfApi(request, env, url, method, account) {
     requireValue(from <= to && to <= dateAdd(from, trainingRangeLimit + 31), 400, '日期範圍過大。');
     return view(from, to);
   }
+  if (url.pathname === '/api/me/training/stats') {
+    requireValue(method === 'GET', 405, '此操作不適用。');
+    return json(await memberAttendanceStats(db, memberId, url.searchParams));
+  }
   if (url.pathname === '/api/me/training/attendance') {
     requireValue(method === 'GET', 405, '此操作不適用。');
     const to = requiredDate(url.searchParams.get('to') ?? today, '結束日期');

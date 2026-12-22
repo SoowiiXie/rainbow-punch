@@ -263,6 +263,8 @@ async function trainingExceptionApi(env, method, day, body, account) {
 // /api/admin/training/*
 async function trainingAdminApi(request, env, path, method, account) {
   const db = env.DB;
+  const stats = path.match(/^\/api\/admin\/training\/stats(?:\/members\/([^/]+))?$/);
+  if (stats) return attendanceStatsApi(env, new URL(request.url), method, account, stats[1] && decodeURIComponent(stats[1]));
   if (method === 'GET') requirePermission(account, 'training', 'dispatch');
   else requirePermission(account, 'training');
   const seasonMatch = path.match(/^\/api\/admin\/training\/seasons(?:\/([a-f0-9-]{36})(?:\/(status|preview|days))?)?$/);

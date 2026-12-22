@@ -14,7 +14,6 @@
   let drafts = new Map();
   let picking = false;
   let picked = new Set();
-  let attendance = null;
 
   async function api(path, payload) {
     const response = await fetch('/api' + path, { credentials: 'same-origin', cache: 'no-store',
@@ -84,21 +83,6 @@ ${picking ? `<div class="training-batch"><p>勾選日期後，一次設定意願
 ${months.map(month => `<section class="admin-card"><h2>${Number(month.slice(0, 4))} 年 ${Number(month.slice(5))} 月</h2>${upcoming.filter(day => day.practice_date.startsWith(month)).map(dayCard).join('')}</section>`).join('')}
 ${past.length ? `<section class="admin-card"><details><summary>已過去的練習日（${past.length}）</summary>${past.map(dayCard).join('')}</details></section>` : ''}
 <div class="training-bar" role="status" aria-live="polite" ${drafts.size ? '' : 'hidden'}>${drafts.size ? bar() : ''}</div>`;
-  }
-
-  // 本人出席：完成前只顯示尚未確認；沒有安排的日期不等於缺席。
-  function attendanceText(day) {
-    if (day.cancelled) return ['none', '練習已取消'];
-    if (!day.confirmed) return ['none', '尚未確認'];
-    if (!day.status) return ['none', '未安排'];
-    return { present: ['yes', day.expected ? '已出席' : '臨時出席'], no_show: ['no', '未到'], excused: ['maybe', '請假'], not_expected: ['none', '不需出席'] }[day.status];
-  }
-  function renderAttendance() {
-    const target = document.querySelector('#training-attendance');
-    if (!target || !attendance) return;
-    target.innerHTML = `<section class="admin-card"><details${location.hash === '#attendance' ? ' open' : ''}><summary>我的出席紀錄（${attendance.length} 日）</summary>
-<p><small>由幹部在練習後確認。「尚未確認」不算出席也不算缺席；內容有誤請聯絡幹部更正。</small></p>
-${attendance.length ? `<ul class="admin-list">${attendance.map(day => { const [tone, text] = attendanceText(day); return `<li><strong>${dateLabel(day.practice_date)}</strong> <span class="training-chip" data-response="${tone}">${text}</span>${day.corrected ? ' <span class="admin-tag">已更正</span>' : ''}<p><small>${[day.season_name, day.venue].filter(Boolean).map(esc).join(' · ')}</small></p></li>`; }).join('')}</ul>` : '<p>還沒有已舉行的練習日。</p>'}</details></section>`;
   }
 
   async function submit() {
@@ -173,12 +157,7 @@ ${attendance.length ? `<ul class="admin-list">${attendance.map(day => { const [t
   window.addEventListener('beforeunload', event => { if (drafts.size) event.preventDefault(); });
 
   (async () => {
-    try {
-      data = await api('/me/training');
-      render();
-      // 出席紀錄讀取失敗不影響填寫意願。
-      api('/me/training/attendance').then(result => { attendance = result.days; renderAttendance(); }).catch(() => {});
-    }
+    try { data = await api('/me/training'); render(); }
     catch (error) {
       if (error.status) signedOut(error);
       else root.innerHTML = '<section class="admin-card"><p>暫時無法載入，請重新整理。</p></section>';

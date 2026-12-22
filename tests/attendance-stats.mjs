@@ -1,0 +1,165 @@
+// 2.0 第七階段 7-6：兩種出席率、期間選擇、更正與取消後的即時結果、權限隔離、財務介面相容與首頁摘要。全部使用合成資料與固定時鐘。
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import vm from 'node:vm';
+import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+
+const RealDate = Date;
+let clock = RealDate.parse('2027-03-10T00:30:00+08:00'); // 台灣 3/10，UTC 仍是 3/9
+globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [clock++])); } static now() { return clock++; } };
+const root = new URL('../', import.meta.url);
+const source = readFileSync(new URL('dist/server/index.js', root), 'utf8') + '\nexport { trainingAttendanceForFinance, memberSeasonAttendance, attendanceStats };';
+const { default: worker, trainingAttendanceForFinance, memberSeasonAttendance, attendanceStats } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const db = new DatabaseSync(':memory:');
+db.exec('PRAGMA foreign_keys=ON');
+for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args).map(row => ({ ...row })), meta: { changes: 0 } };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+const env = { DB: { prepare: statement, batch: statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } } } };
+const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const row = (query, ...args) => ({ ...db.prepare(query).get(...args) });
+
+// m1 綜合、m2 全勤、m3 只有臨時出席、m4 沒有任何紀錄、m5 已停用但有紀錄、m6 停用且沒有紀錄。
+for (let n = 1; n <= 6; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,61.5,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n < 5), n);
+const people = { a1: ['member', 'm1'], a2: ['member', 'm2'], a3: ['member', 'm3'], a4: ['member', 'm4'], coach: ['admin', null, 'training'], dispatch: ['admin', null, 'dispatch'], finance: ['admin', null, 'finance'], plain: ['admin', null], owner: ['super', null] };
+const hash = passwordHashOf('synthetic-pass');
+Object.entries(people).forEach(([name, [role, member, code]], index) => {
+  db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(uuid(index + 1), 'user-' + name, role, hash, member);
+  if (code) db.prepare('INSERT INTO account_roles(account_id,role_code) VALUES (?,?)').run(uuid(index + 1), code);
+});
+const cookies = {};
+async function call(actor, path, status = 200, method = 'GET', body) {
+  const headers = new Headers({ 'Sec-Fetch-Site': 'same-origin' });
+  if (cookies[actor]) headers.set('Cookie', cookies[actor]);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  const response = await worker.fetch(new Request('https://test.invalid' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+  const text = await response.text();
+  assert.equal(response.status, status, [actor, method, path, text.slice(0, 300)].join(' '));
+  if (response.headers.has('Set-Cookie')) cookies.last = response.headers.get('Set-Cookie').split(';')[0];
+  return text.startsWith('{') ? JSON.parse(text) : text;
+}
+for (const name of Object.keys(people)) { await call(null, '/api/session', 200, 'POST', { username: 'user-' + name, password: 'synthetic-pass' }); cookies[name] = cookies.last; }
+
+// ---- 沒有任何賽季時的空狀態 ----
+const mine = (name, query = '') => call(name, '/api/me/training/stats' + (query && '?' + query));
+let view = await mine('a1');
+assert.deepEqual([view.period, view.stats, view.seasons, view.history], [null, null, [], []]);
+assert.equal(await memberSeasonAttendance(env.DB, 'm1'), null);
+
+// ---- 三個賽季（A 與 B 期間重疊）與草稿 ----
+const season = (n, name, from, to, status) => { db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,?,?,?,'{\"mode\":\"weekly\",\"weekday\":3,\"time\":\"23:59\"}','t','t')").run(uuid(90 + n), name, from, to, status); return uuid(90 + n); };
+const A = season(1, '冬季', '2027-01-01', '2027-02-28', 'closed'), B = season(2, '春季', '2027-02-15', '2027-05-31', 'active'), D = season(3, '草稿季', '2027-03-01', '2027-04-30', 'draft');
+let serial = 0;
+// marks：{ 隊員: [expected, status] }；finalized 為 false 代表尚未完成。
+function day(seasonId, date, marks, { finalized = true, status = 'scheduled' } = {}) {
+  const id = uuid(200 + ++serial);
+  db.prepare("INSERT INTO practice_days(id,season_id,practice_date,venue,status,closes_at,created_at,updated_at,attendance_finalized_at) VALUES (?,?,?,'合成碼頭',?,?,'2027-01-01T00:00:00.000Z','2027-01-01T00:00:00.000Z',?)").run(id, seasonId, date, status, date + 'T00:00:00.000Z', finalized ? date + 'T12:00:00.000Z' : null);
+  for (const [member, [expected, state]] of Object.entries(marks)) db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,note,source,created_at,updated_at) VALUES (?,?,?,?,'請假理由',?,'t',?)").run(id, member, expected, state, expected ? 'roster' : 'manual', date + 'T12:00:00.000Z');
+  return id;
+}
+const yes = [1, 'present'], extra = [0, 'present'];
+day(A, '2027-01-02', { m1: yes, m2: yes, m5: yes });
+day(A, '2027-01-03', { m1: [1, 'no_show'], m2: yes, m3: extra, m5: [1, 'excused'] });
+day(B, '2027-02-20', { m1: yes, m2: yes });
+day(B, '2027-02-21', { m1: [1, 'excused'], m2: yes });
+const third = day(B, '2027-02-27', { m1: extra, m2: yes });
+day(B, '2027-02-28', { m1: [0, 'not_expected'], m2: yes });
+day(B, '2027-03-06', { m1: [1, 'no_show'] }, { finalized: false }); // 已到但未完成
+day(B, '2027-03-07', { m1: [1, 'present'] }, { status: 'cancelled' }); // 完成後取消
+day(B, '2027-03-13', { m1: [1, 'excused'] }, { finalized: false }); // 未來
+day(D, '2027-03-08', {}, { finalized: false });
+
+// ---- 預設為進行中的賽季；兩種公式 ----
+view = await mine('a1');
+assert.deepEqual([view.period.season_ids, view.is_default, view.provisional, view.today], [[B], true, true, '2027-03-10']);
+assert.deepEqual(view.seasons.map(item => item.name), ['春季', '冬季'], '不列草稿');
+assert.deepEqual(view.days, { held: 4, pending: 1, cancelled: 1 }, '未完成另列，取消與未來不計');
+assert.deepEqual(view.stats, { present: 2, extra: 1, expected: 2, no_show: 0, excused: 1, season_rate: { count: 2, days: 4, percent: 50 }, expected_rate: { count: 1, days: 2, percent: 50 } });
+assert.deepEqual(view.history.map(item => [item.practice_date, item.confirmed, item.status]), [['2027-03-07', false, null], ['2027-03-06', false, null], ['2027-02-28', true, 'not_expected'], ['2027-02-27', true, 'present'], ['2027-02-21', true, 'excused'], ['2027-02-20', true, 'present']]);
+assert.doesNotMatch(JSON.stringify(view), /請假理由|note|暱稱|m2/);
+
+// ---- 單季、多季、自訂期間、交集與邊界 ----
+const rates = ({ stats }) => [stats.season_rate, stats.expected_rate].map(rate => [rate.count, rate.days, rate.percent]);
+assert.deepEqual(rates(await mine('a1', 'season=' + A)), [[1, 2, 50], [1, 2, 50]]);
+assert.deepEqual(rates(await mine('a1', 'season=' + A + '&season=' + B)), [[3, 6, 50], [2, 4, 50]]);
+assert.deepEqual(rates(await mine('a1', 'season=' + A + '&season=' + B + '&season=' + A)), [[3, 6, 50], [2, 4, 50]], '重複指定不重複計算');
+assert.deepEqual(rates(await mine('a1', 'from=2027-01-01&to=2027-12-31')), [[3, 6, 50], [2, 4, 50]], '期間重疊的賽季，同一日期只算一次');
+assert.deepEqual(rates(await mine('a1', 'from=2027-01-03&to=2027-02-20')), [[1, 2, 50], [1, 2, 50]], '含起訖日');
+assert.deepEqual(rates(await mine('a1', 'season=' + B + '&from=2027-02-01&to=2027-02-20')), [[1, 1, 100], [1, 1, 100]], '賽季與日期取交集');
+for (const [query, status] of [['from=2027-01-01', 400], ['to=2027-01-01', 400], ['from=2027-02-30&to=2027-03-01', 400], ['from=2027-03-02&to=2027-03-01', 400], ['from=2020-01-01&to=2027-01-01', 400], ['season=' + D, 404], ['season=nope', 404]]) await call('a1', '/api/me/training/stats?' + query, status);
+
+// ---- 零分母、臨時出席、沒有紀錄 ----
+assert.deepEqual(rates(await mine('a3', 'season=' + A)), [[1, 2, 50], [0, 0, null]], '只有臨時出席：應到分母為零');
+assert.deepEqual(rates(await mine('a4')), [[0, 4, 0], [0, 0, null]], '有練習但沒出席是 0%，沒有應到是 —');
+assert.deepEqual(rates(await mine('a1', 'from=2026-01-01&to=2026-01-31')), [[0, 0, null], [0, 0, null]]);
+
+// ---- 更正、補登、取消與恢復立即反映 ----
+const correct = async (id, member, change) => { const detail = await call('coach', '/api/admin/training/days/' + id + '/attendance'); await call('coach', '/api/admin/training/days/' + id + '/attendance', 200, 'PUT', { correction: true, items: [{ member_id: member, version: detail.entries.find(entry => entry.member_id === member)?.version ?? 0, ...change }] }); };
+await correct(third, 'm1', { status: 'no_show' });
+view = await mine('a1');
+assert.deepEqual([...rates(view), view.stats.no_show], [[1, 4, 25], [1, 3, 33.3], 1]);
+assert.equal(view.history.find(item => item.practice_date === '2027-02-27').corrected, true);
+await correct(third, 'm4', { status: 'present', expected: true }); // 補登
+assert.deepEqual(rates(await mine('a4')), [[1, 4, 25], [1, 1, 100]]);
+const setDay = status => call('coach', '/api/admin/training/seasons/' + B + '/days', 200, 'PATCH', { items: [{ id: third, version: row('SELECT version FROM practice_days WHERE id=?', third).version }], change: { status }, notify: false, confirm_finalized: true });
+await setDay('cancelled');
+assert.deepEqual(rates(await mine('a1')), [[1, 3, 33.3], [1, 2, 50]], '取消後退出分子與分母');
+assert.ok((await trainingAttendanceForFinance(env.DB, { seasonId: B })).filter(item => item.practice_day_id === third).every(item => item.cancelled && !item.countable));
+await setDay('scheduled');
+assert.deepEqual(rates(await mine('a1')), [[1, 4, 25], [1, 3, 33.3]], '恢復後還原');
+const before = row('SELECT attendance_finalized_at at FROM practice_days WHERE practice_date=?', '2027-03-06').at;
+const pending = row('SELECT id FROM practice_days WHERE practice_date=?', '2027-03-06').id;
+const detail = await call('coach', '/api/admin/training/days/' + pending + '/attendance');
+await call('coach', '/api/admin/training/days/' + pending + '/attendance/finalize', 200, 'POST', { version: detail.day.version, roster_key: detail.roster_key });
+view = await mine('a1');
+assert.deepEqual([before, view.days.held, view.days.pending, view.stats.no_show], [null, 5, 0, 2], '完成後才列入');
+
+// ---- 幹部統計與權限 ----
+const stats = '/api/admin/training/stats';
+for (const actor of ['a1', 'dispatch', 'finance', 'plain']) for (const path of [stats, stats + '/members/m1']) await call(actor, path, 403);
+for (const path of [stats, '/api/me/training/stats']) { await call(null, path, 401); await call('coach', path, path === stats ? 405 : 403, path === stats ? 'POST' : 'GET', path === stats ? {} : undefined); }
+await call('a1', '/api/me/training/stats', 405, 'PUT', {});
+assert.deepEqual((await mine('a2', 'member_id=m1')).stats, (await mine('a2')).stats, '不接受指定其他隊員');
+let team = await call('coach', stats);
+assert.deepEqual(team.members.map(member => member.member_id), ['m1', 'm2', 'm3', 'm4'], '停用且期間內沒有紀錄者不列');
+assert.deepEqual((await call('owner', stats + '?season=' + A)).members.map(member => [member.member_id, member.active]), [['m1', true], ['m2', true], ['m3', true], ['m4', true], ['m5', false]], '停用隊員的歷史保留');
+team = await call('coach', stats + '?from=2027-01-01&to=2027-12-31');
+for (const member of team.members) for (const rate of [member.season_rate, member.expected_rate]) assert.ok(rate.count <= rate.days && (rate.percent === null || rate.percent <= 100));
+assert.deepEqual(team.members.find(member => member.member_id === 'm1').season_rate, (await mine('a1', 'from=2027-01-01&to=2027-12-31')).stats.season_rate, '本人與幹部看到相同結果');
+assert.doesNotMatch(JSON.stringify(team), /合成真名|請假理由|61\.5/);
+const single = await call('coach', stats + '/members/m1');
+assert.deepEqual([single.member.nickname, single.stats, single.history.length], ['暱稱1', (await mine('a1')).stats, 6]);
+assert.doesNotMatch(JSON.stringify(single), /請假理由/);
+await call('coach', stats + '/members/nobody', 404);
+
+// ---- 首頁摘要、賽季結束後的空狀態、財務契約 ----
+const summary = await memberSeasonAttendance(env.DB, 'm1');
+assert.deepEqual([summary.season.name, summary.season_rate, summary.provisional], ['春季', (await mine('a1')).stats.season_rate, true]);
+db.exec(`UPDATE seasons SET status='closed' WHERE id='${B}'`);
+view = await mine('a1');
+assert.deepEqual([view.period, view.stats, view.seasons.length], [null, null, 2], '沒有進行中的賽季時可自行選擇');
+const finance = await trainingAttendanceForFinance(env.DB, { seasonId: B });
+assert.deepEqual(Object.keys(finance[0]).sort(), ['cancelled', 'corrected', 'countable', 'day_version', 'expected', 'finalized', 'finalized_at', 'member_id', 'practice_date', 'practice_day_id', 'season_id', 'status', 'updated_at', 'version'], '欄位不變');
+assert.ok(finance.every(item => item.season_id === B && item.finalized));
+assert.equal(new Set(finance.map(item => item.practice_day_id + item.member_id)).size, finance.length);
+assert.equal(finance.filter(item => item.countable && item.member_id === 'm1' && item.status === 'present').length, (await mine('a1', 'season=' + B)).stats.present, '財務與統計的出席日數一致');
+assert.equal(row('SELECT count(*) n FROM fee_entries').n, 0);
+assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name LIKE '%stat%' AND name NOT LIKE 'sqlite%'").get().n, 0, '沒有另存統計結果');
+
+// ---- 畫面：— 與 0% 分開；沒有分母者排序在最後 ----
+const page = vm.runInNewContext(readFileSync(new URL('modules/training/stats-view.js', root), 'utf8') + readFileSync(new URL('modules/training/stats-admin.js', root), 'utf8') + '\n({ attendancePercent, sortAttendanceMembers, attendanceStatCards, attendanceBasis });', {});
+assert.deepEqual([null, 0, 33.3].map(percent => page.attendancePercent({ percent })), ['—', '0%', '33.3%']);
+const list = [[1, null], [2, 0], [3, 80], [4, 80]].map(([serial_no, percent]) => ({ serial_no, season_rate: { percent } }));
+assert.deepEqual(['season_high', 'season_low', 'serial'].map(sort => [...page.sortAttendanceMembers(list, sort)].map(member => member.serial_no).join('')), ['3421', '2341', '1234']);
+const cards = page.attendanceStatCards({ stats: attendanceStats([], 0), days: { held: 0, pending: 0 } });
+assert.match(cards, /—/); assert.doesNotMatch(cards, /0%/);
+assert.match(page.attendanceBasis(), /暫定口徑/);
+assert.doesNotMatch(await call(null, '/attendance'), /暱稱|合成/);
+console.log('通過：兩種出席率、單季多季與自訂期間、零分母、更正補登、取消與恢復、待確認、權限隔離、首頁摘要、財務相容與排序。');
