@@ -12,7 +12,7 @@
 | 實機 | 由阿水在真實裝置或帳號確認。「待驗」表示**尚未確認**，自動測試通過不等於實機通過 |
 
 - 驗收後請把「待驗」改成「✓ 日期 驗收者」；不符合預期時寫「✗ 日期：現象」並開發修正。
-- 帳號欄的三位數字是合成測試帳號 `syn-member-NNN`，用途見 [scripts/synthetic](../scripts/synthetic/README.md)；密碼向阿水取得。
+- 帳號欄的三位數字是合成測試帳號 `syn-member-NNN`，用途見 [scripts/synthetic](../scripts/synthetic/README.md)，已於 2026/12/22 建立在正式站；密碼向阿水取得。
 - 合成帳號的 LINE 身分是假的，**不能用來測試 LINE 登入與 LINE Bot**，那些項目需要真實 LINE。
 
 
