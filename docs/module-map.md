@@ -40,6 +40,7 @@
 | 隊員 members | `dispatch_members`（各功能的隊員鍵）、`member_profiles`、`member_race_attachments`、`modules/members/attachments.js` | 排船、賽事、繳費（直接查詢 `dispatch_members`）、LINE、MCP | test:dispatch、test:races、test:fees、test:line |
 | 繳費 fees | `fee_items`、`fee_entries`、`fee_methods`；LINE 我的繳費直接查詢，MCP `fee_query`／`fee_manage` | LINE、MCP | test:fees、test:line、test:river |
 | 排船 dispatch | `dispatch_practices`、`dispatch_boats`、發布快照、`publicDispatch()` | LINE、MCP、匯出 | test:dispatch、test:line、test:river |
+| LINE Bot line | `line_bindings`（隊員後台列表與解除綁定使用）；直接更新 `dispatch_members`（暱稱、體重、槳側）並寫入稽核 | 隊員、排船、稽核 | test:line、test:dispatch、test:races |
 | 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；補件寫回隊員主檔 | 隊員、MCP | test:races |
 | 公告 notices | `notices`、`publicNotices()`（`modules/notices/public.js`） | 首頁、LINE、MCP、匯出 | test:river、test:themes、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations` | LINE（天氣）、MCP、匯出 | test:river、test:river-weather、test:line |

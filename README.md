@@ -29,6 +29,7 @@
 | **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，Worker 定義 13 項 MCP 工具，涵蓋公告、排船、匯入、帳號、賽事、繳費及一般業務匯出；實際外掛可用版本視 Sites relay 發布 | 私人 ChatGPT 外掛 |
 | **賽事報名與隊員登錄**（Muse 主導） | 為一百多位隊員設計的賽事報名系統，取代幹部用試算表與群組訊息逐一追資料：隊員賽務資料登錄一次、每場賽事自動帶出，幹部以編號、綽號或姓名搜尋選出含備取的名單，系統即時標示缺件與久未更新警告，隊員以限時連結（免帳號）補齊或更正自己的資料與照片。含固定賽事欄位與可自定義船別、賽務權限分級、CSV 匯出、R2 private bucket 照片儲存與縮圖預覽、稽核紀錄 | `/central?admin=races`、`/central?admin=member-list` |
 | **隊員繳費與財務對帳**（GPT 主導） | 免登入選隊員與款項、登記實際金額、銀行轉帳末五碼、必傳繳款證明、同一項目可更新；財務後台可設定應繳／自願報名、金額、方式、篩選排序、合計、更正、私人證明及完整名單 CSV；正式收件須由站主開啟 | `/fees`、`/central?admin=fees` |
+| **LINE Bot 歐噴槳**（Claude 負責） | 在 LINE 查公告、排船、天氣與隊員公開資料；隊員綁定後可查自己的排船與繳費、修改暱稱、體重與槳側。被動回覆，群組一般聊天不插話 | LINE 官方帳號「歐噴槳」、`/line/webhook` |
 | **公開隊員清單** | 流水號（補零顯示如 #001）、暱稱、體重與槳側公開查詢，任何人可編輯一般資料（姓名與啟用狀態除外）；賽務資料與附件不公開；前台每頁 30 筆。後台隊員清單每頁 10 筆並顯示最新附件縮圖 | `/members` |
 | **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、既有業務 JSON 匯出（不含賽務個資、繳費資料及附件） | `/central` |
 
@@ -46,6 +47,7 @@ flowchart LR
   Public["隊員與訪客 (Web)"] --> Worker["Cloudflare Worker"]
   Officer["隊務幹部 (手機 / 電腦)"] --> Worker
   MCP["ChatGPT Sites (私人 MCP 轉接)"] --> Worker
+  LINE["LINE 官方帳號 (Webhook)"] --> Worker
   Worker --> D1["Cloudflare D1 (SQLite)"]
   Worker --> R2["Cloudflare R2 (private bucket，賽務照片與繳款證明)"]
   Worker --> Sheets["Google Sheets API (唯讀服務帳戶)"]
@@ -127,7 +129,7 @@ npm run test:river-weather
 
 職位帳號與 ChatGPT 身分無關。Session 採 HTTPS 同源 HttpOnly Cookie，D1 只保存隨機權杖的 SHA-256 雜湊；密碼以獨立 salt 的 PBKDF2 儲存。帳號停用、權限變更或密碼更新會遞增認證版本使舊 Session 失效；初始與重設密碼僅可進入修改密碼或登出流程。
 
-公告作者與異動資訊由伺服器紀錄。首頁與公開 API 僅讀取已到發布日期（台灣時區）、允許顯示且符合目前主題範圍（`shared` / `official` / `campaign`）的公告欄位。超級管理員可管理帳號與操作紀錄，一般管理員可管理公告。新增 schema 時請使用循序的 `drizzle/` migration，並將伺服器秘密保留於執行環境設定。
+公告作者與異動資訊由伺服器紀錄。首頁與公開 API 僅讀取已到發布日期（台灣時區）、允許顯示且符合目前主題範圍（`shared` / `official` / `campaign`）的公告欄位。超級管理員可管理帳號與操作紀錄，一般管理員可管理公告。新增 schema 時請使用循序的 `drizzle/` migration（提交由站主統一處理），並將伺服器秘密保留於執行環境設定。
 
 </details>
 

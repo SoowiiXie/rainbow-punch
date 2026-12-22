@@ -6,3 +6,4 @@
 - 六格選單：公告、排船、天氣、隊員、我的繳費、說明；個人資料編輯與解除綁定沿用原設計。不要開放其他人的繳費證明或賽務資料。
 - 圖文選單圖檔 docs/assets/open-paddle-rich-menu.jpg；LINE 後台設定不因重構而改變。
 - 測試 npm run test:line；[LINE Bot 規劃](../../docs/line-bot-plan.md)。
+- 相依：直接讀取 notices（`publicNotices()`）、dispatch（`publicDispatch()`）、river（`cameraList()`、`riverWeatherLocations`）及 fees（`fee_items`、`fee_entries`）；寫入 `line_bindings` 與 `dispatch_members`（改暱稱、體重、槳側）並寫稽核。members 後台列表與解除綁定使用 `line_bindings`。跨模組影響見 [模組索引的相依表](../../docs/module-map.md#跨模組相依)。
