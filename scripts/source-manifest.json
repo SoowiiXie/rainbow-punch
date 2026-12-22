@@ -6,6 +6,7 @@
     "auth/session.js",
     "shared/request.js",
     "auth/login.js",
+    "auth/line-login.js",
     "worker/index.js",
     "modules/notices/fields.js",
     "shared/actor.js",

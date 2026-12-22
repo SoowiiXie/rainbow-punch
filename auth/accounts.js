@@ -26,9 +26,14 @@ async function manageAccounts(db, method, id, reset, account, body) {
     const password = validatePassword(body.password);
     const [, rounds, salt] = prior.password_hash.split('$');
     requireValue(!fixedEqual(await passwordHash(password, salt, Number(rounds)), prior.password_hash), 400, '重設密碼須與原密碼不同。');
-    await commitChange(db, sql(db,
-      'UPDATE accounts SET password_hash=?, must_change=1, auth_version=auth_version+1, version=version+1, updated_at=? WHERE id=? AND version=? AND ' + actorGuard,
-      await passwordHash(password), timestamp(), id, prior.version, ...actor), account, ['account.password_reset'], prior.username);
+    // 重設密碼多用於交接或收回帳號，同一批次解除 LINE 綁定，避免原使用者仍可用 LINE 登入。
+    const results = await db.batch([
+      sql(db, 'UPDATE accounts SET password_hash=?, must_change=1, auth_version=auth_version+1, version=version+1, updated_at=? WHERE id=? AND version=? AND ' + actorGuard,
+        await passwordHash(password), timestamp(), id, prior.version, ...actor),
+      auditAfterWrite(db, account, ['account.password_reset'], prior.username),
+      sql(db, 'DELETE FROM account_line_logins WHERE account_id=? AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND version=? AND must_change=1)', id, id, prior.version + 1),
+    ]);
+    requireValue(results[0].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');
     return json({ ok: true, version: prior.version + 1 });
   }
   if (!reset && method === 'PATCH') {

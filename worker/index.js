@@ -15,6 +15,7 @@ async function api(request, env, url) {
   if (path === '/api/dispatch' && method === 'GET') return json(await publicDispatch(db, url));
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
+  if (method === 'GET' && path === '/api/line-login') return lineLoginStatus(request, env);
   const account = await getSession(db, request);
   requireValue(account, 401, '請先登入。');
   if (path === '/api/session' && method === 'GET') return json({ account: accountView(account) });
@@ -25,6 +26,10 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  if (path === '/api/line-login/unlink' && method === 'POST') {
+    await bodyOf(request);
+    return lineLoginUnlink(db, account);
+  }
   if (path === '/api/admin/theme') {
     requireValue(account.role === 'super', 403, '僅超級管理員可管理首頁主題。');
     if (method === 'GET') return json(themeView(await readThemes(db)));
@@ -111,6 +116,7 @@ export default {
       if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
       if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
+      if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);
       if (url.pathname === '/race-entry' || url.pathname.startsWith('/race-entry/')) {
         return await raceEntryPage(request, env, url);
       }

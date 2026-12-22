@@ -14,7 +14,7 @@
 | 財務／隊員繳費 | [fees](../modules/fees/README.md) | /fees、/central | tests/fees.mjs |
 | 河道及天氣 | [river](../modules/river/README.md) | /river、/central | tests/river.mjs、tests/river-weather.mjs |
 | LINE Bot | [line](../modules/line/README.md) | /line/webhook | tests/line.mjs |
-| 登入、帳號與權限 | [auth](../auth/README.md) | /central、/api/session | tests/river.mjs、tests/themes.mjs |
+| 登入、帳號與權限 | [auth](../auth/README.md) | /central、/api/session、/line/login | tests/line-login.mjs、tests/river.mjs、tests/themes.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/river.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md) | /mcp、/_sites/mcp | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
@@ -44,7 +44,7 @@
 | 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；補件寫回隊員主檔 | 隊員、MCP | test:races |
 | 公告 notices | `notices`、`publicNotices()`（`modules/notices/public.js`） | 首頁、LINE、MCP、匯出 | test:river、test:themes、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations` | LINE（天氣）、MCP、匯出 | test:river、test:river-weather、test:line |
-| 登入與權限 auth | `accounts`、`sessions`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
+| 登入與權限 auth | `accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
 | 共用介面 shared | `shared/page-shell.js`、`layout.js`、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
 | Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
 

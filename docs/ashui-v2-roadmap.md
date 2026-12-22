@@ -15,7 +15,7 @@
 | 順序 | 項目 | 預定執行者 | 狀態 |
 |---|---|---|---|
 | 1 | 建立另外兩位資訊組成員的網站超級管理員帳號，供後續同步開發 | 阿水／GPT | 已完成（2026/12/22，tom、kyle 已啟用；MCP 查回確認 super，首次登入需改密碼；未實際登入） |
-| 2 | 開發 LINE Login，保留原有帳密登入 | Claude（阿水委託） | 待辦 |
+| 2 | 開發 LINE Login，保留原有帳密登入 | Claude（阿水委託） | 程式完成（2026/12/22，合成測試通過）；待阿水設定 LINE／Cloudflare 並實機驗收 |
 | 3 | 封存 Rainbow Punch 1.0，建立獨立 ChatGPT Sites 展示版 | 阿水／GPT（新對話） | 待辦 |
 | 4 | 2.0 帳號、外部登入身分、隊員主檔與角色關聯重新設計 | 阿水／受託 AI（新對話） | 待討論 |
 | 5 | 全隊員登入／首次註冊及基本資料填寫 | 阿水／受託 AI | 待討論 |
@@ -24,6 +24,14 @@
 | 8 | 2.0 整合驗收與正式上線 | 阿水與資訊組 | 待辦 |
 
 以上是開發順序，不是要求所有工作串行；其他負責人的獨立功能可照常開發。進入下一階段由阿水決定，執行者更新相關項目的實際進度、commit／版本及未完成事項即可，不須頻繁重寫文件。
+
+## 第 2 項待阿水處理
+
+- [ ] 在歐噴槳 Messaging API Channel 的同一 Provider 建立 LINE Login Channel（Web app），設定 Callback URL，並改為 Published。
+- [ ] Cloudflare 新增 Secrets `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`。
+- [ ] 實機驗收：帳密登入、綁定、LINE 登入、解除綁定（手機與電腦）。
+
+步驟、行為與 LINE Bot 整合評估見 [LINE Login](line-login.md)。
 
 ## 1.0 最後工作與封存
 

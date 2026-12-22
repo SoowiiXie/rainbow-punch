@@ -159,6 +159,7 @@ app.addEventListener('click', async event => {
       'edit-account': authAdminClick,
       'reset': authAdminClick,
       'clear-account': authAdminClick,
+      'line-unlink': authAdminClick,
       'edit-notice': noticesAdminClick,
       'clear-notice': noticesAdminClick,
       'delete-notice': noticesAdminClick,
@@ -205,6 +206,7 @@ app.addEventListener('click', async event => {
 });
 
 (async () => {
+  lineResultCode = takeLineResult();
   try {
     session.account = (await api('/session')).account;
     await refresh();
@@ -212,5 +214,6 @@ app.addEventListener('click', async event => {
     showLogin();
     if (error.status !== 401) await handleError(error);
   }
+  if (lineResultCode) message(...lineMessages[lineResultCode]);
 })();
 

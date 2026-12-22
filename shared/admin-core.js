@@ -10,6 +10,7 @@ const events = {
   'account.username_changed': '修改職位登入帳號', 'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
+  'account.line_linked': '綁定 LINE 登入', 'account.line_unlinked': '解除 LINE 登入綁定',
   'fee.settings_updated': '切換公開繳費登記', 'fee.payment_submitted': '隊員登記繳費', 'fee.payment_updated': '隊員更新繳費', 'fee.payment_manual': '幹部登記繳費', 'fee.payment_corrected': '幹部更正繳費', 'fee.payment_revoked': '撤銷繳費登記',
   'fee.created': '新增收費項目', 'fee.updated': '修改收費項目',
   'fee_method.created': '新增繳款方式', 'fee_method.updated': '修改繳款方式',
@@ -137,7 +138,9 @@ function showLogin() {
 ${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
 ${passwordInput('password', setup ? '初始密碼（至少 4 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
-<div><button>${setup ? '建立超級管理員' : '登入'}</button></div></form></section>`;
+<div><button>${setup ? '建立超級管理員' : '登入'}</button></div></form>
+<div data-line-login hidden></div></section>`;
+  if (!setup) showLineLogin();
 }
 
 function showPassword() {
@@ -146,7 +149,8 @@ function showPassword() {
 ${mandatory ? '<p>請先修改初始或重設密碼，再重新登入。</p>' : ''}
 <form data-form="password" class="admin-form">${passwordInput('current', '目前密碼', 'current-password')}
 ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('confirm', '再次輸入新密碼')}
-<div><button>更新密碼</button></div></form></section>`;
+<div><button>更新密碼</button></div></form></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings hidden></section>'}`;
+  if (!mandatory) showLineSettings();
 }
 
 function adminTabs(account) {
@@ -193,10 +197,10 @@ function showShell() {
   const { account, tab } = session;
   const tabs = adminTabs(account);
   const toolbar = `<div class="admin-navigation">
-    <div class="admin-navigation-heading"><strong>${account.mustChange ? '修改初始密碼' : tab === 'password' ? '修改密碼' : '管理功能'}</strong>
+    <div class="admin-navigation-heading"><strong>${account.mustChange ? '修改初始密碼' : tab === 'password' ? '密碼與 LINE 登入' : '管理功能'}</strong>
     <details class="admin-account"><summary><span>${esc(account.position)}</span><span class="sr-only">帳號選單</span></summary>
     <div class="admin-account-menu"><p>${roleName(account.role)}</p>
-    ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>修改密碼</a>`}
+    ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>密碼與 LINE 登入</a>`}
     <button type="button" data-action="logout">登出</button></div></details></div>
     ${account.mustChange ? '' : `<nav class="admin-sections" aria-label="管理功能">${tabs.map(([key,title,icon]) => {
       return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>

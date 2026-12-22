@@ -53,6 +53,11 @@ async function authAdminClick(action, id, button) {
         showLogin();
         message('已登出。');
         break;
+      case 'line-unlink':
+        await api('/line-login/unlink', 'POST');
+        await showLineSettings();
+        message('已解除 LINE 綁定。');
+        break;
       case 'edit-account':
       case 'reset':
         editAccount(session.accounts.find(a => a.id === id), action === 'reset');

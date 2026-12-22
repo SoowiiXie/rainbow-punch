@@ -1,0 +1,47 @@
+# LINE Login 設定、行為與整合評估
+
+更新：2026/12/22（Claude）。程式在 `auth/line-login.js`，資料表 `account_line_logins`（`drizzle/0026`）。
+
+## 站主設定步驟（一次性）
+
+1. 開啟 [LINE Developers Console](https://developers.line.biz/console/)，進入 **歐噴槳 Messaging API Channel 所在的同一個 Provider**。建立後 Channel 無法搬到其他 Provider，請先確認。
+2. 在該 Provider 按 **Create a new channel** → **LINE Login**。Region 選 Taiwan；App types 勾 **Web app**；Channel name 例如「彩虹重擊登入」（名稱不能含「LINE」）；填說明與 Email。
+3. 「LINE Login」分頁 → **Callback URL** 填：`https://rainbow-punch.e64009117.workers.dev/line/login/callback`
+4. 「Basic settings」分頁取得 **Channel ID** 與 **Channel secret**（不是 Messaging API 那一組）。
+5. [Cloudflare Dashboard](https://dash.cloudflare.com/) → Workers & Pages → `rainbow-punch` → Settings → Variables and Secrets → 新增兩筆，類型都選 **Secret**，然後 **Deploy**：
+   - `LINE_LOGIN_CHANNEL_ID`
+   - `LINE_LOGIN_CHANNEL_SECRET`
+6. Channel 頁面上方狀態由 **Developing** 改成 **Published**。未發布時只有 Channel 的 Admin／Tester 能登入；發布後無法改回。
+
+憑證不得寫入 GitHub。未設定兩筆 Secret 時，登入頁不顯示 LINE 按鈕，帳密登入照常。
+
+## 使用方式
+
+- 綁定：帳密登入 → 右上帳號選單 →「密碼與 LINE 登入」→「綁定 LINE」。
+- 登入：[隊務管理登入頁](https://rainbow-punch.e64009117.workers.dev/central) →「使用 LINE 登入」。
+- 解除／重新綁定：同一頁按「解除 LINE 綁定」後再綁定。
+
+## 行為
+
+- 只登入已綁定的既有帳號，不建立帳號；角色、權限、12 小時 session 與帳密登入相同。
+- 一個 LINE 對一個帳號，不覆蓋既有綁定。有多個職位帳號的人只能讓其中一個綁自己的 LINE。
+- 待修改密碼的帳號須先改密碼才能綁定；停用帳號不能登入。
+- **超級管理員重設某帳號密碼（含 MCP）會同時解除該帳號的 LINE 綁定**，供交接或收回帳號。只改登入名稱、職位或停用不會解除；交接時請重設密碼。
+- 只保存 LINE user ID（`sub`）、顯示名稱與綁定時間，不保存 LINE token、頭像或 Email；不輸出 user ID。
+- 依官方流程使用 state、nonce、PKCE，並向 LINE 驗證 ID Token。
+- 手機自動登入偶爾失敗（多見於 iOS 換了瀏覽器）時，畫面會請使用者再按一次；第二次改用 LINE 一般登入畫面。
+
+## 站主驗收
+
+1. 帳密登入仍正常。
+2. 綁定 LINE → 登出 → 使用 LINE 登入，回到原帳號且權限相同。
+3. 解除綁定後用 LINE 登入，應提示尚未綁定。
+4. 建議各在手機 LINE 內建瀏覽器、Safari／Chrome 與電腦試一次。
+
+## 與 LINE Bot 的整合評估
+
+- 可以共用 Provider，且建議共用：[同一 Provider 下，Login 與 Messaging API 取得的 user ID 相同](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)；不同 Provider 則不同，之後無法互相對應。兩者仍是兩個 Channel、兩組憑證。
+- 同 Provider 時，`account_line_logins.line_sub` 可直接對應 `line_bindings.line_user_id`，2.0 可讓 Bot 辨識已登入綁定的人，不需再綁一次。
+- 注意：現行 Bot 隊員綁定只核對公開的編號與暱稱，**不能當成身分證明**。2.0 不應只憑 `line_bindings` 自動授予查看或修改個資的權限，須另行確認（例如由幹部核對）。
+- 本次未修改 LINE Bot 程式、資料表或設定。
+- 確認方式：LINE Developers Console 中，兩個 Channel 應列在同一個 Provider 下。
