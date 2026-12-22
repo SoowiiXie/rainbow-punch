@@ -77,7 +77,7 @@ const DB={prepare(){return {bind(){return this},first(){return {value:JSON.strin
 for (const path of ['/river','/river?theme=campaign']){
   const response=await worker.fetch(new Request('https://test.example'+path),{DB});
   assert.equal(response.status,200);
-  assert.match(response.headers.get('Content-Security-Policy'), /connect-src 'self' https:\/\/api.open-meteo.com/);
+  assert.match(response.headers.get('Content-Security-Policy'), /connect-src 'self' wss:\/\/test\.example https:\/\/api.open-meteo.com/);
   const shell=await response.text();
   assert.match(shell,/data-river-loading/);
   assert.match(shell,/loading-dragon-boat\.svg\?v=2/);

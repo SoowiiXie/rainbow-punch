@@ -55,6 +55,7 @@ const sql = [
   `INSERT INTO member_claim_links(id,token_hash,member_id,expires_at,created_by,created_at) VALUES ('c1','${'b'.repeat(64)}','m2','${now}','a','${now}')`,
   `INSERT INTO line_registrations(token_hash,line_sub,claim_id,expires_at) VALUES ('${'c'.repeat(64)}','sub-pending','c1',4102444800000)`,
   `INSERT INTO account_password_resets(token_hash,account_id,line_sub,auth_version,expires_at) VALUES ('${'d'.repeat(64)}','a1','sub-reset',0,4102444800000)`,
+  `INSERT INTO notifications(account_id,type,title,body,target_url,event_key,created_at) VALUES ('a1','race.enrolled','合成通知','內容','/race-entry','k1','${now}')`,
   `INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('a1','sub-synthetic','${now}')`,
 ];
 

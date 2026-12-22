@@ -112,7 +112,8 @@ function entryFieldState(entry, race) {
   return { fields: states, missing: states.filter(state => state.missing).map(state => state.label) };
 }
 
-async function raceEntryApi(request, db, method, raceId, entryId, account, sub) {
+async function raceEntryApi(request, env, method, raceId, entryId, account, sub) {
+  const db = env.DB;
   const race = await draftRace(db, raceId);
   if (!entryId && method === 'GET') {
     const rows = await sql(db, 'SELECT ' + raceEntryColumns +
@@ -173,6 +174,9 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
     }
     if (writes.length) {
       await db.batch([...writes, auditAfterWrite(db, account, [...new Set(actions)], raceId)]);
+      const added = unique.filter(memberId => !currentIds.has(memberId));
+      if (added.length) await notify(env, { members: added, type: 'race.enrolled', title: '你已被加入賽事名單',
+        body: '「' + race.name + '」。請確認自己的賽事資料是否齊全。', url: '/race-entry', key: 'race.enrolled:' + raceId + ':' + now });
     }
     return json({ ok: true, enrolled: unique.length, changed: writes.length },
       writes.length && !Array.isArray(body.member_ids) ? 201 : 200);

@@ -37,7 +37,8 @@ async function setup(db, env, request, body) {
   return json({ ok: true }, 201);
 }
 
-async function changePassword(db, account, body) {
+async function changePassword(env, account, body) {
+  const db = env.DB;
   const [, rounds, salt] = account.password_hash.split('$');
   requireValue(typeof body.current === 'string' && body.current.length <= 128 &&
     fixedEqual(await passwordHash(body.current, salt, Number(rounds)), account.password_hash), 403, '目前密碼有誤。');
@@ -48,6 +49,7 @@ async function changePassword(db, account, body) {
     sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'account.password_changed',? WHERE changes() = 1", account.username, timestamp(), account.username),
   ]);
   requireValue(results[0].meta.changes === 1, 409, '帳號狀態已變更，請重新登入。');
+  await background(env, realtimeRecheck(env, account.id));
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
 }
 

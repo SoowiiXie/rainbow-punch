@@ -15,7 +15,8 @@ async function api(request, env, url) {
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
   if (method === 'GET' && path === '/api/line-login') return lineLoginStatus(request, env);
-  if (path === '/api/password-reset') return passwordResetApi(request, db, method);
+  if (path === '/api/password-reset') return passwordResetApi(request, env, method);
+  if (path === '/api/notifications/count' && method === 'GET') return notificationCountApi(request, env);
   if (path === '/api/register') return registrationApi(request, db, method);
   const account = await getSession(db, request);
   requireValue(account, 401, '請先登入。');
@@ -23,12 +24,14 @@ async function api(request, env, url) {
   if (path === '/api/logout' && method === 'POST') {
     await bodyOf(request);
     await sql(db, 'DELETE FROM sessions WHERE token_hash = ?', account.token_hash).run();
+    await background(env, realtimeRecheck(env, account.id));
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
-  if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
+  if (path === '/api/password' && method === 'POST') return changePassword(env, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
   if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
+  if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account);
   // 以下（含自行解除 LINE 綁定）僅限幹部；各功能另以 requirePermission() 檢查功能權限。隊員本人 API 須放在此行之前並檢查本人身分。
   requireStaff(account);
   if (path === '/api/line-login/unlink' && method === 'POST') {
@@ -74,7 +77,10 @@ async function api(request, env, url) {
   if (path === '/api/admin/river') return manageRiver(request, env, account);
   if (path === '/api/admin/export' && method === 'GET') return exportBusiness(env, account);
   if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);
-  return manage(request, db, path, method, account);
+  const response = await manage(request, db, path, method, account);
+  const changed = method !== 'GET' && path.match(/^\/api\/admin\/accounts\/([a-f0-9-]{36})(?:\/|$)/);
+  if (changed) await background(env, realtimeRecheck(env, changed[1]));
+  return response;
 }
 
 
@@ -117,9 +123,11 @@ async function relayMcp(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, bindings, ctx) {
+    const env = ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings;
     try {
       const url = new URL(request.url);
+      if (url.pathname === realtimePath) return await realtimeConnect(request, env, url);
       if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
       if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);

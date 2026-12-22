@@ -1,0 +1,104 @@
+// 共用即時事件：每個帳號一個 Durable Object，保管該帳號所有分頁與裝置的 WebSocket。
+// 只傳「有東西更新了」的信號，內容一律由前端向已驗權的 API 取得。
+// 綁定 REALTIME 不存在或服務異常時，只是少了即時更新，其他功能照常。
+const realtimePath = '/ws';
+const realtimeSocketLimit = 10;
+const realtimeClosed = { revoked: 4401, replaced: 4429 };
+
+const realtimeStub = (env, accountId) => env.REALTIME.get(env.REALTIME.idFromName(accountId));
+
+// 不讓回應等待的附帶工作；失敗只記錄。沒有 waitUntil 時（測試）由呼叫端 await。
+function background(env, promise) {
+  const task = promise.catch(error => { console.error('Background task failed', error?.name, error?.message); });
+  if (!env.waitUntil) return task;
+  env.waitUntil(task);
+}
+
+// GET /ws：驗證網站 session 後交給該帳號的物件。接收身分只取自 session，網址與訊息都不能指定。
+async function realtimeConnect(request, env, url) {
+  requireValue(request.headers.get('Upgrade')?.toLowerCase() === 'websocket', 426, '需要 WebSocket 連線。');
+  // WebSocket 不受 CORS 保護，瀏覽器一定會帶 Origin，缺少或不同站都拒絕。
+  let originHost = null;
+  try { originHost = new URL(request.headers.get('Origin')).host; } catch { /* 視為不同站 */ }
+  requireValue(originHost === url.host, 403, '請從本站連線。');
+  const account = await getSession(env.DB, request);
+  requireValue(account, 401, '請先登入。');
+  requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  requireValue(env.REALTIME, 503, '即時更新目前無法使用。');
+  return realtimeStub(env, account.id).fetch('https://realtime.internal/connect', { headers: { Upgrade: 'websocket', 'X-RP-Session': account.token_hash } });
+}
+
+// 各模組共用：通知這些帳號的已連線頁面「某類資料更新了」。
+// type 如 'notifications.changed'；ref 選填，只放業務資料的識別碼，不放內容。
+async function realtimePublish(env, accountIds, type, ref) {
+  if (!env.REALTIME) return;
+  if (!/^[a-z]+(?:[._][a-z]+)+$/.test(type) || (ref !== undefined && !/^[\w:-]{1,100}$/.test(ref))) throw new TypeError('Invalid realtime event');
+  await realtimeSend(env, accountIds, JSON.stringify({ type, ...(ref === undefined ? {} : { ref }) }));
+}
+
+// 登出、改密碼、停用或權限變更後，關閉已失效的連線。漏接也不會洩漏：每次送出事件前都會重新驗證。
+async function realtimeRecheck(env, accountId) {
+  if (env.REALTIME) await realtimeSend(env, [accountId], '');
+}
+
+async function realtimeSend(env, accountIds, message) {
+  const results = await Promise.allSettled([...new Set(accountIds)].map(id =>
+    realtimeStub(env, id).fetch('https://realtime.internal/publish', { method: 'POST', headers: { 'X-RP-Account': id }, body: message })));
+  const failed = results.filter(result => result.status === 'rejected' || !result.value.ok).length;
+  if (failed) console.error('Realtime publish failed', failed);
+}
+
+// Durable Object。只使用 Hibernation API：閒置時可移出記憶體，連線仍保留，因此不可放計時器或常駐狀態。
+// 沒有使用物件儲存空間；帳號與 session 存在各連線的 attachment。
+class AccountRealtime {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    // 前端回到畫面時用來確認連線，由平台直接回覆，不喚醒物件。
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  // 只能經由 Worker 內的綁定呼叫，外部無法直接連到這裡。
+  async fetch(request) {
+    const account = request.headers.get('X-RP-Account');
+    if (new URL(request.url).pathname === '/publish') {
+      await this.deliver(account, await request.text());
+      return new Response(null, { status: 204 });
+    }
+    const sockets = this.state.getWebSockets();
+    if (sockets.length >= realtimeSocketLimit) {
+      sockets.sort((a, b) => (a.deserializeAttachment()?.at ?? 0) - (b.deserializeAttachment()?.at ?? 0));
+      for (const socket of sockets.slice(0, sockets.length - realtimeSocketLimit + 1)) this.close(socket, realtimeClosed.replaced);
+    }
+    const [client, server] = Object.values(new WebSocketPair());
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment({ session: request.headers.get('X-RP-Session'), at: Date.now() });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // 送出前重新確認每條連線的 session；帳號停用、登出、改密碼、權限變更或逾時者一律關閉，不會收到事件。
+  async deliver(account, message) {
+    const sockets = this.state.getWebSockets();
+    if (!sockets.length) return;
+    const { results } = await sql(this.env.DB, 'SELECT s.token_hash FROM sessions s JOIN accounts a ON a.id=s.account_id ' +
+      'WHERE a.id=? AND a.active=1 AND a.must_change=0 AND a.auth_version=s.auth_version AND s.expires_at>?', account, Date.now()).all();
+    const valid = new Set(results.map(row => row.token_hash));
+    for (const socket of sockets) {
+      const live = valid.has(socket.deserializeAttachment()?.session);
+      // 瀏覽器要等底層連線拆除才會收到 close 事件，所以先告知登入已失效（不含任何資料）。
+      const text = live ? message : JSON.stringify({ type: 'realtime.revoked' });
+      if (text) try { socket.send(text); } catch { /* 已中斷，前端重連後會補查 */ }
+      if (!live) this.close(socket, realtimeClosed.revoked);
+    }
+  }
+
+  close(socket, code) {
+    try { socket.close(code); } catch { /* 已關閉 */ }
+  }
+
+  // 這是單向通道：不接受任何來自前端的操作。
+  webSocketMessage(socket) { this.close(socket, 1008); }
+  webSocketClose(socket) { this.close(socket, 1000); }
+  webSocketError() {}
+}
+export { AccountRealtime };

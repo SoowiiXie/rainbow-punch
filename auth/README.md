@@ -33,6 +33,10 @@
 - accounts.js：`PATCH /api/admin/accounts/:id` 接受 `role`、`permissions`（完整清單）、`position`、`active`；與稽核、收回賽事指派在同一批次完成。
 - 測試 `npm run test:permissions`。
 
+## 即時連線
+
+登出、改密碼、重設密碼與後台修改帳號後呼叫 `realtimeRecheck()` 關閉失效連線；新增會使登入失效的流程時也請呼叫。漏接不會洩漏資料，送出事件前仍會重新驗證，見 [realtime](../modules/realtime/README.md)。
+
 ## 返回路徑與忘記密碼（第四階段，0030）
 
 - 登入返回頁：`/line/login?next=` 與 `/home?next=`，只接受 `shared/return-path.js` 的站內頁面；寫入與讀出暫存 Cookie 時各檢查一次。

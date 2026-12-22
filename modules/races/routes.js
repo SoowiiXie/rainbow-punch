@@ -47,7 +47,7 @@ async function raceApi(request, env, method, id, account, child) {
   if (child?.type === 'entries' || child?.type === 'links') {
     await requireRaceAccess(db, id, account);
     return child.type === 'entries'
-      ? raceEntryApi(request, db, method, id, child.id, account, child.sub)
+      ? raceEntryApi(request, env, method, id, child.id, account, child.sub)
       : raceLinkApi(request, db, method, id, child.id, account);
   }
   if (!id && method === 'GET') {

@@ -142,6 +142,9 @@ async function feeReminder(db,memberId) {
   const shown=items.slice(0,3).map(i=>i.name+'：NT$ '+i.amount.toLocaleString('zh-TW'));
   return {key:'fees',title:'待繳款項（'+items.length+' 筆）',items:items.length>3?[...shown,'另有 '+(items.length-3)+' 筆']:shown,action:{label:'前往繳費',url:'/fees'}};
 }
+// 只在「未登記→已登記」時通知；重新上傳證明或財務更正不重複通知。登記不等於財務核對入帳，文字須說清楚。
+const feeRegisteredNotice=(env,feeId,memberId,name,now,byStaff)=>notify(env,{members:[memberId],type:'fee.registered',
+  title:byStaff?'財務已為你登記繳費':'繳費登記已完成',body:'「'+name+'」。這是登記紀錄，不代表財務已核對入帳。',url:'/fees?fee='+feeId,key:'fee.registered:'+feeId+':'+now});
 async function submitFeePayment(request,env,account,memberId) {
   const db=env.DB;
   requireSameOrigin(request);
@@ -163,7 +166,7 @@ async function submitFeePayment(request,env,account,memberId) {
   const paidAmount=feeAmount(Number(paidText));
   const note=form.get('note')??'';
   requireValue(typeof note==='string' && note.length<=200,400,'其他方式說明最多 200 字。');
-  const entry=await sql(db,'SELECT e.member_id,e.version,e.paid_at,e.proof_key,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id JOIN dispatch_members m ON m.id=e.member_id WHERE f.id=? AND f.active=1 AND m.active=1 AND m.id=?',feeId,memberId).first();
+  const entry=await sql(db,'SELECT f.name,e.member_id,e.version,e.paid_at,e.proof_key,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id JOIN dispatch_members m ON m.id=e.member_id WHERE f.id=? AND f.active=1 AND m.active=1 AND m.id=?',feeId,memberId).first();
   requireValue(entry,404,'找不到適用的收費項目。');
   requireValue(amount===entry.amount,409,'應繳金額已變更，請重新載入頁面。');
   const paymentMethod=await sql(db,'SELECT id,name,version FROM fee_methods WHERE id=? AND active=1',methodId).first();
@@ -184,6 +187,7 @@ async function submitFeePayment(request,env,account,memberId) {
     await feeDiscardUpload(db,upload);
     throw error;
   }
+  if(!entry.paid_at) await feeRegisteredNotice(env,feeId,memberId,entry.name,now,false);
   await feeRetireProof(bucket,entry.proof_key,key);
   return json({ok:true,paid:true},entry.paid_at?200:201);
 }
@@ -273,6 +277,7 @@ async function feeFinanceApi(request,env,account,method,id,memberId) {
     await feeDiscardUpload(db,upload);
     throw error;
   }
+  if(!entry.paid_at) await feeRegisteredNotice(env,id,memberId,(await feeItem(db,id)).name,now,true);
   if(upload) await feeRetireProof(upload.bucket,entry.proof_key,upload.key);
   return json({ok:true,paid:true},entry.paid_at?200:201);
 }

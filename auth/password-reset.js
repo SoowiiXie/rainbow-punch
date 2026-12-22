@@ -26,7 +26,8 @@ async function beginPasswordReset(db, identity, session, ...cookies) {
   return lineRedirect('/reset-password', ...cookies, resetCookieHeader(token, resetLifetime / 1000));
 }
 
-async function passwordResetApi(request, db, method) {
+async function passwordResetApi(request, env, method) {
+  const db = env.DB;
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rp_reset=([a-f0-9]{64})(?:;|$)/)?.[1];
   const valid = 'r.token_hash=? AND r.expires_at>? AND a.active=1 AND a.auth_version=r.auth_version';
   const grant = token && await sql(db, 'SELECT r.token_hash,r.auth_version,a.id,a.username,l.line_name,l.line_picture FROM account_password_resets r JOIN accounts a ON a.id=r.account_id ' +
@@ -47,6 +48,7 @@ async function passwordResetApi(request, db, method) {
     sql(db, 'DELETE FROM sessions WHERE account_id=? AND auth_version<=? AND ' + done, grant.id, grant.auth_version, grant.id, grant.auth_version + 1),
   ]);
   requireValue(results[0].meta.changes === 1, 409, '帳號狀態已變更，請重新驗證。');
+  await background(env, realtimeRecheck(env, grant.id));
   const response = await issueSession(db, { id: grant.id, auth_version: grant.auth_version + 1 });
   response.headers.append('Set-Cookie', resetCookieHeader('', 0));
   return response;

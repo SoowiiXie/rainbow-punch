@@ -25,6 +25,20 @@
       "bucket_name": "rainbow-punch-attachments"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "REALTIME",
+        "class_name": "AccountRealtime"
+      }
+    ]
+  },
+  "exports": {
+    "AccountRealtime": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
   "observability": {
     "logs": {
       "enabled": true,

@@ -25,6 +25,7 @@ const navIcons = {
   instagram: navIcon('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'),
 };
 
+const bellIcon = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10Zm4 9.5a2.2 2.2 0 0 0 4 0"/></svg>';
 const teamMark = '<img class="brand-mark" src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="">';
 const loadingBoatSrc = '/campaign/loading-dragon-boat.svg?v=2';
 
@@ -56,9 +57,11 @@ function shell(title, body, path, theme, script = '') {
 <meta property="og:description" content="${description}"><meta property="og:url" content="${shareUrl}">
 <meta property="og:image" content="${publicSiteOrigin}${ogImage}">
 <meta name="theme-color" content="${path === '/central' ? '#171743' : campaign ? '#0879C9' : '#102C49'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
-<script src="/navigation.js" defer></script>${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
+<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
+<div class="notifications" data-notifications hidden><button type="button" aria-label="通知" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
+<div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="通知清單" hidden></div></div>
 <nav aria-label="網站導覽">${navItem(homeHref, campaign ? '競選總部' : '首頁', navIcons.home, path === '/' || path === homeHref)}
 ${routes.map(({ url, nav, campaignNav }) => navItem(themedUrl(url,theme), campaign ? campaignNav : nav, navIcons[url], url === (Object.hasOwn(memberViews, path) ? '/home' : path))).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">${navIcons.instagram}Instagram</a>

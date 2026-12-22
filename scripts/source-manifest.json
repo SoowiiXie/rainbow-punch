@@ -7,6 +7,8 @@
     "auth/session.js",
     "auth/access.js",
     "shared/request.js",
+    "modules/realtime/server.js",
+    "modules/notifications/server.js",
     "auth/login.js",
     "auth/line-login.js",
     "auth/registration.js",
@@ -95,6 +97,10 @@
     ],
     "navigationScript": [
       "shared/navigation.js"
+    ],
+    "notificationScript": [
+      "modules/realtime/client.js",
+      "modules/notifications/client.js"
     ],
     "feeScript": [
       "modules/fees/public.js"

@@ -9,5 +9,6 @@
 - 權限：race 可管理全部賽事；未具 race 者依 `race_officers` 處理單場；指派限超管。
 - 補件連結只是導引入口：開啟後 token 移到短效 Cookie，登入帳號的隊員主檔與連結指定的隊員相同才算有效；過期、撤銷、帳號不符或未登入都拿不到該隊員資料。指定的隊員還沒有帳號時，先請他用認領連結註冊。
 - 隊員不能改組別、名單、備註或狀態；隊員端缺件不列組別，證號依 `nationalIdRequested` 決定。`race_links.session_hash` 等欄位為免登入時期保留，不再使用。
+- 新加入名單的隊員會收到站內通知（`notify()`，type `race.enrolled`）；重複儲存、移出名單與設定組別不通知。
 - MCP race_query / race_manage 不回傳敏感個資或附件。測試 npm run test:races；實際表單由站主驗收。
 - 業務規劃：[賽事規劃](../../docs/race-registration-plan.md)、[上線清單](../../docs/race-registration-launch-checklist.md)。

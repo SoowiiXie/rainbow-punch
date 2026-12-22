@@ -19,7 +19,7 @@ async function page(url, env, request) {
     });
   }
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/fees.js': feeScript, '/members.js': memberScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/fees.js': feeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -38,6 +38,8 @@ async function page(url, env, request) {
   let title;
   let script;
   let status = 200;
+  // 較舊的 Safari 不把 'self' 視為包含 wss:，須明確列出本站的 WebSocket。
+  let connect = "'self' " + url.origin.replace(/^http/, 'ws');
   let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
   if (['/', '/official', '/campaign'].includes(path)) {
     const notices = await visibleNotices(db, theme, await getSession(db, request));
@@ -51,8 +53,9 @@ async function page(url, env, request) {
   } else if (path === '/river') {
     content = riverPage(cameras, url.origin, theme);
     title = campaign ? '智慧河道監控中心' : '河道監控';
+    connect += ' https://api.open-meteo.com';
     script = '<script src="/river.js" defer></script>';
-    csp += "; img-src 'self' https:; connect-src 'self' https://api.open-meteo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
+    csp += "; img-src 'self' https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
   } else if (Object.hasOwn(memberViews, path)) {
     requireValue(request.method === 'GET', 405, '此操作不適用。');
     content = memberPage(path);
@@ -74,7 +77,7 @@ async function page(url, env, request) {
   }
   return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, theme, script), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': csp,
+    'Content-Security-Policy': csp + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   } });
 }

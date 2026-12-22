@@ -21,6 +21,8 @@
       ...(method === 'GET' ? {} : form ? { body: payload } : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload ?? {}) }) });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(body.error ?? '操作失敗，請稍後再試。'), { status: response.status });
+    // 登入狀態改變時，讓共用頁首的通知鈴鐺重新確認。
+    if (method === 'POST' && ['/session', '/logout', '/password', '/password-reset'].includes(path)) document.dispatchEvent(new Event('rp:session'));
     return body;
   }
   function say(target, text = '', tone = 'success') {

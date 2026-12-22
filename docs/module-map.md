@@ -15,6 +15,8 @@
 | 河道及天氣 | [river](../modules/river/README.md) | /river、/central | tests/river.mjs、tests/river-weather.mjs |
 | LINE Bot | [line](../modules/line/README.md) | /line/webhook | tests/line.mjs |
 | 登入、帳號與權限 | [auth](../auth/README.md) | /central、/api/session、/line/login、/reset-password | tests/portal.mjs、tests/permissions.mjs、tests/accounts.mjs、tests/line-login.mjs、tests/river.mjs、tests/themes.mjs |
+| 站內通知 | [notifications](../modules/notifications/README.md) | 全站頁首鈴鐺、/api/notifications | tests/notifications.mjs |
+| 即時事件 WebSocket | [realtime](../modules/realtime/README.md) | /ws | tests/notifications.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/river.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md) | /mcp、/_sites/mcp | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
@@ -46,6 +48,8 @@
 | 公告 notices | `notices`、`visibleNotices(db, theme, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:themes、test:line |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`） | 繳費、賽事、LINE Bot「我的提醒」 | test:portal、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations` | LINE（天氣）、MCP、匯出 | test:river、test:river-weather、test:line |
+| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費呼叫）、`notifications` 資料表 | 賽事、繳費、全站頁首 | test:notifications |
+| 即時事件 realtime | `realtimePublish()`、`realtimeRecheck()`、`background()`；前端事件 `rp:realtime`、`rp:session`；wrangler.jsonc 的 `REALTIME` 綁定 | 通知、登入（登出、改密碼、帳號管理）、日後排船與公告 | test:notifications |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
 | 共用介面 shared | `shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`、`layout.js`、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
 | Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
