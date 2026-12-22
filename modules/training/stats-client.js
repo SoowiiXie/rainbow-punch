@@ -13,7 +13,7 @@ window.rpAttendance = (() => {
   function compactMarkup({ seasons, period, days, stats }) {
     const season = seasons.find(item => item.id === period?.season_ids[0]);
     if (!stats) return '<div class="attendance-compact"><p>目前沒有進行中的賽季。</p><a href="/attendance">查看出席紀錄</a></div>';
-    return `<div class="attendance-compact"><h3>${attendanceEsc(season.name)}出席率</h3><strong>${attendancePercent(stats.season_rate)}</strong><p>${stats.season_rate.days ? `出席 ${stats.present} 日／已確認的練習 ${days.held} 日` : '還沒有已確認的練習日'}${days.pending ? `<br>另有 ${days.pending} 日尚未確認` : ''}</p><p><small>暫定口徑，只供訓練參考。</small></p><a href="/attendance">查看完整紀錄與算法</a></div>`;
+    return `<div class="attendance-compact"><h3>${attendanceEsc(season.name)}・賽季出席率</h3><strong>${attendancePercent(stats.season_rate)}</strong><p>${stats.season_rate.days ? `出席 ${stats.present} 日／已確認的練習 ${days.held} 日` : '還沒有已確認的練習日'}${days.pending ? `<br>另有 ${days.pending} 日尚未確認` : ''}</p><p><small>暫定口徑，只供訓練參考。</small></p><a href="/attendance">查看完整紀錄與算法</a></div>`;
   }
 
   function markup(data) {

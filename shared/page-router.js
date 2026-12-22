@@ -21,7 +21,7 @@ async function page(url, env, request) {
   }
   if (path === '/manifest.webmanifest') return new Response(JSON.stringify(webManifest), { headers: { ...privateHeaders, 'Content-Type': 'application/manifest+json; charset=utf-8' } });
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/sw.js': serviceWorkerScript, '/fees.js': feeScript, '/training.js': trainingScript, '/activities.js': activityScript, '/calendar.js': calendarScript, '/boats.js': boatScript, '/attendance.js': attendanceScript, '/members.js': memberScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/sw.js': serviceWorkerScript, '/fees.js': feeScript, '/training.js': trainingScript, '/activities.js': activityScript, '/calendar.js': calendarScript, '/boats.js': boatScript, '/attendance.js': attendanceScript, '/home.js': homeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -65,7 +65,9 @@ async function page(url, env, request) {
     requireValue(request.method === 'GET', 405, '此操作不適用。');
     content = memberPage(path);
     title = memberViews[path][1];
-    script = '<script src="/members.js" defer></script>';
+    // 首頁另外載入摘要畫面與船次、月曆、出席率元件；members.js 放最後，執行時其他都已就緒。
+    if (path === '/home') connect += ' https://api.open-meteo.com';
+    script = (path === '/home' ? ['home', 'boats', 'calendar', 'attendance'] : []).map(name => `<script src="/${name}.js" defer></script>`).join('') + '<script src="/members.js" defer></script>';
     csp += "; img-src 'self' https://*.line-scdn.net";
   } else if (path === '/fees') {
     csp += "; img-src 'self' blob:";

@@ -86,7 +86,7 @@ for (const [page, active, theme] of [
   [publicOfficial, '/official', 'official'],
   [publicCampaign, '/campaign', 'campaign'],
   [await html('/river'), '/river', 'official'],
-  [await html('/dispatch?theme=campaign'), '/dispatch?theme=campaign', 'campaign'],
+  [await html('/dispatch?theme=campaign'), '/home?theme=campaign', 'campaign'],
   [await html('/central'), '/central', 'official'],
 ]) {
   const nav = page.match(/<nav aria-label="網站導覽">([\s\S]*?)<\/nav>/)?.[1] ?? '';
@@ -98,7 +98,7 @@ for (const [page, active, theme] of [
   const visible = nav.match(/<a [\s\S]*?<\/a>/g).filter(link => !/^<a [^>]* hidden/.test(link)).map(link => link.match(/href="([^"?]+)/)[1]);
   assert.deepEqual(visible.slice(1, 3), ['/home', '/river']);
   assert.equal(visible.length, 5);
-  assert.match(nav, /data-viewer="only-guest">登入／註冊<\/span><span data-viewer="member" hidden>隊員首頁/);
+  assert.match(nav, /data-viewer="only-guest">登入／註冊<\/span><span data-viewer="member" hidden>隊員專區/);
 }
 for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=campaign']]) {
   const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';

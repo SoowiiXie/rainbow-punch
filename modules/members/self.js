@@ -66,6 +66,10 @@ async function writeSelf(db, account, body, source) {
 
 async function selfApi(request, env, path, method, account) {
   const db = env.DB;
+  if (path === '/api/me/home') {
+    requireValue(method === 'GET', 405, '此操作不適用。');
+    return json(await homeSummary(env, account, new URL(request.url).searchParams.get('theme')));
+  }
   if (path === '/api/me') {
     if (method === 'GET') return json(await selfView(db, account));
     requireValue(method === 'PATCH', 405, '此操作不適用。');

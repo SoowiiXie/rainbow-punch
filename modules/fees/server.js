@@ -136,6 +136,11 @@ async function memberFeeApi(request,env,url,method,account) {
   const methods=items.length ? (await sql(db,"SELECT id,name,instructions FROM fee_methods WHERE active=1 ORDER BY CASE id WHEN 'bank_transfer' THEN 0 WHEN 'line_pay' THEN 1 WHEN 'other' THEN 3 ELSE 2 END,name").all()).results : [];
   return json({member:{serial_no:member.serial_no,nickname:member.nickname},items,methods,registration_enabled});
 }
+// 本人待繳合計；隊員首頁使用，判斷與提醒相同。
+async function feeSummary(db,memberId) {
+  const items=(await memberFees(db,memberId)).filter(feeOwed);
+  return {count:items.length,total:items.reduce((sum,item)=>sum+item.amount,0)};
+}
 async function feeReminder(db,memberId) {
   const items=(await memberFees(db,memberId)).filter(feeOwed);
   if(!items.length) return null;

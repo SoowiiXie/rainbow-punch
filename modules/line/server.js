@@ -65,15 +65,6 @@ async function lineNotices(env, event) {
 }
 
 // 天氣與河道：地點與攝影機沿用 river.js（cameraList、riverWeatherLocations），氣象來源同網站使用的 Open-Meteo。
-const lineWeatherConditions = {
-  0: ['☀️', '晴朗'], 1: ['🌤️', '大致晴朗'], 2: ['⛅', '局部多雲'], 3: ['☁️', '陰天'], 45: ['🌫️', '霧'], 48: ['🌫️', '霧淞'],
-  51: ['🌦️', '小毛毛雨'], 53: ['🌦️', '中等毛毛雨'], 55: ['🌧️', '濃密毛毛雨'], 56: ['🌧️', '小凍毛毛雨'], 57: ['🌧️', '濃密凍毛毛雨'],
-  61: ['🌧️', '小雨'], 63: ['🌧️', '中雨'], 65: ['🌧️', '大雨'], 66: ['🌧️', '小凍雨'], 67: ['🌧️', '大凍雨'],
-  71: ['🌨️', '小雪'], 73: ['🌨️', '中雪'], 75: ['🌨️', '大雪'], 77: ['🌨️', '雪粒'],
-  80: ['🌦️', '小陣雨'], 81: ['🌧️', '中等陣雨'], 82: ['🌧️', '強陣雨'], 85: ['🌨️', '小陣雪'], 86: ['🌨️', '大陣雪'],
-  95: ['⛈️', '雷雨'], 96: ['⛈️', '雷雨伴小冰雹'], 99: ['⛈️', '雷雨伴大冰雹'],
-};
-
 async function lineForecasts(places) {
   try {
     const url = new URL('https://api.open-meteo.com/v1/forecast');
@@ -99,7 +90,7 @@ function lineWeatherBubble(camera, forecast) {
   const watch = /^https:\/\//.test(camera.watch_url ?? '') ? camera.watch_url : null;
   const body = [{ type: 'text', text: camera.name, weight: 'bold', size: 'lg', wrap: true }];
   if (typeof current?.time === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(current.time)) {
-    const [icon, description] = lineWeatherConditions[current.weather_code] ?? ['', '—'];
+    const [icon, description] = riverWeatherConditions[current.weather_code] ?? ['', '—'];
     const start = Date.parse(current.time.slice(0, 13) + ':00Z');
     const end = new Date(start + 3600000).toISOString().slice(0, 16);
     const index = forecast.hourly?.time?.indexOf(end) ?? -1;

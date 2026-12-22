@@ -136,11 +136,16 @@ const links = async (cookie, path = '/official') => {
 };
 const guest = await links(null);
 assert.deepEqual([guest.nav, guest.cards], [['/official', '/home', '/river'], ['/home', '/river']], '訪客不列出隊內功能');
-const memberLinks = ['/official', '/home', '/members', '/calendar', '/training', '/activities', '/fees', '/race-entry', '/dispatch', '/river'];
+// 登入後頁首只留隊員專區與幹部後台，其餘功能收進個人選單。
+const memberLinks = ['/home'];
+const menu = html => [...html.match(/<div class="account-panel">([\s\S]*?)<\/div><\/details>/)[1].matchAll(/<a href="([^"?]+)/g)].map(match => match[1]);
 const member = await links(as.one);
 assert.deepEqual([member.nav, member.cards], [memberLinks, ['/home', '/fees', '/dispatch', '/river']]);
 for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');
 assert.deepEqual((await links(as.paused)).nav, memberLinks);
+assert.deepEqual(menu(member.html).sort(), ['/activities', '/attendance', '/calendar', '/dispatch', '/fees', '/members', '/official', '/race-entry', '/river', '/training'], '沒有功能因導覽簡化而失去入口');
+assert.match(guest.html, /data-account-menu data-viewer="member" hidden/);
+assert.match(member.html, /data-account-menu data-viewer="member">/);
 assert.doesNotMatch((await links(null, '/dispatch')).html, /dispatch=1"(?! data-viewer="staff" hidden)/, '訪客看不到幹部排船管理入口');
 for (const [cookie, viewer] of [[as.one, 'member'], [as.plain, 'staff']]) assert.equal((await data(cookie, '/api/notifications/count')).viewer, viewer);
 // 未登入直接開啟受保護頁面：頁面不含資料，API 拒絕。

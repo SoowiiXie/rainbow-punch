@@ -126,6 +126,7 @@ ${!data ? '<p>正在載入…</p>' : entries.length ? entries.map(detail).join('
         await api('/me/training/intentions', { items: [{ day_id: entry.intention.day_id, version: entry.intention.version, ...change }] });
         notice = { tone: 'success', text: change.response ? '✓ 意願已儲存。' : '✓ 已清除，回到未填寫。' };
         draft = null;
+        root.dispatchEvent(new CustomEvent('rp:intention', { bubbles: true })); // 供首頁更新摘要
       } catch (error) {
         notice = { tone: 'error', text: error.status ? error.message : '無法連線，尚未儲存，請稍後再試。' };
         if (error.status === 409) draft = null; // 狀態已變更，重新載入最新內容

@@ -14,3 +14,4 @@
 - 證號 `member_profiles.national_id`：身分證與新舊式居留證共用，只檢查 10 碼格式，不驗檢查碼。完整號碼只出現在本人頁、超管單一隊員賽務資料與賽事 CSV；賽事名單遮罩、隊員清單只有有無、提醒只列欄位名稱，不進 MCP、業務匯出與稽核。
 - 查詢主檔給排船等一般幹部功能時用 `dispatchMemberColumns`，不要用 `SELECT *`，避免帶出社群帳號。
 - 權限：清單 `GET /api/admin/member-profiles` 供 member_management、race、dispatch，欄位依權限不同（`memberListFields`）；單筆賽務資料、照片、歷史賽事需 race；認領連結與 Bot 解除綁定限超管。
+- `GET /api/me/home` 由 self.js 分派，內容在 [home](../home/README.md)；首頁畫面也在該模組。

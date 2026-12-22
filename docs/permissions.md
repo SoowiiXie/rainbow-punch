@@ -2,7 +2,7 @@
 
 更新：2026/12/22（第七階段 7-2）。程式定義只在 `auth/access.js`，資料存 `accounts.role` 與 `account_roles`。
 
-> 第七階段進度（2026/12/23）：7-1～7-6 已完成，本文件已更新；7-7 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-7 已完成，本文件已更新；7-8 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 帳號等級
 
@@ -86,3 +86,9 @@
 - 隊員只看得到自己的結果與是否已確認，看不到備註與其他人的紀錄。
 - 出席率：隊員只看得到自己的統計；全隊與他人的統計只限 `training` 與超管，`dispatch`、`finance` 都不行。
 - 財務日後由伺服器端讀取已完成日期的必要欄位，不含備註，也不因此取得訓練後台。
+
+## 隊員首頁（7-7）
+
+- `GET /api/me/home` 登入即可，隊員取自 session，不接受編號。只含本人的暱稱、下一次練習、費用合計、待確認賽事數與提醒；公告與活動沿用原本的可見範圍。
+- 沒有連結隊員主檔的帳號（含幹部、超管）只看得到公告與活動，不會顯示任何人的練習、費用或船次。
+- 導覽簡化只影響入口顯示，各頁面與 API 的權限沒有改變。

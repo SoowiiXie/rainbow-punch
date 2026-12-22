@@ -20,6 +20,7 @@ const navIcons = {
   '/members': navIcon('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/>'),
   '/calendar': navIcon('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>'),
   '/training': navIcon('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13"/>'),
+  '/attendance': navIcon('<circle cx="12" cy="12" r="8.5"/><path d="m8 12.3 2.7 2.7L16 9.5"/>'),
   '/activities': navIcon('<path d="M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Z"/><path d="M14 6v2m0 3v2m0 3v2"/>'),
   '/race-entry': navIcon('<path d="M6 21V4m0 1c4-2.4 7 2 12 0v9c-5 2-8-2.4-12 0"/>'),
   '/fees': navIcon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2"/>'),
@@ -46,6 +47,17 @@ function navItem(href, label, icon, current, attributes = '') {
   return `<a href="${href}"${current ? ' aria-current="page"' : ''}${attributes}>${graphic}${label}</a>`;
 }
 
+// 頁首「隊員專區」涵蓋的頁面，含登入與註冊。
+const memberSection = ['/home', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
+
+// 個人選單：所有隊員功能、公開首頁與登出。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
+function accountMenu(path, theme, viewer, homeHref) {
+  const link = (href, label, current) => `<a href="${href}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="個人選單"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
+<div class="account-panel">${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav, campaignNav }) => link(themedUrl(url, theme), theme === 'campaign' ? campaignNav ?? nav : nav, url === path)).join('')}
+${link(homeHref, '公開首頁', path === '/' || path === homeHref)}<button type="button" class="subtle" data-account-logout>登出</button><p data-account-status role="status"></p></div></details>`;
+}
+
 function shell(title, body, path, theme, script = '', viewer = 'guest') {
   const campaign = theme === 'campaign';
   const homeHref = campaign ? '/campaign' : '/official';
@@ -64,19 +76,20 @@ function shell(title, body, path, theme, script = '', viewer = 'guest') {
 <meta name="theme-color" content="${path === '/central' ? '#171743' : campaign ? '#0879C9' : '#102C49'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icon-180.png"><meta name="apple-mobile-web-app-title" content="隊務">
 <script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
-<header class="top"><div class="wrap top-inner">
+<header class="top" data-level="${viewer}"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
-<div class="notifications" data-notifications hidden><button type="button" aria-label="通知" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
-<div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="通知清單" hidden></div></div>
-<nav aria-label="網站導覽">${navItem(homeHref, campaign ? '競選總部' : '首頁', navIcons.home, path === '/' || path === homeHref)}
-${routes.map(({ url, viewer: minimum, nav, guestNav, campaignNav }) => {
-  // 登入與註冊相關頁面都算在「隊員首頁」之下。
-  const current = url === (['/register', '/reset-password'].includes(path) ? '/home' : path);
+<nav aria-label="網站導覽">${navItem(homeHref, campaign ? '競選總部' : '首頁', navIcons.home, path === '/' || path === homeHref, viewerAttribute(viewer, 'guest', true))}
+${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, viewer: minimum, bar, nav, guestNav, campaignNav }) => {
   const label = guestNav ? `<span${viewerAttribute(viewer, 'guest', true)}>${guestNav}</span><span${viewerAttribute(viewer, 'member')}>${nav}</span>` : campaign ? campaignNav ?? nav : nav;
-  return navItem(themedUrl(url, theme), label, navIcons[url], current, viewerAttribute(viewer, minimum));
+  // 登入後的頁首只有「隊員專區」與「幹部後台」；隊員的各功能頁都算在隊員專區之下。
+  const current = url === '/home' ? memberSection.includes(path) : url === path;
+  return navItem(themedUrl(url, theme), label, navIcons[url], current, viewerAttribute(viewer, minimum, !bar));
 }).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a>
-<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}歐噴槳</a></nav></div></header>
+<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}歐噴槳</a></nav>
+<div class="notifications" data-notifications hidden><button type="button" aria-label="通知" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
+<div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="通知清單" hidden></div></div>
+${accountMenu(path, theme, viewer, homeHref)}</div></header>
 ${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>

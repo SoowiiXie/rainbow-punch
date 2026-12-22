@@ -6,7 +6,6 @@
   const flash = document.querySelector('[data-member-flash]');
   const lineCode = takeLineResult();
   const { view } = root.dataset;
-  const theme = document.body.dataset.theme === 'campaign' ? '?theme=campaign' : '';
   // 登入後要回到的站內頁面：首頁與註冊頁看 ?next=，其他頁面就是自己。
   const nextPath = safeReturnPath(['home', 'register'].includes(view) ? new URL(location.href).searchParams.get('next') : location.pathname + location.search);
   const lineLoginUrl = '/line/login?next=' + encodeURIComponent(nextPath ?? '/home');
@@ -96,6 +95,7 @@ ${password('password', '密碼（至少 4 字元）', 'new-password')}${showPass
   // ---- 登入 ----
   function showLogin() {
     me = null;
+    root.closest('main').classList.remove('home-ready');
     root.innerHTML = `<section class="admin-card auth-card login-card"><h2>登入或註冊</h2>
 <div class="login-line"><a class="button line-button" href="${esc(lineLoginUrl)}${lineCode === 'retry' ? '&amp;retry=1' : ''}">使用 LINE 登入或註冊</a>
 <p>第一次使用請按上面的按鈕，用 LINE 驗證後設定帳號密碼。</p><p class="line-divider">或用帳號密碼</p></div>
@@ -145,28 +145,12 @@ ${password('password', '密碼（至少 4 字元）', 'new-password')}${showPass
   const raceForm = member => editForm('race', collapsible('賽務資料', racePurpose, raceFields(member)), '儲存賽務資料');
   const photoCard = () => `<section class="admin-card"><h2>參賽照片<small>（選填）</small></h2><div data-status="photo" role="status" aria-live="polite"></div><div data-photo>${photoContent()}</div></section>`;
 
-  // ---- 隊員首頁 ----
-  const reminderCards = ({ reminders, incomplete }) => `${reminders.map(({ title, items, action }) => `<div class="member-reminder"><h3>${esc(title)}</h3>
-<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul><a class="button dark" href="${esc(action.url)}">${esc(action.label)}</a></div>`).join('')}
-${incomplete ? '<p>部分提醒暫時無法載入，請稍後重新整理。</p>' : reminders.length ? '' : '<p>目前沒有待辦事項。</p>'}`;
-  const scopeLabels = { member: '隊內公告', staff: '幹部公告' };
-  const noticeCards = notices => notices.length ? notices.map(notice => `<article class="member-notice"><p><small>${esc([notice.category, notice.publish_date, ...(notice.pinned ? ['置頂'] : []), scopeLabels[notice.viewer_scope] ?? '公開公告'].join(' · '))}</small></p>
-<h3>${esc(notice.title)}</h3><p class="notice-body">${esc(notice.body)}</p>${notice.link_url ? `<a class="button dark" href="${esc(notice.link_url)}" target="_blank" rel="noopener noreferrer">${esc(notice.link_label)}</a>` : ''}</article>`).join('') : '<p>目前沒有公告。</p>';
-
+  // ---- 隊員首頁：畫面在 modules/home/member-home.js ----
   async function showHome() {
-    const account = await signedIn();
-    if (!account) return;
+    if (!await signedIn()) return;
     // 已登入又帶著返回頁（例如從繳費頁過來）就直接過去。
     if (nextPath && nextPath !== '/home' && !lineCode) { location.replace(nextPath); return; }
-    const [personal, notices] = await Promise.all([api('/me/reminders'), api('/notices' + theme).catch(() => null)]);
-    const { member } = personal;
-    const link = (path, label) => `<a class="button subtle" href="${path}${theme}">${label}</a>`;
-    root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname)}</h2>${member.active ? '' : inactiveNote}</section>
-<section class="admin-card"><h2>待辦提醒</h2>${reminderCards(personal)}</section>` : noMemberCard(account)}
-<section class="admin-card"><h2>隊員功能</h2><div class="admin-actions">${member ? link('/members', '我的資料') + link('/calendar', '行事曆') + link('/training', '練習意願') + link('/activities', '活動') + link('/fees', '我的繳費') + link('/race-entry', '我的賽事與補件') : link('/members', '帳號設定')}
-${link('/dispatch', '我的船次')}${link('/river', '河道監控與天氣')}</div></section>
-<section class="admin-card"><h2>公告</h2>${notices ? noticeCards(notices.notices) : '<p>公告暫時無法載入，請稍後重新整理。</p>'}</section>
-${accountCard(account)}`;
+    await window.rpHome.mount(root);
   }
 
   // ---- 我的賽事與補件 ----

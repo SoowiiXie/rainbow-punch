@@ -7,7 +7,32 @@ document.addEventListener('rp:viewer', ({ detail }) => {
     const [, only, minimum] = element.dataset.viewer.match(/^(only-)?(.+)$/);
     element.hidden = only ? detail !== minimum : levels.indexOf(detail) < levels.indexOf(minimum);
   }
+  document.querySelector('.top').dataset.level = detail;
 });
+
+// 個人選單：暱稱、點外面或按 Esc 收合、登出。
+(() => {
+  const menu = document.querySelector('[data-account-menu]');
+  if (!menu) return;
+  document.addEventListener('rp:account', ({ detail: name }) => {
+    menu.querySelector('[data-account-name]').textContent = name;
+    menu.querySelector('[data-account-initial]').textContent = [...name][0] ?? '';
+    menu.querySelector('summary').setAttribute('aria-label', name + '的個人選單');
+  });
+  document.addEventListener('click', event => { if (menu.open && !event.composedPath().includes(menu)) menu.open = false; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  menu.querySelector('[data-account-logout]').addEventListener('click', async ({ currentTarget: button }) => {
+    const status = menu.querySelector('[data-account-status]');
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (!response.ok && response.status !== 401) throw new Error();
+      // 先讓通知與本機推播訂閱收尾，再回到登入頁。
+      document.dispatchEvent(new CustomEvent('rp:session', { detail: '/logout' }));
+      setTimeout(() => location.assign('/home'), 300);
+    } catch { status.textContent = '登出失敗，請稍後再試。'; button.disabled = false; }
+  });
+})();
 
 (() => {
   const loader = document.querySelector('#site-navigation-loading');

@@ -59,6 +59,7 @@
       if (!status.signed_in) { signedOut(); return; }
       root.hidden = false;
       announce(status.viewer);
+      document.dispatchEvent(new CustomEvent('rp:account', { detail: status.name }));
       showUnread(status.unread);
       if (status.realtime) siteRealtime.start();
       devicePush.sync(status.session).catch(() => {});

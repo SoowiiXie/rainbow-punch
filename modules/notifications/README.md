@@ -12,7 +12,7 @@
 「待辦提醒」（未繳款、缺件）是另一件事，由 [home](../home/README.md) 的 `selfReminders()` 即時計算，不要轉存成通知。
 
 - server.js：`notify()` 與通知 API；recipients.js：收件人輔助函式；push.js：推播訂閱與傳送。
-- client.js：頁首鈴鐺；push-client.js：這台裝置的推播設定；service-worker.js：輸出 /sw.js。
+- client.js：頁首鈴鐺；`/api/notifications/count` 另回傳 `name`，以 `rp:account` 事件供個人選單顯示暱稱；push-client.js：這台裝置的推播設定；service-worker.js：輸出 /sw.js。
 - 資料表 `notifications`（0031）：以帳號為對象，`(account_id, event_key)` 唯一。`push_subscriptions`（0032）：一列為一台裝置的一個瀏覽器。
 - 測試 npm run test:notifications、npm run test:push。
 

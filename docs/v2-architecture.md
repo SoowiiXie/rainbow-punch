@@ -4,7 +4,7 @@
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-6 已完成，本文件已更新；7-7 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-7 已完成，本文件已更新；7-8 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -403,7 +403,7 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 
 **個人行事曆**：各模組提供 `(db, memberId, from, to) => 事件清單`，加進 `modules/calendar/server.js` 的 `calendarProviders` 就會出現在月曆與匯出；沒有獨立資料表。格式見 [calendar](../modules/calendar/README.md)。
 
-**導覽與頁面**：新增頁面時在 `shared/page-router.js` 註冊、在 `shared/page-shell.js` 的 `routes` 加一筆並指定最低身分，導覽與首頁卡片會自動依身分顯示。入口只是顯示，不是權限：
+**導覽與頁面**：新增頁面時在 `shared/page-router.js` 註冊、在 `shared/page-shell.js` 的 `routes` 加一筆並指定最低身分，個人選單與首頁卡片會自動依身分顯示；登入後頁首只有加上 `bar: true` 的入口，請保持精簡。隊員首頁的區塊見 [home](../modules/home/README.md)。入口只是顯示，不是權限：
 
 ```js
 { url: '/training', viewer: 'member', nav: '練習意願' } // guest 所有人、member 登入後、staff 幹部

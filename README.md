@@ -39,7 +39,7 @@
 | **練習意願與訓練管理** | 幹部建立賽季、批次產生週末練習日、設定開放與截止；隊員逐日或批次填寫參加、不參加、尚未確定，彼此看不到；教練可查看意願、代填及個別限時開放 | `/training`、`/central?admin=training` |
 | **個人行事曆** | 月曆整合本人的練習意願、已報名的活動與賽事，可直接修改意願；可單次加入 Google 日曆或下載 ICS，標題保持中性 | `/calendar` |
 | **活動與賽事報名** | 幹部建立一般活動或賽事、上傳封面、設定報名與修改期限；隊員自行報名、取消、重新報名，不需審核。賽事報名自動帶入已填的賽務資料，並與賽事名單保持一致 | `/activities`、`/central?admin=activities` |
-| **隊員首頁** | 登入後查看練習意願、待繳款項、賽事缺件提醒，以及自己看得到的公告；公告分公開、隊內、幹部三種可見範圍 | `/home` |
+| **隊員首頁** | 登入後集中查看下一次練習與天氣、待確認賽事、未繳費用、待辦提醒、近期活動、公告、本週船次、行事曆與出席率；公告分公開、隊內、幹部三種可見範圍 | `/home` |
 | **手機管理介面** | 功能選單預設收合、支援直達匯入與設定分頁、既有業務 JSON 匯出（不含賽務個資、繳費資料及附件） | `/central` |
 
 ## 畫面預覽
@@ -103,6 +103,7 @@ npm run test:races
 npm run test:fees
 npm run test:line
 npm run test:themes
+npm run test:home
 npm run test:training
 npm run test:activities
 npm run test:calendar

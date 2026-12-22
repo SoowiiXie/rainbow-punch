@@ -6,8 +6,43 @@
 - 資料：site_settings、公告由 modules/notices/public.js 提供。開關競選頁不可改變公告可見範圍。
 - MCP theme_manage；測試 node tests/themes.mjs。
 
-## 隊員首頁與提醒
+## 隊員首頁 `/home`
 
-- /home 頁面在 modules/members/client.js 的 `showHome()`；staff.js 為幹部後台首頁。
+登入後的隊員入口。登入、註冊畫面由 `modules/members/client.js` 處理，登入後呼叫 `window.rpHome.mount(元素)`。
+
+| 區塊 | 資料來源 | 規則 |
+|---|---|---|
+| 下一次練習 | `nextPractice()` | 已公布的本人船次與填「參加」的練習日取較早者；有船顯示時間，否則「時間待公布」；都沒有時提示可填幾日。不計草稿、已取消、當天已結束的船 |
+| 天氣與河道監控入口 | [river](../river/README.md) 的 `riverForecastPlace()`、`riverDayForecast()` | 日期在預報範圍（含今天共 16 天）且地點對得上監控地點才顯示；有船看練習時段，否則看全天。首頁不載入攝影機 |
+| 待確認賽事 | `memberActivities()` | 開放報名中且本人未回覆。已報名但缺資料屬於待辦提醒，兩者分開 |
+| 未繳費用 | fees 的 `feeSummary()` | 使用 `feeOwed()`，首頁不自行計算 |
+| 待辦提醒 | reminders.js 的 `selfReminders()` | 與 LINE Bot 相同 |
+| 近期活動 | `memberActivities()`，卡片 `window.rpActivityCards` | 最多六張、由近到遠；已取消的只有報名過才顯示 |
+| 隊內公告 | notices 的 `visibleNotices()` | 可見範圍、置頂順序不變；先列 4 則，可展開全部 |
+| 本週船次、行事曆、本季出席率 | `rpBoats`、`rpCalendar`、`rpAttendance` 的 `mount()` | 各元件自行取資料與處理空狀態 |
+
+- summary.js：`GET /api/me/home`，登入即可，只含本人資料。單一來源失敗時該欄為 `null`，其他照常。沒有連結隊員主檔的帳號只有公告與活動。
+- 在月曆改意願後，元件送出 `rp:intention`，首頁重新取一次摘要；沒有定時輪詢。
 - reminders.js：`GET /api/me/reminders`。每種提醒是一個 `(db, memberId) => 提醒或 null` 函式，寫在負責的模組並加入 `reminderProviders`，格式見檔案註解；不另存資料。只放本人資料，不得含證號或聯絡內容。單一來源失敗時其他照常顯示，並標示 `incomplete`。
-- 測試 npm run test:portal。
+- staff.js 為幹部後台首頁。
+- 測試 npm run test:home、npm run test:portal。
+
+## 修改首頁介面（子賢）
+
+後端與介面分開，改版面不需要動 API、資料庫或權限。
+
+| 想改 | 檔案 |
+|---|---|
+| 首頁的區塊順序、標題、文字、按鈕 | `modules/home/member-home.js` 的 `mount()` 與各區塊函式 |
+| 首頁的顏色、間距、手機／桌面欄位 | `shared/site.css` 的「隊員首頁」段落 |
+| 活動卡片（活動頁共用） | `modules/activities/cards.js`、site.css「活動卡片與封面」 |
+| 頁首、個人選單、頁尾 | `shared/layout.js`；樣式在 site.css「登入後的頁首」段落 |
+| 頁首要直接顯示哪些入口 | `shared/page-shell.js` 的 `routes`：有 `bar: true` 的在頁首，其餘在個人選單 |
+| 船次、月曆、出席率的內容 | `modules/dispatch/member-boats.js`、`modules/calendar/component.js`、`modules/training/stats-client.js`；獨立頁面也使用，改動兩邊都要看 |
+
+1. 同步 `main`，修改上列檔案；不要改 `dist/`。
+2. `npm run build && npm run validate && npm run test:home && npm run test:themes`。改到頁首再跑 `npm run test:beta-data`。
+3. 用手機寬度（約 390px）與桌面各看一次，不固定高度；確認沒有橫向捲動。
+4. 顯示使用者輸入的文字一律經過 `esc()`。需要新資料欄位時，請負責該資料的模組提供，不要在畫面計算費用或權限。
+
+請保留 Logo、吉祥物、AI 協作署名，以及主畫面 App 的中性名稱與圖示。

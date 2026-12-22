@@ -5,6 +5,7 @@
 - registrations.js：報名狀態的**唯一寫入入口** `saveRegistrations()`、本人報名 `registerSelf()`、期限判斷 `activityWindow()`。
 - server.js：隊員 API、幹部 API、封面、發布與取消。
 - contract.js：給財務與行事曆的唯讀函式，見下方。
+- cards.js：活動卡片與狀態文字，`window.rpActivityCards`，活動頁與隊員首頁共用。
 - page.js、client.js：`/activities`（`?id=` 為詳情）；admin.js、admin-actions.js：後台「活動管理」。
 - 分類管理共用 `shared/categories.js` 與 `shared/category-admin.js`（公告也用同一套）。
 - 測試 `npm run test:activities`。
@@ -128,6 +129,6 @@ const events = await memberActivityEvents(db, memberId, '2027-03-01', '2027-03-3
 
 ## 子賢接手
 
-- 一般活動的版面在 client.js 與 `shared/site.css` 的「活動卡片與封面」區塊；沒有封面時顯示日期底色版面。封面只用自有或已授權的圖片。
+- 一般活動的版面在 client.js，卡片在 cards.js，樣式在 `shared/site.css` 的「活動卡片與封面」區塊；沒有封面時顯示日期底色版面。封面只用自有或已授權的圖片。
 - 7-7 首頁圖卡直接用 `GET /api/activities`，由前端取前六筆；這裡沒有限制活動數量。
 - 新欄位或新規則若會影響報名狀態，請改 registrations.js，不要另開寫入路徑。

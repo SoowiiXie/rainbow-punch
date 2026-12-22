@@ -18,18 +18,6 @@ function startRiverWeather(container) {
     wind_speed_unit: 'kmh',
   });
 
-  const conditions = {
-    0: ['☀️', '晴朗'], 1: ['🌤️', '大致晴朗'], 2: ['⛅', '局部多雲'], 3: ['☁️', '陰天'],
-    45: ['🌫️', '霧'], 48: ['🌫️', '霧淞'],
-    51: ['🌦️', '小毛毛雨'], 53: ['🌦️', '中等毛毛雨'], 55: ['🌧️', '濃密毛毛雨'],
-    56: ['🌧️', '小凍毛毛雨'], 57: ['🌧️', '濃密凍毛毛雨'],
-    61: ['🌧️', '小雨'], 63: ['🌧️', '中雨'], 65: ['🌧️', '大雨'],
-    66: ['🌧️', '小凍雨'], 67: ['🌧️', '大凍雨'],
-    71: ['🌨️', '小雪'], 73: ['🌨️', '中雪'], 75: ['🌨️', '大雪'], 77: ['🌨️', '雪粒'],
-    80: ['🌦️', '小陣雨'], 81: ['🌧️', '中等陣雨'], 82: ['🌧️', '強陣雨'],
-    85: ['🌨️', '小陣雪'], 86: ['🌨️', '大陣雪'],
-    95: ['⛈️', '雷雨'], 96: ['⛈️', '雷雨伴小冰雹'], 99: ['⛈️', '雷雨伴大冰雹'],
-  };
   const states = panels.map(panel => ({ panel, time: '' }));
   let lastAttempt = -Infinity;
   let timer;
@@ -67,7 +55,7 @@ function startRiverWeather(container) {
       return;
     }
     const { panel } = state;
-    const [icon, description] = conditions[current.weather_code] ?? ['','—'];
+    const [icon, description] = riverWeatherConditions[current.weather_code] ?? ['','—'];
     const rain = rainPeriod(forecast.hourly, time);
     const field = (name, value) => { panel.querySelector('[data-weather-' + name + ']').textContent = value; };
     field('icon', current.is_day === 0 && [0,1].includes(current.weather_code) ? '🌙' : icon);

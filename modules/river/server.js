@@ -115,6 +115,16 @@ const riverWeatherLocations = {
   dajia: [25.0743, 121.5303],
 };
 
+// 練習地點對應的氣象座標：以啟用中監控地點的名稱比對（例如「百齡碼頭」對應「百齡」）。沒有或同時符合多個地點時回傳 null，不猜測。
+async function riverForecastPlace(env, venue) {
+  const key = normalizeName(venue ?? '');
+  if (!key) return null;
+  const found = (await cameraList(env, true)).filter(camera => Object.hasOwn(riverWeatherLocations, camera.id) && [camera.location, camera.name].some(name => key.includes(normalizeName(name))));
+  if (new Set(found.map(camera => camera.location)).size !== 1) return null;
+  const [latitude, longitude] = riverWeatherLocations[found[0].id];
+  return { name: found[0].location, latitude, longitude };
+}
+
 function riverWeather(cameraId, name) {
   if (!Object.hasOwn(riverWeatherLocations, cameraId)) return '';
   const [latitude, longitude] = riverWeatherLocations[cameraId];

@@ -3,7 +3,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import worker from '../dist/server/index.js';
 
-const source = await readFile(new URL('../modules/river/weather.js', import.meta.url), 'utf8');
+const conditions = await readFile(new URL('../modules/river/conditions.js', import.meta.url), 'utf8');
+const source = conditions + await readFile(new URL('../modules/river/weather.js', import.meta.url), 'utf8');
 const points = [[25.0743,121.5303],[25.081,121.518],[25.0915,121.511]];
 const panels = points.map(([lat,lon]) => {
   const fields = new Map();
@@ -105,3 +106,21 @@ assert.match(await pageWithoutCameraRead.text(), /data-river-loading/);
 const fallback=await worker.fetch(new Request('https://test.example/river?view=full'),{DB});
 assert.match(await fallback.text(),/data-weather-lat=/);
 console.log('Verified camera routing, batching and units, midnight precipitation, visible-only scheduling, stale fallback and matching CSP in both themes.');
+
+// 隊員首頁使用的單日預報：有時段只看該時段，沒有時段看全天；只查一個地點。
+const forecastSource = conditions + await readFile(new URL('../modules/river/forecast.js', import.meta.url), 'utf8');
+async function forecast(body, args, ok = true) {
+  let asked;
+  const run = runInNewContext(forecastSource + '\nriverDayForecast;', { URL, URLSearchParams, AbortSignal, fetch: async (url, options) => { asked = { url, options }; return { ok, json: async () => body }; } });
+  return [await run({ latitude: 25.0915, longitude: 121.511 }, '2027-01-09', ...args).then(value => value && { ...value }), asked];
+}
+const hours = Array.from({ length: 24 }, (_, hour) => '2027-01-09T' + String(hour).padStart(2, '0') + ':00');
+const hourly = { time: hours, weather_code: hours.map((_, hour) => hour === 10 ? 61 : hour === 20 ? 95 : 1), temperature_2m: hours.map((_, hour) => 10 + hour * 0.5), precipitation_probability: hours.map((_, hour) => hour), wind_gusts_10m: hours.map((_, hour) => hour * 2) };
+let [timed, asked] = await forecast({ hourly }, ['09:00', '10:30']);
+assert.deepEqual(timed, { icon: '🌧️', description: '小雨', temperature: '15–16 °C', rain: 11, gust: 22 });
+assert.deepEqual([asked.url.searchParams.get('start_date'), asked.url.searchParams.get('end_date'), asked.url.searchParams.has('daily'), asked.options.credentials], ['2027-01-09', '2027-01-09', false, 'omit']);
+[timed, asked] = await forecast({ daily: { weather_code: [3], temperature_2m_min: [14.4], temperature_2m_max: [19.6], precipitation_probability_max: [null], wind_gusts_10m_max: [30] } }, []);
+assert.deepEqual([timed, asked.url.searchParams.has('hourly')], [{ icon: '☁️', description: '陰天', temperature: '14–20 °C', rain: null, gust: 30 }, false]);
+assert.equal((await forecast({ daily: {} }, []))[0], null, '沒有預報資料');
+await assert.rejects(forecast({}, [], false));
+console.log('Verified single-day practice forecast.');

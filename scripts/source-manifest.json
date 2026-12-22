@@ -40,6 +40,7 @@
     "modules/training/schedule.js",
     "modules/training/self.js",
     "modules/home/reminders.js",
+    "modules/home/summary.js",
     "shared/dispatch-helpers.js",
     "modules/dispatch/practice.js",
     "modules/members/validation.js",
@@ -58,6 +59,7 @@
     "modules/calendar/server.js",
     "modules/members/public.js",
     "modules/dispatch/sheets.js",
+    "modules/river/conditions.js",
     "modules/river/server.js",
     "modules/export/server.js",
     "mcp/schema.js",
@@ -125,6 +127,7 @@
     ],
     "riverScript": [
       "modules/river/public.js",
+      "modules/river/conditions.js",
       "modules/river/weather.js"
     ],
     "navigationScript": [
@@ -147,11 +150,18 @@
     ],
     "activityScript": [
       "shared/calendar-links.js",
+      "modules/activities/cards.js",
       "modules/activities/client.js"
     ],
     "attendanceScript": [
       "modules/training/stats-view.js",
       "modules/training/stats-client.js"
+    ],
+    "homeScript": [
+      "modules/activities/cards.js",
+      "modules/river/conditions.js",
+      "modules/river/forecast.js",
+      "modules/home/member-home.js"
     ],
     "trainingScript": [
       "modules/training/client.js"

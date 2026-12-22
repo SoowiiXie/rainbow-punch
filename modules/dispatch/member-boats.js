@@ -72,7 +72,7 @@ ${boat.kind || boat.training ? `<p>${[boat.kind, boat.training].filter(Boolean).
       const missing = wanted && !boats.some(boat => boat.date === wanted);
       const tabs = boats.length > 1 ? `<div class="boat-tabs" role="group" aria-label="選擇船次">${boats.map((boat, index) => `<button type="button" class="subtle" data-boats-open="${index}" aria-pressed="${index === selected}"><strong>${dateLabel(boat.date)} ${boat.starts}</strong><span>${esc(boat.name)}${boat.status === 'cancelled' ? '（已取消）' : ''}</span></button>`).join('')}</div>` : '';
       root.innerHTML = `${missing ? `<p>${dateLabel(wanted)} 沒有你的已公布船次。</p>` : ''}${tabs}
-${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected])}</article>` : `<section class="admin-card"><p>${past ? '最近 100 天沒有你的船次紀錄。' : '目前沒有你的已公布船次，公布後會通知你。'}</p></section>`}
+${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected])}</article>` : `<section class="admin-card"><p>${past ? '最近 100 天沒有你的船次紀錄。' : (days < 30 ? '接下來 ' + days + ' 天' : '目前') + '沒有你的已公布船次，公布後會通知你。'}</p></section>`}
 ${history ? `<div class="admin-actions"><button type="button" class="subtle" data-boats-past>${past ? '回到接下來的船次' : '查看過去的船次'}</button></div>` : ''}`;
     }
 

@@ -23,16 +23,7 @@
     flash.textContent = text;
   }
 
-  const when = item => !item.start_date ? '日期待公布' : dateLabel(item.start_date) + (item.start_time ? ' ' + item.start_time : '') +
-    (item.end_date && item.end_date !== item.start_date ? ' – ' + dateLabel(item.end_date) + (item.end_time ? ' ' + item.end_time : '') : item.end_time ? '–' + item.end_time : '');
-  const tag = (text, response) => response ? `<span class="training-chip" data-response="${response}">${text}</span>` : `<span class="admin-tag">${text}</span>`;
-  const status = item => item.state === 'cancelled' ? tag('已取消', 'no') : item.my_status === 'joined' ? tag('已報名', 'yes') : item.my_status === 'declined' ? tag('不參加', 'none')
-    : { open: tag('報名中', 'maybe'), not_open: tag('尚未開放報名'), closed: tag('報名已截止') }[item.state];
-  // 沒有封面時以日期與類型排版，不顯示破圖。
-  const cover = item => item.cover_url ? `<img class="activity-cover" src="${esc(item.cover_url)}" alt="" loading="lazy">`
-    : `<div class="activity-cover activity-cover-empty" data-kind="${item.kind}" aria-hidden="true"><span>${item.start_date ? dateLabel(item.start_date) : esc(item.category ?? '活動')}</span></div>`;
-  const tags = item => `<p class="activity-tags">${status(item)}${item.kind === 'race' ? tag('賽事') : ''}${item.category ? tag(esc(item.category)) : ''}</p>`;
-  const card = item => `<li><a class="activity-card" href="/activities?id=${item.id}">${cover(item)}<div><h3>${esc(item.title)}</h3><p>${when(item)}${item.venue ? '<br>' + esc(item.venue) : ''}</p>${tags(item)}</div></a></li>`;
+  const { when, cover, tags, card } = window.rpActivityCards;
 
   function renderList() {
     const past = item => item.start_date && (item.end_date ?? item.start_date) < page.today;
