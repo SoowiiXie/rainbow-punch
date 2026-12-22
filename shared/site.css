@@ -393,6 +393,9 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .admin-form fieldset{display:grid;gap:.2rem;margin:0;padding:.5rem .8rem;border:1px solid #95869d;border-radius:4px;min-width:0}.admin-form fieldset[hidden]{display:none}.admin-form legend{font-weight:650;padding:0 .3rem}
 #account-results h3{margin:1.1rem 0 .5rem}
 
+/* 依登入身分顯示的入口 */
+[data-viewer][hidden]{display:none!important}
+
 /* 通知鈴鐺 */
 .notifications{position:relative;order:1}.notifications[hidden],.notification-panel[hidden],.notification-badge[hidden]{display:none}
 .notifications>button{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}.notifications>button:hover,.notifications>button[aria-expanded="true"]{background:#eaf7ff}

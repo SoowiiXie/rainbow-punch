@@ -1,4 +1,4 @@
-function dispatchPage({ boats, namesPublic }, date, theme) {
+function dispatchPage({ boats, namesPublic }, date, theme, viewer) {
   const practices = new Map();
   for (const boat of boats) {
     const key = [boat.date, boat.venue, boat.starts, boat.ends].join('|');
@@ -24,6 +24,6 @@ function dispatchPage({ boats, namesPublic }, date, theme) {
   ${theme === 'campaign' ? '<input type="hidden" name="theme" value="campaign">' : ''}
   <label>查詢日期 <input type="date" name="date" value="${dispatchText(date)}" required></label>
   <button>查看</button>${date ? `<a href="${themedUrl('/dispatch',theme)}">回近期場次</a>` : ''}</form>
-  <a href="${escapeHtml(themedUrl('/central',theme,'dispatch=1'))}">幹部排船管理</a></div>
+  <a href="${escapeHtml(themedUrl('/central',theme,'dispatch=1'))}"${viewerAttribute(viewer, 'staff')}>幹部排船管理</a></div>
   ${sections || '<p class="empty">目前沒有符合的公開排船。</p>'}</div></main>`;
 }

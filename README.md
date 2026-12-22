@@ -27,11 +27,11 @@
 
 | 模組 | 說明 | 入口 |
 | --- | --- | --- |
-| **排船系統** | 支援 Google Sheets 唯讀直讀（預設來源＋最多 8 個額外來源）與矩形複製貼上匯入、左右槳側重量與差值核對、匯入確認後直接發布（預設公開）、公開快照查詢 | `/dispatch`、`/central?dispatch=1` |
+| **排船系統** | 支援 Google Sheets 唯讀直讀（預設來源＋最多 8 個額外來源）與矩形複製貼上匯入、左右槳側重量與差值核對、匯入確認後直接發布（預設公開）、公開快照查詢 | `/dispatch`（公開頁只有場次與船型）、`/central?dispatch=1` |
 | **河道監控** | 集中顯示啟用中的即時影像／YouTube 直播與外部備援連結，定時刷新不儲存畫面 | `/river`、`/central?river=1` |
 | **首頁與公告管理** | 支援正式版與競選主題切換，公告可設定 `shared`、`official` 或 `campaign` 顯示範圍與排程日期 | `/`、`/central` |
 | **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，Worker 定義 13 項 MCP 工具，涵蓋公告、排船、匯入、帳號、賽事、繳費及一般業務匯出；實際外掛可用版本視 Sites relay 發布 | 私人 ChatGPT 外掛 |
-| **賽事報名與隊員登錄**（Muse 主導） | 為一百多位隊員設計的賽事報名系統，取代幹部用試算表與群組訊息逐一追資料：隊員賽務資料登錄一次、每場賽事自動帶出，幹部以編號、綽號或姓名搜尋選出含備取的名單，系統即時標示缺件與久未更新警告，隊員以限時連結（免帳號）補齊或更正自己的資料與照片。含固定賽事欄位與可自定義船別、賽務權限分級、CSV 匯出、R2 private bucket 照片儲存與縮圖預覽、稽核紀錄 | `/central?admin=races`、`/central?admin=member-list` |
+| **賽事報名與隊員登錄**（Muse 主導） | 為一百多位隊員設計的賽事報名系統，取代幹部用試算表與群組訊息逐一追資料：隊員賽務資料登錄一次、每場賽事自動帶出，幹部以編號、綽號或姓名搜尋選出含備取的名單，系統即時標示缺件與久未更新警告，隊員登入後補齊或更正自己的資料與照片。含固定賽事欄位與可自定義船別、賽務權限分級、CSV 匯出、R2 private bucket 照片儲存與縮圖預覽、稽核紀錄 | `/central?admin=races`、`/central?admin=member-list` |
 | **隊員繳費與財務對帳**（GPT 主導） | 登入後查看自己的款項、登記實際金額、銀行轉帳末五碼、必傳繳款證明、同一項目可更新；財務後台可設定應繳／自願報名、金額、方式、篩選排序、合計、更正、私人證明及完整名單 CSV；正式收件須由站主開啟 | `/fees`、`/central?admin=fees` |
 | **站內通知** | 登入後頁首的通知鈴鐺：被加入賽事、繳費登記完成等事件的歷史與未讀數，以 WebSocket（Cloudflare Durable Objects）即時更新。可自行啟用背景推播，關閉網站也能收到不含隊名與內容的中性提醒；可加入手機主畫面 | 全站頁首 |
 | **LINE Bot 歐噴槳**（Claude 負責） | 在 LINE 查公告、排船場次與天氣；已用 LINE 註冊網站帳號者可在私訊查自己的資料、繳費與賽事缺件，並修改暱稱、體重與槳側。被動回覆，群組一般聊天不插話 | LINE 官方帳號「歐噴槳」、`/line/webhook` |
@@ -55,10 +55,13 @@ flowchart LR
   MCP["ChatGPT Sites (私人 MCP 轉接)"] --> Worker
   LINE["LINE 官方帳號 (Webhook)"] --> Worker
   Worker --> D1["Cloudflare D1 (SQLite)"]
+  Worker --> DO["Durable Objects (WebSocket 即時更新、背景推播)"]
   Worker --> R2["Cloudflare R2 (private bucket，賽務照片與繳款證明)"]
   Worker --> Sheets["Google Sheets API (唯讀服務帳戶)"]
   Worker --> River["外部河道攝影機 / YouTube 直播"]
 ```
+
+完整架構、資料庫關聯、核心流程與接手方式見[2.0 系統架構與接手指南](docs/v2-architecture.md)；公測狀態見[驗收清單](docs/v2-acceptance-checklist.md)。
 
 原始碼按功能集中於 `modules/`，共用路由、登入、MCP 與資料庫仍維持單一部署；各功能的程式位置、相依及測試請見[模組與 AI 接手索引](docs/module-map.md)。
 
@@ -87,7 +90,7 @@ flowchart LR
 # 建置與產物檢查（需 Node.js 與 Bash）
 npm run build && npm run validate
 
-# 一次建置、驗證並執行全部七項測試
+# 一次建置、驗證並執行全部測試
 npm test
 
 # 個別功能測試（需先 npm run build）
@@ -112,7 +115,8 @@ npm run test:river-weather
   - `0005`–`0014`、`0017`、`0018`：賽事報名與隊員登錄（賽事、欄位、報名名單、隊員永久資料、限時連結、補件值、流水號、賽務授權、附件、緊急聯絡人拆欄、社群帳號）
   - `0019`、`0020`：隊員共用照片與每場組別，保留歷史資料。
   - `0021`–`0023`：收費項目、隊員應繳名單、繳款方式、繳費登記、證明及銀行轉帳末五碼。
-  - `0024`、`0025`：LINE 隊員綁定（`line_bindings`），及綁定時記錄的 LINE 顯示名稱與頭像網址。
+  - `0024`、`0025`：舊版 LINE Bot 綁定（`line_bindings`，已停用）。
+  - `0026`、`0027`：LINE 登入綁定；`0028`、`0029`：2.0 帳號與隊員主檔關聯、註冊與認領；`0030`：公告可見範圍與密碼重設；`0031`、`0032`：站內通知與推播訂閱。
 - **正式部署**：Cloudflare Workers Builds 會從 GitHub 的 `main` 自動建置部署；正式分支建置時先套用待執行的 D1 migration，失敗即停止部署；本機及非 main 建置不執行遠端 migration。Observability logs 設定已寫入 `wrangler.jsonc`，網站運行於 Cloudflare Workers、正式業務資料存於 D1、賽務照片與繳款證明存於 R2 private bucket；ChatGPT Sites 僅負責既有私人 MCP 的身分驗證與轉接。
 - **自行部署**：建立自己的 Worker、D1 與 private R2 bucket，在 `wrangler.jsonc` 設定 Worker 名稱、`DB` 與 `ATTACHMENTS` 綁定；若需 Google Sheets 直讀，再設定唯讀服務帳戶機密。 即時通知需要 Durable Object 綁定 `REALTIME`（免費方案可用），不設定時通知仍可使用，只是不會即時更新。背景推播另需 Secret `VAPID_PRIVATE_KEY`（見 [通知說明](modules/notifications/README.md)）。
 

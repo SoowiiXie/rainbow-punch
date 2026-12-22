@@ -105,7 +105,7 @@ await notify(env, { members: signedUpMemberIds, type: 'practice.rescheduled',
 
 ### PWA
 
-`/manifest.webmanifest`（shared/page-shell.js）：名稱「隊務」、灰藍色清單圖示（web/app/），由 `/home` 開啟。網站內的品牌不受影響。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
+`/manifest.webmanifest`（shared/page-shell.js）：名稱「隊務」、灰藍色清單圖示（web/app/），由 `/home` 開啟。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
 
 **無法完全隱藏網站身分**：未安裝成主畫面 App 而直接在瀏覽器啟用時，系統可能在通知上顯示網址 `rainbow-punch…workers.dev`；手機的通知設定、瀏覽器紀錄與多工畫面也可能看得到網址或網站畫面。要徹底避免，需改用不含隊名的網域。
 

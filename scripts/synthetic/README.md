@@ -1,16 +1,71 @@
-# 合成測試隊員
+# 公測合成資料
 
-供 2.0 公測與發表會使用。**尚未寫入正式資料庫。**
+2.0 公測用。正式站與本機共用同一個工具；產生的 SQL 可重複執行。
+
+## 用法
 
 ```sh
-SYNTHETIC_PASSWORD='自訂測試密碼' node scripts/synthetic/members.mjs seed --registered 80 --unregistered 20 > /tmp/seed.sql
-npx wrangler d1 execute DB --local --file /tmp/seed.sql
-node scripts/synthetic/members.mjs cleanup > /tmp/cleanup.sql
-npx wrangler d1 execute DB --local --file /tmp/cleanup.sql
+export SYNTHETIC_PASSWORD='一般隊員測試密碼'            # 8 字元以上，不要提交
+export SYNTHETIC_STAFF_PASSWORD='幹部測試密碼'
+
+node scripts/synthetic/members.mjs preview --local        # 查看目前數量與需注意事項
+node scripts/synthetic/members.mjs seed --local           # 預覽，不寫入
+node scripts/synthetic/members.mjs seed --local --apply   # 寫入
+node scripts/synthetic/members.mjs cleanup --local --apply
 ```
 
-- 寫入正式站把 `--local` 改為 `--remote`，執行前須站主同意。產生的 SQL 含密碼雜湊，不要提交。
-- 識別：ID 前綴 `synthetic-`、帳號 `syn-member-NNN`、姓名以「【模擬】」開頭、LINE ID `SYNTHETIC-UNNN`（真實 LINE ID 不含此格式）。頭像用站內圖示，不呼叫 LINE。證號刻意使用檢查碼不成立的號碼。
-- 合成隊員會出現在幹部畫面，並占用流水號；清除後若期間已新增真實隊員，流水號會留空號，不重編。
-- 清除只刪合成列。合成隊員有繳費或參賽照片時清除會因外鍵失敗；排船座位、發布快照及操作紀錄內的合成內容不在清除範圍。
-- 重複 seed 會因主鍵衝突失敗，須先清除。
+- 正式站把 `--local` 換成 `--remote`（需要 Cloudflare 登入），執行前先備份並取得站主同意。
+- 不加 `--local`／`--remote` 時只輸出 SQL。
+- 選項 `--registered 80 --unregistered 20`。
+- 只輸出或寫入 SQL，不會觸發站內通知、WebSocket、Web Push 或 LINE 訊息。
+
+## 內容
+
+| 種類 | 數量 | 說明 |
+|---|---|---|
+| 隊員 | 100 | 1–80 已註冊（帳號 `syn-member-001`～`080`），81–100 只有主檔，可測認領 |
+| 公告 | 3 | 公開、隊內（置頂）、幹部各一 |
+| 賽事 | 2 | 名單共 66 筆，含缺件與未分組者 |
+| 收費 | 3 | 必繳、自願、已停用；85 筆紀錄，含已登記、未登記、個別金額與金額不符 |
+| 排船 | 2 場 3 艘 | 建立日起第 4 天兩艘已發布，第 11 天一艘未發布 |
+| 通知 | 28 | 只給 001（3 則）與 002（25 則，可測載入較舊） |
+
+指定用途的帳號（001、002、011、012 與其他隊員用一般密碼，003–010 用幹部密碼）：
+
+| 帳號 | 用途 |
+|---|---|
+| syn-member-001 | 一般隊員，資料完整（只缺照片）、已繳費 |
+| syn-member-002 | 一般隊員，兩場賽事缺件、有待繳款項、通知較多 |
+| syn-member-003 | 無功能權限的幹部 |
+| syn-member-004 | 排船 |
+| syn-member-005 | 賽務 |
+| syn-member-006 | 財務 |
+| syn-member-007 | 行政 |
+| syn-member-008 | 隊員管理 |
+| syn-member-009 | 排船＋賽務＋財務 |
+| syn-member-010 | 單場賽務（只能看「【模擬】端午龍舟賽」） |
+| syn-member-011 | 停用帳號，不能登入 |
+| syn-member-012 | 停用隊員，可登入但不能登記繳費 |
+
+沒有合成超級管理員。密碼不寫在這裡，請向阿水取得；遺失時由超管在「帳號與權限」重設個別帳號，或清除後以新密碼重建。
+
+## 識別與安全
+
+- 所有合成列的 id 都在保留區段 `ffff2026-0006-4000-80TT-…`（TT 為種類），一般資料的隨機 UUID 不會落在這裡。**清除只看 id，不看姓名或暱稱。**
+- 證號的檢查碼刻意不成立；電話以 0000 開頭；LINE 身分為 `SYNTHETIC-UNNN`，不是真實 LINE user ID 的格式，因此不能用 LINE 登入，也不會對應到真人。頭像是站內圖示。
+- 重跑只補缺少的列，不覆蓋測試中的修改。
+
+## 清除
+
+會一併清除：登入、LINE 身分、權限、通知、推播訂閱、認領與補件連結、賽務指派、繳費紀錄、名單、排船與快照，以及測試時上傳到 R2 的照片與繳款證明（用 `--apply` 執行時先刪 R2；自行套用 SQL 時要先處理 `objectsSql` 列出的檔案）。
+
+不會清除，並由 `preview` 列為「需注意」：
+
+- 被**真實帳號**認領或連結的合成隊員：先在後台取消連結（一般隊員帳號不能取消連結，須先確認處理方式）。
+- 掛有真實隊員的合成賽事與收費項目、含其他船次的合成場次。
+- 合成隊員被排入其他船次時的座位文字；測試幹部自行新增的公告、賽事、收費項目與場次。
+- 操作紀錄 `audit_log` 一律保留。流水號不重編，清除後會有空號。
+
+**導入真實資料前必須清除**：003–010 具有真實的功能權限，知道密碼就能看到對應的真實資料。清除方式見上；急用時可先在「帳號與權限」停用這八個帳號。
+
+測試：`npm run test:beta-data`（建立、重跑、角色矩陣、清除與真實資料不變）。

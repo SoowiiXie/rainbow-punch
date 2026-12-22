@@ -91,25 +91,30 @@ for (const [page, active, theme] of [
 ]) {
   const nav = page.match(/<nav aria-label="網站導覽">([\s\S]*?)<\/nav>/)?.[1] ?? '';
   assert.equal((nav.match(/nav-active-icon/g) ?? []).length, 1);
-  const activeLink = nav.split(`href="${active}" aria-current="page">`)[1]?.split('</a>')[0] ?? '';
+  const activeLink = nav.split(new RegExp('href="' + active.replace(/[?/]/g, '\\$&') + '" aria-current="page"[^>]*>'))[1]?.split('</a>')[0] ?? '';
   assert.match(activeLink, /^<span class="nav-current-mark"><svg class="nav-icon"/, theme);
   assert.match(activeLink, /<img class="nav-active-icon" src="\/campaign\/loading-dragon-boat\.svg\?v=2" alt="">/, theme);
-  assert.equal((nav.match(/<svg class="nav-icon"/g) ?? []).length, 8);
+  // 訪客只看得到首頁、登入／註冊、河道與外部連結；其餘入口隱藏。
+  const visible = nav.match(/<a [\s\S]*?<\/a>/g).filter(link => !/^<a [^>]* hidden/.test(link)).map(link => link.match(/href="([^"?]+)/)[1]);
+  assert.deepEqual(visible.slice(1, 3), ['/home', '/river']);
+  assert.equal(visible.length, 5);
+  assert.match(nav, /data-viewer="only-guest">登入／註冊<\/span><span data-viewer="member" hidden>隊員首頁/);
 }
 for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=campaign']]) {
   const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
   assert.match(services, /<h2>隊務服務<\/h2><a href="https:\/\/store\.line\.me\/stickershop\/product\/30598133\/zh-Hant" target="_blank"/);
-  const cards = [...services.matchAll(/<a class="portal-card" href="([^"]+)">([\s\S]*?)<\/a>/g)];
+  const cards = [...services.matchAll(/<a class="portal-card" href="([^"]+)"( data-viewer="(\w+)"( hidden)?)>([\s\S]*?)<\/a>/g)];
   assert.equal(cards.length, 5);
   assert.match(services, /href="https:\/\/line\.me\/R\/ti\/p\/@838rusyp"[^>]*>[\s\S]*歐噴槳：LINE Bot/);
-  for (const [index, [url, title, line, image]] of [
-    ['/river', '起步槳：河道即時影像', '比起默契，更喜歡你😍', 'campaign-spokesperson-start-paddle.webp?v=2'],
-    ['/dispatch', '力量槳：排船系統', '比起肌肉，更喜歡你💪', 'campaign-organizer-power-paddle.webp'],
-    ['/fees', '中長槳：隊員繳費', '比起坐正，更喜歡你👓', 'campaign-manager-middle-paddle.webp'],
-    ['/home', '伯洋槳：隊員首頁', '比起水滴，更喜歡你💧', 'campaign-boyang-paddle.webp?v=2'],
-    ['/central', '槳晚安：隊務管理', '比起牛奶，更喜歡你🍼', 'jiang-wan-an.webp?v=2'],
+  for (const [index, [url, title, line, image, viewer]] of [
+    ['/home', '伯洋槳：隊員首頁', '比起水滴，更喜歡你💧', 'campaign-boyang-paddle.webp?v=2', 'guest'],
+    ['/fees', '中長槳：隊員繳費', '比起坐正，更喜歡你👓', 'campaign-manager-middle-paddle.webp', 'member'],
+    ['/dispatch', '力量槳：排船系統', '比起肌肉，更喜歡你💪', 'campaign-organizer-power-paddle.webp', 'member'],
+    ['/river', '起步槳：河道即時影像', '比起默契，更喜歡你😍', 'campaign-spokesperson-start-paddle.webp?v=2', 'guest'],
+    ['/central', '槳晚安：隊務管理', '比起牛奶，更喜歡你🍼', 'jiang-wan-an.webp?v=2', 'staff'],
   ].entries()) {
-    const [, href, content] = cards[index];
+    const [, href, , level, hidden, content] = cards[index];
+    assert.deepEqual([level, Boolean(hidden)], [viewer, viewer !== 'guest'], url);
     assert.equal(href, url + suffix);
     assert.ok(content.includes(`class="portal-art" src="/campaign/${image}`));
     assert.ok(content.includes(`<h3>${title}</h3><p class="portal-line">（${line}）</p>`));

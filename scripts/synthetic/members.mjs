@@ -1,68 +1,175 @@
-// 合成測試隊員：只輸出 SQL，不連線任何資料庫。所有列以 synthetic- 前綴識別，可整批清除。
-//   SYNTHETIC_PASSWORD=... node scripts/synthetic/members.mjs seed [--registered 80] [--unregistered 20] > seed.sql
-//   node scripts/synthetic/members.mjs cleanup > cleanup.sql
-// 套用方式與注意事項見同目錄 README.md。
+// 公測合成資料：產生可重複執行的 SQL，並可透過 wrangler 預覽、建立與清除。用法見同目錄 README.md。
+//
+// 批次識別：所有合成列的 id 都在保留的 UUID 區段 ffff2026-0006-4000-80TT-…（TT 為資料種類）。
+// 一般資料用 crypto.randomUUID()，不會落在這個區段；清除只看 id，不看姓名或暱稱。
+import { spawnSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const batch = 'ffff2026-0006-4000-80';
+const kinds = { member: '01', account: '02', race: '03', entry: '04', fee: '05', practice: '06', boat: '07', publication: '08', notice: '09' };
+export const syntheticId = (kind, n) => batch + kinds[kind] + '-' + String(n).padStart(12, '0');
+const idSql = (kind, expression) => `'${batch}${kinds[kind]}-'||printf('%012d',${expression})`;
+const glob = kind => `GLOB '${batch}${kinds[kind]}-*'`;
 const quote = value => value === null ? 'NULL' : "'" + String(value).replaceAll("'", "''") + "'";
-const insert = (table, row) => `INSERT INTO ${table} (${Object.keys(row).join(',')}) VALUES (${Object.values(row).map(quote).join(',')});`;
+
+// 指定用途的測試帳號（syn-member-NNN）；其餘已註冊者都是一般隊員。
+export const testAccounts = [
+  [1, 'member', '一般隊員：資料完整、已繳費', []],
+  [2, 'member', '一般隊員：賽事缺件、有待繳款項、通知較多', []],
+  [3, 'admin', '無權限幹部', []],
+  [4, 'admin', '排船幹部', ['dispatch']],
+  [5, 'admin', '賽務幹部', ['race']],
+  [6, 'admin', '財務幹部', ['finance']],
+  [7, 'admin', '行政幹部', ['administration']],
+  [8, 'admin', '隊員管理幹部', ['member_management']],
+  [9, 'admin', '多權限幹部', ['dispatch', 'race', 'finance']],
+  [10, 'admin', '單場賽務幹部', []],
+  [11, 'member', '停用帳號', []],
+  [12, 'member', '停用隊員', []],
+];
+const isStaff = 'i BETWEEN 3 AND 10';
 
 export function passwordHashOf(password) {
   const salt = randomBytes(16);
   return `pbkdf2-sha256$100000$${salt.toString('hex')}$${pbkdf2Sync(password, salt, 100000, 32, 'sha256').toString('hex')}`;
 }
 
-// A 開頭 10 碼；加權和不為 10 的倍數即檢查碼不成立。
+// A 開頭 10 碼；加權和不為 10 的倍數即檢查碼不成立，不可能是真實證號。seedSql 內以相同算式產生。
 export function syntheticNationalId(i) {
   const body = '20000' + String(i).padStart(3, '0');
   const sum = 1 + [...body].reduce((total, digit, index) => total + Number(digit) * (8 - index), 0);
   return 'A' + body + ((10 - sum % 10) + 1) % 10;
 }
 
-export function seedSql({ registered = 80, unregistered = 20, password, now = new Date().toISOString() }) {
-  if (![registered, unregistered].every(n => Number.isInteger(n) && n >= 0 && n <= 500)) throw new Error('人數須為 0–500 的整數。');
-  if (registered && !(typeof password === 'string' && password.length >= 8 && password.length <= 128)) {
-    throw new Error('請以環境變數 SYNTHETIC_PASSWORD 提供 8–128 字元的測試密碼。');
-  }
-  const lines = [];
-  for (let i = 1; i <= registered + unregistered; i++) {
-    const no = String(i).padStart(3, '0');
-    const memberId = 'synthetic-member-' + no;
-    lines.push('INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes,line_contact_id,instagram_account,serial_no) ' +
-      `SELECT ${quote(memberId)},${quote('【模擬】隊員' + no)},${quote('模擬' + no)},${50 + i % 35},'',1,'',${i % 3 ? quote('synthetic-line-' + no) : 'NULL'},${i % 2 ? quote('synthetic.ig.' + no) : 'NULL'},COALESCE(MAX(serial_no),0)+1 FROM dispatch_members;`);
-    // 三分之二填有賽務資料，供缺件畫面測試。證號尾數選用檢查碼不成立者，不可能是真實證號。
-    if (i % 3) lines.push(insert('member_profiles', { member_id: memberId, contact: '0900000' + no, emergency_contact_name: '【模擬】聯絡人' + no,
-      emergency_contact_phone: '0911000' + no, birthday: '1990-01-01', national_id: syntheticNationalId(i), notes: '合成測試資料', created_at: now, updated_at: now }));
-    if (i > registered) continue;
-    const accountId = 'synthetic-account-' + no;
-    lines.push(insert('accounts', { id: accountId, username: 'syn-member-' + no, position: '模擬隊員', role: 'member', member_id: memberId,
-      active: 1, password_hash: passwordHashOf(password), must_change: 0, created_at: now, updated_at: now }));
-    lines.push(insert('account_line_logins', { account_id: accountId, line_sub: 'SYNTHETIC-U' + no, line_name: '模擬 LINE ' + no,
-      line_picture: '/campaign/dragon-boat-icon.svg', linked_at: now }));
-  }
-  return lines.join('\n') + '\n';
-}
+const requirePassword = (value, name) => {
+  if (!(typeof value === 'string' && value.length >= 8 && value.length <= 128)) throw new Error('請以環境變數 ' + name + ' 提供 8–128 字元的測試密碼。');
+  return passwordHashOf(value);
+};
 
-// 只刪 synthetic- 前綴的列。合成隊員若已有繳費或參賽照片紀錄，外鍵 RESTRICT 會讓清除失敗，須先人工確認。
-export function cleanupSql() {
-  const account = "account_id GLOB 'synthetic-account-*'";
+export function seedSql({ registered = 80, unregistered = 20, password, staffPassword = password, now = new Date().toISOString() }) {
+  if (![registered, unregistered].every(n => Number.isInteger(n) && n >= 0 && n <= 500)) throw new Error('人數須為 0–500 的整數。');
+  const memberHash = registered ? requirePassword(password, 'SYNTHETIC_PASSWORD') : '';
+  const staffHash = registered ? requirePassword(staffPassword, 'SYNTHETIC_STAFF_PASSWORD') : '';
+  const t = quote(now);
+  const day = offset => new Date(Date.parse(now) + (8 + offset * 24) * 3600000).toISOString().slice(0, 10);
+  const numbers = count => `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<${count})`;
+  // 只用已存在的合成隊員建立業務資料，因此人數較少時也能執行。
+  const members = "(SELECT id,CAST(substr(id,-12) AS INTEGER) AS i,nickname,weight,preference FROM dispatch_members WHERE id " + glob('member') + ')';
+  const accounts = "(SELECT id,CAST(substr(id,-12) AS INTEGER) AS i FROM accounts WHERE id " + glob('account') + ')';
+  const roles = testAccounts.flatMap(([i, , , codes]) => codes.map(code => `(${i},'${code}')`)).join(',');
+  const seats = (from, to) => `(SELECT json_group_array(json_object('side',CASE (i-${from})%2 WHEN 0 THEN 'L' ELSE 'R' END,'row',(i-${from})/2+1,'name',nickname,'nameKey',nickname,'memberId',id,'paddler','member:'||id,'weight',weight,'preference',preference,'other',json('false'),'notes','')) FROM (SELECT * FROM ${members} WHERE i BETWEEN ${from} AND ${to} ORDER BY i))`;
+  const boatDetails = name => quote(JSON.stringify({ name, rows: 10, kind: '標準龍舟', training: '耐力', coach: '模擬教練', warmup: '模擬熱身', helm: '模擬舵手', helmWeight: 70, helmPreference: 'both', notes: '' }));
+  const practice = (n, date) => `INSERT INTO dispatch_practices (id,date,venue,venue_key,starts,ends,notes) SELECT ${quote(syntheticId('practice', n))},${quote(date)},'【模擬】碼頭','【模擬】碼頭','09:00','10:30','合成測試資料' WHERE 1 ON CONFLICT(id) DO NOTHING;`;
+  const boat = (n, practiceNo, name, from, to) => `INSERT INTO dispatch_boats (id,practice_id,name_key,details,seats) SELECT ${quote(syntheticId('boat', n))},${quote(syntheticId('practice', practiceNo))},${quote(name)},${boatDetails(name)},${seats(from, to)} WHERE 1 ON CONFLICT(id) DO NOTHING;`;
+  const publish = (n, boatNo) => [
+    `INSERT INTO dispatch_publications (id,boat_id,created_at,visible,data) SELECT ${quote(syntheticId('publication', n))},b.id,${t},1,json_object('boat',json_patch(json_patch(b.details,json_object('id',b.id,'practiceId',b.practice_id,'version',b.version)),json_object('seats',json(b.seats))),'practice',json_object('id',p.id,'date',p.date,'venue',p.venue,'starts',p.starts,'ends',p.ends,'notes',p.notes)) FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id=${quote(syntheticId('boat', boatNo))} AND b.snapshot_id IS NULL ON CONFLICT(id) DO NOTHING;`,
+    `UPDATE dispatch_boats SET snapshot_id=${quote(syntheticId('publication', n))},version=version+1 WHERE id=${quote(syntheticId('boat', boatNo))} AND snapshot_id IS NULL AND version=1;`];
+  const notice = (n, scope, title, body, pinned = 0) => `(${quote(syntheticId('notice', n))},${quote('【模擬】' + title)},${quote(body)},'隊務公告',${quote(day(0))},${pinned},1,${t},'synthetic',${t},'synthetic','shared','${scope}')`;
+  const race = (n, name) => `(${quote(syntheticId('race', n))},${quote('【模擬】' + name)},${t},${t})`;
+  const enroll = (raceNo, where) => `INSERT INTO race_entries (id,race_id,member_id,interest_status,group_name,created_at,updated_at) SELECT ${idSql('entry', raceNo * 1000 + '+i')},${quote(syntheticId('race', raceNo))},id,'interested',CASE i%4 WHEN 0 THEN NULL WHEN 1 THEN '公開組' WHEN 2 THEN '混合組' ELSE '女子組' END,${t},${t} FROM ${members} WHERE ${where} ON CONFLICT DO NOTHING;`;
+  const fee = (n, name, amount, kind, active) => `(${quote(syntheticId('fee', n))},${quote('【模擬】' + name)},${amount},'${kind}',${active},${t},${t})`;
+  const charge = (feeNo, amount, limit, paid) => `INSERT INTO fee_entries (fee_id,member_id,amount_override,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,payment_note) SELECT ${quote(syntheticId('fee', feeNo))},id,CASE WHEN i%10=0 THEN ${amount / 2} END,${t},${t},CASE WHEN ${paid} THEN ${t} END,CASE WHEN ${paid} THEN ${amount}-CASE WHEN i%9=4 THEN 100 ELSE 0 END END,CASE WHEN ${paid} THEN (SELECT id FROM fee_methods WHERE id='other') END,CASE WHEN ${paid} THEN '其他' END,CASE WHEN ${paid} THEN '合成登記，沒有證明檔' END FROM ${members} WHERE i<=${limit} ON CONFLICT DO NOTHING;`;
+  const position = 'CASE i ' + testAccounts.filter(([, role]) => role === 'admin').map(([i, , title]) => `WHEN ${i} THEN '【模擬】${title}'`).join(' ') + " ELSE '模擬隊員' END";
+
   return [
-    `DELETE FROM sessions WHERE ${account};`,
-    `DELETE FROM account_line_logins WHERE ${account};`,
-    `DELETE FROM account_roles WHERE ${account};`,
-    `DELETE FROM race_officers WHERE ${account};`,
-    "DELETE FROM member_claim_links WHERE member_id GLOB 'synthetic-member-*';",
-    "DELETE FROM accounts WHERE id GLOB 'synthetic-account-*';",
-    "DELETE FROM dispatch_members WHERE id GLOB 'synthetic-member-*';",
+    // 隊員主檔：暱稱由 10×10 個字組成，超過 100 人時補上編號。
+    `${numbers(registered + unregistered)} INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes,line_contact_id,instagram_account,serial_no,updated_at) SELECT ${idSql('member', 'i')},'【模擬】隊員'||printf('%03d',i),'模擬'||substr('小阿大老胖甜酷快萌圓',i%10+1,1)||substr('海風浪槳豆糖虎熊魚星',i/10%10+1,1)||CASE WHEN i>99 THEN i ELSE '' END,CASE WHEN i>${registered} AND i%4=0 THEN NULL ELSE 48+(i*37)%45+(i%2)*0.5 END,CASE i%10 WHEN 0 THEN '' WHEN 3 THEN 'both' WHEN 5 THEN 'L>R' WHEN 7 THEN 'R>L' ELSE CASE i%2 WHEN 1 THEN 'L' ELSE 'R' END END,CASE i WHEN 12 THEN 0 ELSE 1 END,'',CASE WHEN i%3>0 THEN 'synthetic-line-'||printf('%03d',i) END,CASE WHEN i%2=1 THEN 'synthetic.ig.'||printf('%03d',i) END,(SELECT COALESCE(MAX(serial_no),0) FROM dispatch_members)+ROW_NUMBER() OVER (ORDER BY i),${t} FROM n WHERE i<=${registered + unregistered} AND NOT EXISTS (SELECT 1 FROM dispatch_members m WHERE m.id=${idSql('member', 'i')});`,
+    // 賽務資料：五分之三完整、五分之一缺緊急聯絡電話與證號、五分之一完全沒填。
+    `INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,notes,created_at,updated_at) SELECT id,'0000-000-'||printf('%03d',i),'【模擬】聯絡人'||printf('%03d',i),CASE WHEN i%5<>2 THEN '0000-111-'||printf('%03d',i) END,(1975+i%28)||'-0'||(1+i%9)||'-15',CASE WHEN i%5<>2 AND i<1000 THEN 'A20000'||printf('%03d',i)||((11-(17+i/100*3+i/10%10*2+i%10)%10)%10) END,'合成測試資料',${t},${t} FROM ${members} WHERE i%5>0 ON CONFLICT(member_id) DO NOTHING;`,
+    ...(registered ? [
+      `INSERT INTO accounts (id,username,position,role,member_id,active,password_hash,must_change,created_at,updated_at) SELECT ${idSql('account', 'i')},'syn-member-'||printf('%03d',i),${position},CASE WHEN ${isStaff} THEN 'admin' ELSE 'member' END,id,CASE i WHEN 11 THEN 0 ELSE 1 END,CASE WHEN ${isStaff} THEN ${quote(staffHash)} ELSE ${quote(memberHash)} END,0,${t},${t} FROM ${members} WHERE i<=${registered} ON CONFLICT(id) DO NOTHING;`,
+      `INSERT INTO account_line_logins (account_id,line_sub,line_name,line_picture,linked_at) SELECT id,'SYNTHETIC-U'||printf('%03d',i),'模擬 LINE '||printf('%03d',i),CASE WHEN i%3>0 THEN '/campaign/dragon-boat-icon.svg' END,${t} FROM ${accounts} WHERE i<=${registered} ON CONFLICT DO NOTHING;`,
+      `WITH r(i,code) AS (VALUES ${roles}) INSERT INTO account_roles (account_id,role_code) SELECT a.id,r.code FROM r JOIN ${accounts} a ON a.i=r.i WHERE 1 ON CONFLICT DO NOTHING;`,
+      `INSERT INTO notifications (account_id,type,title,body,target_url,event_key,created_at,read_at) ${numbers(25)} SELECT a.id,'synthetic.sample','【模擬】通知 '||n.i,'合成測試資料。','/home','synthetic:'||n.i,${t},CASE WHEN n.i%3=1 THEN ${t} END FROM n JOIN ${accounts} a ON a.i=2 OR (a.i=1 AND n.i<=3) WHERE 1 ON CONFLICT DO NOTHING;`,
+    ] : []),
+    `INSERT INTO notices (id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) SELECT * FROM (VALUES ${notice(1, 'public', '公開公告（系統公測）', '這是系統公測用的測試公告，不是正式消息。')},${notice(2, 'member', '隊內公告（系統公測）', '登入的隊員與幹部看得到。', 1)},${notice(3, 'staff', '幹部公告（系統公測）', '只有幹部看得到。')}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
+    `INSERT INTO race_events (id,name,created_at,updated_at) SELECT * FROM (VALUES ${race(1, '春季邀請賽')},${race(2, '端午龍舟賽')}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
+    enroll(1, `i<=30 OR i BETWEEN ${registered + 1} AND ${registered + 5}`),
+    enroll(2, 'i=2 OR i BETWEEN 21 AND 50'),
+    `INSERT INTO race_officers (race_id,account_id,assigned_by,created_at) SELECT ${quote(syntheticId('race', 2))},id,'synthetic',${t} FROM ${accounts} WHERE i=10 ON CONFLICT DO NOTHING;`,
+    `INSERT INTO fee_items (id,name,default_amount,fee_kind,active,created_at,updated_at) SELECT * FROM (VALUES ${fee(1, '年度隊費', 1200, 'required', 1)},${fee(2, '聚餐自願報名', 600, 'voluntary', 1)},${fee(3, '已停用項目', 300, 'required', 0)}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
+    charge(1, 1200, 60, 'i%3=1'), charge(2, 600, 20, 'i%4=1'), charge(3, 300, 5, '0'),
+    practice(1, day(4)), practice(2, day(11)),
+    boat(1, 1, '模擬甲船', 1, 20), boat(2, 1, '模擬乙船', 21, 38), boat(3, 2, '模擬草稿船', 1, 16),
+    ...publish(1, 1), ...publish(2, 2),
   ].join('\n') + '\n';
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const [command, ...rest] = process.argv.slice(2);
-  const option = (name, fallback) => rest.includes(name) ? Number(rest[rest.indexOf(name) + 1]) : fallback;
-  if (command === 'seed') {
-    process.stdout.write(seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD }));
-  } else if (command === 'cleanup') process.stdout.write(cleanupSql());
-  else throw new Error('用法：members.mjs seed|cleanup');
+// 被真實帳號認領或連結的合成隊員不清除，避免動到真實帳號；preview 會列出，須先人工處理。
+const claimed = `(SELECT member_id FROM accounts WHERE member_id ${glob('member')} AND id NOT ${glob('account')})`;
+const removable = column => `${column} ${glob('member')} AND ${column} NOT IN ${claimed}`;
+
+// 掛有非合成資料的合成賽事、收費項目與場次會保留。帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派）由外鍵 CASCADE 清除。
+export function cleanupSql() {
+  return [
+    `DELETE FROM login_limits WHERE scope GLOB '*:${batch}02-*' OR scope GLOB 'account:syn-member-*';`,
+    `DELETE FROM race_events WHERE id ${glob('race')} AND NOT EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=race_events.id AND e.member_id NOT ${glob('member')});`,
+    `DELETE FROM fee_entries WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
+    `DELETE FROM fee_items WHERE id ${glob('fee')} AND NOT EXISTS (SELECT 1 FROM fee_entries e WHERE e.fee_id=fee_items.id);`,
+    `DELETE FROM member_race_attachments WHERE ${removable('member_id')};`,
+    `DELETE FROM dispatch_publications WHERE id ${glob('publication')} OR boat_id ${glob('boat')};`,
+    `DELETE FROM dispatch_boats WHERE id ${glob('boat')};`,
+    `DELETE FROM dispatch_practices WHERE id ${glob('practice')} AND NOT EXISTS (SELECT 1 FROM dispatch_boats b WHERE b.practice_id=dispatch_practices.id);`,
+    `DELETE FROM notices WHERE id ${glob('notice')};`,
+    `DELETE FROM accounts WHERE id ${glob('account')};`,
+    `DELETE FROM dispatch_members WHERE ${removable('id')};`,
+  ].join('\n') + '\n';
 }
+
+// 清除前要先從 R2 刪除的檔案（測試時上傳的照片與繳款證明）。
+export const objectsSql = `SELECT object_key FROM member_race_attachments WHERE status='active' AND ${removable('member_id')} UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND ((fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')}));`;
+
+// 單列結果：前半為合成資料筆數，「需注意」為不會清除或須人工判斷者。
+export function previewSql() {
+  const count = (label, from) => `(SELECT count(*) FROM ${from}) AS "${label}"`;
+  const items = [
+    ...Object.entries({ 隊員: 'member', 帳號: 'account', 賽事: 'race', 收費項目: 'fee', 場次: 'practice', 船次: 'boat', 公告: 'notice' })
+      .map(([label, kind]) => count(label, `${{ member: 'dispatch_members', account: 'accounts', race: 'race_events', fee: 'fee_items', practice: 'dispatch_practices', boat: 'dispatch_boats', notice: 'notices' }[kind]} WHERE id ${glob(kind)}`)),
+    count('賽事名單', `race_entries WHERE member_id ${glob('member')}`), count('繳費紀錄', `fee_entries WHERE member_id ${glob('member')}`),
+    count('LINE身分', `account_line_logins WHERE account_id ${glob('account')}`), count('通知', `notifications WHERE account_id ${glob('account')}`),
+    count('推播訂閱', `push_subscriptions WHERE account_id ${glob('account')}`), count('登入中', `sessions WHERE account_id ${glob('account')}`),
+    count('R2檔案', `(${objectsSql.slice(0, -1)})`),
+    count('需注意：真實帳號連結的合成隊員（保留）', `accounts WHERE member_id ${glob('member')} AND id NOT ${glob('account')}`),
+    count('需注意：真實隊員在合成賽事（賽事保留）', `race_entries WHERE race_id ${glob('race')} AND member_id NOT ${glob('member')}`),
+    count('需注意：真實隊員在合成收費（項目保留）', `fee_entries WHERE fee_id ${glob('fee')} AND member_id NOT ${glob('member')}`),
+    count('需注意：其他船次在合成場次（場次保留）', `dispatch_boats WHERE practice_id ${glob('practice')} AND id NOT ${glob('boat')}`),
+    count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats,'${batch}01-')>0`),
+    count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by GLOB 'syn-member-*' AND id NOT ${glob('notice')}`),
+  ];
+  return 'SELECT ' + items.join(',') + ';\n';
+}
+
+// ---- 指令列 ----
+function wrangler(args, input) {
+  const result = spawnSync('npx', ['--yes', 'wrangler@4', ...args], { encoding: 'utf8', env: { ...process.env, CI: '1' }, maxBuffer: 1 << 26, input });
+  if (result.status !== 0) throw new Error('wrangler 失敗：' + (result.stderr || result.stdout).slice(-1500));
+  return result.stdout;
+}
+
+function main([command, ...rest]) {
+  const has = name => rest.includes(name);
+  const option = (name, fallback) => has(name) ? Number(rest[rest.indexOf(name) + 1]) : fallback;
+  const target = ['--local', '--remote'].find(has);
+  const make = { seed: () => seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD, staffPassword: process.env.SYNTHETIC_STAFF_PASSWORD }), cleanup: cleanupSql, preview: previewSql }[command];
+  if (!make) throw new Error('用法：members.mjs preview|seed|cleanup [--local|--remote] [--apply] [--registered 80] [--unregistered 20]');
+  if (!target) { process.stdout.write(make()); return; }
+  const query = sql => JSON.parse(wrangler(['d1', 'execute', 'DB', target, '--json', '--command', sql]))[0].results;
+  const show = title => { console.log('\n' + title); for (const [label, value] of Object.entries(query(previewSql())[0])) console.log('  ' + label + '：' + value); };
+  show('目前的合成資料');
+  if (command === 'preview') return;
+  if (!has('--apply')) { console.log('\n預覽模式，沒有寫入。確認後加上 --apply 執行 ' + command + '。'); return; }
+  if (command === 'cleanup') for (const { object_key } of query(objectsSql)) { wrangler(['r2', 'object', 'delete', 'rainbow-punch-attachments/' + object_key, target]); console.log('已刪除 R2 檔案 1 個'); }
+  const directory = mkdtempSync(join(tmpdir(), 'rp-synthetic-'));
+  try {
+    const file = join(directory, command + '.sql');
+    writeFileSync(file, make(), { mode: 0o600 });
+    wrangler(['d1', 'execute', 'DB', target, '--yes', '--file', file]);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+  show('執行後');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main(process.argv.slice(2));

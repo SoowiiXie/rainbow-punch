@@ -1,4 +1,4 @@
-function campaignHome(notices) {
+function campaignHome(notices, viewer) {
   const achievements = [
     ['輝達', 'nvidia-policy.webp', '積極爭取輝達進駐彩虹重擊，全面提升龍舟運算效能。至於進駐哪一艘船，將由智慧交通局進一步安排。'],
     ['牛奶', 'milk-policy.webp', '推動「槳槳喝鮮奶」，讓每一位隊員划得更遠、肌肉更強。全脂或低脂，由隊員自主決定。'],
@@ -33,7 +33,7 @@ function campaignHome(notices) {
 <div class="actions hero-actions"><a class="button primary" href="#notices">看最新公告</a><a class="button outline" href="#team-links">隊務入口</a></div>
 </div></section>
 ${noticeSection(notices)}
-${serviceSection('campaign')}
+${serviceSection('campaign', viewer)}
 <section class="achievements section"><div class="wrap">
 <div class="about"><div><p class="kicker">候選人介紹</p><h2>全隊上船，<br>一起喊安可。</h2></div>
 <p>槳晚安是一支銀白色頭髮的擬人化龍舟槳，也是彩虹重擊的 5 號練習生。舞台在河道上，出道條件是大家划在同一拍。</p></div>

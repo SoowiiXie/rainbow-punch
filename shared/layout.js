@@ -17,6 +17,8 @@ const navIcons = {
   '/home': navIcon(
     '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.2.2 3.7 1.6 4.2 4"/>',
   ),
+  '/members': navIcon('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/>'),
+  '/race-entry': navIcon('<path d="M6 21V4m0 1c4-2.4 7 2 12 0v9c-5 2-8-2.4-12 0"/>'),
   '/fees': navIcon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2"/>'),
   '/central': navIcon(
     '<g transform="rotate(40 12 12)"><path d="M9.7 3.3h4.6M12 3.3v9"/>' +
@@ -34,14 +36,14 @@ function siteLoading(message, navigation = false) {
 <img src="${loadingBoatSrc}" width="144" height="72" alt=""><span>${message}</span></div>`;
 }
 
-function navItem(href, label, icon, current) {
+function navItem(href, label, icon, current, attributes = '') {
   const graphic = current
     ? `<span class="nav-current-mark">${icon}<img class="nav-active-icon" src="${loadingBoatSrc}" alt=""></span>`
     : icon;
-  return `<a href="${href}"${current ? ' aria-current="page"' : ''}>${graphic}${label}</a>`;
+  return `<a href="${href}"${current ? ' aria-current="page"' : ''}${attributes}>${graphic}${label}</a>`;
 }
 
-function shell(title, body, path, theme, script = '') {
+function shell(title, body, path, theme, script = '', viewer = 'guest') {
   const campaign = theme === 'campaign';
   const homeHref = campaign ? '/campaign' : '/official';
   const campaignShare = campaign && path !== '/';
@@ -64,9 +66,14 @@ function shell(title, body, path, theme, script = '') {
 <div class="notifications" data-notifications hidden><button type="button" aria-label="通知" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="通知清單" hidden></div></div>
 <nav aria-label="網站導覽">${navItem(homeHref, campaign ? '競選總部' : '首頁', navIcons.home, path === '/' || path === homeHref)}
-${routes.map(({ url, nav, campaignNav }) => navItem(themedUrl(url,theme), campaign ? campaignNav : nav, navIcons[url], url === (Object.hasOwn(memberViews, path) ? '/home' : path))).join('')}
-<a href="${instagram}" target="_blank" rel="noopener noreferrer">${navIcons.instagram}Instagram</a>
-<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineNavIcon}歐噴槳</a></nav></div></header>
+${routes.map(({ url, viewer: minimum, nav, guestNav, campaignNav }) => {
+  // 登入與註冊相關頁面都算在「隊員首頁」之下。
+  const current = url === (['/register', '/reset-password'].includes(path) ? '/home' : path);
+  const label = guestNav ? `<span${viewerAttribute(viewer, 'guest', true)}>${guestNav}</span><span${viewerAttribute(viewer, 'member')}>${nav}</span>` : campaign ? campaignNav ?? nav : nav;
+  return navItem(themedUrl(url, theme), label, navIcons[url], current, viewerAttribute(viewer, minimum));
+}).join('')}
+<a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a>
+<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}歐噴槳</a></nav></div></header>
 ${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>

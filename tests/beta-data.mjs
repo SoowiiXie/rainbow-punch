@@ -1,0 +1,191 @@
+// 2.0 第六階段：以公測合成資料做整合驗證（角色、資料隔離、導覽、LINE Bot），並演練重複建立與清除。
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { seedSql, cleanupSql, previewSql, objectsSql, syntheticId, syntheticNationalId, passwordHashOf } from '../scripts/synthetic/members.mjs';
+
+const root = new URL('../', import.meta.url);
+const { default: worker } = await import('data:text/javascript;base64,' + readFileSync(new URL('dist/server/index.js', root)).toString('base64'));
+const db = new DatabaseSync(':memory:');
+db.exec('PRAGMA foreign_keys=ON');
+for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args) };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+const batch = statements => {
+  db.exec('BEGIN');
+  try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
+};
+const row = (query, ...args) => db.prepare(query).get(...args);
+const preview = () => Object.values(row(previewSql()));
+const env = { DB: { prepare: statement, batch }, LINE_CHANNEL_SECRET: 'synthetic', LINE_CHANNEL_ACCESS_TOKEN: 'synthetic', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const replies = [];
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), 'https://api.line.me/v2/bot/message/reply', '測試期間不得呼叫其他外部服務');
+  replies.push(JSON.parse(init.body)); return new Response('{}');
+};
+
+// ---- 先有真實資料 ----
+const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+for (const n of [1, 2]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',1,'',?)").run('real-' + n, '【模擬】真實同名' + n, '模擬真人' + n, n);
+db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,'real-owner','','super',1,?,0)").run(uuid(1), passwordHashOf('real-password'));
+db.prepare("INSERT INTO account_line_logins(account_id,line_sub,line_name,linked_at) VALUES (?,'U-real','真','t')").run(uuid(1));
+db.prepare("INSERT INTO race_events(id,name,created_at,updated_at) VALUES (?,'【模擬】同名真實賽事','t','t')").run(uuid(70));
+db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'real-1','t','t')").run(uuid(71), uuid(70));
+db.prepare("INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES (?,'真實隊費',500,'t','t')").run(uuid(80));
+db.prepare("INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at) VALUES (?,'real-1','t','t')").run(uuid(80));
+db.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,viewer_scope) VALUES (?,'【模擬】同名真實公告','內容','其他','2026-01-01',0,1,'t','real-owner','t','real-owner','public')").run(uuid(90));
+const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(({ name }) => name);
+const snapshot = () => JSON.stringify(tables.filter(name => !['audit_log', 'sessions', 'login_limits'].includes(name)).map(name => [name, db.prepare('SELECT * FROM ' + name).all().map(item => JSON.stringify(item)).sort()]));
+const original = snapshot();
+
+// ---- 建立：數量、分布、可重複 ----
+const seed = () => db.exec(seedSql({ password: 'member-password', staffPassword: 'staff-password', now: '2026-12-22T10:00:00.000Z' }));
+seed();
+const created = preview();
+assert.deepEqual(created.slice(0, 10), [100, 80, 2, 3, 2, 3, 3, 66, 85, 80]);
+seed();
+assert.deepEqual(preview(), created, '重跑不重複新增');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+const members = db.prepare("SELECT * FROM dispatch_members WHERE id GLOB 'ffff2026-*' ORDER BY serial_no").all();
+assert.deepEqual([members[0].serial_no, members.at(-1).serial_no], [3, 102], '接續既有流水號');
+assert.equal(new Set(members.map(item => item.nickname)).size, 100);
+assert.ok(new Set(members.map(item => item.weight)).size > 20 && new Set(members.map(item => item.preference)).size === 6);
+for (const { member_id, national_id } of db.prepare('SELECT member_id,national_id FROM member_profiles WHERE national_id IS NOT NULL').all()) assert.equal(national_id, syntheticNationalId(Number(member_id.slice(-12))), '證號檢查碼不成立');
+assert.equal(row("SELECT count(*) n FROM account_line_logins WHERE account_id GLOB 'ffff2026-*' AND line_sub NOT GLOB 'SYNTHETIC-U*'").n, 0, '不會是真實 LINE user ID（U 加 32 位十六進位）');
+assert.equal(row("SELECT count(*) n FROM accounts WHERE role='super'").n, 1, '不新增超級管理員');
+const avatars = row("SELECT sum(line_picture IS NULL) none,sum(line_picture IS NOT NULL) some FROM account_line_logins WHERE account_id GLOB 'ffff2026-*'");
+assert.ok(avatars.none > 0 && avatars.some > 0);
+assert.equal(row('SELECT count(*) n FROM push_subscriptions').n, 0);
+
+// ---- 各角色 ----
+async function call(cookie, path, { method, body, status } = {}) {
+  const headers = new Headers({ Origin: 'https://test.invalid' });
+  if (cookie) headers.set('Cookie', cookie);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  const response = await worker.fetch(new Request('https://test.invalid' + path, { headers, method: method ?? (body === undefined ? 'GET' : 'POST'), body: body === undefined ? undefined : JSON.stringify(body) }), env);
+  if (status !== undefined) assert.equal(response.status, status, path + ' ' + (await response.clone().text()).slice(0, 160));
+  return response;
+}
+const data = async (...args) => (await call(...args)).json();
+const login = async (username, password, status = 200) => (await call(null, '/api/session', { body: { username, password }, status })).headers.get('Set-Cookie')?.split(';')[0];
+const as = Object.fromEntries(await Promise.all(['plain', 'dispatch', 'race', 'finance', 'administration', 'member_management', 'multi', 'officer']
+  .map(async (name, index) => [name, await login('syn-member-' + String(index + 3).padStart(3, '0'), 'staff-password')])));
+as.one = await login('syn-member-001', 'member-password');
+as.two = await login('syn-member-002', 'member-password');
+as.paused = await login('syn-member-012', 'member-password');
+as.owner = await login('real-owner', 'real-password');
+await login('syn-member-011', 'member-password', 401);
+await login('syn-member-004', 'member-password', 401);
+const races = id => '/api/admin/races/' + syntheticId('race', id) + '/entries';
+const matrix = {
+  '/api/admin/dispatch/state': ['dispatch', 'multi'], '/api/admin/fees': ['finance', 'multi'], '/api/admin/notices': ['administration'],
+  '/api/admin/member-profiles': ['dispatch', 'race', 'member_management', 'multi'], [races(1)]: ['race', 'multi'], [races(2)]: ['race', 'multi', 'officer'],
+  '/api/admin/accounts': [], '/api/admin/audit': [], '/api/admin/export': [],
+};
+for (const [path, allowed] of Object.entries(matrix)) for (const [name, cookie] of Object.entries(as)) {
+  assert.equal((await call(cookie, path)).status, allowed.includes(name) || name === 'owner' ? 200 : 403, name + ' ' + path);
+}
+for (const name of ['one', 'two', 'paused']) for (const path of ['/api/admin/theme', '/api/admin/river', '/api/admin/races']) await call(as[name], path, { status: 403 });
+// 後台可用合成帳號的識別碼操作（路由只接受 UUID 格式）。
+await call(as.owner, '/api/admin/accounts/' + syntheticId('account', 3), { method: 'PATCH', body: { position: '【模擬】改職稱' }, status: 200 });
+
+// ---- 本人資料、提醒、繳費與賽事 ----
+const reminders = async cookie => (await data(cookie, '/api/me/reminders', { status: 200 })).reminders;
+assert.deepEqual((await reminders(as.one)).map(item => item.key), ['races'], '001 已繳費，只缺參賽照片');
+const two = await reminders(as.two);
+assert.deepEqual(two.map(item => item.key), ['fees', 'races']);
+assert.match(JSON.stringify(two), /年度隊費：NT\$ 1,200/);
+assert.doesNotMatch(JSON.stringify(two), /證號|身分證|停用項目|自願/);
+assert.equal((await data(as.two, '/api/me/races')).races.length, 2);
+assert.equal((await data(as.two, '/api/fees')).items.length, 2);
+assert.equal((await data(as.paused, '/api/fees')).registration_enabled, false, '停用隊員不能登記');
+assert.equal((await data(as.paused, '/api/me')).member.active, false);
+assert.equal((await data(as.two, '/api/notifications')).items.length, 20);
+const officerEntries = await data(as.officer, races(2));
+assert.doesNotMatch(JSON.stringify(officerEntries), new RegExp(syntheticNationalId(21)), '名單證號遮罩');
+const scopes = async cookie => (await data(cookie, '/api/notices')).notices.filter(item => item.id.startsWith('ffff2026')).map(item => item.viewer_scope).sort().join();
+assert.deepEqual([await scopes(null), await scopes(as.one), await scopes(as.plain)], ['public', 'member,public', 'member,public,staff']);
+// 公開排船只有場次與船型。
+const publicDispatch = await (await call(null, '/api/dispatch')).text();
+assert.match(publicDispatch, /模擬甲船/); assert.doesNotMatch(publicDispatch, /模擬草稿船|模擬阿海|weight/);
+const state = await data(as.dispatch, '/api/admin/dispatch/state');
+const boat = state.boats.find(item => item.id === syntheticId('boat', 1));
+assert.deepEqual([boat.seats.length, boat.visible, boat.weights.missing], [20, true, 0]);
+await call(as.dispatch, '/api/admin/dispatch/publish', { body: { id: syntheticId('boat', 3), version: 1, practiceVersion: 1, visible: false }, status: 200 });
+
+// ---- 認領未註冊主檔 ----
+const claim = await data(as.owner, '/api/admin/member-profiles/' + syntheticId('member', 81) + '/claim', { body: {}, status: 201 });
+assert.equal((await call(null, new URL(claim.url).pathname)).status < 400, true);
+
+// ---- 導覽 ----
+const links = async (cookie, path = '/official') => {
+  const html = await (await call(cookie, path)).text();
+  const nav = html.match(/<nav aria-label="網站導覽">([\s\S]*?)<\/nav>/)[1];
+  const visible = text => text.match(/<a [\s\S]*?<\/a>/g).filter(link => !/^<a [^>]* hidden/.test(link)).map(link => link.match(/href="([^"?]+)/)[1]);
+  return { nav: visible(nav).filter(url => url.startsWith('/')), cards: path === '/official' ? visible(html.match(/<div class="portal-list">([\s\S]*?)<\/div><\/section>/)[1] + '</div>').filter(url => url.startsWith('/')) : [], html };
+};
+const guest = await links(null);
+assert.deepEqual([guest.nav, guest.cards], [['/official', '/home', '/river'], ['/home', '/river']], '訪客不列出隊內功能');
+const memberLinks = ['/official', '/home', '/members', '/fees', '/race-entry', '/dispatch', '/river'];
+const member = await links(as.one);
+assert.deepEqual([member.nav, member.cards], [memberLinks, ['/home', '/fees', '/dispatch', '/river']]);
+for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');
+assert.deepEqual((await links(as.paused)).nav, memberLinks);
+assert.doesNotMatch((await links(null, '/dispatch')).html, /dispatch=1"(?! data-viewer="staff" hidden)/, '訪客看不到幹部排船管理入口');
+for (const [cookie, viewer] of [[as.one, 'member'], [as.plain, 'staff']]) assert.equal((await data(cookie, '/api/notifications/count')).viewer, viewer);
+// 未登入直接開啟受保護頁面：頁面不含資料，API 拒絕。
+for (const path of ['/home', '/members', '/fees', '/race-entry', '/central']) assert.doesNotMatch((await links(null, path)).html, /模擬阿海|年度隊費|春季邀請賽/, path);
+for (const path of ['/api/me', '/api/fees', '/api/me/races', '/api/me/reminders', '/api/notifications', '/api/push', '/api/admin/fees']) await call(null, path, { status: 401 });
+
+// ---- LINE Bot：合成 LINE 身分只在本機模擬，不發送真實訊息 ----
+const bot = async (text, source) => {
+  const body = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source, message: { type: 'text', text } }] });
+  replies.length = 0;
+  await worker.fetch(new Request('https://test.invalid/line/webhook', { method: 'POST', body, headers: { 'x-line-signature': createHmac('sha256', 'synthetic').update(body).digest('base64') } }), env);
+  return JSON.stringify(replies);
+};
+const user = n => ({ type: 'user', userId: 'SYNTHETIC-U' + String(n).padStart(3, '0') });
+assert.match(await bot('我的資料', user(2)), /#004 模擬大海/);
+assert.match(await bot('我的繳費', user(2)), /1 項待繳/);
+assert.match(await bot('我的賽事', user(2)), /春季邀請賽[\s\S]*端午龍舟賽/);
+assert.match(await bot('我的資料', user(11)), /帳號已停用/);
+assert.match(await bot('公告', user(3)), /幹部公告/);
+assert.doesNotMatch(await bot('公告', { ...user(3), type: 'group', groupId: 'G' }), /幹部公告|隊內公告/);
+
+// ---- 使用後的資料也能清除 ----
+await call(as.two, '/api/me', { method: 'PATCH', body: { weight: '66', member_version: 1, profile_version: 1 }, status: 200 });
+seed();
+assert.equal(row('SELECT weight FROM dispatch_members WHERE id=?', syntheticId('member', 2)).weight, 66, '重跑不覆蓋測試中的修改');
+const m = n => syntheticId('member', n);
+db.prepare("INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('photo',?,'race-attachments/synthetic','x.png','image/png',1,'x','t','t')").run(m(2));
+db.prepare("UPDATE fee_entries SET proof_key='fee-proofs/synthetic' WHERE member_id=? AND fee_id=?").run(m(2), syntheticId('fee', 1));
+db.prepare("INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at) VALUES (?,?,'t','t')").run(uuid(80), m(5));
+db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,?,'t','t')").run(uuid(72), uuid(70), m(5));
+db.prepare("INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES (?,'https://fcm.googleapis.com/x',?,?,0,'x','t','t')").run(syntheticId('account', 1), 'p'.repeat(87), 'a'.repeat(22));
+assert.deepEqual(db.prepare(objectsSql).all().map(item => Object.values(item)[0]).sort(), ['fee-proofs/synthetic', 'race-attachments/synthetic'], '先列出要刪的 R2 檔案');
+// 真實帳號認領了合成隊員、真實隊員被加進合成賽事：保留並列出。
+db.prepare("UPDATE accounts SET member_id=? WHERE id=?").run(m(90), uuid(1));
+db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'real-2','t','t')").run(uuid(73), syntheticId('race', 1));
+db.exec(cleanupSql());
+let left = preview();
+assert.deepEqual([left[0], left[1], left[2]], [1, 0, 1], '只留下與真實資料相連的一名隊員與一場賽事');
+assert.deepEqual(left.slice(14, 16), [1, 1]);
+assert.equal(row('SELECT count(*) n FROM race_entries WHERE id=?', uuid(73)).n, 1);
+assert.ok(row("SELECT 1 FROM account_line_logins WHERE line_sub='U-real'"));
+// 人工處理後再次清除，回到原狀。
+db.prepare('UPDATE accounts SET member_id=NULL WHERE id=?').run(uuid(1));
+db.prepare('DELETE FROM race_entries WHERE id=?').run(uuid(73));
+db.exec(cleanupSql());
+assert.ok(preview().every(value => value === 0));
+assert.equal(snapshot(), original, '真實帳號、LINE、隊員、賽事、繳費與同名公告完全不變');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+await call(as.owner, '/api/admin/accounts', { status: 200 });
+db.exec(cleanupSql());
+console.log('通過：公測合成資料的建立、重跑、角色矩陣、資料隔離、導覽、LINE Bot 與安全清除。');

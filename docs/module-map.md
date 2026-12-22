@@ -1,6 +1,6 @@
 # 彩虹重擊｜功能模組與 AI 接手索引
 
-2026/12/21：按功能整理現有程式，先不納入會議後尚未確認的業務改版。
+先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
 ## 從哪裡開始
 
@@ -20,13 +20,14 @@
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/river.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md) | /mcp、/_sites/mcp | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
-| 共用 UI、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate |
+| 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/themes.mjs、tests/beta-data.mjs |
+| 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs |
 
 ## 架構與分工
 
 - 功能負責人、直接推送 main 及共用檔案協作，見 [功能負責人與直推規範](module-ownership.md)。
 
-- 模組化單體：仍是單一 Cloudflare Worker、原有 D1、私人 R2。沒有搬資料、改 API 合約或新增 migration。
+- 模組化單體：仍是單一 Cloudflare Worker、原有 D1、私人 R2。
 - `modules/<功能>/` 集中伺服器、頁面、後台表單及操作；`auth/`、`mcp/` 和 `shared/` 是跨功能共用範圍。
 - `worker/index.js` 仍是 HTTP、MCP relay 與 Worker fetch 入口；`shared/page-router.js` 及 `shared/admin-router.js` 保留共用路由。新增介面時可能需協調這些檔。
 - `scripts/source-manifest.json` 定義後端與前端組裝順序。維持現有串接式建置，並非各檔獨立 ES module；同一 bundle 的共用函式／常數不可重複命名。新增 JS 檔須放入相應 manifest 清單；不要直接修改生成的 dist。
@@ -52,7 +53,7 @@
 | 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push |
 | 即時事件 realtime | `realtimePublish()`、`realtimeRecheck()`、`background()`；前端事件 `rp:realtime`、`rp:session`；wrangler.jsonc 的 `REALTIME` 綁定 | 通知、登入（登出、改密碼、帳號管理）、日後排船與公告 | test:notifications |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
-| 共用介面 shared | `shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`、`layout.js`、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
+| 共用介面 shared | `shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
 | Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
 
 此表由站主統籌（`module-map.md` 屬站主管理）。功能負責人發現相依變更時，通知站主更新，或經站主授權後與功能程式同批修改。此表依各模組 README 與程式引用整理，若發現遺漏請回報。

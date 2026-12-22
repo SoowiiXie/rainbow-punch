@@ -1,0 +1,382 @@
+# 彩虹重擊 2.0｜系統架構與接手指南
+
+更新：2026/12/22（第六階段）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+
+**接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
+
+## 1. 整體架構
+
+```mermaid
+flowchart TB
+  subgraph Client["使用者端"]
+    Web["瀏覽器／主畫面 App（隊務）"]
+    SW["Service Worker<br/>只處理推播，不快取"]
+    LineApp["LINE App"]
+  end
+  subgraph CF["Cloudflare（單一 Worker）"]
+    W["worker/index.js<br/>頁面、/api、/ws、/line、/_sites/mcp"]
+    DO["Durable Object AccountRealtime<br/>每個帳號一個"]
+    D1[("D1 rainbow-punch")]
+    R2[("R2 私人附件")]
+  end
+  Web -->|HTTPS，session Cookie| W
+  Web <-->|WSS /ws| DO
+  W -->|驗證 session 後轉交| DO
+  W --> D1
+  W --> R2
+  DO -->|送出前重新驗證 session| D1
+  DO -->|Web Push，無內容| Push["瀏覽器廠商推播服務"]
+  Push --> SW
+  LineApp -->|Webhook，簽章| W
+  W -->|Reply API，只被動回覆| LineApp
+  W <-->|LINE Login OAuth| LL["LINE Login"]
+  GPT["ChatGPT 外掛"] --> Sites["Sites 轉接站（MCP）"]
+  Sites -->|ECDSA 簽章轉送| W
+  W -->|唯讀| GS["Google Sheets"]
+  Web --> OM["Open-Meteo、河道影像"]
+```
+
+- **單一 Worker、無框架**。`scripts/build.sh` 依 `scripts/source-manifest.json` 把 JS **串接**成 `dist/server/index.js`，前端程式以字串內嵌。同一組（bundle）內的函式與常數不可重名；新檔案要登記 manifest；不可直接改 `dist/`。
+- **頁面**：`shared/page-router.js` 分派網址，`shared/layout.js` 的 `shell()` 產生共用頁首、導覽與頁尾，`shared/page-shell.js` 定義導覽項目與 PWA manifest。隊員頁面的外框是 `modules/members/public.js`，內容由 `client.js` 登入後向 API 取得。
+- **Session**：Cookie `__Host-rp_session`（HttpOnly、SameSite=Strict、12 小時），D1 只存雜湊。從 LINE 等外站導回的第一個請求不帶這個 Cookie，所以頁面一律由前端再確認登入狀態。
+- **R2**：參賽照片與繳款證明，只能經 Worker 驗權後讀取。
+- **MCP**：站主專用。正式路徑是 Sites 轉接站簽章後打 `/_sites/mcp`；Worker 驗簽、防重送後執行 `mcp/server.js`。修改工具 schema 需同步 Sites 轉接站（GPT 負責）。
+- **Service Worker 與 PWA**：`/sw.js` 沒有 fetch 事件、不用 Cache；只有使用者啟用推播時才安裝。詳見 [notifications](../modules/notifications/README.md)。
+
+## 2. 資料庫
+
+D1（SQLite，外鍵啟用）。目前 migration 到 `0032`；`0015`、`0016` 不存在。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+
+### 帳號與隊員
+
+```mermaid
+erDiagram
+  dispatch_members |o--o| accounts : "accounts.member_id 可空、唯一、RESTRICT"
+  dispatch_members ||--o| member_profiles : "CASCADE"
+  dispatch_members ||--o{ member_claim_links : "CASCADE"
+  dispatch_members ||--o{ member_race_attachments : "RESTRICT"
+  dispatch_members ||--o| line_bindings : "停用的舊綁定"
+  accounts ||--o{ account_roles : "CASCADE"
+  accounts ||--o| account_line_logins : "CASCADE"
+  accounts ||--o{ sessions : "CASCADE"
+  accounts ||--o{ account_password_resets : "CASCADE"
+  accounts |o--o{ member_claim_links : "account_id 可空、SET NULL"
+  accounts ||--o{ notifications : "CASCADE"
+  accounts ||--o{ push_subscriptions : "CASCADE"
+  member_claim_links |o--o{ line_registrations : "claim_id 可空、CASCADE"
+  accounts {
+    TEXT id PK
+    TEXT username UK
+    TEXT role "super admin member"
+    TEXT member_id FK,UK "可空"
+    TEXT position "職稱，只供顯示"
+    INTEGER active
+    INTEGER must_change
+    INTEGER auth_version "改變即登出"
+    INTEGER version "樂觀鎖"
+    TEXT password_hash
+  }
+  account_roles {
+    TEXT account_id PK,FK
+    TEXT role_code PK "功能權限代碼"
+  }
+  account_line_logins {
+    TEXT account_id PK,FK
+    TEXT line_sub UK "LINE user ID，不輸出"
+    TEXT line_name
+    TEXT line_picture
+  }
+  sessions {
+    TEXT token_hash PK
+    TEXT account_id FK
+    INTEGER auth_version
+    INTEGER expires_at
+  }
+  dispatch_members {
+    TEXT id PK
+    INTEGER serial_no UK "顯示編號"
+    TEXT name "真實姓名"
+    TEXT nickname
+    REAL weight "可空"
+    TEXT preference "槳側"
+    INTEGER active
+    INTEGER version
+    TEXT line_contact_id "好友搜尋 ID，不是登入身分"
+  }
+  member_profiles {
+    TEXT member_id PK,FK
+    TEXT national_id "可空，敏感"
+    TEXT contact
+    TEXT birthday
+    TEXT emergency_contact_name
+    INTEGER version
+  }
+  member_claim_links {
+    TEXT id PK
+    TEXT token_hash UK
+    TEXT member_id FK "未撤銷未使用者唯一"
+    TEXT account_id FK "可空"
+    TEXT expires_at
+  }
+  notifications {
+    INTEGER id PK
+    TEXT account_id FK
+    TEXT event_key "與 account_id 唯一"
+    TEXT type
+    TEXT target_url "可空，站內路徑"
+    TEXT read_at "可空"
+  }
+  push_subscriptions {
+    INTEGER id PK
+    TEXT account_id FK
+    TEXT endpoint UK "敏感，不輸出"
+    INTEGER auth_version
+    TEXT session_hash
+  }
+```
+
+- `dispatch_members` 是**全站唯一的隊員主檔**（名稱沿用歷史，不只用於排船），可以沒有帳號；帳號也可以沒有主檔。已連結帳號的主檔不能刪除。
+- 另有 `line_registrations`、`account_password_resets`（短效一次性憑證）、`login_limits`（限流）、`audit_log`（不設外鍵，保留歷史）、`site_settings`（鍵值設定）。
+
+### 賽事
+
+```mermaid
+erDiagram
+  race_events ||--o{ race_entries : "CASCADE"
+  dispatch_members ||--o{ race_entries : "CASCADE"
+  race_events ||--o{ race_officers : "CASCADE"
+  accounts ||--o{ race_officers : "單場賽務，CASCADE"
+  race_events ||--o{ race_links : "CASCADE"
+  dispatch_members ||--o{ race_links : "CASCADE"
+  race_events {
+    TEXT id PK
+    TEXT name
+    TEXT groups_json "參賽組別"
+    INTEGER version
+  }
+  race_entries {
+    TEXT id PK
+    TEXT race_id FK "與 member_id 唯一"
+    TEXT member_id FK
+    TEXT group_name "可空"
+  }
+  race_officers {
+    TEXT race_id PK,FK
+    TEXT account_id PK,FK
+  }
+  race_links {
+    TEXT token_hash UK
+    TEXT race_id FK
+    TEXT member_id FK
+    TEXT expires_at
+    TEXT revoked_at "可空"
+  }
+```
+
+- 賽務個資只存一份在 `member_profiles`、`member_race_attachments`，不在每場複製；缺件由程式即時計算。
+- `race_fields`、`race_field_values`、`race_attachments` 與 `race_events` 的截止日欄位是舊流程，保留但不再使用。
+
+### 繳費
+
+```mermaid
+erDiagram
+  fee_items ||--o{ fee_entries : "RESTRICT"
+  dispatch_members ||--o{ fee_entries : "RESTRICT"
+  fee_methods |o--o{ fee_entries : "payment_method_id 可空"
+  fee_items {
+    TEXT id PK
+    TEXT name
+    INTEGER default_amount
+    TEXT fee_kind "required voluntary"
+    INTEGER active
+  }
+  fee_entries {
+    TEXT fee_id PK,FK
+    TEXT member_id PK,FK
+    INTEGER amount_override "可空"
+    TEXT paid_at "可空，有值即已登記"
+    INTEGER paid_amount
+    TEXT bank_last5
+    TEXT proof_key "R2 物件"
+  }
+  fee_methods {
+    TEXT id PK
+    TEXT name UK
+  }
+```
+
+`paid_at` 代表「已登記」，不代表財務已核對入帳。
+
+### 排船
+
+```mermaid
+erDiagram
+  dispatch_practices ||--o{ dispatch_boats : "場次有船次時不可刪"
+  dispatch_boats |o--o{ dispatch_publications : "boat_id 可空、SET NULL"
+  dispatch_practices {
+    TEXT id PK
+    TEXT date "與 venue_key、starts、ends 唯一"
+    TEXT venue
+    TEXT starts
+    TEXT ends
+    INTEGER version
+  }
+  dispatch_boats {
+    TEXT id PK
+    TEXT practice_id FK "與 name_key 唯一"
+    TEXT details "JSON：船型、教練、舵手"
+    TEXT seats "JSON：座位陣列"
+    TEXT snapshot_id "目前發布的快照，無外鍵"
+    INTEGER version
+  }
+  dispatch_publications {
+    TEXT id PK
+    TEXT boat_id FK
+    INTEGER visible
+    TEXT data "JSON：發布當下的完整快照"
+  }
+```
+
+座位內的 `memberId` 只存在 JSON，**沒有外鍵**。細節見 [第七階段交接](v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
+
+## 3. 核心流程
+
+| 流程 | 步驟 | 程式 |
+|---|---|---|
+| 新隊員註冊 | LINE 登入 → callback 驗證 → 身分暫存 30 分鐘 → `/register` 設帳密與基本資料 → 同一批次建立主檔、帳號、LINE 綁定 | auth/line-login.js、registration.js |
+| 既有隊員認領 | 超管對主檔產生一次性連結（7 天）→ 本人開啟並用 LINE 驗證 → 註冊時連到該主檔，保留編號、繳費、賽事 | modules/members/claims.js |
+| 登入 | LINE 或帳密 → 同一種 session；隊員進 `/home`、幹部進 `/central`；返回頁只接受 `shared/return-path.js` 列出的頁面 | auth/login.js、line-login.js |
+| 幹部帳號連結主檔 | 超管在「帳號與權限」連結；帳號 ID、角色、密碼、LINE 不變 | auth/accounts.js `manageAccountLinks()` |
+| 權限指派 | 超管設定等級與功能權限；移除權限即登出，改變等級時清空舊權限 | auth/accounts.js、[權限說明](permissions.md) |
+| 忘記密碼 | 重新登入 LINE（核對 `auth_time`）→ 10 分鐘一次性授權 → 新密碼；原 session 全部失效 | auth/password-reset.js |
+| LINE Bot 身分 | 私訊 user ID → `account_line_logins` → 帳號 → 主檔，每次重新查詢；群組一律視為訪客 | modules/line/server.js `lineSelf()` |
+
+通知：
+
+```mermaid
+sequenceDiagram
+  participant M as 業務模組
+  participant N as notify()
+  participant D as D1
+  participant O as 收件帳號的 Durable Object
+  participant P as 瀏覽器／裝置
+  M->>D: 業務資料寫入成功
+  M->>N: 收件人、文字、連結、key
+  N->>D: 新增 notifications（重複 key 略過）
+  N-->>O: 只對新增的帳號送信號（背景執行）
+  O->>D: 重新驗證各連線的 session
+  O-->>P: WebSocket「notifications.changed」
+  O-->>P: Web Push（固定中性文字）
+  P->>D: 經 API 重新讀取本人通知
+```
+
+## 4. 共用服務怎麼用
+
+**驗權**（伺服器，[權限說明](permissions.md)）：路由在 `worker/index.js`。隊員本人 API 放在 `requireStaff(account)` 之前，並以 session 的 `member_id` 為準；後台 API 放在之後，並檢查功能權限。
+
+```js
+// 本人資料：不接受前端傳入隊員或帳號
+const memberId = requireMemberId(account);
+// 後台：具備任一項即可；不要比對職稱或自行判斷 role
+requirePermission(account, 'dispatch');
+if (can(account, 'race')) { /* 依權限增減欄位 */ }
+```
+
+**寫入**：D1 `batch` 是交易。帶版本條件與操作者守衛，並寫稽核：
+
+```js
+await commitChange(db, sql(db, 'UPDATE t SET x=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard,
+  value, id, body.version, ...actorBindings(account)), account, ['module.updated'], id);
+```
+
+**隊員主檔**：以 `dispatch_members.id` 關聯，不要用編號、暱稱或另建隊員表。查詢給一般幹部功能時用 `dispatchMemberColumns`，避免帶出敏感欄位。
+
+**待辦提醒**（目前還沒完成的事，即時計算）：寫一個 `(db, memberId) => 提醒或 null`，加進 `modules/home/reminders.js` 的 `reminderProviders`，隊員首頁與 LINE Bot 都會出現：
+
+```js
+async function practiceReminder(db, memberId) {
+  const open = await openPracticesWithoutReply(db, memberId); // 由練習模組實作
+  return open.length ? { key: 'practice', title: '練習意願待填（' + open.length + ' 場）', items: open.map(p => p.label), action: { label: '前往填寫', url: '/home' } } : null;
+}
+```
+
+**通知**（發生過的事，有歷史）：業務寫入成功後呼叫一次，會自動更新開著的頁面並推播。收件人輔助函式與完整規則見 [notifications](../modules/notifications/README.md)：
+
+```js
+await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已被加入賽事名單',
+  body: '「' + race.name + '」。', url: '/race-entry', key: 'race.enrolled:' + raceId + ':' + now });
+```
+
+**只要即時更新、不留紀錄**：`realtimePublish()` 與前端事件 `rp:realtime`，見 [realtime](../modules/realtime/README.md)。
+
+**導覽與頁面**：新增頁面時在 `shared/page-router.js` 註冊、在 `shared/page-shell.js` 的 `routes` 加一筆並指定最低身分，導覽與首頁卡片會自動依身分顯示。入口只是顯示，不是權限：
+
+```js
+{ url: '/training', viewer: 'member', nav: '練習' } // guest 所有人、member 登入後、staff 幹部
+```
+
+可作為登入返回頁或通知連結的頁面，另加進 `shared/return-path.js`。頁面內容請由 API 取得，不要把個人資料寫進伺服器產生的 HTML。後台功能在 `shared/admin-core.js` 的 `adminTabs()` 與 `shared/admin-router.js` 註冊。
+
+## 5. 開發、部署與維運
+
+### 本機
+
+```bash
+npm test                                   # 建置、驗證與全部測試（Node.js 22.5 以上；CI 用 24）
+npm run build && npm run test:fees         # 單一功能
+npx wrangler@4 d1 migrations apply DB --local
+npx wrangler@4 dev                         # http://localhost:8787，本機 D1、R2、Durable Object
+```
+
+- 測試用 `node:sqlite` 模擬 D1，不連外部服務。本機 Secret 放 `.dev.vars`（已列入 .gitignore）。
+- `wrangler dev` 要先 `npm run build`；改程式後需重新建置。
+
+### Migration 與部署
+
+1. `drizzle/` 編號由站主或站主授權的 AI 統一處理（最大號加一）。`accounts` 不可用「重建資料表」的方式修改，會觸發 CASCADE 刪除登入與權限。
+2. 新增資料表時，在 `scripts/backup/test-backup.mjs` 補一列合成資料，並執行該演練。
+3. 推送 `main` 後，GitHub Actions 執行 `npm test`（只通知，不阻擋）；Cloudflare Workers Builds 同時建置、套用 migration 並 `wrangler deploy`。只有 `main` 會部署。
+4. 沒有強制 PR。功能負責人可直推自己的模組，見 [功能分工](module-ownership.md)。
+
+### 設定與 Secret（只列名稱）
+
+| 名稱 | 用途 | 位置 |
+|---|---|---|
+| `DB`、`ATTACHMENTS`、`REALTIME` | D1、R2、Durable Object 綁定 | wrangler.jsonc |
+| `LINE_LOGIN_CHANNEL_ID` | LINE Login（非機密） | wrangler.jsonc |
+| `LINE_LOGIN_CHANNEL_SECRET` | LINE Login | Secret |
+| `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | LINE Bot | Secret |
+| `VAPID_PRIVATE_KEY` | 背景推播 | Secret |
+| `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 排船試算表唯讀 | Secret |
+| `RP_CLOUDFLARE_HOSTED`、`RP_MCP_RELAY_ORIGIN`、`RP_MCP_RELAY_PUBLIC_KEY` | 驗證 Sites 轉接 | wrangler.jsonc |
+| `BOOTSTRAP_CODE` | 只在全新資料庫建立第一位超管時需要 | Secret，平時不設 |
+
+### 備份與還原
+
+- 完整備份、還原與演練：[backup-restore.md](backup-restore.md)。D1 另有 Cloudflare Time Travel 可回復到近期時間點（保留天數依方案，操作前先查官方文件）；它會讓**整個資料庫**回到過去。
+- R2 沒有版本或時間點回復，要靠備份工具。Durable Object 沒有儲存資料，不需備份。
+- Secret 無法讀回，需自行保管（`VAPID_PRIVATE_KEY` 除外，可重建）。
+
+### 回復版本
+
+- **不能在 Cloudflare 後台回復到第 5.5 階段（commit `7fc18fc`）之前的版本**，因為當時還沒有 Durable Object。要退回請用 `git revert` 重新部署，並保留 `wrangler.jsonc` 的 `REALTIME` 與 `exports`。
+- Migration 不會隨程式回復，舊程式須能在新 schema 上執行。
+
+### 重建推播金鑰
+
+產生 P-256 金鑰，把私鑰 JWK 存成 Secret `VAPID_PRIVATE_KEY`（不要輸出到畫面或檔案），再清空 `push_subscriptions`；使用者重新啟用即可。
+
+### 公測合成資料
+
+用法、測試帳號與清除方式見 [scripts/synthetic](../scripts/synthetic/README.md)。**導入真實資料（預計 2027/1/17）前必須清除**，因為合成幹部帳號具有真實的功能權限。
+
+## 6. 分工
+
+| 負責人 | 範圍 |
+|---|---|
+| 阿水 | 架構、帳號、權限、隊員、LINE Bot、共用基礎設施（通知、即時、導覽契約、migration、部署） |
+| Tom | 繳費、出納、財務及會計 |
+| 陳龍 | 練習、排船、賽事及訓練 |
+| 子賢 | 行政、首頁、公告、河道、招募及其他行政功能 |
+
+詳細範圍與直推規範見 [module-ownership.md](module-ownership.md) 與 `.github/CODEOWNERS`。

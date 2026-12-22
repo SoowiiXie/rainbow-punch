@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { seedSql, cleanupSql, passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { seedSql, cleanupSql, passwordHashOf, syntheticId } from '../scripts/synthetic/members.mjs';
 
 const root = new URL('../', import.meta.url);
 const source = readFileSync(new URL('dist/server/index.js', root));
@@ -75,12 +75,12 @@ assert.equal((await call('/api/admin/dispatch/state', { cookie: staff })).status
 
 // 合成資料：2 位已註冊、1 位僅有主檔。
 db.exec(seedSql({ registered: 2, unregistered: 1, password: 'synthetic-password' }));
-assert.equal(db.prepare("SELECT count(*) n FROM dispatch_members WHERE id GLOB 'synthetic-*'").get().n, 3);
+assert.equal(db.prepare("SELECT count(*) n FROM dispatch_members WHERE id GLOB 'ffff2026-*'").get().n, 3);
 assert.equal(db.prepare('SELECT count(DISTINCT line_sub) n FROM account_line_logins').get().n, 3);
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 const member = await signIn('syn-member-001', 'synthetic-password');
 const me = (await (await call('/api/session', { cookie: member })).json()).account;
-assert.deepEqual([me.role, me.memberId], ['member', 'synthetic-member-001']);
+assert.deepEqual([me.role, me.memberId], ['member', syntheticId('member', 1)]);
 
 // member 打任何後台 API 都是 403，且不能自行解除 LINE。
 const id = '00000000-0000-4000-8000-000000000000';
@@ -103,17 +103,17 @@ assert.equal((await call('/api/admin/accounts/' + created.id, { cookie: owner, m
 assert.equal(db.prepare('SELECT role FROM accounts WHERE id=?').get(created.id).role, 'admin');
 
 // 約束：一隊員一帳號、外鍵、角色值、職務複合主鍵。
-assert.throws(() => db.prepare("UPDATE accounts SET member_id='synthetic-member-001' WHERE id='old-super'").run(), /UNIQUE/);
+assert.throws(() => db.prepare("UPDATE accounts SET member_id=? WHERE id='old-super'").run(syntheticId('member', 1)), /UNIQUE/);
 assert.throws(() => db.prepare("UPDATE accounts SET member_id='missing' WHERE id='old-super'").run(), /FOREIGN KEY/);
 assert.throws(() => db.prepare("UPDATE accounts SET role='root' WHERE id='old-super'").run(), /CHECK/);
-assert.throws(() => db.prepare("DELETE FROM dispatch_members WHERE id='synthetic-member-001'").run(), /FOREIGN KEY/);
+assert.throws(() => db.prepare("DELETE FROM dispatch_members WHERE id=?").run(syntheticId('member', 1)), /FOREIGN KEY/);
 const role = db.prepare("INSERT INTO account_roles VALUES ('old-super',?)");
 role.run('captain'); role.run('treasurer');
 assert.throws(() => role.run('captain'), /UNIQUE/);
 
 // 清除只移除合成資料。
 db.exec(cleanupSql());
-assert.equal(db.prepare("SELECT count(*) n FROM accounts WHERE id GLOB 'synthetic-*'").get().n, 0);
+assert.equal(db.prepare("SELECT count(*) n FROM accounts WHERE id GLOB 'ffff2026-*'").get().n, 0);
 assert.deepEqual(db.prepare('SELECT id FROM dispatch_members').all().map(row => row.id), ['real']);
 assert.equal(db.prepare('SELECT count(*) n FROM account_line_logins').get().n, 1);
 assert.equal(db.prepare('SELECT count(*) n FROM race_officers').get().n, 1);

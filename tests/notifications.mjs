@@ -185,10 +185,10 @@ realtimeDown = false;
 const again = await open(one);
 const status = await data(one, '/api/notifications/count');
 assert.match(status.session, /^[a-f0-9]{16}$/);
-assert.deepEqual(status, { signed_in: true, unread: 2, realtime: true, session: status.session }, '重新連線後未讀正確');
+assert.deepEqual(status, { signed_in: true, viewer: 'member', unread: 2, realtime: true, session: status.session }, '重新連線後未讀正確');
 delete env.REALTIME;
 await open(one, 503);
-assert.deepEqual(await data(one, '/api/notifications/count'), { signed_in: true, unread: 2, realtime: false, session: status.session });
+assert.deepEqual(await data(one, '/api/notifications/count'), { signed_in: true, viewer: 'member', unread: 2, realtime: false, session: status.session });
 assert.equal((await data(one, '/api/notifications/read', { body: { through: 999999 } })).unread, 0, '沒有即時服務仍可標為已讀');
 env.REALTIME = REALTIME;
 // 通知寫入失敗不影響業務。

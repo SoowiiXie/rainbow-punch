@@ -1,9 +1,18 @@
 'use strict';
 
+// 登入或登出後切換各入口的顯示；規則同 shared/page-shell.js 的 viewerAttribute()。只影響顯示，不是權限控制。
+document.addEventListener('rp:viewer', ({ detail }) => {
+  const levels = ['guest', 'member', 'staff'];
+  for (const element of document.querySelectorAll('[data-viewer]')) {
+    const [, only, minimum] = element.dataset.viewer.match(/^(only-)?(.+)$/);
+    element.hidden = only ? detail !== minimum : levels.indexOf(detail) < levels.indexOf(minimum);
+  }
+});
+
 (() => {
   const loader = document.querySelector('#site-navigation-loading');
   if (!loader) return;
-  const pages = new Set(['/', '/official', '/campaign', '/river', '/dispatch', '/central']);
+  const pages = new Set(['/', '/official', '/campaign', '/river', '/dispatch', '/central', '/home', '/members', '/fees', '/race-entry']);
   let showTimer;
   let hideTimer;
 

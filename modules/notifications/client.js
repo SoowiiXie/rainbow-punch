@@ -36,7 +36,11 @@
     button.setAttribute('aria-label', count ? '通知，' + count + ' 則未讀' : '通知');
   }
 
+  // 導覽與入口的顯示由 shared/navigation.js 切換。
+  const announce = viewer => document.dispatchEvent(new CustomEvent('rp:viewer', { detail: viewer }));
+
   function signedOut() {
+    announce('guest');
     siteRealtime.stop();
     root.hidden = true;
     close();
@@ -54,6 +58,7 @@
       if (current !== request) return;
       if (!status.signed_in) { signedOut(); return; }
       root.hidden = false;
+      announce(status.viewer);
       showUnread(status.unread);
       if (status.realtime) siteRealtime.start();
       devicePush.sync(status.session).catch(() => {});

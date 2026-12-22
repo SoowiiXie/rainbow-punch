@@ -36,6 +36,9 @@ async function page(url, env, request) {
     (path === '/' ? settings.default_home_theme === 'campaign' : path !== '/official' && url.searchParams.get('theme') === 'campaign'))
     ? 'campaign' : 'official';
   const campaign = theme === 'campaign';
+  // LINE 導回等跨站導覽不帶登入 Cookie，這時先以訪客呈現，再由前端更新。
+  const account = await getSession(db, request);
+  const viewer = viewerOf(account);
   let content;
   let title;
   let script;
@@ -44,8 +47,8 @@ async function page(url, env, request) {
   let connect = "'self' " + url.origin.replace(/^http/, 'ws');
   let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
   if (['/', '/official', '/campaign'].includes(path)) {
-    const notices = await visibleNotices(db, theme, await getSession(db, request));
-    content = campaign ? campaignHome(notices) : officialHome(notices);
+    const notices = await visibleNotices(db, theme, account);
+    content = campaign ? campaignHome(notices, viewer) : officialHome(notices, viewer);
     title = campaign ? '槳晚安競選總部｜彩虹重擊 Rainbow Punch' : '彩虹重擊 Rainbow Punch';
   } else if (path === '/central') {
     content = central(theme);
@@ -70,14 +73,14 @@ async function page(url, env, request) {
     content = feePage();
     script = '<script src="/fees.js" defer></script>';
   } else if (path === '/dispatch') {
-    content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme);
+    content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme, viewer);
     title = campaign ? '智慧交通局｜龍舟排船系統' : '排船系統';
   } else {
     status = 404;
     title = '找不到頁面';
     content = '<main id="main" class="section wrap placeholder-page"><h1>找不到頁面</h1><a class="button dark" href="/official">回首頁</a></main>';
   }
-  return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, theme, script), { status, headers: {
+  return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, theme, script, viewer), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': csp + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',
