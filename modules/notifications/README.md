@@ -53,32 +53,25 @@ await notify(env, {
 - 公告、座位、船次等通知不得早於業務本身的公布時間，收件範圍也不得超出該資料的可見範圍（例如幹部公告只通知幹部）。
 - 沒有、也不要新增可任意群發的 API 或介面。
 
-### 範例：日後的練習意願（第七階段，尚未實作）
+### 範例：練習意願
 
-```js
-// 開放填寫：狀態由未開放變成開放的那一次才呼叫
-await notify(env, { accounts: await activeMemberAccounts(env.DB), type: 'practice.signup_opened',
-  title: '練習意願開放填寫', body: '「12/27 早上練習」。', url: '/home', key: 'practice.signup_opened:' + practiceId });
+實作見 [training](../training/README.md) 的 `notifyTrainingOpened()` 與 `notifyTrainingDayChanges()`：整季開放只通知一次、`key` 帶操作前的版本、取消只通知填了參加或尚未確定的人。
 
-// 時間異動：key 帶入版本，每次異動各通知一次；只通知已填意願的人
-await notify(env, { members: signedUpMemberIds, type: 'practice.rescheduled',
-  title: '練習時間異動', body: '「12/27 早上練習」改為 08:00。', url: '/home', key: 'practice.rescheduled:' + practiceId + ':' + version });
-```
-
-新增練習頁面後，先把路徑加入 `shared/return-path.js`，才能當作 `url`。「即將截止」需要定時觸發，目前沒有排程，屆時由練習模組另行評估。
+「即將截止」需要定時觸發，目前沒有排程，另行評估。
 
 ## 已接入
 
 | type | 時機 | 位置 |
 |---|---|---|
 | `race.enrolled` | 幹部或站主 MCP 將隊員加入賽事名單 | modules/races/server.js |
+| `practice.*` | 練習意願開放、重新開放、截止異動、取消、恢復、地點異動；一次操作合併一則 | modules/training/server.js |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
 
 待各模組接入（觸發條件由負責人決定）：
 
 | 模組 | 預計事件 |
 |---|---|
-| 練習 | 意願填寫開放、即將截止、時間異動、取消 |
+| 練習 | 即將截止（需要排程） |
 | 排船 | 個人座位公布、完整船次公布、座位或船次異動 |
 | 出席 | 出席紀錄及相關提醒 |
 | 賽事 | 缺件、比賽異動（加入名單已完成） |

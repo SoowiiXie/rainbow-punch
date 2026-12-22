@@ -1,10 +1,10 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/22（第六階段）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/22（第七階段 7-1）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 2026/12/22 第七階段規劃：現有架構、模組與權限以下仍按第六階段實際程式記錄。新訓練、活動、行事曆及同船公布的**待實作**規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。新權限 training、activity 尚未實作或授權真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、`training` 權限已完成，本文件已更新；7-2 起仍待實作。活動、行事曆、同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。新權限 activity 尚未實作；training 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -47,7 +47,7 @@ flowchart TB
 
 ## 2. 資料庫
 
-D1（SQLite，外鍵啟用）。目前 migration 到 `0032`；`0015`、`0016` 不存在。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+D1（SQLite，外鍵啟用）。目前 migration 到 `0033`；`0015`、`0016` 不存在。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
 
 ### 帳號與隊員
 
@@ -239,7 +239,49 @@ erDiagram
   }
 ```
 
-座位內的 `memberId` 只存在 JSON，**沒有外鍵**。細節見 [第七階段交接](v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
+座位內的 `memberId` 只存在 JSON，**沒有外鍵**。
+
+### 練習意願
+
+```mermaid
+erDiagram
+  seasons ||--o{ practice_days : "RESTRICT"
+  practice_days ||--o{ practice_intentions : "RESTRICT"
+  dispatch_members ||--o{ practice_intentions : "RESTRICT"
+  practice_days ||--o{ practice_intention_exceptions : "CASCADE"
+  dispatch_members ||--o{ practice_intention_exceptions : "CASCADE"
+  accounts |o--o{ practice_intentions : "最後修改者，SET NULL"
+  seasons {
+    TEXT id PK
+    TEXT status "draft active closed"
+    TEXT deadline_rule_json "截止規則"
+  }
+  practice_days {
+    TEXT id PK
+    TEXT season_id FK
+    TEXT practice_date UK "全隊普通練習一天一筆"
+    TEXT status "scheduled cancelled"
+    TEXT registration_mode "auto closed"
+    TEXT opens_at "UTC，可空"
+    TEXT closes_at "UTC"
+  }
+  practice_intentions {
+    TEXT practice_day_id PK,FK
+    TEXT member_id PK,FK
+    TEXT response "yes no maybe；沒有列即未填寫"
+    TEXT note
+    INTEGER version
+  }
+  practice_intention_exceptions {
+    TEXT practice_day_id PK,FK
+    TEXT member_id PK,FK
+    TEXT expires_at
+  }
+```
+
+目前與 `dispatch_practices` 沒有關聯，7-4 才連接。規則見 [training](../modules/training/README.md)。
+
+排船細節見 [第七階段交接](v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
 
 ## 3. 核心流程
 
@@ -296,9 +338,9 @@ await commitChange(db, sql(db, 'UPDATE t SET x=?,version=version+1 WHERE id=? AN
 **待辦提醒**（目前還沒完成的事，即時計算）：寫一個 `(db, memberId) => 提醒或 null`，加進 `modules/home/reminders.js` 的 `reminderProviders`，隊員首頁與 LINE Bot 都會出現：
 
 ```js
-async function practiceReminder(db, memberId) {
-  const open = await openPracticesWithoutReply(db, memberId); // 由練習模組實作
-  return open.length ? { key: 'practice', title: '練習意願待填（' + open.length + ' 場）', items: open.map(p => p.label), action: { label: '前往填寫', url: '/home' } } : null;
+async function activityReminder(db, memberId) { // 完整實例見 modules/training/self.js 的 trainingReminder()
+  const open = await openActivitiesWithoutReply(db, memberId); // 由活動模組實作
+  return open.length ? { key: 'activity', title: '活動待回覆（' + open.length + ' 項）', items: open.map(a => a.title), action: { label: '前往回覆', url: '/activities' } } : null;
 }
 ```
 
@@ -314,7 +356,7 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 **導覽與頁面**：新增頁面時在 `shared/page-router.js` 註冊、在 `shared/page-shell.js` 的 `routes` 加一筆並指定最低身分，導覽與首頁卡片會自動依身分顯示。入口只是顯示，不是權限：
 
 ```js
-{ url: '/training', viewer: 'member', nav: '練習' } // guest 所有人、member 登入後、staff 幹部
+{ url: '/training', viewer: 'member', nav: '練習意願' } // guest 所有人、member 登入後、staff 幹部
 ```
 
 可作為登入返回頁或通知連結的頁面，另加進 `shared/return-path.js`。頁面內容請由 API 取得，不要把個人資料寫進伺服器產生的 HTML。後台功能在 `shared/admin-core.js` 的 `adminTabs()` 與 `shared/admin-router.js` 註冊。

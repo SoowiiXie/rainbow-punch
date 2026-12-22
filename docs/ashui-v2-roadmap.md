@@ -248,11 +248,21 @@ Migration 為 `drizzle/0032`；新增 Secret `VAPID_PRIVATE_KEY`。通知中心�
 - **交接文件**：[系統架構](v2-architecture.md)、[驗收清單](v2-acceptance-checklist.md)、[第七階段現況](v2-stage7-handoff.md)。
 - **實機驗收**：阿水已於 2026/12/22 以 Samsung Internet 成功安裝 PWA（細節在驗收清單）；背景推播與其他裝置仍待驗。
 
+## 第七階段 7-1：賽季與練習意願（Claude，2026/12/22）
+
+Migration 為 `drizzle/0033`（只新增四張表）。開發前先審查第七階段規格，結論與後續階段建議見 [開發計畫的審查紀錄](v2-stage7-development-plan.md#審查紀錄claude20261222)。
+
+- **隊員** `/training`：逐日或批次填寫參加、不參加、尚未確定與備註；沒填就是未填寫。看不到其他人的內容。
+- **幹部**「訓練管理」：建立賽季、批次產生週六日（可排除、加開）、截止規則與單日調整、查看意願、代填、個別限時開放。
+- **權限**：新增 `training`；`dispatch` 只能唯讀意願。沒有授權任何真實幹部。
+- **補班日**：2026、2027 年依政府行政機關辦公日曆表核對，皆無補班日；其他年度介面標示尚未核對。
+- 練習意願不影響排船、不計出席；與既有排船場次的連結留待 7-4。
+
 ## 後續與未完成事項
 
 | 項目 | 負責 | 說明 |
 |---|---|---|
-| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **需求、資料庫與 7-1～7-9 已規劃；7-1 待開發**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
+| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **7-1 賽季與練習意願完成（2026/12/22），待實機驗收；下一個為 7-2**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
 | 個資告知內容與證號保留期限 | 阿水／幹部 | 1/17 前確認；定案後將 `modules/members/privacy.js` 改為 `true` |
 | 清除公測合成資料 | 阿水／Claude | 1/17 導入真實資料前 |
 | 裝置與真實 LINE 操作驗收 | 阿水 | [驗收清單](v2-acceptance-checklist.md) |
@@ -265,11 +275,11 @@ Migration 為 `drizzle/0032`；新增 Secret `VAPID_PRIVATE_KEY`。通知中心�
 | 通知保留期限 | 待決定 | 目前不自動清除 |
 | 重複隊員主檔 | 超管人工 | 尚無合併工具 |
 | 停用資料表與欄位清理 | 待排入 | `line_bindings`、`social_type`、`social_account`、舊賽事欄位表 |
-| 停用隊員的活動限制 | 各模組 | 目前只有繳費登記會限制 |
+| 停用隊員的活動限制 | 各模組 | 繳費登記與練習意願已限制 |
 
 ## 接手入口
 
-先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。規格已整理，7-1～7-9 尚未實作；依阿水當次指示只做指定子階段，優先 12/29 前完成核心工程，1/10 公測、1/17 幹部發表。
+先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1 已完成，7-2～7-9 尚未實作；依阿水當次指示只做指定子階段，優先 12/29 前完成核心工程，1/10 公測、1/17 幹部發表。
 
 
 ## 第 3 項完成交接（GPT，2026/12/22）

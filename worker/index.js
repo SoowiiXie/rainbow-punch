@@ -30,6 +30,7 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(env, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  if (path === '/api/me/training' || path.startsWith('/api/me/training/')) return trainingSelfApi(request, env, url, method, account);
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
   if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
   if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account);
@@ -79,6 +80,7 @@ async function api(request, env, url) {
   if (path === '/api/admin/river') return manageRiver(request, env, account);
   if (path === '/api/admin/export' && method === 'GET') return exportBusiness(env, account);
   if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);
+  if (path.startsWith('/api/admin/training/')) return trainingAdminApi(request, env, path, method, account);
   const response = await manage(request, db, path, method, account);
   const changed = method !== 'GET' && path.match(/^\/api\/admin\/accounts\/([a-f0-9-]{36})(?:\/|$)/);
   if (changed) await background(env, realtimeRecheck(env, changed[1]));

@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜第七階段資料庫及跨模組契約
 
-2026/12/22，GPT／阿水規劃。這是待逐階段實作的設計，不是已部署 schema。基準 main d27ce5d，最新 migration 0032。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
+2026/12/22，GPT／阿水規劃。7-1 已實作（`drizzle/0033`），其餘仍是待逐階段實作的設計。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
 
 ## A. ER Diagram（新表與既有表的關聯）
 
@@ -34,6 +34,15 @@ erDiagram
 欄位為建議的最小契約，採現有 TEXT UUID、ISO 日期及時間、INTEGER version、D1 batch、audit_log 慣例。日期 YYYY-MM-DD、台灣時區 Asia/Taipei；精確時間以 UTC ISO 字串儲存／伺服器比較。可合理簡化欄位但不可違反唯一性、私密及歷史保留要求。不要全部一次建表，僅建當子階段需要的 migration，依當時最大編號 +1。下列 FK 預設 RESTRICT 已存在的業務歷史（明確清除合成資料時先刪子列）；非業務短效例外、單純分類視需求處理。所有約束與索引須用實際 D1 演練。
 
 ### 7-1 賽季及練習意願
+
+> **已實作**，以 `drizzle/0033_training_intentions.sql` 與 [training](../modules/training/README.md) 為準。與下表原設計的差異（不影響已定案的可觀察行為）：
+> - `registration_mode` 只有 auto／closed。原本的 open 與開放、截止時間並存時意義不明；「立即開放」改為清除 `opens_at`，「重新開放」改為設定新的截止時間。
+> - `closes_at` 必填：每一天都有確切截止時間，介面與提醒不需處理「沒有截止」。
+> - 每週規則統一為「練習日之前（不含當天）最近的星期幾」。原文同時寫了「所在週」與「最近不晚於」，對週一、週二的加開練習會得到不同結果，前者還會晚於練習；週六日的結果兩者相同。
+> - 限時開放表的外鍵用 CASCADE（短效設定，歷程在稽核）；操作者帳號用 SET NULL。
+> - 不建 day + response 索引：每日約百筆，主鍵已足夠。
+> - 本人寫入路徑為 `PUT /api/me/training/intentions`（批次，複數）。
+> - `dispatch_practices.practice_day_id` 未建立，留待 7-4；見 [開發計畫的審查紀錄](v2-stage7-development-plan.md#審查紀錄claude20261222)。
 
 | 表 | 核心欄位 | 重要約束 |
 |---|---|---|

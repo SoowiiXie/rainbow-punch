@@ -163,7 +163,7 @@ ${incomplete ? '<p>部分提醒暫時無法載入，請稍後重新整理。</p>
     const link = (path, label) => `<a class="button subtle" href="${path}${theme}">${label}</a>`;
     root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname)}</h2>${member.active ? '' : inactiveNote}</section>
 <section class="admin-card"><h2>待辦提醒</h2>${reminderCards(personal)}</section>` : noMemberCard(account)}
-<section class="admin-card"><h2>隊員功能</h2><div class="admin-actions">${member ? link('/members', '我的資料') + link('/fees', '我的繳費') + link('/race-entry', '我的賽事與補件') : link('/members', '帳號設定')}
+<section class="admin-card"><h2>隊員功能</h2><div class="admin-actions">${member ? link('/members', '我的資料') + link('/training', '練習意願') + link('/fees', '我的繳費') + link('/race-entry', '我的賽事與補件') : link('/members', '帳號設定')}
 ${link('/dispatch', '排船場次')}${link('/river', '河道監控與天氣')}</div></section>
 <section class="admin-card"><h2>公告</h2>${notices ? noticeCards(notices.notices) : '<p>公告暫時無法載入，請稍後重新整理。</p>'}</section>
 ${accountCard(account)}`;

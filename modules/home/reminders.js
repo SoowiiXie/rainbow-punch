@@ -1,7 +1,7 @@
 // 隊員首頁的個人提醒：直接讀取各模組現有資料即時產生，不另存通知。
 // 新增提醒：在負責模組寫一個 (db, memberId) => 提醒或 null 的函式，加進這個清單。
 // 格式 { key, title, items: [文字], action: { label, url } }；只放本人資料，items 不得含證號、電話等內容。
-const reminderProviders = [feeReminder, raceReminder];
+const reminderProviders = [trainingReminder, feeReminder, raceReminder];
 
 async function selfReminders(db, account) {
   if (!account.member_id) return { member: null, reminders: [], incomplete: false };

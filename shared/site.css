@@ -407,3 +407,24 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .notification-panel li>:is(a,div){display:grid;gap:.2rem;color:inherit;text-decoration:none}.notification-panel li>a:hover strong{text-decoration:underline}.notification-panel li small{color:#4d6274}.notification-panel li button{margin-top:.4rem}
 .notification-push{margin-top:.7rem;padding-top:.7rem;border-top:1px solid #dceaf4;font-size:.9rem}
 @media(max-width:760px){.notifications{order:0}}
+
+/* 練習意願：四種狀態以顏色加文字標示，不只靠顏色 */
+.training-chip{display:inline-flex;align-items:center;padding:.16rem .5rem;border:1px solid;border-radius:.25rem;font-size:.86rem;font-weight:700;white-space:nowrap}
+.training-chip[data-response="yes"]{background:#dfeafc;border-color:#2f62b0;color:#173f7a}.training-chip[data-response="no"]{background:#fde4df;border-color:#b23a2e;color:#7a1d14}
+.training-chip[data-response="maybe"]{background:#fff0c2;border-color:#a87a12;color:#5a3f00}.training-chip[data-response="none"]{background:#eeedf0;border-color:#827c8b;color:#4a4553}
+.training-day{padding:.8rem 0 .8rem .7rem;border-top:1px solid var(--line);border-left:4px solid #b5b0bc;overflow-wrap:anywhere}.training-day p{margin:.3rem 0}
+.training-day[data-response="yes"]{border-left-color:#2f62b0}.training-day[data-response="no"]{border-left-color:#b23a2e}.training-day[data-response="maybe"]{border-left-color:#d19a1c}
+.training-day-head{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem}.training-day-head strong{font-size:1.1rem}
+.training-pick{display:inline-flex;align-items:center;gap:.5rem;min-height:44px}.training-pick input{width:1.3rem;height:1.3rem;flex:none}
+.training-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.45rem 0}
+.training-choices button{min-width:0;padding:.5rem .2rem;border:1px solid #938599;background:#fff;color:var(--ink)}
+.training-choices button[aria-pressed="true"]{border-width:2px}.training-choices button[aria-pressed="true"]::before{content:"✓ ";white-space:pre}
+.training-choices button[data-response="yes"]{border-color:#2f62b0}.training-choices button[data-response="yes"][aria-pressed="true"]{background:#dfeafc;color:#173f7a}
+.training-choices button[data-response="no"]{border-color:#b23a2e}.training-choices button[data-response="no"][aria-pressed="true"]{background:#fde4df;color:#7a1d14}
+.training-choices button[data-response="maybe"]{border-color:#a87a12}.training-choices button[data-response="maybe"][aria-pressed="true"]{background:#fff0c2;color:#5a3f00}
+.training-note{display:grid;gap:.25rem;font-size:.92rem}.training-note input{width:100%;min-height:44px;padding:.5rem;font:inherit;border:1px solid #938599;border-radius:.3rem;background:#fff;color:inherit}
+.training-clear{margin-top:.4rem;font-size:.86rem}.training-batch{margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--line)}
+.training-page details>summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:700}
+.training-page .admin-card h2{font-size:clamp(1.3rem,5vw,1.7rem);letter-spacing:0;margin-bottom:.6rem}
+.training-bar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.7rem .8rem calc(.7rem + env(safe-area-inset-bottom));border:1px solid var(--navy);border-radius:.4rem .4rem 0 0;background:#fff;box-shadow:0 -.3rem 1rem rgb(23 23 67/.15)}
+.training-next{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}

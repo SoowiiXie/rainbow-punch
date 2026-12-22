@@ -33,6 +33,8 @@
     "modules/races/supplement.js",
     "modules/fees/server.js",
     "modules/home/themes.js",
+    "modules/training/schedule.js",
+    "modules/training/self.js",
     "modules/home/reminders.js",
     "shared/dispatch-helpers.js",
     "modules/dispatch/practice.js",
@@ -42,6 +44,7 @@
     "modules/members/self.js",
     "modules/members/claims.js",
     "modules/dispatch/server.js",
+    "modules/training/server.js",
     "modules/members/public.js",
     "modules/dispatch/sheets.js",
     "modules/river/server.js",
@@ -58,6 +61,7 @@
     "shared/page-router.js",
     "modules/dispatch/page.js",
     "modules/fees/page.js",
+    "modules/training/page.js",
     "modules/dispatch/table.js"
   ],
   "assets": {
@@ -69,6 +73,7 @@
       "modules/notices/admin.js",
       "modules/fees/admin.js",
       "modules/races/admin.js",
+      "modules/training/admin.js",
       "modules/members/admin.js",
       "auth/line-messages.js",
       "auth/admin.js",
@@ -83,6 +88,7 @@
       "modules/members/admin-actions.js",
       "modules/notices/admin-actions.js",
       "modules/races/admin-actions.js",
+      "modules/training/admin-actions.js",
       "modules/river/admin-actions.js",
       "auth/admin-actions.js",
       "shared/admin-router.js"
@@ -110,6 +116,9 @@
     ],
     "feeScript": [
       "modules/fees/public.js"
+    ],
+    "trainingScript": [
+      "modules/training/client.js"
     ],
     "memberScript": [
       "shared/return-path.js",

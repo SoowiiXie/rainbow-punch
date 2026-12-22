@@ -6,7 +6,7 @@ async function refresh() {
   if (session.account.mustChange || session.tab === 'password') return showPassword();
   const panel = document.querySelector('#panel');
   const render = {
-    home: showStaffHome, notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
+    home: showStaffHome, notices: showNotices, training: showTraining, dispatch: showDispatch, river: showCameras, export: showExport,
     theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
   }[session.tab];
   try { await render(); }
@@ -52,6 +52,12 @@ app.addEventListener('submit', async event => {
       'member-create': membersAdminSubmit,
       'member-import': membersAdminSubmit,
       'member-profile': membersAdminSubmit,
+      'training-season': trainingAdminSubmit,
+      'training-plan': trainingAdminSubmit,
+      'training-create': trainingAdminSubmit,
+      'training-change': trainingAdminSubmit,
+      'training-intention': trainingAdminSubmit,
+      'training-exception': trainingAdminSubmit,
       'camera': riverAdminSubmit
     };
     if (Object.hasOwn(handlers, form.dataset.form)) await handlers[form.dataset.form](form, data, id, feedback);
@@ -63,6 +69,7 @@ app.addEventListener('submit', async event => {
 });
 
 app.addEventListener('input', event => {
+  trainingAdminInput(event.target);
   if (event.target.id === 'fee-entry-query') {feeState.query=event.target.value;filterFeeEntries();}
   if (event.target.id === 'fee-member-query') {
     syncFeeSelection();
@@ -88,6 +95,7 @@ app.addEventListener('input', event => {
 });
 
 app.addEventListener('change', async event => {
+  trainingAdminChange(event.target);
   if(event.target.id==='fee-entry-filter'){feeState.filter=event.target.value;filterFeeEntries();return;}
   if(event.target.id==='fee-method-filter'){feeState.methodFilter=event.target.value;filterFeeEntries();return;}
   if(event.target.id==='fee-sort'){feeState.sort=event.target.value;filterFeeEntries();return;}
@@ -212,6 +220,16 @@ app.addEventListener('click', async event => {
       'edit-member-profile': membersAdminClick,
       'clear-member-profile': membersAdminClick,
       'member-list-page': membersAdminClick,
+      'training-open': trainingAdminClick,
+      'training-back': trainingAdminClick,
+      'training-status': trainingAdminClick,
+      'training-season-delete': trainingAdminClick,
+      'training-pick': trainingAdminClick,
+      'training-day': trainingAdminClick,
+      'training-day-back': trainingAdminClick,
+      'training-day-delete': trainingAdminClick,
+      'training-edit': trainingAdminClick,
+      'training-exception-revoke': trainingAdminClick,
       'edit-camera': riverAdminClick,
       'clear-camera': riverAdminClick,
       'audit-page': auditAdminClick

@@ -57,6 +57,10 @@ const sql = [
   `INSERT INTO account_password_resets(token_hash,account_id,line_sub,auth_version,expires_at) VALUES ('${'d'.repeat(64)}','a1','sub-reset',0,4102444800000)`,
   `INSERT INTO notifications(account_id,type,title,body,target_url,event_key,created_at) VALUES ('a1','race.enrolled','合成通知','內容','/race-entry','k1','${now}')`,
   `INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES ('a1','https://fcm.googleapis.com/synthetic','${'p'.repeat(87)}','${'a'.repeat(22)}',0,'x','${now}','${now}')`,
+  `INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES ('se1','合成賽季','2026-01-01','2026-03-31','active','{"mode":"weekly","weekday":3,"time":"23:59"}','${now}','${now}')`,
+  `INSERT INTO practice_days(id,season_id,practice_date,venue,closes_at,created_at,updated_at) VALUES ('pd1','se1','2026-01-03','大佳','2026-01-02T00:00:00.000Z','${now}','${now}')`,
+  `INSERT INTO practice_intentions(practice_day_id,member_id,response,note,responded_at,updated_at,updated_by_account_id) VALUES ('pd1','m1','maybe','只能到十點；O''Hara','${now}','${now}','a1')`,
+  `INSERT INTO practice_intention_exceptions(practice_day_id,member_id,expires_at,granted_by_account_id,created_at) VALUES ('pd1','m2','2026-01-03T00:00:00.000Z','a1','${now}')`,
   `INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('a1','sub-synthetic','${now}')`,
 ];
 

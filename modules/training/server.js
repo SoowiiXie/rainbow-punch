@@ -1,0 +1,318 @@
+// 賽季、練習日與意願管理（幹部）。寫入需 training；dispatch 只能讀取排船需要的意願。
+async function trainingSeason(db, id) {
+  const season = await sql(db, 'SELECT * FROM seasons WHERE id=?', id).first();
+  requireValue(season, 404, '找不到賽季。');
+  return { ...season, deadline_rule: JSON.parse(season.deadline_rule_json) };
+}
+const trainingSeasonView = ({ deadline_rule_json, ...season }) => ({ ...season, deadline_rule: JSON.parse(deadline_rule_json) });
+
+function trainingSeasonData(body) {
+  const start = trainingDate(body.start_date, '開始日期');
+  const end = trainingDate(body.end_date, '結束日期');
+  requireValue(start <= end, 400, '結束日期不可早於開始日期。');
+  requireValue(end <= trainingDateAdd(start, trainingRangeLimit), 400, '單一賽季最長 ' + trainingRangeLimit + ' 天，請確認年份。');
+  return { name: requiredText(body.name, 60, '賽季名稱'), start_date: start, end_date: end,
+    default_open_at: body.default_open_at ? trainingMoment(body.default_open_at, '開放時間') : null,
+    deadline_rule_json: JSON.stringify(trainingRule(body.deadline_rule)), notes: shortText(body.notes, '備註', 1000) };
+}
+
+async function trainingSeasons(db) {
+  const { results } = await sql(db, "SELECT s.*,(SELECT count(*) FROM practice_days d WHERE d.season_id=s.id) AS day_count FROM seasons s ORDER BY CASE s.status WHEN 'closed' THEN 1 ELSE 0 END,s.start_date DESC,s.name").all();
+  return results.map(trainingSeasonView);
+}
+
+// 每日四種狀態的人數；未填寫以啟用中的隊員計算，停用隊員的舊回覆不列入。
+async function trainingSeasonDetail(db, id) {
+  const season = await trainingSeason(db, id);
+  const now = timestamp();
+  const [days, counts, total] = await db.batch([
+    sql(db, 'SELECT d.*,(SELECT count(*) FROM practice_intention_exceptions x WHERE x.practice_day_id=d.id AND x.expires_at>?) AS exception_count FROM practice_days d WHERE d.season_id=? ORDER BY d.practice_date', now, id),
+    sql(db, 'SELECT i.practice_day_id AS id,i.response,count(*) AS n FROM practice_intentions i JOIN practice_days d ON d.id=i.practice_day_id JOIN dispatch_members m ON m.id=i.member_id WHERE d.season_id=? AND m.active=1 GROUP BY i.practice_day_id,i.response', id),
+    sql(db, 'SELECT count(*) AS n FROM dispatch_members WHERE active=1'),
+  ]);
+  const byDay = new Map(days.results.map(day => [day.id, { yes: 0, no: 0, maybe: 0, none: total.results[0].n }]));
+  for (const { id: day, response, n } of counts.results) { byDay.get(day)[response] = n; byDay.get(day).none -= n; }
+  return { season: trainingSeasonView(season), unchecked_years: trainingUncheckedYears(season), today: trainingToday(now),
+    days: days.results.map(day => ({ ...day, state: trainingDayState({ ...day, season_status: season.status }, now), counts: byDay.get(day.id) })) };
+}
+
+// 排船候選資料（7-4 使用）：全部啟用隊員與其當日意願，response 為 null 即未填寫；停用但已有回覆者保留並標示。
+// 只提供資料，不代表應到或出席。呼叫端須先驗權（training 或 dispatch），且不得回傳給一般隊員或群組。
+async function practiceCandidates(db, dayId) {
+  const { results } = await sql(db, 'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,EXISTS (SELECT 1 FROM accounts a WHERE a.member_id=m.id) AS registered,' +
+    'i.response,i.note,i.version,i.responded_at,i.updated_at,' + trainingByStaff + ',x.expires_at AS exception_expires_at FROM dispatch_members m ' +
+    'LEFT JOIN practice_intentions i ON i.member_id=m.id AND i.practice_day_id=? LEFT JOIN practice_intention_exceptions x ON x.member_id=m.id AND x.practice_day_id=? ' +
+    'WHERE m.active=1 OR i.member_id IS NOT NULL ORDER BY m.active DESC,m.serial_no', dayId, dayId).all();
+  return results.map(row => ({ ...row, note: row.note ?? '', version: row.version ?? 0, active: Boolean(row.active), registered: Boolean(row.registered), by_staff: Boolean(row.by_staff) }));
+}
+
+async function trainingDay(db, id) {
+  const day = await sql(db, 'SELECT d.*,s.status AS season_status,s.name AS season_name FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.id=?', id).first();
+  requireValue(day, 404, '找不到練習日。');
+  return day;
+}
+
+async function trainingDayDetail(db, id, account) {
+  const day = await trainingDay(db, id);
+  const members = (await practiceCandidates(db, id)).map(({ weight, exception_expires_at, ...member }) => ({ ...dispatchMemberView(member, account),
+    ...(can(account, 'dispatch') ? { weight } : {}), ...(can(account, 'training') ? { exception_expires_at } : {}) }));
+  return { day: { ...day, state: trainingDayState(day, timestamp()) }, members };
+}
+
+// 寫入一筆附明細的稽核；只在前一句剛好影響 expected 列時成立。
+const trainingAudit = (db, account, action, target, detail, expected = 1) => sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,?,?,? WHERE changes()=?',
+  account.username, timestamp(), action, target, JSON.stringify(detail), expected);
+
+async function saveTrainingSeason(db, body, account, prior) {
+  const data = trainingSeasonData(body);
+  const now = timestamp();
+  const id = prior?.id ?? crypto.randomUUID();
+  const columns = Object.keys(data);
+  if (!prior) {
+    await commitChange(db, sql(db, 'INSERT INTO seasons (id,' + columns.join(',') + ',created_at,updated_at) SELECT ?,' + '?,'.repeat(columns.length) + '?,? WHERE ' + actorGuard,
+      id, ...Object.values(data), now, now, ...actorBindings(account)), account, ['training.season_created'], id);
+    return id;
+  }
+  const outside = 'SELECT 1 FROM practice_days WHERE season_id=? AND (practice_date<? OR practice_date>?)';
+  requireValue(!await sql(db, outside, id, data.start_date, data.end_date).first(), 400, '有練習日落在新的期間之外，請先處理那些日期。');
+  await commitChange(db, sql(db, 'UPDATE seasons SET ' + columns.map(key => key + '=?,').join('') + 'updated_at=?,version=version+1 WHERE id=? AND version=? AND NOT EXISTS (' + outside + ') AND ' + actorGuard,
+    ...Object.values(data), now, id, body.version ?? 0, id, data.start_date, data.end_date, ...actorBindings(account)), account, ['training.season_updated'], id);
+  return id;
+}
+
+// ---- 通知：業務寫入成功後，一次操作對同一群人只通知一次；不逐日推播。key 帶操作前的版本，每次成功的操作各通知一次 ----
+const trainingDatesText = days => days.slice(0, 4).map(day => trainingDateLabel(day.practice_date)).join('、') + (days.length > 4 ? '等 ' + days.length + ' 日' : '');
+async function notifyTrainingOpened(env, season, days, now, title) {
+  const states = days.map(day => ({ day, state: trainingDayState({ ...day, season_status: season.status }, now) }));
+  const open = states.filter(item => item.state === 'open').map(item => item.day);
+  const later = states.filter(item => item.state === 'not_open').map(item => item.day);
+  if (!open.length && !later.length) return;
+  const first = [...open, ...later].map(day => day.closes_at).sort()[0];
+  await notify(env, { accounts: await activeMemberAccounts(env.DB), type: 'practice.signup_opened', title: open.length ? title : '練習意願即將開放填寫',
+    body: '「' + season.name + '」' + trainingDatesText(open.length ? open : later) + '。' + (open.length ? '最早於 ' + trainingTimeLabel(first) + ' 截止。' : trainingTimeLabel(later.map(day => day.opens_at).sort()[0]) + ' 開始填寫。'),
+    url: '/training', key: 'practice.signup_opened:' + season.id + ':' + season.version });
+}
+
+async function notifyTrainingDayChanges(env, season, pairs, now) {
+  if (season.status !== 'active') return;
+  const db = env.DB;
+  const today = trainingToday(now);
+  const state = day => trainingDayState({ ...day, season_status: season.status }, now);
+  const future = pairs.filter(({ next }) => next.practice_date >= today);
+  const pick = test => future.filter(test).map(({ next }) => next);
+  const send = async (days, type, title, everyone, tail = '') => {
+    if (!days.length) return;
+    const recipients = everyone ? { accounts: await activeMemberAccounts(db) } : { members: (await sql(db,
+      "SELECT DISTINCT member_id FROM practice_intentions WHERE response<>'no' AND practice_day_id IN (SELECT value FROM json_each(?))", JSON.stringify(days.map(day => day.id))).all()).results.map(row => row.member_id) };
+    await notify(env, { ...recipients, type, title, body: '「' + season.name + '」' + trainingDatesText(days) + '。' + tail, url: '/training', key: type + ':' + days[0].id + ':' + days[0].version });
+  };
+  const cancelled = ({ prior, next }) => prior.status === 'scheduled' && next.status === 'cancelled';
+  const restored = ({ prior, next }) => prior.status === 'cancelled' && next.status === 'scheduled';
+  const reopened = ({ prior, next }) => next.status === 'scheduled' && !restored({ prior, next }) && state(prior) !== 'open' && state(next) === 'open';
+  // 取消與地點異動只通知填了參加或尚未確定的人；開放與期限異動與所有人有關。
+  await send(pick(cancelled), 'practice.cancelled', '練習取消', false);
+  await send(pick(restored), 'practice.restored', '練習恢復舉行', true, '請確認自己的練習意願。');
+  await send(pick(reopened), 'practice.signup_reopened', '練習意願重新開放填寫', true);
+  await send(pick(pair => pair.next.status === 'scheduled' && !restored(pair) && !reopened(pair) && state(pair.next) === 'open' && pair.prior.closes_at !== pair.next.closes_at),
+    'practice.deadline_changed', '練習意願填寫期限異動', true, '請到練習頁查看新的截止時間。');
+  await send(pick(({ prior, next }) => prior.status === next.status && next.status === 'scheduled' && prior.venue !== next.venue), 'practice.changed', '練習地點異動', false);
+}
+const trainingNotifyWanted = body => {
+  requireValue(body.notify === undefined || typeof body.notify === 'boolean', 400, '請指定是否通知。');
+  return body.notify !== false;
+};
+
+async function changeTrainingSeasonStatus(env, season, body, account) {
+  const db = env.DB;
+  const wanted = trainingNotifyWanted(body);
+  requireValue({ draft: ['active'], active: ['closed'], closed: ['active'] }[season.status].includes(body.status), 409, '賽季狀態已變更，請重新整理。');
+  const now = timestamp();
+  await commitChange(db, sql(db, 'UPDATE seasons SET status=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, now, season.id, body.version ?? 0, ...actorBindings(account)),
+    account, [body.status === 'active' ? 'training.season_opened' : 'training.season_closed'], season.id);
+  if (body.status === 'active' && wanted) {
+    const days = (await sql(db, 'SELECT * FROM practice_days WHERE season_id=? ORDER BY practice_date', season.id).all()).results;
+    await notifyTrainingOpened(env, { ...season, status: 'active' }, days, now, '練習意願開放填寫');
+  }
+}
+
+// 預覽與建立使用相同計算；已被任何賽季使用的日期會標示，不會重複建立。
+async function trainingDayPlan(db, season, dates) {
+  const now = timestamp();
+  const { results } = await sql(db, 'SELECT d.practice_date,s.name FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.practice_date IN (SELECT value FROM json_each(?))', JSON.stringify(dates)).all();
+  const used = new Map(results.map(row => [row.practice_date, row.name]));
+  return dates.map(date => {
+    const closes_at = trainingDeadline(season.deadline_rule, date);
+    return { date, opens_at: season.default_open_at, closes_at, used_by: used.get(date) ?? null, expired: closes_at <= now, invalid: Boolean(season.default_open_at && season.default_open_at >= closes_at) };
+  });
+}
+
+async function addTrainingDays(env, season, body, account) {
+  const db = env.DB;
+  const wanted = trainingNotifyWanted(body);
+  requireValue(Array.isArray(body.dates) && body.dates.length >= 1 && body.dates.length <= trainingRangeLimit + 1 && new Set(body.dates).size === body.dates.length, 400, '請選擇要建立的日期。');
+  for (const date of body.dates) requireValue(trainingDate(date, '練習日期') >= season.start_date && date <= season.end_date, 400, '練習日期須在賽季期間內。');
+  requireValue(season.status !== 'closed', 409, '賽季已結束，請先重新開啟。');
+  requireValue(body.version === season.version, 409, '賽季設定已變更，請重新預覽。');
+  const venue = shortText(body.venue, '地點');
+  const plan = await trainingDayPlan(db, season, [...body.dates].sort());
+  const used = plan.filter(day => day.used_by);
+  requireValue(!used.length, 409, used.slice(0, 5).map(day => trainingDateLabel(day.date) + '已在「' + day.used_by + '」').join('、') + '，每個日期只能有一筆普通練習。');
+  const invalid = plan.filter(day => day.invalid);
+  requireValue(!invalid.length, 400, trainingDateLabel(invalid[0]?.date ?? '2000-01-01') + '的開放時間晚於截止時間，請調整賽季設定或排除該日期。');
+  const now = timestamp();
+  const rows = plan.map(day => ({ id: crypto.randomUUID(), ...day }));
+  let results;
+  try {
+    results = await db.batch([
+      sql(db, "INSERT INTO practice_days (id,season_id,practice_date,venue,opens_at,closes_at,created_at,updated_at) SELECT json_extract(e.value,'$.id'),?,json_extract(e.value,'$.date'),?,json_extract(e.value,'$.opens_at'),json_extract(e.value,'$.closes_at'),?,? " +
+        "FROM json_each(?) e WHERE EXISTS (SELECT 1 FROM seasons WHERE id=? AND version=? AND status<>'closed') AND " + actorGuard, season.id, venue, now, now, JSON.stringify(rows), season.id, season.version, ...actorBindings(account)),
+      // 日期變動也推進賽季版本，重複送出或同時縮短期間會得到 409。
+      sql(db, 'UPDATE seasons SET version=version+1,updated_at=? WHERE id=? AND version=? AND changes()=?', now, season.id, season.version, rows.length),
+      trainingAudit(db, account, 'training.days_added', season.id, { dates: rows.map(row => row.date) }),
+    ]);
+  } catch (error) {
+    if (/UNIQUE/i.test(error?.message)) throw new RequestError(409, '有日期剛被其他人建立，請重新預覽。');
+    throw error;
+  }
+  requireValue(results[0].meta.changes === rows.length, 409, '賽季設定已變更，請重新預覽。');
+  if (season.status === 'active' && wanted) await notifyTrainingOpened(env, season,
+    rows.map(row => ({ ...row, practice_date: row.date, status: 'scheduled', registration_mode: 'auto' })), now, '新增練習日，請填寫意願');
+  return rows.length;
+}
+
+// 單日或多日調整。change：deadline（'rule' 或台灣時間）、opens（'now' 或台灣時間）、mode、status、venue、notes。
+// 套用賽季規則時略過已截止的日期；開放與截止不能改過去或已取消的日期。略過原因會回傳。
+async function changeTrainingDays(env, season, body, account) {
+  const db = env.DB;
+  const wanted = trainingNotifyWanted(body);
+  const { items } = body;
+  const change = body.change && typeof body.change === 'object' ? body.change : {};
+  const has = key => Object.hasOwn(change, key);
+  requireValue(Array.isArray(items) && items.length >= 1 && items.length <= trainingRangeLimit + 1 && items.every(item => typeof item?.id === 'string' && Number.isInteger(item.version)) &&
+    new Set(items.map(item => item.id)).size === items.length, 400, '請選擇練習日。');
+  requireValue(Object.keys(change).length && Object.keys(change).every(key => ['deadline', 'opens', 'mode', 'status', 'venue', 'notes'].includes(key)), 400, '請選擇要變更的內容。');
+  requireValue(!has('mode') || ['auto', 'closed'].includes(change.mode), 400, '填寫狀態有誤。');
+  requireValue(!has('status') || ['scheduled', 'cancelled'].includes(change.status), 400, '練習狀態有誤。');
+  const venue = has('venue') ? shortText(change.venue, '地點') : null;
+  const notes = has('notes') ? shortText(change.notes, '備註', 500) : null;
+  const deadline = has('deadline') && change.deadline !== 'rule' ? trainingMoment(change.deadline, '截止時間') : null;
+  const opens = has('opens') && change.opens !== 'now' ? trainingMoment(change.opens, '開放時間') : null;
+  const timing = has('deadline') || has('opens') || has('mode');
+  const now = timestamp();
+  const today = trainingToday(now);
+  const rows = new Map((await sql(db, 'SELECT * FROM practice_days WHERE season_id=?', season.id).all()).results.map(day => [day.id, day]));
+  const pairs = [];
+  const skipped = [];
+  for (const item of items) {
+    const prior = rows.get(item.id);
+    requireValue(prior, 404, '找不到練習日，請重新整理。');
+    requireValue(prior.version === item.version, 409, trainingDateLabel(prior.practice_date) + '已被修改，請重新整理。');
+    const next = { ...prior, ...(has('status') ? { status: change.status } : {}), ...(has('venue') ? { venue } : {}), ...(has('notes') ? { notes } : {}) };
+    const skip = reason => skipped.push({ date: prior.practice_date, reason });
+    if (timing) {
+      if (prior.practice_date < today) { skip('past'); continue; }
+      if (next.status === 'cancelled') { skip('cancelled'); continue; }
+      if (change.deadline === 'rule' && prior.closes_at <= now) { skip('expired'); continue; }
+      if (has('mode')) next.registration_mode = change.mode;
+      if (has('opens')) next.opens_at = opens;
+      if (has('deadline')) next.closes_at = deadline ?? trainingDeadline(season.deadline_rule, prior.practice_date);
+      requireValue(next.closes_at <= trainingDayEnd(prior.practice_date), 400, trainingDateLabel(prior.practice_date) + '的截止時間不可晚於練習當天。');
+      requireValue(!next.opens_at || next.opens_at < next.closes_at, 400, trainingDateLabel(prior.practice_date) + '的開放時間須早於截止時間。');
+    }
+    if (['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at'].every(key => next[key] === prior[key])) { skip('unchanged'); continue; }
+    pairs.push({ prior, next });
+  }
+  const preview = { changes: pairs.map(({ prior, next }) => ({ date: prior.practice_date, before: prior.closes_at, after: next.closes_at, state: trainingDayState({ ...next, season_status: season.status }, now) })), skipped };
+  if (body.preview === true || !pairs.length) return { changed: 0, ...preview };
+  const payload = JSON.stringify(pairs.map(({ next }) => next));
+  const field = key => key + "=json_extract(e.value,'$." + key + "')";
+  const results = await db.batch([
+    sql(db, 'UPDATE practice_days SET ' + ['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at'].map(field).join(',') + ",updated_at=?,version=practice_days.version+1 FROM json_each(?) e WHERE practice_days.id=json_extract(e.value,'$.id') " +
+      "AND NOT EXISTS (SELECT 1 FROM json_each(?) r LEFT JOIN practice_days c ON c.id=json_extract(r.value,'$.id') AND c.version=json_extract(r.value,'$.version') WHERE c.id IS NULL) AND " + actorGuard,
+      now, payload, payload, ...actorBindings(account)),
+    trainingAudit(db, account, 'training.days_updated', season.id, { change, dates: pairs.map(({ prior }) => prior.practice_date) }, pairs.length),
+  ]);
+  requireValue(results[0].meta.changes === pairs.length, 409, '練習日已被修改，請重新整理。');
+  if (wanted) await notifyTrainingDayChanges(env, season, pairs, now);
+  return { changed: pairs.length, ...preview };
+}
+
+async function trainingExceptionApi(env, method, day, body, account) {
+  const db = env.DB;
+  requireValue(typeof body.member_id === 'string' && body.member_id, 400, '請選擇隊員。');
+  const target = day.practice_date + ':' + body.member_id;
+  if (method === 'DELETE') {
+    await commitChange(db, sql(db, 'DELETE FROM practice_intention_exceptions WHERE practice_day_id=? AND member_id=? AND ' + actorGuard, day.id, body.member_id, ...actorBindings(account)),
+      account, ['training.exception_revoked'], target, '限時開放已撤銷，請重新整理。');
+    return;
+  }
+  const now = timestamp();
+  const wanted = trainingNotifyWanted(body);
+  const expires = trainingMoment(body.expires_at, '開放期限');
+  requireValue(expires > now && expires <= trainingDayEnd(day.practice_date), 400, '開放期限須晚於現在，且不可晚於練習當天。');
+  requireValue(day.status === 'scheduled' && day.season_status === 'active', 409, '練習已取消或賽季未啟用，不能開放填寫。');
+  const eligible = 'SELECT 1 FROM dispatch_members m JOIN accounts a ON a.member_id=m.id WHERE m.id=? AND m.active=1 AND a.active=1';
+  requireValue(await sql(db, eligible, body.member_id).first(), 400, '只能開放給啟用中且已註冊的隊員；其他隊員請由幹部代填。');
+  await commitChange(db, sql(db, "INSERT INTO practice_intention_exceptions (practice_day_id,member_id,expires_at,granted_by_account_id,created_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.id=? AND d.status='scheduled' AND s.status='active') " +
+    'AND EXISTS (' + eligible + ') AND ' + actorGuard + ' ON CONFLICT(practice_day_id,member_id) DO UPDATE SET expires_at=excluded.expires_at,granted_by_account_id=excluded.granted_by_account_id,created_at=excluded.created_at',
+    day.id, body.member_id, expires, account.id, now, day.id, body.member_id, ...actorBindings(account)), account, ['training.exception_granted'], target);
+  if (wanted) await notify(env, { members: [body.member_id], type: 'practice.signup_reopened', title: '練習意願已為你重新開放', body: trainingDateLabel(day.practice_date) + '，請在 ' + trainingTimeLabel(expires) + ' 前填寫。',
+    url: '/training', key: 'practice.exception:' + day.id + ':' + now });
+}
+
+// /api/admin/training/*
+async function trainingAdminApi(request, env, path, method, account) {
+  const db = env.DB;
+  if (method === 'GET') requirePermission(account, 'training', 'dispatch');
+  else requirePermission(account, 'training');
+  const seasonMatch = path.match(/^\/api\/admin\/training\/seasons(?:\/([a-f0-9-]{36})(?:\/(status|preview|days))?)?$/);
+  const dayMatch = path.match(/^\/api\/admin\/training\/days\/([a-f0-9-]{36})(?:\/(intentions|exceptions))?$/);
+  requireValue(seasonMatch || dayMatch, 404, '找不到此功能。');
+  if (dayMatch) {
+    const [, id, sub] = dayMatch;
+    if (!sub && method === 'GET') return json(await trainingDayDetail(db, id, account));
+    if (!sub && method === 'DELETE') {
+      const body = await bodyOf(request);
+      const day = await trainingDay(db, id);
+      await commitChange(db, sql(db, 'DELETE FROM practice_days WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE practice_day_id=?) AND ' + actorGuard, id, body.version ?? 0, id, ...actorBindings(account)),
+        account, ['training.day_deleted'], day.practice_date, '已有人填寫意願或資料已變更，不能刪除；請改為取消練習，以保留紀錄。');
+      return json({ ok: true });
+    }
+    if (sub === 'intentions' && method === 'PUT') {
+      const body = await bodyOf(request);
+      requireValue(typeof body.member_id === 'string' && body.member_id, 400, '請選擇隊員。');
+      await saveTrainingIntentions(db, account, body.member_id, [{ day_id: id, response: body.response, note: body.note, version: body.version }], true);
+      return json(await trainingDayDetail(db, id, account));
+    }
+    if (sub === 'exceptions' && ['PUT', 'DELETE'].includes(method)) {
+      const body = await bodyOf(request);
+      await trainingExceptionApi(env, method, await trainingDay(db, id), body, account);
+      return json(await trainingDayDetail(db, id, account));
+    }
+    throw new RequestError(405, '此操作不適用。');
+  }
+  const [, id, sub] = seasonMatch;
+  if (!id) {
+    if (method === 'GET') return json({ seasons: await trainingSeasons(db) });
+    requireValue(method === 'POST', 405, '此操作不適用。');
+    return json(await trainingSeasonDetail(db, await saveTrainingSeason(db, await bodyOf(request), account)), 201);
+  }
+  if (!sub && method === 'GET') return json(await trainingSeasonDetail(db, id));
+  requireValue({ undefined: ['PATCH', 'DELETE'], status: ['POST'], preview: ['POST'], days: ['POST', 'PATCH'] }[sub].includes(method), 405, '此操作不適用。');
+  const body = await bodyOf(request, 100000);
+  const season = await trainingSeason(db, id);
+  if (sub === 'preview') return json({ version: season.version, unchecked_years: trainingUncheckedYears(season), days: await trainingDayPlan(db, season, trainingCandidates(season, body)) });
+  if (sub === 'days' && method === 'PATCH') {
+    const result = await changeTrainingDays(env, season, body, account);
+    return json({ ...result, ...(result.changed ? await trainingSeasonDetail(db, id) : {}) });
+  }
+  if (sub === 'days') await addTrainingDays(env, season, body, account);
+  else if (sub === 'status') await changeTrainingSeasonStatus(env, season, body, account);
+  else if (method === 'PATCH') await saveTrainingSeason(db, body, account, season);
+  else {
+    await commitChange(db, sql(db, 'DELETE FROM seasons WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_days WHERE season_id=?) AND ' + actorGuard, id, body.version ?? 0, id, ...actorBindings(account)),
+      account, ['training.season_deleted'], season.name, '賽季內還有練習日或資料已變更，不能刪除。');
+    return json({ ok: true });
+  }
+  return json(await trainingSeasonDetail(db, id));
+}

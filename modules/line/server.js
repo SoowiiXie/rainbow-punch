@@ -329,7 +329,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
     lineHelpItem('我的資料', '編號、暱稱、體重與槳側'),
     lineHelpItem('我的繳費', '應繳項目與繳費狀態'),
     lineHelpItem('我的賽事', '參加的賽事與尚缺資料'),
-    lineHelpItem('我的提醒', '待繳款項與賽事缺件一次看'),
+    lineHelpItem('我的提醒', '練習意願、待繳款項與賽事缺件一次看'),
     lineHelpItem('改體重 65', '修改體重'),
     lineHelpItem('改槳側 左', '修改槳側（左、右、均可）'),
     lineHelpItem('改暱稱 新暱稱', '修改暱稱'),

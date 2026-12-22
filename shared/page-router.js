@@ -21,7 +21,7 @@ async function page(url, env, request) {
   }
   if (path === '/manifest.webmanifest') return new Response(JSON.stringify(webManifest), { headers: { ...privateHeaders, 'Content-Type': 'application/manifest+json; charset=utf-8' } });
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/sw.js': serviceWorkerScript, '/fees.js': feeScript, '/members.js': memberScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/sw.js': serviceWorkerScript, '/fees.js': feeScript, '/training.js': trainingScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -72,6 +72,10 @@ async function page(url, env, request) {
     title = '隊員繳費';
     content = feePage();
     script = '<script src="/fees.js" defer></script>';
+  } else if (path === '/training') {
+    title = '練習意願';
+    content = trainingPage();
+    script = '<script src="/training.js" defer></script>';
   } else if (path === '/dispatch') {
     content = dispatchPage(await publicDispatch(db, url), url.searchParams.get('date'), theme, viewer);
     title = campaign ? '智慧交通局｜龍舟排船系統' : '排船系統';

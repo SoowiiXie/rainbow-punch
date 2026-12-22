@@ -77,6 +77,7 @@ const data = async (...args) => (await call(...args)).json();
 const login = async (username, password, status = 200) => (await call(null, '/api/session', { body: { username, password }, status })).headers.get('Set-Cookie')?.split(';')[0];
 const as = Object.fromEntries(await Promise.all(['plain', 'dispatch', 'race', 'finance', 'administration', 'member_management', 'multi', 'officer']
   .map(async (name, index) => [name, await login('syn-member-' + String(index + 3).padStart(3, '0'), 'staff-password')])));
+as.coach = await login('syn-member-013', 'staff-password');
 as.one = await login('syn-member-001', 'member-password');
 as.two = await login('syn-member-002', 'member-password');
 as.paused = await login('syn-member-012', 'member-password');
@@ -85,8 +86,8 @@ await login('syn-member-011', 'member-password', 401);
 await login('syn-member-004', 'member-password', 401);
 const races = id => '/api/admin/races/' + syntheticId('race', id) + '/entries';
 const matrix = {
-  '/api/admin/dispatch/state': ['dispatch', 'multi'], '/api/admin/fees': ['finance', 'multi'], '/api/admin/notices': ['administration'],
-  '/api/admin/member-profiles': ['dispatch', 'race', 'member_management', 'multi'], [races(1)]: ['race', 'multi'], [races(2)]: ['race', 'multi', 'officer'],
+  '/api/admin/dispatch/state': ['dispatch', 'multi', 'coach'], '/api/admin/training/seasons': ['dispatch', 'multi', 'coach'], '/api/admin/fees': ['finance', 'multi'], '/api/admin/notices': ['administration'],
+  '/api/admin/member-profiles': ['dispatch', 'race', 'member_management', 'multi', 'coach'], [races(1)]: ['race', 'multi'], [races(2)]: ['race', 'multi', 'officer'],
   '/api/admin/accounts': [], '/api/admin/audit': [], '/api/admin/export': [],
 };
 for (const [path, allowed] of Object.entries(matrix)) for (const [name, cookie] of Object.entries(as)) {
@@ -100,7 +101,7 @@ await call(as.owner, '/api/admin/accounts/' + syntheticId('account', 3), { metho
 const reminders = async cookie => (await data(cookie, '/api/me/reminders', { status: 200 })).reminders;
 assert.deepEqual((await reminders(as.one)).map(item => item.key), ['races'], '001 已繳費，只缺參賽照片');
 const two = await reminders(as.two);
-assert.deepEqual(two.map(item => item.key), ['fees', 'races']);
+assert.deepEqual(two.map(item => item.key), ['training', 'fees', 'races']);
 assert.match(JSON.stringify(two), /年度隊費：NT\$ 1,200/);
 assert.doesNotMatch(JSON.stringify(two), /證號|身分證|停用項目|自願/);
 assert.equal((await data(as.two, '/api/me/races')).races.length, 2);
@@ -133,7 +134,7 @@ const links = async (cookie, path = '/official') => {
 };
 const guest = await links(null);
 assert.deepEqual([guest.nav, guest.cards], [['/official', '/home', '/river'], ['/home', '/river']], '訪客不列出隊內功能');
-const memberLinks = ['/official', '/home', '/members', '/fees', '/race-entry', '/dispatch', '/river'];
+const memberLinks = ['/official', '/home', '/members', '/training', '/fees', '/race-entry', '/dispatch', '/river'];
 const member = await links(as.one);
 assert.deepEqual([member.nav, member.cards], [memberLinks, ['/home', '/fees', '/dispatch', '/river']]);
 for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');
@@ -159,6 +160,14 @@ assert.match(await bot('我的資料', user(11)), /帳號已停用/);
 assert.match(await bot('公告', user(3)), /幹部公告/);
 assert.doesNotMatch(await bot('公告', { ...user(3), type: 'group', groupId: 'G' }), /幹部公告|隊內公告/);
 
+// ---- 練習意願：四種狀態齊全，本人只看得到自己的 ----
+const practiceDays = (await data(as.two, '/api/me/training', { status: 200 })).days;
+assert.equal(practiceDays.length, 8);
+assert.ok(practiceDays.every(day => day.response === null && !Object.hasOwn(day, 'counts')));
+assert.ok((await data(as.one, '/api/me/training')).days.every(day => day.response === 'yes'));
+const season = await data(as.coach, '/api/admin/training/seasons/' + syntheticId('season', 1), { status: 200 });
+for (const { counts } of season.days) assert.ok(Object.values(counts).every(n => n > 0) && Object.values(counts).reduce((a, b) => a + b) === 101, '99 名啟用的合成隊員加 2 名既有隊員');
+
 // ---- 使用後的資料也能清除 ----
 await call(as.two, '/api/me', { method: 'PATCH', body: { weight: '66', member_version: 1, profile_version: 1 }, status: 200 });
 seed();
@@ -173,7 +182,9 @@ assert.deepEqual(db.prepare(objectsSql).all().map(item => Object.values(item)[0]
 // 真實帳號認領了合成隊員、真實隊員被加進合成賽事：保留並列出。
 db.prepare("UPDATE accounts SET member_id=? WHERE id=?").run(m(90), uuid(1));
 db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'real-2','t','t')").run(uuid(73), syntheticId('race', 1));
+db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES (?,'real-1','yes','t','t')").run(syntheticId('day', 1));
 db.exec(cleanupSql());
+assert.deepEqual([row('SELECT count(*) n FROM practice_days').n, row('SELECT count(*) n FROM practice_intentions').n, row('SELECT count(*) n FROM seasons').n], [1, 1, 1], '真實隊員填過的合成練習日保留');
 let left = preview();
 assert.deepEqual([left[0], left[1], left[2]], [1, 0, 1], '只留下與真實資料相連的一名隊員與一場賽事');
 assert.deepEqual(left.slice(14, 16), [1, 1]);
@@ -182,6 +193,7 @@ assert.ok(row("SELECT 1 FROM account_line_logins WHERE line_sub='U-real'"));
 // 人工處理後再次清除，回到原狀。
 db.prepare('UPDATE accounts SET member_id=NULL WHERE id=?').run(uuid(1));
 db.prepare('DELETE FROM race_entries WHERE id=?').run(uuid(73));
+db.exec("DELETE FROM practice_intentions WHERE member_id='real-1'");
 db.exec(cleanupSql());
 assert.ok(preview().every(value => value === 0));
 assert.equal(snapshot(), original, '真實帳號、LINE、隊員、賽事、繳費與同名公告完全不變');
