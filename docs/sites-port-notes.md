@@ -7,7 +7,15 @@
 - **MCP 轉送**：不得設定 `RP_MCP_RELAY_URL`、`RP_MCP_RELAY_PRIVATE_KEY`。設定後 `mcp/server.js` 會把展示站的 MCP 呼叫轉送到正式站資料。
 - 不沿用既有 Sites 專案（正式站 MCP relay 用），另建新站。
 - 不帶 `wrangler.jsonc` 的正式 D1／R2 綁定與 `vars`（`RP_CLOUDFLARE_HOSTED`、`LINE_LOGIN_CHANNEL_ID`、`RP_MCP_RELAY_ORIGIN`、`RP_MCP_RELAY_PUBLIC_KEY`）。
-- 不帶任何 secrets 與正式資料。
+- 不帶任何 secrets。帳號密碼雜湊與外部服務憑證不公開（展示帳號另設密碼）。
+
+## 現有測試資料可利用
+
+2026/12/22 阿水確認：現有 D1 資料與 R2 兩個附件均為自行建立的測試資料，展示版可利用，也可沿用展示分支的合成資料。備份位置見 [備份與還原](backup-restore.md)。公開前留意：
+
+- 兩張原始照片的 EXIF 含 GPS 位置，公開請用去除 EXIF 的版本。
+- 繳費憑證那張測試圖，畫面是含真實姓名的個人文件，建議改用佔位圖。
+- `sessions`、`login_limits`、限時連結雜湊與 LINE 綁定資料對展示版沒有作用，不需搬入。
 
 ## 相依項目
 
