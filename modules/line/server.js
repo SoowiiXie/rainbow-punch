@@ -129,10 +129,9 @@ async function lineWeather(env) {
   ...lineText('河道監控：' + lineSite('/river'))];
 }
 
-// 排船查詢：沿用 publicDispatch()，只有場次與船型。Bot 不處理座位、姓名、體重、槳側；
-// 個人座位與完整船次的公布方式於第七階段統一規劃。
-const lineBoatPageSize = 5;
-const lineWeekdays = '日一二三四五六';
+// ---- 我的船次 ----
+// 沿用網站的 memberPublications()：只有本人所在、目前已公布的船。只列時段、地點、船名與自己的位置；同船名單與體重請到網站看。
+const lineBoatLimit = 10;
 
 function lineParseDate(text) {
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -149,38 +148,18 @@ function lineParseDate(text) {
   return dateOk(date) ? date : '';
 }
 
-function lineBoatBubble(boat) {
-  const text = (value, extra = {}) => ({ type: 'text', text: value, wrap: true, ...extra });
-  return { type: 'bubble', size: 'mega',
-    header: { type: 'box', layout: 'vertical', backgroundColor: '#e8f2fb', contents: [
-      text(boat.date + '（星期' + lineWeekdays[new Date(boat.date).getUTCDay()] + '）' + boat.starts + '–' + boat.ends, { size: 'xs', color: '#0b6fb8' }),
-      text(boat.venue, { size: 'sm', weight: 'bold' }), text(boat.name, { size: 'lg', weight: 'bold', color: '#12304d' })] },
-    body: { type: 'box', layout: 'vertical', spacing: 'none', contents: [
-      text([boat.kind, boat.training, boat.rows + ' 排'].filter(Boolean).join('・'), { size: 'xs', color: '#667788' }),
-      text('名單及座位尚未開放查詢。', { size: 'sm', margin: 'md', color: '#667788' })] },
-    footer: { type: 'box', layout: 'vertical', contents: [{ type: 'button', height: 'sm', action: { type: 'uri', label: '完整排船網站', uri: lineSite('/dispatch?date=' + boat.date) } }] } };
-}
-
-async function lineDispatch(env, argument) {
-  const pageMatch = /\s*第\s*(\d+)\s*頁$/.exec(argument);
-  const page = pageMatch ? Math.max(1, Number(pageMatch[1])) : 1;
-  const query = pageMatch ? argument.slice(0, pageMatch.index).trim() : argument;
-  const date = lineParseDate(query);
+const lineRoleLabel = role => role === 'coach' ? '教練' : role === 'helm' ? '舵手' : (role[0] === 'L' ? '左槳第 ' : '右槳第 ') + role.slice(1) + ' 排';
+const lineBoats = (env, event, argument) => lineSelf(env, event, '我的船次', '/dispatch', async account => {
+  const date = lineParseDate(argument);
   if (date === '') return lineText('日期格式看不懂，請輸入例如：排船 12/25 或 排船 2026-12-25。');
-  if (query && !date) return lineText('個人座位與船次名單尚未開放查詢。可傳「排船」或「排船 12/25」查看場次與船次。\n' + lineSite('/dispatch'));
-  const { boats: all } = await publicDispatch(env.DB, new URL('https://line.invalid/' + (date ? '?date=' + date : '')));
-  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-  const boats = date ? all : all.filter(boat => boat.date >= today);
-  const label = date ? date + ' ' : '';
-  if (!boats.length) return lineText((date ? '找不到 ' + date + ' 已發布的排船。' : '今天起沒有已發布的排船。') + '\n完整排船：' + lineSite('/dispatch'));
-  const pages = Math.ceil(boats.length / lineBoatPageSize);
-  if (page > pages) return [{ type: 'text', text: '只有 ' + pages + ' 頁。' }];
-  const shown = boats.slice((page - 1) * lineBoatPageSize, page * lineBoatPageSize);
-  const base = '排船' + (query ? ' ' + query : '');
-  const summary = { type: 'text', text: label + '共 ' + boats.length + ' 艘船（第 ' + page + '/' + pages + ' 頁）\n完整排船：' + publicSiteOrigin + '/dispatch' + (date ? '?date=' + date : '') };
-  if (page < pages) summary.quickReply = { items: [{ type: 'action', action: { type: 'message', label: '下一頁', text: base + ' 第' + (page + 1) + '頁' } }] };
-  return [{ type: 'flex', altText: label + '排船第 ' + page + ' 頁', contents: { type: 'carousel', contents: shown.map(boat => lineBoatBubble(boat)) } }, summary];
-}
+  if (argument && argument !== '自己' && !date) return lineText('只能查詢自己的船次。可傳「我的船次」或「排船 12/25」。');
+  const today = taipeiToday(timestamp());
+  const boats = await memberPublications(env.DB, account.member_id, date ?? today, date ?? dateAdd(today, boatRangeLimit));
+  const site = '同船名單與配重：' + lineSite('/dispatch' + (date ? '?date=' + date : ''));
+  if (!boats.length) return lineText((date ? dateLabel(date) + ' 沒有你的已公布船次。' : '目前沒有你的已公布船次。') + '\n' + site);
+  return lineText(['我的船次（' + boats.length + ' 艘）', ...boats.slice(0, lineBoatLimit).map(item => '・' + publicationLabel(item) + '\n　' + (item.cancelled ? '練習已取消' : boatRoles(item, account.member_id).map(lineRoleLabel).join('、'))),
+    ...(boats.length > lineBoatLimit ? ['其餘請到網站查看。'] : []), site].join('\n'));
+});
 
 const lineMemberLabel = member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || '隊員#' + formatSerial(member.serial_no));
 
@@ -316,8 +295,6 @@ const lineHelpBubble = (step, title, accent, contents, footer) => ({ type: 'bubb
 const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明：一般功能、用 LINE 註冊、隊員專屬功能', contents: { type: 'carousel', contents: [
   lineHelpBubble(1, '一般功能', '#e8590c', [
     lineHelpItem('公告', '最新公告；私訊我時，也會列出你看得到的隊內公告'),
-    lineHelpItem('排船', '今天起的練習場次與船次'),
-    lineHelpItem('排船 12/25', '指定日期的場次'),
     lineHelpItem('天氣', '練習地點天氣與河道監控'),
     lineHelpNote('在群組裡，只有傳指令我才會回覆，而且只回公開資訊。')], lineHelpLinks([['彩重官網', lineSite('/')], ['Instagram', lineInstagramUrl]])),
   lineHelpBubble(2, '用 LINE 註冊', '#2b8a3e', [
@@ -328,6 +305,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
   lineHelpBubble(3, '隊員專屬功能', '#1971c2', [
     lineHelpItem('我的資料', '編號、暱稱、體重與槳側'),
     lineHelpItem('我的繳費', '應繳項目與繳費狀態'),
+    lineHelpItem('我的船次', '已公布的船次與自己的座位'),
     lineHelpItem('我的賽事', '參加的賽事與尚缺資料'),
     lineHelpItem('我的提醒', '練習意願、待繳款項與賽事缺件一次看'),
     lineHelpItem('改體重 65', '修改體重'),
@@ -346,7 +324,7 @@ function lineArgument(text, name, loose) {
 }
 
 const lineLoose = {
-  dispatch: /^(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}[-/.月]\d{1,2}日?|今天|明天|後天|自己)(?:\s*第\d+頁)?$|^第\d+頁$/,
+  dispatch: /^(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}[-/.月]\d{1,2}日?|今天|明天|後天|自己)$/,
   bind: /^#?\d+\s*\S/,
   weight: /^\d+(?:\.\d+)?\s*(?:kg|公斤)?$/i,
   side: /^(?:左|右|均可|左>右|左<右|未設定|尚未確定|l|r|both|l>r|r>l)$/i,
@@ -373,11 +351,11 @@ async function lineCommand(raw, event, env) {
   if (['我的賽事', '我的補件', '我的缺件'].includes(command) || (['賽事', '補件', '缺件'].includes(command) && privateChat)) return lineRaces(env, event);
   if (command === '我的提醒' || (['提醒', '待辦'].includes(command) && privateChat)) return lineReminders(env, event);
   if (['我的資料', '個人資料'].includes(command)) return lineOwnMember(env, event);
-  if (command === '我的排船') return lineDispatch(env, '自己');
+  if (['我的排船', '我的船次'].includes(command)) return lineBoats(env, event, '');
   const bind = lineArgument(text, '綁定', lineLoose.bind);
   if (bind !== undefined) return lineBind(env, event);
   const dispatch = lineArgument(text, '排船', lineLoose.dispatch);
-  if (dispatch !== undefined) return lineDispatch(env, dispatch);
+  if (dispatch !== undefined) return lineBoats(env, event, dispatch);
   for (const name of ['查隊員', '隊員清單', '隊員']) {
     const member = lineArgument(text, name, lineLoose.member);
     if (member !== undefined) return lineOwnMember(env, event);

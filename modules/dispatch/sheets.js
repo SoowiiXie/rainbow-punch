@@ -100,7 +100,7 @@ function sheetMatrices(response) {
 
 const sheetDefaultKey = 'dispatch.sheet';
 const sheetAlternatePrefix = 'dispatch.sheet.alt.';
-const businessSettingFilter = "key IN ('dispatch.namesPublic','dispatch.sheet','home_theme') OR key GLOB 'dispatch.sheet.alt.*'";
+const businessSettingFilter = "key IN ('dispatch.sheet','home_theme') OR key GLOB 'dispatch.sheet.alt.*'";
 
 async function sheetSources(db) {
   const rows = (await sql(db, "SELECT key,value FROM site_settings WHERE key='dispatch.sheet' OR key GLOB 'dispatch.sheet.alt.*' ORDER BY length(key),key").all()).results;

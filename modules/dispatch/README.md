@@ -1,9 +1,73 @@
 # 排船
 
-- admin.js：後台排船、匯入與編輯；table.js：前後端共用座位表／重量與貼上解析；page.js：公開座位圖。
-- practice.js：場次欄位；boats.js：船次與座位驗證；server.js：場次、船次、發布快照、查詢及匯入 API；sheets.js：Google Sheets 唯讀取資料。共用驗證 shared/dispatch-helpers.js。
-- /dispatch、/central；/api/dispatch 與 /api/admin/dispatch/*。MCP dispatch_manage / dispatch_import 等由 mcp/ 對應。
-- D1 dispatch_practices、dispatch_boats、dispatch_publications、dispatch_members（隊員主檔在 members 模組維護）。發布使用快照；保留左右重量、槳側偏好及既有匯入行為。勿拿賽務個資或繳費附件放進公開快照。
-- 測試 npm run test:dispatch；Sheets 真實連線另由站主驗收。
-- 權限：需要 dispatch；公開設定與試算表來源限超管。`member` 動作在只有 dispatch 時僅能改既有隊員的暱稱、體重、槳側；新增、匯入、刪除隊員需要 member_management。
-- `publicDispatch()` 對公開頁與 LINE Bot 只輸出場次與船型。`dispatch.namesPublic` 設定保留，但公開端一律不顯示姓名、體重、槳側與座位；登入接軌後由已驗權的呼叫端傳 `showRoster`。
+第七階段 7-4（2026/12/23）改為拖曳排船與「整船公布、只有同船可見」。業務規則見 [需求規格](../../docs/v2-stage7-requirements.md) 第 6 節。**沒有新增 migration。**
+
+| 檔案 | 內容 |
+|---|---|
+| server.js | 場次、船次、匯入、排船板儲存 `saveBoats()`、公布 `publishBoats()`、後台 API |
+| boats.js | 座位驗證、隊員對應建議、重疊時段規則（JS 與 SQL 各一份，須一起改） |
+| published.js | 已公布船次的讀取：本人船次、行事曆來源、7-5 名單、公布通知 |
+| board.js | 排船板的資料操作，不碰畫面，可單獨測試 |
+| board-view.js、admin.js | 排船板畫面；場次、單船表單、匯入與公布 |
+| member-boats.js、page.js | 可重用的本人船次元件；`/dispatch` 外框 |
+| practice.js、sheets.js、table.js | 場次欄位；Google Sheets 唯讀；貼上解析、配重與後台船圖 |
+
+測試：`npm run test:lineup`（7-4 規則）、`npm run test:dispatch`（解析、匯入、單船）。Sheets 真實連線由站主驗收。
+
+## 資料
+
+- 沿用 `dispatch_practices`、`dispatch_boats`、`dispatch_publications`。`details` JSON 多了可空的 `coachId`、`helmId`，舊資料沒有這兩欄即視為尚未對應。
+- **有效的公布** = `snapshot_id` 指向的快照且 `visible=1`。`visible=0` 只保存快照，隊員看不到；後台不再提供這個選項，保留給舊資料與 MCP。
+- 練習日以**日期**對應 `practice_days`，沒有外鍵。該日練習取消時，當天船次對隊員顯示已取消、不能公布；快照不刪，恢復練習後即恢復。
+- 不把歷史排船推算成意願或出席。
+
+## 隊員對應
+
+- 姓名**不會**自動對應，同名不等於同一人。存檔回傳 `unlinked`（位置、姓名、候選），後台列出建議由幹部確認後寫入 `memberId`、`coachId`、`helmId`。
+- 沒有對應的人看不到自己的船，也收不到通知。外聘教練與臨時參與者留文字即可。
+- 重新匯入既有船次時，同名者沿用先前在這艘船確認過的對應；手動改名則解除對應。
+- 停用隊員可留在原位，不能新排。
+- 教練的對應不給任何後台權限。
+
+## 重疊時段
+
+同一人（槳手或舵手）不能同時在兩艘時間重疊的船，儲存與改場次時間都會擋；前後相接（10:30 結束、10:30 開始）不算重疊，可二刷。雙方都有隊員 id 時比 id，否則比姓名，因此同名的不同人要先分別對應。**教練不受限制**，可同時帶多艘。
+
+## 後台 API（需 `dispatch`）
+
+| API | 說明 |
+|---|---|
+| `GET state`、`GET export` | 全部船次；`changed` 表示草稿與公布內容不同，`links` 為對應建議 |
+| `GET candidates?date=` | 當日隊員名單與意願，沿用 training 的 `practiceCandidates()` |
+| `POST boat`、`POST import`、`POST practice` | 單船、匯入、場次（既有） |
+| `POST boats` | 排船板：`{ items: [{ id, version, seats, … }] }`，同一交易全部成功或全部不變；沒帶的欄位維持原值 |
+| `POST publish` | `{ items: [{ id, version, practiceVersion, unpublish?, notify? }] }`，逐筆回報錯誤，通過的在同一交易公布 |
+
+跨船移動後只公布其中一艘，會讓同一人同時出現在兩艘已公布的船，伺服器會拒絕並提示一起公布。內容沒變時不產生新快照、不通知。
+
+## 本人船次
+
+`GET /api/me/boats?from=&to=`：只回本人在快照中有隊員 id 的船，最多 100 天。含同船暱稱、座位、體重、槳側與配重；不含隊員 id、真實姓名、備註、電話與熱身人員。體重取自快照，日後更新主檔不回改。已取消的練習只回時段與船名。
+
+沒有任何匿名或跨船的讀取入口：`GET /api/dispatch`、`publicDispatch()`、`namesPublic`、`showRoster` 都已移除。LINE Bot 只在私訊回本人船次。
+
+## 通知
+
+`notifyBoatChanges()` 比較公布前後的有效快照：新成員收「船次已公布」；自己的位置、時段、地點、船名、教練或舵手改變，或被移出、取消公布，收「船次異動」。其他人換位不通知；教練與舵手另會收到整船座位異動。同一次操作每人最多一則，過去的日期不通知，內容不含體重與名單。練習取消由 training 通知，已加上當日同船成員。
+
+## 給後面階段
+
+```js
+// 7-5 出席：某練習日已公布且有效的船次。member_ids 已去重；取消的練習回空名單。先驗 training 或 dispatch
+const { practice_day_id, cancelled, boats, member_ids } = await practiceBoatRoster(db, '2027-01-09');
+// boats: [{ boat_id, snapshot_id, name, starts, ends, venue, members: [{ role: 'coach'|'helm'|'paddler', member_id }], unlinked: [{ role, name }] }]
+```
+
+- 教練與舵手也在 `member_ids`，是否算應到由 7-5 依 `role` 決定。`unlinked` 只供幹部核對，不能依姓名認列。
+
+```js
+// 7-7 首頁：另外載入 /boats.js
+void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false });
+```
+
+- 頁面已有的 `[data-my-boats]` 會自動顯示。元件自己取資料、處理未登入，不能指定隊員。

@@ -591,7 +591,7 @@ try {
   assert.ok(raceActions.includes('race_entry.group_updated'));
   assert.ok(raceActions.includes('race_link.revoked'));
   assert.ok(!raceActions.some(action=>action.startsWith('race_field.')));
-  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), /合成修訂賽事|範例賽事|測試隊員|race_events|synthetic-contact|demo-contact|member_profiles|race_links|race-entry|synthetic-supplement/);
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 401)), /合成修訂賽事|範例賽事|測試隊員|race_events|synthetic-contact|demo-contact|member_profiles|race_links|race-entry|synthetic-supplement/);
   const exported = await request('/api/admin/export', 200, superActor);
   assert.equal(exported.races, undefined);
   assert.doesNotMatch(JSON.stringify(exported), /合成修訂賽事|範例賽事|合成尚未公布簡章|合成欄位甲修訂|參賽組別|race_entries|interested|synthetic-contact|demo-contact|member_profiles|1990-01-02|2000-01-01|race_links|race-entry|synthetic-supplement|race_field_values|合成賽務備註|舊主檔備註/);
@@ -785,7 +785,7 @@ try {
   const dispatchSource = await request('/dispatch.js', 200);
   assert.doesNotMatch(dispatchSource, /membersTab|memberEditor|data-d="new-member"|data-d="edit-member"|member-import/);
   assert.doesNotMatch(dispatchSource, /\['members', '隊員主檔'\]/);
-  assert.match(dispatchSource, /依隊員主檔帶入/);
+  assert.match(dispatchSource, /對應隊員主檔/);
   assert.match(panel.innerHTML, /合成新隊員/);
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
@@ -1110,7 +1110,7 @@ try {
   await request(profilesPath + '/synthetic-member/attachments/' + memberPdf.id, 200, superActor, 'DELETE', {});
   // Isolation summary: public dispatch, front member list, MCP, business export.
   const secretPattern = /合成隊員證件-secret|切結書-secret|race_attachments|race-attachments|synthetic-contact|公開組|A200000000/;
-  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), secretPattern);
+  assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 401)), secretPattern);
   assert.doesNotMatch((await raw('/members')).text, secretPattern);
   assert.doesNotMatch(JSON.stringify(await request('/api/admin/export', 200, superActor)), secretPattern);
   const mcpCall = async (name, args) => {

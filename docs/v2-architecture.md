@@ -4,7 +4,7 @@
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、7-2 活動與賽事自主報名、7-3 個人行事曆已完成，本文件已更新；7-4 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-4 已完成，本文件已更新；7-5 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -316,7 +316,7 @@ erDiagram
   }
 ```
 
-目前與 `dispatch_practices` 沒有關聯，7-4 才連接。規則見 [training](../modules/training/README.md)。
+與 `dispatch_practices` 以日期對應，沒有外鍵。規則見 [training](../modules/training/README.md)。
 
 排船細節見 [第七階段交接](v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
 

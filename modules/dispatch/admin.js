@@ -5,7 +5,7 @@ function initialDispatchView() {
   const tab = params.has('import') ? 'import' : params.get('tab');
   return { tab:['boats','import','settings'].includes(tab) ? tab : 'boats', data:null,
     previews:[], year:taiwanYear(), editor:null, selection:new Set(), pasted:'', clipboard:null,
-    exampleBackup:null, sourceKey:'', settingsKey:'dispatch.sheet', saving:false };
+    exampleBackup:null, board:null, sourceKey:'', settingsKey:'dispatch.sheet', saving:false };
 }
 
 const dispatch = initialDispatchView();
@@ -52,12 +52,16 @@ function draftFields(practice = {}) {
   return `<div class="form-grid">${input('date', '練習日期', practice.date, 'date', 'required')}
     ${input('venue', '練習地點', practice.venue, 'text', 'required list="dispatch-venues" maxlength="100"')}
     ${input('starts', '開始時間', practice.starts, 'time', 'required')}
-    ${input('ends', '結束時間', practice.ends, 'time', 'required')}</div>`;
+    ${input('ends', '結束時間', practice.ends, 'time', 'required')}</div>
+    <small>地點會顯示給同船隊員，也會帶到隊員的手機行事曆，請勿填寫電話或私人聯絡資訊。</small>`;
 }
 
 function notesField(notes, label = '備註', length = 1200) {
   return `<label>${label}<textarea name="notes" rows="2" maxlength="${length}">${d(notes)}</textarea></label>`;
 }
+
+const memberCaption = member => '#' + String(member.serial_no ?? '').padStart(3, '0') + ' ' + [member.nickname, member.name].filter(Boolean).join(' · ') + (member.active ? '' : '（停用）');
+const memberOptions = (selected, empty) => `<option value="">${empty}</option>` + dispatch.data.members.filter(member => member.active || member.id === selected).map(member => option(member.id, memberCaption(member), member.id === selected)).join('');
 
 function draftMetadata(boat) {
   return `<div class="form-grid">
@@ -66,15 +70,16 @@ function draftMetadata(boat) {
   ${input('kind', '船型', boat.kind, 'text', 'maxlength="100"')}
   ${input('training', '訓練名稱', boat.training, 'text', 'maxlength="100"')}
   ${input('coach', '教練', boat.coach, 'text', 'maxlength="100"')}
+  <label>教練的隊員帳號（選填）<select name="coachId">${memberOptions(boat.coachId, '不對應，例如外聘教練')}</select></label>
   ${input('warmup', '熱身', boat.warmup, 'text', 'maxlength="100"')}
   ${input('helm', '舵手', boat.helm, 'text', 'maxlength="100"')}
+  <label>舵手的隊員帳號（選填）<select name="helmId">${memberOptions(boat.helmId, '不對應，例如臨時參與者')}</select></label>
   ${input('helmWeight', '舵手體重（公斤）', boat.helmWeight, 'text', 'inputmode="decimal" placeholder="未知可留白"')}
   ${preferenceSelect(boat.helmPreference ?? '', 'helmPreference', '舵手槳側偏好')}
   </div>${notesField(boat.notes, '船次備註')}`;
 }
 
 function seatFields(seat = {}, i) {
-  const members = dispatch.data.members;
   return `<fieldset class="seat-item" data-seat><legend>座位 ${i + 1}</legend>
   <div class="seat-main">
     <label>側別<select name="side">${option('L', '左', seat.side !== 'R')}${option('R', '右', seat.side === 'R')}</select></label>
@@ -83,8 +88,7 @@ function seatFields(seat = {}, i) {
   </div>
   <details ${seat.memberId || seat.weight || seat.preference || seat.other || seat.notes ? 'open' : ''}><summary>主檔、體重與其他資料</summary>
   <div class="form-grid">
-  <label>依隊員主檔帶入<select name="memberId"><option value="">自由輸入</option>
-  ${members.filter(m => m.active || m.id === seat.memberId).map(m => option(m.id, [m.nickname, m.name].filter(Boolean).join(' · ') + (m.active ? '' : '（停用）'), seat.memberId === m.id)).join('')}</select></label>
+  <label>對應隊員主檔<select name="memberId">${memberOptions(seat.memberId, '不對應（只有文字姓名）')}</select></label>
   ${input('weight', '體重（公斤）', seat.weight, 'text', 'inputmode="decimal" placeholder="未知可留白"')}
   ${preferenceSelect(seat.preference ?? '')}
   </div>
@@ -113,12 +117,36 @@ function seatDataFrom(container) {
 
 function boatDataFrom(container) {
   const get = name => container.querySelector('[name="' + name + '"]').value;
-  return { name: get('name'), rows: Number(get('rows')), kind: get('kind'), training: get('training'), coach: get('coach'),
-    warmup: get('warmup'), helm: get('helm'), helmWeight: get('helmWeight').trim(), helmPreference: get('helmPreference'), notes: get('notes'), seats: seatDataFrom(container) };
+  return { name: get('name'), rows: Number(get('rows')), kind: get('kind'), training: get('training'), coach: get('coach'), coachId: get('coachId'),
+    warmup: get('warmup'), helm: get('helm'), helmId: get('helmId'), helmWeight: get('helmWeight').trim(), helmPreference: get('helmPreference'), notes: get('notes'), seats: seatDataFrom(container) };
 }
 
 function warningsHere(container, warnings) {
   container.innerHTML = warnings.length ? '<ul class="dispatch-warning">' + warnings.map(text => '<li>' + d(text) + '</li>').join('') + '</ul>' : '';
+}
+
+// 同名建議：伺服器比對過的結果（含真實姓名）加上畫面上看得到的主檔名稱。只供確認，不會自動套用。
+function linkOptions(name) {
+  const key = comparable(name);
+  const found = new Map(dispatch.data.members.filter(member => [member.name, member.nickname].some(value => value && comparable(value) === key)).map(member => [member.id, { id:member.id, label:memberCaption(member), active:member.active }]));
+  for (const link of dispatch.data.boats.flatMap(boat => boat.links)) if (comparable(link.name) === key) for (const item of link.candidates) if (!found.has(item.id)) found.set(item.id, item);
+  return [...found.values()].filter(item => item.active);
+}
+function formUnlinked(container) {
+  const field = name => container.querySelector('[name="' + name + '"]');
+  return [...[...container.querySelectorAll('[data-seat]')].map(node => ({ label:(node.querySelector('[name="side"]').value === 'L' ? '左 ' : '右 ') + node.querySelector('[name="row"]').value, name:node.querySelector('[name="seatName"]').value.trim(), select:node.querySelector('[name="memberId"]') })),
+    ...['coach', 'helm'].map(key => ({ label:key === 'coach' ? '教練' : '舵手', name:field(key).value.trim(), select:field(key + 'Id'), staff:true }))]
+    .filter(item => item.name && !item.select.value).map(item => ({ ...item, options:linkOptions(item.name) })).filter(item => item.options.length || !item.staff);
+}
+function linksMarkup(container) {
+  const list = formUnlinked(container);
+  if (!list.length) return '';
+  const matched = list.filter(item => item.options.length);
+  const ready = matched.filter(item => item.options.length === 1);
+  return `<div class="board-links"><p><strong>${list.length} 人尚未對應隊員主檔</strong>，公布後本人看不到這艘船。姓名相同不一定是同一人，請核對。</p>
+  ${matched.length ? '<ul>' + matched.map(item => `<li>${item.label}「${d(item.name)}」可能是 ${item.options.map(option => d(option.label)).join('、')}</li>`).join('') + '</ul>' : ''}
+  ${ready.length ? `<button type="button" class="subtle" data-d="link-all">以上 ${ready.length} 筆唯一相符的都正確，確認對應</button>` : ''}
+  <p><small>其他人可在各座位的「對應隊員主檔」選擇；臨時參與者可以不對應。</small></p></div>`;
 }
 
 function drawing(container) {
@@ -139,7 +167,7 @@ function drawing(container) {
   });
   if (boat.helmWeight && !validDisplayWeight(boat.helmWeight)) warnings.push('舵手的體重格式需修正。');
   const target = container.querySelector('[data-seat-preview]');
-  target.innerHTML = '<div data-preview-warnings></div>' + dragonMarkup({ ...boat, seats }) + weightsMarkup(weightSummary(seats, boat.helmWeight));
+  target.innerHTML = '<div data-preview-warnings></div>' + dragonMarkup({ ...boat, seats }) + weightsMarkup(weightSummary(seats, boat.helmWeight)) + linksMarkup(container);
   warningsHere(target.querySelector('[data-preview-warnings]'), [...new Set(warnings)]);
 }
 
@@ -172,26 +200,46 @@ function boatEditor(boat = {}, copying = false) {
   <div class="admin-actions"><button>儲存草稿</button><button type="button" class="subtle" data-d="close">取消</button></div></form></section>`;
 }
 
+const boatStatus = boat => !boat.snapshotId ? '草稿 · 尚未公布' : !boat.visible ? '已保存快照 · 隊員看不到' : boat.changed ? '已公布 · 草稿有未公布的調整' : '已公布給同船隊員';
+
+// 公布前的確認：同日有未公布調整的船一起列出，跨船移動才不會只更新其中一艘。
+function publishForm(ids) {
+  const chosen = dispatch.data.boats.filter(boat => ids.includes(boat.id));
+  const day = id => dispatch.data.practices.find(practice => practice.id === id);
+  const dates = new Set(chosen.map(boat => day(boat.practiceId).date));
+  const list = dispatch.data.boats.filter(boat => ids.includes(boat.id) || boat.snapshotId && boat.changed && dates.has(day(boat.practiceId).date))
+    .sort((a, b) => practiceCaption(day(a.practiceId)).localeCompare(practiceCaption(day(b.practiceId))));
+  const row = boat => {
+    const missing = boat.seats.filter(seat => !seat.memberId).length;
+    const notes = [boatStatus(boat), day(boat.practiceId).cancelled && '當日練習已取消，不能公布', missing && missing + ' 人沒有對應隊員主檔，公布後本人看不到'].filter(Boolean);
+    return `<li>${`<label class="check"><input type="checkbox" name="publishBoat" value="${boat.id}" ${boat.snapshotId && boat.visible && !boat.changed ? '' : 'checked'}>${d(boat.name)}</label>`}<small>${d(practiceCaption(day(boat.practiceId)))}<br>${notes.join('<br>')}</small></li>`;
+  };
+  return `<section class="admin-card"><h2>公布船次</h2><p>整艘船一次公布。只有同船的隊員、教練與舵手看得到，內容包含同船暱稱、座位與體重。</p>
+  <form class="admin-form" data-d-form="publish"><ul class="publish-list">${list.map(row).join('')}</ul>
+  ${checkbox('notify', '通知受影響的隊員', true)}
+  <div class="admin-actions"><button>確認公布</button><button type="button" data-d="close" class="subtle">取消</button></div></form></section>`;
+}
+
 function boatsTab() {
+  if (dispatch.board) return boardMarkup(); // 排船時只顯示排船板，避免與單船表單同時修改
   return `<section class="admin-card"><h2>練習與船次</h2><div class="admin-actions">
   <button type="button" data-d="new-practice">新增練習場次</button>
   <button type="button" data-d="new-boat">手動建立船次</button>
-  <a class="button subtle" href="/dispatch">查看公開排船</a></div></section>
+  <a class="button subtle" href="/dispatch">我的船次</a></div></section>
   <div data-d-editor>${dispatch.editor ?? ''}</div>
   ${dispatch.data.practices.length ? `<section class="admin-card"><h2>已存場次</h2><div class="admin-actions">
-  <button type="button" data-d="batch-publish">批次發布勾選船次</button>
-  ${checkbox('batchVisible', '允許訪客查看這批發布', true)}</div>
+  <button type="button" data-d="batch-publish">公布勾選的船次</button></div>
   <ul class="admin-list">${dispatch.data.practices.map(p => {
     const boats = dispatch.data.boats.filter(boat => boat.practiceId === p.id);
-    return `<li><strong>${d(practiceCaption(p))}</strong>${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}
-    <div class="admin-actions"><button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">編輯場次</button>
+    return `<li><strong>${d(practiceCaption(p))}</strong>${p.cancelled ? ' <span class="admin-tag" data-tone="warning">練習已取消</span>' : ''}${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}
+    <div class="admin-actions">${boats.length ? `<button type="button" data-d="open-board" data-id="${p.id}">排船</button>` : ''}<button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">編輯場次</button>
     ${boats.length ? '' : `<button type="button" class="subtle" data-d="delete-practice" data-id="${p.id}">刪除空場次</button>`}</div>
     ${boats.map(boat => `<article class="boat-list-item">
-    <div class="section-head"><h3>${d(boat.name)}</h3><span>${boat.snapshotId ? (boat.visible ? '已發布 · 對外顯示' : '已發布 · 不對外顯示') : '草稿已儲存 · 尚未發布'} · ${boat.rows} 排</span></div>
+    <div class="section-head"><h3>${d(boat.name)}</h3><span>${boatStatus(boat)} · ${boat.rows} 排</span></div>
     <div class="admin-actions"><button type="button" class="subtle" data-d="edit-boat" data-id="${boat.id}">編輯</button>
     <button type="button" class="subtle" data-d="copy-boat" data-id="${boat.id}">複製</button>
-    <button type="button" data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? '重新發布' : '發布'}</button>
-    ${boat.snapshotId ? `<button type="button" class="subtle" data-d="unpublish" data-id="${boat.id}">取消發布</button>` :
+    <button type="button" data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? '重新公布' : '公布'}</button>
+    ${boat.snapshotId ? `<button type="button" class="subtle" data-d="unpublish" data-id="${boat.id}">取消公布</button>` :
       `<button type="button" class="subtle" data-d="delete-boat" data-id="${boat.id}">刪除草稿</button>`}
     <label class="check"><input type="checkbox" name="batchBoat" value="${boat.id}" ${dispatch.selection.has(boat.id) ? 'checked' : ''}>加入批次</label></div>
     <details><summary>座位圖與重量</summary>${dragonMarkup(boat)}${weightsMarkup(boat.weights)}</details></article>`).join('')}</li>`;
@@ -240,9 +288,9 @@ function importPreviewSection() {
   <div data-import-results>${dispatch.previews.map(previewCard).join('') || '<p class="empty">讀取試算表或貼上資料後，船次會顯示於此。</p>'}</div>
   <div data-import-submit ${dispatch.previews.length && !example ? '' : 'hidden'}>
   <div data-save-feedback role="status"></div><div class="admin-actions">
-  ${dispatch.previews.some(boat => !boat.saved) ? '<button type="button" data-d="save-import">直接發布勾選船次</button>' : ''}
-  ${saved ? '<button type="button" class="subtle" data-d="review-saved">前往檢查與發布</button>' : ''}
-  </div>${checkbox('importVisible', '公開給一般訪客查看（取消勾選則僅限幹部）', true)}</div></section>`;
+  ${dispatch.previews.some(boat => !boat.saved) ? '<button type="button" data-d="save-import">儲存勾選船次為草稿</button><button type="button" class="subtle" data-d="publish-import">儲存並直接公布</button>' : ''}
+  ${saved ? '<button type="button" class="subtle" data-d="review-saved">前往排船與公布</button>' : ''}
+  </div><small>公布後只有同船隊員看得到，並會通知已對應的人。</small></div></section>`;
 }
 
 function importTab() {
@@ -250,14 +298,14 @@ function importTab() {
   const setup = session.account.role === 'super' ? '<button class="subtle" type="button" data-d="sheet-settings">前往來源設定</button>' : '';
   const ready = googleConfigured && sheetSources.length > 0;
   return `<section class="admin-card import-start"><h2>匯入排船</h2>
-  <ol class="import-steps"><li>選擇來源</li><li>核對座位</li><li>直接發布</li></ol>
+  <ol class="import-steps"><li>選擇來源</li><li>核對座位與隊員對應</li><li>儲存、排船、公布</li></ol>
   ${input('importYear', '月日未標年份時使用', dispatch.year, 'number', 'min="1900" max="2200" inputmode="numeric"')}
   <small>有完整年份時按原表日期。推定日期會在預覽標示。</small>
   <details class="range-guide"><summary>匯入操作說明</summary>
   <ol class="paste-steps">
   <li>Google Sheets 網址匯入：站主先在「來源設定」貼上試算表網址或 ID 並儲存來源，之後在下方選擇來源、按「讀取所選來源」即可。試算表需分享給網站的唯讀服務帳戶。</li>
   <li>複製貼上匯入：開啟試算表，選取完整排船範圍複製，貼到下方文字框後按「辨識並預覽」。</li>
-  <li>匯入預覽與確認：預覽會列出辨識到的船次與警告，勾選要保留的船次後按「直接發布勾選船次」；預設公開給一般訪客，取消勾選公開選項則僅限幹部。</li>
+  <li>匯入預覽與確認：預覽會列出辨識到的船次與警告，確認隊員對應後，勾選要保留的船次並儲存為草稿，再到「練習船次」排船與公布；也可儲存並直接公布。</li>
   <li>重複資料處理：同場次的同名船次預設會被擋下，可在預覽勾選「更新同名既有船次」或略過。若同一槳手被排進同場次的另一艘船，須先修正座位。</li>
   </ol>
   <p><a href="https://docs.google.com/spreadsheets/d/11uDlXEbiyQOexlUW5lgWAZb7zQXHePBFlGkp677divY/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer">測試範例：彩虹重擊排船測試（合成資料）</a>，可開啟複製內容貼上試用，或由站主設定為來源讀取。</p>
@@ -274,7 +322,7 @@ function importTab() {
   <li>開啟原本的 Google Sheets 或 Excel。</li>
   <li>選取從船名、日期及時間到左右座位的完整範圍。有其他船次時可一起選取。</li>
   <li>複製後，在下方文字框長按貼上，再按「辨識並預覽」。</li>
-  <li>核對內容後直接發布。</li></ol>
+  <li>核對內容與隊員對應後儲存。</li></ol>
   <details class="range-guide"><summary>完整範圍示意</summary>
   <p>選取下框標示的完整矩形，包含左右側中間的空欄。</p>
   <div class="range-sample" aria-label="既有九欄格式，先選船名日期地點與時間，再選左右座位">
@@ -317,8 +365,6 @@ function settingsTab() {
   <div class="admin-actions"><button>儲存來源</button><button type="button" class="subtle" data-d="sheet-test">測試讀取</button>
   <button type="button" class="subtle" data-d="tab" data-id="import">回匯入排船</button></div>
   <div data-sheet-settings-feedback role="status"></div></form></section>
-  <section class="admin-card"><h2>公開名單與座位</h2><p>這項設定會立即套用到所有允許訪客查看的排船，包括歷史排船。</p>
-  <form data-d-form="privacy" class="admin-form">${checkbox('namesPublic', '公開當次排船名單、座位、體重與槳側等資料', state.namesPublic)}<div><button>儲存公開設定</button></div></form></section>
   <section class="admin-card"><h2>排船資料匯出</h2><a class="button subtle" href="/api/admin/dispatch/export" download="rainbow-punch-dispatch.json">下載管理用 JSON</a></section>`;
 }
 
@@ -328,6 +374,7 @@ function appDisplay() {
   ${toolbar()}<div>${({ boats: boatsTab, import: importTab, settings: settingsTab })[dispatch.tab]()}</div>`;
   hydrateFields(root);
   drawImportPreviews(root);
+  drawBoard();
 }
 
 function hydrateFields(root) {
@@ -423,7 +470,7 @@ function showDispatchError(error, target) {
   message(error.message || '暫時無法完成操作。', true, target);
 }
 
-async function saveImportedBoats(root) {
+async function saveImportedBoats(root, publish) {
   const feedback = root.querySelector('[data-save-feedback]');
   if (dispatch.exampleBackup !== null || dispatch.saving) return;
   stashDispatchImport(root);
@@ -434,8 +481,7 @@ async function saveImportedBoats(root) {
     return draft;
   });
   dispatch.saving = true;
-  const visible = root.querySelector('[name="importVisible"]')?.checked ?? true;
-  inlineStatus(feedback, '正在發布…');
+  inlineStatus(feedback, publish ? '正在儲存並公布…' : '正在儲存…');
   try {
     const { results } = await dispatchApi('import', { items:payload });
     // Preserve any unsubmitted edits made while the request was in flight.
@@ -455,24 +501,24 @@ async function saveImportedBoats(root) {
     await refreshDispatchData();
     const savedIds = results.filter(result => result.id).map(result => result.id);
     const toPublish = dispatch.data.boats.filter(boat => savedIds.includes(boat.id));
-    if (toPublish.length) {
-      const { results: publishResults } = await dispatchApi('publish', { items: toPublish.map(boat => publishInput(boat, visible)) });
+    if (publish && toPublish.length) {
+      const { results: publishResults } = await dispatchApi('publish', { items: toPublish.map(boat => publishInput(boat)) });
       const publishErrors = publishResults.filter(result => result.error);
-      if (publishErrors.length) throw new Error('已儲存但發布失敗：' + publishErrors.map(result => result.error).join('；'));
+      if (publishErrors.length) throw new Error('已儲存草稿，但公布失敗：' + publishErrors.map(result => result.error).join('；'));
       await refreshDispatchData();
     }
     if (root.isConnected && dispatch.tab === 'import') {
       renderImportPreviews(root);
-      inlineStatus(root.querySelector('[data-save-feedback]'), '已發布 ' + saved + ' 艘船' + (visible ? '（公開）' : '（僅限幹部）') + '。' +
-        (saved < pending.length ? ' 請在各船預覽修正未發布的資料。' : ''),
+      inlineStatus(root.querySelector('[data-save-feedback]'), (publish ? '已公布 ' : '已儲存草稿 ') + saved + ' 艘船。' +
+        (saved < pending.length ? ' 請在各船預覽修正未儲存的資料。' : ''),
       saved === pending.length ? 'success' : saved ? 'warning' : 'error');
     }
   } finally { dispatch.saving = false; }
 }
 
-function publishInput(boat, visible, unpublish = false) {
+function publishInput(boat, options = {}) {
   const practice = dispatch.data.practices.find(p => p.id === boat.practiceId);
-  return { id: boat.id, version: boat.version, practiceVersion: practice.version, visible, unpublish };
+  return { id: boat.id, version: boat.version, practiceVersion: practice.version, ...options };
 }
 
 async function submitPublication(items) {
@@ -483,7 +529,7 @@ async function submitPublication(items) {
   dispatch.selection.clear();
   await refreshDispatchData();
   appDisplay();
-  message('已更新 ' + (results.length - errors.length) + ' 艘船的發布狀態。' + errors.map(error => error.error).join('；'), Boolean(errors.length));
+  message('已更新 ' + (results.length - errors.length) + ' 艘船的公布狀態。' + errors.map(error => error.error).join('；'), Boolean(errors.length));
 }
 
 function changeDispatchTab(root, id, focus = true) {
@@ -506,13 +552,14 @@ async function dispatchClick(event) {
     parse: root.querySelector('[data-paste-feedback]'), sample: root.querySelector('[data-paste-feedback]'),
     'sheet-read': root.querySelector('[data-sheet-feedback]'),
     'sheet-test': root.querySelector('[data-sheet-settings-feedback]'),
-    'save-import': root.querySelector('[data-save-feedback]'),
+    'save-import': root.querySelector('[data-save-feedback]'), 'publish-import': root.querySelector('[data-save-feedback]'),
   }[action] ?? (button.closest('[data-import-card]') ? statusIn(button.closest('[data-import-card]')) : null);
   inlineStatus(feedback);
   button.disabled = true;
   try {
+    if (await boardAction(action, button)) return;
     switch (action) {
-      case 'tab': changeDispatchTab(root, id); break;
+      case 'tab': if (boardLeave()) { dispatch.board = null; changeDispatchTab(root, id); } break;
       case 'sheet-settings':
         changeDispatchTab(root, 'settings', false);
         root.querySelector('[name="settingsSource"]')?.focus({ preventScroll:true });
@@ -549,7 +596,16 @@ async function dispatchClick(event) {
         inlineStatus(feedback,'讀取成功：' + result.sheets.join('、') + '，共 ' + result.rows + ' 列。','success');
         break;
       }
-      case 'save-import': await saveImportedBoats(root); break;
+      case 'save-import': await saveImportedBoats(root, false); break;
+      case 'publish-import':
+        if (confirm('儲存並直接公布勾選的船次？同船隊員會看到名單與體重，並收到通知。')) await saveImportedBoats(root, true);
+        break;
+      case 'link-all': {
+        const card = button.closest('form,[data-import-card]');
+        for (const item of formUnlinked(card)) if (item.options.length === 1) item.select.value = item.options[0].id;
+        drawing(card);
+        break;
+      }
       case 'review-saved':
         for (const entry of dispatch.previews) if (entry.savedId) dispatch.selection.add(entry.savedId);
         changeDispatchTab(root,'boats', false);
@@ -572,22 +628,15 @@ async function dispatchClick(event) {
       }
       case 'remove-seat': button.closest('[data-seat]').remove(); break;
       case 'preview': drawing(button.closest('form,[data-import-card]')); break;
-      case 'publish-dialog':
-        openEditor(`<section class="admin-card"><h2>發布「${d(boat.name)}」</h2><p>將目前草稿與練習場次一起保存成發布快照。</p>
-        <form class="admin-form" data-d-form="publish" data-id="${boat.id}">${checkbox('visible', '允許一般訪客查看', boat.snapshotId ? boat.visible : true)}
-        <div class="admin-actions"><button>確認發布</button><button type="button" data-d="close" class="subtle">取消</button></div></form></section>`);
-        break;
+      case 'publish-dialog': openEditor(publishForm([boat.id])); break;
       case 'batch-publish': {
-        const checked = [...dispatch.selection].map(id => dispatch.data.boats.find(b => b.id === id)).filter(Boolean);
-        if (!checked.length) throw new Error('請先勾選要發布的船次。');
-        const visible = root.querySelector('[name="batchVisible"]').checked;
-        if (confirm('發布 ' + checked.length + ' 艘船並保存快照？' + (visible ? '此批允許訪客查看。' : '此批僅限幹部。'))) {
-          await submitPublication(checked.map(b => publishInput(b, visible)));
-        }
+        const checked = [...dispatch.selection].filter(value => dispatch.data.boats.some(b => b.id === value));
+        if (!checked.length) throw new Error('請先勾選要公布的船次。');
+        openEditor(publishForm(checked));
         break;
       }
       case 'unpublish':
-        if (confirm('取消發布「' + boat.name + '」？已保存的快照會保留。')) await submitPublication([publishInput(boat, false, true)]);
+        if (confirm('取消公布「' + boat.name + '」？同船隊員將看不到這艘船，並收到通知。歷史快照會保留。')) await submitPublication([publishInput(boat, { unpublish: true })]);
         break;
       case 'delete-boat':
       case 'delete-practice': {
@@ -628,17 +677,17 @@ async function dispatchSubmit(event) {
       case 'boat': {
         const data = boatDataFrom(form);
         const result = await dispatchApi('boat', { ...data, id, version, practiceId: values.practiceId, practice: practiceDataFrom(form) });
-        status = '草稿已儲存。發布前可繼續編輯。';
+        status = '草稿已儲存。公布前隊員看不到這次的內容。';
         warnings = result.warnings;
         break;
       }
       case 'publish':
-        await submitPublication([publishInput(boundItem(form, dispatch.data.boats), Boolean(values.visible))]);
+        {
+          const ids = new FormData(form).getAll('publishBoat');
+          if (!ids.length) throw new Error('請勾選要公布的船次。');
+          await submitPublication(dispatch.data.boats.filter(boat => ids.includes(boat.id)).map(boat => publishInput(boat, { notify: Boolean(values.notify) })));
+        }
         return;
-      case 'privacy':
-        if (values.namesPublic && !confirm('確認公開所有已允許訪客查看的排船名單、座位、體重與槳側等資料，包含歷史排船？')) return;
-        await dispatchApi('privacy', { namesPublic: Boolean(values.namesPublic) });
-        break;
       case 'sheet': {
         const saved = await dispatchApi('sheet', { ...values, key:form.dataset.key });
         dispatch.settingsKey = saved.key;
@@ -662,8 +711,15 @@ async function dispatchSubmit(event) {
   }
 }
 
+// 改了顯示名稱而與原本對應的隊員不符時解除對應，避免把船次給錯人看。
+function clearStaleLink(input, select) {
+  const member = dispatch.data.members.find(item => item.id === select.value);
+  if (member && ![member.nickname, member.name].some(value => value && comparable(value) === comparable(input.value))) select.value = '';
+}
+
 function dispatchChange(event) {
   const element = event.target;
+  if (boardFilterChange(event)) return;
   const root = event.currentTarget;
   if (element.matches('[data-practice-choice]')) updatePracticeForm(element.form);
   if (element.name === 'importYear') dispatch.year = element.value;
@@ -685,6 +741,17 @@ function dispatchChange(event) {
       seat.querySelector('[name="seatName"]').value = member.nickname || member.name;
       seat.querySelector('[name="weight"]').value = member.weight ?? '';
       seat.querySelector('[name="preference"]').value = member.preference;
+    }
+  }
+  const scope = element.closest('form,[data-import-card]');
+  if (element.name === 'seatName') clearStaleLink(element, element.closest('[data-seat]').querySelector('[name="memberId"]'));
+  if (['coach', 'helm'].includes(element.name)) clearStaleLink(element, scope.querySelector('[name="' + element.name + 'Id"]'));
+  if (['coachId', 'helmId'].includes(element.name) && element.value) {
+    const member = dispatch.data.members.find(m => m.id === element.value);
+    scope.querySelector('[name="' + element.name.slice(0, -2) + '"]').value = member.nickname || member.name;
+    if (element.name === 'helmId') {
+      scope.querySelector('[name="helmWeight"]').value = member.weight ?? '';
+      scope.querySelector('[name="helmPreference"]').value = member.preference;
     }
   }
   const card = element.closest('[data-import-card]');
@@ -715,6 +782,7 @@ function dispatchPaste(event) {
 }
 
 function dispatchInput(event) {
+  if (boardFilterChange(event)) return;
   if (event.target.id !== 'dispatch-paste') return;
   dispatch.clipboard = null;
   dispatch.pasted = event.target.value;
@@ -728,9 +796,13 @@ async function showDispatch() {
   try {
     await refreshDispatchData();
     if (!root.isConnected) return;
+    if (dispatch.board && !dispatch.data.practices.some(practice => practice.id === dispatch.board.practiceId)) dispatch.board = null;
     if (dispatch.tab === 'settings' && session.account.role !== 'super') dispatch.tab = 'boats';
     appDisplay();
     root.addEventListener('click', dispatchClick);
+    root.addEventListener('click', boardClick);
+    root.addEventListener('keydown', boardKeydown);
+    for (const type of ['dragstart', 'dragover', 'drop', 'dragend']) root.addEventListener(type, boardDrag);
     root.addEventListener('submit', dispatchSubmit);
     root.addEventListener('change', dispatchChange);
     root.addEventListener('paste', dispatchPaste);

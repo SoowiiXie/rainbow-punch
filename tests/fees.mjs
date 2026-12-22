@@ -381,7 +381,7 @@ const business=await worker.fetch(new Request('https://example.test/api/admin/ex
 assert.equal(business.status,200);
 const businessData=await business.text();
 const dispatch=await worker.fetch(new Request('https://example.test/api/dispatch'),env);
-assert.equal(dispatch.status,200);
+assert.equal(dispatch.status,401);
 const mcpExport=await rpc('tools/call',{name:'site_export',arguments:{action:'download'}});
 assert.ok(!mcpExport.result.isError);
 for(const data of [businessData,await dispatch.text(),JSON.stringify(mcpExport.result),JSON.stringify(await publicCall(2,'?fee='+event.id))])

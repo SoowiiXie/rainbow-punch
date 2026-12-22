@@ -14,7 +14,7 @@ ${item ? '' : `<label>類型（建立後不能變更）<select name="kind">${kin
 <label>名稱<input name="title" maxlength="120" required value="${esc(item?.title)}"></label>
 <label>顯示分類（選填）<select name="category_id"><option value="">不分類</option>${categoryOptions(categories, item?.category_id, 'id')}</select></label>
 <div class="form-grid">${field('start_date', '開始日期（未定可留空）', 'date', item?.start_date)}${field('start_time', '開始時間', 'time', item?.start_time)}${field('end_date', '結束日期（同一天可留空）', 'date', item?.end_date)}${field('end_time', '結束時間', 'time', item?.end_time)}</div>
-${field('venue', '地點', 'text', item?.venue, 'maxlength="200"')}
+${field('venue', '地點（會帶到隊員的手機行事曆，請勿填寫電話或私人聯絡資訊）', 'text', item?.venue, 'maxlength="200"')}
 <label>說明<textarea name="description" rows="5" maxlength="3000">${esc(item?.description)}</textarea></label>
 ${field('registration_opens_at', '報名開放時間（留空＝發布後立即開放）', 'datetime-local', localInput(item?.registration_opens_at))}
 ${field('registration_closes_at', '報名截止時間（發布前須填）', 'datetime-local', localInput(item?.registration_closes_at))}

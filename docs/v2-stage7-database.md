@@ -42,7 +42,7 @@ erDiagram
 > - 限時開放表的外鍵用 CASCADE（短效設定，歷程在稽核）；操作者帳號用 SET NULL。
 > - 不建 day + response 索引：每日約百筆，主鍵已足夠。
 > - 本人寫入路徑為 `PUT /api/me/training/intentions`（批次，複數）。
-> - `dispatch_practices.practice_day_id` 未建立，留待 7-4；見 [開發計畫的審查紀錄](v2-stage7-development-plan.md#審查紀錄claude20261222)。
+> - `dispatch_practices.practice_day_id` 不建立：7-4 確認以日期對應即足夠；見 [開發計畫的審查紀錄](v2-stage7-development-plan.md#審查紀錄claude20261222)。
 
 | 表 | 核心欄位 | 重要約束 |
 |---|---|---|
@@ -50,7 +50,7 @@ erDiagram
 | practice_days | id PK, season_id FK, practice_date, venue/notes nullable, status (scheduled/cancelled), opens_at nullable, closes_at nullable, registration_mode (auto/open/closed), version, created_at, updated_at; 7-5 增 attendance_finalized_at/by | UNIQUE(practice_date)（全隊普通練習日，只屬一季）；日期須在賽季範圍，開放截止合法；不設複雜排程。草稿賽季不開放；啟用賽季後正常未來練習日預設在有效期間對全體開放，open 明確操作可立即開放，manual closed 優先；過去日原則不自助 |
 | practice_intentions | practice_day_id FK, member_id FK, response (yes/no/maybe), note, version, responded_at, updated_at, updated_by_account_id nullable | 複合 PK(day,member)，未填無列，備註選填，更新須驗權及期限，回復未填須稽核；索引 member_id + day、day + response |
 | practice_intention_exceptions | practice_day_id FK, member_id FK, expires_at, granted_by_account_id nullable, created_at | 複合 PK；撤銷刪除並稽核；只允許指定啟用隊員修改本人，無法覆蓋取消場次／停用帳號 |
-| dispatch_practices（既有） | 新增 nullable practice_day_id FK（**暫緩**：2026/12/22 決定先以日期對應，7-4 依實際程式再確認） | 舊有 id、date、venue_key、starts、ends、notes、version 及唯一鍵不變；已連結者 date 與 practice_date 相符，由服務驗證。可在 7-4 再加 FK，若 7-1 UI 不需要時段則不提前建 |
+| dispatch_practices（既有） | 新增 nullable practice_day_id FK（**不採用**：7-4 已確認以日期對應） | 舊有 id、date、venue_key、starts、ends、notes、version 及唯一鍵不變；已連結者 date 與 practice_date 相符，由服務驗證。可在 7-4 再加 FK，若 7-1 UI 不需要時段則不提前建 |
 
 開放判定：由伺服器統一計算 day status、opens_at/closes_at、registration_mode、有效個別例外；過期不能由前端繞過。預設截止規則可用簡單 JSON {mode: "days_before", days: N, time: "HH:mm"} 或 {mode:"weekly", weekday:3, time:"23:59"}（以該日期所在週或最近不晚於該日期的指定星期為準，UI 顯示實際日期並可預覽）。生成時落地到 practice_days 的確切時間，避免修改模板使舊日狀態自動改變。每週日／周六的同週截止以台灣週一為週首；例外週內早於截止的日期要明示並手動調整。啟用賽季時預覽並明確設定開放及截止時間（預設供全體啟用隊員填寫；未設定截止可採練習日開始前，標示確切時間），草稿不開放；教練可覆寫。整季開放、指定日覆寫、截止後重開及關閉皆需有權限與必要 audit。批次更新要避免半成功及跨帳號寫入；版本衝突回 409。
 
@@ -79,7 +79,14 @@ erDiagram
 - 賽事本人報名前獨立查本人主檔使用現有 entryFieldState／profileSourceValue 等可重用驗證，服務端同樣檢查；先照現有 nationalIdRequested=false 的業務規則，不催收證號，組別由幹部決定不阻擋本人報名；其餘現行必要個資及已定附件要求照既有規則。這不是翻開歷史已停用 race_fields 動態表。個人資料寫回仍走本人 API，不讓活動組查看。
 - 活動是否收費、金額、何時入帳及取消後如何沖銷是財務業務。先定報名資料契約，不同時建立新帳本／直接寫 fee_entries。財務未接入時不得顯示「已產生待繳」的假結果。活動狀態取消也要提供可識別版本供財務知道整場異動；需要額外費用關聯由 Tom 另設。
 
-### 7-5 出席（7-4 先完成可信發布名單）
+### 7-4 排船（無 migration）
+
+> **已實作**，見 [dispatch](../modules/dispatch/README.md)。沿用 `dispatch_practices`、`dispatch_boats`、`dispatch_publications`：
+> - 教練與舵手的隊員 id 存在 `dispatch_boats.details` 的 `coachId`、`helmId`（可空），發布時隨快照保存。舊資料沒有這兩欄即為尚未對應。
+> - 有效公布為 `snapshot_id` 指向且 `visible=1` 的快照。`site_settings` 的 `dispatch.namesPublic` 已不使用，資料列保留、不再讀取或匯出。
+> - 曾出現在草稿或任何快照的隊員不能刪除；有排船場次的練習日不能刪除。
+
+### 7-5 出席（以 7-4 的 `practiceBoatRoster()` 取得發布名單）
 | 表 | 核心欄位 | 重要約束 |
 |---|---|---|
 | practice_days | attendance_finalized_at/by（新增 nullable）及 version | 已完結／已取消日不能默認重開；更正明確稽核 |

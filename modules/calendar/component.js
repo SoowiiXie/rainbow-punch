@@ -97,7 +97,7 @@ ${current.response ? `<label class="training-note">時間限制或備註（選�
       const place = entry.location ? `<br>${esc(entry.location)} <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(entry.location)}" target="_blank" rel="noopener noreferrer">地圖</a>` : '';
       return `<article class="calendar-entry" data-tone="${tone}" data-calendar-entry="${esc(entry.key)}"><h3>${esc(entry.title)}${entry.source === 'practice' ? '' : ` <span class="calendar-chip" data-tone="${tone}">${kinds[entry.source]}</span>`}</h3>
 ${cancelled ? '<p><strong>已取消</strong></p>' : ''}<p>${when(entry)}${place}</p>
-${entry.source === 'practice' ? practiceDetail(entry) : `<div class="admin-actions"><a class="button subtle" href="${esc(entry.detailUrl)}">${entry.canEdit ? '查看詳情或修改報名' : '查看詳情'}</a></div>`}${calendarLinks(entry.export)}</article>`;
+${entry.source === 'practice' ? practiceDetail(entry) : `<div class="admin-actions"><a class="button subtle" href="${esc(entry.detailUrl)}">${entry.source === 'boat' ? '查看座位與同船名單' : entry.canEdit ? '查看詳情或修改報名' : '查看詳情'}</a></div>`}${calendarLinks(entry.export)}</article>`;
     }
 
     function render() {
@@ -107,7 +107,7 @@ ${entry.source === 'practice' ? practiceDetail(entry) : `<div class="admin-actio
       root.innerHTML = `<section class="admin-card calendar"><div class="calendar-head"><button type="button" class="subtle" data-calendar-step="-1" aria-label="上個月">‹</button><h2 aria-live="polite">${Number(month.slice(0, 4))} 年 ${Number(month.slice(5))} 月</h2>
 <button type="button" class="subtle" data-calendar-step="1" aria-label="下個月">›</button><button type="button" class="subtle" data-calendar-today>今天</button></div>
 <div class="calendar-grid">${[...weekdays].map(name => `<span class="calendar-weekday" aria-hidden="true">${name}</span>`).join('')}${days.map(cell).join('')}</div>
-<p class="calendar-legend"><span>練習意願：</span>${Object.entries(responses).map(([key, name]) => `<span class="calendar-chip" data-tone="${key}">${name}</span>`).join('')}<span>其他：</span>${['activity', 'race'].map(key => `<span class="calendar-chip" data-tone="${key}">${kinds[key]}</span>`).join('')}</p>
+<p class="calendar-legend"><span>練習意願：</span>${Object.entries(responses).map(([key, name]) => `<span class="calendar-chip" data-tone="${key}">${name}</span>`).join('')}<span>其他：</span>${['boat', 'activity', 'race'].map(key => `<span class="calendar-chip" data-tone="${key}">${kinds[key]}</span>`).join('')}</p>
 ${data?.incomplete ? '<p>部分事項暫時無法載入，請稍後重新整理。</p>' : ''}</section>
 <section class="admin-card calendar-panel" aria-live="polite"><h2>${dateLabel(selected)}${selected === today ? ' 今天' : ''}</h2>${notice ? `<div data-inline-status data-tone="${notice.tone}" role="status">${esc(notice.text)}</div>` : ''}
 ${!data ? '<p>正在載入…</p>' : entries.length ? entries.map(detail).join('') : '<p>這天沒有事項。</p>'}</section>`;

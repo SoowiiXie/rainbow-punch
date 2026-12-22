@@ -171,7 +171,7 @@ export function previewSql() {
     count('需注意：真實隊員在合成賽事（賽事保留）', `race_entries WHERE race_id ${glob('race')} AND member_id NOT ${glob('member')}`),
     count('需注意：真實隊員在合成收費（項目保留）', `fee_entries WHERE fee_id ${glob('fee')} AND member_id NOT ${glob('member')}`),
     count('需注意：其他船次在合成場次（場次保留）', `dispatch_boats WHERE practice_id ${glob('practice')} AND id NOT ${glob('boat')}`),
-    count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats,'${batch}01-')>0`),
+    count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats||details,'${batch}01-')>0`),
     count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by GLOB 'syn-member-*' AND id NOT ${glob('notice')}`),
     count('賽季', `seasons WHERE id ${glob('season')}`), count('練習日', `practice_days WHERE id ${glob('day')}`), count('練習意願', `practice_intentions WHERE member_id ${glob('member')}`),
     count('活動', `activities WHERE id ${glob('activity')}`), count('活動分類', `activity_categories WHERE id ${glob('category')}`), count('活動報名', `activity_registrations WHERE member_id ${glob('member')}`),

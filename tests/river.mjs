@@ -120,7 +120,7 @@ assert.deepEqual(Object.keys(data.accounts[0]).sort(), ['active','created_at','i
 assert.ok(data.auditLog.some(log => log.action === 'river.updated'));
 assert.deepEqual(data.settings, {
   default_home_theme:'official', campaign_enabled:false, theme_version:1, theme_updated_at:null,
-  'dispatch.namesPublic':false, 'dispatch.sheet':{id:'demo-sheet',range:'合成表!A1:B2'},
+  'dispatch.sheet':{id:'demo-sheet',range:'合成表!A1:B2'},
 });
 assert.doesNotMatch(JSON.stringify(data), /password_hash|token_hash|must_change|SYNTHETIC_|pbkdf2/);
 const sources = JSON.parse(env.RIVER_INITIAL_CAMERAS);
@@ -205,9 +205,7 @@ const lineup = (await mcp('site_query', { section:'lineups', id:lined.id })).ite
 assert.equal(lineup.weights.total, 133);
 const history = (await mcp('site_query', { section:'snapshots', id:imported.writes[0].published.snapshotId })).items[0];
 assert.equal(history.data.boat.weights.total, 127.5);
-const publicResult = (await call('/api/dispatch', 200)).result.boats.find(boat => boat.id === lined.id);
-assert.ok(publicResult);
-assert.doesNotMatch(JSON.stringify(publicResult), /weight|preference|notes/);
+await call('/api/dispatch', 401);
 const bundle = await mcp('site_export', { action:'download' });
 assert.equal(bundle[1].resource.mimeType, 'application/json');
 assert.doesNotMatch(bundle[1].resource.text, /password_hash|token_hash|aBc4|pbkdf2|SYNTHETIC_/);

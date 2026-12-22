@@ -44,7 +44,7 @@ function trainingPlanCard({ days, unchecked_years: years }) {
   return `<form class="admin-form training-next" data-form="training-create"><h3>預覽：${days.length} 日</h3>
 ${years.length ? `<p class="dispatch-warning">${years.join('、')} 年的補班日尚未核對，請自行確認並取消勾選補班的週六日。</p>` : '<p><small>期間內的補班日已依政府行政機關辦公日曆表核對（115、116 年沒有補班日）。</small></p>'}
 <fieldset><legend>取消勾選不練習的日期</legend>${days.map(day => `<label class="check"><input type="checkbox" name="dates" value="${day.date}" ${day.used_by || day.invalid ? 'disabled' : 'checked'}><span>${day.date}（${weekdayNames[new Date(day.date).getUTCDay()]}）：${day.used_by ? '已在「' + esc(day.used_by) + '」' : momentText(day.closes_at) + ' 截止' + (day.invalid ? '，早於開放時間，請調整賽季設定' : day.expired ? '（已過截止時間）' : '')}</span></label>`).join('') || '<p>沒有符合的日期。</p>'}</fieldset>
-<label>地點（選填，建立後可修改）<input name="venue" maxlength="100" list="training-venues"></label>
+<label>地點（選填，建立後可修改）<input name="venue" maxlength="100" list="training-venues"><small>會顯示給隊員，也會帶到隊員的手機行事曆，請勿填寫電話或私人聯絡資訊。</small></label>
 ${trainingState.season.season.status === 'active' ? trainingNotifyBox : ''}
 <div class="admin-actions"><button ${usable.length ? '' : 'disabled'}>建立勾選的日期</button></div></form>`;
 }

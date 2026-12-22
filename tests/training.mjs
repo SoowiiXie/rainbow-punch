@@ -288,7 +288,8 @@ await call('coach', admin + 'seasons', 403);
 await call('coach', '/api/me/training', 200); // 本人功能不受影響
 
 // ---- 既有介面不外洩意願；通知不含個人意願內容 ----
-for (const path of ['/', '/dispatch', '/training', '/api/dispatch']) assert.doesNotMatch((JSON.stringify(await call(null, path, 200))), /電話告知|2027 春季|暱稱1/, path);
+await call(null, '/api/dispatch', 401);
+for (const path of ['/', '/dispatch', '/training']) assert.doesNotMatch((JSON.stringify(await call(null, path, 200))), /電話告知|2027 春季|暱稱1/, path);
 assert.doesNotMatch(JSON.stringify(db.prepare('SELECT title,body FROM notifications').all()), /暱稱|電話告知|不參加/);
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 console.log('通過：賽季與日期產生、截止規則、本人意願、批次一致性、代填與個別開放、練習日調整、權限、提醒、通知去重與歷史保留。');

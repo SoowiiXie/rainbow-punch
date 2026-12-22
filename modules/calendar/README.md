@@ -36,24 +36,9 @@
 - 沒有日期的活動、未連結活動的舊賽事、未報名或已取消報名的活動都不出現。整場取消的活動仍顯示為已取消。
 - 單一來源失敗時其他照常顯示，並標示 `incomplete`。
 
-## 7-4 接入已公布船次
+## 已公布船次（7-4 已接入）
 
-1. 在 `modules/dispatch/` 寫一個來源函式：
-
-   ```js
-   // 本人所在、目前已公布的船；資料取自發布快照，以座位的 memberId 比對，不用姓名。
-   async function memberBoatEvents(db, memberId, from, to) {
-     // 每艘船一筆；同日二刷就回傳兩筆
-     return boats.map(({ boat, practice }) => ({ key: 'boat:' + boat.id, source: 'boat', date: practice.date, endDate: practice.date,
-       startsAt: practice.starts, endsAt: practice.ends, allDay: false, timePending: false, title: boat.name, location: practice.venue,
-       status: 'published', canEdit: false, detailUrl: '/dispatch?date=' + practice.date }));
-   }
-   ```
-
-2. 加進 server.js 的 `calendarProviders`。
-3. 完成。元件已有「船次」的顏色與文字；當天有船次時，練習自動不再顯示「時間待公布」、改由各船次分別匯出，意願仍可在期限內修改。`tests/calendar.mjs` 已用模擬來源驗證這些行為。
-
-圖例目前不列船次，接入時在 component.js 的圖例陣列加上 `'boat'`。教練、舵手若沒有 `memberId`，不會出現在他的行事曆，須在 7-4 先處理對應。
+來源為 dispatch 的 `memberBoatEvents()`：本人所在的每艘已公布船一筆，`key` 為 `boat:<船次 id>`，同日二刷顯示兩筆。當天有有效船次時，練習不再顯示「時間待公布」、改由各船次分別匯出，意願仍可在期限內修改。練習取消時船次一併顯示已取消。教練與舵手須先對應隊員主檔才會出現。
 
 ## 7-7 在隊員首頁重用月曆
 

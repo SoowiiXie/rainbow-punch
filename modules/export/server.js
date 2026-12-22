@@ -6,7 +6,6 @@ function businessSettings(rows) {
       const { default_home_theme, campaign_enabled, version, updated_at } = JSON.parse(value);
       Object.assign(settings, { default_home_theme, campaign_enabled, theme_version: version, theme_updated_at: updated_at });
     }
-    if (key === 'dispatch.namesPublic') settings[key] = value === '1';
     if (key === sheetDefaultKey || key.startsWith(sheetAlternatePrefix)) {
       const { id, range, label } = JSON.parse(value);
       settings[key] = { id, range, ...(label ? { label } : {}) };

@@ -47,7 +47,7 @@
 ## 給其他模組
 
 ```js
-// 7-4 排船候選：全部啟用隊員與當日意願；response 為 null 即未填寫。呼叫前先驗 training 或 dispatch
+// 排船板候選（dispatch 的 `GET candidates` 使用）：全部啟用隊員與當日意願；response 為 null 即未填寫。呼叫前先驗 training 或 dispatch
 const members = await practiceCandidates(db, practiceDayId);
 // 行事曆（7-3 已接入，見 modules/calendar）：只含本人；state、closes_at 已算好，草稿賽季不會出現
 const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
@@ -55,7 +55,7 @@ const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
 
 - 不得把候選名單回傳給一般隊員、LINE 群組或公開頁。
 - 出席（7-5）請另建資料，不要用意願推算；財務也不應以意願計費。
-- 排船（7-4）連結練習日後，`DELETE /days/:id` 須加上「當日已有排船不可刪除」的檢查。
+- 當日已有排船場次時，`DELETE /days/:id` 會拒絕，請改為取消練習；取消會一併通知當日已公布船次的成員。
 
 ## 通知
 

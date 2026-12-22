@@ -44,6 +44,7 @@
     "modules/dispatch/practice.js",
     "modules/members/validation.js",
     "modules/dispatch/boats.js",
+    "modules/dispatch/published.js",
     "modules/members/master.js",
     "modules/members/self.js",
     "modules/members/claims.js",
@@ -107,7 +108,12 @@
       "shared/admin-router.js"
     ],
     "dispatchScript": [
+      "modules/dispatch/board.js",
+      "modules/dispatch/board-view.js",
       "modules/dispatch/admin.js"
+    ],
+    "boatScript": [
+      "modules/dispatch/member-boats.js"
     ],
     "tableScript": [
       "modules/dispatch/table.js"

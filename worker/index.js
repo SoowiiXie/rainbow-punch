@@ -11,7 +11,6 @@ async function api(request, env, url) {
   if (path === '/api/river/cards' && method === 'GET') return json({
     html: riverCameraContent(await cameraList(env, true), url.origin),
   });
-  if (path === '/api/dispatch' && method === 'GET') return json(await publicDispatch(db, url));
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
   if (method === 'GET' && path === '/api/line-login') return lineLoginStatus(request, env);
@@ -31,6 +30,7 @@ async function api(request, env, url) {
   if (path === '/api/password' && method === 'POST') return changePassword(env, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
   if (/^\/api\/(?:me\/)?activities(?:\/|$)/.test(path)) return activityApi(request, env, path, method, account);
+  if (path === '/api/me/boats') return memberBoatApi(env, url, method, account);
   if (path === '/api/me/calendar' || path.startsWith('/api/me/calendar/')) return calendarApi(request, env, url, method, account);
   if (path === '/api/me/training' || path.startsWith('/api/me/training/')) return trainingSelfApi(request, env, url, method, account);
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);

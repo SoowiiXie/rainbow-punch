@@ -4,7 +4,7 @@
 // 事件格式：{ key: '<來源>:<id>', source: 'practice' | 'boat' | 'activity' | 'race', date, endDate, startsAt: 'HH:mm' | null, endsAt, allDay,
 //   timePending（時段尚未公布）, title, location, status: 'scheduled' | 'published' | 'cancelled', canEdit, detailUrl }，其他欄位依來源自行增加。
 // 只放本人可看的內容；不得含其他隊員、體重、證號與欠費。
-const calendarProviders = [trainingCalendar, memberActivityEvents];
+const calendarProviders = [trainingCalendar, memberActivityEvents, memberBoatEvents];
 const calendarRangeLimit = 100;
 
 // 練習日：意願與可否修改沿用 memberTrainingDays()，修改走 7-1 的 /api/me/training/intentions。
@@ -19,7 +19,7 @@ async function calendarEntries(db, memberId, from, to) {
   const results = await Promise.allSettled(calendarProviders.map(provider => provider(db, memberId, from, to)));
   for (const { reason } of results) if (reason) console.error('Calendar source failed', reason.name, reason.message);
   const entries = results.flatMap(result => result.value ?? []);
-  // 船次公布後（7-4），當天練習的時段以船次為準，練習本身只留意願，不再標示待公布，也不重複匯出。
+  // 有已公布的船次時，當天練習的時段以船次為準，練習本身只留意願，不再標示待公布，也不重複匯出。
   const boats = new Set(entries.filter(entry => entry.source === 'boat' && entry.status !== 'cancelled').map(entry => entry.date));
   const today = taipeiToday(timestamp());
   return { incomplete: results.some(result => result.status === 'rejected'), entries: entries.map(entry => entry.source === 'practice' && boats.has(entry.date) ? { ...entry, timePending: false, export: null } : { ...entry, export: calendarExport(entry, today) })

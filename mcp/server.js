@@ -196,8 +196,11 @@ function applySeatChanges(existing, changes) {
   const seats = new Map(existing.map(seat => [seat.row + ':' + seat.side, seat]));
   for (const { remove, ...seat } of changes) {
     const key = seat.row + ':' + seat.side;
-    if (remove) seats.delete(key);
-    else seats.set(key, { ...seats.get(key), ...seat });
+    if (remove) { seats.delete(key); continue; }
+    // 只改姓名而沒有指定隊員時，舊的對應不再適用。
+    const prior = seats.get(key);
+    const renamed = prior && seat.name !== undefined && normalizeName(seat.name) !== normalizeName(prior.name) && seat.memberId === undefined;
+    seats.set(key, { ...prior, ...seat, ...(renamed ? { memberId: null } : {}) });
   }
   return [...seats.values()];
 }
@@ -205,14 +208,25 @@ function applySeatChanges(existing, changes) {
 async function siteMcpDispatch(env, items) {
   const db = env.DB;
   const results = [];
+  // 連續的公布與取消公布視為同一批，跨船調整才能一起生效。
+  const publishing = item => ['publish', 'unpublish'].includes(item.action);
   for (const [index, item] of items.entries()) {
+    if (publishing(item) && index && publishing(items[index - 1])) continue;
     try {
-      const { action, id, version, practiceVersion, visible, target, fields = {}, seatChanges } = item;
+      const { action, id, version, target, fields = {}, seatChanges } = item;
       mcpRequireVersion(item);
       let outcome;
-      if (action === 'publish' || action === 'unpublish') {
-        requireValue(id && version && practiceVersion, 400, '發布及取消發布須提供船次 id、version 與 practiceVersion。');
-        outcome = await publishBoat(db, { id, version, practiceVersion, visible, unpublish:action === 'unpublish' }, siteMcpActor);
+      if (publishing(item)) {
+        const end = items.findIndex((next, position) => position > index && !publishing(next));
+        const valid = [];
+        for (const [offset, entry] of items.slice(index, end < 0 ? items.length : end).entries()) {
+          const problem = !(entry.id && entry.version && entry.practiceVersion) ? '發布及取消發布須提供船次 id、version 與 practiceVersion。'
+            : entry.action === 'publish' && typeof entry.visible !== 'boolean' ? '公布須明確指定 visible。' : null;
+          if (problem) results.push({ index:index + offset, status:400, error:problem });
+          else valid.push({ position:index + offset, id:entry.id, version:entry.version, practiceVersion:entry.practiceVersion, visible:entry.visible, unpublish:entry.action === 'unpublish' });
+        }
+        if (valid.length) results.push(...(await publishBoats(env, valid, siteMcpActor)).map(result => ({ ...result, index:valid[result.index].position })));
+        continue;
       } else if (action === 'deleteDraft') {
         requireValue(id && version && target, 400, '刪除須提供 target、id 與 version。');
         outcome = await mcpResponse(await dispatchWrite(env, 'delete', { type:target, id, version }, siteMcpActor));
@@ -232,6 +246,7 @@ async function siteMcpDispatch(env, items) {
         const old = prior ? parseBoat(prior) : {};
         const merged = { rows:10, ...old, ...fields, id:copy ? undefined : id, version:copy ? undefined : version };
         if (fields.practice && !fields.practiceId) delete merged.practiceId;
+        for (const key of ['coach', 'helm']) if (fields[key] !== undefined && fields[key + 'Id'] === undefined && normalizeName(fields[key]) !== normalizeName(old[key] ?? '')) merged[key + 'Id'] = null;
         merged.seats = seatChanges ? applySeatChanges(old.seats ?? [], seatChanges) : merged.seats ?? [];
         outcome = await mcpResponse(await dispatchWrite(env, 'boat', merged, siteMcpActor));
       }
@@ -275,7 +290,7 @@ async function siteMcpImport(env, args) {
   for (const [index, item] of items.entries()) {
     try {
       mcpRequireVersion(item);
-      const { details, seats, warnings } = boatData(item, members);
+      const { details, seats, warnings, unlinked } = boatData(item, members, new Set(members.map(member => member.id)));
       const source = item.practiceId ? await sql(db, 'SELECT * FROM dispatch_practices WHERE id=?', item.practiceId).first() : null;
       const practice = source ?? (item.practice ? practiceData(item.practice) : null);
       requireValue(practice, 400, '請提供日期、地點、開始與結束時間或既有場次 id。');
@@ -283,7 +298,7 @@ async function siteMcpImport(env, args) {
       const duplicate = existingPractice ? await sql(db, 'SELECT id,version FROM dispatch_boats WHERE practice_id=? AND name_key=?',
         existingPractice.id, normalizeName(details.name)).first() : null;
       const ambiguity = duplicate && duplicate.id !== item.id ? { message:'同一場次已有同名船次，更新須指明此 id 與 version。', ...duplicate } : undefined;
-      preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, helm:details.helm, helmWeight:details.helmWeight, helmPreference:details.helmPreference, warnings:[...(item.tableWarnings ?? []), ...warnings],
+      preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, helm:details.helm, helmWeight:details.helmWeight, helmPreference:details.helmPreference, unlinked, warnings:[...(item.tableWarnings ?? []), ...warnings],
         weights:weightSummary(seats, details.helmWeight), ...(ambiguity ? { duplicate:ambiguity } : {}) });
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
@@ -297,20 +312,17 @@ async function siteMcpImport(env, args) {
     try {
       const item = items[before.index];
       const saved = await saveBoat(db, item, siteMcpActor, members, true);
-      let published;
-      if (mode === 'publish') {
-        const boat = await sql(db, 'SELECT b.version,p.version AS practice_version FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id=?', saved.id).first();
-        try { published = await publishBoat(db, { id:saved.id, version:boat.version, practiceVersion:boat.practice_version, visible:args.visible }, siteMcpActor); }
-        catch (error) {
-          if (!(error instanceof RequestError)) throw error;
-          published = { error:error.message, status:error.status };
-        }
-      }
-      writes.push({ index:before.index, ...saved, ...(published ? { published } : {}) });
+      writes.push({ index:before.index, ...saved });
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
       writes.push({ index:before.index, error:error.message, status:error.status });
     }
+  }
+  const saved = writes.filter(write => write.id);
+  if (mode === 'publish' && saved.length) {
+    const versions = new Map((await sql(db, 'SELECT b.id,b.version,p.version AS practice_version FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id IN (SELECT value FROM json_each(?))', JSON.stringify(saved.map(write => write.id))).all()).results.map(row => [row.id, row]));
+    const published = await publishBoats(env, saved.map(({ id }) => ({ id, version:versions.get(id).version, practiceVersion:versions.get(id).practice_version, visible:args.visible })), siteMcpActor);
+    for (const { index, id, ...result } of published) saved[index].published = { id, ...result };
   }
   return { preview, writes };
 }

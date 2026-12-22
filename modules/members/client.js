@@ -37,7 +37,7 @@
   const preferenceOptions = [['', '尚未確定'], ['L', '左槳'], ['R', '右槳'], ['both', '均可'], ['L>R', '左>右'], ['R>L', '左<右']];
   const basicFields = (member, chosen) => `${input('nickname', '暱稱', member.nickname, 'maxlength="100" required autocomplete="nickname"')}
 <label>大約體重（kg）<input name="weight" inputmode="decimal" value="${esc(member.weight)}" required autocomplete="off" aria-describedby="weight-hint"></label>
-<p id="weight-hint"><small>提供大概的體重即可，主要供排船配重使用，日後可隨時修改。</small></p>
+<p id="weight-hint"><small>請填寫大約體重，供排船配重及訓練安全使用。船次公布後，同船隊員及相關管理幹部可查看。您可以隨時更新。</small></p>
 <label>槳側偏好<select name="preference" required>${chosen ? '' : '<option value="" disabled selected>請選擇</option>'}${preferenceOptions.map(([value, label]) =>
   `<option value="${esc(value || 'unset')}"${chosen && member.preference === value ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`;
   const contactFields = member => `${input('line_contact_id', 'LINE ID', member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
@@ -164,7 +164,7 @@ ${incomplete ? '<p>部分提醒暫時無法載入，請稍後重新整理。</p>
     root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname)}</h2>${member.active ? '' : inactiveNote}</section>
 <section class="admin-card"><h2>待辦提醒</h2>${reminderCards(personal)}</section>` : noMemberCard(account)}
 <section class="admin-card"><h2>隊員功能</h2><div class="admin-actions">${member ? link('/members', '我的資料') + link('/calendar', '行事曆') + link('/training', '練習意願') + link('/activities', '活動') + link('/fees', '我的繳費') + link('/race-entry', '我的賽事與補件') : link('/members', '帳號設定')}
-${link('/dispatch', '排船場次')}${link('/river', '河道監控與天氣')}</div></section>
+${link('/dispatch', '我的船次')}${link('/river', '河道監控與天氣')}</div></section>
 <section class="admin-card"><h2>公告</h2>${notices ? noticeCards(notices.notices) : '<p>公告暫時無法載入，請稍後重新整理。</p>'}</section>
 ${accountCard(account)}`;
   }

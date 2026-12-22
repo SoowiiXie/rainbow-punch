@@ -16,8 +16,9 @@ const mcpMember = { id: mcpId, version: mcpVersion, name: mcpString(100), nickna
   weight: mcpWeight, preference: mcpEnum('', 'L', 'R', 'both', 'L>R', 'R>L'), active: mcpBool, notes: mcpString(1200) };
 const mcpSeat = mcpObject({ row: mcpInt(1, 30), side: mcpEnum('L', 'R'), name: mcpString(100), memberId: { type: ['string','null'], maxLength: 100 },
   weight: mcpWeight, preference: mcpMember.preference, other: mcpBool, notes: mcpString(300) }, ['row','side','name']);
-const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100),
-  warmup: mcpString(100), helm: mcpString(100), helmWeight: mcpWeight, helmPreference: mcpMember.preference, notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
+const mcpMemberLink = { type: ['string','null'], maxLength: 100, description: '對應的隊員主檔 id；null 表示只有文字姓名。' };
+const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100), coachId: mcpMemberLink,
+  warmup: mcpString(100), helm: mcpString(100), helmId: mcpMemberLink, helmWeight: mcpWeight, helmPreference: mcpMember.preference, notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
 const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcpString(40, '公告分類名稱，須為後台啟用中的公告分類；不符時錯誤訊息會列出可用名稱。'), publish_date: mcpDate,
   audience: mcpEnum('shared','official','campaign'), viewer_scope: mcpEnum('public','member','staff'), link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
   name: mcpString(100), source_name: mcpString(100), source_code: mcpString(100), provider: mcpString(100),
@@ -35,13 +36,13 @@ const siteMcpTools = [
       expectedUpdatedAt: mcpString(32), fields: mcpObject(mcpContent) }, ['kind','action']), annotations: { destructiveHint: true } },
   { name: 'member_manage', description: '批次新增或更新隊員主檔。更新使用 id、version；名稱重複會列候選，勿自行合併。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject(mcpMember), 60) }, ['items']), annotations: { destructiveHint: false } },
-  { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；舵手體重及槳側使用 fields.helmWeight、fields.helmPreference；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。publish/unpublish 需船次和場次 version；publish 須明確指定 visible。' + mcpRules,
+  { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；舵手體重及槳側使用 fields.helmWeight、fields.helmPreference；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。姓名不會自動對應隊員：回傳的 unlinked 列出未對應者與候選，須與站主確認後才填 memberId、coachId、helmId；未對應的人看不到自己的船。同一人不能排在重疊時段。publish/unpublish 需船次和場次 version；publish 須明確指定 visible：true 為公布給同船隊員並通知受影響的人，false 只保存快照、隊員看不到。跨船調整後，把相關船次放在同一批連續 publish。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject({ action: mcpEnum('savePractice','saveBoat','copyBoat','publish','unpublish','deleteDraft'),
       id: mcpId, version: mcpVersion, practiceVersion: mcpVersion, visible: mcpBool, target: mcpEnum('boat','practice','member'),
       fields: mcpObject({ ...mcpPractice, ...mcpBoat }),
       seatChanges: mcpItems(mcpObject({ ...mcpSeat.properties, remove: mcpBool }, ['row','side']), 60),
     }, ['action'])) }, ['items']), annotations: { destructiveHint: true } },
-  { name: 'dispatch_import', description: '以結構化船次、TSV 或已設定的 Google Sheets 預覽／匯入。預設 preview；save 只存草稿；只有站主明確要求才用 publish，並指定是否公開。修改既有船次要提供 id 與 version。' + mcpRules,
+  { name: 'dispatch_import', description: '以結構化船次、TSV 或已設定的 Google Sheets 預覽／匯入。預設 preview；save 只存草稿；只有站主明確要求才用 publish，並指定 visible（true 為公布給同船隊員）。姓名不自動對應隊員，見回傳的 unlinked。修改既有船次要提供 id 與 version。' + mcpRules,
     inputSchema: mcpObject({ source: mcpEnum('structured','tsv','sheets'), mode: mcpEnum('preview','save','publish'), visible: mcpBool,
       year: mcpInt(1900,2200), tsv: mcpString(150000),
       sheet: mcpObject({ source:mcpString(300), sheetName:mcpString(90), cells:mcpString(30) }, ['source','sheetName','cells']),

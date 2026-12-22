@@ -36,7 +36,7 @@ async function trainingSeasonDetail(db, id) {
     days: days.results.map(day => ({ ...day, state: trainingDayState({ ...day, season_status: season.status }, now), counts: byDay.get(day.id) })) };
 }
 
-// 排船候選資料（7-4 使用）：全部啟用隊員與其當日意願，response 為 null 即未填寫；停用但已有回覆者保留並標示。
+// 排船候選資料（dispatch 的排船板使用）：全部啟用隊員與其當日意願，response 為 null 即未填寫；停用但已有回覆者保留並標示。
 // 只提供資料，不代表應到或出席。呼叫端須先驗權（training 或 dispatch），且不得回傳給一般隊員或群組。
 async function practiceCandidates(db, dayId) {
   const { results } = await sql(db, 'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,EXISTS (SELECT 1 FROM accounts a WHERE a.member_id=m.id) AS registered,' +
@@ -100,17 +100,18 @@ async function notifyTrainingDayChanges(env, season, pairs, now) {
   const state = day => trainingDayState({ ...day, season_status: season.status }, now);
   const future = pairs.filter(({ next }) => next.practice_date >= today);
   const pick = test => future.filter(test).map(({ next }) => next);
-  const send = async (days, type, title, everyone, tail = '') => {
+  const send = async (days, type, title, everyone, tail = '', others = []) => {
     if (!days.length) return;
     const recipients = everyone ? { accounts: await activeMemberAccounts(db) } : { members: (await sql(db,
-      "SELECT DISTINCT member_id FROM practice_intentions WHERE response<>'no' AND practice_day_id IN (SELECT value FROM json_each(?))", JSON.stringify(days.map(day => day.id))).all()).results.map(row => row.member_id) };
+      "SELECT DISTINCT member_id FROM practice_intentions WHERE response<>'no' AND practice_day_id IN (SELECT value FROM json_each(?))", JSON.stringify(days.map(day => day.id))).all()).results.map(row => row.member_id).concat(others) };
     await notify(env, { ...recipients, type, title, body: '「' + season.name + '」' + trainingDatesText(days) + '。' + tail, url: '/training', key: type + ':' + days[0].id + ':' + days[0].version });
   };
   const cancelled = ({ prior, next }) => prior.status === 'scheduled' && next.status === 'cancelled';
   const restored = ({ prior, next }) => prior.status === 'cancelled' && next.status === 'scheduled';
   const reopened = ({ prior, next }) => next.status === 'scheduled' && !restored({ prior, next }) && state(prior) !== 'open' && state(next) === 'open';
-  // 取消與地點異動只通知填了參加或尚未確定的人；開放與期限異動與所有人有關。
-  await send(pick(cancelled), 'practice.cancelled', '練習取消', false);
+  // 取消與地點異動只通知填了參加或尚未確定的人；取消時另加當日已公布船次的成員。開放與期限異動與所有人有關。
+  const stopped = pick(cancelled);
+  await send(stopped, 'practice.cancelled', '練習取消', false, '', stopped.length ? await publishedBoatMembers(db, stopped.map(day => day.practice_date)) : []);
   await send(pick(restored), 'practice.restored', '練習恢復舉行', true, '請確認自己的練習意願。');
   await send(pick(reopened), 'practice.signup_reopened', '練習意願重新開放填寫', true);
   await send(pick(pair => pair.next.status === 'scheduled' && !restored(pair) && !reopened(pair) && state(pair.next) === 'open' && pair.prior.closes_at !== pair.next.closes_at),
@@ -270,8 +271,8 @@ async function trainingAdminApi(request, env, path, method, account) {
     if (!sub && method === 'DELETE') {
       const body = await bodyOf(request);
       const day = await trainingDay(db, id);
-      await commitChange(db, sql(db, 'DELETE FROM practice_days WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE practice_day_id=?) AND ' + actorGuard, id, body.version ?? 0, id, ...actorBindings(account)),
-        account, ['training.day_deleted'], day.practice_date, '已有人填寫意願或資料已變更，不能刪除；請改為取消練習，以保留紀錄。');
+      await commitChange(db, sql(db, 'DELETE FROM practice_days WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE practice_day_id=?) AND NOT EXISTS (SELECT 1 FROM dispatch_practices WHERE date=practice_days.practice_date) AND ' + actorGuard, id, body.version ?? 0, id, ...actorBindings(account)),
+        account, ['training.day_deleted'], day.practice_date, '已有人填寫意願、當日已有排船場次，或資料已變更，不能刪除；請改為取消練習，以保留紀錄。');
       return json({ ok: true });
     }
     if (sub === 'intentions' && method === 'PUT') {

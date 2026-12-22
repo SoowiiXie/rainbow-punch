@@ -13,7 +13,7 @@ const routes = [
     description: '隊費、活動及賽事費用登記', image: 'campaign-manager-middle-paddle.webp' },
   { url: '/race-entry', viewer: 'member', nav: '我的賽事' },
   { url: '/dispatch', viewer: 'member', nav: '排船系統', campaignNav: '智慧交通局', title: '力量槳：排船系統', line: '比起肌肉，更喜歡你💪',
-    description: '查看練習場次與排船', image: 'campaign-organizer-power-paddle.webp' },
+    description: '查看自己已公布的船次與座位', image: 'campaign-organizer-power-paddle.webp' },
   { url: '/river', viewer: 'guest', nav: '河道監控', campaignNav: '智慧河道監控中心', title: '起步槳：河道即時影像', line: '比起默契，更喜歡你😍',
     description: '在出發前查看河道狀況', image: 'campaign-spokesperson-start-paddle.webp?v=2' },
   { url: '/central', viewer: 'staff', nav: '隊務管理', campaignNav: '中央黨部', title: '槳晚安：隊務管理', line: '比起牛奶，更喜歡你🍼',

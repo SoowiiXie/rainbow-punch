@@ -26,7 +26,7 @@ const events = {
   'race_export.created': '匯出賽事名單', 'race_attachment.uploaded': '上傳參賽個人照片', 'race_attachment.deleted': '刪除參賽個人照片', 'race_supplements.purged': '清除賽事補件資料', 'member_race_data.purged': '清除隊員賽務資料', 'race.submitted': '標記賽事已送件', 'race.submission_cleared': '取消賽事送件標記',
   'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
-  'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
+  'dispatch.import': '匯入船次', 'dispatch.publish': '公布船次', 'dispatch.unpublish': '取消公布船次',
   'dispatch.privacy': '修改排船公開設定', 'dispatch.sheet': '設定試算表來源', 'dispatch.delete': '刪除排船草稿資料',
   'activity.created': '新增活動', 'activity.updated': '修改活動', 'activity.published': '發布活動', 'activity.cancelled': '取消活動', 'activity.restored': '恢復活動', 'activity.deleted': '刪除活動草稿',
   'activity.race_linked': '賽事連結活動', 'activity.cover_updated': '更新活動封面', 'activity.registration_updated': '活動報名異動',

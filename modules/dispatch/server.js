@@ -1,27 +1,49 @@
+// 場次改日期或時段時，已排入的船次一起移動，因此也要檢查重疊。
 async function savePractice(db, body, account) {
   const { date, venue, venueKey, starts, ends, notes } = practiceData(body);
   const values = [date, venue, venueKey, starts, ends, notes];
   const id = body.id || crypto.randomUUID();
   const actor = actorBindings(account);
-  const write = body.id
-    ? sql(db, 'UPDATE OR IGNORE dispatch_practices SET date=?,venue=?,venue_key=?,starts=?,ends=?,notes=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, ...values, id, body.version ?? 0, ...actor)
-    : sql(db, 'INSERT OR IGNORE INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard, id, ...values, ...actor);
+  let write;
+  if (body.id) {
+    const boats = (await sql(db, 'SELECT * FROM dispatch_boats WHERE practice_id=?', id).all()).results;
+    const clash = [JSON.stringify(boats.flatMap(row => boatOccupants(parseBoat(row), { date, starts, ends }))), JSON.stringify(boats.map(row => row.id))];
+    await requireNoClash(db, clash);
+    // 讀取後若有人在此場次增改船次，版本總和會不同。
+    write = sql(db, 'UPDATE OR IGNORE dispatch_practices SET date=?,venue=?,venue_key=?,starts=?,ends=?,notes=?,version=version+1 WHERE id=? AND version=? ' +
+      "AND (SELECT count(*)||':'||coalesce(sum(version),0) FROM dispatch_boats WHERE practice_id=?)=? AND NOT EXISTS (" + draftClashSql + ') AND ' + actorGuard,
+      ...values, id, body.version ?? 0, id, boats.length + ':' + boats.reduce((sum, row) => sum + row.version, 0), ...clash, ...actor);
+  } else write = sql(db, 'INSERT OR IGNORE INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) SELECT ?,?,?,?,?,?,? WHERE ' + actorGuard, id, ...values, ...actor);
   await commitChange(db, write, account, ['dispatch.practice'], id, '已有相同日期、地點與時段，或場次已變更。');
   return id;
 }
 
 const matchingPractice = (db, p) => sql(db, 'SELECT * FROM dispatch_practices WHERE date=? AND venue_key=? AND starts=? AND ends=?', p.date, p.venueKey, p.starts, p.ends).first();
 
+async function requireNoClash(db, bindings) {
+  const { results } = await sql(db, draftClashSql + ' LIMIT 4', ...bindings).all();
+  requireValue(!results.length, 409, results.slice(0, 3).map(clashText).join('、') + (results.length > 3 ? '等' : '') + '，同一人不能同時在兩艘船。若是同名的不同人，請先分別對應隊員主檔。');
+}
+
+// 重新匯入既有船次時，同名者沿用幹部先前在這艘船確認過的對應。
+function keepLinks(body, prior) {
+  const links = new Map(prior.seats.filter(seat => seat.memberId).map(seat => [seat.nameKey, seat.memberId]));
+  const staff = key => body[key + 'Id'] || (body[key] && prior[key] && normalizeName(body[key]) === normalizeName(prior[key]) ? prior[key + 'Id'] : null);
+  return { ...body, coachId: staff('coach'), helmId: staff('helm'), seats: Array.isArray(body.seats) ? body.seats.map(seat => seat && typeof seat.name === 'string' && !seat.memberId ? { ...seat, memberId: links.get(normalizeName(seat.name)) } : seat) : body.seats };
+}
+
 async function saveBoat(db, body, account, members, importing = false) {
-  const { details, seats, warnings } = boatData(body, members);
   const p = !body.practiceId && body.practice ? practiceData(body.practice) : null;
   const existingPractice = p ? await matchingPractice(db, p) : await sql(db, 'SELECT * FROM dispatch_practices WHERE id=?', body.practiceId ?? '').first();
   requireValue(existingPractice || p, 400, '請指定練習場次。');
   const practiceId = existingPractice?.id ?? crypto.randomUUID();
-  const nameKey = normalizeName(details.name);
+  const nameKey = normalizeName(requiredText(body.name, 100, '船次名稱'));
   const match = await sql(db, 'SELECT * FROM dispatch_boats WHERE practice_id=? AND name_key=?', practiceId, nameKey).first();
   const originalId = body.id || (body.update === true ? match?.id : null);
-  if (importing && match && !body.id && body.update !== true) throw new RequestError(409, '已有同時段的「' + details.name + '」，請確認後勾選更新，或略過。');
+  if (importing && match && !body.id && body.update !== true) throw new RequestError(409, '已有同時段的「' + match.name_key + '」，請確認後勾選更新，或略過。');
+  const priorRow = originalId ? match?.id === originalId ? match : await sql(db, 'SELECT * FROM dispatch_boats WHERE id=?', originalId).first() : null;
+  const prior = priorRow && parseBoat(priorRow);
+  const { details, seats, warnings, unlinked } = boatData(importing && prior ? keepLinks(body, prior) : body, members, new Set(prior ? boatMemberIds({ boat: prior }) : []));
   const version = body.id ? body.version ?? 0 : match?.version ?? 0;
   const id = originalId || crypto.randomUUID();
   const actor = actorBindings(account);
@@ -33,60 +55,147 @@ async function saveBoat(db, body, account, members, importing = false) {
       practiceId, p.date, p.venue, p.venueKey, p.starts, p.ends, p.notes, ...actor),
     auditAfterWrite(db, account, ['dispatch.practice'], practiceId));
   }
-  const samePaddler = `(json_extract(occupied.value,'$.paddler')=json_extract(requested.value,'$.paddler')
-      OR ((json_extract(occupied.value,'$.memberId') IS NULL OR json_extract(requested.value,'$.memberId') IS NULL)
-       AND json_extract(occupied.value,'$.nameKey')=json_extract(requested.value,'$.nameKey')))`;
-  const duplicateGuard = `NOT EXISTS (SELECT 1 FROM dispatch_boats other, json_each(other.seats) occupied
-    JOIN json_each(?) requested ON ${samePaddler} WHERE other.practice_id=? AND other.id<>?)`;
-  const conditional = actorGuard + ' AND EXISTS (SELECT 1 FROM dispatch_practices WHERE id=?) AND ' + duplicateGuard;
-  const conditions = [...actor, practiceId, seating, practiceId, id];
+  const clash = [JSON.stringify(boatOccupants({ seats, ...details }, existingPractice ?? p)), JSON.stringify([id])];
+  await requireNoClash(db, clash);
+  const conditional = actorGuard + ' AND EXISTS (SELECT 1 FROM dispatch_practices WHERE id=? AND version=?) AND NOT EXISTS (' + draftClashSql + ')';
+  const conditions = [...actor, practiceId, existingPractice?.version ?? 1, ...clash];
   const write = originalId
     ? sql(db, 'UPDATE OR IGNORE dispatch_boats SET practice_id=?,name_key=?,details=?,seats=?,version=version+1 WHERE id=? AND version=? AND ' + conditional,
       practiceId, nameKey, notes, seating, id, version, ...conditions)
     : sql(db, 'INSERT OR IGNORE INTO dispatch_boats(id,practice_id,name_key,details,seats) SELECT ?,?,?,?,? WHERE ' + conditional,
       id, practiceId, nameKey, notes, seating, ...conditions);
   const results = await db.batch([...batch, write, auditAfterWrite(db, account, [importing ? 'dispatch.import' : 'dispatch.boat'], id)]);
-  requireValue(results[batch.length].meta.changes === 1, 409, '船次重複、已被他人修改，或同場次已有同一槳手。請重新整理並檢查。');
-  const selectedPractice = existingPractice ?? p;
-  if (seats.length) {
-    const overlap = await sql(db, `SELECT DISTINCT p.starts,p.ends FROM dispatch_practices p JOIN dispatch_boats b ON b.practice_id=p.id,
-      json_each(b.seats) occupied JOIN json_each(?) requested ON ${samePaddler}
-      WHERE p.id<>? AND p.date=? AND p.starts<? AND p.ends>?`, seating, practiceId, selectedPractice.date, selectedPractice.ends, selectedPractice.starts).all();
-    if (overlap.results.length) warnings.push('部分槳手同時出現在其他重疊時段，請確認。');
-  }
-  return { id, practiceId, warnings, weights: weightSummary(seats, details.helmWeight) };
+  requireValue(results[batch.length].meta.changes === 1, 409, '同場次已有同名船次，或船次、場次已被他人修改。請重新整理並檢查。');
+  return { id, practiceId, warnings, unlinked, weights: weightSummary(seats, details.helmWeight) };
 }
 
-async function publishBoat(db, body, account) {
-  const boat = await sql(db, 'SELECT * FROM dispatch_boats WHERE id=?', body.id ?? '').first();
-  requireValue(boat, 404, '找不到船次。');
-  const practice = await sql(db, 'SELECT * FROM dispatch_practices WHERE id=?', boat.practice_id).first();
-  requireValue(body.version === boat.version && body.practiceVersion === practice.version, 409, '草稿或場次已修改，請重新整理再發布。');
-  const actor = actorBindings(account);
-  if (body.unpublish === true) {
-    await commitChange(db, sql(db, 'UPDATE dispatch_boats SET snapshot_id=NULL,version=version+1 WHERE id=? AND version=? AND snapshot_id IS NOT NULL AND ' + actorGuard,
-      boat.id, boat.version, ...actor), account, ['dispatch.unpublish'], boat.id);
-    return { id: boat.id };
+// 排船板：一次儲存多艘既有船次，全部成功或全部不變，跨船移動不會只存到其中一艘。船名與場次在這裡不變。
+async function saveBoats(db, items, account, members) {
+  requireValue(Array.isArray(items) && items.length >= 1 && items.length <= 20 && items.every(item => typeof item?.id === 'string' && Number.isInteger(item.version)) &&
+    new Set(items.map(item => item.id)).size === items.length, 400, '請指定要儲存的船次。');
+  const ids = JSON.stringify(items.map(item => item.id));
+  const { results } = await sql(db, 'SELECT b.*,p.date,p.starts,p.ends,p.version AS practice_version FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id IN (SELECT value FROM json_each(?))', ids).all();
+  const rows = new Map(results.map(row => [row.id, row]));
+  for (const item of items) {
+    const row = rows.get(item.id);
+    requireValue(row, 404, '有船次已被刪除，請重新載入。');
+    requireValue(row.version === item.version, 409, '「' + JSON.parse(row.details).name + '」已被其他人修改，請重新載入最新內容後再調整。這次的調整尚未儲存。');
   }
-  requireValue(typeof body.visible === 'boolean', 400, '請指定是否對一般訪客公開。');
-  const snapshotId = crypto.randomUUID();
-  const snapshot = { boat: parseBoat(boat), practice: { id: practice.id, date: practice.date, venue: practice.venue, starts: practice.starts, ends: practice.ends, notes: practice.notes } };
-  const results = await db.batch([
-    sql(db, 'UPDATE dispatch_boats SET snapshot_id=?,version=version+1 WHERE id=? AND version=? AND EXISTS (SELECT 1 FROM dispatch_practices WHERE id=? AND version=?) AND ' + actorGuard,
-      snapshotId, boat.id, boat.version, practice.id, practice.version, ...actor),
-    sql(db, 'INSERT INTO dispatch_publications(id,boat_id,created_at,visible,data) SELECT ?,?,?,?,? WHERE changes()=1',
-      snapshotId, boat.id, timestamp(), Number(body.visible), JSON.stringify(snapshot)),
-    auditAfterWrite(db, account, ['dispatch.publish'], boat.id),
+  const keep = new Set(results.flatMap(row => boatMemberIds({ boat: parseBoat(row) })));
+  const saved = items.map(item => {
+    const row = rows.get(item.id);
+    const prior = parseBoat(row);
+    const { details, seats, warnings, unlinked } = boatData({ ...prior, ...item, name: prior.name }, members, keep);
+    return { row, details, seats, warnings, unlinked, occupants: boatOccupants({ seats, ...details }, row) };
+  });
+  for (const [index, left] of saved.entries()) for (const right of saved.slice(index + 1)) {
+    const person = boatClash(left.occupants, right.occupants);
+    requireValue(!person, 409, person && '「' + person.name + '」同時排在「' + left.details.name + '」與「' + right.details.name + '」。');
+  }
+  const clash = [JSON.stringify(saved.flatMap(item => item.occupants)), ids];
+  await requireNoClash(db, clash);
+  const payload = JSON.stringify(saved.map(({ row, details, seats }) => ({ id: row.id, version: row.version, practice_id: row.practice_id, practice_version: row.practice_version, details: JSON.stringify(details), seats: JSON.stringify(seats) })));
+  const written = await db.batch([
+    sql(db, "UPDATE dispatch_boats SET details=json_extract(e.value,'$.details'),seats=json_extract(e.value,'$.seats'),version=dispatch_boats.version+1 FROM json_each(?) e WHERE dispatch_boats.id=json_extract(e.value,'$.id') " +
+      'AND ' + boatVersionsMatch + ' AND NOT EXISTS (' + draftClashSql + ') AND ' + actorGuard, payload, payload, ...clash, ...actorBindings(account)),
+    boatsAudit(db, account, 'dispatch.boat', ids, items.length),
   ]);
-  requireValue(results[0].meta.changes === 1, 409, '船次或場次已修改，請重新整理再發布。');
-  return { id: boat.id, snapshotId };
+  requireValue(written[0].meta.changes === items.length, 409, '船次或場次剛被其他人修改，請重新載入最新內容後再調整。這次的調整尚未儲存。');
+  return saved.map(({ row, details, seats, warnings, unlinked }) => ({ id: row.id, version: row.version + 1, warnings, unlinked, weights: weightSummary(seats, details.helmWeight) }));
+}
+
+// 多艘船寫入時，全部船次與場次都還是讀取時的版本才成立。
+const boatVersionsMatch = `NOT EXISTS (SELECT 1 FROM json_each(?) e2 LEFT JOIN dispatch_boats c ON c.id=json_extract(e2.value,'$.id') AND c.version=json_extract(e2.value,'$.version')
+  LEFT JOIN dispatch_practices cp ON cp.id=c.practice_id AND cp.id=json_extract(e2.value,'$.practice_id') AND cp.version=json_extract(e2.value,'$.practice_version') WHERE cp.id IS NULL)`;
+const boatsAudit = (db, account, action, ids, expected) => sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,?,value FROM json_each(?) WHERE changes()=?',
+  account.username, timestamp(), action, ids, expected);
+
+// 草稿與快照的業務內容是否相同；不含版本、配重等推導值。舊快照缺少的欄位視為空值。
+function publicationContent({ boat, practice }) {
+  const list = (item, keys) => keys.map(key => item[key] ?? '');
+  return JSON.stringify([list(practice, ['date', 'venue', 'starts', 'ends', 'notes']), list(boat, ['name', 'rows', 'kind', 'training', 'coach', 'coachId', 'warmup', 'helm', 'helmId', 'helmWeight', 'helmPreference', 'notes']),
+    boat.seats.map(seat => [...list(seat, ['side', 'row', 'name', 'memberId', 'weight', 'preference', 'notes']), Boolean(seat.other)]).sort()]);
+}
+
+// 公布與取消公布。每筆獨立檢查並回報錯誤；通過檢查的船次在同一交易一起公布，跨船調整不會只更新其中一艘。
+// 內容與目前公布相同時不產生新快照也不通知。visible 省略為 true；false 只保存快照，同船隊員也看不到（保留給既有 MCP 呼叫）。
+async function publishBoats(env, items, account) {
+  const db = env.DB;
+  requireValue(Array.isArray(items) && items.length >= 1 && items.length <= 40 && items.every(item => item && typeof item === 'object'), 400, '每批可發布 1–40 艘船。');
+  requireValue(new Set(items.map(item => item.id)).size === items.length, 400, '同一批不可重複指定船次。');
+  const results = items.map((item, index) => ({ index, id: item.id }));
+  const { results: found } = await sql(db, `SELECT b.*,p.date,p.venue,p.starts,p.ends,p.notes AS practice_notes,p.version AS practice_version,pub.visible AS public_visible,pub.data AS public_data,
+    EXISTS (SELECT 1 FROM practice_days d WHERE d.practice_date=p.date AND d.status='cancelled') AS cancelled
+    FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id WHERE b.id IN (SELECT value FROM json_each(?))`, JSON.stringify(items.map(item => item.id ?? ''))).all();
+  const rows = new Map(found.map(row => [row.id, row]));
+  const changes = [];
+  const attempt = async (index, run) => {
+    try { return await run(); }
+    catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      Object.assign(results[index], { status: error.status, error: error.message });
+      return null;
+    }
+  };
+  let group = [];
+  for (const [index, item] of items.entries()) await attempt(index, async () => {
+    const row = rows.get(item.id);
+    requireValue(row, 404, '找不到船次。');
+    const label = '「' + JSON.parse(row.details).name + '」';
+    requireValue(item.version === row.version && item.practiceVersion === row.practice_version, 409, label + '草稿或場次已修改，請重新整理再發布。');
+    const wanted = notifyWanted(item);
+    const before = row.public_visible ? readPublication(row.public_data) : null;
+    if (item.unpublish === true) {
+      await commitChange(db, sql(db, 'UPDATE dispatch_boats SET snapshot_id=NULL,version=version+1 WHERE id=? AND version=? AND snapshot_id IS NOT NULL AND ' + actorGuard,
+        row.id, row.version, ...actorBindings(account)), account, ['dispatch.unpublish'], row.id);
+      if (before && wanted) changes.push({ before, after: null });
+      return;
+    }
+    requireValue(item.visible === undefined || typeof item.visible === 'boolean', 400, '公布設定格式有誤。');
+    const visible = item.visible !== false;
+    requireValue(!visible || !row.cancelled, 409, label + '當日的練習已取消，不能公布。請先在訓練管理恢復練習。');
+    const after = { boat: parseBoat(row), practice: { id: row.practice_id, date: row.date, venue: row.venue, starts: row.starts, ends: row.ends, notes: row.practice_notes } };
+    const same = row.snapshot_id && Boolean(row.public_visible) === visible && publicationContent(readPublication(row.public_data)) === publicationContent(after);
+    group.push({ index, row, label, before, after, visible, wanted, same, occupants: visible ? boatOccupants(after.boat, after.practice).map(person => ({ ...person, owner: row.id })) : [] });
+  });
+  // 有人還在其他已公布的重疊船次時不能公布，否則他會同時看到兩艘。剔除有問題的船後重新檢查，直到穩定。
+  for (let checked = false; !checked && group.length;) {
+    checked = true;
+    const { results: clashes } = await sql(db, publishedClashSql, JSON.stringify(group.flatMap(item => item.occupants)), JSON.stringify(group.map(item => item.row.id))).all();
+    for (const item of group) {
+      const other = group.find(right => right !== item && boatClash(item.occupants, right.occupants));
+      const clash = clashes.find(row => row.owner === item.row.id);
+      const message = other ? item.label + '與「' + other.after.boat.name + '」有相同的人排在重疊時段，請先調整。' : clash && clashText(clash) + '，目前仍是公布狀態。請把兩艘船一起公布，或先取消公布另一艘。';
+      if (message) { Object.assign(results[item.index], { status: 409, error: message }); item.rejected = true; }
+    }
+    if (group.some(item => item.rejected)) { group = group.filter(item => !item.rejected); checked = false; }
+  }
+  for (const item of group) if (item.same) Object.assign(results[item.index], { snapshotId: item.row.snapshot_id, unchanged: true });
+  const fresh = group.filter(item => !item.same).map(item => ({ ...item, snapshotId: crypto.randomUUID() }));
+  if (fresh.length) {
+    const ids = JSON.stringify(fresh.map(item => item.row.id));
+    const payload = JSON.stringify(fresh.map(({ row, snapshotId, visible, after }) => ({ id: row.id, version: row.version, practice_id: row.practice_id, practice_version: row.practice_version, snapshot: snapshotId, visible: Number(visible), data: JSON.stringify(after) })));
+    const written = await db.batch([
+      sql(db, "UPDATE dispatch_boats SET snapshot_id=json_extract(e.value,'$.snapshot'),version=dispatch_boats.version+1 FROM json_each(?) e WHERE dispatch_boats.id=json_extract(e.value,'$.id') " +
+        'AND ' + boatVersionsMatch + ' AND NOT EXISTS (' + publishedClashSql + ') AND ' + actorGuard, payload, payload, JSON.stringify(fresh.flatMap(item => item.occupants)), JSON.stringify(group.map(item => item.row.id)), ...actorBindings(account)),
+      sql(db, "INSERT INTO dispatch_publications(id,boat_id,created_at,visible,data) SELECT json_extract(value,'$.snapshot'),json_extract(value,'$.id'),?,json_extract(value,'$.visible'),json_extract(value,'$.data') FROM json_each(?) WHERE changes()=?", timestamp(), payload, fresh.length),
+      boatsAudit(db, account, 'dispatch.publish', ids, fresh.length),
+    ]);
+    const done = written[0].meta.changes === fresh.length;
+    for (const item of fresh) {
+      Object.assign(results[item.index], done ? { snapshotId: item.snapshotId } : { status: 409, error: item.label + '或場次已修改，請重新整理再發布。' });
+      if (done && item.wanted && (item.before || item.visible)) changes.push({ before: item.before, after: item.visible ? item.after : null });
+    }
+  }
+  if (changes.length) await notifyBoatChanges(env, changes);
+  return results;
 }
 
 function dispatchQueries(db) {
   return [
     sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members ORDER BY active DESC, nickname, name'),
     sql(db, 'SELECT * FROM dispatch_practices ORDER BY date DESC, starts DESC'),
-    sql(db, 'SELECT b.*, p.visible AS public_visible FROM dispatch_boats b LEFT JOIN dispatch_publications p ON p.id=b.snapshot_id ORDER BY name_key'),
+    sql(db, 'SELECT b.*, p.visible AS public_visible, p.data AS public_data FROM dispatch_boats b LEFT JOIN dispatch_publications p ON p.id=b.snapshot_id ORDER BY name_key'),
   ];
 }
 
@@ -108,43 +217,35 @@ function dispatchMemberView(member, account) {
   return can(account, 'member_management', 'race') || !member.nickname ? member : { ...member, name: '' };
 }
 
+// 後台船次：changed 為草稿或場次與目前公布的內容不同；links 為尚未對應且主檔有同名者的建議，只供幹部確認。
+function adminBoatRows(boats, practices, members) {
+  const days = new Map(practices.map(practice => [practice.id, practice]));
+  return boats.map(row => {
+    const boat = parseBoat(row);
+    const people = [...boat.seats.map(seat => [seat.side + seat.row, seat.name, seat.memberId]), ['coach', boat.coach, boat.coachId], ['helm', boat.helm, boat.helmId]];
+    return { ...boat, visible: Boolean(row.public_visible), changed: Boolean(row.snapshot_id) && publicationContent(JSON.parse(row.public_data)) !== publicationContent({ boat, practice: days.get(boat.practiceId) }),
+      links: people.filter(([, name, id]) => name && !id).map(([slot, name]) => ({ slot, name, candidates: linkCandidates(name, members) })).filter(item => item.candidates.length) };
+  });
+}
+
 async function dispatchState(db, env, account) {
-  const [members, practices, boats] = await db.batch(dispatchQueries(db));
-  const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
+  const [members, practices, boats, cancelled] = await db.batch([...dispatchQueries(db), sql(db, "SELECT practice_date FROM practice_days WHERE status='cancelled'")]);
   const sources = await sheetSources(db);
   const googleConfigured = Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT);
+  const dates = new Set(cancelled.results.map(row => row.practice_date));
   return { members: members.results.map(member => dispatchMemberView(member, account)),
-    practices: practices.results, boats: dispatchBoatRows(boats.results),
-    namesPublic, googleConfigured, googleReady: Boolean(sources.length && googleConfigured),
+    practices: practices.results.map(practice => ({ ...practice, cancelled: dates.has(practice.date) })), boats: adminBoatRows(boats.results, practices.results, members.results),
+    googleConfigured, googleReady: Boolean(sources.length && googleConfigured),
     sheetSources: sources.map(({ key, label }) => ({ key, label: label || '預設試算表' })),
     sheet: account.role === 'super' ? sources.find(({ key }) => key === sheetDefaultKey) ?? null : null,
     sheetSettings: account.role === 'super' ? sources : undefined };
 }
 
-// 公開頁與 LINE Bot 只提供場次與船型。姓名、體重、槳側與座位在接上登入身分前一律不輸出；
-// showRoster 留給之後已驗權的呼叫端，並仍受 dispatch.namesPublic 控制。
-async function publicDispatch(db, url, showRoster = false) {
-  const namesPublic = showRoster && await setting(db, 'dispatch.namesPublic') === '1';
-  const date = url.searchParams.get('date');
-  requireValue(!date || dateOk(date), 400, '日期格式有誤。');
-  const dateExpr = "json_extract(p.data,'$.practice.date')";
-  const rows = (await sql(db, `SELECT p.data FROM dispatch_boats b JOIN dispatch_publications p ON p.id=b.snapshot_id
-    WHERE p.visible=1 AND (? IS NULL OR ${dateExpr}=?)
-    ORDER BY CASE WHEN ${dateExpr} >= ? THEN 0 ELSE 1 END,
-      CASE WHEN ${dateExpr} >= ? THEN ${dateExpr} END ASC, ${dateExpr} DESC,
-      json_extract(p.data,'$.practice.starts') ASC LIMIT 60`, date, date, localDate(), localDate()).all()).results;
-  const boats = rows.map(({ data }) => {
-    const { boat, practice } = readPublication(data);
-    return { id: boat.id, date: practice.date, venue: practice.venue, starts: practice.starts, ends: practice.ends,
-      name: boat.name, kind: boat.kind, training: boat.training, rows: boat.rows,
-      ...(namesPublic ? {
-        seats: boat.seats.map(({ side, row, name, weight, preference, other }) =>
-          ({ side, row, name, weight:weight ?? null, preference:preference ?? '', other:Boolean(other) })),
-        coach:boat.coach, warmup:boat.warmup, helm:boat.helm,
-        helmWeight:boat.helmWeight, helmPreference:boat.helmPreference, weights:boat.weights,
-      } : {}) };
-  });
-  return { namesPublic, boats };
+// 排船板的隊員名單：沿用 training 的 practiceCandidates()；當日沒有練習日時意願一律視為未填寫。
+async function dispatchCandidates(db, date, account) {
+  requireValue(dateOk(date ?? ''), 400, '日期格式有誤。');
+  const day = await sql(db, 'SELECT id,status,venue FROM practice_days WHERE practice_date=?', date).first();
+  return { date, day: day ?? null, members: (await practiceCandidates(db, day?.id ?? '')).map(({ registered, exception_expires_at, version, ...member }) => dispatchMemberView(member, account)) };
 }
 
 async function dispatchApi(request, env, url, account) {
@@ -153,11 +254,11 @@ async function dispatchApi(request, env, url, account) {
   if (request.method === 'GET') {
     requirePermission(account, 'dispatch');
     if (action === 'state') return json(await dispatchState(db, env, account));
+    if (action === 'candidates') return json(await dispatchCandidates(db, url.searchParams.get('date'), account));
     if (action === 'export') {
       const results = await db.batch([...dispatchQueries(db), publicationQuery(db)]);
-      const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
       const { members, ...rows } = dispatchExportRows(...results.map(result => result.results));
-      return json({ schema: 1, namesPublic, members: members.map(member => dispatchMemberView(member, account)), ...rows });
+      return json({ schema: 1, members: members.map(member => dispatchMemberView(member, account)), ...rows });
     }
     throw new RequestError(404, '找不到排船功能。');
   }
@@ -180,20 +281,22 @@ async function memberWrite(db, body, account) {
   return saveMember(db, { ...prior, ...body }, account);
 }
 
+// 草稿或任何發布快照（含歷史）提到的隊員不能刪除，以免紀錄失去對應。六個綁定都是隊員 id。
+const mentions = (details, seats) => `json_extract(${details[0]},'${details[1]}.coachId')=? OR json_extract(${details[0]},'${details[1]}.helmId')=? OR EXISTS (SELECT 1 FROM ${seats} s WHERE json_extract(s.value,'$.memberId')=?)`;
+const memberUnassigned = `NOT EXISTS (SELECT 1 FROM dispatch_boats b WHERE ${mentions(['b.details', '$'], 'json_each(b.seats)')})
+  AND NOT EXISTS (SELECT 1 FROM dispatch_publications p WHERE ${mentions(['p.data', '$.boat'], "json_each(p.data,'$.boat.seats')")})`;
+
 async function dispatchWrite(env, action, body, account) {
   const db = env.DB;
   if (action === 'member') return json({ id: await memberWrite(db, body, account) });
   requirePermission(account, action === 'members/import' || action === 'delete' && body.type === 'member' ? 'member_management' : 'dispatch');
-  if (['privacy', 'sheet', 'sheet/test'].includes(action)) requireValue(account.role === 'super', 403, '僅超級管理員可以修改設定。');
-  if (action === 'privacy' || action === 'sheet') {
-    const privacy = action === 'privacy';
-    const source = privacy ? null : validatedSheetSource(body);
-    const key = privacy ? 'dispatch.namesPublic' : await sheetStorageKey(db, body.key, source);
-    if (privacy) requireValue(typeof body.namesPublic === 'boolean', 400, '請指定姓名及實際座位是否公開。');
-    const value = privacy ? (body.namesPublic ? '1' : '0') : JSON.stringify(source);
+  if (['sheet', 'sheet/test'].includes(action)) requireValue(account.role === 'super', 403, '僅超級管理員可以修改設定。');
+  if (action === 'sheet') {
+    const source = validatedSheetSource(body);
+    const key = await sheetStorageKey(db, body.key, source);
     await commitChange(db, sql(db, 'INSERT INTO site_settings(key,value) SELECT ?,? WHERE ' + actorGuard +
-      ' ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, value, ...actorBindings(account)), account, ['dispatch.' + action], key);
-    return json({ ok: true, ...(privacy ? {} : { key }) });
+      ' ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, JSON.stringify(source), ...actorBindings(account)), account, ['dispatch.sheet'], key);
+    return json({ ok: true, key });
   }
   if (action === 'sheet/test') {
     const { matrices } = await readDispatchSheet(db, env, null, validatedSheetSource(body));
@@ -207,17 +310,18 @@ async function dispatchWrite(env, action, body, account) {
     requireValue(table && typeof body.id === 'string', 400, '請指定有效的資料。');
     const conditional = body.type === 'boat' ? ' AND snapshot_id IS NULL' : body.type === 'practice'
       ? ' AND NOT EXISTS (SELECT 1 FROM dispatch_boats WHERE practice_id=?)'
-      : ' AND NOT EXISTS (SELECT 1 FROM accounts WHERE member_id=?) AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE member_id=?) AND NOT EXISTS (SELECT 1 FROM activity_registrations WHERE member_id=?)';
-    const extra = { boat: [], practice: [body.id], member: [body.id, body.id, body.id] }[body.type];
+      : ' AND NOT EXISTS (SELECT 1 FROM accounts WHERE member_id=?) AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE member_id=?) AND NOT EXISTS (SELECT 1 FROM activity_registrations WHERE member_id=?) AND ' + memberUnassigned;
+    const extra = { boat: [], practice: [body.id], member: Array(9).fill(body.id) }[body.type];
     await commitChange(db, sql(db, 'DELETE FROM ' + table + ' WHERE id=? AND version=? AND ' + actorGuard + conditional,
       body.id, body.version ?? 0, ...actorBindings(account), ...extra), account, ['dispatch.delete'], body.id,
-      body.type === 'member' ? '已連結登入帳號，或已有練習意願、活動報名紀錄的隊員不能刪除，請改為停用。若資料已變更，請重新整理。'
+      body.type === 'member' ? '已連結登入帳號，或已有練習意願、活動報名、排船紀錄的隊員不能刪除，請改為停用。若資料已變更，請重新整理。'
         : '須先取消船次發布或移除此場次的船次。若資料已變更，請重新整理。');
     return json({ ok: true });
   }
-  if (action === 'boat' || action === 'import' || action === 'members/import') {
+  if (action === 'boat' || action === 'boats' || action === 'import' || action === 'members/import') {
     const members = (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results;
     if (action === 'boat') return json(await saveBoat(db, body, account, members));
+    if (action === 'boats') return json({ results: await saveBoats(db, body.items, account, members) });
     requireValue(Array.isArray(body.items) && body.items.length >= 1 && body.items.length <= 80, 400, '每批可儲存 1–80 筆。');
     const results = [];
     for (const [index, item] of body.items.entries()) {
@@ -255,19 +359,7 @@ async function dispatchWrite(env, action, body, account) {
     }
     return json({ results });
   }
-  if (action === 'publish') {
-    const items = Array.isArray(body.items) ? body.items : [body];
-    requireValue(items.length >= 1 && items.length <= 40, 400, '每批可發布 1–40 艘船。');
-    const results = [];
-    for (const [index, item] of items.entries()) {
-      try { results.push({ index, ...await publishBoat(db, item, account) }); }
-      catch (error) {
-        if (!(error instanceof RequestError)) throw error;
-        results.push({ index, status: error.status, error: error.message });
-      }
-    }
-    return json({ results });
-  }
+  if (action === 'publish') return json({ results: await publishBoats(env, Array.isArray(body.items) ? body.items : [body], account) });
   throw new RequestError(404, '找不到排船功能。');
 }
 

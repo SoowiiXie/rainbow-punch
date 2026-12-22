@@ -62,14 +62,9 @@ assert.match(parseDispatchMatrix(join(errors), { year: '2026' })[0].warnings.joi
 assert.match(dragonMarkup({ rows: 3, seats: [{ row: 2, side: 'L', name: '<合成>' }] }), /&lt;合成&gt;/);
 assert.equal((dragonMarkup({ rows: 3, seats: [] }).match(/class="dragon-row">/g) ?? []).length, 3);
 const riverBoat = { rows: 3, seats: [{ row: 2, side: 'L', name: '合成甲' }, { row: 3, side: 'R', name: '合成乙', other: true }] };
-const publicDragon = dragonMarkup(riverBoat, { publicView: true });
-assert.match(publicDragon, /dragon-river/);
-assert.match(publicDragon, /dragon-paddler-l/);
-assert.match(publicDragon, /dragon-other dragon-paddler dragon-paddler-r/);
-assert.equal((publicDragon.match(/class="dragon-paddle"/g) ?? []).length, riverBoat.seats.length);
-assert.doesNotMatch(dragonMarkup(riverBoat), /dragon-river|class="dragon-paddle"/);
+assert.match(dragonMarkup(riverBoat), /dragon-other/);
 const partialWeights = { left: 0, right: 0, difference: 0, total: 0, missing: 1, helmMissing: true };
-assert.match(weightsMarkup(partialWeights, { publicView: true }), /已知重量小計[\s\S]*槳手體重未知/);
+assert.match(weightsMarkup(partialWeights), /已知重量小計[\s\S]*槳手體重未知/);
 assert.match(weightsMarkup(partialWeights), /舵手體重未知/);
 assert.throws(() => parseDispatchMatrix(join([['單純雜訊']])), /找不到/);
 
@@ -151,14 +146,14 @@ await query('/api/session', 200, { username: 'qa-staff', password: 'abcd' }, nul
 await query('/api/session', 200, undefined, 'super');
 
 await query(admin + 'state', 401);
-await query(admin + 'privacy', 403, { namesPublic:true }, 'staff');
+await query(admin + 'privacy', 404, { namesPublic:true }, 'super');
 await query(admin + 'sheet/read', 424, {}, 'staff');
 const member = await query(admin + 'member', 200, { nickname:'合成甲 (A/B)', weight:61.5, preference:'L' }, 'staff');
 let result = await query(admin + 'members/import', 200, { items: [{ nickname:'合成甲 (A/B)', weight:77.5, preference:'both', update:true }, { name:'合成右側', weight:'' }] }, 'staff');
 assert.equal(result.results[0].id, member.id);
 const { id: practiceId } = await query(admin + 'practice', 200, { ...single[0].practice, notes:'PRIVATE_NOTIFICATION' }, 'staff');
 const boat = { ...single[0], practiceId, rows: 3, notes: 'PRIVATE_DATA',
-  seats:single[0].seats.map((seat,index)=>index===0 ? {...seat,other:true,notes:'PRIVATE_SEAT'} : seat) };
+  seats:single[0].seats.map((seat,index)=>index===0 ? {...seat,memberId:member.id,other:true,notes:'PRIVATE_SEAT'} : seat) };
 const saved = await query(admin + 'boat', 200, boat, 'staff');
 assert.deepEqual(saved.weights, { left:150.5, right:155, difference:-4.5, total:375.5, missing:0, helm:70, helmMissing:false });
 const id = saved.id;
@@ -174,31 +169,21 @@ assert.equal(result.results[0].id, id);
 let state = await query(admin + 'state', 200, undefined, 'staff');
 const currentVersion = () => state.boats.find(b => b.id === id).version;
 const copied = await query(admin + 'boat', 200, { ...boat, practiceId: null,
-  practice: { ...single[0].practice, starts:'10:00', ends:'11:20' },
+  practice: { ...single[0].practice, starts:'10:30', ends:'11:20' },
   name:'測試副本', seats:[{ ...boat.seats[0], side:'R', row:3, weight:'', preference:'L' }] }, 'staff');
 assert.equal(copied.weights.missing, 1);
 assert.match(copied.warnings.join(' '), /偏好/);
-assert.deepEqual(await query('/api/dispatch', 200), { namesPublic:false, boats:[] });
+await query('/api/dispatch', 401);
 
 result = await query(admin + 'publish', 200, { id, version:currentVersion(), practiceVersion:1, visible:true }, 'staff');
 assert.ok(result.results[0].snapshotId);
-let publicData = await query('/api/dispatch?date=2026-10-12', 200);
-assert.equal(publicData.boats[0].name, '測試甲船');
-assert.deepEqual(Object.keys(publicData.boats[0]).sort(),
-  ['date','ends','id','kind','name','rows','starts','training','venue']);
-const publicHtml = await query('/dispatch?date=2026-10-12', 200);
-assert.match(publicHtml, /龍頭/);
-assert.doesNotMatch(publicHtml, /合成甲|PRIVATE|77\.5|305\.5/);
-await query(admin + 'privacy', 200, { namesPublic:true }, 'super');
-// 即使舊設定為公開，訪客也拿不到姓名、體重、槳側或座位。
-publicData = await query('/api/dispatch', 200);
-assert.equal(publicData.namesPublic, false);
-assert.deepEqual(Object.keys(publicData.boats[0]).sort(), ['date','ends','id','kind','name','rows','starts','training','venue']);
-const visibleHtml = await query('/dispatch?date=2026-10-12', 200);
-assert.match(visibleHtml, /<details class="public-boat"><summary>/);
-assert.doesNotMatch(visibleHtml, /<details class="public-boat"[^>]*\bopen\b/);
-assert.match(visibleHtml, /星期一/);
-assert.doesNotMatch(visibleHtml, /合成甲|合成教練|合成熱身|合成舵手|PRIVATE|kg/);
+// 匿名與未連結隊員的帳號都讀不到船次；頁面外框不含任何排船資料。
+await query('/api/dispatch?date=2026-10-12', 401);
+await query('/api/dispatch', 404, undefined, 'staff');
+await query('/api/me/boats', 401);
+await query('/api/me/boats', 403, undefined, 'staff');
+for (const actor of [undefined, 'staff', 'super']) assert.doesNotMatch(await query('/dispatch?date=2026-10-12', 200, undefined, actor), /合成|測試甲船|百齡|PRIVATE|77\.5|305\.5/);
+const snapshotOf = async () => { const { publications, boats } = await query(admin + 'export', 200, undefined, 'staff'); return publications.find(item => item.id === boats.find(boat => boat.id === id).snapshotId).data; };
 // 座位圖改以共用元件驗證（幹部後台使用同一份）。
 const draftBoat = (await query(admin + 'state', 200, undefined, 'staff')).boats.find(item => item.id === id);
 assert.equal(draftBoat.seats[0].weight, 77.5);
@@ -212,10 +197,9 @@ assert.equal(original.seats[0].memberId, member.id);
 await query(admin + 'practice', 200, { id:practiceId, version:1, ...single[0].practice, venue:'新地點' }, 'staff');
 await query(admin + 'boat', 200, { ...boat, id, version:currentVersion(), name:'草稿改名', helmWeight:null, helmPreference:'',
   seats:[{ ...boat.seats[0], name:'草稿座位', memberId:member.id, weight:98 }] }, 'staff');
-publicData = await query('/api/dispatch', 200);
-assert.equal(publicData.boats[0].name, '測試甲船');
-assert.equal(publicData.boats[0].venue, '百齡碼頭');
-assert.equal(publicData.boats[0].seats, undefined);
+let effective = await snapshotOf();
+assert.deepEqual([effective.boat.name, effective.practice.venue, effective.boat.seats[0].weight], ['測試甲船', '百齡碼頭', 77.5], '草稿不影響已公布的快照');
+assert.equal((await query(admin + 'state', 200, undefined, 'staff')).boats.find(b => b.id === id).changed, true);
 state = await query(admin + 'state', 200, undefined, 'staff');
 assert.equal(state.boats.find(b => b.id === copied.id).snapshotId, null);
 result = await query(admin + 'publish', 200, { id, version:currentVersion(), practiceVersion:2, visible:true }, 'staff');
@@ -223,10 +207,9 @@ assert.ok(result.results[0].snapshotId);
 const exported = await query(admin + 'export', 200, undefined, 'staff');
 assert.equal(exported.publications.length, 2);
 assert.deepEqual(exported.publications.map(snapshot => snapshot.data.boat.seats[0].weight).sort(), [77.5, 98]);
-assert.equal((await query('/api/dispatch', 200)).boats[0].name, '草稿改名');
+effective = await snapshotOf();
+assert.deepEqual([effective.boat.name, effective.practice.venue], ['草稿改名', '新地點']);
 assert.equal(exported.publications.find(snapshot=>snapshot.data.boat.helmWeight===70).data.boat.weights.total,375.5);
-await query(admin + 'privacy', 200, { namesPublic:false }, 'super');
-assert.equal((await query('/api/dispatch', 200)).boats[0].seats, undefined);
 assert.equal(superadmin.account.role, 'super');
 console.log('D1 相容 SQLite 測試通過：四字元、主檔、場次、船次、多船入庫、權重、發布快照、權限與隱私');
 

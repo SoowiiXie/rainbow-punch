@@ -26,16 +26,16 @@
 
 - 全部排船寫入與草稿讀取需要 `dispatch` 權限；公開設定與試算表來源限超管。只有 `dispatch` 時，看得到隊員暱稱、體重、槳側，看不到有暱稱者的真實姓名、社群帳號與賽務資料。
 - `training` 已於 7-1 開放指派；`dispatch` 同時可唯讀練習日與意願。
-- `dispatch.namesPublic`（目前正式站為 `1`）是 1.0 的「公開名單」開關。現在**不論開或關，公開頁與 Bot 都不顯示名單**：`publicDispatch(db, url, showRoster)` 的 `showRoster` 沒有任何呼叫端傳 true。第七階段 7-4 將移除其公開名單的舊語意，任何舊開關不得繞過同船限制。
-- 目前沒有「個人座位已公布、完整船次未公布」的狀態，發布只有整艘船一種，`visible` 只區分是否列在公開頁。
+- 7-4 起不再使用 `dispatch.namesPublic`，也沒有任何匿名或跨船的讀取入口；可見範圍見 [權限](permissions.md)。
+- 發布只有整艘船一種；`visible=0` 只保存快照，隊員看不到。
 
 ### 訪客能看到的排船
 
-第六階段已不在訪客導覽列出排船，但 `/dispatch` 與 `GET /api/dispatch` 仍可直接開啟，內容只有場次與船型。**7-4 已定案改為登入限定且只回本人所屬的已公布船；目前尚未開發。**
+沒有。`/dispatch` 未登入只顯示登入引導，`GET /api/dispatch` 已移除（7-4）。
 
 ## 與其他資料的關係
 
-- **隊員主檔**：座位的 `memberId` 只在 JSON 內，沒有外鍵。隊員改名後，舊快照仍是當時的名字；沒有帳號、繳費與照片紀錄的主檔可以刪除，刪除後座位會留下失效的 `memberId`。
+- **隊員主檔**：座位的 `memberId` 只在 JSON 內，沒有外鍵。隊員改名後，舊快照仍是當時的名字；曾出現在排船草稿或快照的主檔不能刪除（7-4）。
 - **歷史匯入資料**可能沒有 `memberId`，只有名字。用來查「某人的座位」時不能只靠名字比對，同名或改名會顯示錯人。
 - **賽事**：`race_entries` 與排船目前沒有任何關聯；比賽排船尚無資料結構。7-2 起賽事可連結活動，名單只能經 `saveRaceRoster()` 寫入，見 [activities](../modules/activities/README.md)。
 - **意願**：7-1 已完成，見 [training](../modules/training/README.md)；排船候選用 `practiceCandidates()`。**出席**仍沒有資料表與程式。
@@ -51,7 +51,7 @@
 
 ## 第七階段尚未實作
 
-7-1～7-3 已完成（2026/12/23），以下為 7-4 以後。公布船次後接入行事曆的步驟見 [calendar](../modules/calendar/README.md)。
+7-1～7-4 已完成（2026/12/23），以下為 7-5 以後。出席名單來源見 [dispatch](../modules/dispatch/README.md) 的 `practiceBoatRoster()`。
 
 依 [逐階段開發計畫](v2-stage7-development-plan.md) 的 7-1～7-9 順序。已定案規則不再採用舊版兩階段公布。財務、正式參賽資格、特殊課程同日計次、固定船隊／比賽排船細節與正式統計政策仍由責任人後續決定，詳 [需求規格](v2-stage7-requirements.md)。
 

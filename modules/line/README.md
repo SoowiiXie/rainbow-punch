@@ -18,8 +18,7 @@
 | 指令 | 群組 | 私人聊天 |
 |---|---|---|
 | `公告` | 只有公開公告 | 依帳號身分：公開／隊內／幹部，規則同網站 `visibleNotices()` |
-| `排船`、`排船 12/25`、`排船 第2頁` | 場次與船型 | 同左 |
-| `排船 自己`、`排船 姓名`、`我的排船` | 尚未開放（第七階段） | 同左 |
+| `排船`、`我的船次`、`我的排船`、`排船 12/25` | 本人已公布的船次、時段、地點與自己的座位；不含同船名單與體重 | 只引導到私訊或網站 |
 | `天氣`、`河道` | 天氣卡片與 /river | 同左 |
 | `說明`、`測試` | 使用說明 | 同左 |
 | `我的資料`、`隊員` | 引導到私人聊天或網站 | 本人編號、暱稱、體重、槳側；後面加別人的名字也只回本人 |
@@ -36,6 +35,6 @@
 
 ## 相依
 
-notices（`visibleNotices()`）、dispatch（`publicDispatch()`）、river（`cameraList()`、`riverWeatherLocations`）、fees（`memberFees()`、`feeOwed()`、`feeRegistrationEnabled()`）、races（`ownRaces()`）、home（`selfReminders()`）、members（`selfView()`、`writeSelf()`）、auth（`accountAccessFields`、`currentMember()`）。`lineAvatarUrl()` 供 LINE Login 使用。跨模組影響見 [模組索引的相依表](../../docs/module-map.md#跨模組相依)。
+notices（`visibleNotices()`）、dispatch（`memberPublications()`）、river（`cameraList()`、`riverWeatherLocations`）、fees（`memberFees()`、`feeOwed()`、`feeRegistrationEnabled()`）、races（`ownRaces()`）、home（`selfReminders()`）、members（`selfView()`、`writeSelf()`）、auth（`accountAccessFields`、`currentMember()`）。`lineAvatarUrl()` 供 LINE Login 使用。跨模組影響見 [模組索引的相依表](../../docs/module-map.md#跨模組相依)。
 
 測試 npm run test:line（合成簽章與事件，不連 LINE）；歷史規劃見 [LINE Bot 規劃](../../docs/line-bot-plan.md)。

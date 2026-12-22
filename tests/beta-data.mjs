@@ -114,9 +114,10 @@ const officerEntries = await data(as.officer, races(2));
 assert.doesNotMatch(JSON.stringify(officerEntries), new RegExp(syntheticNationalId(21)), '名單證號遮罩');
 const scopes = async cookie => (await data(cookie, '/api/notices')).notices.filter(item => item.id.startsWith('ffff2026')).map(item => item.viewer_scope).sort().join();
 assert.deepEqual([await scopes(null), await scopes(as.one), await scopes(as.plain)], ['public', 'member,public', 'member,public,staff']);
-// 公開排船只有場次與船型。
-const publicDispatch = await (await call(null, '/api/dispatch')).text();
-assert.match(publicDispatch, /模擬甲船/); assert.doesNotMatch(publicDispatch, /模擬草稿船|模擬阿海|weight/);
+// 船次只給同船隊員：001 在甲船，021 之後在乙船；草稿與匿名都看不到。
+assert.equal((await call(null, '/api/me/boats')).status, 401);
+const mine = await data(as.one, '/api/me/boats');
+assert.deepEqual(mine.boats.map(item => [item.name, item.roles, item.seats.length]), [['模擬甲船', ['L1'], 20]]);
 const state = await data(as.dispatch, '/api/admin/dispatch/state');
 const boat = state.boats.find(item => item.id === syntheticId('boat', 1));
 assert.deepEqual([boat.seats.length, boat.visible, boat.weights.missing], [20, true, 0]);
