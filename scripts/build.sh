@@ -17,14 +17,16 @@ for (const [binding, paths] of Object.entries(manifest.assets)) {
   const script = binding === 'riverScript' ? source + '\nvoid loadRiverPage();\n' : source;
   appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(script) + ';\n');
 }
-const campaignDirectory = root + '/web/campaign/';
 const imageTypes = { png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp' };
-const campaignAssets = Object.fromEntries(readdirSync(campaignDirectory).map(name => {
-  const type = imageTypes[name.split('.').pop()];
-  if (!type) throw new Error('Unsupported campaign asset: ' + name);
-  return [name, { type, base64: readFileSync(campaignDirectory + name, 'base64') }];
-}));
-appendFileSync(output, '\nconst campaignAssets = ' + JSON.stringify(campaignAssets) + ';\n');
+// web/campaign 為主題美術；web/app 為加入主畫面與系統通知用的中性圖示。
+for (const [binding, folder] of [['campaignAssets', '/web/campaign/'], ['appAssets', '/web/app/']]) {
+  const images = Object.fromEntries(readdirSync(root + folder).map(name => {
+    const type = imageTypes[name.split('.').pop()];
+    if (!type) throw new Error('Unsupported image asset: ' + folder + name);
+    return [name, { type, base64: readFileSync(root + folder + name, 'base64') }];
+  }));
+  appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(images) + ';\n');
+}
 NODE
 cp "$project_root/.openai/hosting.json" "$dist_root/.openai/hosting.json"
 cp -R "$project_root/drizzle" "$dist_root/drizzle"

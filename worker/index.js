@@ -24,6 +24,7 @@ async function api(request, env, url) {
   if (path === '/api/logout' && method === 'POST') {
     await bodyOf(request);
     await sql(db, 'DELETE FROM sessions WHERE token_hash = ?', account.token_hash).run();
+    await pushRemoveSession(db, account);
     await background(env, realtimeRecheck(env, account.id));
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
@@ -32,6 +33,7 @@ async function api(request, env, url) {
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
   if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
   if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account);
+  if (path === '/api/push' || path.startsWith('/api/push/')) return pushApi(request, env, path, method, account);
   // 以下（含自行解除 LINE 綁定）僅限幹部；各功能另以 requirePermission() 檢查功能權限。隊員本人 API 須放在此行之前並檢查本人身分。
   requireStaff(account);
   if (path === '/api/line-login/unlink' && method === 'POST') {

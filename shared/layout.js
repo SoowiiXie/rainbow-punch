@@ -57,6 +57,7 @@ function shell(title, body, path, theme, script = '') {
 <meta property="og:description" content="${description}"><meta property="og:url" content="${shareUrl}">
 <meta property="og:image" content="${publicSiteOrigin}${ogImage}">
 <meta name="theme-color" content="${path === '/central' ? '#171743' : campaign ? '#0879C9' : '#102C49'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icon-180.png"><meta name="apple-mobile-web-app-title" content="隊務">
 <script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>

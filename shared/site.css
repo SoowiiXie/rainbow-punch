@@ -402,4 +402,5 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .notification-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:44px}
 .notification-panel ul{margin:.3rem 0;padding:0;list-style:none}.notification-panel li{padding:.6rem .5rem;border-top:1px solid #dceaf4}.notification-panel li.unread{background:#eaf7ff}
 .notification-panel li>:is(a,div){display:grid;gap:.2rem;color:inherit;text-decoration:none}.notification-panel li>a:hover strong{text-decoration:underline}.notification-panel li small{color:#4d6274}.notification-panel li button{margin-top:.4rem}
+.notification-push{margin-top:.7rem;padding-top:.7rem;border-top:1px solid #dceaf4;font-size:.9rem}
 @media(max-width:760px){.notifications{order:0}}

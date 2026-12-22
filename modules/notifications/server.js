@@ -2,7 +2,8 @@
 const notificationPageSize = 20;
 
 // 各模組共用。請在業務資料「確定寫入成功之後」呼叫；通知失敗只記錄，不影響原本的操作。
-// 收件人：members 為隊員主檔 id（沒有帳號或帳號停用者略過），或 accounts 為帳號 id。
+// 會同時：寫入站內通知、更新已開啟的頁面、推播到已啟用的裝置（推播只有固定的中性文字，不含以下任何內容）。
+// 收件人：members 為隊員主檔 id（沒有帳號或帳號停用者略過），或 accounts 為帳號 id（見 recipients.js）。
 // key 為事件識別，同一帳號相同 key 只會通知一次。url 只接受 shared/return-path.js 列出的站內頁面。
 // title、body 不得放證號、聯絡方式、附件、LINE user ID 或繳費明細。回傳實際新增的筆數。
 async function notify(env, { members, accounts, type, title, body = '', url = null, key }) {
@@ -13,7 +14,7 @@ async function notify(env, { members, accounts, type, title, body = '', url = nu
       'SELECT a.id,?,?,?,?,?,? FROM accounts a WHERE a.active=1 AND ' + (members ? 'a.member_id' : 'a.id') + ' IN (SELECT value FROM json_each(?)) ' +
       'ON CONFLICT(account_id,event_key) DO NOTHING RETURNING account_id',
       type, title.slice(0, 120), body.slice(0, 300), target, key, timestamp(), JSON.stringify(members ?? accounts)).all();
-    if (results.length) await background(env, realtimePublish(env, results.map(row => row.account_id), 'notifications.changed'));
+    if (results.length) await background(env, realtimePublish(env, results.map(row => row.account_id), 'notifications.changed', { push: true }));
     return results.length;
   } catch (error) {
     console.error('Notification failed', type, error?.name, error?.message);
@@ -27,7 +28,9 @@ const unreadCount = async (db, accountId) => (await sql(db, 'SELECT count(*) AS 
 async function notificationCountApi(request, env) {
   const account = await getSession(env.DB, request);
   if (!account || account.must_change) return json({ signed_in: false });
-  return json({ signed_in: true, unread: await unreadCount(env.DB, account.id), realtime: Boolean(env.REALTIME) });
+  return json({ signed_in: true, unread: await unreadCount(env.DB, account.id), realtime: Boolean(env.REALTIME),
+    // 這次登入的代號，前端用來判斷是否需要重新確認裝置訂閱；不能用來登入。
+    session: account.token_hash.slice(0, 16) });
 }
 
 // 接收者一律取自登入帳號；別人的通知與不存在的通知結果相同。

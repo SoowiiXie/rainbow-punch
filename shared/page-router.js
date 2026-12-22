@@ -7,10 +7,11 @@ function central(theme) {
 async function page(url, env, request) {
   const db = env.DB;
   const path = url.pathname;
-  const assetName = path === '/team-logo.png' ? 'rainbow-punch-logo.png' :
-    path.startsWith('/campaign/') ? path.slice('/campaign/'.length) : '';
-  if (Object.hasOwn(campaignAssets, assetName)) {
-    const { type, base64 } = campaignAssets[assetName];
+  const [images, assetName] = path === '/team-logo.png' ? [campaignAssets, 'rainbow-punch-logo.png'] :
+    path.startsWith('/campaign/') ? [campaignAssets, path.slice('/campaign/'.length)] :
+    path.startsWith('/app/') ? [appAssets, path.slice('/app/'.length)] : [{}, ''];
+  if (Object.hasOwn(images, assetName)) {
+    const { type, base64 } = images[assetName];
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < bytes.length; index++) bytes[index] = binary.charCodeAt(index);
@@ -18,8 +19,9 @@ async function page(url, env, request) {
       headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' },
     });
   }
+  if (path === '/manifest.webmanifest') return new Response(JSON.stringify(webManifest), { headers: { ...privateHeaders, 'Content-Type': 'application/manifest+json; charset=utf-8' } });
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/fees.js': feeScript, '/members.js': memberScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/sw.js': serviceWorkerScript, '/fees.js': feeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });

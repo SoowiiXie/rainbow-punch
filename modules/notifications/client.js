@@ -13,6 +13,15 @@
   let unread = 0;
   let checkedAt = 0;
   let request = 0;
+  let pushStatus = '';
+  // 從系統通知點進來時直接展開清單；尚未登入則等登入後展開。
+  let openRequested = false;
+  const address = new URL(location.href);
+  if (address.searchParams.has('notifications')) {
+    openRequested = true;
+    address.searchParams.delete('notifications');
+    history.replaceState(null, '', address);
+  }
 
   async function api(path, body) {
     const response = await fetch('/api/notifications' + path, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
@@ -47,7 +56,9 @@
       root.hidden = false;
       showUnread(status.unread);
       if (status.realtime) siteRealtime.start();
-      if (!panel.hidden) await load();
+      devicePush.sync(status.session).catch(() => {});
+      if (openRequested) { openRequested = false; await open(); }
+      else if (!panel.hidden) await load();
     } catch { /* 暫時連不上：保留現有畫面，下次再查 */ }
   }
 
@@ -61,7 +72,7 @@ ${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id
   function render(status = '') {
     panel.innerHTML = `<div class="notification-head"><strong>通知</strong>${unread && items.length ? '<button type="button" class="subtle" data-read-all>全部標為已讀</button>' : ''}</div>
 ${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${items.map(row).join('')}</ul>` : status ? '' : '<p>目前沒有通知。</p>'}
-${next ? '<button type="button" class="subtle" data-older>載入較舊通知</button>' : ''}`;
+${next ? '<button type="button" class="subtle" data-older>載入較舊通知</button>' : ''}${pushStatus ? `<p role="status">${esc(pushStatus)}</p>` : ''}${devicePush.view()}`;
   }
 
   // 重新讀取最新一頁；已載入的較舊通知收合，需要時再載入。
@@ -82,7 +93,15 @@ ${next ? '<button type="button" class="subtle" data-older>載入較舊通知</bu
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     if (!items.length) render('正在載入…');
-    try { await load(); } catch (error) { failed(error); }
+    pushStatus = '';
+    try { await load(); } catch (error) { failed(error); return; }
+    await showPush();
+  }
+
+  // 推播設定另外載入，失敗不影響通知清單。
+  async function showPush() {
+    try { await devicePush.load(); } catch { return; }
+    if (!panel.hidden) render();
   }
 
   function failed(error) {
@@ -110,6 +129,12 @@ ${next ? '<button type="button" class="subtle" data-older>載入較舊通知</bu
     const target = event.target.closest('button');
     if (!target) return;
     target.disabled = true;
+    if (target.dataset.push) {
+      pushStatus = '';
+      try { await devicePush.run(target.dataset.push); } catch (error) { pushStatus = error.message || '推播設定失敗，站內通知不受影響。'; }
+      await showPush();
+      return;
+    }
     try {
       if (target.dataset.read) await markRead({ id: Number(target.dataset.read) });
       else if (target.hasAttribute('data-read-all')) await markRead({ through: items[0].id });
@@ -123,7 +148,16 @@ ${next ? '<button type="button" class="subtle" data-older>載入較舊通知</bu
   });
   document.addEventListener('click', event => { if (!panel.hidden && !event.composedPath().includes(root)) close(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) { close(); button.focus(); } });
-  document.addEventListener('rp:session', refresh);
+  document.addEventListener('rp:session', ({ detail }) => {
+    if (detail === '/logout') devicePush.forget().catch(() => {});
+    refresh();
+  });
+  navigator.serviceWorker?.addEventListener('message', ({ data }) => {
+    if (data?.type !== 'notifications.open') return;
+    openRequested = true;
+    if (root.hidden) location.assign('/home?notifications=1');
+    else refresh();
+  });
   document.addEventListener('rp:realtime', ({ detail }) => { if (['notifications.changed', 'realtime.open', 'realtime.failed', 'realtime.revoked'].includes(detail.type)) refresh(); });
   // 沒有即時連線時的補查：回到畫面且距上次超過 1 分鐘才查，不定時輪詢。
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checkedAt > 60000) refresh(); });

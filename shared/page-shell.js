@@ -13,6 +13,17 @@ const routes = [
     description: '幹部登入後管理公告與隊務', image: 'jiang-wan-an.webp?v=2' },
 ];
 
+// 加入主畫面後的名稱與圖示。刻意使用中性名稱，避免在手機上顯示隊伍身分；不要加入隊名、彩虹或吉祥物。
+const webManifest = {
+  id: '/home', name: '隊務', short_name: '隊務', lang: 'zh-Hant', start_url: '/home', scope: '/', display: 'standalone',
+  background_color: '#ffffff', theme_color: '#475569',
+  icons: [
+    { src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+};
+
 function themedUrl(path, theme, query = '') {
   const params = new URLSearchParams(query);
   if (theme === 'campaign') params.set('theme', 'campaign');

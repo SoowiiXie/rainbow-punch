@@ -1,0 +1,273 @@
+// 2.0 第 5.6 階段：Web Push、訂閱隔離、收件人與中性 PWA。推播服務為模擬，不連外、不使用真實裝置。
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import vm from 'node:vm';
+import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+
+const root = new URL('../', import.meta.url);
+const bundle = readFileSync(new URL('dist/server/index.js', root), 'utf8');
+// 收件人輔助函式與 notify() 沒有對外 API，測試時另外匯出。
+const { default: worker, AccountRealtime, notify, activeMemberAccounts, staffAccounts, permissionAccounts } = await import('data:text/javascript;base64,' + Buffer.from(bundle + '\nexport { notify, activeMemberAccounts, staffAccounts, permissionAccounts };').toString('base64'));
+const db = new DatabaseSync(':memory:');
+db.exec('PRAGMA foreign_keys=ON');
+for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args) };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+const batch = statements => {
+  db.exec('BEGIN');
+  try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
+};
+
+// ---- 模擬推播服務 ----
+const vapidPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const privateJwk = await crypto.subtle.exportKey('jwk', vapidPair.privateKey);
+const publicKey = Buffer.from(await crypto.subtle.exportKey('raw', vapidPair.publicKey)).toString('base64url');
+const sent = [];
+const answers = new Map();
+globalThis.fetch = async (url, init) => {
+  sent.push({ url: String(url), init });
+  const answer = answers.get(String(url)) ?? 201;
+  if (answer === 'down') throw new TypeError('synthetic outage');
+  return new Response(null, { status: answer });
+};
+const pushed = () => sent.splice(0).map(({ url }) => url.split('/').at(-1)).sort();
+
+globalThis.WebSocketRequestResponsePair = class {};
+const objects = new Map();
+const REALTIME = { idFromName: name => name, get: name => ({ fetch: async (url, init) => {
+  if (!objects.has(name)) objects.set(name, new AccountRealtime({ setWebSocketAutoResponse() {}, getWebSockets: () => [] }, env));
+  return objects.get(name).fetch(new Request(url, init));
+} }) };
+const env = { DB: { prepare: statement, batch }, REALTIME, VAPID_PRIVATE_KEY: JSON.stringify(privateJwk), RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+
+const origin = 'https://test.invalid';
+const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const row = (query, ...args) => db.prepare(query).get(...args);
+const count = (table, where = '1') => row('SELECT count(*) n FROM ' + table + ' WHERE ' + where).n;
+for (const n of [1, 2, 3, 4]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 4), n);
+const people = { owner: ['super', null, 1], one: ['member', 'm1', 1], two: ['member', 'm2', 1], race: ['admin', null, 1], plain: ['admin', 'm3', 1], paused: ['member', 'm4', 1], former: ['admin', null, 0] };
+const id = Object.fromEntries(Object.keys(people).map((name, index) => [name, uuid(index + 1)]));
+for (const [name, [role, member, active]] of Object.entries(people)) db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'財務長',?,?,?,0,?)").run(id[name], 'user-' + name, role, active, passwordHashOf('synthetic-pass'), member);
+for (const name of ['race', 'former']) db.prepare("INSERT INTO account_roles(account_id,role_code) VALUES (?,'race')").run(id[name]);
+
+async function call(cookie, path, { method, body, status, from = origin } = {}) {
+  const headers = new Headers({ Origin: from });
+  if (cookie) headers.set('Cookie', cookie);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  const response = await worker.fetch(new Request(origin + path, { headers, method: method ?? (body === undefined ? 'GET' : 'POST'), body: body === undefined ? undefined : JSON.stringify(body) }), env);
+  if (status !== undefined) assert.equal(response.status, status, path + ' ' + (await response.clone().text()).slice(0, 200));
+  return response;
+}
+const data = async (...args) => (await call(...args)).json();
+const signIn = async (name, password = 'synthetic-pass') => (await call(null, '/api/session', { body: { username: 'user-' + name, password }, status: 200 })).headers.get('Set-Cookie').split(';')[0];
+const deviceKeys = async () => ({ p256dh: Buffer.from(await crypto.subtle.exportKey('raw', (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])).publicKey)).toString('base64url'),
+  auth: Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url') });
+const device = async (name, host = 'fcm.googleapis.com') => ({ endpoint: 'https://' + host + '/send/' + name, keys: await deviceKeys() });
+const subscribe = (cookie, subscription, status = 201) => data(cookie, '/api/push/subscribe', { body: subscription, status });
+const check = async (cookie, { endpoint }) => (await data(cookie, '/api/push/check', { body: { endpoint }, status: 200 })).enabled;
+let event = 0;
+const send = (names, extra = {}) => notify(env, { accounts: names.map(name => id[name]), type: 'test.synthetic', title: '合成事件', body: '「合成賽事」合成真名1', url: '/race-entry', key: 'k' + event++, ...extra });
+
+// ---- 訂閱資料驗證 ----
+const phone = await device('one-phone'), laptop = await device('one-laptop', 'updates.push.services.mozilla.com');
+let one = await signIn('one');
+const two = await signIn('two');
+for (const path of ['/api/push', '/api/push/subscribe', '/api/push/check', '/api/push/unsubscribe']) await call(null, path, { body: path === '/api/push' ? undefined : phone, status: 401 });
+assert.deepEqual(await data(one, '/api/push', { status: 200 }), { key: publicKey, devices: 0 }, '預設不啟用');
+for (const endpoint of ['http://fcm.googleapis.com/x', 'https://evil.invalid/x', 'https://fcm.googleapis.com.evil.invalid/x', 'https://evil-push.apple.com.invalid/x', 'https://xnotify.windows.com/x', 'https://fcm.googleapis.com:8443/x', 'https://user@fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://fcm.googleapis.com/' + 'x'.repeat(2100), 'x', 5, null]) await subscribe(one, { ...phone, endpoint }, 400);
+for (const keys of [undefined, {}, { ...phone.keys, auth: 'short' }, { ...phone.keys, p256dh: Buffer.from(new Uint8Array(65).fill(4)).toString('base64url') }]) await subscribe(one, { ...phone, keys }, 400);
+for (const extra of [{ account_id: id.two }, { session_hash: 'x' }]) await subscribe(one, { ...phone, ...extra }, 400);
+await call(one, '/api/push/subscribe', { body: phone, from: 'https://evil.invalid', status: 403 });
+for (const host of ['wns2-sg2p.notify.windows.com', 'web.push.apple.com', 'jmt17.google.com']) await subscribe(two, await device('host-check', host));
+await data(two, '/api/push/unsubscribe', { body: { all: true }, status: 200 });
+assert.equal(count('push_subscriptions'), 0);
+
+// ---- 多裝置與送出 ----
+const oneLaptop = await signIn('one');
+assert.equal((await subscribe(one, phone)).devices, 1);
+assert.equal((await subscribe(one, phone)).devices, 1, '重複訂閱只有一筆');
+assert.equal((await subscribe(oneLaptop, laptop)).devices, 2);
+assert.equal(await send(['one', 'two']), 2);
+assert.equal(sent.length, 2, '只送給有啟用的帳號，未啟用者仍有站內通知');
+for (const { url, init } of sent) {
+  assert.deepEqual([init.method, init.body, init.redirect], ['POST', undefined, 'manual'], '推播不帶任何內容');
+  assert.deepEqual([init.headers.TTL, init.headers.Topic], ['86400', 'notice']);
+  const [, token, key] = init.headers.Authorization.match(/^vapid t=([^,]+), k=(.+)$/);
+  assert.equal(key, publicKey);
+  const [head, claims, signature] = token.split('.');
+  assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, vapidPair.publicKey, Buffer.from(signature, 'base64url'), Buffer.from(head + '.' + claims)));
+  const { aud, exp, sub } = JSON.parse(Buffer.from(claims, 'base64url'));
+  assert.equal(aud, new URL(url).origin);
+  assert.ok(exp > Date.now() / 1000 && exp <= Date.now() / 1000 + 86400 && sub.startsWith('https://'));
+  assert.doesNotMatch(JSON.stringify(init), /合成|race-entry|user-/);
+}
+assert.deepEqual(pushed(), ['one-laptop', 'one-phone']);
+
+// 重複事件不再推播、已讀同步不推播。
+await send(['one'], { key: 'same' }); pushed();
+assert.equal(await send(['one'], { key: 'same' }), 0);
+assert.deepEqual(pushed(), []);
+const inbox = await data(one, '/api/notifications');
+await data(one, '/api/notifications/read', { body: { through: inbox.items[0].id }, status: 200 });
+assert.deepEqual(pushed(), []);
+
+// ---- 跨帳號隔離 ----
+await data(two, '/api/push/unsubscribe', { body: { endpoint: phone.endpoint }, status: 200 });
+assert.equal(count('push_subscriptions', "account_id='" + id.one + "'"), 2, '不能取消別人的裝置');
+await subscribe(two, { endpoint: phone.endpoint, keys: await deviceKeys() }, 409);
+assert.equal(row('SELECT account_id FROM push_subscriptions WHERE endpoint=?', phone.endpoint).account_id, id.one, '只知道網址不能接管');
+assert.deepEqual(await data(two, '/api/push'), { key: publicKey, devices: 0 });
+
+// ---- 停用單一裝置、登出、換帳號 ----
+await data(one, '/api/push/unsubscribe', { body: { endpoint: phone.endpoint }, status: 200 });
+await send(['one']);
+assert.deepEqual(pushed(), ['one-laptop']);
+await subscribe(one, phone);
+await call(oneLaptop, '/api/logout', { body: {}, status: 200 });
+await send(['one']);
+assert.deepEqual(pushed(), ['one-phone'], '登出只移除該裝置');
+// 沒有登出（登入逾時）就換人使用同一個瀏覽器。
+db.exec("UPDATE sessions SET expires_at=1 WHERE account_id='" + id.one + "'");
+await send(['one']);
+assert.deepEqual(pushed(), ['one-phone'], '登入逾時不影響已啟用的推播');
+const twoOnPhone = await signIn('two');
+assert.equal(await check(twoOnPhone, phone), false, '換帳號後不會自動替新帳號啟用');
+await send(['one', 'two']);
+assert.deepEqual(pushed(), [], '舊帳號的通知不再送到這台裝置');
+await subscribe(twoOnPhone, phone);
+await send(['one', 'two']);
+assert.deepEqual(pushed(), ['one-phone']);
+assert.equal(row('SELECT account_id FROM push_subscriptions').account_id, id.two);
+// 同一人重新登入：沿用，並改綁到新的登入，之後登出仍會移除。
+const twoAgain = await signIn('two');
+assert.equal(await check(twoAgain, phone), true);
+await call(twoOnPhone, '/api/logout', { body: {}, status: 200 });
+assert.equal(count('push_subscriptions'), 1);
+await call(twoAgain, '/api/logout', { body: {}, status: 200 });
+assert.equal(count('push_subscriptions'), 0);
+
+// ---- 授權撤銷與停用 ----
+one = await signIn('one');
+await subscribe(one, phone);
+for (const change of ['active=0', 'must_change=1', 'auth_version=auth_version+1']) {
+  db.exec("UPDATE accounts SET " + change + " WHERE id='" + id.one + "'");
+  await send(['one'], { accounts: [id.one] });
+  await objects.get(id.one).fetch(new Request('https://realtime.internal/publish', { method: 'POST', headers: { 'X-RP-Account': id.one, 'X-RP-Push': '1' }, body: '' }));
+  assert.deepEqual(pushed(), [], change);
+  db.exec("UPDATE accounts SET active=1,must_change=0 WHERE id='" + id.one + "'");
+}
+one = await signIn('one');
+assert.equal((await data(one, '/api/push')).devices, 0, '改密碼後舊裝置停止使用');
+assert.equal(await check(one, phone), true, '本人在該裝置重新登入後恢復');
+await send(['one']);
+assert.deepEqual(pushed(), ['one-phone']);
+const owner = await signIn('owner');
+await call(owner, '/api/admin/accounts/' + id.one, { method: 'PATCH', body: { active: false }, status: 200 });
+await call(owner, '/api/admin/accounts/' + id.one, { method: 'PATCH', body: { active: true }, status: 200 });
+await send(['one']);
+assert.deepEqual(pushed(), [], '停用後即使重新啟用，也要本人重新登入才恢復');
+
+// ---- 失效訂閱與傳送失敗 ----
+one = await signIn('one');
+assert.equal(await check(one, phone), true);
+const old = await device('one-old'), down = await device('one-down'), busy = await device('one-busy');
+for (const item of [old, down, busy]) await subscribe(one, item);
+answers.set(old.endpoint, 410); answers.set(down.endpoint, 'down'); answers.set(busy.endpoint, 429);
+const errors = []; const errorLog = console.error; console.error = (...args) => errors.push(args.join(' '));
+const race = await data(owner, '/api/admin/races', { body: { name: '合成賽事' }, status: 201 });
+await call(owner, '/api/admin/races/' + race.id + '/entries', { body: { member_ids: ['m1'] }, status: 200 });
+console.error = errorLog;
+assert.equal(pushed().length, 4);
+assert.equal(count('race_entries'), 1, '推播失敗不影響業務');
+assert.equal((await data(one, '/api/notifications')).items[0].type, 'race.enrolled', '也不影響站內通知');
+assert.equal(count('push_subscriptions', "endpoint LIKE '%one-old'"), 0, '失效訂閱自動移除');
+assert.equal(count('push_subscriptions', "account_id='" + id.one + "'"), 3, '暫時失敗不移除');
+assert.doesNotMatch(errors.join('\n'), /one-|send\//, '紀錄不含訂閱網址');
+await call(owner, '/api/admin/races/' + race.id + '/entries', { body: { member_ids: ['m1'] }, status: 200 });
+assert.deepEqual(pushed(), [], '重複儲存名單不再推播');
+for (let i = 0; i < 12; i++) await subscribe(one, await device('many' + i));
+assert.equal((await data(one, '/api/push')).devices, 10, '每帳號最多 10 台');
+await data(one, '/api/push/unsubscribe', { body: { all: true }, status: 200 });
+
+// ---- 未設定金鑰、沒有 Durable Object ----
+await subscribe(await signIn('two'), phone);
+delete env.REALTIME;
+await send(['two']);
+assert.deepEqual(pushed(), ['one-phone'], '沒有即時服務時由 Worker 直接推播');
+env.REALTIME = REALTIME;
+const secret = env.VAPID_PRIVATE_KEY; delete env.VAPID_PRIVATE_KEY;
+assert.equal((await data(one, '/api/push')).key, null);
+await subscribe(one, laptop, 503);
+assert.equal(await send(['two']), 1, '站內通知照常');
+assert.deepEqual(pushed(), []);
+env.VAPID_PRIVATE_KEY = secret;
+
+// ---- 收件人 ----
+const names = ids => ids.map(value => Object.keys(id).find(name => id[name] === value)).sort();
+assert.deepEqual(names(await activeMemberAccounts(env.DB)), ['one', 'plain', 'two'], '不含停用隊員與沒有主檔的帳號');
+assert.deepEqual(names(await staffAccounts(env.DB)), ['owner', 'plain', 'race']);
+assert.deepEqual(names(await permissionAccounts(env.DB, 'race')), ['owner', 'race'], '依權限而非職稱');
+assert.deepEqual(names(await permissionAccounts(env.DB, 'finance')), ['owner']);
+assert.throws(() => permissionAccounts(env.DB, '財務長'), TypeError);
+assert.throws(() => permissionAccounts(env.DB), TypeError);
+assert.equal(await send([], { accounts: await staffAccounts(env.DB) }), 3);
+assert.equal(await send([], { accounts: [id.former] }), 0, '停用帳號不通知');
+assert.equal(await notify(env, { members: ['m1', 'm2'], type: 'test.synthetic', title: '多人', key: 'many' }), 2);
+assert.equal(await notify(env, { members: ['m1', 'm2'], type: 'test.synthetic', title: '多人', key: 'many' }), 0);
+pushed();
+
+// ---- 訂閱資料不外流 ----
+const mcp = async (name, args) => (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).text();
+const outputs = [await mcp('site_export', { action: 'download' }), await mcp('account_query', {}), await mcp('site_query', { section: 'members' }), await (await call(owner, '/api/admin/export')).text(), await (await call(owner, '/api/admin/accounts')).text(), JSON.stringify(db.prepare('SELECT * FROM audit_log').all())];
+for (const text of outputs) assert.doesNotMatch(text, /googleapis|push_subscriptions|p256dh/);
+assert.doesNotMatch(bundle + JSON.stringify(await data(one, '/api/push')), new RegExp(privateJwk.d));
+db.prepare('DELETE FROM sessions WHERE account_id=?').run(id.two);
+db.prepare('DELETE FROM accounts WHERE id=?').run(id.two);
+assert.equal(count('push_subscriptions'), 0, '刪除帳號一併清除');
+
+// ---- Service Worker：中性內容、不快取 ----
+const serviceWorker = await (await call(null, '/sw.js', { status: 200 })).text();
+assert.equal((await call(null, '/sw.js')).headers.get('Cache-Control'), 'no-store');
+const listeners = {};
+const shown = [], opened = [];
+let windows = [];
+const self = { addEventListener: (name, handler) => { listeners[name] = handler; }, skipWaiting() {}, registration: { showNotification: async (...args) => { shown.push(args); } },
+  clients: { claim: async () => {}, matchAll: async () => windows, openWindow: async url => { opened.push(url); } } };
+vm.runInNewContext(serviceWorker, { self });
+assert.deepEqual(Object.keys(listeners).sort(), ['activate', 'install', 'notificationclick', 'push'], '沒有 fetch 事件，不攔截也不快取任何回應');
+assert.doesNotMatch(serviceWorker.replace(/^\s*\/\/.*$/gm, ''), /caches|indexedDB|彩虹|rainbow|campaign/i);
+const fire = async (name, extra = {}) => { let work; listeners[name]({ waitUntil: promise => { work = promise; }, ...extra }); await work; };
+await fire('push', { data: { text: () => '彩虹重擊 合成真名1 欠費 500', json: () => ({ title: '彩虹重擊' }) } });
+assert.equal(shown[0][0], '隊務通知');
+assert.equal(shown[0][1].body, '您有一則新通知，請登入查看。');
+assert.doesNotMatch(JSON.stringify(shown), /彩虹|rainbow|合成|500|campaign/i);
+await fire('notificationclick', { notification: { close() {} } });
+assert.deepEqual(opened, ['/home?notifications=1']);
+const messages = [];
+windows = [{ postMessage: message => messages.push(message), focus: async () => {} }];
+await fire('notificationclick', { notification: { close() {} } });
+assert.deepEqual([opened.length, messages[0].type], [1, 'notifications.open']);
+
+// ---- PWA ----
+const manifestResponse = await call(null, '/manifest.webmanifest', { status: 200 });
+assert.match(manifestResponse.headers.get('Content-Type'), /application\/manifest\+json/);
+const manifest = await manifestResponse.json();
+assert.deepEqual([manifest.name, manifest.short_name, manifest.display, manifest.start_url], ['隊務', '隊務', 'standalone', '/home']);
+assert.doesNotMatch(JSON.stringify(manifest), /彩虹|rainbow|campaign/i);
+for (const src of [...manifest.icons.map(icon => icon.src), shown[0][1].icon, shown[0][1].badge, '/app/icon-180.png']) {
+  const icon = await call(null, src, { status: 200 });
+  assert.equal(icon.headers.get('Content-Type'), 'image/png', src);
+}
+const html = await (await call(null, '/home')).text();
+assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
+assert.match(html, /apple-mobile-web-app-title" content="隊務"/);
+assert.match(html, /彩虹重擊/, '網站內原有品牌保留');
+console.log('通過：推播訂閱隔離、多裝置、換帳號、停用、去重、失效清除、收件人、中性內容與 PWA。');

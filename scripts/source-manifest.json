@@ -9,6 +9,8 @@
     "shared/request.js",
     "modules/realtime/server.js",
     "modules/notifications/server.js",
+    "modules/notifications/recipients.js",
+    "modules/notifications/push.js",
     "auth/login.js",
     "auth/line-login.js",
     "auth/registration.js",
@@ -100,7 +102,11 @@
     ],
     "notificationScript": [
       "modules/realtime/client.js",
+      "modules/notifications/push-client.js",
       "modules/notifications/client.js"
+    ],
+    "serviceWorkerScript": [
+      "modules/notifications/service-worker.js"
     ],
     "feeScript": [
       "modules/fees/public.js"

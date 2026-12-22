@@ -75,6 +75,7 @@ Cloudflare 無法讀回 secret 值，請從原始來源存進密碼管理器：
 - [ ] `GOOGLE_SHEETS_SERVICE_ACCOUNT`，及試算表對該服務帳號的分享
 - [ ] `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`
 - [ ] `LINE_LOGIN_CHANNEL_SECRET`（Channel ID 在 `wrangler.jsonc`）
+- `VAPID_PRIVATE_KEY`（背景推播）**不需備份**：遺失時重新產生，並清空 `push_subscriptions`，使用者重新啟用即可
 - [ ] `RIVER_INITIAL_CAMERAS`、`RP_MCP_OWNER_EMAIL` 等有設定的其他變數
 - [ ] MCP 轉送的 Sites 專案、`RP_MCP_RELAY_URL` 與 `RP_MCP_RELAY_PRIVATE_KEY`
 - [ ] LINE Developers：Provider／Channel、Callback URL、Webhook URL、連結的官方帳號
@@ -96,4 +97,6 @@ node scripts/backup/restore.mjs --from ~/rp-private-backup-1.0 --config restore.
 
 之後設定 secrets、`npm run build`、`npx wrangler@4 deploy --config restore.json`。`restore.json` 放在 Repository 根目錄才能對到 `dist/`。
 網域改變時，另需更新 LINE 的 Callback／Webhook URL、`publicSiteOrigin` 與 `RP_MCP_RELAY_ORIGIN`。
+`wrangler.jsonc` 內的 Durable Object 設定（`REALTIME`）會隨部署自動建立，沒有資料需要還原。
+備份含 `push_subscriptions`（裝置推播位址，請與其他個資同樣保密）。還原成另一個網站時請先清空這張表，且不要沿用正式站的推播金鑰，避免兩邊重複推播。
 登入階段與限流紀錄不帶回。還原中途失敗時，刪掉新資源重建再執行。

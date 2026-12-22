@@ -77,7 +77,7 @@ async function api(path, method = 'GET', payload) {
   const body = await response.json();
   if (!response.ok) throw new ApiError(response.status, body.error ?? '操作失敗。');
   // 登入狀態改變時，讓共用頁首的通知鈴鐺重新確認。
-  if (method === 'POST' && ['/session', '/logout', '/password'].includes(path)) document.dispatchEvent(new Event('rp:session'));
+  if (method === 'POST' && ['/session', '/logout', '/password'].includes(path)) document.dispatchEvent(new CustomEvent('rp:session', { detail: path }));
   return body;
 }
 

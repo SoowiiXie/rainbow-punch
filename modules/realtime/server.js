@@ -30,10 +30,12 @@ async function realtimeConnect(request, env, url) {
 
 // 各模組共用：通知這些帳號的已連線頁面「某類資料更新了」。
 // type 如 'notifications.changed'；ref 選填，只放業務資料的識別碼，不放內容。
-async function realtimePublish(env, accountIds, type, ref) {
-  if (!env.REALTIME) return;
+// push 只供 notify() 使用：同時推播到該帳號已啟用的裝置。
+async function realtimePublish(env, accountIds, type, { ref, push = false } = {}) {
   if (!/^[a-z]+(?:[._][a-z]+)+$/.test(type) || (ref !== undefined && !/^[\w:-]{1,100}$/.test(ref))) throw new TypeError('Invalid realtime event');
-  await realtimeSend(env, accountIds, JSON.stringify({ type, ...(ref === undefined ? {} : { ref }) }));
+  // 沒有 Durable Object 時少了即時更新，推播改由 Worker 直接送；免費方案每次最多 50 個對外請求，故限制人數。
+  if (!env.REALTIME) { if (push) for (const id of accountIds.slice(0, 4)) await pushToAccount(env, id); return; }
+  await realtimeSend(env, accountIds, JSON.stringify({ type, ...(ref === undefined ? {} : { ref }) }), push);
 }
 
 // 登出、改密碼、停用或權限變更後，關閉已失效的連線。漏接也不會洩漏：每次送出事件前都會重新驗證。
@@ -41,9 +43,9 @@ async function realtimeRecheck(env, accountId) {
   if (env.REALTIME) await realtimeSend(env, [accountId], '');
 }
 
-async function realtimeSend(env, accountIds, message) {
+async function realtimeSend(env, accountIds, message, push = false) {
   const results = await Promise.allSettled([...new Set(accountIds)].map(id =>
-    realtimeStub(env, id).fetch('https://realtime.internal/publish', { method: 'POST', headers: { 'X-RP-Account': id }, body: message })));
+    realtimeStub(env, id).fetch('https://realtime.internal/publish', { method: 'POST', headers: { 'X-RP-Account': id, ...(push ? { 'X-RP-Push': '1' } : {}) }, body: message })));
   const failed = results.filter(result => result.status === 'rejected' || !result.value.ok).length;
   if (failed) console.error('Realtime publish failed', failed);
 }
@@ -62,7 +64,10 @@ class AccountRealtime {
   async fetch(request) {
     const account = request.headers.get('X-RP-Account');
     if (new URL(request.url).pathname === '/publish') {
-      await this.deliver(account, await request.text());
+      // 兩種送達方式互不影響；推播是這次請求內的一次性連線，完成後物件照常休眠。
+      const results = await Promise.allSettled([this.deliver(account, await request.text()),
+        ...(request.headers.has('X-RP-Push') ? [pushToAccount(this.env, account)] : [])]);
+      for (const { reason } of results) if (reason) console.error('Realtime delivery failed', reason.name, reason.message);
       return new Response(null, { status: 204 });
     }
     const sockets = this.state.getWebSockets();
