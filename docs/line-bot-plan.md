@@ -81,5 +81,6 @@
 - 綁定資料表 `line_bindings(line_user_id, member_id UNIQUE, bound_at)`。綁定只用於辨識，不授予任何額外權限；失敗訊息一律不透露編號是否存在。
 - 注意：排船沿用 `publicDispatch()`，其 SQL 上限為 60 艘（未來場次優先）。姓名篩選只比對座位上公開的名字，不查隊員主檔，以免洩漏暱稱與真名的對應。
 - 幹部解除綁定（2026-12-21 站主決定，已完成）：做在後台隊員清單。`GET /api/admin/member-profiles` 以 LEFT JOIN 帶出 `line_bound_at`、`line_name`、`line_picture`（`line_user_id` 不輸出）；`DELETE /api/admin/member-profiles/:id/line-binding` 解除，僅 super 可用。
+- 後台聯絡輔助（2026-12-22）：隊員「編輯一般資料」中，點 LINE 名稱會複製（供幹部到 LINE 搜尋）；已填社群帳號者另有「開啟 LINE／Instagram」按鈕（`https://line.me/ti/p/~ID`、`https://www.instagram.com/帳號/`）。LINE 的 userId 無法用來開啟一對一聊天；對方關閉 ID 搜尋時 LINE 連結是否可用尚待實測。
 - LINE 個資：綁定成功時呼叫 Profile API，只存顯示名稱（最多 100 字）與頭像網址（僅接受 LINE 官方圖床 `*.line-scdn.net`（https），後台頁 CSP 只開放此網域），不存狀態訊息、不複製圖檔。取不到不影響綁定。「我的綁定」會順便更新（補舊綁定、名稱變更）。解除綁定（隊員自己或幹部）即整列刪除。綁定成功訊息已告知會記錄名稱與頭像。名稱可被本人隨時改，只供核對，不作為身分依據。
 - 接手：下一階段為公告推播；尚未定案項目見上方清單。

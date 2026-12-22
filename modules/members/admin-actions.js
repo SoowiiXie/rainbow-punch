@@ -71,6 +71,21 @@ async function membersAdminClick(action, id, button) {
       case 'edit-member':
         editMember(session.memberProfiles.find(member => member.member_id === id));
         break;
+      case 'member-line-copy': {
+        const name = session.memberProfiles.find(item => item.member_id === id)?.line_name;
+        if (!name) break;
+        try { await navigator.clipboard.writeText(name); message('已複製 LINE 名稱：' + name); } catch { prompt('請手動複製 LINE 名稱：', name); }
+        break;
+      }
+      case 'member-social-open': {
+        const member = session.memberProfiles.find(item => item.member_id === id);
+        const account = String(member?.social_account ?? '').trim().replace(/^@/, '');
+        if (!account) break;
+        const url = member.social_type === 'line' ? 'https://line.me/ti/p/~' + encodeURIComponent(account)
+          : member.social_type === 'instagram' ? 'https://www.instagram.com/' + encodeURIComponent(account) + '/' : '';
+        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+        break;
+      }
       case 'member-line-unbind': {
         const member = session.memberProfiles.find(item => item.member_id === id);
         if (!member || !confirm('確定解除 #' + formatSerial(member.serial_no) + ' ' + raceMemberName(member) + ' 的 LINE 綁定？對方之後可以重新綁定。')) break;
