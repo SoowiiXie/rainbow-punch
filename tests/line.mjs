@@ -97,14 +97,14 @@ assert.match(JSON.parse(sent[0].init.body).messages[0].text, /沒有有效公告
 const addMember = db.prepare("INSERT INTO dispatch_members(id,serial_no,name,nickname,weight,preference,active,notes) VALUES (?,?,'真名',?,?,?,?,'')");
 for (const m of [['m1', 1, '測試甲', 65.5, 'R', 1], ['m2', 2, '測試乙', null, 'L', 1], ['m3', 3, '停用者', 70, 'R', 0]]) addMember.run(...m);
 const ask = async text => { const q = event(text); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages[0].text : null; };
-assert.match(await ask('隊員 測試甲'), /^#001 測試甲$/);
-assert.match(await ask('查隊員 2'), /^#002 測試乙$/);
-assert.match(await ask('隊員 #1'), /#001/);
-assert.match(await ask('隊員 停用'), /找不到/);
-assert.match(await ask('隊員'), /請輸入編號或暱稱/);
+// 不能用 Bot 查詢其他隊員。
+for (const text of ['隊員 測試甲', '查隊員 2', '隊員 #1', '隊員']) {
+  const answer = await ask(text);
+  assert.match(answer, /先用 LINE 註冊/, text);
+  assert.doesNotMatch(answer, /測試甲|測試乙|#00/, text);
+}
 const askGroup = async text => { const q = event(text, { type: 'group', groupId: 'G1', userId: 'U9' }); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages[0].text : null; };
 assert.equal(await askGroup('隊員們好啊'), null, '閒聊不觸發');
-assert.doesNotMatch(await ask('隊員 測試'), /停用者|social/);
 
 const camera = (id, watch) => ({ id, location: '合成碼頭', name: '合成' + id, source_name: 's', source_code: 'c', provider: 'p', image_url: '', watch_url: watch, mode: 'link', active: true, sort_order: 1, description: '' });
 env.RIVER_INITIAL_CAMERAS = JSON.stringify([camera('pb113', 'https://example.invalid/watch'), camera('dajia', 'https://example.invalid/dajia'), camera('other', 'https://example.invalid/x')]);
@@ -144,9 +144,8 @@ assert.equal(m[0].contents.contents.length, 5, '每頁 5 艘');
 assert.match(m[1].text, /共 7 艘船（第 1\/2 頁）/);
 assert.equal(m[1].quickReply.items[0].action.text, '排船 第2頁');
 const all1 = JSON.stringify(m[0]);
-assert.match(all1, /隊員甲1/); assert.match(all1, /合成碼頭1/); assert.doesNotMatch(all1, /過去船|隱藏船|昨日碼頭/);
+assert.doesNotMatch(all1, /隊員甲1|隊員乙|合成教練|合成舵手| kg/, '即使舊設定為公開也不顯示名單'); assert.match(all1, /合成碼頭1/); assert.doesNotMatch(all1, /過去船|隱藏船|昨日碼頭/);
 assert.ok(JSON.stringify(m[0]).length < 50000, 'Flex 小於 50KB：' + JSON.stringify(m[0]).length);
-assert.match(all1, /他船/); assert.match(all1, /舵手 合成舵手（70 kg・均可）/); assert.match(all1, /左重/);
 m = await msgs('排船 第2頁');
 assert.equal(m[0].contents.contents.length, 2); assert.equal(m[1].quickReply, undefined);
 m = await msgs('排船 第9頁'); assert.match(m[0].text, /只有 2 頁/);
@@ -155,17 +154,10 @@ m = await msgs('排船 ' + d);
 assert.equal(m[0].contents.contents.length, 1); assert.match(JSON.stringify(m[0]), /船3/);
 m = await msgs('排船 ' + day(-1));
 assert.match(JSON.stringify(m[0]), /過去船/, '指定日期可查過去');
-m = await msgs('排船 隊員甲4');
-assert.equal(m[0].contents.contents.length, 1); assert.match(JSON.stringify(m[0]), /fff0a8/, '命中座位標示');
-m = await msgs('排船 隊員乙'); assert.match(m[1].text, /「隊員乙」共 7 艘/);
-m = await msgs('排船 不存在的人'); assert.match(m[0].text, /沒有符合「不存在的人」/);
+m = await msgs('排船 隊員甲4'); assert.match(m[0].text, /目前不公開/); assert.doesNotMatch(m[0].text, /隊員甲4/);
 m = await msgs('排船 13/45'); assert.match(m[0].text, /日期格式看不懂/);
-db.exec("UPDATE site_settings SET value='0' WHERE key='dispatch.namesPublic'");
-m = await msgs('排船'); assert.doesNotMatch(JSON.stringify(m[0]), /隊員甲1|隊員乙/); assert.match(JSON.stringify(m[0]), /尚未開放名單/);
-m = await msgs('排船 隊員乙'); assert.match(m[0].text, /尚未開放排船名單/);
 assert.equal(await askGroup('排船表好難看'), null, '一般聊天不觸發');
 
-db.exec("UPDATE site_settings SET value='1' WHERE key='dispatch.namesPublic'");
 makeBoat('mine', { date: day(1), venue: '合成碼頭M' }, '我的船', ['測試甲', '別人']);
 const as = async (text, source) => { const q = event(text, source); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages : null; };
 const u1 = { type: 'user', userId: 'U1' }, u2 = { type: 'user', userId: 'U2' }, group = { type: 'group', groupId: 'G1', userId: 'U1' };
@@ -174,7 +166,6 @@ assert.match((await as('綁定', u1))[0].text, /綁定 編號 暱稱/);
 assert.match((await as('綁定 1 錯的暱稱', u1))[0].text, /編號與暱稱不符/);
 assert.match((await as('綁定 3 停用者', u1))[0].text, /編號與暱稱不符/, '停用隊員不能綁定');
 assert.match((await as('綁定 99 測試甲', u1))[0].text, /編號與暱稱不符/);
-assert.match((await as('排船 自己', u1))[0].text, /還沒綁定/);
 assert.match((await as('綁定 1 測試甲', u1))[0].text, /綁定完成：#001 測試甲/);
 assert.match((await as('綁定 2 測試乙', u1))[0].text, /你已綁定 #001/, '已綁定者不能覆蓋');
 assert.match((await as('綁定 #1 測試甲', u2))[0].text, /已綁定其他 LINE 帳號/, '一名隊員只能綁一個 LINE');
@@ -187,11 +178,7 @@ assert.match((await as('我的綁定', u1))[0].text, /#001 測試甲/);
   assert.ok(!JSON.stringify(row).includes('不該存'), '不存狀態訊息');
 }
 assert.match((await as('綁定狀態', u2))[0].text, /尚未綁定/);
-let mine = await as('排船 自己', u1);
-assert.equal(mine[0].contents.contents.length, 1); assert.match(JSON.stringify(mine[0]), /我的船[\s\S]*fff0a8/);
-assert.match(mine[1].text, /你的共 1 艘/);
-assert.match((await as('排船 自己', group))[0].contents.contents[0].header.contents[2].text, /我的船/, '群組內已綁定者也可查自己');
-assert.match((await as('排船 自己', u2))[0].text, /還沒綁定/);
+for (const source of [u1, u2, group]) assert.match((await as('排船 自己', source))[0].text, /目前不公開/);
 assert.match((await as('解除綁定', group))[0].text, /只能在私人聊天/);
 assert.match((await as('解除綁定', u2))[0].text, /沒有綁定/);
 assert.match((await as('解除綁定', u1))[0].text, /已解除與 #001 測試甲/);
@@ -210,7 +197,6 @@ profilePicture = 'https://obs.line-scdn.net/0hAbc/x?type=1';
 await as('我的綁定', u2);
 assert.equal(db.prepare('SELECT picture_url FROM line_bindings WHERE member_id=(SELECT id FROM dispatch_members WHERE serial_no=1)').get().picture_url, 'https://obs.line-scdn.net/0hAbc/x?type=1', 'LINE 其他圖床子網域可儲存');
 profilePicture = 'https://profile.line-scdn.net/abc123/def';
-assert.match((await as('排船 自己', u1))[0].text, /還沒綁定/);
 
 const member1 = () => db.prepare("SELECT nickname,name,weight,preference,notes,version FROM dispatch_members WHERE id='m1'").get();
 const v0 = member1().version;
@@ -236,7 +222,9 @@ assert.match((await as('改槳側 隨便', u2))[0].text, /槳側請輸入/);
 assert.equal(member1().preference, 'both');
 assert.match((await as('改暱稱 新甲', u2))[0].text, /已更新暱稱：#001 新甲/);
 assert.equal(member1().nickname, '新甲'); assert.equal(member1().name, '真名', '真名不受影響'); assert.equal(member1().notes, '');
-assert.match((await as('隊員 新甲', u2))[0].text, /#001 新甲/);
+assert.match((await as('隊員', u2))[0].text, /你的資料：#001 新甲・70.5 kg・均可/);
+assert.match((await as('隊員 測試乙', u2))[0].text, /你的資料：#001/, '指定他人也只回本人');
+assert.match((await as('隊員 2', { type: 'group', groupId: 'G1', userId: 'U2' }))[0].text, /只能在私人聊天/);
 assert.match((await as('改體重 清除', u2))[0].text, /體重未知/);
 assert.equal(member1().weight, null);
 assert.ok(member1().version > v0, '版本遞增');
@@ -254,7 +242,6 @@ assert.match((await as('改體重 66kg', u1))[0].text, /66 kg/);
 assert.match((await as('改槳側右', u1))[0].text, /右槳/);
 assert.match((await as('改暱稱新乙', u1))[0].text, /已更新暱稱：#002 新乙/);
 assert.match((await as('隊員2', u1))[0].text, /#002 新乙/);
-assert.match((await as('查隊員2', u1))[0].text, /#002 新乙/);
 assert.equal(await as('改暱稱好麻煩', group), null, '群組閒聊不觸發');
 assert.equal(await as('綁定好麻煩', group), null);
 assert.equal(await as('改體重好難', group), null);
@@ -270,15 +257,18 @@ for (const word of ['說明', 'help', '指令']) {
   const help = JSON.stringify(message);
   assert.ok(help.length < 50000);
   assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
-  for (const key of ['排船 12/25', '排船 阿水', '排船 自己', '公告', '天氣', '隊員 阿水', '綁定 12 阿水', '只需要綁定一次', '我的繳費', '改體重', '改槳側', '改暱稱', '我的綁定', '解除綁定']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  for (const key of ['排船 12/25', '公告', '天氣', '只需要註冊一次', '/members', '我的繳費', '改體重', '改槳側', '改暱稱']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
 }
 
 // 我的繳費
 const uNew = { type: 'user', userId: 'U9' };
 assert.match((await as('我的繳費', group))[0].text, /只能在私人聊天/);
 assert.equal(await as('繳費', group), null, '群組單說「繳費」不觸發');
-assert.match((await as('我的繳費', uNew))[0].text, /尚未綁定[\s\S]*綁定 編號 暱稱[\s\S]*\/fees/);
+assert.match((await as('我的繳費', uNew))[0].text, /先用 LINE 註冊網站帳號[\s\S]*\/members/);
 assert.match((await as('我的繳費', u1))[0].text, /沒有應繳項目/);
+// 只有編號暱稱綁定、沒有網站帳號者不能查繳費。
+db.prepare("INSERT INTO line_bindings(line_user_id,member_id,bound_at) VALUES ('U8','m3','t')").run();
+assert.match((await as('我的繳費', { type: 'user', userId: 'U8' }))[0].text, /先用 LINE 註冊網站帳號/);
 const m2 = db.prepare('SELECT id FROM dispatch_members WHERE serial_no=2').get().id;
 const feeNow = '2026-12-01T00:00:00Z';
 const addFee = (id, name, amount, kind, active, created) => db.prepare('INSERT INTO fee_items(id,name,default_amount,active,version,created_at,updated_at,fee_kind) VALUES (?,?,?,?,1,?,?,?)').run(id, name, amount, active, created, feeNow, kind);
@@ -303,7 +293,7 @@ db.prepare("INSERT INTO fee_entries(fee_id,member_id,amount_override,version,cre
   const open = (await as('我的繳費', u1))[0];
   const openJson = JSON.stringify(open);
   assert.ok(!openJson.includes('尚未開放'));
-  assert.ok(openJson.includes('https://rainbow-punch.e64009117.workers.dev/fees?member=2&fee=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'), '未繳項目帶入編號與收費項目');
+  assert.ok(openJson.includes('https://rainbow-punch.e64009117.workers.dev/fees?fee=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'), '未繳項目帶入收費項目');
   assert.ok(!openJson.includes('fee=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'), '已繳項目不放登記連結');
   assert.ok(openJson.includes('"label":"開啟繳費網頁"'));
   assert.ok(openJson.length < 50000);

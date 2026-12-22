@@ -36,12 +36,11 @@ async function draftRace(db, id) {
   return race;
 }
 
-// Stage 7: super admins run every race; a general admin (race officer) only
-// races they are assigned to in race_officers. Assignment itself, field
-// definitions and permanent profiles stay super-only.
+// race 權限可管理全部賽事；其他一般幹部只能處理 race_officers 指派給自己的賽事。
+// 指派等同授權，仍僅限超級管理員。
 async function requireRaceAccess(db, raceId, account) {
   const race = await draftRace(db, raceId);
-  if (account.role !== 'super') {
+  if (!can(account, 'race')) {
     requireValue(await sql(db,
       'SELECT 1 FROM race_officers WHERE race_id=? AND account_id=?', raceId, account.id).first(),
       403, '你未被指派這場賽事。');
@@ -64,7 +63,7 @@ async function raceOfficersOf(db, raceIds) {
 // Compatibility read projection; no legacy definitions are read or written.
 async function raceFieldApi(request, db, method, raceId, fieldId, account) {
   const race = await requireRaceAccess(db, raceId, account);
-  requireValue(method === 'GET' && !fieldId, account.role === 'super' ? 405 : 403,
+  requireValue(method === 'GET' && !fieldId, can(account, 'race') ? 405 : 403,
     '賽事欄位已固定，不提供欄位設定。');
   return json({ fields: raceFieldViews(race) });
 }
@@ -135,7 +134,8 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
           birthday: row.profile_birthday, updated_at: row.profile_updated_at },
         attachments: attachments.results.filter(item => item.member_id === row.member_id),
         ...maskedFieldState({ ...row, profile_national_id }, race) })),
-      members: members.results.map(row => ({ ...row, active: Boolean(row.active),
+      // 單一賽事的賽務可選人，但未入選者只提供暱稱。
+      members: members.results.map(row => ({ ...row, name: can(account, 'race') || enrolled.has(row.id) || !row.nickname ? row.name : '', active: Boolean(row.active),
         enrolled: enrolled.has(row.id) })),
       fields: raceFieldViews(race), groups: readRaceGroups(race) });
   }
@@ -302,7 +302,7 @@ async function raceOfficerApi(request, db, method, raceId, account) {
   for (const accountId of unique) {
     requireValue(await sql(db,
       "SELECT id FROM accounts WHERE id=? AND role='admin' AND active=1", accountId).first(),
-      400, '賽務須為啟用中的一般管理員帳號。');
+      400, '賽務須為啟用中的一般幹部帳號。');
   }
   const current = await sql(db, 'SELECT account_id FROM race_officers WHERE race_id=?', raceId).all();
   const currentIds = new Set(current.results.map(row => row.account_id));

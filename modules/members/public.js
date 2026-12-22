@@ -9,12 +9,3 @@ function memberPage(view) {
 <div id="member-app" data-view="${view}">${siteLoading('正在載入…')}</div>
 <noscript>請啟用 JavaScript。</noscript></main>`;
 }
-
-// LINE Bot 用編號或暱稱查隊員：只回編號與暱稱（供 Bot 綁定辨識），不含體重、槳側等個人資料。
-async function memberLookup(db, query, limit) {
-  const keyword = query.trim();
-  const serialKeyword = /^#?\d+$/.test(keyword) ? String(Number(keyword.replace(/^#/, ''))) : keyword;
-  const like = '%' + keyword.replace(/[\\%_]/g, char => '\\' + char) + '%';
-  return (await sql(db, "SELECT serial_no,nickname FROM dispatch_members WHERE active=1 AND (nickname LIKE ? ESCAPE '\\' OR CAST(serial_no AS TEXT)=?) ORDER BY serial_no LIMIT ?",
-    like, serialKeyword, limit).all()).results;
-}

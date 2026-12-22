@@ -2,7 +2,6 @@ async function api(request, env, url) {
   const db = env.DB;
   const path = url.pathname;
   const method = request.method;
-  if (path === '/api/fees') return publicFeeApi(request,env,url,method);
   if (path === '/api/notices' && method === 'GET') {
     const requested = url.searchParams.get('theme');
     const theme = requested === 'campaign' && (await readThemes(db)).campaign_enabled ? 'campaign' : 'official';
@@ -28,14 +27,15 @@ async function api(request, env, url) {
   if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
-  // 以下（含自行解除 LINE 綁定）僅限幹部；隊員本人 API 須放在此行之前並檢查本人身分。
+  if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
+  // 以下（含自行解除 LINE 綁定）僅限幹部；各功能另以 requirePermission() 檢查功能權限。隊員本人 API 須放在此行之前並檢查本人身分。
   requireStaff(account);
   if (path === '/api/line-login/unlink' && method === 'POST') {
     await bodyOf(request);
     return lineLoginUnlink(db, account);
   }
   if (path === '/api/admin/theme') {
-    requireValue(account.role === 'super', 403, '僅超級管理員可管理首頁主題。');
+    requirePermission(account, 'administration');
     if (method === 'GET') return json(themeView(await readThemes(db)));
     if (method === 'PATCH') return json(await writeThemes(db, await bodyOf(request), account));
     throw new RequestError(405, '此操作不適用。');

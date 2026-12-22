@@ -438,11 +438,11 @@ try {
   const memberPage = await raw('/race-entry', { cookie: cookieA });
   assert.equal(memberPage.status, 200);
   assert.match(memberPage.text, /合成修訂賽事/);
-  assert.match(memberPage.text, /<strong>合成隊員<\/strong>/);
+  // 連結未經登入：不回顯姓名等既有內容，也不提供證號欄位。
+  assert.doesNotMatch(memberPage.text, /合成隊員|synthetic-contact-111|合成緊急聯絡人|synthetic-emergency|1990-01-02/);
   assert.doesNotMatch(memberPage.text, /合成隊員乙/);
   assert.match(memberPage.text, /參賽組別：公開組/);
   assert.match(memberPage.text, /必填欄位已齊全/);
-  assert.match(memberPage.text, /如有錯誤可直接修改後送出/);
   assert.match(memberPage.text, /個資告知（占位/);
   assert.doesNotMatch(memberPage.text, /interest_status|參賽意願/);
   assert.doesNotMatch(memberPage.text, new RegExp(tokenA));
@@ -459,7 +459,8 @@ try {
   };
   assert.doesNotMatch(memberPage.text, /A200000000|A2•/, '補件頁不回顯證號');
   assert.match(memberPage.text, /已填寫，留空不變更/);
-  for (const field of ['name','national_id','contact','emergency_name','emergency_phone','birthday'])
+  assert.doesNotMatch(memberPage.text, /profile_national_id/);
+  for (const field of ['name','contact','emergency_name','emergency_phone','birthday'])
     assert.match(memberPage.text, new RegExp('name="profile_' + field + '"'));
   assert.doesNotMatch(memberPage.text, new RegExp('name="field_' + textFieldId + '"'));
   assert.doesNotMatch(memberPage.text, /legacy-stale-contact/);
@@ -481,13 +482,15 @@ try {
   valid.set('profile_emergency_name','合成緊急聯絡人');
   valid.set('profile_emergency_phone','0900000000');
   valid.set('profile_birthday','1990-01-02');
-  valid.set('profile_national_id','');
   valid.set('member_id','synthetic-member-2');
   assert.equal((await submit(valid, 'https://other.invalid')).status, 403);
+  const nationalAttack = new URLSearchParams(versions);
+  nationalAttack.set('profile_national_id','A800000000');
+  assert.equal((await submit(nationalAttack)).status, 400, '補件連結不能寫入證號');
   const submitted = await submit(valid);
   assert.equal(submitted.status, 303, submitted.text);
   assert.equal(submitted.headers.get('Location'), '/race-entry?saved=1');
-  assert.equal(sqlite.prepare('SELECT national_id FROM member_profiles WHERE member_id=?').get('synthetic-member').national_id, 'A200000000', '留空不清除證號');
+  assert.equal(sqlite.prepare('SELECT national_id FROM member_profiles WHERE member_id=?').get('synthetic-member').national_id, 'A200000000', '補件不影響證號');
   assert.equal((await submit(valid)).status, 409, 'old form cannot overwrite newer profile');
   entryData = await request(entriesPath, 200, superActor);
   mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
@@ -505,13 +508,13 @@ try {
   assert.equal(sqlite.prepare('SELECT value FROM race_field_values WHERE id=?').get('legacy-override').value, 'legacy-stale-contact');
   const refreshed = await raw('/race-entry?saved=1', { cookie: cookieA });
   assert.match(refreshed.text, /補件成功/);
-  assert.match(refreshed.text, /synthetic-contact-r2/);
+  assert.doesNotMatch(refreshed.text, /synthetic-contact-r2|0900000000/);
   const clear = formVersions(refreshed);
   clear.set('profile_contact','');
   clear.set('profile_name','合成隊員');
   assert.equal((await submit(clear)).status, 303);
   assert.equal((await request(entriesPath, 200, superActor)).entries.find(e => e.id === mineEntry.id)
-    .fields.find(f => f.field_id === carriedId).value, null, 'cleared master is not replaced by legacy value');
+    .fields.find(f => f.field_id === carriedId).value, 'synthetic-contact-r2', '留空不變更既有資料');
   const restore = formVersions(await raw('/race-entry', { cookie: cookieA }));
   restore.set('profile_contact','synthetic-contact-r2');
   assert.equal((await submit(restore)).status, 303);
@@ -528,8 +531,8 @@ try {
   const exchangeB = await raw('/race-entry/' + tokenOf(linkB.url));
   const cookieB = exchangeB.headers.get('Set-Cookie').split(';')[0];
   const pageB = await raw('/race-entry', { cookie: cookieB });
-  assert.match(pageB.text, /乙（合成隊員乙）/);
-  assert.doesNotMatch(pageB.text, /<strong>合成隊員<\/strong>/);
+  assert.match(pageB.text, /<strong>乙<\/strong>/);
+  assert.doesNotMatch(pageB.text, /合成隊員/);
 
   // Reissuing revokes the previous link; explicit revoke kills the session.
   const linkA2 = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member' });
@@ -674,7 +677,8 @@ try {
   assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && m.has_profile && m.notes === '合成備註'));
   assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
-  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='races')", context), true);
+  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[], raceOfficer:true }).map(([key]) => key).join()", context), 'home,races');
+  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[] }).map(([key]) => key).join()", context), 'home');
   assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
   vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
   await vm.runInContext('showRaces()', context);
@@ -884,7 +888,10 @@ try {
   await saveSocial({ social_type: 'twitter', social_account: 'x' }, 400);
   // 一般幹部的排船資料與匯出不含社群帳號；超管業務匯出保留。
   for (const target of ['/api/admin/dispatch/state', '/api/admin/dispatch/export']) {
+    await request(target, 403, 'synthetic-admin');
+    sqlite.prepare("INSERT INTO account_roles VALUES ('synthetic-admin','dispatch')").run();
     assert.doesNotMatch(JSON.stringify(await request(target, 200, 'synthetic-admin')), /synthetic-line|synthetic\.ig|social_|_contact_id/);
+    sqlite.prepare("DELETE FROM account_roles WHERE account_id='synthetic-admin'").run();
   }
   assert.match(JSON.stringify(await request('/api/admin/export', 200, superActor)), /synthetic\.ig/);
   const masterFormHtml = vm.runInContext("memberMasterForm({ member_id:'social-member', member_version:1, line_contact_id:'synthetic-line', instagram_account:'synthetic.ig', member_updated_at:'2026-12-19T14:00:00.000Z' })", context);
@@ -988,7 +995,7 @@ try {
   assert.doesNotMatch(JSON.stringify(exportAudit),/公開組|混合組|合成隊員|A200000000/);
   await request(aPath + '/submission',405,officer,'PUT',{submitted:true,version:1});
   // Officer UI: assigned list only, no create/fields/assign controls.
-  vm.runInContext("session.account = { role:'admin' }; session.tab = 'races'", context);
+  vm.runInContext("session.account = { role:'admin', permissions:[], raceOfficer:true }; session.tab = 'races'", context);
   await vm.runInContext('showRaces()', context);
   assert.match(panel.innerHTML, /我被指派的賽事/);
   assert.match(panel.innerHTML, /匯出名單 CSV/);
@@ -1146,12 +1153,11 @@ try {
   assert.match(attachMemberPage.text, /參賽組別：公開組/);
   assert.doesNotMatch(attachMemberPage.text, new RegExp('name="field_' + groupField.id + '"'));
   assert.match(attachMemberPage.text, /參賽個人照片/);
-  assert.match(attachMemberPage.text, /合成隊員證件-secret\.png/);
+  assert.match(attachMemberPage.text, /已上傳照片/);
+  assert.doesNotMatch(attachMemberPage.text, /secret|attachment-thumb|race-entry\/attachments\/[a-f0-9]/);
   assert.match(attachMemberPage.text, /enctype="multipart\/form-data"/);
   assert.match(attachMemberPage.text, /data-race-attachment-form/);
   assert.match(attachMemberPage.text, /data-race-attachment-status/);
-  assert.match(attachMemberPage.text, /class="attachment-thumb" src="\/race-entry\/attachments\/[a-f0-9-]+\?inline=1"/);
-  assert.match(attachMemberPage.text, /target="_blank"/);
   assert.match(attachMemberPage.text, /src="\/race-entry\.js"/);
   assert.doesNotMatch(attachMemberPage.text, /對應欄位/);
   assert.match(attachMemberPage.text, /更換參賽個人照片/);
@@ -1160,7 +1166,6 @@ try {
   assert.match(raceEntryScript, /addEventListener\('change'/);
   assert.match(raceEntryScript, /Accept: 'application\/json'/);
   assert.match(raceEntryScript, /✓ 參賽個人照片已上傳/);
-  assert.match(raceEntryScript, /replaceChildren/);
   assert.ok(raceEntryScript.indexOf('const formData = new FormData(form)') <
     raceEntryScript.indexOf('controls.forEach(control => { control.disabled = true; })'),
     'member captures FormData before disabling upload controls');
@@ -1173,8 +1178,7 @@ try {
     bytes: pdfBytes, type: 'application/pdf', filename: '切結書-secret.pdf',
     accept: 'application/json' });
   assert.equal(memberUpload.status, 201, memberUpload.text);
-  assert.equal(JSON.parse(memberUpload.text).attachment.filename, '切結書-secret.pdf');
-  assert.equal(JSON.parse(memberUpload.text).attachment.object_key, undefined);
+  assert.deepEqual(JSON.parse(memberUpload.text), { ok: true });
   assert.equal(bucketObjects.size, 1, 'new photo replaces old object');
   const memberAttachments = sqlite.prepare(
     "SELECT id,filename,uploaded_by FROM member_race_attachments WHERE member_id=? AND status='active' ORDER BY created_at, id")
@@ -1185,13 +1189,9 @@ try {
   assert.equal((await raw(bPath + '/attachments/' + memberPdf.id, { cookie: cookies[officer] })).status, 200);
   await request(bPath + '/attachments/' + attachment.id, 404, officer);
   assert.equal(memberPdf.uploaded_by, '隊員連結');
-  assert.equal((await raw('/race-entry/attachments/' + memberPdf.id, { cookie: attachMemberCookie })).status, 200);
-  const pdfInline = await raw('/race-entry/attachments/' + memberPdf.id + '?inline=1',
-    { cookie: attachMemberCookie });
-  assert.match(pdfInline.headers.get('Content-Disposition'), /^attachment;/);
-  const memberPageWithPdf = await raw('/race-entry', { cookie: attachMemberCookie });
-  assert.doesNotMatch(memberPageWithPdf.text,
-    new RegExp('attachment-thumb" src="/race-entry/attachments/' + memberPdf.id));
+  // 連本人的補件連結也不能讀取或刪除照片。
+  for (const [suffix, method] of [['', 'GET'], ['?inline=1', 'GET'], ['/delete', 'POST']]) assert.equal((await raw('/race-entry/attachments/' + memberPdf.id + suffix,
+    { cookie: attachMemberCookie, ...(method === 'POST' ? { method, origin: 'https://test.invalid', body: '' } : {}) })).status, 404);
   // Another member's link sees neither the attachment nor the entry.
   const otherLink = await request(aPath + '/links', 201, officer, 'POST',
     { member_id: 'synthetic-member-2', days: 3 });
@@ -1209,32 +1209,16 @@ try {
   assert.deepEqual(JSON.parse(attachmentAudit[0].detail),
     { attachment_id: attachment.id, size: pngBytes.length, content_type: 'image/png' });
   assert.doesNotMatch(JSON.stringify(attachmentAudit), /secret|合成隊員證件|切結書/);
-  // Regression: mobile browsers may omit Origin on same-origin form posts
-  // and send only Sec-Fetch-Site: same-origin; deleting own photo must work
-  // and the supplement link session must stay valid afterwards.
-  const crossSiteDelete = await raw('/race-entry/attachments/' + memberPdf.id + '/delete',
-    { method: 'POST', cookie: attachMemberCookie, secFetchSite: 'cross-site', body: '' });
-  assert.equal(crossSiteDelete.status, 403);
-  assert.match(crossSiteDelete.text, /sec-fetch-site: cross-site/);
-  // Same-site (not same-origin) without Origin is accepted by the guard:
-  // it must fail later on the unknown attachment, not with 403.
-  assert.equal((await raw('/race-entry/attachments/' + '0'.repeat(8) + '-0000-4000-8000-000000000000/delete',
-    { method: 'POST', cookie: attachMemberCookie, secFetchSite: 'same-site', body: '' })).status, 404);
-  // Origin with same host but http scheme is accepted by the guard too.
-  assert.equal((await raw('/race-entry/attachments/' + '0'.repeat(8) + '-0000-4000-8000-000000000000/delete',
-    { method: 'POST', cookie: attachMemberCookie, origin: 'http://test.invalid', body: '' })).status, 404);
-  // Mismatched origin host still rejected, with diagnostic values.
-  const badOrigin = await raw('/race-entry/attachments/' + memberPdf.id + '/delete',
-    { method: 'POST', cookie: attachMemberCookie, origin: 'https://evil.invalid', body: '' });
+  // Same-origin guard on the remaining link write (mobile browsers may omit Origin).
+  const guarded = extra => raw('/race-entry', { method: 'POST', cookie: attachMemberCookie, body: 'member_id=x', ...extra });
+  const crossSite = await guarded({ secFetchSite: 'cross-site' });
+  assert.equal(crossSite.status, 403);
+  assert.match(crossSite.text, /sec-fetch-site: cross-site/);
+  const badOrigin = await guarded({ origin: 'https://evil.invalid' });
   assert.equal(badOrigin.status, 403);
   assert.match(badOrigin.text, /origin: https:\/\/evil\.invalid/);
-  const memberDelete = await raw('/race-entry/attachments/' + memberPdf.id + '/delete',
-    { method: 'POST', cookie: attachMemberCookie, secFetchSite: 'same-origin', body: '' });
-  assert.equal(memberDelete.status, 303, memberDelete.text);
-  assert.equal(memberDelete.headers.get('Location'), '/race-entry?saved=1');
-  const pageAfterDelete = await raw('/race-entry', { cookie: attachMemberCookie });
-  assert.equal(pageAfterDelete.status, 200);
-  assert.doesNotMatch(pageAfterDelete.text, /切結書-secret/);
+  for (const extra of [{ secFetchSite: 'same-site' }, { secFetchSite: 'same-origin' }, { origin: 'http://test.invalid' }]) assert.equal((await guarded(extra)).status, 303);
+  await request(profilesPath + '/synthetic-member/attachments/' + memberPdf.id, 200, superActor, 'DELETE', {});
   // Isolation summary: public dispatch, front member list, MCP, business export.
   const secretPattern = /合成隊員證件-secret|切結書-secret|race_attachments|race-attachments|synthetic-contact|公開組|A200000000/;
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), secretPattern);

@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const byId=id=>document.getElementById(id);
-  const query=byId('fee-query'), member=byId('fee-member'), item=byId('fee-item'), method=byId('fee-method');
+  const item=byId('fee-item'), method=byId('fee-method');
   const status=byId('fee-status'), itemsBox=byId('fee-items'), details=byId('fee-details');
   const instructions=byId('fee-instructions'), other=byId('fee-other'), otherNote=byId('fee-other-note');
   const replace=byId('fee-replace');
@@ -10,22 +10,19 @@
   const form=byId('fee-payment-form'), file=byId('fee-file'), submit=byId('fee-submit'), submitStatus=byId('fee-submit-status');
   const preview=byId('fee-file-preview'), previewImage=byId('fee-preview-image'), previewLabel=byId('fee-preview-label'), previewName=byId('fee-preview-name');
   let previewUrl=null;
-  const params=new URLSearchParams(location.search), presetFee=params.get('fee'), presetMember=params.get('member');
-  let members=[], items=[], methods=[], generation=0, registrationEnabled=false, submitting=false, replacing=false;
-  const serialLabel=n=>String(n).padStart(3,'0');
-  const memberLabel=m=>'#'+serialLabel(m.serial_no)+' '+(m.nickname || '隊員');
+  const params=new URLSearchParams(location.search), presetFee=params.get('fee');
+  let items=[], methods=[], registrationEnabled=false, submitting=false, replacing=false;
   function options(select,placeholder,list,value,label){
     select.replaceChildren(new Option(placeholder,''));
     for(const entry of list) select.add(new Option(label(entry),String(value(entry))));
     select.disabled=!list.length;
   }
-  async function get(serial){
-    const search=new URLSearchParams();
-    if(serial) search.set('member',serial);
-    if(presetFee) search.set('fee',presetFee);
-    const response=await fetch('/api/fees?'+search,{cache:'no-store'});
+  // 只取得登入者本人的項目；隊員由伺服器依登入帳號判斷。
+  async function get(){
+    const response=await fetch('/api/fees'+(presetFee?'?fee='+encodeURIComponent(presetFee):''),{cache:'no-store'});
     const body=await response.json();
-    if(!response.ok) throw new Error(body.error || '無法取得資料。');
+    if(response.status===401||response.status===403) byId('fee-login').hidden=false;
+    if(!response.ok) throw new Error(response.status===401?'請先登入，再回到這個頁面查看自己的繳費項目。':body.error || '無法取得資料。');
     return body;
   }
   function setRegistration(value){
@@ -121,29 +118,17 @@
     submit.textContent='更新繳費資料';
     method.focus();
   });
-  async function selectMember(){
-    const current=++generation;
-    items=[]; methods=[]; itemsBox.hidden=true; details.hidden=true; clearMethod();
-    if(!member.value){status.textContent='';return;}
-    status.textContent='正在取得應繳項目…';
+  async function load(){
     try{
-      const data=await get(member.value);
-      if(current!==generation) return;
+      const data=await get();
+      byId('fee-member').textContent='#'+String(data.member.serial_no).padStart(3,'0')+' '+(data.member.nickname || '隊員');
       setRegistration(data.registration_enabled);
       items=data.items;methods=data.methods;
       options(item,'請選擇應繳項目',items,f=>f.id,f=>f.name+(f.paid?'（已繳費）':''));
-      status.textContent=items.length?'':presetFee?'這個隊員不在此收費項目的名單內。':'目前沒有啟用中的應繳項目。';
+      status.textContent=items.length?'':presetFee?'你不在此收費項目的名單內。':'目前沒有啟用中的應繳項目。';
       itemsBox.hidden=!items.length;
-      if(items.length===1){item.value=items[0].id;selectItem();}
-    }catch(error){if(current===generation) status.textContent=error.message;}
-  }
-  function filterMembers(){
-    const previous=member.value;
-    const q=query.value.trim().toLowerCase().replace(/^#/,'');
-    const filtered=members.filter(m=>!q || String(m.serial_no).includes(q) || serialLabel(m.serial_no).includes(q) || (m.nickname||'').toLowerCase().includes(q));
-    options(member,filtered.length?'請選擇隊員':'找不到符合的隊員',filtered,m=>m.serial_no,memberLabel);
-    if(filtered.some(m=>String(m.serial_no)===previous)) member.value=previous;
-    if(previous!==member.value) void selectMember();
+      if(items.length===1){item.value=items[0].id;selectItem();if(presetFee) byId('fee-title').textContent=items[0].name;}
+    }catch(error){status.textContent=error.message;}
   }
   form.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -155,7 +140,6 @@
     if(!Number.isSafeInteger(paidAmount.valueAsNumber)||paidAmount.valueAsNumber<0){submitStatus.textContent='請填寫實際繳款金額（非負整數）。';return;}
     const wasPaid=selected.paid;
     const payload=new FormData(form);
-    payload.set('member',member.value);
     payload.set('fee_id',selected.id);
     payload.set('method_id',method.value);
     payload.set('amount',String(selected.amount));
@@ -163,7 +147,7 @@
     payload.set('note',otherNote.value);
     if(method.value==='bank_transfer') payload.set('bank_last5',last5.value);
     submitting=true;
-    for(const control of [query,member,item,method,otherNote,last5,paidAmount,file,submit])control.disabled=true;
+    for(const control of [item,method,otherNote,last5,paidAmount,file,submit])control.disabled=true;
     submitStatus.textContent='正在上傳證明…';
     try{
       const response=await fetch('/api/fees',{method:'POST',body:payload});
@@ -182,23 +166,11 @@
     }catch(error){submitStatus.textContent=error.message;}
     finally{
       submitting=false;
-      for(const control of [query,member,item,method,otherNote,paidAmount,file,submit])control.disabled=false;
+      for(const control of [item,method,otherNote,paidAmount,file,submit])control.disabled=false;
       last5.disabled=last5Field.hidden;
     }
   });
-  query.addEventListener('input',filterMembers);
-  member.addEventListener('change',selectMember);
   item.addEventListener('change',selectItem);
   method.addEventListener('change',selectMethod);
-  get().then(data=>{
-    members=data.members;setRegistration(data.registration_enabled);
-    if(data.fee) byId('fee-title').textContent=data.fee.name;
-    filterMembers();
-    if(presetMember && /^\d{1,15}$/.test(presetMember) && members.some(m=>String(m.serial_no)===String(Number(presetMember)))){
-      member.value=String(Number(presetMember));void selectMember();
-    }
-  }).catch(error=>{
-    status.textContent=error.message;
-    options(member,'無法載入隊員',[],()=>'',()=> '');
-  });
+  void load();
 })();

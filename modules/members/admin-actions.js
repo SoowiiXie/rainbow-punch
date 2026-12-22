@@ -3,8 +3,8 @@ async function membersAdminSubmit(form, data, id, feedback) {
   switch (form.dataset.form) {
       case 'member-create': {
         const created = await api('/admin/dispatch/member', 'POST',
-          { ...data, name: id ? form.dataset.name : data.name, id: id || undefined,
-            version: Number(form.dataset.version), active: Boolean(data.active) });
+          can('member_management') ? { ...data, name: id ? form.dataset.name : data.name, id: id || undefined,
+            version: Number(form.dataset.version), active: Boolean(data.active) } : { ...data, id, version: Number(form.dataset.version) });
         if (!id) {
           session.tab = 'member-list';
           session.memberListQuery = '';
@@ -13,10 +13,10 @@ async function membersAdminSubmit(form, data, id, feedback) {
           history.pushState(null, '', adminLocation('member-list'));
           await refresh();
           const member = session.memberProfiles.find(m => m.member_id === created.id);
-          if (member) await editMemberProfile(member);
+          if (member && can('race')) await editMemberProfile(member);
         } else if (session.tab === 'member-list') await showMemberList();
         else await showMembers();
-        message(id ? '隊員一般資料已更新。' : '隊員已新增，已出現在排船名冊，可直接登錄賽務資料。');
+        message(id ? '隊員一般資料已更新。' : '隊員已新增，已出現在排船名冊，也可繼續登錄賽務資料。');
         break;
       }
       case 'member-import': {

@@ -1,4 +1,5 @@
 async function manageNotices(db, method, id, account, body) {
+  requirePermission(account, 'administration');
   if (!id && method === 'GET') {
     const rows = await sql(db, 'SELECT ' + noticeFields + ' FROM notices ORDER BY pinned DESC, publish_date DESC, created_at DESC').all();
     return json({ notices: rows.results });

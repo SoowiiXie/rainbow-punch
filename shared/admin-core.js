@@ -6,8 +6,8 @@ const campaignAdmin = document.body.dataset.theme === 'campaign';
 const audienceOptions = [['shared','共用公告'],['official','僅正式版'],['campaign','僅競選版']];
 const labels = ['練習通知', '隊務公告', '聚餐活動', '新生招募', '其他'];
 const events = {
-  'account.bootstrap': '初始化超級管理員', 'account.created': '新增職位帳號',
-  'account.username_changed': '修改職位登入帳號', 'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
+  'account.bootstrap': '初始化超級管理員', 'account.created': '新增帳號',
+  'account.username_changed': '修改登入帳號', 'account.position_changed': '修改職稱', 'account.role_changed': '修改帳號等級', 'account.permissions_changed': '修改功能權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
   'account.member_linked': '帳號連結隊員主檔', 'account.member_unlinked': '取消帳號與主檔連結',
@@ -39,11 +39,16 @@ function initialAdminTab() {
   if (params.get('tab') === 'members') return 'members';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'notices';
+  return ['home','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'home';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
-const roleName = role => role === 'super' ? '超級管理員' : role === 'member' ? '隊員' : '一般管理員';
+const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], accountQuery: '', accountPage: 1, cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
+const roleName = role => role === 'super' ? '超級管理員' : role === 'member' ? '隊員' : '一般幹部';
+// 與 auth/access.js 的 permissionNames 對應；前端只決定顯示，實際驗權在伺服器。
+const permissionLabels = { dispatch: '排船管理', race: '賽務管理', finance: '財務管理', administration: '行政管理', member_management: '隊員管理' };
+const can = (...codes) => session.account?.role === 'super' || codes.some(code => session.account?.permissions?.includes(code));
+const accountTitle = account => account.position || account.username;
+const accountLabel = account => account.position ? account.position + '（' + account.username + '）' : account.username;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
 
@@ -113,7 +118,7 @@ function passwordInput(name, label, type = 'new-password') {
 }
 
 function usernameInput(autocomplete = 'off', value = '') {
-  return `<label>職位帳號<input name="username" value="${esc(value)}" autocomplete="${autocomplete}" autocapitalize="none" maxlength="32" required></label>`;
+  return `<label>登入帳號<input name="username" value="${esc(value)}" autocomplete="${autocomplete}" autocapitalize="none" maxlength="32" required></label>`;
 }
 
 function showLogin() {
@@ -121,6 +126,9 @@ function showLogin() {
   session.account = null;
   session.tab = initialAdminTab();
   session.cameras = [];
+  session.accounts = [];
+  session.accountQuery = '';
+  session.accountPage = 1;
   session.races = [];
   session.raceFields = [];
   session.raceFieldRaceId = null;
@@ -138,7 +146,7 @@ function showLogin() {
   const setup = new URLSearchParams(location.search).has('setup');
   // LINE 按鈕一律顯示；未設定時按下後提示改用帳密。
   app.innerHTML = `<section class="admin-card auth-card login-card"><h2>${setup ? '首次設定' : '幹部登入'}</h2>
-${setup ? '' : `<div class="login-line">${lineLoginLink('login', '使用 LINE 登入')}<p class="line-divider">或用職位帳號</p></div>`}
+${setup ? '' : `<div class="login-line">${lineLoginLink('login', '使用 LINE 登入')}<p class="line-divider">或用帳號密碼</p></div>`}
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
 ${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
@@ -160,22 +168,23 @@ ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('c
 function adminTabs(account) {
   // 隊員帳號沒有後台功能。
   if (account.role === 'member') return [];
+  // 每個入口對應一項功能權限；allowed() 不帶權限為超級管理員限定。
+  const allowed = (...codes) => account.role === 'super' || codes.some(code => account.permissions?.includes(code));
   const tabs = [
-    ['notices', '公告管理', 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2'],
-    ['dispatch', '排船管理', 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0'],
-    ['river', '攝影機管理', 'M3 6h12v12H3zM15 10l6-3v10l-6-3'],
-    ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5'],
+    [true, ['home', '幹部首頁', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z']],
+    [allowed('administration'), ['notices', '公告管理', 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2']],
+    [allowed('dispatch'), ['dispatch', '排船管理', 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0']],
+    [allowed('administration'), ['river', '攝影機管理', 'M3 6h12v12H3zM15 10l6-3v10l-6-3']],
+    [allowed('race') || account.raceOfficer, ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5']],
+    [allowed('finance'), ['fees', '繳費管理', 'M4 6h16v12H4zM4 10h16M8 14h4']],
+    [allowed('member_management'), ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],
+    [allowed('member_management', 'race', 'dispatch'), ['member-list', '隊員清單', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
+    [allowed('administration'), ['theme', '首頁主題', 'M3 11l9-8 9 8M6 10v10h12V10m-8 10v-5h4v5']],
+    [allowed(), ['accounts', '帳號與權限', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2']],
+    [allowed(), ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8']],
+    [allowed(), ['export', '完整資料匯出', 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5']],
   ];
-  if (account.role === 'super') tabs.push(
-    ['fees', '繳費管理', 'M4 6h16v12H4zM4 10h16M8 14h4'],
-    ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0'],
-    ['member-list', '隊員清單', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
-    ['accounts', '職位帳號', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2'],
-    ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8'],
-    ['theme', '首頁主題', 'M3 11l9-8 9 8M6 10v10h12V10m-8 10v-5h4v5'],
-    ['export', '完整資料匯出', 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5'],
-  );
-  return tabs;
+  return tabs.filter(([show]) => show).map(([, tab]) => tab);
 }
 
 function adminLocation(tab) {
@@ -185,7 +194,7 @@ function adminLocation(tab) {
     url.searchParams.set('dispatch','1');
     if (dispatch.tab !== 'boats') url.searchParams.set('tab',dispatch.tab);
   } else if (['river','export'].includes(tab)) url.searchParams.set(tab,'1');
-  else if (tab !== 'notices') url.searchParams.set('admin',tab);
+  else if (tab !== 'home') url.searchParams.set('admin',tab);
   return url;
 }
 
@@ -204,7 +213,7 @@ function showShell() {
   const tabs = adminTabs(account);
   const toolbar = `<div class="admin-navigation">
     <div class="admin-navigation-heading"><strong>${account.mustChange ? '修改初始密碼' : tab === 'password' ? '密碼與 LINE 登入' : '管理功能'}</strong>
-    <details class="admin-account"><summary><span>${esc(account.position)}</span><span class="sr-only">帳號選單</span></summary>
+    <details class="admin-account"><summary><span>${esc(accountTitle(account))}</span><span class="sr-only">帳號選單</span></summary>
     <div class="admin-account-menu"><p>${roleName(account.role)}</p>
     ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>密碼與 LINE 登入</a>`}
     <button type="button" data-action="logout">登出</button></div></details></div>

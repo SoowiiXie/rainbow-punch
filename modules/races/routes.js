@@ -51,7 +51,7 @@ async function raceApi(request, env, method, id, account, child) {
       : raceLinkApi(request, db, method, id, child.id, account);
   }
   if (!id && method === 'GET') {
-    const rows = account.role === 'super'
+    const rows = can(account, 'race')
       ? await sql(db, "SELECT " + raceFields + " FROM race_events WHERE status='draft' ORDER BY updated_at DESC, id").all()
       : await sql(db, "SELECT " + raceFields.split(',').map(column => 'r.' + column).join(',') +
           " FROM race_events r JOIN race_officers o ON o.race_id=r.id " +
@@ -66,7 +66,7 @@ async function raceApi(request, env, method, id, account, child) {
     }
     return json(result);
   }
-  requireValue(account.role === 'super', 403, '僅超級管理員可管理賽事草稿。');
+  requirePermission(account, 'race');
   if (!id && method === 'POST') {
     const body = await bodyOf(request);
     requireValue(Object.keys(body).every(key => ['name','groups'].includes(key)),

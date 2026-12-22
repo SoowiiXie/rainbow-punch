@@ -1,7 +1,7 @@
 const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[],query:'',filter:'all',methodFilter:'all',sort:'serial'};
 const feeMemberLabel = m => '#'+String(m.serial_no ?? '').padStart(3,'0')+' '+[m.nickname,m.name].filter(Boolean).join('／');
 const feeKindLabel = kind=>kind==='voluntary'?'自願報名':'應繳款項';
-function feeShareLink(id,serial){const url=new URL('/fees',location.origin);url.searchParams.set('fee',id);if(serial)url.searchParams.set('member',serial);return url.href;}
+function feeShareLink(id){const url=new URL('/fees',location.origin);url.searchParams.set('fee',id);return url.href;}
 const feeMoney = n => 'NT$ '+Number(n).toLocaleString('zh-TW');
 function feeItemForm(f={}) {
   return `<form class="admin-form" data-form="fee-item" data-id="${esc(f.id)}" data-version="${esc(f.version)}">
@@ -70,7 +70,6 @@ function feeEntryRow(e,id,kind,methods){
 <strong>${esc(feeMemberLabel(e))}${e.active?'':'（停用）'}｜${paid?(kind==='voluntary'?'已報名':'已繳費'):(kind==='voluntary'?'未報名':'未繳費')}</strong>
 <p>應繳 ${feeMoney(e.amount)}${paid?'｜已登記 '+feeMoney(e.paid_amount):''}${mismatch?'｜金額不符（'+(e.paid_amount<e.amount?'少 '+feeMoney(e.amount-e.paid_amount):'多 '+feeMoney(e.paid_amount-e.amount))+'）':''}</p>
 ${paid?`<p>${esc(e.payment_method_name)}${e.bank_last5?'｜末五碼 '+esc(e.bank_last5):''}${e.payment_note?'｜'+esc(e.payment_note):''}｜更新 ${esc(e.payment_updated_at?new Date(e.payment_updated_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'')}${e.has_proof?`｜<a href="${esc(proof)}" target="_blank" rel="noopener">查看證明</a>`:'｜<span class="proof-placeholder">尚無繳款證明</span>'}</p>`:''}
-<div class="admin-actions"><button type="button" class="subtle" data-action="fee-share" data-id="${esc(id)}" data-serial="${esc(e.serial_no)}">複製個人繳費連結</button></div>
 <details><summary>${paid?'更正繳費資料':'手動登記繳費'}</summary>${feePaymentForm(e,methods)}</details>
 <details><summary>調整應繳金額${paid?'':'／移出名單'}</summary><form class="admin-form" data-form="fee-amount" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">
 <label>個別金額（元，留空沿用預設）<input type="number" min="0" step="1" name="amount_override" value="${esc(e.amount_override)}"></label>

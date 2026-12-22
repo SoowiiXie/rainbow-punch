@@ -34,6 +34,12 @@ for(const [id,role,token] of [['super','super','a'.repeat(64)],['admin','admin',
 }
 for(const [id,active,serial] of [['m1',1,1],['m2',1,2],['m3',0,3]])
   sqlite.prepare('INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES (?,?,?,?,?,?,?)').run(id,'合成'+id,'暱稱'+id,'',active,'',serial);
+// 隊員帳號：繳費只看登入者本人。
+const memberToken=n=>String(n).repeat(64);
+for(const n of [1,2,3]){
+  sqlite.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'隊員','member',1,'test',0,?)").run('u'+n,'user-'+n,'m'+n);
+  sqlite.prepare('INSERT INTO sessions VALUES (?,?,0,?)').run(createHash('sha256').update(memberToken(n)).digest('hex'),'u'+n,Date.now()+3600000);
+}
 async function call(path,method='GET',body,role='super',expected=200){
   const headers={'Content-Type':'application/json','Origin':'https://example.test'};
   if(role) headers.Cookie='__Host-rp_session='+ (role==='super'?'a':'b').repeat(64);
@@ -73,30 +79,31 @@ assert.ok(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 
 assert.equal((await call('')).items[0].member_count,1);
 console.log('PASS: fee API permissions, seed methods, create/edit, members/dedup, amount override/reset, removal, method settings, audit.');
 
-async function publicCall(query='',method='GET',expected=200){
-  const res=await worker.fetch(new Request('https://example.test/api/fees'+query,{method}),env);
+async function publicCall(member,query='',method='GET',expected=200){
+  const res=await worker.fetch(new Request('https://example.test/api/fees'+query,{method,headers:member?{Cookie:'__Host-rp_session='+memberToken(member)}:{}}),env);
   const data=await res.json();
   assert.equal(res.status,expected,JSON.stringify(data));
   assert.equal(res.headers.get('Cache-Control'),'no-store');
   return data;
 }
-assert.deepEqual((await publicCall()).members,[{serial_no:1,nickname:'暱稱m1'},{serial_no:2,nickname:'暱稱m2'}]);
-assert.deepEqual((await publicCall('?member=001')).items,[{id,name:'合成新隊費',fee_kind:'required',amount:600,paid:false}]);
-assert.deepEqual((await publicCall('?member=2')),{items:[],methods:[],registration_enabled:false});
-await publicCall('?member=3','GET',404);
-await publicCall('?member=unknown','GET',400);
-await publicCall('?member=1','POST',403);
-const available=(await publicCall('?member=1')).methods;
+// 未登入拿不到隊員清單或任何人的繳費資料；登入後指定他人編號也只回本人。
+assert.deepEqual(Object.keys(await publicCall(null,'','GET',401)),['error']);
+await publicCall(null,'?member=1','GET',401);
+assert.deepEqual((await publicCall(1)).items,[{id,name:'合成新隊費',fee_kind:'required',amount:600,paid:false}]);
+assert.deepEqual(await publicCall(2,'?member=1'),{member:{serial_no:2,nickname:'暱稱m2'},items:[],methods:[],registration_enabled:false});
+assert.equal((await publicCall(3)).registration_enabled,false,'停用隊員可看自己的紀錄');
+await publicCall(1,'','POST',403);
+const available=(await publicCall(1)).methods;
 assert.deepEqual(available.map(m=>m.id),['bank_transfer','line_pay','other']);
 assert.deepEqual(available[0],{id:'bank_transfer',name:'銀行轉帳',instructions:'合成帳號'});
 await call(roster+'/m1','PATCH',{amount_override:0,version:3});
-assert.equal((await publicCall('?member=1')).items[0].amount,0);
+assert.equal((await publicCall(1)).items[0].amount,0);
 await call('/'+id,'PATCH',{name:'合成新隊費',default_amount:600,active:false,version:2});
-assert.deepEqual(await publicCall('?member=1'),{items:[],methods:[],registration_enabled:false});
+assert.deepEqual((await publicCall(1)).items,[]);
 const page=await worker.fetch(new Request('https://example.test/fees'),env);
 assert.equal(page.status,200);
 const html=await page.text();
-for(const name of ['fee-query','fee-member','fee-item','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5','fee-paid-amount'])
+for(const name of ['fee-member','fee-login','fee-item','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5','fee-paid-amount'])
   assert.ok(html.includes('id="'+name+'"'),name);
 assert.ok(html.includes('src="/fees.js"'));
 assert.ok(html.includes('尚未開放繳費登記及上傳證明'));
@@ -106,27 +113,29 @@ console.log('PASS: public fee preview, active-only members/items/methods, per-me
 
 const event=await call('','POST',{name:'合成尾牙',default_amount:900,active:true,fee_kind:'voluntary'},'super',201);
 assert.equal((await call('')).items.find(i=>i.id===event.id).fee_kind,'voluntary');
-assert.equal((await publicCall('?fee='+event.id)).fee.name,'合成尾牙');
-assert.deepEqual((await publicCall('?member=1&fee='+event.id)).items,[]);
+assert.ok(!html.includes('fee-query'));
+assert.deepEqual((await publicCall(1,'?fee='+event.id)).items,[]);
 await call('/'+event.id+'/entries','POST',{member_ids:['m1','m2']},'super',201);
-const preview=await publicCall('?member=1&fee='+event.id);
+const preview=await publicCall(1,'?fee='+event.id);
 assert.deepEqual(preview.items,[{id:event.id,name:'合成尾牙',fee_kind:'voluntary',amount:900,paid:false}]);
 assert.equal(preview.registration_enabled,false);
 const png=Uint8Array.of(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1);
-async function payment({member='1',fee=event.id,method='other',amount='900',paidAmount=null,bytes=png,type='image/png',last5='',origin='https://example.test'}={},expected=201){
+async function payment({member='1',forged=null,fee=event.id,method='other',amount='900',paidAmount=null,bytes=png,type='image/png',last5='',origin='https://example.test'}={},expected=201){
   const form=new FormData();
-  form.set('member',member);form.set('fee_id',fee);form.set('method_id',method);form.set('amount',amount);
+  if(forged)form.set('member',forged);form.set('fee_id',fee);form.set('method_id',method);form.set('amount',amount);
   if(paidAmount!==null)form.set('paid_amount',paidAmount);
   form.set('note','合成說明');form.set('bank_last5',last5);if(bytes!==null)form.set('file',new File([bytes],'private-name.png',{type}));
-  const res=await worker.fetch(new Request('https://example.test/api/fees',{method:'POST',headers:{Origin:origin},body:form}),env);
+  const res=await worker.fetch(new Request('https://example.test/api/fees',{method:'POST',headers:{Origin:origin,...(member?{Cookie:'__Host-rp_session='+memberToken(member)}:{})},body:form}),env);
   const data=await res.json();
   assert.equal(res.status,expected,JSON.stringify(data));
   return data;
 }
 await payment({},403);
+await payment({member:null},401);
 await call('/settings','PATCH',{registration_enabled:true},'admin',403);
 await call('/settings','PATCH',{registration_enabled:true});
-assert.equal((await publicCall()).registration_enabled,true);
+assert.equal((await publicCall(1)).registration_enabled,true);
+await payment({forged:'2'},400);
 await payment({origin:'https://elsewhere.test'},403);
 await payment({member:'3'},404);
 await payment({fee:id},404);
@@ -150,10 +159,10 @@ assert.equal(paid.payment_note,'合成說明');
 assert.equal(paid.bank_last5,null);
 assert.equal(paid.proof_filename,'payment-proof.png');
 assert.ok(paid.proof_key.startsWith('fee-proofs/'));
-assert.equal((await publicCall('?member=1&fee='+event.id)).items[0].paid,true);
-assert.equal((await publicCall('?member=2&fee='+event.id)).items[0].paid,false);
-assert.equal((await publicCall('?member=1&fee='+event.id)).methods.length,3);
-assert.ok(!JSON.stringify(await publicCall('?member=1')).includes('proof'));
+assert.equal((await publicCall(1,'?fee='+event.id)).items[0].paid,true);
+assert.equal((await publicCall(2,'?fee='+event.id)).items[0].paid,false);
+assert.equal((await publicCall(1,'?fee='+event.id)).methods.length,3);
+assert.ok(!JSON.stringify(await publicCall(1)).includes('proof'));
 // An invalid replacement must not touch the original record or proof.
 await payment({bytes:Uint8Array.of(1,2,3)},400);
 assert.equal(objects.size,1);
@@ -165,7 +174,7 @@ assert.equal(updated.paid_at,paid.paid_at);
 assert.equal(updated.version,paid.version+1);
 assert.equal(updated.payment_method_id,'bank_transfer');
 assert.equal(updated.bank_last5,'00123');
-assert.ok(!JSON.stringify(await publicCall('?member=1')).includes('00123'));
+assert.ok(!JSON.stringify(await publicCall(1)).includes('00123'));
 assert.equal((await call('/'+event.id+'/entries')).entries.find(e=>e.member_id==='m1').bank_last5,'00123');
 assert.notEqual(updated.proof_key,paid.proof_key);
 assert.equal(objects.size,1);
@@ -232,7 +241,7 @@ let manual=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_i
 assert.equal(manual.paid_amount,850);
 assert.equal(manual.bank_last5,'00123');
 assert.ok(objects.has(manual.proof_key));
-assert.equal((await publicCall('?member=2&fee='+event.id)).items[0].paid,true);
+assert.equal((await publicCall(2,'?fee='+event.id)).items[0].paid,true);
 let totals=(await call('')).items.find(f=>f.id===event.id);
 assert.equal(totals.paid_count,2);
 assert.equal(totals.paid_total,1750);
@@ -262,7 +271,7 @@ assert.equal(reset.proof_key,null);
 assert.equal(reset.amount_override,950);
 assert.ok(!objects.has(switched.proof_key));
 assert.equal(objects.size,1);
-assert.equal((await publicCall('?member=2&fee='+event.id)).items[0].paid,false);
+assert.equal((await publicCall(2,'?fee='+event.id)).items[0].paid,false);
 assert.equal((await call('')).items.find(f=>f.id===event.id).paid_count,1);
 assert.equal((await worker.fetch(new Request('https://example.test/api/admin/fees/'+event.id+'/entries/m2/proof',{headers:{Cookie:'__Host-rp_session='+'a'.repeat(64)}}),env)).status,404);
 assert.ok(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action IN ('fee.payment_manual','fee.payment_corrected','fee.payment_revoked')").get().n>=4);
@@ -283,8 +292,8 @@ const above=sqlite.prepare('SELECT * FROM fee_entries WHERE fee_id=? AND member_
 assert.equal(above.paid_amount,1000);
 assert.equal(above.amount_override,950);
 assert.ok(!objects.has(below.proof_key));
-assert.equal((await publicCall('?member=2&fee='+event.id)).items[0].amount,950);
-assert.ok(!JSON.stringify(await publicCall('?member=2&fee='+event.id)).includes('paid_amount'));
+assert.equal((await publicCall(2,'?fee='+event.id)).items[0].amount,950);
+assert.ok(!JSON.stringify(await publicCall(2,'?fee='+event.id)).includes('paid_amount'));
 const summary=(await call('')).items.find(i=>i.id===event.id);
 assert.equal(summary.paid_total,1900);
 assert.equal(summary.mismatch_count,1);
@@ -375,7 +384,7 @@ const dispatch=await worker.fetch(new Request('https://example.test/api/dispatch
 assert.equal(dispatch.status,200);
 const mcpExport=await rpc('tools/call',{name:'site_export',arguments:{action:'download'}});
 assert.ok(!mcpExport.result.isError);
-for(const data of [businessData,await dispatch.text(),JSON.stringify(mcpExport.result),JSON.stringify(await publicCall('?member=2&fee='+event.id))])
+for(const data of [businessData,await dispatch.text(),JSON.stringify(mcpExport.result),JSON.stringify(await publicCall(2,'?fee='+event.id))])
   for(const secret of ['fee-proofs/','bank_last5','proof_key','paid_amount','fee_entries','00123','合成尾牙'])
     if(secret!=='合成尾牙'||!data.includes('"registration_enabled"')) assert.ok(!data.includes(secret),secret);
 console.log('PASS: MCP owner authorization, schema/versions, fee query/write, paid removal protected, private fields excluded from MCP/public dispatch/general backups.');

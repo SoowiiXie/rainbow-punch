@@ -25,7 +25,7 @@ function validatedMemberProfile(body) {
 // Member-profile photo route is super-only and has no race dependency.
 async function memberAttachmentsApi(request, env, method, memberId, account, attachmentId) {
   const db = env.DB;
-  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員參賽個人照片。');
+  requirePermission(account, 'race');
   requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
     404, '找不到這位隊員。');
   if (!attachmentId && method === 'GET') {
@@ -46,7 +46,7 @@ async function memberAttachmentsApi(request, env, method, memberId, account, att
 }
 
 async function memberRacesApi(request, db, method, memberId, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可查看隊員賽事資料。');
+  requirePermission(account, 'race');
   requireValue(method === 'GET', 405, '此操作不適用。');
   const entries = await sql(db, 'SELECT ' + raceEntryColumns + ',r.name AS race_name,r.groups_json ' +
     'FROM race_entries e JOIN race_events r ON r.id=e.race_id ' +
@@ -72,9 +72,24 @@ async function memberLineUnbindApi(db, method, memberId, account) {
   return json({ ok: true });
 }
 
+// 清單欄位依權限給：排船只有暱稱、體重、槳側；隊員管理加姓名、社群與註冊狀態；賽務加賽務資料。
+// 登入帳號名稱、LINE 身分與認領連結僅超級管理員。
+const memberListFields = {
+  base: ['member_id', 'serial_no', 'nickname', 'weight', 'preference', 'active', 'member_version', 'member_updated_at'],
+  member_management: ['name', 'line_contact_id', 'instagram_account', 'registered'],
+  race: ['name', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'has_national_id', 'notes', 'version', 'created_at', 'updated_at',
+    'has_profile', 'latest_image_attachment_id', 'has_attachment'],
+};
+function memberListView(row, account) {
+  if (account.role === 'super') return row;
+  const fields = [...memberListFields.base, ...['member_management', 'race'].filter(code => can(account, code)).flatMap(code => memberListFields[code])];
+  return { ...Object.fromEntries(fields.map(key => [key, row[key]])), ...(fields.includes('name') || row.nickname ? {} : { name: row.name }) };
+}
+
 async function memberProfileApi(request, db, method, memberId, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
-  if (!memberId && method === 'GET') {
+  if (memberId || method !== 'GET') requirePermission(account, 'race');
+  else {
+    requirePermission(account, 'member_management', 'race', 'dispatch');
     const rows = await sql(db,
       'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.line_contact_id,m.instagram_account,' +
       'm.updated_at AS member_updated_at,m.version AS member_version,' +
@@ -89,8 +104,8 @@ async function memberProfileApi(request, db, method, memberId, account) {
       'LEFT JOIN member_claim_links c ON c.member_id=m.id AND c.revoked_at IS NULL AND c.used_at IS NULL AND c.expires_at>? ' +
       'ORDER BY m.active DESC, m.nickname, m.name, m.id', timestamp()).all();
     // Latest image attachment per member for the admin list thumbnail.
-    // This endpoint is super-only, so the ids never reach other APIs;
-    // the image itself goes through the super-only member endpoint.
+    // The ids are only listed for race staff; the image itself goes through
+    // the race-only member endpoint.
     // 只有 PDF 的隊員不可被佔位誤標成「無照片」，故一併回傳是否有附件。
     const attachments = await sql(db,
       'SELECT a.member_id,a.id,a.content_type FROM member_race_attachments a ' +
@@ -102,11 +117,11 @@ async function memberProfileApi(request, db, method, memberId, account) {
       withAttachment.add(item.member_id);
       if (item.content_type.startsWith('image/') && !latestImage.has(item.member_id)) latestImage.set(item.member_id, item);
     }
-    return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
+    return json({ members: rows.results.map(row => memberListView({ ...row, active: Boolean(row.active), registered: Boolean(row.account_username),
       has_national_id: Boolean(row.has_national_id), account_line_bound: Boolean(row.account_line_bound),
       has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
       latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,
-      has_attachment: withAttachment.has(row.member_id) })) });
+      has_attachment: withAttachment.has(row.member_id) }, account)) });
   }
   // 清單只回報證號有無；完整號碼在開啟單一隊員的賽務資料時才讀取。
   if (memberId && method === 'GET') {

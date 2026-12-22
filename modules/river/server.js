@@ -87,6 +87,7 @@ async function cameraList(env, publicOnly) {
 }
 
 async function manageRiver(request, env, account) {
+  requirePermission(account, 'administration');
   if (request.method === 'GET') return json({ cameras: await cameraList(env, false) });
   requireValue(request.method === 'POST', 405, '此操作不適用。');
   return writeRiver(env, await bodyOf(request), account);

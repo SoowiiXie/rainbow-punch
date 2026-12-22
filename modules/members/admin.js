@@ -32,21 +32,26 @@ function memberAccountPanel(member) {
 ${member.claim_expires_at ? `<button class="subtle" type="button" data-action="member-claim-revoke" data-id="${id}">撤銷認領連結</button>` : ''}</div><div data-claim-result></div></div>`;
 }
 
+// LINE Bot 舊綁定（僅超級管理員）。
+function memberBotPanel(member) {
+  return `<p><small>LINE Bot 綁定（與網站登入分開）</small></p><div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : member.line_bound ? '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="尚無 LINE 頭像">無頭像</span>' : ''}${member.line_bound && member.line_name ? `<button class="member-line-name copyable" type="button" data-action="member-line-copy" data-id="${esc(member.member_id)}" title="點一下複製 LINE 名稱">${esc(member.line_name)}</button>` : `<span class="member-line-name">${member.line_bound ? '已綁定' : '未綁定'}</span>`}
+${member.line_bound ? `<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除綁定</button>` : ''}</div>`;
+}
+
 function memberMasterForm(member = {}) {
   const editing = Boolean(member.member_id);
+  const manages = can('member_management');
   return `<form class="admin-form" data-form="member-create" data-id="${esc(member.member_id)}" data-version="${esc(member.member_version)}" data-name="${esc(member.name)}">
 <div class="form-grid">${editing ? '' : '<label>姓名<input name="name" maxlength="100" placeholder="真實姓名，不知道請留空"></label>'}
 <label>暱稱<input name="nickname" maxlength="100" value="${esc(member.nickname)}"></label>
 <label>常用體重（公斤）<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="選填"></label>
 <label>槳側偏好<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-<label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="好友搜尋 ID，不公開"></label>
-<label>Instagram 帳號<input name="instagram_account" maxlength="100" value="${esc(member.instagram_account)}" placeholder="不公開"></label></div>
-${editing ? memberAccountPanel(member) + '<p><small>LINE Bot 綁定（與網站登入分開）</small></p>' : ''}
-${editing ? `<div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : member.line_bound ? '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="尚無 LINE 頭像">無頭像</span>' : ''}${member.line_bound && member.line_name ? `<button class="member-line-name copyable" type="button" data-action="member-line-copy" data-id="${esc(member.member_id)}" title="點一下複製 LINE 名稱">${esc(member.line_name)}</button>` : `<span class="member-line-name">${member.line_bound ? '已綁定' : '未綁定'}</span>`}
-${member.line_bound ? `<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除綁定</button>` : ''}</div>` : ''}
-<label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
-<p><small>社群帳號僅供隊務聯絡，不公開展示。${editing ? '一般資料最後更新：' + (member.member_updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.member_updated_at))) : '尚未更新') : ''}</small></p>
-<small>${editing ? '姓名與備註請到賽務資料編輯。' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>
+${manages ? `<label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="好友搜尋 ID，不公開"></label>
+<label>Instagram 帳號<input name="instagram_account" maxlength="100" value="${esc(member.instagram_account)}" placeholder="不公開"></label>` : ''}</div>
+${editing && session.account?.role === 'super' ? memberAccountPanel(member) + memberBotPanel(member) : ''}
+${manages ? `<label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>` : ''}
+<p><small>${manages ? '社群帳號僅供隊務聯絡，不公開展示。' : ''}${editing ? '一般資料最後更新：' + (member.member_updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.member_updated_at))) : '尚未更新') : ''}</small></p>
+<small>${editing ? can('race') ? '姓名與備註請到賽務資料編輯。' : '' : '新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。'}</small>
 <div class="admin-actions"><button>儲存隊員</button>
 <button class="subtle" type="button" data-action="clear-member">取消</button></div></form>`;
 }
@@ -81,7 +86,7 @@ function filterMembers(members, query, status) {
   const serialKeyword = keyword.replace(/^#/, '');
   return members.filter(member =>
     (status === 'all' || (status === 'active') === Boolean(member.active)) &&
-    (!keyword || (member.name + ' ' + member.nickname).toLowerCase().includes(keyword) ||
+    (!keyword || ((member.name ?? '') + ' ' + member.nickname).toLowerCase().includes(keyword) ||
       (/^\d+$/.test(serialKeyword) && Number(serialKeyword) === member.serial_no)));
 }
 function paginateMembers(members, page, pageSize = memberListPageSize) {
@@ -91,17 +96,19 @@ function paginateMembers(members, page, pageSize = memberListPageSize) {
 }
 
 function memberListResults() {
+  const race = can('race');
+  const basic = can('member_management', 'dispatch');
   const filtered = filterMembers(session.memberProfiles, session.memberListQuery, session.memberListStatus);
   const { items, page, pages, total } = paginateMembers(filtered, session.memberListPage);
   session.memberListPage = page;
   return `<p>共 ${session.memberProfiles.length} 位隊員，符合條件 ${total} 位；第 ${page} / ${pages} 頁（每頁 ${memberListPageSize} 位）</p>
 ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li class="member-row member-row-admin">
 <strong class="member-name">#${formatSerial(member.serial_no)} ${esc(raceMemberName(member))}</strong>
-<span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}·${member.has_profile ? '賽務已登錄' : '賽務未登錄'}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact_name && member.emergency_contact_phone ? '·緊急✓' : member.emergency_contact_name || member.emergency_contact_phone ? '·緊急△' : ''}${member.birthday ? '·生日✓' : ''}${member.has_national_id ? '·證號✓' : ''}·${member.account_username ? '已註冊' : '未註冊'}</span>
+<span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}${race ? (member.has_profile ? '·賽務已登錄' : '·賽務未登錄') : ''}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact_name && member.emergency_contact_phone ? '·緊急✓' : member.emergency_contact_name || member.emergency_contact_phone ? '·緊急△' : ''}${member.birthday ? '·生日✓' : ''}${member.has_national_id ? '·證號✓' : ''}${member.registered === undefined ? '' : member.registered ? '·已註冊' : '·未註冊'}</span>
 ${memberContactLinks(member)}
-<span class="member-row-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
-<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button></span>
-${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : `<span class="member-thumb-link member-thumb-placeholder" role="img" aria-label="${member.has_attachment ? '參賽照片為 PDF 檔，無法預覽' : '尚無參賽照片'}">${member.has_attachment ? 'PDF' : '無照片'}</span>`}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
+<span class="member-row-actions">${basic ? `<button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>` : ''}
+${race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button>` : ''}</span>
+${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : !race ? '' : `<span class="member-thumb-link member-thumb-placeholder" role="img" aria-label="${member.has_attachment ? '參賽照片為 PDF 檔，無法預覽' : '尚無參賽照片'}">${member.has_attachment ? 'PDF' : '無照片'}</span>`}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一頁</button>
 <span>第 ${page} / ${pages} 頁</span>
 <button class="subtle" type="button" data-action="member-list-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一頁</button></div>`;
@@ -123,8 +130,8 @@ async function showMemberList() {
   `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
 <div id="member-list-results">${memberListResults()}</div></section>
 <div id="member-editor"></div>
-<section class="admin-card" id="member-profile-editor"><h2>隊員資料</h2>
-<p>賽務資料長期保存、不隨單場賽事刪除，隊員註冊後也能自行更新。新增隊員與批次匯入請到隊員資料頁。</p></section>`;
+${can('race') ? `<section class="admin-card" id="member-profile-editor"><h2>隊員賽務資料</h2>
+<p>賽務資料長期保存、不隨單場賽事刪除，隊員註冊後也能自行更新。</p></section>` : ''}`;
 }
 
 function editMember(member = {}) {

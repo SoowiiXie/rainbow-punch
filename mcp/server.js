@@ -316,7 +316,7 @@ async function siteMcpImport(env, args) {
 }
 
 async function siteMcpAccounts(db, args) {
-  return mcpRows(db, { select:'SELECT ' + accountFields + ' FROM accounts', order:'active DESC,username' }, args,
+  return mcpRows(db, { select:'SELECT ' + accountFields + ',' + accountRoleCodes('accounts.id') + ' FROM accounts', order:'active DESC,username' }, args,
     [exactId(args), searchName(args,"username || ' ' || position"), ...stateFilter(args,'active','inactive','active')], accountView);
 }
 

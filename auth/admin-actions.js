@@ -1,4 +1,10 @@
 
+// 多選權限只在一般幹部時送出；其他等級由伺服器收回。
+function withPermissions(form, data) {
+  const { permissions, ...rest } = data;
+  return data.role === 'admin' ? { ...rest, permissions: new FormData(form).getAll('permissions') } : rest;
+}
+
 async function authAdminSubmit(form, data, id, feedback) {
   switch (form.dataset.form) {
       case 'setup':
@@ -21,21 +27,21 @@ async function authAdminSubmit(form, data, id, feedback) {
         message('密碼已更新，請用新密碼登入。');
         break;
       case 'account':
-        await api('/admin/accounts', 'POST', data);
+        await api('/admin/accounts', 'POST', withPermissions(form, data));
         await showAccounts();
-        message('職位帳號已建立。');
+        message('帳號已建立。');
         break;
       case 'edit-account':
         data.active = Boolean(data.active);
         data.version = Number(form.dataset.version);
-        await api('/admin/accounts/' + id, 'PATCH', data);
+        await api('/admin/accounts/' + id, 'PATCH', withPermissions(form, data));
         if (id === session.account.id && (!data.active || data.role !== session.account.role || data.username.trim().toLowerCase() !== session.account.username)) {
           showLogin();
           message('自己的權限或啟用狀態已變更，原登入已失效。');
         } else {
           if (id === session.account.id) session.account.position = data.position;
           await refresh();
-          message('職位帳號已更新。');
+          message('帳號與權限已更新。');
         }
         break;
       case 'account-member':
@@ -62,6 +68,10 @@ async function authAdminClick(action, id, button) {
         await api('/line-login/unlink', 'POST');
         await showLineSettings();
         message('已解除 LINE 綁定。');
+        break;
+      case 'account-page':
+        session.accountPage = Number(button.dataset.page);
+        renderAccounts();
         break;
       case 'edit-account':
       case 'reset':

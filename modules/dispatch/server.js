@@ -103,12 +103,17 @@ function dispatchExportRows(members, practices, boats, history) {
     publications: history.map(row => ({ ...row, data: readPublication(row.data) })) };
 }
 
+// 真實姓名屬賽務資料：只有排船權限時，有暱稱的隊員不回傳姓名（伺服器端仍以姓名比對匯入資料）。
+function dispatchMemberView(member, account) {
+  return can(account, 'member_management', 'race') || !member.nickname ? member : { ...member, name: '' };
+}
+
 async function dispatchState(db, env, account) {
   const [members, practices, boats] = await db.batch(dispatchQueries(db));
   const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
   const sources = await sheetSources(db);
   const googleConfigured = Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT);
-  return { members: members.results,
+  return { members: members.results.map(member => dispatchMemberView(member, account)),
     practices: practices.results, boats: dispatchBoatRows(boats.results),
     namesPublic, googleConfigured, googleReady: Boolean(sources.length && googleConfigured),
     sheetSources: sources.map(({ key, label }) => ({ key, label: label || '預設試算表' })),
@@ -116,8 +121,10 @@ async function dispatchState(db, env, account) {
     sheetSettings: account.role === 'super' ? sources : undefined };
 }
 
-async function publicDispatch(db, url) {
-  const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
+// 公開頁與 LINE Bot 只提供場次與船型。姓名、體重、槳側與座位在接上登入身分前一律不輸出；
+// showRoster 留給之後已驗權的呼叫端，並仍受 dispatch.namesPublic 控制。
+async function publicDispatch(db, url, showRoster = false) {
+  const namesPublic = showRoster && await setting(db, 'dispatch.namesPublic') === '1';
   const date = url.searchParams.get('date');
   requireValue(!date || dateOk(date), 400, '日期格式有誤。');
   const dateExpr = "json_extract(p.data,'$.practice.date')";
@@ -144,11 +151,13 @@ async function dispatchApi(request, env, url, account) {
   const db = env.DB;
   const action = url.pathname.substring('/api/admin/dispatch/'.length);
   if (request.method === 'GET') {
+    requirePermission(account, 'dispatch');
     if (action === 'state') return json(await dispatchState(db, env, account));
     if (action === 'export') {
       const results = await db.batch([...dispatchQueries(db), publicationQuery(db)]);
       const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
-      return json({ schema: 1, namesPublic, ...dispatchExportRows(...results.map(result => result.results)) });
+      const { members, ...rows } = dispatchExportRows(...results.map(result => result.results));
+      return json({ schema: 1, namesPublic, members: members.map(member => dispatchMemberView(member, account)), ...rows });
     }
     throw new RequestError(404, '找不到排船功能。');
   }
@@ -156,8 +165,25 @@ async function dispatchApi(request, env, url, account) {
   return dispatchWrite(env, action, await bodyOf(request, 350000), account);
 }
 
+// 隊員主檔屬 member_management；只有排船權限時，僅能改既有隊員排船所需的三個欄位。
+const dispatchMemberKeys = ['nickname', 'weight', 'preference'];
+async function memberWrite(db, body, account) {
+  if (can(account, 'member_management')) {
+    requireValue(!body.notes || can(account, 'race'), 403, '賽務備註需要「賽務管理」權限。');
+    const { notes, ...member } = body;
+    return saveMember(db, can(account, 'race') ? body : member, account);
+  }
+  requirePermission(account, 'member_management', 'dispatch');
+  requireValue(body.id && Object.keys(body).every(key => ['id', 'version', ...dispatchMemberKeys].includes(key)), 403, '排船管理只能修改既有隊員的暱稱、體重與槳側。');
+  const prior = await sql(db, 'SELECT name,nickname,weight,preference,active FROM dispatch_members WHERE id=?', body.id).first();
+  requireValue(prior, 404, '找不到隊員。');
+  return saveMember(db, { ...prior, ...body }, account);
+}
+
 async function dispatchWrite(env, action, body, account) {
   const db = env.DB;
+  if (action === 'member') return json({ id: await memberWrite(db, body, account) });
+  requirePermission(account, action === 'members/import' || action === 'delete' && body.type === 'member' ? 'member_management' : 'dispatch');
   if (['privacy', 'sheet', 'sheet/test'].includes(action)) requireValue(account.role === 'super', 403, '僅超級管理員可以修改設定。');
   if (action === 'privacy' || action === 'sheet') {
     const privacy = action === 'privacy';
@@ -174,7 +200,6 @@ async function dispatchWrite(env, action, body, account) {
     return json({ sheets: [...new Set(matrices.map(matrix => matrix.title))], rows: matrices.reduce((sum, matrix) => sum + matrix.cells.length, 0) });
   }
   if (action === 'sheet/read') return json(await readDispatchSheet(db, env, body.key));
-  if (action === 'member') return json({ id: await saveMember(db, body, account) });
   if (action === 'practice') return json({ id: await savePractice(db, body, account) });
   if (action === 'delete') {
     const tables = { member: 'dispatch_members', practice: 'dispatch_practices', boat: 'dispatch_boats' };
@@ -218,7 +243,7 @@ async function dispatchWrite(env, action, body, account) {
           requireValue(!item.id || prior, 404, '找不到指定主檔。');
           const next = { ...prior, ...item, id: prior?.id, version: item.version ?? prior?.version };
           if (item.notes === undefined) delete next.notes;
-          const id = await saveMember(db, next, account);
+          const id = await memberWrite(db, next, account);
           if (prior) Object.assign(prior, memberData(next), { version: prior.version + 1 });
           else members.push({ ...data, id, version: 1 });
           results.push({ index, id });

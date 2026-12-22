@@ -126,7 +126,7 @@ ${editForm('basic', `<div class="member-fields">${basicFields(member, true)}</di
 <section class="admin-card">${editForm('contact', collapsible('社群帳號', contactPurpose, contactFields(member)), '儲存社群帳號')}</section>
 <section class="admin-card">${editForm('race', collapsible('賽務資料', racePurpose, raceFields(member)), '儲存賽務資料')}</section>
 <section class="admin-card"><h2>參賽照片<small>（選填）</small></h2><div data-status="photo" role="status" aria-live="polite"></div><div data-photo>${photoContent()}</div></section>`
-      : `<section class="admin-card"><h2>尚未連結隊員資料</h2><p>這個帳號還沒有對應的隊員主檔，請由超級管理員到「職位帳號」連結。</p></section>`}
+      : `<section class="admin-card"><h2>尚未連結隊員資料</h2><p>這個帳號還沒有對應的隊員主檔，請由超級管理員到「帳號與權限」連結。</p></section>`}
 ${passwordCard(false)}
 <section class="admin-card"><h2>LINE 登入</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">已綁定${line.linked.name ? '：' + esc(line.linked.name) : ''}</span></div><p>要解除或更換 LINE，${staff ? '請到隊務管理的「密碼與 LINE 登入」。' : '請聯絡幹部。'}</p>`
       : '<p>綁定後可直接用 LINE 登入，帳號密碼仍可使用。</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&from=members">綁定 LINE</a></div>'}</section>

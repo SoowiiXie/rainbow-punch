@@ -1,12 +1,12 @@
 async function refresh() {
   // 隊員沒有後台功能，改到本人資料頁（含修改初始密碼與 LINE 綁定）。
   if (session.account.role === 'member') { location.replace('/members'); return; }
-  if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
+  if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'home';
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();
   const panel = document.querySelector('#panel');
   const render = {
-    notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
+    home: showStaffHome, notices: showNotices, dispatch: showDispatch, river: showCameras, export: showExport,
     theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
   }[session.tab];
   try { await render(); }
@@ -76,6 +76,10 @@ app.addEventListener('input', event => {
     const picker = document.querySelector('#race-member-picker');
     if (picker) picker.innerHTML = raceMemberPicker(event.target.value);
   }
+  if (event.target.id === 'account-query') {
+    session.accountQuery = event.target.value;
+    renderAccounts();
+  }
   if (event.target.id === 'member-list-query') {
     session.memberListQuery = event.target.value;
     session.memberListPage = 1;
@@ -97,6 +101,11 @@ app.addEventListener('change', async event => {
     session.memberListStatus = event.target.value;
     session.memberListPage = 1;
     renderMemberListResults();
+    return;
+  }
+  if (event.target.name === 'role') {
+    // 功能權限只適用一般幹部；超級管理員固定全部，隊員沒有。
+    event.target.form.querySelector('[data-permissions]').hidden = event.target.value !== 'admin';
     return;
   }
   const form = event.target.closest?.('form[data-form]');
@@ -161,6 +170,7 @@ app.addEventListener('click', async event => {
       'logout': authAdminClick,
       'edit-account': authAdminClick,
       'reset': authAdminClick,
+      'account-page': authAdminClick,
       'account-member': authAdminClick,
       'account-member-unlink': authAdminClick,
       'account-line-unlink': authAdminClick,

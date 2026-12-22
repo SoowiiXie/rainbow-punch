@@ -5,55 +5,12 @@
   if (!form) return;
   const fileInput = form.querySelector('input[type="file"][name="file"]');
   const status = document.querySelector('[data-race-attachment-status]');
-  const list = document.querySelector('[data-race-attachment-list]');
-  const empty = document.querySelector('[data-race-attachment-empty]');
+  const state = document.querySelector('[data-race-attachment-state]');
   if (!fileInput || !status) return;
 
   const setStatus = (text, tone = 'success') => {
     status.textContent = text;
     status.dataset.tone = tone;
-  };
-
-  const appendAttachment = attachment => {
-    if (!list || !attachment) return;
-    empty?.remove();
-    const item = document.createElement('li');
-    const name = document.createElement('strong');
-    name.textContent = attachment.filename;
-    const detail = document.createElement('p');
-    detail.textContent = attachment.content_type + ' · ' +
-      Math.max(1, Math.round(attachment.size / 1024)) + ' KB';
-    item.append(name, detail);
-    if (attachment.content_type?.startsWith('image/')) {
-      const view = document.createElement('a');
-      view.href = '/race-entry/attachments/' + attachment.id + '?inline=1';
-      view.target = '_blank';
-      view.rel = 'noopener';
-      const thumb = document.createElement('img');
-      thumb.className = 'attachment-thumb';
-      thumb.src = view.href;
-      thumb.alt = attachment.filename + ' 預覽';
-      thumb.loading = 'lazy';
-      view.append(thumb);
-      item.append(view);
-    }
-    const actions = document.createElement('div');
-    actions.className = 'admin-actions';
-    const download = document.createElement('a');
-    download.className = 'button subtle';
-    download.href = '/race-entry/attachments/' + attachment.id;
-    download.download = '';
-    download.textContent = '下載';
-    const deleteForm = document.createElement('form');
-    deleteForm.method = 'post';
-    deleteForm.action = '/race-entry/attachments/' + attachment.id + '/delete';
-    const deleteButton = document.createElement('button');
-    deleteButton.className = 'danger';
-    deleteButton.textContent = '刪除參賽個人照片';
-    deleteForm.append(deleteButton);
-    actions.append(download, deleteForm);
-    item.append(actions);
-    list.replaceChildren(item);
   };
 
   fileInput.addEventListener('change', async () => {
@@ -72,7 +29,7 @@
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? '參賽個人照片上傳失敗，請稍後再試。');
-      appendAttachment(body.attachment);
+      if (state) state.textContent = '✓ 已上傳照片。';
       setStatus('✓ 參賽個人照片已上傳。');
       fileInput.value = '';
     } catch (error) {

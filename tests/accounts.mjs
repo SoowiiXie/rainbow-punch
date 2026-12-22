@@ -70,7 +70,8 @@ async function signIn(username, password) {
 const owner = await signIn('old-super', 'legacy-password');
 const staff = await signIn('old-admin', 'legacy-password');
 assert.equal((await call('/api/admin/accounts', { cookie: owner })).status, 200);
-assert.equal((await call('/api/admin/dispatch/state', { cookie: staff })).status, 200);
+assert.equal((await call('/api/session', { cookie: staff })).status, 200);
+assert.equal((await call('/api/admin/dispatch/state', { cookie: staff })).status, 403, '既有一般幹部不自動取得功能權限');
 
 // 合成資料：2 位已註冊、1 位僅有主檔。
 db.exec(seedSql({ registered: 2, unregistered: 1, password: 'synthetic-password' }));

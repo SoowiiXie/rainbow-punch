@@ -35,7 +35,7 @@ async function feesAdminClick(action, id, button) {
         await api('/admin/fees/settings','PATCH',{registration_enabled:id==='1'});
         await showFees();message('公開繳費登記設定已更新。');break;
       case 'fee-share': {
-        const link=feeShareLink(id,button.dataset.serial);
+        const link=feeShareLink(id);
         try{await navigator.clipboard.writeText(link);message('已複製繳費連結。');}catch{prompt('複製繳費連結',link);}
         break;
       }

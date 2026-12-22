@@ -1,9 +1,9 @@
 function feePage() {
   return `<main id="main" class="section wrap fee-page"><div class="section-head"><h1 id="fee-title">隊員繳費</h1></div>
 <section class="admin-card fee-card"><div class="admin-form">
-<label>搜尋隊員<input id="fee-query" type="search" placeholder="輸入綽號或流水號（例如 001）" autocomplete="off"></label>
-<label>選擇隊員<select id="fee-member" disabled><option value="">載入隊員中…</option></select></label>
-<p id="fee-status" role="status" aria-live="polite"></p>
+<p id="fee-member"></p>
+<p id="fee-status" role="status" aria-live="polite">正在載入…</p>
+<div id="fee-login" class="admin-actions" hidden><a class="button" href="/members">登入或註冊</a></div>
 <div id="fee-items" hidden><div class="admin-form">
 <label>應繳項目<select id="fee-item"><option value="">請選擇</option></select></label>
 <div id="fee-details" hidden><div class="admin-form">
@@ -26,6 +26,6 @@ function feePage() {
 <p id="fee-submit-status" role="status" aria-live="polite"></p>
 </form></div></div>
 </div></div></div></div>
-<p class="fee-preview-note" id="fee-closed">目前僅開放查詢預覽，尚未開放繳費登記及上傳證明。請勿依此頁進行正式繳款。</p>
+<p class="fee-preview-note" id="fee-closed" hidden>目前僅開放查詢預覽，尚未開放繳費登記及上傳證明。請勿依此頁進行正式繳款。</p>
 </div></section></main>`;
 }

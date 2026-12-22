@@ -16,10 +16,10 @@ ${race.id ? '<button class="subtle" type="button" data-action="clear-race">取�
 function raceOfficerForm(race) {
   const assigned = new Set((race.officers ?? []).map(officer => officer.account_id));
   return `<form class="admin-form" data-form="race-officers" data-id="${esc(race.id)}">
-<p>指派賽務（一般管理員）：被指派者只能處理這場賽事的報名名單、補件連結與匯出。</p>
+<p>指派賽務（一般幹部；已有賽務管理權限者不需要指派）：被指派者只能處理這場賽事的報名名單、補件連結與匯出。</p>
 ${session.raceAccounts.length ? session.raceAccounts.map(account =>
-  `<label class="check"><input type="checkbox" name="account_ids" value="${esc(account.id)}" ${assigned.has(account.id) ? 'checked' : ''}>${esc(account.position)}（${esc(account.username)}）</label>`).join('')
-  : '<p>還沒有啟用中的一般管理員帳號，請先到職位帳號建立。</p>'}
+  `<label class="check"><input type="checkbox" name="account_ids" value="${esc(account.id)}" ${assigned.has(account.id) ? 'checked' : ''}>${esc(accountLabel(account))}</label>`).join('')
+  : '<p>還沒有啟用中的一般幹部帳號，請先到「帳號與權限」設定。</p>'}
 <div class="admin-actions"><button class="subtle">儲存賽務指派</button></div></form>`;
 }
 
@@ -30,18 +30,19 @@ async function showRaces() {
   session.races = races;
   session.raceAccounts = accounts ?? [];
   const isSuper = session.account?.role === 'super';
-  panel.innerHTML = `${isSuper ? `<section class="admin-card" id="race-editor"><h2>新增賽事</h2>${raceForm()}</section>
+  const manages = can('race');
+  panel.innerHTML = `${manages ? `<section class="admin-card" id="race-editor"><h2>新增賽事</h2>${raceForm()}</section>` : ''}${isSuper ? `
 <section class="admin-card"><h2>實測用測試資料</h2>
 <p>一鍵建立「範例賽事（測試）」與停用的「測試隊員」（合成資料，已勾入報名名單，缺件只剩參賽組別），可直接實測報名名單與補件連結。重複按不會重複建立；測試隊員已停用並標記測試，不參與排船。賽事目前沒有刪除功能，測試後可把隊員移出名單。</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">建立測試賽事與隊員</button></div></section>` : ''}
-<section class="admin-card"><h2>${isSuper ? '賽事列表' : '我被指派的賽事'}</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
+<section class="admin-card"><h2>${manages ? '賽事列表' : '我被指派的賽事'}</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
 <strong>${esc(race.name)}</strong>
-<p>賽務：${race.officers?.length ? race.officers.map(officer => esc(officer.position) + '（' + esc(officer.username) + '）').join('、') : '尚未指派'}</p>
-<div class="admin-actions">${isSuper ? `<button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
+<p>賽務：${race.officers?.length ? race.officers.map(officer => esc(accountLabel(officer))).join('、') : '尚未指派'}</p>
+<div class="admin-actions">${manages ? `<button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
 ` : ''}
 <button class="subtle" type="button" data-action="race-entries" data-id="${esc(race.id)}">報名名單</button>
 <a class="button subtle" href="/api/admin/races/${esc(race.id)}/export" download>匯出名單 CSV</a></div>
-${isSuper ? raceOfficerForm(race) : ''}</li>`).join('')}</ul>` : `<p>${isSuper ? '還沒有賽事。' : '還沒有被指派的賽事，請聯絡超級管理員指派。'}</p>`}</section>`;
+${isSuper ? raceOfficerForm(race) : ''}</li>`).join('')}</ul>` : `<p>${manages ? '還沒有賽事。' : '還沒有被指派的賽事，請聯絡超級管理員指派。'}</p>`}</section>`;
 }
 
 function editRace(race = {}) {
@@ -60,7 +61,7 @@ const staleWarning = (...times) => {
   if (months >= 6) return '⚠ 超過半年沒更新';
   return '';
 };
-const raceMemberName = member => member.nickname ? member.nickname + '（' + member.name + '）' : member.name;
+const raceMemberName = member => member.nickname ? member.nickname + (member.name ? '（' + member.name + '）' : '') : member.name;
 
 function raceEntryForm() {
   return `<form class="admin-form" data-form="race-entry">

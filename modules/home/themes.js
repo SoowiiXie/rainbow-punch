@@ -19,7 +19,7 @@ function themeView(settings, autoSwitched = false) {
 }
 
 async function writeThemes(db, input, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可更新首頁主題。');
+  requirePermission(account, 'administration');
   const current = await readThemes(db);
   requireValue(Number.isSafeInteger(input.version), 400, '請先查詢首頁主題版本。');
   requireValue(input.version === current.version, 409, '設定已更新，請重新查詢。');

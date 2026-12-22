@@ -56,7 +56,7 @@ await call('/api/setup', 201, { code:'SYNTHETIC_ONLY', username:'test-owner', pa
 await call('/api/session', 200, { username:'test-owner', password:'owner-initial' }, null, 'first');
 await call('/api/password', 200, { current:'owner-initial', password:'owner-changed' }, 'first');
 await call('/api/session', 200, { username:'test-owner', password:'owner-changed' }, null, 'owner');
-await call('/api/admin/accounts', 201, { username:'test-staff', position:'合成職位', password:'staff-initial', role:'admin' }, 'owner');
+await call('/api/admin/accounts', 201, { username:'test-staff', position:'合成職位', password:'staff-initial', role:'admin', permissions:['administration'] }, 'owner');
 await call('/api/session', 200, { username:'test-staff', password:'staff-initial' }, null, 'pending');
 await call('/api/password', 200, { current:'staff-initial', password:'staff-changed' }, 'pending');
 await call('/api/session', 200, { username:'test-staff', password:'staff-changed' }, null, 'staff');

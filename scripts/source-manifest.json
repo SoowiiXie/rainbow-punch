@@ -67,6 +67,7 @@
       "modules/audit/admin.js",
       "modules/river/admin.js",
       "modules/export/admin.js",
+      "modules/home/staff.js",
       "modules/home/admin.js",
       "modules/audit/admin-actions.js",
       "modules/fees/admin-actions.js",
