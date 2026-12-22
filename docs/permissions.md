@@ -2,6 +2,8 @@
 
 更新：2026/12/22（2.0 第四階段）。程式定義只在 `auth/access.js`，資料存 `accounts.role` 與 `account_roles`。
 
+> 2026/12/22 第七階段規劃：現有架構、模組與權限以下仍按第六階段實際程式記錄。新訓練、活動、行事曆及同船公布的**待實作**規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。新權限 training、activity 尚未實作或授權真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+
 ## 帳號等級
 
 | 等級 | 代碼 | 說明 |

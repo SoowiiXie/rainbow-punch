@@ -4,6 +4,8 @@
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
+> 2026/12/22 第七階段規劃：現有架構、模組與權限以下仍按第六階段實際程式記錄。新訓練、活動、行事曆及同船公布的**待實作**規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。新權限 training、activity 尚未實作或授權真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+
 ## 1. 整體架構
 
 ```mermaid

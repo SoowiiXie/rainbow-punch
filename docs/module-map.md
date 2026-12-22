@@ -2,6 +2,8 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
+> 2026/12/22 第七階段規劃：現有架構、模組與權限以下仍按第六階段實際程式記錄。新訓練、活動、行事曆及同船公布的**待實作**規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。新權限 training、activity 尚未實作或授權真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+
 ## 從哪裡開始
 
 | 功能 | 接手文件 | 網站／介面 | 測試 |

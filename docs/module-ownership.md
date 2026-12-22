@@ -7,11 +7,13 @@
 | 負責人 | GitHub | 現有功能／資料夾 | 未來功能 |
 |---|---|---|---|
 | Tom | @chunyaocheng | 隊員繳費 `modules/fees/` | 出納、財務、會計（如 treasury、finance、accounting） |
-| 陳龍 | 尚未加入，帳號待定 | 排船 `modules/dispatch/`、賽事 `modules/races/` | 訓練（如 training） |
-| 阿水 | @SoowiiXie | LINE Bot `modules/line/`、隊員 `modules/members/`、登入與權限 `auth/` | 登入系統及站主交辦開發 |
-| 子賢 | @kyletseng9681-alt | 行政：首頁 `modules/home/`、公告 `modules/notices/`、河道與天氣 `modules/river/`、操作紀錄 `modules/audit/`、業務匯出 `modules/export/`、網站美術／頁尾與行政文件 | 招募、排房、會議紀錄等其他行政功能 |
+| 陳龍 | 尚未加入，帳號待定 | 排船 `modules/dispatch/`、賽事 `modules/races/` | 訓練、練習意願、出席率、賽事報名／排船、練習行事曆來源 |
+| 阿水 | @SoowiiXie | LINE Bot `modules/line/`、隊員 `modules/members/`、登入與權限 `auth/` | 登入、共用行事曆契約、通知／即時／PWA、跨模組架構與站主交辦開發 |
+| 子賢 | @kyletseng9681-alt | 行政：首頁 `modules/home/`、公告 `modules/notices/`、河道與天氣 `modules/river/`、操作紀錄 `modules/audit/`、業務匯出 `modules/export/`、網站美術／頁尾與行政文件 | 一般活動／活動圖卡、公告類別、隊員首頁視覺、招募、排房、會議紀錄等其他行政功能 |
 
 未來功能名稱僅用於分工，不預建空資料夾或資料表。
+
+2026/12/22 第七階段：陳龍回國前由阿水／Claude 先做第一版的訓練、活動等核心。子賢後續維護一般活動及行政／首頁；陳龍維護訓練、排船、賽事及練習行事曆；Tom 依共同報名及結案出席契約決定費額、退款、欠費與停權規則；阿水統籌共用行事曆、跨模組資料、權限及整合。分工不改現有 CODEOWNERS 與推送權限。詳 [第七階段開發計畫](v2-stage7-development-plan.md)。
 
 ## 直推 main
 
