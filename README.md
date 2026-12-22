@@ -56,7 +56,7 @@ flowchart LR
 
 ## 多 AI 協作與工程實務
 
-- **協作規範**：[`AGENTS.md`](AGENTS.md) 明訂 commit 訊息格式（`工具名稱：繁體中文摘要`）、`main` 直推與 PR 分工、跨 AI 額度節制與最小驗收原則。
+- **協作規範**：[`AGENTS.md`](AGENTS.md) 明訂 commit 訊息格式（`工具名稱：繁體中文摘要`）、`main` 直推與 PR 分工、依修改類型分級的驗證、migration 由站主統一處理，以及跨 AI 額度節制原則。功能負責人與可直推範圍見[功能負責人與直推規範](docs/module-ownership.md)。
 - **資料與權限**：Session 採 HTTPS 同源 HttpOnly Cookie（D1 僅存 SHA-256 雜湊）、密碼以獨立 salt 的 PBKDF2 儲存、關鍵寫入皆檢查樂觀鎖 `version` 或 `updated_at`，並寫入 `audit_log`（MCP 寫入標記為 `site-mcp`）。賽務照片與繳款證明透過 Worker 存取私人 R2，物件名稱不含隊員姓名。下載與預覽使用 Worker 權限檢查，正式 bucket 的公開設定及跨場驗收見[上線清單](docs/race-registration-launch-checklist.md)。
 - **公開透明與可攜性**：提供超級管理員既有業務 JSON 匯出（不包含賽事報名、永久賽務資料、繳費資料或附件，並非整庫備份）；伺服器秘密均存放於執行階段環境變數，唯讀 Google 服務帳戶憑證不會傳送至瀏覽器。
 - **授權邊界清楚**：程式碼與文件採 MIT 授權，同時明確排除隊徽、角色與競選素材，避免社群品牌遭誤用。
@@ -79,17 +79,23 @@ flowchart LR
 # 建置與產物檢查（需 Node.js 與 Bash）
 npm run build && npm run validate
 
-# 既有功能測試
+# 一次建置、驗證並執行全部七項測試
+npm test
+
+# 個別功能測試（需先 npm run build）
 npm run test:dispatch
 npm run test:river
 npm run test:races
 npm run test:fees
 npm run test:line
+npm run test:themes
+npm run test:river-weather
 ```
 
-- `tests/` 目錄另包含 `river-weather.mjs` 與 `themes.mjs`。
+- 推送前依修改類型決定驗證範圍，分級規則見 [`AGENTS.md`](AGENTS.md)。
+- **自動測試（GitHub Actions）**：推送 `main` 或建立目標為 `main` 的 PR 時，[`.github/workflows/test.yml`](.github/workflows/test.yml) 以 Node.js 24 執行 `npm test`。只使用合成資料，不帶正式憑證、不執行遠端 migration；失敗只通知，不阻擋推送，也不保證 Cloudflare 會等檢查完成才部署。
 - **開發文件**：賽事報名規劃與上線檢查見 [`docs/race-registration-plan.md`](docs/race-registration-plan.md)、[`docs/race-registration-launch-checklist.md`](docs/race-registration-launch-checklist.md)；隊員繳費規劃、驗收與交接見 [`docs/fee-management-plan.md`](docs/fee-management-plan.md)。
-- **資料庫 Migration（`drizzle/`）**：
+- **資料庫 Migration（`drizzle/`）**：推送 `main` 會自動對正式 D1 執行，因此編號、提交與部署由站主統一處理，規則見[功能負責人與直推規範](docs/module-ownership.md)。目前內容：
   - `0000_foundation.sql`：帳號、Session、登入限制、公告、操作紀錄與站點設定
   - `0001_dispatch.sql`：隊員、場次、船次與發布快照
   - `0002_river.sql`：河道攝影機
