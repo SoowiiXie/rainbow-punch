@@ -2,13 +2,13 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-8 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-8.5 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
 | 功能 | 接手文件 | 網站／介面 | 測試 |
 |---|---|---|---|
-| 首頁、主題與吉祥物 | [home](../modules/home/README.md) | /、/official、/campaign、/home | tests/home.mjs、tests/themes.mjs、tests/portal.mjs |
+| 首頁與主題 | [home](../modules/home/README.md) | /、/official、/campaign、/home | tests/home.mjs、tests/themes.mjs、tests/portal.mjs |
 | 公告 | [notices](../modules/notices/README.md) | 首頁、/home、/central | tests/portal.mjs、tests/themes.mjs、tests/river.mjs |
 | 賽季、練習日與意願 | [training](../modules/training/README.md) | /training、/central | tests/training.mjs |
 | 個人行事曆 | [calendar](../modules/calendar/README.md) | /calendar | tests/calendar.mjs |
@@ -20,7 +20,7 @@
 | 河道及天氣 | [river](../modules/river/README.md) | /river、/central | tests/river.mjs、tests/river-weather.mjs |
 | LINE Bot | [line](../modules/line/README.md) | /line/webhook | tests/line.mjs |
 | 登入、帳號與權限 | [auth](../auth/README.md) | /central、/api/session、/line/login、/reset-password | tests/portal.mjs、tests/permissions.mjs、tests/accounts.mjs、tests/line-login.mjs、tests/river.mjs、tests/themes.mjs |
-| 站內通知、背景推播與 PWA | [notifications](../modules/notifications/README.md) | 全站頁首鈴鐺、/api/notifications、/api/push、/sw.js、/manifest.webmanifest | tests/notifications.mjs、tests/push.mjs |
+| 站內通知、排程通知、背景推播與 PWA | [notifications](../modules/notifications/README.md) | 全站頁首鈴鐺、/api/notifications、/api/push、/sw.js、/manifest.webmanifest、/central（自動通知） | tests/notifications.mjs、tests/push.mjs、tests/schedule.mjs |
 | 即時事件 WebSocket | [realtime](../modules/realtime/README.md) | /ws | tests/notifications.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/river.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
@@ -58,7 +58,7 @@
 | 公告 notices | `notices`、`notice_categories`、`visibleNotices(db, theme, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:themes、test:line |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`）；`homeSummary()` 使用 fees `feeSummary()`、activities `memberActivities()` 與 `rpActivityCards`、training `memberTrainingDays()`、dispatch `memberPublications()`、notices `visibleNotices()`、river `riverForecastPlace()`，以及三個前端元件 | 訓練、繳費、賽事、LINE Bot「我的提醒」 | test:home、test:portal、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations`、`riverWeatherConditions`、`riverForecastPlace()`、`riverDayForecast()` | LINE（天氣）、隊員首頁、MCP、匯出 | test:river、test:river-weather、test:line、test:home |
-| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練、活動呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push |
+| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練、活動呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`scheduledNotices`（排程來源，目前有訓練與活動）、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push |
 | 即時事件 realtime | `realtimePublish()`、`realtimeRecheck()`、`background()`；前端事件 `rp:realtime`、`rp:session`；wrangler.jsonc 的 `REALTIME` 綁定 | 通知、登入（登出、改密碼、帳號管理）、日後排船與公告 | test:notifications |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
 | 共用介面 shared | `shared/time.js`（台灣日期時間）、`shared/categories.js` 與 `category-admin.js`（公告、活動分類）、`shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |

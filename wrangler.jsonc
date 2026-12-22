@@ -11,6 +11,9 @@
     "RP_MCP_RELAY_ORIGIN": "https://rainbow-punch.e64009117.workers.dev",
     "RP_MCP_RELAY_PUBLIC_KEY": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYvauu10quvnvC/Cbsec3l8z35e+crZow04fpQXQ4OiLce316x3RE4J/t/cdRHdcc8gUCVuTUt7Gbsz7BxRXPEw=="
   },
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
   "d1_databases": [
     {
       "binding": "DB",

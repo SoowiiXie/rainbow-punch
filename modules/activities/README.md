@@ -99,7 +99,7 @@ const { activity, registrations } = await activityRegistrationState(db, activity
 - 處理異動與記錄 `after` 請放在同一個 D1 交易。
 - `activity_title`、`activity_status`、`activity_version` 是讀取當下的值，不是異動當時的值。活動恢復舉行時 `cancelled_at` 會清空、`activity_version` 增加。
 - 活動沒有「是否收費」欄位。請由財務另建「活動 ↔ 收費項目」對應表，費額與規則都放在財務端。
-- 函式不自行驗權；若要做成 API，先 `requirePermission(account, 'finance')`。沒有排程，可在財務頁開啟時處理，或之後接共用排程。
+- 函式不自行驗權；若要做成 API，先 `requirePermission(account, 'finance')`。可在財務頁開啟時處理，或接[共用排程](../notifications/README.md#排程通知)。
 
 ## 給個人行事曆
 
@@ -124,6 +124,8 @@ const events = await memberActivityEvents(db, memberId, '2027-03-01', '2027-03-3
 | `activity.cancelled`、`activity.restored` | 取消、恢復舉行 | 已報名者 |
 | `activity.registration_changed` | 幹部代為報名或取消 | 本人 |
 | `race.enrolled` | 幹部加入賽事名單（沿用） | 本人 |
+
+到達報名開放時間與截止前 24 小時由排程通知（scheduled.js，見 [notifications](../notifications/README.md#排程通知)），只通知還沒回覆的人。發布時的「通知隊員」同時決定是否自動通知（`auto_notify_from`，0036），發布後可在「編輯內容」單獨開關。
 
 本人自己報名或取消不另外通知。除個別登記外，後台可取消勾選「通知隊員」。
 

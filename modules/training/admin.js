@@ -7,7 +7,7 @@ const trainingSeasonStates = { draft: '草稿', active: '進行中', closed: '�
 const trainingSkips = { past: '已過去', cancelled: '已取消', expired: '已截止', unchanged: '沒有變更' };
 const trainingChip = (response, text = trainingLabels[response]) => `<span class="training-chip" data-response="${response}">${text}</span>`;
 const trainingRuleText = rule => (rule.mode === 'weekly' ? '練習日前最近的星期' + weekdayNames[rule.weekday] : rule.days ? '練習日前 ' + rule.days + ' 天' : '練習當天') + ' ' + rule.time;
-const trainingNotifyBox = '<label class="check"><input type="checkbox" name="notify" checked>通知隊員（站內通知與已啟用的推播；測試時請取消勾選）</label>';
+const trainingNotifyBox = '<label class="check"><input type="checkbox" name="notify" checked>通知隊員（站內通知與已啟用的推播；測試時請取消勾選）</label><p><small>建立、啟用、恢復，或修改開放與截止時間時，這個勾選也決定之後的自動通知（到達開放時間、截止前 24 小時）。</small></p>';
 
 function trainingSeasonForm(season = {}) {
   const rule = season.deadline_rule ?? { mode: 'weekly', weekday: 3, time: '23:59' };
@@ -51,7 +51,7 @@ ${trainingState.season.season.status === 'active' ? trainingNotifyBox : ''}
 <div class="admin-actions"><button ${usable.length ? '' : 'disabled'}>建立勾選的日期</button></div></form>`;
 }
 
-const trainingChanges = { rule: '套用賽季截止規則', deadline: '指定截止時間', 'opens-now': '立即開放', opens: '指定開放時間', close: '關閉填寫', auto: '取消關閉，恢復依時間開放', cancel: '取消練習', restore: '恢復練習', venue: '修改地點', notes: '修改備註（隊員看得到）' };
+const trainingChanges = { rule: '套用賽季截止規則', deadline: '指定截止時間', 'opens-now': '立即開放', opens: '指定開放時間', close: '關閉填寫', auto: '取消關閉，恢復依時間開放', cancel: '取消練習', restore: '恢復練習', venue: '修改地點', notes: '修改備註（隊員看得到）', 'remind-on': '開啟自動通知', 'remind-off': '關閉自動通知' };
 
 async function showTrainingSeason(id) {
   const panel = document.querySelector('#panel');
@@ -83,7 +83,7 @@ ${edit ? attendanceDue(days) : ''}
 <label data-training-value="moment" hidden>時間<input type="datetime-local" name="moment"></label><label data-training-value="text" hidden>內容（留空即清除）<input name="text" maxlength="500" list="training-venues"></label>
 ${trainingNotifyBox}<div class="admin-actions"><button>預覽並套用</button></div></form>` : ''}
 <ul class="admin-list">${days.map(day => `<li class="training-row">${edit ? `<label class="training-pick"><input type="checkbox" data-training-row="${day.id}" ${trainingState.picked.has(day.id) ? 'checked' : ''}><strong>${dateText(day.practice_date)}</strong></label>` : `<strong>${dateText(day.practice_date)}</strong>`} <span class="admin-tag">${trainingStates[day.state]}</span>${['open', 'finalized'].includes(day.attendance_state) ? ` <span class="admin-tag" data-tone="${day.attendance_state === 'open' ? 'warning' : 'success'}">${attendanceDayTags[day.attendance_state]}</span>` : ''}
-<p>${[day.venue && esc(day.venue), day.state === 'not_open' && momentText(day.opens_at) + ' 開放', momentText(day.closes_at) + ' 截止', day.exception_count && '個別開放 ' + day.exception_count + ' 人', day.notes && esc(day.notes)].filter(Boolean).join(' · ')}</p>
+<p>${[day.venue && esc(day.venue), day.state === 'not_open' && momentText(day.opens_at) + ' 開放', momentText(day.closes_at) + ' 截止', ['not_open', 'open'].includes(day.state) && !day.auto_notify_from && '不自動通知', day.exception_count && '個別開放 ' + day.exception_count + ' 人', day.notes && esc(day.notes)].filter(Boolean).join(' · ')}</p>
 <p>${trainingCounts(day.counts)}</p><div class="admin-actions"><button type="button" class="subtle" data-action="training-day" data-id="${day.id}">查看當日意願</button>${edit && ['open', 'upcoming', 'finalized'].includes(day.attendance_state) ? `<button type="button" class="subtle" data-action="attendance-open" data-id="${day.id}">${{ open: '登記出席', upcoming: '預先登記出席', finalized: '查看出席紀錄' }[day.attendance_state]}</button>` : ''}</div></li>`).join('')}</ul>` : '<p>還沒有練習日。</p>'}</section>
 <datalist id="training-venues"><option value="大佳"><option value="三腳渡"><option value="百齡碼頭"></datalist>`;
 }

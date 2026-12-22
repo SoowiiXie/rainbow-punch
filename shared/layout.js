@@ -86,7 +86,7 @@ ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, view
   return navItem(themedUrl(url, theme), label, navIcons[url], current, viewerAttribute(viewer, minimum, !bar));
 }).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a>
-<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}歐噴槳</a></nav>
+<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}LINE Bot</a></nav>
 <div class="notifications" data-notifications hidden><button type="button" aria-label="通知" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="通知清單" hidden></div></div>
 ${accountMenu(path, theme, viewer, homeHref)}</div></header>

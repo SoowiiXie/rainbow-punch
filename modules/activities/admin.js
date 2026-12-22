@@ -19,7 +19,7 @@ ${field('venue', '地點（會帶到隊員的手機行事曆，請勿填寫電�
 ${field('registration_opens_at', '報名開放時間（留空＝發布後立即開放）', 'datetime-local', localInput(item?.registration_opens_at))}
 ${field('registration_closes_at', '報名截止時間（發布前須填）', 'datetime-local', localInput(item?.registration_closes_at))}
 ${field('modification_closes_at', '取消與重新報名的期限（留空＝與報名截止相同）', 'datetime-local', localInput(item?.modification_closes_at))}
-${item?.status === 'published' ? activityNotifyBox.replace('通知隊員', '日期、時間或地點改變時，通知已報名者') : ''}
+${item?.status === 'published' ? activityNotifyBox.replace('通知隊員', '日期、時間或地點改變時，通知已報名者') + `<label class="check"><input type="checkbox" name="auto_notify" ${item.auto_notify_from ? 'checked' : ''}>自動通知：到達報名開放時間，以及截止前 24 小時提醒還沒回覆的人</label>` : ''}
 <div class="admin-actions"><button>${item ? '儲存變更' : '建立草稿'}</button></div></form>`;
 }
 
@@ -44,7 +44,7 @@ async function showActivity(id, detail) {
   const { activity: item, categories } = next;
   panel.innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="activity-back">← 全部活動</button></p>
 <h2>${esc(item.title)} <span class="admin-tag">${activityStatuses[item.status]}</span></h2><p>${activityWhenText(item)}${item.venue ? ' · ' + esc(item.venue) : ''}</p>
-<div class="admin-form">${activityNotifyBox}</div><div class="admin-actions">${item.status === 'published' ? '<button type="button" class="danger" data-action="activity-status" data-id="cancelled">取消活動</button>' : `<button type="button" data-action="activity-status" data-id="published">${item.status === 'draft' ? '發布' : '恢復舉行'}</button>`}
+<div class="admin-form">${activityNotifyBox}${item.status === 'published' ? `<p><small>自動通知（到達開放時間、截止前 24 小時）：${item.auto_notify_from ? '開啟' : '關閉'}，可在「編輯內容」修改。</small></p>` : '<p><small>不勾選時，之後到達報名開放時間與截止前 24 小時也不會自動通知。</small></p>'}</div><div class="admin-actions">${item.status === 'published' ? '<button type="button" class="danger" data-action="activity-status" data-id="cancelled">取消活動</button>' : `<button type="button" data-action="activity-status" data-id="published">${item.status === 'draft' ? '發布' : '恢復舉行'}</button>`}
 ${item.status === 'draft' ? '<button type="button" class="danger" data-action="activity-delete">刪除草稿</button>' : `<a class="button subtle" href="/activities?id=${item.id}">隊員看到的頁面</a>`}</div>
 ${item.race_id ? '<p><small>缺件、組別、照片與 CSV 請到「賽事管理」處理；兩邊的名單是同一份。</small></p>' : ''}</section>
 <section class="admin-card"><h2>封面（選填）</h2>${item.cover_url ? `<img class="activity-cover" src="${esc(item.cover_url)}" alt="活動封面">` : '<p>未上傳時，隊員頁會顯示預設版面。</p>'}

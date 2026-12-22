@@ -161,5 +161,7 @@ const summary = await memberSeasonAttendance(db, memberId);
 | `practice.signup_reopened` | 由不可填變成可填；個別開放 | 全體啟用隊員；個別開放只通知本人 |
 | `practice.deadline_changed`、`practice.restored` | 開放中的截止時間改變、恢復已取消的練習 | 全體啟用隊員 |
 | `practice.cancelled`、`practice.changed` | 取消、地點異動 | 當日填參加或尚未確定者 |
+| `practice.opening`（排程） | 到達預設開放時間，同時開放的日期合併一則 | 全體啟用隊員 |
+| `practice.closing`（排程） | 截止前 24 小時，同一天截止的日期合併一則 | 未填寫或尚未確定者 |
 
-目前沒有排程，因此預設開放時間到達當下、即將截止都不會自動通知；由待辦提醒補足。
+排程通知在 scheduled.js，機制見 [notifications](../notifications/README.md#排程通知)，由超管在後台「自動通知」啟用。`practice_days.auto_notify_from`（0036）記錄幹部的選擇：啟用賽季、新增日期、恢復練習、修改開放或截止時間時，取消勾選「通知隊員」就不會自動通知（列表顯示「不自動通知」）；也可用「開啟／關閉自動通知」單獨調整。

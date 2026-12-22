@@ -4,7 +4,7 @@
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-8 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-8.5 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -401,6 +401,8 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 
 **只要即時更新、不留紀錄**：`realtimePublish()` 與前端事件 `rp:realtime`，見 [realtime](../modules/realtime/README.md)。
 
+**時間到了才通知**：寫一個來源函式加進 `modules/notifications/schedule.js` 的 `scheduledNotices`，由同一個 Worker 的 Cron Trigger 每 15 分鐘執行，仍經 `notify()` 發送。開關在後台「自動通知」，見 [notifications](../modules/notifications/README.md#排程通知)。
+
 **個人行事曆**：各模組提供 `(db, memberId, from, to) => 事件清單`，加進 `modules/calendar/server.js` 的 `calendarProviders` 就會出現在月曆與匯出；沒有獨立資料表。格式見 [calendar](../modules/calendar/README.md)。
 
 **導覽與頁面**：新增頁面時在 `shared/page-router.js` 註冊、在 `shared/page-shell.js` 的 `routes` 加一筆並指定最低身分，個人選單與首頁卡片會自動依身分顯示；登入後頁首只有加上 `bar: true` 的入口，請保持精簡。隊員首頁的區塊見 [home](../modules/home/README.md)。入口只是顯示，不是權限：
@@ -437,6 +439,7 @@ npx wrangler@4 dev                         # http://localhost:8787，本機 D1�
 | 名稱 | 用途 | 位置 |
 |---|---|---|
 | `DB`、`ATTACHMENTS`、`REALTIME` | D1、R2、Durable Object 綁定 | wrangler.jsonc |
+| `triggers.crons` | 共用排程通知，每 15 分鐘 | wrangler.jsonc |
 | `LINE_LOGIN_CHANNEL_ID` | LINE Login（非機密） | wrangler.jsonc |
 | `LINE_LOGIN_CHANNEL_SECRET` | LINE Login | Secret |
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | LINE Bot | Secret |

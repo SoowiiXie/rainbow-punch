@@ -1,6 +1,6 @@
 async function activitiesAdminSubmit(form, data, id) {
-  const { notify, race_id: raceId, ...fields } = data;
-  const payload = { ...fields, ...(fields.kind === 'race' && raceId ? { race_id: raceId } : {}), ...(id ? { version: Number(form.dataset.version), notify: Boolean(notify) } : {}) };
+  const { notify, auto_notify: automatic, race_id: raceId, ...fields } = data;
+  const payload = { ...fields, ...(fields.kind === 'race' && raceId ? { race_id: raceId } : {}), ...(id ? { version: Number(form.dataset.version), notify: Boolean(notify), ...(form.elements.auto_notify ? { auto_notify: Boolean(automatic) } : {}) } : {}) };
   if (payload.race_id && !confirm('連結既有賽事後不能解除，原名單會成為已報名。確定建立？')) return;
   await showActivity(null, await api('/admin/activities' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', payload));
   message(id ? '活動已更新。' : '草稿已建立，確認內容後請按「發布」。');

@@ -128,6 +128,11 @@ async function updateActivity(env, activity, body, account) {
   requireValue(body.kind === undefined || body.kind === activity.kind, 400, '活動類型建立後不能變更。');
   const data = await activityData(db, body, activity);
   const now = timestamp();
+  // 自動通知：表單有獨立的勾選；沒帶時，改了報名時間又選擇不通知即關閉。改過報名時間或重新開啟時，只通知之後才到期的事件。
+  requireValue(body.auto_notify === undefined || typeof body.auto_notify === 'boolean', 400, '請指定是否自動通知。');
+  const timed = ['registration_opens_at', 'registration_closes_at'].some(key => data[key] !== activity[key]);
+  const automatic = body.auto_notify ?? (Boolean(activity.auto_notify_from) && (!timed || notifyWanted(body)));
+  data.auto_notify_from = activity.status !== 'published' ? activity.auto_notify_from : !automatic ? null : timed || !activity.auto_notify_from ? now : activity.auto_notify_from;
   const columns = Object.keys(data);
   await commitChange(db, sql(db, 'UPDATE activities SET ' + columns.map(key => key + '=?,').join('') + 'updated_at=?,version=version+1 WHERE id=? AND version=? AND status=? AND ' + actorGuard,
     ...Object.values(data), now, activity.id, body.version ?? 0, activity.status, ...actorBindings(account)), account, ['activity.updated'], activity.id, undefined,
@@ -146,7 +151,7 @@ async function changeActivityStatus(env, activity, body, account) {
   requireValue(activity.registration_closes_at, 400, '發布前請先設定報名截止時間。');
   const now = timestamp();
   const cancelled = body.status === 'cancelled';
-  await commitChange(db, sql(db, 'UPDATE activities SET status=?,cancelled_at=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, cancelled ? now : null, now, activity.id, body.version ?? 0, ...actorBindings(account)),
+  await commitChange(db, sql(db, 'UPDATE activities SET status=?,cancelled_at=?,auto_notify_from=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, cancelled ? now : null, wanted && !cancelled ? now : null, now, activity.id, body.version ?? 0, ...actorBindings(account)),
     account, [cancelled ? 'activity.cancelled' : activity.status === 'draft' ? 'activity.published' : 'activity.restored'], activity.id);
   if (!wanted) return;
   const common = { url: '/activities?id=' + activity.id, key: 'activity.' + body.status + ':' + activity.id + ':' + activity.version };

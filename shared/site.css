@@ -195,9 +195,7 @@ body>footer{background:#102c49;color:#fff;padding-block:1rem}
 .notices h2{font-size:clamp(1.9rem,4vw,3.1rem);letter-spacing:-.04em}
 .notices .empty{border:0;border-left:3px solid var(--campaign-blue);background:#fff;padding:.7rem .95rem}
 #team-links{max-width:48rem}
-.portal-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
-.portal-heading h2{font-size:clamp(1.55rem,6vw,4rem)}
-.portal-heading a{font-size:.9rem;text-align:right}
+#team-links h2{font-size:clamp(1.55rem,6vw,4rem)}
 .portal-list{display:grid;gap:.55rem}
 .portal-list>.portal-card:nth-child(1){--portal-accent:#e64b59;--portal-tint:#FCE5E8}
 .portal-list>.portal-card:nth-child(2){--portal-accent:#ed8b2c;--portal-tint:#FFF0D7}
@@ -206,14 +204,13 @@ body>footer{background:#102c49;color:#fff;padding-block:1rem}
 .portal-list>.portal-card:nth-child(5){--portal-accent:#268ccc;--portal-tint:#E0F1FD}
 .portal-list>.portal-card:nth-child(6){--portal-accent:#9364cc;--portal-tint:#EEE5FC}
 .portal-card{
-  display:grid;grid-template-columns:clamp(4.5rem,22vw,6rem) minmax(0,1fr);align-items:center;
-  gap:clamp(.6rem,2vw,1rem);padding:.65rem .85rem;border-top:4px solid var(--portal-accent,var(--campaign-blue));
+  display:grid;grid-template-columns:3.2rem minmax(0,1fr);align-items:center;
+  gap:.9rem;padding:.8rem .85rem;border-top:4px solid var(--portal-accent,var(--campaign-blue));
 }
-.portal-art-frame{position:relative;display:block;align-self:stretch;min-height:clamp(4rem,16vw,5rem);overflow:hidden;border-radius:.35rem;background:var(--portal-tint,#eef7fc)}
-.portal-art{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+.portal-icon{display:grid;place-items:center;height:3.2rem;border-radius:.6rem;background:var(--portal-tint,#eef7fc);color:var(--navy)}
+.portal-icon .nav-icon{width:1.75rem;height:1.75rem}
 .portal-card h3{font-size:clamp(1.1rem,2.3vw,1.3rem);line-height:1.35;margin-top:0}
-.portal-card p{margin-top:.45rem}
-.portal-card .portal-line{color:var(--muted);font-size:.92rem}
+.portal-card p{margin-top:.2rem;color:var(--muted)}
 .achievements{background:#effaff}
 .about{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:1.4rem;margin-bottom:clamp(2rem,5vw,4rem)}
 .about p:last-child{font-size:1.11rem;max-width:40ch}

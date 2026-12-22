@@ -51,9 +51,9 @@
 
 ## 第七階段尚未實作
 
-7-1～7-8 已完成（2026/12/23），以下為 7-9 以後。LINE 群組點名見 [line](../modules/line/README.md#群組點名)。隊員首頁見 [home](../modules/home/README.md)。出席的統計、財務與 LINE 介面見 [training](../modules/training/README.md)。
+7-1～7-8.5 已完成（2026/12/23），以下為 7-9 以後。共用排程通知見 [notifications](../modules/notifications/README.md#排程通知)。LINE 群組點名見 [line](../modules/line/README.md#群組點名)。隊員首頁見 [home](../modules/home/README.md)。出席的統計、財務與 LINE 介面見 [training](../modules/training/README.md)。
 
-依 [逐階段開發計畫](v2-stage7-development-plan.md) 的 7-1～7-9 順序。已定案規則不再採用舊版兩階段公布。財務、正式參賽資格、特殊課程同日計次、固定船隊／比賽排船細節與正式統計政策仍由責任人後續決定，詳 [需求規格](v2-stage7-requirements.md)。
+依 [逐階段開發計畫](v2-stage7-development-plan.md) 的順序。已定案規則不再採用舊版兩階段公布。財務、正式參賽資格、特殊課程同日計次、固定船隊／比賽排船細節與正式統計政策仍由責任人後續決定，詳 [需求規格](v2-stage7-requirements.md)。
 
 ## 開發提醒
 

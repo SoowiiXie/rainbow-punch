@@ -33,7 +33,7 @@
 | **私人 Site MCP** | 經 ChatGPT Sites 驗證轉接，Worker 定義 13 項 MCP 工具，涵蓋公告、排船、匯入、帳號、賽事、繳費及一般業務匯出；實際外掛可用版本視 Sites relay 發布 | 私人 ChatGPT 外掛 |
 | **賽事報名與隊員登錄**（Muse 主導） | 為一百多位隊員設計的賽事報名系統，取代幹部用試算表與群組訊息逐一追資料：隊員賽務資料登錄一次、每場賽事自動帶出，幹部以編號、綽號或姓名搜尋選出含備取的名單，系統即時標示缺件與久未更新警告，隊員登入後補齊或更正自己的資料與照片。含固定賽事欄位與可自定義船別、賽務權限分級、CSV 匯出、R2 private bucket 照片儲存與縮圖預覽、稽核紀錄 | `/central?admin=races`、`/central?admin=member-list` |
 | **隊員繳費與財務對帳**（GPT 主導） | 登入後查看自己的款項、登記實際金額、銀行轉帳末五碼、必傳繳款證明、同一項目可更新；財務後台可設定應繳／自願報名、金額、方式、篩選排序、合計、更正、私人證明及完整名單 CSV；正式收件須由站主開啟 | `/fees`、`/central?admin=fees` |
-| **站內通知** | 登入後頁首的通知鈴鐺：被加入賽事、繳費登記完成等事件的歷史與未讀數，以 WebSocket（Cloudflare Durable Objects）即時更新。可自行啟用背景推播，關閉網站也能收到不含隊名與內容的中性提醒；可加入手機主畫面 | 全站頁首 |
+| **站內通知** | 登入後頁首的通知鈴鐺：被加入賽事、繳費登記完成等事件的歷史與未讀數，以 WebSocket（Cloudflare Durable Objects）即時更新。練習意願與活動報名到達開放時間、即將截止時可自動通知（超管控制）；可自行啟用背景推播，關閉網站也能收到不含隊名與內容的中性提醒；可加入手機主畫面 | 全站頁首 |
 | **LINE Bot 歐噴槳**（Claude 負責） | 在 LINE 查公告與天氣；已用 LINE 註冊網站帳號者可在私訊查自己的資料、船次、繳費與賽事缺件，並修改暱稱、體重與槳側。被動回覆，群組一般聊天不插話 | LINE 官方帳號「歐噴槳」、`/line/webhook` |
 | **隊員註冊與個人資料** | 首次註冊以 LINE 驗證並設定帳號密碼，之後 LINE 或帳密皆可登入；隊員只能查看及修改自己的基本、社群、賽務資料與參賽照片。幹部可預建主檔，用一次性認領連結交給本人。原公開隊員清單與公開編輯已關閉；後台隊員清單每頁 10 筆。忘記密碼可重新以 LINE 驗證後設定 | `/members`、`/register`、`/reset-password` |
 | **練習意願與訓練管理** | 幹部建立賽季、批次產生週末練習日、設定開放與截止；隊員逐日或批次填寫參加、不參加、尚未確定，彼此看不到；教練可查看意願、代填及個別限時開放 | `/training`、`/central?admin=training` |
@@ -84,7 +84,7 @@ flowchart LR
    - *現況*：ChatGPT、Muse、Claude、Antigravity、Gemini 與 GitHub Copilot 依共同規範參與協作，其中 Claude 負責 LINE Bot。
    - *下一步*：持續精簡跨工具交接與自動化檢查，讓不同背景的隊員都能用自己習慣的 AI 工具參與貢獻。
 3. **LINE Bot**（Claude 負責）：
-   - *現況*：已上線（LINE 官方帳號「歐噴槳」，好友連結見首頁「歐噴槳」卡片）。被動回覆、免費方案，群組平常聊天不插話；Webhook `POST /line/webhook` 以原始請求簽章驗證，程式在 [`modules/line/server.js`](modules/line/server.js)，與網站共用同一個 Worker、D1 及 R2。用 LINE 註冊網站帳號後，私人聊天即可查看隊內公告、本人資料、繳費與賽事缺件，並修改暱稱、體重與槳側；群組只回公開資訊。指令見下方「LINE Bot 歐噴槳」說明。LINE 後台另設有圖文選單。
+   - *現況*：已上線（LINE 官方帳號「歐噴槳」，好友連結見首頁「LINE Bot」卡片）。被動回覆、免費方案，群組平常聊天不插話；Webhook `POST /line/webhook` 以原始請求簽章驗證，程式在 [`modules/line/server.js`](modules/line/server.js)，與網站共用同一個 Worker、D1 及 R2。用 LINE 註冊網站帳號後，私人聊天即可查看隊內公告、本人資料、繳費與賽事缺件，並修改暱稱、體重與槳側；群組只回公開資訊。指令見下方「LINE Bot 歐噴槳」說明。LINE 後台另設有圖文選單。
    - *下一步*：公告推播到指定群組（低優先）；賽事查詢等尚未定案。需求、架構與接手位置見 [`docs/line-bot-plan.md`](docs/line-bot-plan.md)。
 
 ## 建置與驗證
@@ -105,6 +105,7 @@ npm run test:line
 npm run test:themes
 npm run test:home
 npm run test:line-training
+npm run test:schedule
 npm run test:training
 npm run test:activities
 npm run test:calendar

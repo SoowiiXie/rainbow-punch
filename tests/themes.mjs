@@ -102,23 +102,23 @@ for (const [page, active, theme] of [
 }
 for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=campaign']]) {
   const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
-  assert.match(services, /<h2>隊務服務<\/h2><a href="https:\/\/store\.line\.me\/stickershop\/product\/30598133\/zh-Hant" target="_blank"/);
+  assert.match(services, /<h2>隊務服務<\/h2><\/div>/);
   const cards = [...services.matchAll(/<a class="portal-card" href="([^"]+)"( data-viewer="(\w+)"( hidden)?)>([\s\S]*?)<\/a>/g)];
   assert.equal(cards.length, 5);
-  assert.match(services, /href="https:\/\/line\.me\/R\/ti\/p\/@838rusyp"[^>]*>[\s\S]*歐噴槳：LINE Bot/);
-  for (const [index, [url, title, line, image, viewer]] of [
-    ['/home', '伯洋槳：隊員首頁', '比起水滴，更喜歡你💧', 'campaign-boyang-paddle.webp?v=2', 'guest'],
-    ['/fees', '中長槳：隊員繳費', '比起坐正，更喜歡你👓', 'campaign-manager-middle-paddle.webp', 'member'],
-    ['/dispatch', '力量槳：排船系統', '比起肌肉，更喜歡你💪', 'campaign-organizer-power-paddle.webp', 'member'],
-    ['/river', '起步槳：河道即時影像', '比起默契，更喜歡你😍', 'campaign-spokesperson-start-paddle.webp?v=2', 'guest'],
-    ['/central', '槳晚安：隊務管理', '比起牛奶，更喜歡你🍼', 'jiang-wan-an.webp?v=2', 'staff'],
-  ].entries()) {
+  assert.match(services, /href="https:\/\/line\.me\/R\/ti\/p\/@838rusyp"[^>]*>[\s\S]*<h3>LINE Bot<\/h3>/);
+  for (const [index, [url, title, viewer]] of [['/home', '隊員首頁', 'guest'], ['/fees', '隊員繳費', 'member'], ['/dispatch', '排船系統', 'member'], ['/river', '河道即時影像', 'guest'], ['/central', '隊務管理', 'staff']].entries()) {
     const [, href, , level, hidden, content] = cards[index];
     assert.deepEqual([level, Boolean(hidden)], [viewer, viewer !== 'guest'], url);
     assert.equal(href, url + suffix);
-    assert.ok(content.includes(`class="portal-art" src="/campaign/${image}`));
-    assert.ok(content.includes(`<h3>${title}</h3><p class="portal-line">（${line}）</p>`));
+    assert.match(content, /class="portal-icon" aria-hidden="true"><svg class="nav-icon"/);
+    assert.ok(content.includes(`<h3>${title}</h3>`));
   }
+}
+// 2.0 正式頁面不再出現六個吉祥物與貼圖入口；隊徽與 AI 協作署名保留。
+for (const path of ['/official', '/river', '/home', '/central', '/fees', '/dispatch', '/activities', '/training']) {
+  const content = await html(path);
+  assert.doesNotMatch(content, /槳晚安|起步槳|中長槳|力量槳|伯洋槳|歐噴槳|龍舟三槳|stickershop|paddle\.webp|jiang-wan-an|campaign-team/, path);
+  assert.match(content, /rainbow-punch-logo\.png/); assert.match(content, /aria-label="開發協作"/);
 }
 assert.match(publicCampaign, /id="crew-title">競選團隊/);
 assert.match(publicCampaign, /campaign-team\.webp/);

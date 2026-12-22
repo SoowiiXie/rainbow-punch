@@ -14,7 +14,8 @@
 - server.js：`notify()` 與通知 API；recipients.js：收件人輔助函式；push.js：推播訂閱與傳送。
 - client.js：頁首鈴鐺；`/api/notifications/count` 另回傳 `name`，以 `rp:account` 事件供個人選單顯示暱稱；push-client.js：這台裝置的推播設定；service-worker.js：輸出 /sw.js。
 - 資料表 `notifications`（0031）：以帳號為對象，`(account_id, event_key)` 唯一。`push_subscriptions`（0032）：一列為一台裝置的一個瀏覽器。
-- 測試 npm run test:notifications、npm run test:push。
+- schedule.js：共用排程通知與設定 API；admin.js：後台「自動通知」（超管）。見[排程通知](#排程通知)。
+- 測試 npm run test:notifications、npm run test:push、npm run test:schedule。
 
 ## 新增通知事件
 
@@ -57,7 +58,48 @@ await notify(env, {
 
 實作見 [training](../training/README.md) 的 `notifyTrainingOpened()` 與 `notifyTrainingDayChanges()`：整季開放只通知一次、`key` 帶操作前的版本、取消只通知填了參加或尚未確定的人。
 
-「即將截止」需要定時觸發，目前沒有排程，另行評估。
+## 排程通知
+
+需要「時間到了才通知」的事件都接這裡，不要另建 Cron、Worker 或通知中心。排程只決定時間與收件人，寫入、去重、即時更新與推播仍由 `notify()` 處理，也不使用 LINE 主動推播。
+
+**架構**：`wrangler.jsonc` 的 Cron Trigger 每 15 分鐘呼叫同一個 Worker 的 `scheduled()` → `runScheduledNotices()` → 各模組的來源函式 → `notify()`。
+
+| 規則 | 說明 |
+|---|---|
+| 開關 | 後台「自動通知」，限超管，存 `site_settings` 的 `schedule.notifications`。`off`（預設）、`test` 只通知按下啟用的超管並寫出正式人數、`on` |
+| 不補發歷史 | 只處理「切換到目前模式之後」才到期的事件 |
+| 補償範圍 | 排程中斷時，只補最近 3 小時內到期、而且仍有效的事件 |
+| 去重 | 固定的 `key`；補償期間每次都會掃到同一事件，靠 `(account_id, event_key)` 只寫入一次 |
+| 截止提醒 | 截止前 24 小時一次（`reminderLeadHours`）；報名期間不足 24 小時就不提醒 |
+| 單次上限 | 一次最多新增約 300 則，其餘下一次處理，避免超過免費方案的單次限制 |
+| 執行摘要 | `schedule.last_run`：時間、類型、筆數，沒有收件人；空執行最多每小時寫一次。每次執行的紀錄在 Cloudflare 的 Cron 記錄 |
+
+### 接入新的來源
+
+1. 在自己的模組寫一個函式，回傳**這次到期**的事件：
+
+```js
+// 示意：繳費截止提醒。催繳對象、天數與文字由財務決定，目前沒有接入。
+async function feeScheduledNotices(db, window) {
+  const { results } = await sql(db, 'SELECT …'); // 每次都讀最新資料，排除停用、取消與已截止的項目
+  return results.filter(item => scheduleDue(reminderDue(item.closes_at), window)).map(item => ({
+    due: reminderDue(item.closes_at),       // 到期時間（UTC ISO）
+    members: item.unpaid_member_ids,        // 或 accounts，用法同 notify()
+    type: 'fee.closing', title: '繳費即將截止', body: '「' + item.name + '」。', url: '/fees',
+    key: 'fee.closing:' + item.id + ':' + taipeiToday(item.closes_at), // 固定識別，不可用目前時間
+  }));
+}
+```
+
+2. 加進 schedule.js 的 `scheduledNotices`，在 `scripts/source-manifest.json` 登記新檔。
+3. 測試仿照 `tests/schedule.mjs`：未到期、到期、重複執行、改期、取消、收件人差異。
+
+注意：
+
+- 查詢數要固定，不要逐人或逐筆查詢；同一批事件合併成一則。
+- 收件人只放現在仍需要處理的人；停用帳號與停用隊員要排除。
+- 操作當下已立即通知的事，不要讓排程再發一次；幹部取消勾選「通知隊員」時也不可發送。練習與活動用 `auto_notify_from` 欄位記錄（`NULL` 不通知；有值時只通知之後到期的事件），可參考 `modules/training/scheduled.js`、`modules/activities/scheduled.js`。
+- 單一來源拋出錯誤只影響自己，下一次會再試。
 
 ## 已接入
 
@@ -66,19 +108,19 @@ await notify(env, {
 | `race.enrolled` | 幹部或站主 MCP 將隊員加入賽事名單 | modules/races/server.js |
 | `practice.*` | 練習意願開放、重新開放、截止異動、取消、恢復、地點異動；一次操作合併一則 | modules/training/server.js |
 | `activity.*` | 活動發布、異動、取消、恢復，幹部代為報名或取消 | modules/activities/ |
+| `practice.opening`、`practice.closing` | 排程：到達預設開放時間；截止前 24 小時提醒未填寫與尚未確定者。同一時間開放、同一天截止的日期各合併一則 | modules/training/scheduled.js |
+| `activity.opening`、`activity.closing` | 排程：到達報名開放時間；截止前 24 小時提醒未回覆者。賽事與活動共用，只發一次 | modules/activities/scheduled.js |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
 
 待各模組接入（觸發條件由負責人決定）：
 
 | 模組 | 預計事件 |
 |---|---|
-| 練習 | 即將截止（需要排程） |
 | 排船（已接入） | `dispatch.published` 船次已公布、`dispatch.changed` 船次異動或取消公布 |
 | 出席 | 出席紀錄及相關提醒 |
 | 賽事 | 缺件、比賽異動（加入名單已完成） |
-| 財務 | 入帳確認、適當催繳（繳費登記已完成） |
+| 財務 | 入帳確認、適當催繳（繳費登記已完成；依時間觸發的接[排程通知](#排程通知)） |
 | 行政 | 重要公告、幹部事項 |
-| 活動 | 到達開放時間、即將截止（需要排程） |
 
 ## API（須登入，收件人一律取自 session）
 

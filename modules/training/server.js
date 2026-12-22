@@ -125,7 +125,9 @@ async function changeTrainingSeasonStatus(env, season, body, account) {
   requireValue({ draft: ['active'], active: ['closed'], closed: ['active'] }[season.status].includes(body.status), 409, '賽季狀態已變更，請重新整理。');
   const now = timestamp();
   await commitChange(db, sql(db, 'UPDATE seasons SET status=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, now, season.id, body.version ?? 0, ...actorBindings(account)),
-    account, [body.status === 'active' ? 'training.season_opened' : 'training.season_closed'], season.id);
+    account, [body.status === 'active' ? 'training.season_opened' : 'training.season_closed'], season.id, undefined,
+    // 啟用時的「通知隊員」同時決定這個賽季之後的自動通知。
+    body.status === 'active' ? [sql(db, "UPDATE practice_days SET auto_notify_from=? WHERE season_id=? AND EXISTS (SELECT 1 FROM seasons WHERE id=? AND status='active' AND version=?)", wanted ? now : null, season.id, season.id, season.version + 1)] : []);
   if (body.status === 'active' && wanted) {
     const days = (await sql(db, 'SELECT * FROM practice_days WHERE season_id=? ORDER BY practice_date', season.id).all()).results;
     await notifyTrainingOpened(env, { ...season, status: 'active' }, days, now, '練習意願開放填寫');
@@ -157,11 +159,11 @@ async function addTrainingDays(env, season, body, account) {
   const invalid = plan.filter(day => day.invalid);
   requireValue(!invalid.length, 400, dateLabel(invalid[0]?.date ?? '2000-01-01') + '的開放時間晚於截止時間，請調整賽季設定或排除該日期。');
   const now = timestamp();
-  const rows = plan.map(day => ({ id: crypto.randomUUID(), ...day }));
+  const rows = plan.map(day => ({ id: crypto.randomUUID(), ...day, auto_notify_from: wanted ? now : null }));
   let results;
   try {
     results = await db.batch([
-      sql(db, "INSERT INTO practice_days (id,season_id,practice_date,venue,opens_at,closes_at,created_at,updated_at) SELECT json_extract(e.value,'$.id'),?,json_extract(e.value,'$.date'),?,json_extract(e.value,'$.opens_at'),json_extract(e.value,'$.closes_at'),?,? " +
+      sql(db, "INSERT INTO practice_days (id,season_id,practice_date,venue,opens_at,closes_at,auto_notify_from,created_at,updated_at) SELECT json_extract(e.value,'$.id'),?,json_extract(e.value,'$.date'),?,json_extract(e.value,'$.opens_at'),json_extract(e.value,'$.closes_at'),json_extract(e.value,'$.auto_notify_from'),?,? " +
         "FROM json_each(?) e WHERE EXISTS (SELECT 1 FROM seasons WHERE id=? AND version=? AND status<>'closed') AND " + actorGuard, season.id, venue, now, now, JSON.stringify(rows), season.id, season.version, ...actorBindings(account)),
       // 日期變動也推進賽季版本，重複送出或同時縮短期間會得到 409。
       sql(db, 'UPDATE seasons SET version=version+1,updated_at=? WHERE id=? AND version=? AND changes()=?', now, season.id, season.version, rows.length),
@@ -177,7 +179,8 @@ async function addTrainingDays(env, season, body, account) {
   return rows.length;
 }
 
-// 單日或多日調整。change：deadline（'rule' 或台灣時間）、opens（'now' 或台灣時間）、mode、status、venue、notes。
+// 單日或多日調整。change：deadline（'rule' 或台灣時間）、opens（'now' 或台灣時間）、mode、status、venue、notes、auto_notify（單獨開關自動通知）。
+// 改變開放、截止或恢復練習時，「通知隊員」同時決定之後的自動通知；只改地點或備註不影響。
 // 套用賽季規則時略過已截止的日期；開放與截止不能改過去或已取消的日期。略過原因會回傳。
 async function changeTrainingDays(env, season, body, account) {
   const db = env.DB;
@@ -187,9 +190,10 @@ async function changeTrainingDays(env, season, body, account) {
   const has = key => Object.hasOwn(change, key);
   requireValue(Array.isArray(items) && items.length >= 1 && items.length <= trainingRangeLimit + 1 && items.every(item => typeof item?.id === 'string' && Number.isInteger(item.version)) &&
     new Set(items.map(item => item.id)).size === items.length, 400, '請選擇練習日。');
-  requireValue(Object.keys(change).length && Object.keys(change).every(key => ['deadline', 'opens', 'mode', 'status', 'venue', 'notes'].includes(key)), 400, '請選擇要變更的內容。');
+  requireValue(Object.keys(change).length && Object.keys(change).every(key => ['deadline', 'opens', 'mode', 'status', 'venue', 'notes', 'auto_notify'].includes(key)), 400, '請選擇要變更的內容。');
   requireValue(!has('mode') || ['auto', 'closed'].includes(change.mode), 400, '填寫狀態有誤。');
   requireValue(!has('status') || ['scheduled', 'cancelled'].includes(change.status), 400, '練習狀態有誤。');
+  requireValue(!has('auto_notify') || typeof change.auto_notify === 'boolean', 400, '請指定是否自動通知。');
   const venue = has('venue') ? shortText(change.venue, '地點') : null;
   const notes = has('notes') ? shortText(change.notes, '備註', 500) : null;
   const deadline = has('deadline') && change.deadline !== 'rule' ? taipeiMoment(change.deadline, '截止時間') : null;
@@ -216,7 +220,9 @@ async function changeTrainingDays(env, season, body, account) {
       requireValue(next.closes_at <= trainingDayEnd(prior.practice_date), 400, dateLabel(prior.practice_date) + '的截止時間不可晚於練習當天。');
       requireValue(!next.opens_at || next.opens_at < next.closes_at, 400, dateLabel(prior.practice_date) + '的開放時間須早於截止時間。');
     }
-    if (['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at'].every(key => next[key] === prior[key])) { skip('unchanged'); continue; }
+    const switched = has('auto_notify') && change.auto_notify !== Boolean(prior.auto_notify_from);
+    if (!switched && ['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at'].every(key => next[key] === prior[key])) { skip('unchanged'); continue; }
+    if (switched || timing || change.status === 'scheduled') next.auto_notify_from = (has('auto_notify') ? change.auto_notify : wanted) ? now : null;
     pairs.push({ prior, next });
   }
   const preview = { changes: pairs.map(({ prior, next }) => ({ date: prior.practice_date, before: prior.closes_at, after: next.closes_at, finalized: Boolean(prior.attendance_finalized_at), state: trainingDayState({ ...next, season_status: season.status }, now) })), skipped };
@@ -227,7 +233,7 @@ async function changeTrainingDays(env, season, body, account) {
   const payload = JSON.stringify(pairs.map(({ next }) => next));
   const field = key => key + "=json_extract(e.value,'$." + key + "')";
   const results = await db.batch([
-    sql(db, 'UPDATE practice_days SET ' + ['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at'].map(field).join(',') + ",updated_at=?,version=practice_days.version+1 FROM json_each(?) e WHERE practice_days.id=json_extract(e.value,'$.id') " +
+    sql(db, 'UPDATE practice_days SET ' + ['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at', 'auto_notify_from'].map(field).join(',') + ",updated_at=?,version=practice_days.version+1 FROM json_each(?) e WHERE practice_days.id=json_extract(e.value,'$.id') " +
       "AND NOT EXISTS (SELECT 1 FROM json_each(?) r LEFT JOIN practice_days c ON c.id=json_extract(r.value,'$.id') AND c.version=json_extract(r.value,'$.version') WHERE c.id IS NULL) AND " + actorGuard,
       now, payload, payload, ...actorBindings(account)),
     trainingAudit(db, account, 'training.days_updated', season.id, { change, dates: pairs.map(({ prior }) => prior.practice_date) }, pairs.length),

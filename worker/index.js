@@ -43,6 +43,7 @@ async function api(request, env, url) {
     await bodyOf(request);
     return lineLoginUnlink(db, account);
   }
+  if (path === '/api/admin/schedule') return scheduleApi(request, db, method, account);
   if (path === '/api/admin/theme') {
     requirePermission(account, 'administration');
     if (method === 'GET') return json(themeView(await readThemes(db)));
@@ -130,6 +131,10 @@ async function relayMcp(request, env) {
 }
 
 export default {
+  // Cron Trigger（wrangler.jsonc）：共用排程通知，預設停用。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
+  async scheduled(event, bindings, ctx) {
+    await runScheduledNotices(ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings);
+  },
   async fetch(request, bindings, ctx) {
     const env = ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings;
     try {

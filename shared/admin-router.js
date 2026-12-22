@@ -7,7 +7,7 @@ async function refresh() {
   const panel = document.querySelector('#panel');
   const render = {
     home: showStaffHome, notices: showNotices, training: showTraining, activities: showActivities, dispatch: showDispatch, river: showCameras, export: showExport,
-    theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
+    theme: showThemes, schedule: () => showSchedule(), accounts: showAccounts, audit: showAudit, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
   }[session.tab];
   try { await render(); }
   catch (error) { if (panel.isConnected) throw error; }
@@ -43,6 +43,7 @@ app.addEventListener('submit', async event => {
       'reset': authAdminSubmit,
       'account-member': authAdminSubmit,
       'theme': homeAdminSubmit,
+      'schedule': scheduleAdminSubmit,
       'notice': noticesAdminSubmit,
       'fee-item': feesAdminSubmit,
       'fee-method': feesAdminSubmit,
