@@ -9,8 +9,8 @@
 | 項目 | 方式與結果 | 保存 |
 |---|---|---|
 | D1 | Claude 以 Cloudflare 官方連接器唯讀匯出 DDL＋DML，27 張表、220 筆；空白 SQLite 試匯入、逐表比對、外鍵與完整性檢查通過 | `rainbow-punch-d1-20261222.sql`，阿水的 Google Drive「ChatGPT」資料夾 |
-| R2 `fee-proofs/8e99a9a9-…d5a.jpg` | 2,519,835 bytes，MD5 與 R2 ETag `d211b75f295ddf79f3a44c4dcb05e6eb` 一致；對應 `fee_entries.proof_key` | 交阿水保存 |
-| R2 `race-attachments/…/add834f9-…1aae1.jpg` | 2,230,965 bytes，MD5 與 R2 ETag `0ea68b938a1922dc3ce161e65a1f34bc` 一致；對應 `race_attachments` 唯一 `active` 列 | 交阿水保存 |
+| R2 `fee-proofs/8e99a9a9-…d5a.jpg` | 2,519,835 bytes，MD5 與 R2 ETag `d211b75f295ddf79f3a44c4dcb05e6eb` 一致；對應 `fee_entries.proof_key` | 阿水決定不另備份保存 |
+| R2 `race-attachments/…/add834f9-…1aae1.jpg` | 2,230,965 bytes，MD5 與 R2 ETag `0ea68b938a1922dc3ce161e65a1f34bc` 一致；對應 `race_attachments` 唯一 `active` 列 | 阿水決定不另備份保存 |
 
 資料庫內其他賽事附件列狀態為 `deleted`，R2 本來就沒有物件。備份檔不放 GitHub 或 Release：SQL 含密碼雜湊與 LINE 識別碼。secret 值無法由 Cloudflare 讀回，仍依下方清單由阿水自行保存。
 

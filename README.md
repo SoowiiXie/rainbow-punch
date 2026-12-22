@@ -3,6 +3,8 @@
 彩虹重擊是一支性別友善的龍舟隊，隊員以男同志、女同志為主，也歡迎不同性別與性傾向的夥伴；我們相信龍舟不分身分，任何人都能上船揮槳。本專案服務隊伍的日常運作，透過數位工具減輕志工幹部負擔，也希望讓更多元的人以更低門檻參與中華傳統龍舟文化。
 
 - **正式網站**：https://rainbow-punch.e64009117.workers.dev/
+- **1.0 公開展示站**：https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/ （展示帳號列於登入頁；資料為訪客共用的合成資料，請勿填寫或上傳真實資料）
+- **1.0 版本紀錄**：[v1.0.0 Release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)。1.0 已於 2026/12/22 完成封存與展示版發布。
 - **程式碼授權**：[MIT License／授權說明](LICENSE)（正式隊徽與美術素材除外）
 - **AI 協作**：ChatGPT（GPT）主導系統架構、排船及財務管理；Muse 主導賽事報名與隊員登錄；Claude 負責 LINE Bot；Antigravity、Gemini、GitHub Copilot 共同參與專案開發。
 - **技術架構**：Cloudflare Workers、D1、R2、Google Sheets API（唯讀）及 ChatGPT Sites MCP。
@@ -10,6 +12,8 @@
 > **English Overview**
 >
 > **Rainbow Punch** is the live team operations platform for an LGBTQ+-inclusive dragon boat team in Taiwan, built to reduce administrative work for volunteers and make the sport more accessible.
+>
+> **Try it:** [public 1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/) (independent database with synthetic, shared data; demo accounts are listed on the sign-in page; please do not enter real information) · [v1.0.0 release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0). External integrations such as LINE Login and Google Sheets are not configured in the demo.
 >
 > **AI collaboration:** ChatGPT (GPT) leads system architecture, boat scheduling, and fee management; Muse leads race registration and member enrollment; Claude is responsible for the LINE Bot. Antigravity, Gemini, and GitHub Copilot also contribute to the project.
 >
