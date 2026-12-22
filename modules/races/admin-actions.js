@@ -77,7 +77,7 @@ async function racesAdminClick(action, id, button) {
         if (confirm('確定要刪除這張共用參賽個人照片？所有賽事都會失去這張照片。')) {
           await api('/admin/races/' + session.raceEntryRaceId + '/attachments/' + id, 'DELETE');
           await showRaceEntries();
-          setRaceEntryStatus(button.dataset.entryId, 'attachment', '參賽個人照片已刪除。');
+          message('參賽個人照片已刪除。');
         }
         break;
       case 'revoke-race-link':

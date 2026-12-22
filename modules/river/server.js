@@ -174,7 +174,7 @@ function riverCard(camera, origin) {
   ${description ? '<p>' + escapeHtml(description) + '</p>' : ''}
   ${riverWeather(camera.id, name)}
   ${media}<div class="admin-actions">
-  ${watch_url ? '<a class="button dark" href="' + escapeHtml(watch_url) + '" target="_blank" rel="noopener noreferrer">外部觀看</a>' : '<button type="button" disabled>外部觀看（尚未設定）</button>'}
+  ${watch_url ? '<a class="button dark" href="' + escapeHtml(watch_url) + '" target="_blank" rel="noopener noreferrer">外部觀看</a>' : backup_url ? '' : '<button type="button" disabled>外部觀看（尚未設定）</button>'}
   ${backup_url ? '<a class="button subtle" href="' + escapeHtml(backup_url) + '" target="_blank" rel="noopener noreferrer">備援觀看</a>' : ''}
   </div></article>`;
 }

@@ -88,17 +88,21 @@ async function memberProfileApi(request, db, method, memberId, account) {
     // Latest image attachment per member for the admin list thumbnail.
     // This endpoint is super-only, so the ids never reach other APIs;
     // the image itself goes through the super-only member endpoint.
-    const images = await sql(db,
-      'SELECT a.member_id,a.id FROM member_race_attachments a ' +
-      "WHERE a.status='active' AND a.content_type LIKE 'image/%' " +
+    // 只有 PDF 的隊員不可被佔位誤標成「無照片」，故一併回傳是否有附件。
+    const attachments = await sql(db,
+      'SELECT a.member_id,a.id,a.content_type FROM member_race_attachments a ' +
+      "WHERE a.status='active' " +
       'ORDER BY a.created_at DESC, a.id DESC').all();
     const latestImage = new Map();
-    for (const image of images.results) {
-      if (!latestImage.has(image.member_id)) latestImage.set(image.member_id, image);
+    const withAttachment = new Set();
+    for (const item of attachments.results) {
+      withAttachment.add(item.member_id);
+      if (item.content_type.startsWith('image/') && !latestImage.has(item.member_id)) latestImage.set(item.member_id, item);
     }
     return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
       has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
-      latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null })) });
+      latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,
+      has_attachment: withAttachment.has(row.member_id) })) });
   }
   if (memberId && method === 'PUT') {
     const body = await bodyOf(request);

@@ -734,17 +734,21 @@ try {
   assert.match(panel.innerHTML, /符合條件 \d+ 位/);
   assert.match(panel.innerHTML, /每頁 10 位/);
   // Row thumbnail: latest image attachment shows a small preview linking to
-  // the inline original; members without one get no placeholder.
+  // the inline original; members without one keep a placeholder (PDF-only says PDF).
   vm.runInContext(`session.savedProfiles = session.memberProfiles;
     session.memberProfiles = [
       { member_id:'thumb-1', serial_no:1, name:'合成縮圖', nickname:'縮圖', active:true, has_profile:true,
         latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
       { member_id:'thumb-2', serial_no:2, name:'合成無圖', nickname:'無圖', active:true, has_profile:false,
-        latest_image_attachment_id:null }];
+        latest_image_attachment_id:null },
+      { member_id:'thumb-3', serial_no:3, name:'合成文件', nickname:'文件', active:true, has_profile:true,
+        latest_image_attachment_id:null, has_attachment:true }];
     session.memberListQuery = ''; session.memberListStatus = 'all'; session.memberListPage = 1`, context);
   const thumbResults = vm.runInContext('memberListResults()', context);
   assert.match(thumbResults, /class="member-thumb" src="\/api\/admin\/member-profiles\/thumb-1\/attachments\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\?inline=1"/);
   assert.match(thumbResults, /target="_blank"/);
+  assert.match(thumbResults, /aria-label="尚無參賽照片">無照片</);
+  assert.match(thumbResults, /aria-label="參賽照片為 PDF 檔，無法預覽">PDF</);
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
   // Thumbnail sits right of the name; serials are zero-padded to 3 digits.
   assert.ok(thumbResults.indexOf('#001 縮圖（合成縮圖）') < thumbResults.indexOf('class="member-thumb"'));
