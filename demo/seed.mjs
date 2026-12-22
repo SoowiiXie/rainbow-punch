@@ -10,7 +10,7 @@ const migrations = new URL('../drizzle/', import.meta.url);
 export function memoryD1() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys=ON');
-  for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort())
+  for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql') && !name.startsWith('9000_demo_seed_')).sort())
     sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'));
   function statement(query, args = []) {
     const run = () => {

@@ -383,3 +383,5 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .river-media-placeholder{display:grid;place-items:center;aspect-ratio:16/9;border-radius:.35rem;background:var(--paper);border:1px solid var(--line);color:var(--muted)}
 .river-media canvas:not([hidden])+.river-media-placeholder,.river-media iframe:not([hidden])+.river-media-placeholder{display:none}
 .line-thumb-placeholder{width:40px;height:40px;border-radius:50%;flex:none}
+
+.demo-notice{background:#fff4cf;color:#513b09;padding:10px 0;font-size:14px;line-height:1.5}.demo-credentials{font-size:14px;padding:10px;background:#fff4cf;color:#513b09;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}.demo-credentials p{margin:6px 0}

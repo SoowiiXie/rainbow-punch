@@ -63,6 +63,7 @@ function shell(title, body, path, theme, script = '') {
 ${routes.map(({ url, nav, campaignNav }) => navItem(themedUrl(url,theme), campaign ? campaignNav : nav, navIcons[url], path === url)).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">${navIcons.instagram}Instagram</a>
 <a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineNavIcon}歐噴槳</a></nav></div></header>
+<aside class="demo-notice" role="note"><div class="wrap">Rainbow Punch 1.0 公開展示版｜合成資料、所有訪客共用，請勿填寫或上傳真實資料。歐噴槳連結導向正式 LINE Bot。</div></aside>
 ${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>

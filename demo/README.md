@@ -57,3 +57,22 @@ node demo/test-demo.mjs           # 自我檢查（使用臨時亂數密碼，�
 
 改成**沒用過**的 `DEMO_SEED_TAG`（例如 `v1`→`v2`；用過的標籤不會重跑）後重新建置、部署：所有資料表與上傳檔清空重灌，密碼改回建置時提供的值，訪客登出。
 只改密碼或日期而沒改標籤，不會重新套用。沒有自動定時重設；需要時手動部署。
+
+## ChatGPT Sites 專用建置（GPT，2026/12/22）
+
+公開展示網址：https://rainbow-punch-1-0.shapedfrond3.chatgpt.site
+獨立 Sites 專案：`appgprj_6b2a120e8a5081918975b68f1074f80e`。D1 為獨立的 DB，附件採原展示版 D1 fallback（1.5 MB/檔），不連正式 D1 或 R2。
+
+公開展示帳密：`demo_super / RainbowSuper10`、`demo_officer / RainbowOfficer10`。非正式帳密，不得用於其他系統。
+
+```bash
+DEMO_SITES=1 DEMO_OUT=dist DEMO_SEED_TAG=v0003 DEMO_SITE_ORIGIN=https://rainbow-punch-1-0.shapedfrond3.chatgpt.site DEMO_SUPER_PASSWORD=RainbowSuper10 DEMO_ADMIN_PASSWORD=RainbowOfficer10 DEMO_TODAY=2026-12-22 node demo/build-demo.mjs
+```
+
+先執行測試再執行上述建置；測試會覆蓋 dist/，不可將測試後的原始 dist/ 直接封裝。
+
+Sites 封裝器從根目錄 `drizzle/` 取得 migrations。建置會保存首次產生的 seed，已套用的 SQL 不覆寫。
+重設時改用下一個未使用且遞增的標籤（如 `v0004`），重新建置、保存來源版本、發布；原有 migrations 留存。此操作不依賴展示管理員登入。若更改公開密碼，需同時使用新 seed tag。
+`RP_MCP_OWNER_EMAIL` 只設於獨立 Sites 的環境變數（站主），不設定任何 LINE、Sheets、relay 或正式服務憑證。
+
+備份：GitHub 展示分支及 Sites 原始碼版本保存完整程式、所有 migrations、合成附件產生器與初始 seed，可重建 1.0。訪客的現場異動與 D1 `demo_objects` BLOB 不包含於程式備份，Sites 原生逐表讀取工具不是完整 SQL/BLOB 匯出或還原工具。此版本沒有 R2 物件。

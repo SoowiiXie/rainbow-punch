@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 1 | 建立另外兩位資訊組成員的網站超級管理員帳號，供後續同步開發 | 阿水／GPT | 已完成（2026/12/22，tom、kyle 已啟用；MCP 查回確認 super，首次登入需改密碼；未實際登入） |
 | 2 | 開發 LINE Login，保留原有帳密登入 | Claude（阿水委託） | 程式完成（2026/12/22，合成測試通過）；待阿水設定 LINE／Cloudflare 並實機驗收 |
-| 3 | 封存 Rainbow Punch 1.0，建立獨立 ChatGPT Sites 展示版 | 備份與 Tag：阿水／Claude；Sites：GPT | 1.0 備份完成；`v1.0.0` Tag／Release 與 Sites 展示站未完成（見下方） |
+| 3 | 封存 Rainbow Punch 1.0，建立獨立 ChatGPT Sites 展示版 | 備份與 Tag：阿水／Claude；Sites：GPT | 1.0 備份及公開 Sites 展示站完成；`v1.0.0` Tag／Release 待阿水辦理（見下方） |
 | 4 | 2.0 帳號、外部登入身分、隊員主檔與角色關聯重新設計 | 阿水／受託 AI（新對話） | 待討論 |
 | 5 | 全隊員登入／首次註冊及基本資料填寫 | 阿水／受託 AI | 待討論 |
 | 6 | 各功能逐步導入登入與個人資料存取權限 | 阿水統籌，各功能負責人協作 | 待討論 |
@@ -100,7 +100,7 @@ Claude 建議、尚未確認：忘記密碼可用 LINE 登入後直接重設；L
 | ✅ 完成 | R2 兩個附件下載、與 D1 對應及雜湊核對，交阿水保存 | Claude |
 | ⬜ 待辦 | 在 GitHub 網頁建立 `v1.0.0` Tag 與 [Release](https://github.com/SoowiiXie/rainbow-punch/releases)（Claude 的工作階段無建立權限） | 阿水 |
 | ➖ 保留紀錄 | LINE 頭像、解除／重新綁定、加好友、各瀏覽器登入、手機版面等實機項目，未回報驗收結果 | 阿水 |
-| ⬜ 待辦 | Sites 建站、移植、初始化、發布，補記網址與版本 | GPT |
+| ✅ 完成 | Sites 建站、移植、初始化、公開發布 v3（已驗證資料重設） | GPT |
 
 **資料性質（2026/12/22 阿水確認）**：正式站 D1 內的資料與 R2 兩個附件，都是阿水自行建立的測試資料，不是隊員正式提交的個資或繳費憑證。此說明只適用於這份 1.0 備份。
 
@@ -117,3 +117,17 @@ Claude 建議、尚未確認：忘記密碼可用 LINE 登入後直接重設；L
 先同步最新 main，讀取 [AGENTS.md](../AGENTS.md)、[模組索引](module-map.md)、[功能分工](module-ownership.md) 與本文件，再處理當次阿水指定的項目。
 
 本次規劃文件更新不執行功能開發、帳號建立、migration 或 Sites 封存。
+
+
+## 第 3 項完成交接（GPT，2026/12/22）
+
+- 公開作品展示：[彩虹重擊 Rainbow Punch 1.0](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site)，獨立 Sites 專案 `appgprj_6b2a120e8a5081918975b68f1074f80e`，存取政策 public。
+- 基礎分支 `demo/sites-port` 的 `4f99071`；Sites 正式發布 **v3**，來源 `efd6fe58b6e1f116f9cc73ebe2fd4ddb584a1c93`。正式 Cloudflare main `b41adac` 未更動。
+- 展示帳密公開於登入頁：`demo_super / RainbowSuper10`、`demo_officer / RainbowOfficer10`。所有訪客共用合成資料，頁面提示禁止填寫或上傳真實資料。
+- Sites D1 `DB` 獨立初始化，原生工具查得 26 張應用資料表（含 `demo_objects`）。使用合成附件與 D1 fallback（1.5 MB/檔），未連接正式 D1、R2 或任何正式服務 secrets。
+- 本機 `node demo/test-demo.mjs` 全部通過；執行測試後須重新建置 `dist`，v1 曾因測試覆寫原始 dist 而未含展示 Worker wrapper，v2 已修正。
+- 實際雲端 API：匿名公告／排船／河道、兩種角色登入及 session、一般幹部帳號管理 403、排船與賽事列表、超管收費與隊員資料、合成照片 PNG 讀取、公開繳費證明上傳與超管下載逐位元組比對皆通過。v2 改掉一般幹部密碼並驗證舊密碼 401；v3 套用 `v0003` 後原密碼成功登入，`demo_objects` 0 列；v2 亦核對 v1 既有 session 失效。
+- 正式 LINE Bot 連結 `https://line.me/R/ti/p/@838rusyp` 實查 HTTP 200（Add LINE friend），保留入口與原圖文選單素材，未移植正式 webhook 或憑證。LINE Login、Google Sheets、河道真實影像未設定；天氣保留 Open-Meteo，實際前端出圖由阿水驗收。
+- MCP：Sites 已確認 v3 具 MCP，原 13 工具 schema 保留；站主 Email 設為獨立 runtime secret，未設 relay。匿名 HTTP MCP 401；本機展示 Worker 模擬授權站主 overview 查詢通過且忽略 relay；目前對話尚未取得新站已授權工具，雲端 OAuth 後工具實呼未驗證。不另製私人外掛或 Skill。
+- 重設及可重建步驟見 [demo/README.md](../demo/README.md)，下次使用新標籤 `v0004`。原生 Sites 備份介面可分頁讀取 D1，沒有一鍵完整 DDL+DML 與 BLOB 還原工具；原始碼、migrations、初始 seed、合成附件足以完整重建展示初始狀態。不保證保存訪客異動；本展示版沒有 R2 物件。
+- 待阿水自行驗收：手機／瀏覽器畫面、六色卡片、六角色、頁尾 AI 署名與各前端操作、實際 LINE App 跳轉、天氣資料。Git Tag／Release 由阿水處理。完成後停止，未開始 2.0。

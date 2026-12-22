@@ -136,6 +136,7 @@ function showLogin() {
   // LINE 按鈕一律顯示；未設定時按下後提示改用帳密。
   app.innerHTML = `<section class="admin-card auth-card login-card"><h2>${setup ? '首次設定' : '幹部登入'}</h2>
 ${setup ? '' : `<div class="login-line">${lineLoginLink('login', '使用 LINE 登入')}<p class="line-divider">或用職位帳號</p></div>`}
+<div class="demo-credentials"><p><strong>公開展示帳號</strong>（所有訪客共用資料）</p><p>超級管理員：<code>demo_super</code> / <code>__DEMO_SUPER_PASSWORD__</code><br>一般幹部：<code>demo_officer</code> / <code>__DEMO_ADMIN_PASSWORD__</code></p><p>請勿填寫或上傳真實個資、照片或繳費證明。</p></div>
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
 ${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
