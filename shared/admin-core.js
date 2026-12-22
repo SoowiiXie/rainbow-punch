@@ -133,13 +133,14 @@ function showLogin() {
   session.memberListPage = 1;
   resetDispatchView();
   const setup = new URLSearchParams(location.search).has('setup');
-  app.innerHTML = `<section class="admin-card auth-card"><h2>${setup ? '首次設定' : '職位帳號登入'}</h2>
+  // LINE 按鈕先行顯示（避免讀取後版面跳動）；未設定 LINE Login 時再移除。
+  app.innerHTML = `<section class="admin-card auth-card login-card"><h2>${setup ? '首次設定' : '幹部登入'}</h2>
+${setup ? '' : `<div class="login-line" data-line-login>${lineLoginLink('login', '使用 LINE 登入')}<p class="line-divider">或用職位帳號</p></div>`}
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
 ${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
 ${passwordInput('password', setup ? '初始密碼（至少 4 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
-<div><button>${setup ? '建立超級管理員' : '登入'}</button></div></form>
-<div data-line-login hidden></div></section>`;
+<button>${setup ? '建立超級管理員' : '登入'}</button></form></section>`;
   if (!setup) showLineLogin();
 }
 

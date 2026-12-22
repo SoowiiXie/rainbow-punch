@@ -78,9 +78,7 @@ async function lineLoginState() {
 async function showLineLogin() {
   const box = document.querySelector('[data-line-login]');
   const state = await lineLoginState();
-  if (!state?.enabled || !box?.isConnected) return;
-  box.innerHTML = `<p class="line-divider">或</p>${lineLoginLink('login', '使用 LINE 登入')}`;
-  box.hidden = false;
+  if (state && !state.enabled && box?.isConnected) box.remove();
 }
 
 async function showLineSettings() {

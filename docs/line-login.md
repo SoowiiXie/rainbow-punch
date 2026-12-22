@@ -8,12 +8,11 @@
 2. 在該 Provider 按 **Create a new channel** → **LINE Login**。Region 選 Taiwan；App types 勾 **Web app**；Channel name 例如「彩虹重擊登入」（名稱不能含「LINE」）；填說明與 Email。
 3. 「LINE Login」分頁 → **Callback URL** 填：`https://rainbow-punch.e64009117.workers.dev/line/login/callback`
 4. 「Basic settings」分頁取得 **Channel ID** 與 **Channel secret**（不是 Messaging API 那一組）。
-5. [Cloudflare Dashboard](https://dash.cloudflare.com/) → Workers & Pages → `rainbow-punch` → Settings → Variables and Secrets → 新增兩筆，類型都選 **Secret**，然後 **Deploy**：
-   - `LINE_LOGIN_CHANNEL_ID`
-   - `LINE_LOGIN_CHANNEL_SECRET`
-6. Channel 頁面上方狀態由 **Developing** 改成 **Published**。未發布時只有 Channel 的 Admin／Tester 能登入；發布後無法改回。
+5. Channel ID 非機密，寫在 `wrangler.jsonc` 的 `vars.LINE_LOGIN_CHANNEL_ID`（更換 Channel 時改這裡）；後台不要另建同名變數，否則部署會衝突。
+6. [Cloudflare Dashboard](https://dash.cloudflare.com/) → Workers & Pages → `rainbow-punch` → Settings → Variables and Secrets → 新增 `LINE_LOGIN_CHANNEL_SECRET`，類型選 **Secret**，然後 **Deploy**。類型若選 Text，下次部署會被清掉。
+7. Channel 頁面上方狀態由 **Developing** 改成 **Published**。未發布時只有 Channel 的 Admin／Tester 能登入；發布後無法改回。
 
-憑證不得寫入 GitHub。未設定兩筆 Secret 時，登入頁不顯示 LINE 按鈕，帳密登入照常。
+Channel secret 不得寫入 GitHub。未設定時，登入頁不顯示 LINE 按鈕，帳密登入照常。
 
 ## 加入歐噴槳好友
 
