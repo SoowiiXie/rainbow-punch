@@ -7,18 +7,41 @@
 `modules/export/server.js`（`/api/admin/export`）只含公告、鏡頭、隊員一般資料、排船與快照、帳號基本欄位、操作紀錄、部分網站設定。
 **不含**：賽務資料 `member_profiles`、全部 `race_*` 與 `member_race_attachments`、全部 `fee_*`、`line_bindings`、`account_line_logins`、密碼雜湊、繳費開放設定、任何 R2 檔案。
 
-## 備份前
+## 阿水操作步驟（自己的電腦）
 
-- Node 22.5 以上；`npx wrangler@4 login`（阿水自己的 Cloudflare 帳號）。
-- 選流量低的時間：D1 匯出期間資料庫可能短暫無法服務。期間避免上傳或修改附件。
-- 輸出目錄必須在 Repository 之外（工具會拒絕）。內容含個資、密碼雜湊、LINE 識別碼與繳費資料。
-
-## 執行
+需要 Git、Node.js 22.5 以上。下列指令在 macOS 終端機與 Windows PowerShell 相同（Windows 尚未實測）。
+選流量低的時間：D1 匯出期間資料庫可能短暫無法服務；期間避免上傳附件。
 
 ```bash
-git clone --mirror https://github.com/SoowiiXie/rainbow-punch source.git   # 原始碼、分支、Tag
-node scripts/backup/full-backup.mjs --remote --out ~/rp-private-backup-1.0
+git clone https://github.com/SoowiiXie/rainbow-punch
+cd rainbow-punch
+node --version
+npx --yes wrangler@4 login          # 瀏覽器登入並允許
+npx --yes wrangler@4 whoami         # 確認是正式站所在帳號
+
+node scripts/backup/full-backup.mjs --remote --out "$HOME/rp-private-backup-1.0"
+node scripts/backup/restore.mjs --from "$HOME/rp-private-backup-1.0"
 ```
+
+第一個指令最後一行應是「非預期 0、大小不符 0」，第二個應是「備份檔驗證通過」。
+
+再做一次**本機**試還原（不碰雲端），確認備份真的能匯入：
+
+```bash
+mkdir "$HOME/rp-restore-check"
+cp "$HOME/rp-private-backup-1.0/wrangler.config.json" "$HOME/rp-restore-check/wrangler.json"
+node scripts/backup/restore.mjs --from "$HOME/rp-private-backup-1.0" --config "$HOME/rp-restore-check/wrangler.json" --local --apply
+```
+
+出現「還原完成」後刪除 `rp-restore-check`（內含個資）。最後保存原始碼與登出：
+
+```bash
+git clone --mirror https://github.com/SoowiiXie/rainbow-punch "$HOME/rp-source-1.0.git"
+npx --yes wrangler@4 logout
+```
+
+- 輸出目錄必須在 Repository 之外且是空的。內容含個資、密碼雜湊、LINE 識別碼與繳費資料。
+- 只回報結果那幾行；**不要把備份檔、密鑰或登入權杖貼到對話或 GitHub**。
 
 | 輸出 | 內容 |
 |---|---|
@@ -43,7 +66,7 @@ Cloudflare 無法讀回 secret 值，請從原始來源存進密碼管理器：
 - [ ] LINE Developers：Provider／Channel、Callback URL、Webhook URL、連結的官方帳號
 - [ ] Cloudflare：Workers Builds 的 Git 連線與分支設定、D1／R2 名稱
 
-打包後加密離線保存，例如 `tar czf - rp-private-backup-1.0 source.git | gpg -c > rp-1.0.tar.gz.gpg`。不可提交到 GitHub 或放進展示版。
+將 `rp-private-backup-1.0` 與 `rp-source-1.0.git` 打包加密後離線保存（例如 7-Zip 設密碼、勾選加密檔名），密碼另存。不可提交到 GitHub 或放進展示版。
 
 ## 還原
 

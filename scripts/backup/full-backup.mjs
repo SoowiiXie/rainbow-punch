@@ -17,7 +17,7 @@ process.umask(0o077);
 mkdirSync(join(out, 'r2'), { recursive: true });
 
 const dump = join(out, 'd1.sql');
-wrangler(['d1', 'export', database.database_name, where, '--output=' + dump, '--config', config]);
+wrangler(['d1', 'export', database.database_name, where, '--output=' + dump, '--skip-confirmation', '--config', config]);
 const db = openDump(dump);
 const counts = tableCounts(db);
 

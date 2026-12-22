@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -29,7 +29,11 @@ export function readConfig(path) {
 // WRANGLER_BIN 可指定已安裝的 wrangler；否則用 npx 下載第 4 版。
 export function wrangler(args, { capture = false } = {}) {
   const bin = process.env.WRANGLER_BIN;
-  return execFileSync(bin ?? 'npx', bin ? args : ['--yes', 'wrangler@4', ...args], {
+  const npx = ['--yes', 'wrangler@4', ...args];
+  // Windows 的 npx 是 .cmd，不能直接 execFile；改由 node 執行 npm 內附的 npx-cli.js，避免經過 shell。
+  const [command, commandArgs] = bin ? [bin, args] : process.platform === 'win32'
+    ? [process.execPath, [join(dirname(process.execPath), 'node_modules/npm/bin/npx-cli.js'), ...npx]] : ['npx', npx];
+  return execFileSync(command, commandArgs, {
     encoding: 'utf8', stdio: ['ignore', capture ? 'pipe' : 'ignore', 'inherit'], maxBuffer: 64 * 1024 * 1024 });
 }
 
