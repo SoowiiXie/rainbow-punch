@@ -269,7 +269,7 @@ Migration 為 `drizzle/0032`；新增 Secret `VAPID_PRIVATE_KEY`。通知中心�
 
 ## 接手入口
 
-先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)。
+先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md) 與 [隊員專區介面草圖及需求評估](v2-interface-reference.md)（GPT／阿水，2026/12/22）。完整第七階段規格另行定案，未開始開發。
 
 
 ## 第 3 項完成交接（GPT，2026/12/22）
