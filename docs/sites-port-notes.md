@@ -39,23 +39,42 @@
 | 排船：`modules/dispatch/*`、`shared/dispatch-helpers.js` | `/dispatch`；`/api/dispatch`、`/api/admin/dispatch/*` | `dispatch_members`、`dispatch_practices`、`dispatch_boats`、`dispatch_publications`、`site_settings` | 無（手動、貼上匯入） | 編排、發布、匯出；需 D1 `json_each`／`json_extract` | 合成場次 |
 | Google Sheets：`modules/dispatch/sheets.js` | `/api/admin/dispatch/sheet`、`sheet/test`、`sheet/read` | `site_settings` | `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 停用提示 | 不設定 |
 | 隊員清單：`modules/members/*` | `/members`（含 POST 自助修改）；`/api/admin/member-profiles` | `dispatch_members`、`member_profiles`、`line_bindings` | `CF-Connecting-IP` 限流 | 全部 | 無此標頭時所有訪客共用限流額度 |
-| 照片上傳：`modules/members/attachments.js` | `/api/admin/member-profiles/:id/attachments`、`/api/admin/races/:id/…/attachments` | `member_race_attachments` | R2 `ATTACHMENTS` | 權限、格式與 5MB 檢查 | 展示分支提供合成圖；上傳需真正的 R2 |
+| 照片上傳：`modules/members/attachments.js` | `/api/admin/member-profiles/:id/attachments`、`/api/admin/races/:id/…/attachments` | `member_race_attachments` | R2 `ATTACHMENTS` | 權限、格式與 5MB 檢查 | 展示分支提供合成圖，上傳存 D1 |
 | 賽事與補件：`modules/races/*` | `/central`、`/race-entry/*`；`/api/admin/races/*` | `race_events`、`race_entries`、`race_officers`、`race_links` | R2 | 賽事、名單、限時連結 | 連結網址取自請求 origin，不需改 |
-| 繳費與財務：`modules/fees/*` | `/fees`；`/api/fees`、`/api/admin/fees/*` | `fee_items`、`fee_entries`、`fee_methods`、`site_settings` | R2（證明） | 名單、金額、手動登記、CSV | 送出證明需 R2 |
+| 繳費與財務：`modules/fees/*` | `/fees`；`/api/fees`、`/api/admin/fees/*` | `fee_items`、`fee_entries`、`fee_methods`、`site_settings` | R2（證明） | 名單、金額、手動登記、CSV | 展示分支的證明存 D1 |
 | 河道監控：`modules/river/*` | `/river`；`/api/river`、`/api/river/cards`、`/api/admin/river` | `river_cameras` | `RIVER_INITIAL_CAMERAS`、Open-Meteo、外部影像 | 版面與天氣 | 合成鏡頭、影像佔位 |
 | MCP：`mcp/*` | `/mcp`、`/_sites/mcp` | 多表 | `RP_MCP_OWNER_EMAIL`、`RP_CLOUDFLARE_HOSTED`、`RP_MCP_RELAY_*` | `/mcp` 工具 | 不帶轉送變數；Sites 身分標頭待實測 |
 | 業務匯出：`modules/export/*` | `/api/admin/export` | 部分資料表 | 無 | 全部 | 非完整備份，見 [備份與還原](backup-restore.md) |
 
 ## 已準備的移植分支
 
-`demo/sites-port`（基底 `30b4b46`，只新增 `demo/` 與 `.gitignore` 一行，**不併入 main**）：合成資料、合成附件、展示版建置與自我檢查。用法見該分支 `demo/README.md`。
-分支上的建置包裝會忽略 MCP 轉送變數，並在沒有 R2 時提供合成附件、讓上傳明確回 503。
+`demo/sites-port`（`f72ae06`；基底 `30b4b46`，只新增 `demo/` 與 `.gitignore` 一行，**不併入 main**）：合成資料、合成附件、展示版建置與自我檢查。用法見該分支 `demo/README.md`。
+分支上的建置包裝會忽略 MCP 轉送變數；沒有 R2 時提供合成附件，訪客上傳存 D1（單檔 1.5MB）。
+
+`30b4b46` 之後 main 只有文件與 `scripts/backup/`，功能與分支相同，不需為 SHA 一致而合併。
+
+## 驗證狀態（2026/12/22）
+
+**已測試**
+
+- `demo/test-demo.mjs`（模擬 D1）：兩種幹部權限、帳號、公告、排船、隊員、賽事與限時連結補件、照片、收費與查帳、河道鏡頭、匯出、`DEMO_SEED_TAG` 重設。
+- 本機 Cloudflare 執行環境（wrangler dev）：超管登入、上傳繳費證明並讀回、改標籤後套用 seed 清空上傳檔。
+- 備份與還原演練，見 [備份與還原](backup-restore.md)。
+
+**未測試**
+
+- 瀏覽器畫面與前端按鈕操作（上述是呼叫 API 與表單）、手機版面。
+- MCP 工具在展示版的操作、真正 R2 搭配展示版、大量訪客或併發。
+- 正式站的 `--remote` 備份與還原。
+
+**只能在 ChatGPT Sites 驗證**：見下節。
 
 ## 必須在 Sites 實際環境確認
 
 1. 能否部署本 Worker 格式，以及是否讀 `dist/`（分支預設輸出 `dist-demo/`，可用 `DEMO_OUT=dist`）。
 2. D1 是否依序套用 `drizzle/*.sql`（含展示 seed），及 `batch`、`changes()`、JSON 函式行為。
-3. 是否提供 R2；沒有則上傳維持停用。
+3. D1 能否存取 1.5MB 的 BLOB（展示版上傳依賴）；是否提供 R2。
+   改 `DEMO_SEED_TAG` 後，舊 seed 檔消失、新檔出現時是否照樣套用。
 4. 能否設定環境變數、`/mcp` 身分標頭、對外連線（Open-Meteo）。
 5. 取得網址後以 `DEMO_SITE_ORIGIN` 重新建置。
 6. 展示帳號是否公開、公開聲明與重設頻率（阿水決定）。

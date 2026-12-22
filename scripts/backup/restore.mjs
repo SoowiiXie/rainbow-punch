@@ -1,17 +1,34 @@
 // 還原到「全新空白」的 D1 與 R2。未加 --apply 只驗證備份檔。
 // node scripts/backup/restore.mjs --from <備份目錄> --config <指向新資源的 wrangler 設定> (--remote | --local) [--apply]
-import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { options, readConfig, wrangler, sha256, openDump, tableCounts, orderedDump, repo } from './common.mjs';
+import { options, readConfig, wrangler, sha256, openDump, tableCounts, orderedDump, referencedObjects, repo } from './common.mjs';
 
 const args = options({ from: true, config: true, remote: false, local: false, apply: false });
 if (!args.from) throw new Error('需要 --from。');
 const from = resolve(args.from);
 const manifest = JSON.parse(readFileSync(join(from, 'manifest.json'), 'utf8'));
-if (sha256(join(from, manifest.d1.file)) !== manifest.d1.sha256) throw new Error('d1.sql 校驗不符。');
-for (const item of manifest.objects) if (sha256(join(from, item.file)) !== item.sha256) throw new Error('附件校驗不符：' + item.file);
-const counts = tableCounts(openDump(join(from, manifest.d1.file)));
-if (JSON.stringify(counts) !== JSON.stringify(manifest.d1.counts)) throw new Error('資料表筆數與清單不符。');
+const problems = [];
+const check = (path, expected, label) => {
+  if (!existsSync(path)) problems.push('缺少檔案：' + label);
+  else if (sha256(path) !== expected) problems.push('校驗不符：' + label);
+};
+check(join(from, manifest.d1.file), manifest.d1.sha256, manifest.d1.file);
+for (const item of manifest.objects) check(join(from, item.file), item.sha256, item.file + '（' + item.key + '）');
+if (problems.length) throw new Error('備份驗證失敗\n' + problems.join('\n'));
+const dump = openDump(join(from, manifest.d1.file));
+const counts = tableCounts(dump);
+if (JSON.stringify(counts) !== JSON.stringify(manifest.d1.counts)) problems.push('資料表筆數與清單不符。');
+// 以資料庫內容反查附件，清單漏列也要發現。
+const saved = new Map(manifest.objects.map(item => [item.key, item]));
+for (const { key, size, expectedMissing } of referencedObjects(dump)) {
+  const item = saved.get(key);
+  if (!item) { if (!expectedMissing) problems.push('資料庫引用的附件不在備份中：' + key); }
+  else if (statSync(join(from, item.file)).size !== size) problems.push('附件大小與資料庫紀錄不符：' + key);
+}
+const violations = dump.prepare('PRAGMA foreign_key_check').all();
+if (violations.length) problems.push('外鍵關聯不一致 ' + violations.length + ' 筆。');
+if (problems.length) throw new Error('備份驗證失敗\n' + problems.join('\n'));
 console.log(`備份檔驗證通過：資料表 ${Object.keys(counts).length} 個、附件 ${manifest.objects.length} 個。`);
 if (!args.apply) process.exit(0);
 

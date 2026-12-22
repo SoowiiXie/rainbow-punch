@@ -1,6 +1,6 @@
 # 1.0 私人完整備份與還原
 
-更新：2026/12/22。工具在本機模擬環境（wrangler `--local`、合成資料）通過備份→還原→再備份的比對；**尚未對正式站執行，`--remote` 未實測**。
+更新：2026/12/22。演練：`node scripts/backup/test-backup.mjs`（wrangler `--local`、合成資料）。已通過全部應用資料表的欄位、索引、外鍵、資料列、密碼雜湊與 R2 附件往返比對，以及缺檔、毀損、漏列、筆數不符、非空目標的攔截。**尚未對正式站執行；`--remote`（匯出、下載、匯入）未實測。**
 
 ## 既有「完整業務資料匯出」不是完整備份
 
@@ -27,7 +27,7 @@ node scripts/backup/full-backup.mjs --remote --out ~/rp-private-backup-1.0
 | `manifest.json` | commit、各表筆數、物件鍵值與 SHA-256、缺少清單、secret **名稱** |
 | `wrangler.config.json` | 當時的部署設定 |
 
-`missing` 中 `expected: false` 代表資料庫說應存在但讀不到（此時結束碼為 1），封存前要查清楚。
+`missing` 中 `expected: false`（資料庫說應存在但讀不到）或 `mismatched`（大小與資料庫紀錄不同）時結束碼為 1，封存前要查清楚。校驗碼只能發現備份後的變動，不是簽章。
 工具只抓資料庫有紀錄的物件；刪除失敗或舊版重複留下的孤兒檔案不在內。若要整桶保存，另用 R2 的 S3 API（例如 rclone，需另建 R2 API token）同步一份。
 
 ## 另外手動保存（工具讀不到）
@@ -50,7 +50,7 @@ Cloudflare 無法讀回 secret 值，請從原始來源存進密碼管理器：
 只還原到**全新空白**的資源；工具拒絕寫入正式 D1／R2 與非空資料庫。
 
 ```bash
-node scripts/backup/restore.mjs --from ~/rp-private-backup-1.0      # 只驗證校驗碼與筆數
+node scripts/backup/restore.mjs --from ~/rp-private-backup-1.0      # 只驗證：缺檔、校驗碼、筆數、附件是否齊全、外鍵
 npx wrangler@4 d1 create rp-restore
 npx wrangler@4 r2 bucket create rp-restore-attachments
 # 複製 wrangler.jsonc 為 restore.json，改 database_name、database_id、bucket_name，name 改成新 Worker 名稱

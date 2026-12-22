@@ -88,8 +88,8 @@ Claude 建議、尚未確認：忘記密碼可用 LINE 登入後直接重設；L
 
 ## 第 3 項前置準備（Claude，2026/12/22）
 
-- 合成展示資料與展示版建置：分支 `demo/sites-port`（`0a07add`），自我檢查通過；不併入 main。
-- 私人完整備份與還原工具：`scripts/backup/`，[操作說明](backup-restore.md)；本機模擬往返比對通過，尚未對正式站執行。
+- 合成展示資料與展示版建置：分支 `demo/sites-port`（`f72ae06`）；端到端操作與重設檢查通過，無 R2 時可上傳（存 D1）；不併入 main。
+- 私人完整備份與還原工具：`scripts/backup/`，[操作說明](backup-restore.md)；本機演練（往返比對、缺檔／毀損／不一致攔截）通過，尚未對正式站執行。
 - 功能對照與 Sites 待確認事項：[移植注意事項](sites-port-notes.md)。
 - 尚未做：正式封存、Tag／Release、建立展示站、阿水手動驗收。
 

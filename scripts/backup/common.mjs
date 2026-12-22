@@ -71,6 +71,29 @@ export function orderedDump(db) {
       statements.push(`INSERT INTO "${name}" (${Object.keys(row).map(column => `"${column}"`).join(',')}) VALUES (${Object.values(row).map(literal).join(',')})`);
     }
   }
+  // AUTOINCREMENT 的下一號（刪過最後一筆時會大於現有最大值）。
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='sqlite_sequence'").get()) {
+    statements.push('DELETE FROM sqlite_sequence');
+    for (const row of db.prepare('SELECT name,seq FROM sqlite_sequence').all()) {
+      statements.push(`INSERT INTO sqlite_sequence(name,seq) VALUES (${literal(row.name)},${literal(row.seq)})`);
+    }
+  }
   statements.push(...schema.filter(item => item.type !== 'table').map(item => item.sql));
   return statements.map(line => line + ';').join('\n') + '\n';
+}
+
+// 資料庫引用的全部 R2 物件。expectedMissing：依資料庫狀態，物件本來就可能已刪除。
+export function referencedObjects(db) {
+  const rows = db.prepare(`
+    SELECT object_key AS key, content_type AS type, size, status, 'member_race_attachments' AS source FROM member_race_attachments
+    UNION ALL SELECT object_key, content_type, size, status, 'race_attachments' FROM race_attachments
+    UNION ALL SELECT proof_key, proof_content_type, proof_size, 'active', 'fee_entries' FROM fee_entries WHERE proof_key IS NOT NULL`).all();
+  const removed = new Set(rows.filter(row => row.source === 'member_race_attachments' && row.status !== 'active').map(row => row.key));
+  const objects = new Map();
+  for (const row of rows) {
+    const prior = objects.get(row.key);
+    const active = row.status === 'active' || Boolean(prior?.active);
+    objects.set(row.key, { ...row, active });
+  }
+  return [...objects.values()].map(({ active, status, ...row }) => ({ ...row, expectedMissing: !active || removed.has(row.key) }));
 }
