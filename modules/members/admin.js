@@ -34,8 +34,9 @@ ${member.claim_expires_at ? `<button class="subtle" type="button" data-action="m
 
 // LINE Bot 舊綁定（僅超級管理員）。
 function memberBotPanel(member) {
-  return `<p><small>LINE Bot 綁定（與網站登入分開）</small></p><div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : member.line_bound ? '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="尚無 LINE 頭像">無頭像</span>' : ''}${member.line_bound && member.line_name ? `<button class="member-line-name copyable" type="button" data-action="member-line-copy" data-id="${esc(member.member_id)}" title="點一下複製 LINE 名稱">${esc(member.line_name)}</button>` : `<span class="member-line-name">${member.line_bound ? '已綁定' : '未綁定'}</span>`}
-${member.line_bound ? `<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除綁定</button>` : ''}</div>`;
+  if (!member.line_bound) return '';
+  return `<p><small>舊版 Bot 綁定紀錄（已停用，不具任何權限；Bot 改認網站帳號的 LINE）</small></p><div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="尚無 LINE 頭像">無頭像</span>'}${member.line_name ? `<button class="member-line-name copyable" type="button" data-action="member-line-copy" data-id="${esc(member.member_id)}" title="點一下複製 LINE 名稱">${esc(member.line_name)}</button>` : `<span class="member-line-name">已綁定</span>`}
+<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">移除紀錄</button></div>`;
 }
 
 function memberMasterForm(member = {}) {

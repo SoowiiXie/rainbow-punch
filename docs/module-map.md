@@ -38,13 +38,13 @@
 
 | 修改的模組 | 被其他模組使用的部分 | 可能受影響 | 建議測試 |
 |---|---|---|---|
-| 隊員 members | `dispatch_members`（各功能的隊員鍵，`accounts.member_id` 亦指向此表）、`member_profiles`、`member_race_attachments`、`modules/members/attachments.js`、`dispatchMemberColumns`、`memberPage()`／`memberViews`（`/home`、`/members`、`/race-entry`、`/register`、`/reset-password` 共用 client.js） | 排船、賽事、繳費（直接查詢 `dispatch_members`）、LINE、MCP | test:dispatch、test:races、test:fees、test:line |
-| 繳費 fees | `fee_items`、`fee_entries`、`fee_methods`；LINE 我的繳費直接查詢，MCP `fee_query`／`fee_manage`；`feeReminder()` 供隊員首頁 | LINE、MCP、首頁提醒 | test:fees、test:line、test:river、test:portal |
+| 隊員 members | `dispatch_members`（各功能的隊員鍵，`accounts.member_id` 亦指向此表）、`member_profiles`、`member_race_attachments`、`modules/members/attachments.js`、`dispatchMemberColumns`、`selfView()`／`writeSelf()`（本人資料讀寫，網站與 LINE Bot 共用）、`memberPage()`／`memberViews`（`/home`、`/members`、`/race-entry`、`/register`、`/reset-password` 共用 client.js） | 排船、賽事、繳費（直接查詢 `dispatch_members`）、LINE、MCP | test:dispatch、test:races、test:fees、test:line |
+| 繳費 fees | `fee_items`、`fee_entries`、`fee_methods`；`memberFees()`、`feeOwed()` 供隊員首頁與 LINE Bot，MCP `fee_query`／`fee_manage`；`feeReminder()` 供隊員首頁 | LINE、MCP、首頁提醒 | test:fees、test:line、test:river、test:portal |
 | 排船 dispatch | `dispatch_practices`、`dispatch_boats`、發布快照、`publicDispatch()` | LINE、MCP、匯出 | test:dispatch、test:line、test:river |
-| LINE Bot line | `line_bindings`（隊員後台列表與解除綁定使用）；`lineAvatarUrl()`（LINE Login 使用）；直接更新 `dispatch_members`（暱稱、體重、槳側）並寫入稽核 | 隊員、排船、稽核、登入 | test:line、test:line-login、test:dispatch、test:races |
-| 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；`ownRaces()`／`raceReminder()` 供隊員首頁；`raceLinkOf()` 供註冊流程 | 隊員、MCP、首頁提醒、登入 | test:races、test:portal |
+| LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴下列模組的共用函式，修改它們時請跑 test:line | 登入 | test:line、test:line-login |
+| 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；`ownRaces()`／`raceReminder()` 供隊員首頁與 LINE Bot；`raceLinkOf()` 供註冊流程 | 隊員、MCP、首頁提醒、登入、LINE | test:races、test:portal、test:line |
 | 公告 notices | `notices`、`visibleNotices(db, theme, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:themes、test:line |
-| 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`） | 繳費、賽事、日後 LINE 提醒 | test:portal |
+| 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`） | 繳費、賽事、LINE Bot「我的提醒」 | test:portal、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations` | LINE（天氣）、MCP、匯出 | test:river、test:river-weather、test:line |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
 | 共用介面 shared | `shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`、`layout.js`、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |

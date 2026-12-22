@@ -37,7 +37,8 @@ async function selfView(db, account) {
   return { account: { username: account.username, role: account.role }, member: row ? { ...row, active: Boolean(row.active), photo: photo ?? null } : null };
 }
 
-async function updateSelf(db, account, body) {
+// 本人更新的唯一入口：網站與 LINE Bot 共用驗證、版本檢查與稽核。source 只用來在稽核標示來源。
+async function writeSelf(db, account, body, source) {
   const memberId = requireMemberId(account);
   const { member_version, profile_version, ...changes } = body;
   requireValue(Object.keys(changes).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, '包含不可自行修改的欄位。');
@@ -57,10 +58,10 @@ async function updateSelf(db, account, body) {
     : profileUpsert(db, memberId, profile, now, guard, bindings));
   // 稽核只記欄位名稱，不記內容。
   writes.push(sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,'member.self_updated',?,? WHERE changes()=1",
-    account.username, now, memberId, JSON.stringify({ fields: Object.keys(changes) })));
+    account.username, now, memberId, JSON.stringify({ fields: Object.keys(changes), ...(source ? { source } : {}) })));
   const results = await db.batch(writes);
   requireValue(results[0].meta.changes === 1, 409, '資料已在其他地方更新，請重新整理後再修改。');
-  return json(await selfView(db, account));
+  return selfView(db, account);
 }
 
 async function selfApi(request, env, path, method, account) {
@@ -68,7 +69,7 @@ async function selfApi(request, env, path, method, account) {
   if (path === '/api/me') {
     if (method === 'GET') return json(await selfView(db, account));
     requireValue(method === 'PATCH', 405, '此操作不適用。');
-    return updateSelf(db, account, await bodyOf(request));
+    return json(await writeSelf(db, account, await bodyOf(request)));
   }
   if (path === '/api/me/reminders' || path === '/api/me/races') {
     requireValue(method === 'GET', 405, '此操作不適用。');

@@ -46,10 +46,10 @@ Channel secret 不得寫入 GitHub。登入按鈕與綁定卡一律顯示；未�
 4. 解除綁定後用 LINE 登入，會進入註冊頁；已有帳號者不要註冊，改用帳密登入再綁定。
 5. 建議各在手機 LINE 內建瀏覽器、Safari／Chrome 與電腦試一次。
 
-## 與 LINE Bot 的整合評估
+## 與 LINE Bot 的整合（2.0 第五階段完成）
 
-- 可以共用 Provider，且建議共用：[同一 Provider 下，Login 與 Messaging API 取得的 user ID 相同](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)；不同 Provider 則不同，之後無法互相對應。兩者仍是兩個 Channel、兩組憑證。
-- 同 Provider 時，`account_line_logins.line_sub` 可直接對應 `line_bindings.line_user_id`，2.0 可讓 Bot 辨識已登入綁定的人，不需再綁一次。
-- 注意：現行 Bot 隊員綁定只核對公開的編號與暱稱，**不能當成身分證明**。2.0 不應只憑 `line_bindings` 自動授予查看或修改個資的權限，須另行確認（例如由幹部核對）。
-- 本次未修改 LINE Bot 程式、資料表或設定。
-- 確認方式：LINE Developers Console 中，兩個 Channel 應列在同一個 Provider 下。
+- Bot 以 webhook 的 user ID 對應 `account_line_logins.line_sub`，再到帳號與隊員主檔。用 LINE 註冊或綁定網站帳號後，Bot 直接認得，不需要另外綁定。
+- 前提是兩個 Channel 在同一個 Provider：[同一 Provider 下兩者取得的 user ID 相同](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)，不同則無法對應。確認方式：LINE Developers Console 中兩個 Channel 列在同一個 Provider 下；或以已綁定的 LINE 私訊歐噴槳「我的綁定」，應顯示已完成。
+- 在網站解除 LINE、停用帳號或改綁後，Bot 個人功能立即失效。
+- 舊的 `line_bindings` 只核對過公開的編號與暱稱，不能當身分證明，已不使用；資料表暫時保留。
+- 指令與群組／私聊規則見 [LINE Bot](../modules/line/README.md)。

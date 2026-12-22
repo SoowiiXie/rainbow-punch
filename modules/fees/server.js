@@ -115,6 +115,13 @@ async function feeRegistrationEnabled(db) {
   return row?.value==='1';
 }
 function feeIdValid(id) {return typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);}
+// 本人項目：網站繳費頁、首頁提醒與 LINE Bot 共用；不含繳款方式、末五碼、備註與證明。
+async function memberFees(db,memberId,feeId=null) {
+  const {results}=await sql(db,'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 AND (? IS NULL OR f.id=?) ORDER BY f.created_at DESC,f.id',memberId,feeId,feeId).all();
+  return results.map(item=>({...item,paid:Boolean(item.paid)}));
+}
+// 待繳：必繳、未登記且金額大於 0。自願報名不算欠費；應繳 0 元沒有款項可繳。
+const feeOwed=item=>item.fee_kind==='required' && !item.paid && item.amount>0;
 async function memberFeeApi(request,env,url,method,account) {
   const db=env.DB;
   const memberId=requireMemberId(account);
@@ -125,13 +132,12 @@ async function memberFeeApi(request,env,url,method,account) {
   const member=await currentMember(db,account);
   // 停用的隊員仍可查看自己的紀錄，但不能登記。
   const registration_enabled=Boolean(member.active) && await feeRegistrationEnabled(db);
-  const {results:items}=await sql(db,'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 AND (? IS NULL OR f.id=?) ORDER BY f.created_at DESC,f.id',memberId,feeId,feeId).all();
+  const items=await memberFees(db,memberId,feeId);
   const methods=items.length ? (await sql(db,"SELECT id,name,instructions FROM fee_methods WHERE active=1 ORDER BY CASE id WHEN 'bank_transfer' THEN 0 WHEN 'line_pay' THEN 1 WHEN 'other' THEN 3 ELSE 2 END,name").all()).results : [];
-  return json({member:{serial_no:member.serial_no,nickname:member.nickname},items:items.map(i=>({...i,paid:Boolean(i.paid)})),methods,registration_enabled});
+  return json({member:{serial_no:member.serial_no,nickname:member.nickname},items,methods,registration_enabled});
 }
-// 首頁提醒：啟用中、必繳、尚未登記的項目。自願報名不算欠費；應繳 0 元沒有款項可繳，也不提醒。
 async function feeReminder(db,memberId) {
-  const {results:items}=await sql(db,"SELECT f.name,COALESCE(e.amount_override,f.default_amount) AS amount FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id=? AND f.active=1 AND f.fee_kind='required' AND e.paid_at IS NULL AND COALESCE(e.amount_override,f.default_amount)>0 ORDER BY f.created_at DESC,f.id",memberId).all();
+  const items=(await memberFees(db,memberId)).filter(feeOwed);
   if(!items.length) return null;
   const shown=items.slice(0,3).map(i=>i.name+'：NT$ '+i.amount.toLocaleString('zh-TW'));
   return {key:'fees',title:'待繳款項（'+items.length+' 筆）',items:items.length>3?[...shown,'另有 '+(items.length-3)+' 筆']:shown,action:{label:'前往繳費',url:'/fees'}};

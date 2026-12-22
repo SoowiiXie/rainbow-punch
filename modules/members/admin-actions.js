@@ -102,12 +102,12 @@ async function membersAdminClick(action, id, button) {
         break;
       case 'member-line-unbind': {
         const member = session.memberProfiles.find(item => item.member_id === id);
-        if (!member || !confirm('確定解除 #' + formatSerial(member.serial_no) + ' ' + raceMemberName(member) + ' 的 LINE 綁定？對方之後可以重新綁定。')) break;
+        if (!member || !confirm('確定解除 #' + formatSerial(member.serial_no) + ' ' + raceMemberName(member) + ' 的舊版 Bot 綁定紀錄？不影響網站帳號的 LINE 登入。')) break;
         await api('/admin/member-profiles/' + encodeURIComponent(id) + '/line-binding', 'DELETE');
         session.memberProfiles = (await api('/admin/member-profiles')).members;
         document.querySelector('#member-list-results').innerHTML = memberListResults();
         editMember(session.memberProfiles.find(item => item.member_id === id));
-        message('已解除 LINE 綁定。');
+        message('已移除舊版 Bot 綁定紀錄。');
         break;
       }
       case 'clear-member':
