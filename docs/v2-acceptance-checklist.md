@@ -178,6 +178,25 @@
 | 98 | [練習取消](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 取消有已公布船次的練習日，再恢復 | 95、當日有練習日 | 隊員頁與行事曆顯示已取消；恢復後復原 | 阿水、001 | ✓ | — | 待驗 |
 | 99 | LINE「排船」 | 群組與私訊各傳一次「排船」 | 真實 LINE 帳號 | 群組只引導到私訊；私訊只回自己的船次 | 真實帳號 | ✓ | — | 待驗 |
 
+## 當日出席（7-5）
+
+請用合成隊員與合成船次。出席不會發通知；過去日期的船次公布也不會通知。
+
+| # | 功能 | 操作 | 前置條件 | 預期結果 | 帳號 | 自動 | 本機 | 實機 |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 準備 | 建立賽季（可從 12/1 起），加入一個過去或今天的練習日，取消勾選「通知隊員」；在同一天公布一艘合成船次 | 超管 | 賽季上方出現「待完成的出席紀錄」 | 阿水 | ✓ | ✓ | 待驗 |
+| 101 | [應到名單](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 進入該日「登記出席」 | 100 | 船上隊員、舵手、教練各一人一列，二刷只有一列；沒有對應的人列在提示 | 阿水 | ✓ | ✓ | 待驗 |
+| 102 | [手機登記](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 用手機標記未到、請假、不需出席，再按一次取消 | 101 | 立即儲存；沒有橫向捲動；人數即時更新 | 阿水（S23 Ultra、iPhone） | ✓ | ✓（模擬） | 待驗 |
+| 103 | [臨時與陸訓](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 搜尋名單外的隊員，試「臨時參加」與「列入應到」 | 101 | 臨時出席與應到分開計算；可移出名單 | 阿水 | ✓ | ✓ | 待驗 |
+| 104 | [改船更新](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 登記一人請假後，重新公布船次，把他移出並加入另一人，再重新整理名單 | 101 | 新的人出現；請假的人仍在並標示已不在船次 | 阿水 | ✓ | — | 待驗 |
+| 105 | [完成紀錄](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 按「完成當日出席紀錄」，看確認內容 | 101 | 待確認者轉為已出席；顯示完成時間與操作者 | 阿水 | ✓ | ✓ | 待驗 |
+| 106 | [完成後改船](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 完成後再改船或取消公布 | 105 | 出席紀錄不變 | 阿水 | ✓ | — | 待驗 |
+| 107 | [更正與補登](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 更正一人，再補登一人 | 105 | 顯示「曾更正」；操作紀錄有前後狀態，沒有備註內容 | 阿水 | ✓ | ✓ | 待驗 |
+| 108 | [取消已完成的日期](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 取消該日練習，再恢復 | 105 | 先提示會影響出席統計；紀錄沒有消失 | 阿水 | ✓ | ✓ | 待驗 |
+| 109 | [未來日期](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 對未來練習日登記請假 | 有未來練習日 | 可登記請假；沒有「未到」與完成按鈕 | 阿水 | ✓ | — | 待驗 |
+| 110 | [我的出席](https://rainbow-punch.e64009117.workers.dev/training) | 合成隊員登入，展開「我的出席紀錄」 | 105 | 只有自己的結果；未完成的日期顯示尚未確認；看不到備註 | 001、002 | ✓ | ✓ | 待驗 |
+| 111 | [權限](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 用只有排船權限的帳號查看 | 100 | 沒有任何出席按鈕 | 004 | ✓ | ✓ | 待驗 |
+
 ## 已完成的實機驗收紀錄
 
 2026/12/22，阿水，Samsung Galaxy S23 Ultra、Samsung Internet，以「安裝網頁應用程式」安裝正式站：
@@ -191,4 +210,4 @@
 
 ## 尚未開發（不在本清單驗收範圍）
 
-出席率、比賽排船、定時提醒、入帳確認與催繳、公告發布通知。見 [roadmap](ashui-v2-roadmap.md) 與 [第七階段交接](v2-stage7-handoff.md)。
+出席率、LINE 點名、比賽排船、定時提醒、入帳確認與催繳、公告發布通知。見 [roadmap](ashui-v2-roadmap.md) 與 [第七階段交接](v2-stage7-handoff.md)。

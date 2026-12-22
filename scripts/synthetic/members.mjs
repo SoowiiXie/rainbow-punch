@@ -142,8 +142,9 @@ export function cleanupSql() {
     `DELETE FROM fee_entries WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM fee_items WHERE id ${glob('fee')} AND NOT EXISTS (SELECT 1 FROM fee_entries e WHERE e.fee_id=fee_items.id);`,
     `DELETE FROM member_race_attachments WHERE ${removable('member_id')};`,
+    `DELETE FROM practice_attendance WHERE (practice_day_id ${glob('day')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM practice_intentions WHERE (practice_day_id ${glob('day')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    `DELETE FROM practice_days WHERE id ${glob('day')} AND NOT EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=practice_days.id);`,
+    `DELETE FROM practice_days WHERE id ${glob('day')} AND NOT EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=practice_days.id) AND NOT EXISTS (SELECT 1 FROM practice_attendance t WHERE t.practice_day_id=practice_days.id);`,
     `DELETE FROM seasons WHERE id ${glob('season')} AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.season_id=seasons.id);`,
     `DELETE FROM dispatch_publications WHERE id ${glob('publication')} OR boat_id ${glob('boat')};`,
     `DELETE FROM dispatch_boats WHERE id ${glob('boat')};`,
@@ -173,9 +174,11 @@ export function previewSql() {
     count('需注意：其他船次在合成場次（場次保留）', `dispatch_boats WHERE practice_id ${glob('practice')} AND id NOT ${glob('boat')}`),
     count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats||details,'${batch}01-')>0`),
     count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by GLOB 'syn-member-*' AND id NOT ${glob('notice')}`),
-    count('賽季', `seasons WHERE id ${glob('season')}`), count('練習日', `practice_days WHERE id ${glob('day')}`), count('練習意願', `practice_intentions WHERE member_id ${glob('member')}`),
+    count('賽季', `seasons WHERE id ${glob('season')}`), count('練習日', `practice_days WHERE id ${glob('day')}`), count('練習意願', `practice_intentions WHERE member_id ${glob('member')}`), count('出席紀錄', `practice_attendance WHERE member_id ${glob('member')}`),
     count('活動', `activities WHERE id ${glob('activity')}`), count('活動分類', `activity_categories WHERE id ${glob('category')}`), count('活動報名', `activity_registrations WHERE member_id ${glob('member')}`),
     count('需注意：真實隊員報名合成活動（活動保留）', `activity_registrations WHERE activity_id ${glob('activity')} AND member_id NOT ${glob('member')}`),
+    count('需注意：真實隊員在合成練習日的出席（練習日與賽季保留）', `practice_attendance WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
+    count('需注意：合成隊員在其他練習日的出席（會清除）', `practice_attendance WHERE practice_day_id NOT ${glob('day')} AND member_id ${glob('member')}`),
     count('需注意：真實隊員填寫合成練習日（練習日與賽季保留）', `practice_intentions WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
   ];
   return 'SELECT ' + items.join(',') + ';\n';

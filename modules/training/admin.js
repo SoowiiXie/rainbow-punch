@@ -1,6 +1,6 @@
 // 訓練管理：賽季 → 練習日 → 當日意願。只有 dispatch 權限時唯讀。
-const trainingState = { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set() };
-const resetTrainingView = () => Object.assign(trainingState, { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set() });
+const trainingState = { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null };
+const resetTrainingView = () => Object.assign(trainingState, { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null });
 const trainingLabels = { yes: '參加', no: '不參加', maybe: '尚未確定', none: '未填寫' };
 const trainingStates = { open: '開放填寫中', not_open: '尚未開放', expired: '已截止', closed: '已關閉填寫', cancelled: '已取消', season_closed: '賽季未開放' };
 const trainingSeasonStates = { draft: '草稿', active: '進行中', closed: '已結束' };
@@ -27,6 +27,7 @@ ${season.id ? '<p><small>修改規則不會改動已建立的練習日；需要�
 }
 
 async function showTraining() {
+  if (trainingState.attendance && can('training')) return showAttendance(trainingState.attendance);
   if (trainingState.day) return showTrainingDay(trainingState.day.day.id);
   if (trainingState.season) return showTrainingSeason(trainingState.season.season.id);
   const panel = document.querySelector('#panel');
@@ -75,13 +76,14 @@ ${edit && season.status !== 'closed' ? `<section class="admin-card"><details cla
 <label>要排除的日期，例如補班日、過年（選填，每行一個）<textarea name="skip" rows="2" placeholder="2027-02-06"></textarea></label>
 ${years.length ? `<p class="dispatch-warning">${years.join('、')} 年的補班日尚未核對，請自行填入要排除的日期。</p>` : ''}<p><small>平日的國定假日不會自動加入。只要加開日期時，請取消上面的星期。</small></p>
 <div class="admin-actions"><button>預覽日期</button></div></form>${trainingState.plan ? trainingPlanCard(trainingState.plan) : ''}</details></section>` : ''}
+${edit ? attendanceDue(days) : ''}
 <section class="admin-card"><h2>練習日（${days.length}）</h2>${days.length ? `${edit ? `<form class="admin-form" data-form="training-change"><div class="admin-actions"><button type="button" class="subtle" data-action="training-pick" data-id="future">選取未過去的</button><button type="button" class="subtle" data-action="training-pick" data-id="none">清除選取</button><span>已選 <strong data-training-picked>${trainingState.picked.size}</strong> 日</span></div>
 <label>對選取的日期<select name="kind">${Object.entries(trainingChanges).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
 <label data-training-value="moment" hidden>時間<input type="datetime-local" name="moment"></label><label data-training-value="text" hidden>內容（留空即清除）<input name="text" maxlength="500" list="training-venues"></label>
 ${trainingNotifyBox}<div class="admin-actions"><button>預覽並套用</button></div></form>` : ''}
-<ul class="admin-list">${days.map(day => `<li class="training-row">${edit ? `<label class="training-pick"><input type="checkbox" data-training-row="${day.id}" ${trainingState.picked.has(day.id) ? 'checked' : ''}><strong>${dateText(day.practice_date)}</strong></label>` : `<strong>${dateText(day.practice_date)}</strong>`} <span class="admin-tag">${trainingStates[day.state]}</span>
+<ul class="admin-list">${days.map(day => `<li class="training-row">${edit ? `<label class="training-pick"><input type="checkbox" data-training-row="${day.id}" ${trainingState.picked.has(day.id) ? 'checked' : ''}><strong>${dateText(day.practice_date)}</strong></label>` : `<strong>${dateText(day.practice_date)}</strong>`} <span class="admin-tag">${trainingStates[day.state]}</span>${['open', 'finalized'].includes(day.attendance_state) ? ` <span class="admin-tag" data-tone="${day.attendance_state === 'open' ? 'warning' : 'success'}">${attendanceDayTags[day.attendance_state]}</span>` : ''}
 <p>${[day.venue && esc(day.venue), day.state === 'not_open' && momentText(day.opens_at) + ' 開放', momentText(day.closes_at) + ' 截止', day.exception_count && '個別開放 ' + day.exception_count + ' 人', day.notes && esc(day.notes)].filter(Boolean).join(' · ')}</p>
-<p>${trainingCounts(day.counts)}</p><div class="admin-actions"><button type="button" class="subtle" data-action="training-day" data-id="${day.id}">查看當日意願</button></div></li>`).join('')}</ul>` : '<p>還沒有練習日。</p>'}</section>
+<p>${trainingCounts(day.counts)}</p><div class="admin-actions"><button type="button" class="subtle" data-action="training-day" data-id="${day.id}">查看當日意願</button>${edit && ['open', 'upcoming', 'finalized'].includes(day.attendance_state) ? `<button type="button" class="subtle" data-action="attendance-open" data-id="${day.id}">${{ open: '登記出席', upcoming: '預先登記出席', finalized: '查看出席紀錄' }[day.attendance_state]}</button>` : ''}</div></li>`).join('')}</ul>` : '<p>還沒有練習日。</p>'}</section>
 <datalist id="training-venues"><option value="大佳"><option value="三腳渡"><option value="百齡碼頭"></datalist>`;
 }
 

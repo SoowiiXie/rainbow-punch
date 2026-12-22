@@ -65,6 +65,8 @@ const sql = [
   `INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES ('se1','合成賽季','2026-01-01','2026-03-31','active','{"mode":"weekly","weekday":3,"time":"23:59"}','${now}','${now}')`,
   `INSERT INTO practice_days(id,season_id,practice_date,venue,closes_at,created_at,updated_at) VALUES ('pd1','se1','2026-01-03','大佳','2026-01-02T00:00:00.000Z','${now}','${now}')`,
   `INSERT INTO practice_intentions(practice_day_id,member_id,response,note,responded_at,updated_at,updated_by_account_id) VALUES ('pd1','m1','maybe','只能到十點；O''Hara','${now}','${now}','a1')`,
+  `INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,note,source,version,created_at,updated_at,updated_by_account_id) VALUES ('pd1','m1',1,'excused','合成；理由','roster',2,'${now}','${now}','a1'),('pd1','m2',0,'present','','manual',1,'${now}','${now}',NULL)`,
+  `UPDATE practice_days SET attendance_finalized_at='${now}',attendance_finalized_by='a1',attendance_version=3 WHERE id='pd1'`,
   `INSERT INTO practice_intention_exceptions(practice_day_id,member_id,expires_at,granted_by_account_id,created_at) VALUES ('pd1','m2','2026-01-03T00:00:00.000Z','a1','${now}')`,
   `INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('a1','sub-synthetic','${now}')`,
 ];

@@ -34,6 +34,7 @@ const events = {
   'training.season_created': '新增賽季', 'training.season_updated': '修改賽季設定', 'training.season_opened': '啟用賽季', 'training.season_closed': '結束賽季', 'training.season_deleted': '刪除賽季',
   'training.days_added': '新增練習日', 'training.days_updated': '修改練習日', 'training.day_deleted': '刪除練習日',
   'training.intention_updated': '隊員更新練習意願', 'training.intention_proxied': '幹部代填練習意願', 'training.exception_granted': '個別開放填寫意願', 'training.exception_revoked': '撤銷個別開放',
+  'training.attendance_marked': '登記出席', 'training.attendance_finalized': '完成當日出席紀錄', 'training.attendance_corrected': '更正出席紀錄',
   'river.seeded': '初始化攝影機來源', 'river.created': '新增攝影機', 'river.updated': '修改攝影機',
   'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告', 'theme.updated': '更新首頁主題',
 };

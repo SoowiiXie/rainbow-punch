@@ -1,14 +1,15 @@
-# 訓練：賽季、練習日與練習意願
+# 訓練：賽季、練習日、練習意願與出席
 
 第七階段 7-1（2026/12/22）。長期由陳龍維護，第一版由阿水／Claude 完成。業務規則見 [需求規格](../../docs/v2-stage7-requirements.md) 第 2、3 節。
 
-**意願、排船結果、實際出席是三種不同的資料。** 這裡只有意願：以日期為單位，不是船次或時段；沒有列＝未填寫，不代表參加或不參加；修改意願不會更動任何排船。
+**意願、排船結果、實際出席是三種不同的資料。** 意願與出席在這裡、排船在 dispatch，互不推算。意願以日期為單位，不是船次或時段；沒有列＝未填寫，不代表參加或不參加；修改意願不會更動任何排船。
 
 - schedule.js：日期產生、補班日資料、截止規則、開放狀態判斷。
 - self.js：本人 API、意願寫入 `saveTrainingIntentions()`、`memberTrainingDays()`、待辦提醒 `trainingReminder()`。
 - server.js：幹部 API、`practiceCandidates()`、通知。
+- attendance.js、attendance-admin.js：出席（見下方「出席」）。
 - page.js、client.js：隊員頁 `/training`；admin.js、admin-actions.js：後台「訓練管理」。
-- 測試 `npm run test:training`（固定時鐘，全部合成資料）。
+- 測試 `npm run test:training`、`npm run test:attendance`（固定時鐘，全部合成資料）。
 
 ## 資料表（0033）
 
@@ -54,8 +55,63 @@ const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
 ```
 
 - 不得把候選名單回傳給一般隊員、LINE 群組或公開頁。
-- 出席（7-5）請另建資料，不要用意願推算；財務也不應以意願計費。
+- 不要用意願推算出席；財務也不應以意願計費，正式出席見下方「出席」。
 - 當日已有排船場次時，`DELETE /days/:id` 會拒絕，請改為取消練習；取消會一併通知當日已公布船次的成員。
+
+## 出席（7-5，migration 0035）
+
+以練習日計，一人一天最多一筆，同日二刷只算一次。**只有完成當日出席紀錄（結案）後才是正式出席**，在那之前都是待確認。
+
+| 資料 | 內容 |
+|---|---|
+| `practice_attendance` | 主鍵（練習日、隊員）；`expected` 是否應到、`status`、備註、`source` roster／manual、版本、最後修改帳號 |
+| `practice_days` 新增欄位 | `attendance_finalized_at`、`attendance_finalized_by`、`attendance_version`（每次登記、結案、更正都遞增） |
+
+| `expected` | `status` | 意義 |
+|---|---|---|
+| 1 | `pending` | 應到，待確認；只存在於結案前 |
+| 1 | `present`／`no_show`／`excused` | 已出席／未到／請假 |
+| 0 | `present` | 臨時出席 |
+| 0 | `not_expected` | 原在名單上，確認不需出席 |
+
+- **結案前的名單**＝ `practiceBoatRoster()` 的隊員（即時計算，槳手、舵手、教練都預設應到）＋已儲存的例外與手動加入者。改船重新公布後名單自動更新；已登記的例外不會被覆蓋，人已不在船上時會標示。資料表在結案前只存例外與手動加入者。
+- **結案**：待確認者轉為已出席，整份名單、完成時間、操作者與版本在同一交易寫入。須帶畫面上看到的 `version` 與 `roster_key`，名單或船次有變就拒絕。未來、已取消、草稿賽季與空名單不能結案；每天只能結案一次，沒有重新開啟。
+- **結案後**只看儲存的紀錄，改船、取消公布、改體重、停用隊員都不影響。修改一律走更正：須帶 `correction: true`，版本遞增並寫稽核（前後狀態，不含備註）。不能改回待確認或刪除，誤加的人改為「不需出席」。
+- **取消已結案的練習日**須帶 `confirm_finalized: true`。紀錄保留但退出統計，恢復後還原。
+- 停用隊員不能新加入，已在名單上的可以繼續登記與更正。只有文字姓名的人不列入，後台會提示核對。
+- 備註可能是請假理由，只給有 `training` 的人；本人頁、財務契約與稽核都不含。
+- 出席不發通知。
+
+| API | 權限 |
+|---|---|
+| `GET /api/admin/training/days/:id/attendance` | `training`（`dispatch` 不能讀也不能寫） |
+| `PUT …/attendance` `{ items: [{ member_id, status, expected?, note?, version }], correction? }` | `training`；整批成功或不變。`status: null` 移出名單、`pending` 恢復預設，都只限結案前 |
+| `POST …/attendance/finalize` `{ version, roster_key }` | `training` |
+| `GET /api/me/training/attendance?from=&to=` | 本人；到今天為止的練習日，未結案只回尚未確認 |
+
+### 給統計（7-6）、財務與 LINE Bot（7-8）
+
+以下為內部函式，沒有對外 API，由呼叫端先驗權。
+
+```js
+// 7-6 統計。days 含未結案與取消的日期；分母只用 countable（已結案且未取消）。records 只有已結案日期的紀錄
+const { days, records } = await attendanceRecords(db, { seasonId, from, to, memberId });
+
+// 財務：每人每日一列，只有已結案日期
+const rows = await trainingAttendanceForFinance(db, { seasonId, from, to, changedSince: '2027-01-09T00:00:00.000Z' });
+// { practice_day_id, season_id, practice_date, member_id, expected, status, finalized, finalized_at, cancelled, countable, corrected, version, day_version, updated_at }
+```
+
+- 財務以 `(practice_day_id, member_id)` 為鍵，`version` 或 `day_version` 變大就重新計算；`corrected` 為結案後曾更正。`changedSince` 會回傳該時間（含）之後結案、更正或取消的列，可能重複，請以版本去重。
+- `countable: false` 表示那一天後來被取消。未結案的日期不會出現，不可自行推算。這裡不決定費率、請假是否收費或退費，也不寫入繳費資料。
+
+```js
+// 7-8「阿水未到」「阿水請假」「阿水到了」：status 為 no_show、excused、present
+await markAttendance(db, account, { date: '2027-01-09', memberId, status: 'no_show' });   // 回傳 { practice_day_id, practice_date, finalized, changed }
+```
+
+- 會檢查 `training` 權限、日期、取消與名單，限制與網站相同；已結案時視為更正。重複傳送回 `changed: false`。
+- 姓名轉成隊員 id、同名時請使用者選擇、群組授權與回覆文字由 LINE 模組處理；不要在群組回覆名單或備註。
 
 ## 通知
 

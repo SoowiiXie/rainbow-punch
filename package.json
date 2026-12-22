@@ -15,6 +15,7 @@
     "test:training": "node tests/training.mjs",
     "test:activities": "node tests/activities.mjs",
     "test:lineup": "node tests/lineup.mjs",
+    "test:attendance": "node tests/attendance.mjs",
     "test:calendar": "node tests/calendar.mjs",
     "test:accounts": "node tests/accounts.mjs",
     "test:members": "node tests/members.mjs",
@@ -24,6 +25,6 @@
     "test:push": "node tests/push.mjs",
     "test:beta-data": "node tests/beta-data.mjs",
     "test:river-weather": "node tests/river-weather.mjs",
-    "test": "npm run build && npm run validate && npm run test:dispatch && npm run test:river && npm run test:races && npm run test:fees && npm run test:line && npm run test:line-login && npm run test:themes && npm run test:river-weather && npm run test:accounts && npm run test:members && npm run test:permissions && npm run test:portal && npm run test:training && npm run test:activities && npm run test:calendar && npm run test:lineup && npm run test:notifications && npm run test:push && npm run test:beta-data"
+    "test": "npm run build && npm run validate && npm run test:dispatch && npm run test:river && npm run test:races && npm run test:fees && npm run test:line && npm run test:line-login && npm run test:themes && npm run test:river-weather && npm run test:accounts && npm run test:members && npm run test:permissions && npm run test:portal && npm run test:training && npm run test:activities && npm run test:calendar && npm run test:lineup && npm run test:attendance && npm run test:notifications && npm run test:push && npm run test:beta-data"
   }
 }

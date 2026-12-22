@@ -455,3 +455,5 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .board-links{margin:.6rem 0;padding:.6rem .8rem;border-left:4px solid #2f62b0;background:#eef4fd}.board-links summary{min-height:44px;font-weight:800;cursor:pointer}.board-links ul{margin:.3rem 0;padding-left:1.1rem;max-height:14rem;overflow-y:auto}.board-links li{margin:.3rem 0}.board-links li button{margin:.1rem .3rem}
 .publish-list{list-style:none;padding:0;display:grid;gap:.6rem}.publish-list small{display:block;margin-left:1.8rem}
 @media(min-width:1000px){.board-layout{grid-template-columns:19rem minmax(0,1fr)}.board-members{position:sticky;top:.5rem;align-self:start}.board-list{max-height:calc(100vh - 27rem);min-height:14rem}}
+/* 出席管理 */
+.attendance-head{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}.attendance-list p{margin:.2rem 0}.attendance-marks{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}.attendance-marks button{padding:.45rem .7rem}.attendance-marks [aria-pressed="true"]{background:var(--navy);color:#fff}.attendance-finish{border:2px solid var(--navy)}

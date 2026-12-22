@@ -33,7 +33,7 @@ async function trainingSeasonDetail(db, id) {
   const byDay = new Map(days.results.map(day => [day.id, { yes: 0, no: 0, maybe: 0, none: total.results[0].n }]));
   for (const { id: day, response, n } of counts.results) { byDay.get(day)[response] = n; byDay.get(day).none -= n; }
   return { season: trainingSeasonView(season), unchecked_years: trainingUncheckedYears(season), today: taipeiToday(now),
-    days: days.results.map(day => ({ ...day, state: trainingDayState({ ...day, season_status: season.status }, now), counts: byDay.get(day.id) })) };
+    days: days.results.map(({ attendance_finalized_by, ...day }) => ({ ...day, attendance_state: attendanceState({ ...day, season_status: season.status }, taipeiToday(now)), state: trainingDayState({ ...day, season_status: season.status }, now), counts: byDay.get(day.id) })) };
 }
 
 // 排船候選資料（dispatch 的排船板使用）：全部啟用隊員與其當日意願，response 為 null 即未填寫；停用但已有回覆者保留並標示。
@@ -53,7 +53,7 @@ async function trainingDay(db, id) {
 }
 
 async function trainingDayDetail(db, id, account) {
-  const day = await trainingDay(db, id);
+  const { attendance_finalized_by, ...day } = await trainingDay(db, id);
   const members = (await practiceCandidates(db, id)).map(({ weight, exception_expires_at, ...member }) => ({ ...dispatchMemberView(member, account),
     ...(can(account, 'dispatch') ? { weight } : {}), ...(can(account, 'training') ? { exception_expires_at } : {}) }));
   return { day: { ...day, state: trainingDayState(day, timestamp()) }, members };
@@ -219,8 +219,11 @@ async function changeTrainingDays(env, season, body, account) {
     if (['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at'].every(key => next[key] === prior[key])) { skip('unchanged'); continue; }
     pairs.push({ prior, next });
   }
-  const preview = { changes: pairs.map(({ prior, next }) => ({ date: prior.practice_date, before: prior.closes_at, after: next.closes_at, state: trainingDayState({ ...next, season_status: season.status }, now) })), skipped };
+  const preview = { changes: pairs.map(({ prior, next }) => ({ date: prior.practice_date, before: prior.closes_at, after: next.closes_at, finalized: Boolean(prior.attendance_finalized_at), state: trainingDayState({ ...next, season_status: season.status }, now) })), skipped };
   if (body.preview === true || !pairs.length) return { changed: 0, ...preview };
+  // 已完成出席的日期改為取消，會讓當日紀錄退出統計，須明確確認；紀錄本身保留，恢復練習後即恢復。
+  const finalized = pairs.filter(({ prior, next }) => prior.attendance_finalized_at && prior.status !== next.status);
+  requireValue(!finalized.length || body.confirm_finalized === true, 409, finalized.map(({ prior }) => dateLabel(prior.practice_date)).join('、') + '已完成出席紀錄，取消或恢復練習會影響出席統計，請確認後再送出。');
   const payload = JSON.stringify(pairs.map(({ next }) => next));
   const field = key => key + "=json_extract(e.value,'$." + key + "')";
   const results = await db.batch([
@@ -263,16 +266,18 @@ async function trainingAdminApi(request, env, path, method, account) {
   if (method === 'GET') requirePermission(account, 'training', 'dispatch');
   else requirePermission(account, 'training');
   const seasonMatch = path.match(/^\/api\/admin\/training\/seasons(?:\/([a-f0-9-]{36})(?:\/(status|preview|days))?)?$/);
-  const dayMatch = path.match(/^\/api\/admin\/training\/days\/([a-f0-9-]{36})(?:\/(intentions|exceptions))?$/);
+  const dayMatch = path.match(/^\/api\/admin\/training\/days\/([a-f0-9-]{36})(?:\/(intentions|exceptions|attendance)(\/finalize)?)?$/);
   requireValue(seasonMatch || dayMatch, 404, '找不到此功能。');
   if (dayMatch) {
-    const [, id, sub] = dayMatch;
+    const [, id, sub, finalize] = dayMatch;
+    if (sub === 'attendance') return attendanceAdminApi(request, env, method, id, Boolean(finalize), account);
+    requireValue(!finalize, 404, '找不到此功能。');
     if (!sub && method === 'GET') return json(await trainingDayDetail(db, id, account));
     if (!sub && method === 'DELETE') {
       const body = await bodyOf(request);
       const day = await trainingDay(db, id);
-      await commitChange(db, sql(db, 'DELETE FROM practice_days WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE practice_day_id=?) AND NOT EXISTS (SELECT 1 FROM dispatch_practices WHERE date=practice_days.practice_date) AND ' + actorGuard, id, body.version ?? 0, id, ...actorBindings(account)),
-        account, ['training.day_deleted'], day.practice_date, '已有人填寫意願、當日已有排船場次，或資料已變更，不能刪除；請改為取消練習，以保留紀錄。');
+      await commitChange(db, sql(db, 'DELETE FROM practice_days WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE practice_day_id=?) AND NOT EXISTS (SELECT 1 FROM practice_attendance WHERE practice_day_id=?) AND NOT EXISTS (SELECT 1 FROM dispatch_practices WHERE date=practice_days.practice_date) AND ' + actorGuard, id, body.version ?? 0, id, id, ...actorBindings(account)),
+        account, ['training.day_deleted'], day.practice_date, '已有人填寫意願或登記出席、當日已有排船場次，或資料已變更，不能刪除；請改為取消練習，以保留紀錄。');
       return json({ ok: true });
     }
     if (sub === 'intentions' && method === 'PUT') {

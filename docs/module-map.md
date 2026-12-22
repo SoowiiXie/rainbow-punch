@@ -2,7 +2,7 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-4 已完成，本文件已更新；7-5 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-5 已完成，本文件已更新；7-6 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
@@ -50,7 +50,7 @@
 | 隊員 members | `dispatch_members`（各功能的隊員鍵，`accounts.member_id` 亦指向此表）、`member_profiles`、`member_race_attachments`、`modules/members/attachments.js`、`dispatchMemberColumns`、`selfView()`／`writeSelf()`（本人資料讀寫，網站與 LINE Bot 共用）、`memberPage()`／`memberViews`（`/home`、`/members`、`/race-entry`、`/register`、`/reset-password` 共用 client.js） | 排船、賽事、繳費（直接查詢 `dispatch_members`）、LINE、MCP | test:dispatch、test:races、test:fees、test:line |
 | 繳費 fees | `fee_items`、`fee_entries`、`fee_methods`；`memberFees()`、`feeOwed()` 供隊員首頁與 LINE Bot，MCP `fee_query`／`fee_manage`；`feeReminder()` 供隊員首頁 | LINE、MCP、首頁提醒 | test:fees、test:line、test:river、test:portal |
 | 排船 dispatch | `dispatch_practices`、`dispatch_boats`、發布快照；`memberPublications()`（LINE）、`memberBoatEvents()`（行事曆）、`publishedBoatMembers()`（練習取消通知）、`practiceBoatRoster()`（7-5）、前端 `window.rpBoats.mount()`；使用 training 的 `practiceCandidates()` | LINE、MCP、匯出、行事曆、訓練、7-5 出席、7-7 首頁 | test:lineup、test:dispatch、test:line、test:river |
-| 訓練 training | `seasons`、`practice_days`、`practice_intentions`；`trainingReminder()` 供待辦提醒；`memberTrainingDays()` 供行事曆；`practiceCandidates()` 供排船板；有意願紀錄的隊員主檔不能刪除（檢查在 dispatch 的刪除動作） | 首頁提醒、LINE「我的提醒」、隊員刪除 | test:training、test:portal、test:beta-data |
+| 訓練 training | `seasons`、`practice_days`、`practice_intentions`；`trainingReminder()` 供待辦提醒；`memberTrainingDays()` 供行事曆；`practiceCandidates()` 供排船板；出席 `practice_attendance` 與 `attendanceRecords()`（7-6）、`trainingAttendanceForFinance()`（財務）、`markAttendance()`（7-8）；使用 dispatch 的 `practiceBoatRoster()`；有意願紀錄的隊員主檔不能刪除（檢查在 dispatch 的刪除動作） | 首頁提醒、LINE「我的提醒」、隊員刪除 | test:training、test:attendance、test:portal、test:beta-data |
 | 活動 activities | `activities`、`activity_registrations`；`saveRegistrations()`、`activityRow()`（賽事名單使用）；`activityRegistrationChanges()`、`activityRegistrationState()`（財務）已提供、尚未被使用；`memberActivityEvents()` 供行事曆；使用 races 的 `saveRaceRoster()`、`memberRaceFields()` | 賽事、隊員刪除、MCP race_manage | test:activities、test:races、test:notifications |
 | 個人行事曆 calendar | `calendarProviders`（新增來源）、`calendarExport()`（活動詳情使用）、前端 `window.rpCalendar.mount()`；沒有資料表。使用 training 的 `memberTrainingDays()` 與意願 API、activities 的 `memberActivityEvents()` | 活動、排船；7-7 首頁將接入 | test:calendar、test:activities |
 | LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴下列模組的共用函式，修改它們時請跑 test:line | 登入 | test:line、test:line-login |

@@ -16,7 +16,7 @@
 
 ## 資料
 
-- 沿用 `dispatch_practices`、`dispatch_boats`、`dispatch_publications`。`details` JSON 多了可空的 `coachId`、`helmId`，舊資料沒有這兩欄即視為尚未對應。
+- 沿用 `dispatch_practices`、`dispatch_boats`、`dispatch_publications`。`details` JSON 多了可空的 `coachId`、`helmId`，舊資料沒有這兩欄即視為尚未對應。1.0 時期的 7 艘已公布船次只有姓名，決定保留歷史、不補對應也不重新公布，隊員看不到。
 - **有效的公布** = `snapshot_id` 指向的快照且 `visible=1`。`visible=0` 只保存快照，隊員看不到；後台不再提供這個選項，保留給舊資料與 MCP。
 - 練習日以**日期**對應 `practice_days`，沒有外鍵。該日練習取消時，當天船次對隊員顯示已取消、不能公布；快照不刪，恢復練習後即恢復。
 - 不把歷史排船推算成意願或出席。
@@ -31,7 +31,7 @@
 
 ## 重疊時段
 
-同一人（槳手或舵手）不能同時在兩艘時間重疊的船，儲存與改場次時間都會擋；前後相接（10:30 結束、10:30 開始）不算重疊，可二刷。雙方都有隊員 id 時比 id，否則比姓名，因此同名的不同人要先分別對應。**教練不受限制**，可同時帶多艘。
+同一人（槳手或舵手）不能同時在兩艘時間重疊的船，儲存與改場次時間都會擋；前後相接（10:30 結束、10:30 開始）不算重疊，可二刷。雙方都有隊員 id 時比 id，否則比姓名，因此同名的不同人要先分別對應。**教練不受限制**，可同時帶多艘（阿水、GPT 2026/12/23 確認）。
 
 ## 後台 API（需 `dispatch`）
 
@@ -53,17 +53,17 @@
 
 ## 通知
 
-`notifyBoatChanges()` 比較公布前後的有效快照：新成員收「船次已公布」；自己的位置、時段、地點、船名、教練或舵手改變，或被移出、取消公布，收「船次異動」。其他人換位不通知；教練與舵手另會收到整船座位異動。同一次操作每人最多一則，過去的日期不通知，內容不含體重與名單。練習取消由 training 通知，已加上當日同船成員。
+`notifyBoatChanges()` 比較公布前後的有效快照：新成員收「船次已公布」；自己的位置、時段、地點、船名、教練或舵手改變，或被移出、取消公布，收「船次異動」。其他人換位不通知（已確認沿用）；教練與舵手另會收到整船座位異動。同一次操作每人最多一則，過去的日期不通知，內容不含體重與名單。練習取消由 training 通知，已加上當日同船成員。
 
 ## 給後面階段
 
 ```js
-// 7-5 出席：某練習日已公布且有效的船次。member_ids 已去重；取消的練習回空名單。先驗 training 或 dispatch
+// 出席（training 已使用）：某練習日已公布且有效的船次。member_ids 已去重；取消的練習回空名單。先驗 training 或 dispatch
 const { practice_day_id, cancelled, boats, member_ids } = await practiceBoatRoster(db, '2027-01-09');
 // boats: [{ boat_id, snapshot_id, name, starts, ends, venue, members: [{ role: 'coach'|'helm'|'paddler', member_id }], unlinked: [{ role, name }] }]
 ```
 
-- 教練與舵手也在 `member_ids`，是否算應到由 7-5 依 `role` 決定。`unlinked` 只供幹部核對，不能依姓名認列。
+- 教練與舵手也在 `member_ids`，出席預設都算應到，由幹部調整。`unlinked` 只供幹部核對，不能依姓名認列。
 
 ```js
 // 7-7 首頁：另外載入 /boats.js

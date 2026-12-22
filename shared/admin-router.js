@@ -60,6 +60,7 @@ app.addEventListener('submit', async event => {
       'training-change': trainingAdminSubmit,
       'training-intention': trainingAdminSubmit,
       'training-exception': trainingAdminSubmit,
+      'attendance-edit': attendanceAdminSubmit,
       'camera': riverAdminSubmit
     };
     if (Object.hasOwn(handlers, form.dataset.form)) await handlers[form.dataset.form](form, data, id, feedback);
@@ -72,6 +73,7 @@ app.addEventListener('submit', async event => {
 
 app.addEventListener('input', event => {
   trainingAdminInput(event.target);
+  attendanceAdminInput(event.target);
   activityAdminInput(event.target);
   if (event.target.id === 'fee-entry-query') {feeState.query=event.target.value;filterFeeEntries();}
   if (event.target.id === 'fee-member-query') {
@@ -99,6 +101,7 @@ app.addEventListener('input', event => {
 
 app.addEventListener('change', async event => {
   trainingAdminChange(event.target);
+  attendanceAdminChange(event.target);
   void activityAdminChange(event.target);
   if(event.target.id==='fee-entry-filter'){feeState.filter=event.target.value;filterFeeEntries();return;}
   if(event.target.id==='fee-method-filter'){feeState.methodFilter=event.target.value;filterFeeEntries();return;}
@@ -241,6 +244,14 @@ app.addEventListener('click', async event => {
       'training-day-delete': trainingAdminClick,
       'training-edit': trainingAdminClick,
       'training-exception-revoke': trainingAdminClick,
+      'attendance-open': attendanceAdminClick,
+      'attendance-back': attendanceAdminClick,
+      'attendance-reload': attendanceAdminClick,
+      'attendance-mark': attendanceAdminClick,
+      'attendance-remove': attendanceAdminClick,
+      'attendance-add': attendanceAdminClick,
+      'attendance-edit': attendanceAdminClick,
+      'attendance-finalize': attendanceAdminClick,
       'edit-camera': riverAdminClick,
       'clear-camera': riverAdminClick,
       'audit-page': auditAdminClick

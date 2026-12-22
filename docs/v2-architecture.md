@@ -4,7 +4,7 @@
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-4 已完成，本文件已更新；7-5 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-5 已完成，本文件已更新；7-6 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -284,6 +284,8 @@ erDiagram
 erDiagram
   seasons ||--o{ practice_days : "RESTRICT"
   practice_days ||--o{ practice_intentions : "RESTRICT"
+  practice_days ||--o{ practice_attendance : "RESTRICT"
+  dispatch_members ||--o{ practice_attendance : "RESTRICT"
   dispatch_members ||--o{ practice_intentions : "RESTRICT"
   practice_days ||--o{ practice_intention_exceptions : "CASCADE"
   dispatch_members ||--o{ practice_intention_exceptions : "CASCADE"
@@ -301,6 +303,15 @@ erDiagram
     TEXT registration_mode "auto closed"
     TEXT opens_at "UTC，可空"
     TEXT closes_at "UTC"
+    TEXT attendance_finalized_at "有值才是正式出席"
+    INTEGER attendance_version
+  }
+  practice_attendance {
+    TEXT practice_day_id PK,FK
+    TEXT member_id PK,FK
+    INTEGER expected "是否應到"
+    TEXT status "pending present no_show excused not_expected"
+    INTEGER version
   }
   practice_intentions {
     TEXT practice_day_id PK,FK

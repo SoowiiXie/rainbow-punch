@@ -87,6 +87,13 @@ erDiagram
 > - 曾出現在草稿或任何快照的隊員不能刪除；有排船場次的練習日不能刪除。
 
 ### 7-5 出席（以 7-4 的 `practiceBoatRoster()` 取得發布名單）
+
+> **已實作**，以 `drizzle/0035_practice_attendance.sql` 與 [training](../modules/training/README.md) 為準。與下表原設計的差異：
+> - 當日版本另用 `practice_days.attendance_version`，不與練習日設定的 `version` 共用，教練登記時不會和修改練習日的人互相衝突；結案時兩者都遞增。
+> - 資料庫限制 `expected` 與 `status` 的組合：非應到者只能是已出席（臨時）或不需出席。
+> - 結案前只存例外與手動加入者，其他應到者即時取自已公布船次。
+> - 未加 `created_at` 以外的更正歷程表：版本、`updated_at` 晚於結案時間即為更正，前後狀態在 `audit_log`。
+
 | 表 | 核心欄位 | 重要約束 |
 |---|---|---|
 | practice_days | attendance_finalized_at/by（新增 nullable）及 version | 已完結／已取消日不能默認重開；更正明確稽核 |
