@@ -88,10 +88,12 @@ export function orderedDump(db) {
 
 // 資料庫引用的全部 R2 物件。expectedMissing：依資料庫狀態，物件本來就可能已刪除。
 export function referencedObjects(db) {
+  // 7-2 之前的備份沒有活動表。
+  const hasActivities = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='activities'").get();
   const rows = db.prepare(`
     SELECT object_key AS key, content_type AS type, size, status, 'member_race_attachments' AS source FROM member_race_attachments
     UNION ALL SELECT object_key, content_type, size, status, 'race_attachments' FROM race_attachments
-    UNION ALL SELECT proof_key, proof_content_type, proof_size, 'active', 'fee_entries' FROM fee_entries WHERE proof_key IS NOT NULL`).all();
+    UNION ALL SELECT proof_key, proof_content_type, proof_size, 'active', 'fee_entries' FROM fee_entries WHERE proof_key IS NOT NULL${hasActivities ? "\n    UNION ALL SELECT cover_key, cover_type, cover_size, 'active', 'activities' FROM activities WHERE cover_key IS NOT NULL" : ''}`).all();
   const removed = new Set(rows.filter(row => row.source === 'member_race_attachments' && row.status !== 'active').map(row => row.key));
   const objects = new Map();
   for (const row of rows) {

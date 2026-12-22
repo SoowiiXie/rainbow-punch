@@ -2,7 +2,6 @@ const encoder = new TextEncoder();
 const cookieName = '__Host-rp_session';
 const sessionLifetime = 12 * 60 * 60 * 1000;
 const hashRounds = 100000;
-const categories = ['練習通知', '隊務公告', '聚餐活動', '新生招募', '其他'];
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
 class RequestError extends Error {

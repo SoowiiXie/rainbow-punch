@@ -19,6 +19,7 @@ const navIcons = {
   ),
   '/members': navIcon('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/>'),
   '/training': navIcon('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13"/>'),
+  '/activities': navIcon('<path d="M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Z"/><path d="M14 6v2m0 3v2m0 3v2"/>'),
   '/race-entry': navIcon('<path d="M6 21V4m0 1c4-2.4 7 2 12 0v9c-5 2-8-2.4-12 0"/>'),
   '/fees': navIcon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2"/>'),
   '/central': navIcon(

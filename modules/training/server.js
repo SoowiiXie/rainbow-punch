@@ -7,12 +7,12 @@ async function trainingSeason(db, id) {
 const trainingSeasonView = ({ deadline_rule_json, ...season }) => ({ ...season, deadline_rule: JSON.parse(deadline_rule_json) });
 
 function trainingSeasonData(body) {
-  const start = trainingDate(body.start_date, '開始日期');
-  const end = trainingDate(body.end_date, '結束日期');
+  const start = requiredDate(body.start_date, '開始日期');
+  const end = requiredDate(body.end_date, '結束日期');
   requireValue(start <= end, 400, '結束日期不可早於開始日期。');
-  requireValue(end <= trainingDateAdd(start, trainingRangeLimit), 400, '單一賽季最長 ' + trainingRangeLimit + ' 天，請確認年份。');
+  requireValue(end <= dateAdd(start, trainingRangeLimit), 400, '單一賽季最長 ' + trainingRangeLimit + ' 天，請確認年份。');
   return { name: requiredText(body.name, 60, '賽季名稱'), start_date: start, end_date: end,
-    default_open_at: body.default_open_at ? trainingMoment(body.default_open_at, '開放時間') : null,
+    default_open_at: body.default_open_at ? taipeiMoment(body.default_open_at, '開放時間') : null,
     deadline_rule_json: JSON.stringify(trainingRule(body.deadline_rule)), notes: shortText(body.notes, '備註', 1000) };
 }
 
@@ -32,7 +32,7 @@ async function trainingSeasonDetail(db, id) {
   ]);
   const byDay = new Map(days.results.map(day => [day.id, { yes: 0, no: 0, maybe: 0, none: total.results[0].n }]));
   for (const { id: day, response, n } of counts.results) { byDay.get(day)[response] = n; byDay.get(day).none -= n; }
-  return { season: trainingSeasonView(season), unchecked_years: trainingUncheckedYears(season), today: trainingToday(now),
+  return { season: trainingSeasonView(season), unchecked_years: trainingUncheckedYears(season), today: taipeiToday(now),
     days: days.results.map(day => ({ ...day, state: trainingDayState({ ...day, season_status: season.status }, now), counts: byDay.get(day.id) })) };
 }
 
@@ -81,7 +81,7 @@ async function saveTrainingSeason(db, body, account, prior) {
 }
 
 // ---- 通知：業務寫入成功後，一次操作對同一群人只通知一次；不逐日推播。key 帶操作前的版本，每次成功的操作各通知一次 ----
-const trainingDatesText = days => days.slice(0, 4).map(day => trainingDateLabel(day.practice_date)).join('、') + (days.length > 4 ? '等 ' + days.length + ' 日' : '');
+const trainingDatesText = days => days.slice(0, 4).map(day => dateLabel(day.practice_date)).join('、') + (days.length > 4 ? '等 ' + days.length + ' 日' : '');
 async function notifyTrainingOpened(env, season, days, now, title) {
   const states = days.map(day => ({ day, state: trainingDayState({ ...day, season_status: season.status }, now) }));
   const open = states.filter(item => item.state === 'open').map(item => item.day);
@@ -89,14 +89,14 @@ async function notifyTrainingOpened(env, season, days, now, title) {
   if (!open.length && !later.length) return;
   const first = [...open, ...later].map(day => day.closes_at).sort()[0];
   await notify(env, { accounts: await activeMemberAccounts(env.DB), type: 'practice.signup_opened', title: open.length ? title : '練習意願即將開放填寫',
-    body: '「' + season.name + '」' + trainingDatesText(open.length ? open : later) + '。' + (open.length ? '最早於 ' + trainingTimeLabel(first) + ' 截止。' : trainingTimeLabel(later.map(day => day.opens_at).sort()[0]) + ' 開始填寫。'),
+    body: '「' + season.name + '」' + trainingDatesText(open.length ? open : later) + '。' + (open.length ? '最早於 ' + momentLabel(first) + ' 截止。' : momentLabel(later.map(day => day.opens_at).sort()[0]) + ' 開始填寫。'),
     url: '/training', key: 'practice.signup_opened:' + season.id + ':' + season.version });
 }
 
 async function notifyTrainingDayChanges(env, season, pairs, now) {
   if (season.status !== 'active') return;
   const db = env.DB;
-  const today = trainingToday(now);
+  const today = taipeiToday(now);
   const state = day => trainingDayState({ ...day, season_status: season.status }, now);
   const future = pairs.filter(({ next }) => next.practice_date >= today);
   const pick = test => future.filter(test).map(({ next }) => next);
@@ -117,14 +117,10 @@ async function notifyTrainingDayChanges(env, season, pairs, now) {
     'practice.deadline_changed', '練習意願填寫期限異動', true, '請到練習頁查看新的截止時間。');
   await send(pick(({ prior, next }) => prior.status === next.status && next.status === 'scheduled' && prior.venue !== next.venue), 'practice.changed', '練習地點異動', false);
 }
-const trainingNotifyWanted = body => {
-  requireValue(body.notify === undefined || typeof body.notify === 'boolean', 400, '請指定是否通知。');
-  return body.notify !== false;
-};
 
 async function changeTrainingSeasonStatus(env, season, body, account) {
   const db = env.DB;
-  const wanted = trainingNotifyWanted(body);
+  const wanted = notifyWanted(body);
   requireValue({ draft: ['active'], active: ['closed'], closed: ['active'] }[season.status].includes(body.status), 409, '賽季狀態已變更，請重新整理。');
   const now = timestamp();
   await commitChange(db, sql(db, 'UPDATE seasons SET status=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, now, season.id, body.version ?? 0, ...actorBindings(account)),
@@ -148,17 +144,17 @@ async function trainingDayPlan(db, season, dates) {
 
 async function addTrainingDays(env, season, body, account) {
   const db = env.DB;
-  const wanted = trainingNotifyWanted(body);
+  const wanted = notifyWanted(body);
   requireValue(Array.isArray(body.dates) && body.dates.length >= 1 && body.dates.length <= trainingRangeLimit + 1 && new Set(body.dates).size === body.dates.length, 400, '請選擇要建立的日期。');
-  for (const date of body.dates) requireValue(trainingDate(date, '練習日期') >= season.start_date && date <= season.end_date, 400, '練習日期須在賽季期間內。');
+  for (const date of body.dates) requireValue(requiredDate(date, '練習日期') >= season.start_date && date <= season.end_date, 400, '練習日期須在賽季期間內。');
   requireValue(season.status !== 'closed', 409, '賽季已結束，請先重新開啟。');
   requireValue(body.version === season.version, 409, '賽季設定已變更，請重新預覽。');
   const venue = shortText(body.venue, '地點');
   const plan = await trainingDayPlan(db, season, [...body.dates].sort());
   const used = plan.filter(day => day.used_by);
-  requireValue(!used.length, 409, used.slice(0, 5).map(day => trainingDateLabel(day.date) + '已在「' + day.used_by + '」').join('、') + '，每個日期只能有一筆普通練習。');
+  requireValue(!used.length, 409, used.slice(0, 5).map(day => dateLabel(day.date) + '已在「' + day.used_by + '」').join('、') + '，每個日期只能有一筆普通練習。');
   const invalid = plan.filter(day => day.invalid);
-  requireValue(!invalid.length, 400, trainingDateLabel(invalid[0]?.date ?? '2000-01-01') + '的開放時間晚於截止時間，請調整賽季設定或排除該日期。');
+  requireValue(!invalid.length, 400, dateLabel(invalid[0]?.date ?? '2000-01-01') + '的開放時間晚於截止時間，請調整賽季設定或排除該日期。');
   const now = timestamp();
   const rows = plan.map(day => ({ id: crypto.randomUUID(), ...day }));
   let results;
@@ -184,7 +180,7 @@ async function addTrainingDays(env, season, body, account) {
 // 套用賽季規則時略過已截止的日期；開放與截止不能改過去或已取消的日期。略過原因會回傳。
 async function changeTrainingDays(env, season, body, account) {
   const db = env.DB;
-  const wanted = trainingNotifyWanted(body);
+  const wanted = notifyWanted(body);
   const { items } = body;
   const change = body.change && typeof body.change === 'object' ? body.change : {};
   const has = key => Object.hasOwn(change, key);
@@ -195,18 +191,18 @@ async function changeTrainingDays(env, season, body, account) {
   requireValue(!has('status') || ['scheduled', 'cancelled'].includes(change.status), 400, '練習狀態有誤。');
   const venue = has('venue') ? shortText(change.venue, '地點') : null;
   const notes = has('notes') ? shortText(change.notes, '備註', 500) : null;
-  const deadline = has('deadline') && change.deadline !== 'rule' ? trainingMoment(change.deadline, '截止時間') : null;
-  const opens = has('opens') && change.opens !== 'now' ? trainingMoment(change.opens, '開放時間') : null;
+  const deadline = has('deadline') && change.deadline !== 'rule' ? taipeiMoment(change.deadline, '截止時間') : null;
+  const opens = has('opens') && change.opens !== 'now' ? taipeiMoment(change.opens, '開放時間') : null;
   const timing = has('deadline') || has('opens') || has('mode');
   const now = timestamp();
-  const today = trainingToday(now);
+  const today = taipeiToday(now);
   const rows = new Map((await sql(db, 'SELECT * FROM practice_days WHERE season_id=?', season.id).all()).results.map(day => [day.id, day]));
   const pairs = [];
   const skipped = [];
   for (const item of items) {
     const prior = rows.get(item.id);
     requireValue(prior, 404, '找不到練習日，請重新整理。');
-    requireValue(prior.version === item.version, 409, trainingDateLabel(prior.practice_date) + '已被修改，請重新整理。');
+    requireValue(prior.version === item.version, 409, dateLabel(prior.practice_date) + '已被修改，請重新整理。');
     const next = { ...prior, ...(has('status') ? { status: change.status } : {}), ...(has('venue') ? { venue } : {}), ...(has('notes') ? { notes } : {}) };
     const skip = reason => skipped.push({ date: prior.practice_date, reason });
     if (timing) {
@@ -216,8 +212,8 @@ async function changeTrainingDays(env, season, body, account) {
       if (has('mode')) next.registration_mode = change.mode;
       if (has('opens')) next.opens_at = opens;
       if (has('deadline')) next.closes_at = deadline ?? trainingDeadline(season.deadline_rule, prior.practice_date);
-      requireValue(next.closes_at <= trainingDayEnd(prior.practice_date), 400, trainingDateLabel(prior.practice_date) + '的截止時間不可晚於練習當天。');
-      requireValue(!next.opens_at || next.opens_at < next.closes_at, 400, trainingDateLabel(prior.practice_date) + '的開放時間須早於截止時間。');
+      requireValue(next.closes_at <= trainingDayEnd(prior.practice_date), 400, dateLabel(prior.practice_date) + '的截止時間不可晚於練習當天。');
+      requireValue(!next.opens_at || next.opens_at < next.closes_at, 400, dateLabel(prior.practice_date) + '的開放時間須早於截止時間。');
     }
     if (['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at'].every(key => next[key] === prior[key])) { skip('unchanged'); continue; }
     pairs.push({ prior, next });
@@ -247,8 +243,8 @@ async function trainingExceptionApi(env, method, day, body, account) {
     return;
   }
   const now = timestamp();
-  const wanted = trainingNotifyWanted(body);
-  const expires = trainingMoment(body.expires_at, '開放期限');
+  const wanted = notifyWanted(body);
+  const expires = taipeiMoment(body.expires_at, '開放期限');
   requireValue(expires > now && expires <= trainingDayEnd(day.practice_date), 400, '開放期限須晚於現在，且不可晚於練習當天。');
   requireValue(day.status === 'scheduled' && day.season_status === 'active', 409, '練習已取消或賽季未啟用，不能開放填寫。');
   const eligible = 'SELECT 1 FROM dispatch_members m JOIN accounts a ON a.member_id=m.id WHERE m.id=? AND m.active=1 AND a.active=1';
@@ -256,7 +252,7 @@ async function trainingExceptionApi(env, method, day, body, account) {
   await commitChange(db, sql(db, "INSERT INTO practice_intention_exceptions (practice_day_id,member_id,expires_at,granted_by_account_id,created_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.id=? AND d.status='scheduled' AND s.status='active') " +
     'AND EXISTS (' + eligible + ') AND ' + actorGuard + ' ON CONFLICT(practice_day_id,member_id) DO UPDATE SET expires_at=excluded.expires_at,granted_by_account_id=excluded.granted_by_account_id,created_at=excluded.created_at',
     day.id, body.member_id, expires, account.id, now, day.id, body.member_id, ...actorBindings(account)), account, ['training.exception_granted'], target);
-  if (wanted) await notify(env, { members: [body.member_id], type: 'practice.signup_reopened', title: '練習意願已為你重新開放', body: trainingDateLabel(day.practice_date) + '，請在 ' + trainingTimeLabel(expires) + ' 前填寫。',
+  if (wanted) await notify(env, { members: [body.member_id], type: 'practice.signup_reopened', title: '練習意願已為你重新開放', body: dateLabel(day.practice_date) + '，請在 ' + momentLabel(expires) + ' 前填寫。',
     url: '/training', key: 'practice.exception:' + day.id + ':' + now });
 }
 

@@ -1,8 +1,4 @@
 // 本人練習意願：讀取、填寫與待辦提醒。隊員識別一律取自 session；其他人的意願、備註與未填名單不經過這裡。
-const trainingWeekdayNames = '日一二三四五六';
-const trainingDateLabel = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '（' + trainingWeekdayNames[trainingWeekday(date)] + '）';
-const trainingTimeLabel = iso => { const local = new Date(Date.parse(iso) + 8 * 3600000).toISOString(); return trainingDateLabel(local.slice(0, 10)) + local.slice(11, 16); };
-const trainingToday = now => new Date(Date.parse(now) + 8 * 3600000).toISOString().slice(0, 10);
 const trainingClosedReasons = { cancelled: '練習已取消', season_closed: '賽季未開放', closed: '幹部已關閉填寫', not_open: '尚未開放填寫', expired: '已截止' };
 
 // 由幹部代填：最後修改者不是本人。
@@ -54,9 +50,9 @@ async function saveTrainingIntentions(db, account, memberId, rawItems, staff = f
     requireValue(day && (staff || day.season_status !== 'draft'), 404, '找不到練習日，請重新整理。');
     const state = trainingDayState(day, now, day.expires_at);
     const blocked = staff ? (day.status === 'cancelled' ? '練習已取消' : day.season_status === 'draft' ? '賽季尚未啟用' : null) : state === 'open' ? null : trainingClosedReasons[state];
-    requireValue(!blocked, 409, trainingDateLabel(day.practice_date) + blocked + '，沒有儲存任何變更。請重新整理。');
-    requireValue(day.intention_version === item.version, 409, trainingDateLabel(day.practice_date) + '的意願已在其他地方更新，請重新整理後再修改。');
-    requireValue(item.response || day.response, 400, trainingDateLabel(day.practice_date) + '本來就未填寫。');
+    requireValue(!blocked, 409, dateLabel(day.practice_date) + blocked + '，沒有儲存任何變更。請重新整理。');
+    requireValue(day.intention_version === item.version, 409, dateLabel(day.practice_date) + '的意願已在其他地方更新，請重新整理後再修改。');
+    requireValue(item.response || day.response, 400, dateLabel(day.practice_date) + '本來就未填寫。');
   }
   const allowed = staff ? "(d.status='scheduled' AND s.status<>'draft')" : trainingOpenSql;
   const guard = `NOT EXISTS (SELECT 1 FROM json_each(?) r LEFT JOIN practice_days d ON d.id=json_extract(r.value,'$.id') LEFT JOIN seasons s ON s.id=d.season_id
@@ -86,15 +82,15 @@ async function trainingSelfApi(request, env, url, method, account) {
   const db = env.DB;
   const memberId = requireMemberId(account);
   const now = timestamp();
-  const today = trainingToday(now);
+  const today = taipeiToday(now);
   const view = async (from, to) => json({ member: await currentMember(db, account).then(({ serial_no, nickname, name, active }) => ({ serial_no, nickname: nickname || name, active: Boolean(active) })),
     today, days: await memberTrainingDays(db, memberId, from, to) });
-  const defaults = [today.slice(0, 8) + '01', trainingDateAdd(today, trainingRangeLimit)];
+  const defaults = [today.slice(0, 8) + '01', dateAdd(today, trainingRangeLimit)];
   if (url.pathname === '/api/me/training') {
     requireValue(method === 'GET', 405, '此操作不適用。');
-    const from = trainingDate(url.searchParams.get('from') ?? defaults[0], '開始日期');
-    const to = trainingDate(url.searchParams.get('to') ?? defaults[1], '結束日期');
-    requireValue(from <= to && to <= trainingDateAdd(from, trainingRangeLimit + 31), 400, '日期範圍過大。');
+    const from = requiredDate(url.searchParams.get('from') ?? defaults[0], '開始日期');
+    const to = requiredDate(url.searchParams.get('to') ?? defaults[1], '結束日期');
+    requireValue(from <= to && to <= dateAdd(from, trainingRangeLimit + 31), 400, '日期範圍過大。');
     return view(from, to);
   }
   requireValue(url.pathname === '/api/me/training/intentions', 404, '找不到此功能。');
@@ -113,7 +109,7 @@ async function trainingReminder(db, memberId) {
     ' AND NOT EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=d.id AND i.member_id=m.id) ORDER BY d.practice_date', memberId, ...trainingOpenBindings(memberId, now)).all();
   if (!results.length) return null;
   const deadline = day => day.expires_at > now && (day.registration_mode === 'closed' || day.closes_at < day.expires_at) ? day.expires_at : day.closes_at;
-  const items = results.slice(0, 5).map(day => trainingDateLabel(day.practice_date) + '：' + trainingTimeLabel(deadline(day)) + ' 截止');
+  const items = results.slice(0, 5).map(day => dateLabel(day.practice_date) + '：' + momentLabel(deadline(day)) + ' 截止');
   return { key: 'training', title: '練習意願待填（' + results.length + ' 日）', items: results.length > 5 ? [...items, '另有 ' + (results.length - 5) + ' 日'] : items,
     action: { label: '前往填寫', url: '/training' } };
 }

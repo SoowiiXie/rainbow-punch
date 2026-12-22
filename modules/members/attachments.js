@@ -30,7 +30,8 @@ function attachmentView(row) {
   return { ...view, field_id: null };
 }
 
-async function validatedAttachmentUpload(request) {
+// 參賽照片與活動封面共用；label、types 決定提示文字與接受的格式。
+async function validatedAttachmentUpload(request, { label = '參賽個人照片', types = raceAttachmentTypes } = {}) {
   requireSameOrigin(request);
   requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'multipart/form-data',
     415, '需要 multipart 上傳。');
@@ -38,15 +39,15 @@ async function validatedAttachmentUpload(request) {
   try { form = await request.formData(); } catch { throw new RequestError(400, '上傳格式有誤。'); }
   const file = form.get('file');
   requireValue(file && typeof file.arrayBuffer === 'function' && typeof file.size === 'number',
-    400, '請選擇參賽個人照片檔案。');
-  const type = raceAttachmentTypes[file.type];
-  requireValue(type, 400, '參賽個人照片只接受 JPG、PNG 或 PDF。');
-  requireValue(file.size >= 1 && file.size <= raceAttachmentMaxSize, 413, '參賽個人照片大小須在 5MB 以內。');
+    400, '請選擇' + label + '檔案。');
+  const type = Object.hasOwn(types, file.type) && types[file.type];
+  requireValue(type, 400, label + (types === raceAttachmentTypes ? '只接受 JPG、PNG 或 PDF。' : '只接受 JPG 或 PNG。'));
+  requireValue(file.size >= 1 && file.size <= raceAttachmentMaxSize, 413, label + '大小須在 5MB 以內。');
   const bytes = new Uint8Array(await file.arrayBuffer());
   requireValue(bytes.length === file.size && bytes.length <= raceAttachmentMaxSize,
-    413, '參賽個人照片大小須在 5MB 以內。');
+    413, label + '大小須在 5MB 以內。');
   requireValue(type.magic.every((byte, index) => bytes[index] === byte),
-    400, '參賽個人照片內容與檔案類型不符。');
+    400, label + '內容與檔案類型不符。');
   // Uploads are always the member's shared photo; no field assignment.
   const rawName = typeof file.name === 'string' ? file.name.split(/[\\/]/).pop() : '';
   const filename = rawName.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 200) ||

@@ -1,10 +1,10 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/22（第七階段 7-1）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/22（第七階段 7-2）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、`training` 權限已完成，本文件已更新；7-2 起仍待實作。活動、行事曆、同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。新權限 activity 尚未實作；training 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、7-2 活動與賽事自主報名已完成，本文件已更新；7-3 起仍待實作。行事曆、同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -47,7 +47,7 @@ flowchart TB
 
 ## 2. 資料庫
 
-D1（SQLite，外鍵啟用）。目前 migration 到 `0033`；`0015`、`0016` 不存在。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+D1（SQLite，外鍵啟用）。目前 migration 到 `0034`；`0015`、`0016` 不存在。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
 
 ### 帳號與隊員
 
@@ -240,6 +240,43 @@ erDiagram
 ```
 
 座位內的 `memberId` 只存在 JSON，**沒有外鍵**。
+
+### 活動與報名
+
+```mermaid
+erDiagram
+  activity_categories |o--o{ activities : "RESTRICT，可空"
+  activities ||--o{ activity_registrations : "RESTRICT"
+  dispatch_members ||--o{ activity_registrations : "RESTRICT"
+  activity_registrations ||--|{ activity_registration_changes : "RESTRICT，只增不改"
+  activities |o--o| race_events : "race_events.activity_id 可空、唯一、RESTRICT"
+  race_events ||--o{ race_entries : "已連結時由報名狀態推導"
+  activities {
+    TEXT id PK
+    TEXT kind "general race，不可變"
+    TEXT status "draft published cancelled"
+    TEXT start_date "台灣日期，可空"
+    TEXT registration_closes_at "UTC"
+    TEXT cover_key UK "R2 物件，可空"
+    INTEGER version
+  }
+  activity_registrations {
+    TEXT activity_id PK,FK
+    TEXT member_id PK,FK
+    TEXT status "joined declined；沒有列即未回覆"
+    INTEGER version
+  }
+  activity_registration_changes {
+    INTEGER id PK "遞增，財務游標"
+    INTEGER registration_version "與活動、隊員唯一"
+    TEXT previous_status "可空"
+    TEXT next_status
+    TEXT group_name "取消當下的原組別"
+    TEXT source "member staff mcp link"
+  }
+```
+
+`notice_categories` 與 `activity_categories` 結構相同；公告以名稱對應（`notices.category`），活動以 id 對應。規則見 [activities](../modules/activities/README.md)。
 
 ### 練習意願
 

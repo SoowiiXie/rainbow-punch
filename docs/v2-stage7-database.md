@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜第七階段資料庫及跨模組契約
 
-2026/12/22，GPT／阿水規劃。7-1 已實作（`drizzle/0033`），其餘仍是待逐階段實作的設計。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
+2026/12/22，GPT／阿水規劃。7-1（`drizzle/0033`）、7-2（`drizzle/0034`）已實作，其餘仍是待逐階段實作的設計。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
 
 ## A. ER Diagram（新表與既有表的關聯）
 
@@ -50,11 +50,19 @@ erDiagram
 | practice_days | id PK, season_id FK, practice_date, venue/notes nullable, status (scheduled/cancelled), opens_at nullable, closes_at nullable, registration_mode (auto/open/closed), version, created_at, updated_at; 7-5 增 attendance_finalized_at/by | UNIQUE(practice_date)（全隊普通練習日，只屬一季）；日期須在賽季範圍，開放截止合法；不設複雜排程。草稿賽季不開放；啟用賽季後正常未來練習日預設在有效期間對全體開放，open 明確操作可立即開放，manual closed 優先；過去日原則不自助 |
 | practice_intentions | practice_day_id FK, member_id FK, response (yes/no/maybe), note, version, responded_at, updated_at, updated_by_account_id nullable | 複合 PK(day,member)，未填無列，備註選填，更新須驗權及期限，回復未填須稽核；索引 member_id + day、day + response |
 | practice_intention_exceptions | practice_day_id FK, member_id FK, expires_at, granted_by_account_id nullable, created_at | 複合 PK；撤銷刪除並稽核；只允許指定啟用隊員修改本人，無法覆蓋取消場次／停用帳號 |
-| dispatch_practices（既有） | 新增 nullable practice_day_id FK | 舊有 id、date、venue_key、starts、ends、notes、version 及唯一鍵不變；已連結者 date 與 practice_date 相符，由服務驗證。可在 7-4 再加 FK，若 7-1 UI 不需要時段則不提前建 |
+| dispatch_practices（既有） | 新增 nullable practice_day_id FK（**暫緩**：2026/12/22 決定先以日期對應，7-4 依實際程式再確認） | 舊有 id、date、venue_key、starts、ends、notes、version 及唯一鍵不變；已連結者 date 與 practice_date 相符，由服務驗證。可在 7-4 再加 FK，若 7-1 UI 不需要時段則不提前建 |
 
 開放判定：由伺服器統一計算 day status、opens_at/closes_at、registration_mode、有效個別例外；過期不能由前端繞過。預設截止規則可用簡單 JSON {mode: "days_before", days: N, time: "HH:mm"} 或 {mode:"weekly", weekday:3, time:"23:59"}（以該日期所在週或最近不晚於該日期的指定星期為準，UI 顯示實際日期並可預覽）。生成時落地到 practice_days 的確切時間，避免修改模板使舊日狀態自動改變。每週日／周六的同週截止以台灣週一為週首；例外週內早於截止的日期要明示並手動調整。啟用賽季時預覽並明確設定開放及截止時間（預設供全體啟用隊員填寫；未設定截止可採練習日開始前，標示確切時間），草稿不開放；教練可覆寫。整季開放、指定日覆寫、截止後重開及關閉皆需有權限與必要 audit。批次更新要避免半成功及跨帳號寫入；版本衝突回 409。
 
 ### 7-2 活動與賽事、公告類別
+
+> **已實作**，以 `drizzle/0034_activities.sql` 與 [activities](../modules/activities/README.md) 為準。與下表原設計的差異：
+> - 活動時間改存台灣當地 `start_date`、`start_time`、`end_date`、`end_time`（可只有日期或未定），與排船場次一致；報名期限仍是 UTC 確切時間。
+> - 不做 archived 狀態：已結束的活動由日期判斷。日後需要時加一個可空欄位即可，不必重建表。
+> - `modification_closes_at` 為空代表與報名截止相同，改截止時不會漏改另一欄。新增 `cancelled_at` 供財務判斷。
+> - 異動紀錄的 `id` 改為遞增整數，可直接當讀取游標；另存 `group_name`（原組別）與 `source`。
+> - 公告不加 `category_id`：`notice_categories` 只管理名稱，改名時同一交易更新 `notices.category`（阿水、GPT 已同意）。
+> - 沒有「是否收費」欄位，由財務端另建對應。
 
 | 表 | 核心欄位 | 重要約束 |
 |---|---|---|

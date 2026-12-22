@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const batch = 'ffff2026-0006-4000-80';
-const kinds = { member: '01', account: '02', race: '03', entry: '04', fee: '05', practice: '06', boat: '07', publication: '08', notice: '09', season: '10', day: '11' };
+const kinds = { member: '01', account: '02', race: '03', entry: '04', fee: '05', practice: '06', boat: '07', publication: '08', notice: '09', season: '10', day: '11', category: '12', activity: '13' };
 export const syntheticId = (kind, n) => batch + kinds[kind] + '-' + String(n).padStart(12, '0');
 const idSql = (kind, expression) => `'${batch}${kinds[kind]}-'||printf('%012d',${expression})`;
 const glob = kind => `GLOB '${batch}${kinds[kind]}-*'`;
@@ -31,8 +31,9 @@ export const testAccounts = [
   [11, 'member', '停用帳號', []],
   [12, 'member', '停用隊員', []],
   [13, 'admin', '教練（訓練＋排船）', ['training', 'dispatch']],
+  [14, 'admin', '活動幹部', ['activity']],
 ];
-const isStaff = '(i BETWEEN 3 AND 10 OR i=13)';
+const isStaff = '(i BETWEEN 3 AND 10 OR i IN (13,14))';
 
 export function passwordHashOf(password) {
   const salt = randomBytes(16);
@@ -80,6 +81,10 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
   const practiceDay = (date, index) => `INSERT INTO practice_days (id,season_id,practice_date,venue,closes_at,created_at,updated_at) SELECT ${quote(syntheticId('day', index + 1))},${quote(syntheticId('season', 1))},${quote(date)},'【模擬】碼頭',${quote(deadline(date))},${t},${t} WHERE 1 ON CONFLICT DO NOTHING;`;
   // 001 全部填參加、002 全部未填、012 停用不填；其餘四種狀態都有，未註冊者大多未填。
   const answer = "CASE WHEN m.i=1 THEN 'yes' WHEN m.i IN (2,12) OR (m.i+d.n)%5=0 THEN NULL WHEN m.i>" + registered + " AND m.i%5>0 THEN NULL WHEN (m.i+d.n)%5<3 THEN 'yes' WHEN (m.i+d.n)%5=3 THEN 'no' ELSE 'maybe' END";
+  // 活動：1 一般活動報名中、2 已發布的賽事（連結第 3 場賽事）、3 草稿、4 已取消。名單先寫報名狀態，再推導賽事名單，與網站規則相同。
+  const moment = (offset, time) => quote(new Date(day(offset) + 'T' + time + ':00+08:00').toISOString());
+  const activity = (n, kind, title, offset, status, closes) => `(${quote(syntheticId('activity', n))},'${kind}',${quote(syntheticId('category', n === 2 ? 2 : 1))},${quote('【模擬】' + title)},'合成測試資料，不是真實活動。','【模擬】集合地點',${quote(day(offset))},'10:00','12:00','${status}',${moment(closes, '23:59')},${status === 'cancelled' ? t : 'NULL'},${t},${t})`;
+  const register = (n, where) => `INSERT INTO activity_registrations (activity_id,member_id,status,responded_at,updated_at,updated_by_account_id) SELECT ${quote(syntheticId('activity', n))},m.id,CASE WHEN m.i%5=0 THEN 'declined' ELSE 'joined' END,${t},${t},(SELECT a.id FROM accounts a WHERE a.member_id=m.id) FROM ${members} m WHERE ${where} AND EXISTS (SELECT 1 FROM activities WHERE id=${quote(syntheticId('activity', n))}) ON CONFLICT DO NOTHING;`;
   const position = 'CASE i ' + testAccounts.filter(([, role]) => role === 'admin').map(([i, , title]) => `WHEN ${i} THEN '【模擬】${title}'`).join(' ') + " ELSE '模擬隊員' END";
 
   return [
@@ -106,6 +111,13 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
     `INSERT INTO seasons (id,name,start_date,end_date,status,deadline_rule_json,notes,created_at,updated_at) SELECT ${quote(syntheticId('season', 1))},'【模擬】公測賽季',${quote(day(0))},${quote(day(60))},'active','{"mode":"weekly","weekday":3,"time":"23:59"}','合成測試資料',${t},${t} WHERE 1 ON CONFLICT(id) DO NOTHING;`,
     ...weekends.map(practiceDay),
     `INSERT INTO practice_intentions (practice_day_id,member_id,response,note,responded_at,updated_at,updated_by_account_id) SELECT id,member_id,response,CASE WHEN i%11=3 AND response='yes' THEN '【模擬】只能到十點' ELSE '' END,${t},${t},account_id FROM (SELECT d.id,m.id AS member_id,m.i,${answer} AS response,(SELECT a.id FROM accounts a WHERE a.member_id=m.id) AS account_id FROM ${members} m JOIN (SELECT id,CAST(substr(id,-12) AS INTEGER) AS n FROM practice_days WHERE id ${glob('day')}) d) WHERE response IS NOT NULL ON CONFLICT DO NOTHING;`,
+    `INSERT INTO activity_categories (id,name,sort_order,created_at,updated_at) SELECT * FROM (VALUES (${quote(syntheticId('category', 1))},'【模擬】聯誼',90,${t},${t}),(${quote(syntheticId('category', 2))},'【模擬】比賽',91,${t},${t})) WHERE 1 ON CONFLICT DO NOTHING;`,
+    `INSERT INTO activities (id,kind,category_id,title,description,venue,start_date,start_time,end_time,status,registration_closes_at,cancelled_at,created_at,updated_at) SELECT * FROM (VALUES ${activity(1, 'general', '新春聚餐', 20, 'published', 15)},${activity(2, 'race', '自主報名賽事', 45, 'published', 30)},${activity(3, 'general', '草稿活動', 30, 'draft', 25)},${activity(4, 'general', '已取消活動', 10, 'cancelled', 5)}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
+    `INSERT INTO race_events (id,name,activity_id,created_at,updated_at) SELECT ${quote(syntheticId('race', 3))},title,id,${t},${t} FROM activities WHERE id=${quote(syntheticId('activity', 2))} ON CONFLICT(id) DO NOTHING;`,
+    // 002 都不回覆；賽事只讓資料完整者（i%5 為 1、3、4）報名。
+    register(1, 'm.i BETWEEN 3 AND 40 AND m.i<>12'), register(2, 'm.i BETWEEN 13 AND 40 AND m.i%5 IN (0,1,3,4)'), register(4, 'm.i BETWEEN 1 AND 10 AND m.i<>2'),
+    `INSERT INTO activity_registration_changes (activity_id,member_id,registration_version,next_status,source,changed_at,actor_account_id) SELECT activity_id,member_id,version,status,'member',${t},updated_by_account_id FROM activity_registrations WHERE activity_id ${glob('activity')} AND version=1 ON CONFLICT DO NOTHING;`,
+    `INSERT INTO race_entries (id,race_id,member_id,interest_status,created_at,updated_at) SELECT ${idSql('entry', "3000+CAST(substr(g.member_id,-12) AS INTEGER)")},r.id,g.member_id,'interested',${t},${t} FROM activity_registrations g JOIN race_events r ON r.activity_id=g.activity_id WHERE r.id=${quote(syntheticId('race', 3))} AND g.status='joined' ON CONFLICT DO NOTHING;`,
   ].join('\n') + '\n';
 }
 
@@ -113,11 +125,20 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
 const claimed = `(SELECT member_id FROM accounts WHERE member_id ${glob('member')} AND id NOT ${glob('account')})`;
 const removable = column => `${column} ${glob('member')} AND ${column} NOT IN ${claimed}`;
 
+// 可刪的合成活動：沒有真實隊員報名，也沒有連結到會保留的賽事。清除 R2 封面時須在刪除前判斷，故另看隊員是否真實。
+const unusedActivity = `NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE g.activity_id=activities.id AND g.member_id NOT ${glob('member')}) AND NOT EXISTS (SELECT 1 FROM race_events r WHERE r.activity_id=activities.id AND (r.id NOT ${glob('race')} OR EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=r.id AND e.member_id NOT ${glob('member')})))`;
+
 // 掛有非合成資料的合成賽事、收費項目、場次與練習日（及其賽季）會保留。帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派）由外鍵 CASCADE 清除。
 export function cleanupSql() {
   return [
     `DELETE FROM login_limits WHERE scope GLOB '*:${batch}02-*' OR scope GLOB 'account:syn-member-*';`,
-    `DELETE FROM race_events WHERE id ${glob('race')} AND NOT EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=race_events.id AND e.member_id NOT ${glob('member')});`,
+    // 活動報名：合成活動的合成隊員，以及要移除的合成隊員在其他活動的紀錄；先刪異動、再刪報名。真實隊員報名過的合成活動會保留。
+    `DELETE FROM activity_registration_changes WHERE (activity_id ${glob('activity')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
+    `DELETE FROM activity_registrations WHERE (activity_id ${glob('activity')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
+    `DELETE FROM race_entries WHERE member_id ${glob('member')} AND race_id IN (SELECT id FROM race_events WHERE activity_id ${glob('activity')});`,
+    `DELETE FROM race_events WHERE id ${glob('race')} AND NOT EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=race_events.id AND e.member_id NOT ${glob('member')}) AND NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE g.activity_id=race_events.activity_id);`,
+    `DELETE FROM activities WHERE id ${glob('activity')} AND ${unusedActivity};`,
+    `DELETE FROM activity_categories WHERE id ${glob('category')} AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.category_id=activity_categories.id);`,
     `DELETE FROM fee_entries WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM fee_items WHERE id ${glob('fee')} AND NOT EXISTS (SELECT 1 FROM fee_entries e WHERE e.fee_id=fee_items.id);`,
     `DELETE FROM member_race_attachments WHERE ${removable('member_id')};`,
@@ -133,8 +154,8 @@ export function cleanupSql() {
   ].join('\n') + '\n';
 }
 
-// 清除前要先從 R2 刪除的檔案（測試時上傳的照片與繳款證明）。
-export const objectsSql = `SELECT object_key FROM member_race_attachments WHERE status='active' AND ${removable('member_id')} UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND ((fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')}));`;
+// 清除前要先從 R2 刪除的檔案（測試時上傳的照片、繳款證明與活動封面）。
+export const objectsSql = `SELECT object_key FROM member_race_attachments WHERE status='active' AND ${removable('member_id')} UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND ((fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')})) UNION ALL SELECT cover_key FROM activities WHERE cover_key IS NOT NULL AND id ${glob('activity')} AND ${unusedActivity};`;
 
 // 單列結果：前半為合成資料筆數，「需注意」為不會清除或須人工判斷者。
 export function previewSql() {
@@ -153,6 +174,8 @@ export function previewSql() {
     count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats,'${batch}01-')>0`),
     count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by GLOB 'syn-member-*' AND id NOT ${glob('notice')}`),
     count('賽季', `seasons WHERE id ${glob('season')}`), count('練習日', `practice_days WHERE id ${glob('day')}`), count('練習意願', `practice_intentions WHERE member_id ${glob('member')}`),
+    count('活動', `activities WHERE id ${glob('activity')}`), count('活動分類', `activity_categories WHERE id ${glob('category')}`), count('活動報名', `activity_registrations WHERE member_id ${glob('member')}`),
+    count('需注意：真實隊員報名合成活動（活動保留）', `activity_registrations WHERE activity_id ${glob('activity')} AND member_id NOT ${glob('member')}`),
     count('需注意：真實隊員填寫合成練習日（練習日與賽季保留）', `practice_intentions WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
   ];
   return 'SELECT ' + items.join(',') + ';\n';

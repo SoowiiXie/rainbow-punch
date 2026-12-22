@@ -1,6 +1,6 @@
 // R3: deadline/submission columns are retained for historical compatibility
 // but no longer accepted as writes or exposed by race management.
-const raceFields = 'id,name,groups_json,status,version,created_at,updated_at';
+const raceFields = 'id,name,groups_json,status,version,created_at,updated_at,activity_id';
 const defaultRaceGroups = ['公開組','混合組','女子組'];
 function raceGroups(raw) {
   if (raw === undefined) return null;
@@ -77,13 +77,14 @@ function maskedFieldState(entry, race) {
 // Staff enroll members (stage 3 revised 2026-12-19): no member interest form,
 // so members cannot over- or under-register by mistake. interest_status is
 // kept for compatibility and set to 'interested' on enrollment.
-const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.group_name,e.version,e.created_at,e.updated_at,m.name AS member_name,' +
+const raceProfileColumns = 'm.name AS member_name,' +
   'm.nickname AS member_nickname,m.active AS member_active,m.weight AS member_weight,' +
   'm.preference AS member_preference,p.contact AS profile_contact,' +
   'p.emergency_contact AS profile_emergency_contact,' +
   'p.emergency_contact_name AS profile_emergency_name,' +
   'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday,' +
   'p.national_id AS profile_national_id,p.updated_at AS profile_updated_at,m.version AS member_version,COALESCE(p.version,0) AS profile_version';
+const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.group_name,e.version,e.created_at,e.updated_at,' + raceProfileColumns;
 
 function profileSourceValue(entry, source) {
   // Legacy combined source: name and phone joined, falling back to the
@@ -116,10 +117,11 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
   const db = env.DB;
   const race = await draftRace(db, raceId);
   if (!entryId && method === 'GET') {
-    const rows = await sql(db, 'SELECT ' + raceEntryColumns +
+    // 取消後重新報名者組別為空；附上取消當時的組別供賽務參考，不自動恢復。
+    const rows = await sql(db, 'SELECT ' + raceEntryColumns + ',(SELECT h.group_name FROM activity_registration_changes h WHERE h.activity_id=? AND h.member_id=e.member_id AND h.group_name IS NOT NULL ORDER BY h.id DESC LIMIT 1) AS previous_group' +
       ' FROM race_entries e JOIN dispatch_members m ON m.id=e.member_id ' +
       'LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.race_id=?' +
-      ' ORDER BY m.active DESC, m.nickname, m.name, e.id', raceId).all();
+      ' ORDER BY m.active DESC, m.nickname, m.name, e.id', race.activity_id, raceId).all();
     const attachments = await sql(db,
       'SELECT a.id,a.member_id,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
       'FROM member_race_attachments a JOIN race_entries e ON e.member_id=a.member_id ' +
@@ -145,41 +147,21 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
     // Bulk checkbox sync from the roster, or single enrollment.
     const ids = Array.isArray(body.member_ids) ? body.member_ids
       : typeof body.member_id === 'string' && body.member_id.trim() ? [body.member_id] : null;
-    requireValue(ids && ids.every(id => typeof id === 'string' && id.trim()), 400, '請勾選隊員。');
+    requireValue(ids && ids.every(id => typeof id === 'string' && id.trim()) &&
+      (body.known_ids === undefined || Array.isArray(body.known_ids)), 400, '請勾選隊員。');
     const unique = [...new Set(ids)];
-    for (const memberId of unique) {
-      requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
-        400, '找不到這位隊員。');
-    }
-    const current = await sql(db, 'SELECT id,member_id FROM race_entries WHERE race_id=?', raceId).all();
-    const currentIds = new Set(current.results.map(row => row.member_id));
-    const now = timestamp();
-    const writes = [];
-    const actions = [];
-    for (const memberId of unique) {
-      if (!currentIds.has(memberId)) {
-        writes.push(sql(db,
-          'INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) ' +
-          "VALUES (?,?,?,'interested',?,?,?)", crypto.randomUUID(), raceId, memberId, now, now, now));
-        actions.push('race_entry.created');
-      }
-    }
-    if (Array.isArray(body.member_ids)) {
-      for (const row of current.results) {
-        if (!unique.includes(row.member_id)) {
-          writes.push(sql(db, 'DELETE FROM race_entries WHERE id=? AND race_id=?', row.id, raceId));
-          actions.push('race_entry.removed');
-        }
-      }
-    }
-    if (writes.length) {
-      await db.batch([...writes, auditAfterWrite(db, account, [...new Set(actions)], raceId)]);
-      const added = unique.filter(memberId => !currentIds.has(memberId));
-      if (added.length) await notify(env, { members: added, type: 'race.enrolled', title: '你已被加入賽事名單',
-        body: '「' + race.name + '」。請確認自己的賽事資料是否齊全。', url: '/race-entry', key: 'race.enrolled:' + raceId + ':' + now });
-    }
-    return json({ ok: true, enrolled: unique.length, changed: writes.length },
-      writes.length && !Array.isArray(body.member_ids) ? 201 : 200);
+    requireValue((await sql(db, 'SELECT count(*) AS n FROM dispatch_members WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(unique)).first()).n === unique.length, 400, '找不到這位隊員。');
+    const current = new Set((await sql(db, 'SELECT member_id FROM race_entries WHERE race_id=?', raceId).all()).results.map(row => row.member_id));
+    // 整份勾選另帶 known_ids（開啟畫面時已在名單上的人）：只套用幹部這次真正改動的部分，
+    // 不會把畫面開著時自行報名的人移除，也不會把剛取消的人加回來。開放自主報名的賽事一定要帶。
+    const bulk = Array.isArray(body.member_ids);
+    const known = body.known_ids === undefined ? null : new Set(body.known_ids);
+    requireValue(!bulk || !race.activity_id || known, 409, '這場賽事已開放自主報名，請重新整理頁面後再儲存名單。');
+    const add = unique.filter(id => !current.has(id) && !(bulk && known?.has(id)));
+    const remove = bulk ? [...current].filter(id => !unique.includes(id) && (!known || known.has(id))) : [];
+    const { added, removed } = await saveRaceRoster(env, race, { add, remove }, account);
+    const changed = added.length + removed.length;
+    return json({ ok: true, enrolled: unique.length, changed }, changed && !bulk ? 201 : 200);
   }
   if (sub) throw new RequestError(405, '舊補件欄位已停用，請使用隊員主檔或參賽組別。');
   if (entryId && method === 'PATCH') {
@@ -203,14 +185,12 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
   }
   if (entryId && method === 'DELETE') {
     const body = await bodyOf(request);
-    const prior = await sql(db, 'SELECT id,version FROM race_entries WHERE id=? AND race_id=?',
+    const prior = await sql(db, 'SELECT id,member_id,version FROM race_entries WHERE id=? AND race_id=?',
       entryId, raceId).first();
     requireValue(prior, 404, '找不到報名紀錄。');
     requireValue(body.version === prior.version, 409, '報名紀錄已修改，請重新整理後重試。');
-    await commitChange(db, sql(db,
-      'DELETE FROM race_entries WHERE id=? AND race_id=? AND version=? AND ' + actorGuard,
-      entryId, raceId, prior.version, ...actorBindings(account)),
-      account, ['race_entry.removed'], raceId);
+    await saveRaceRoster(env, race, { remove: [prior.member_id] }, account,
+      { condition: 'EXISTS (SELECT 1 FROM race_entries WHERE id=? AND version=?)', bindings: [entryId, prior.version] });
     return json({ ok: true });
   }
   throw new RequestError(405, '此操作不適用。');
@@ -228,7 +208,8 @@ const raceDemoIds = {
 };
 // 檢查碼不成立的合成號碼，不可能是真實證號。
 const raceDemoNationalId = 'A100000000';
-async function raceSeedDemoApi(request, db, method, account) {
+async function raceSeedDemoApi(request, env, method, account) {
+  const db = env.DB;
   requireValue(account.role === 'super', 403, '僅超級管理員可建立測試資料。');
   requireValue(method === 'POST', 405, '此操作不適用。');
   await bodyOf(request);
@@ -274,17 +255,12 @@ async function raceSeedDemoApi(request, db, method, account) {
       'demo-contact-000', '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01', raceDemoNationalId,
       '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, raceDemoIds.member));
   }
-  if (!entry) writes.push(sql(db,
-    "INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) " +
-    "VALUES (?,?,?,'interested',?,?,?)",
-    raceDemoIds.entry, raceDemoIds.race, raceDemoIds.member, now, now, now));
-  if (writes.length) {
-    await db.batch([...writes, audit(db, account.username, 'race_demo.seeded', raceDemoIds.race)]);
-  }
+  if (writes.length || !entry) await db.batch([...writes, audit(db, account.username, 'race_demo.seeded', raceDemoIds.race)]);
+  if (!entry) await saveRaceRoster(env, await draftRace(db, raceDemoIds.race), { add: [raceDemoIds.member], entryId: raceDemoIds.entry }, account);
   const anyCreated = created.race || created.member || created.profile || created.entry;
   return json({ ok: true, race_id: raceDemoIds.race, member_id: raceDemoIds.member,
     entry_id: entry?.id ?? raceDemoIds.entry, created,
-    changed: writes.length > 0 }, anyCreated ? 201 : 200);
+    changed: writes.length > 0 || !entry }, anyCreated ? 201 : 200);
 }
 
 

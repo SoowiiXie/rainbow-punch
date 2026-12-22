@@ -30,6 +30,7 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(env, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  if (/^\/api\/(?:me\/)?activities(?:\/|$)/.test(path)) return activityApi(request, env, path, method, account);
   if (path === '/api/me/training' || path.startsWith('/api/me/training/')) return trainingSelfApi(request, env, url, method, account);
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
   if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
@@ -73,13 +74,14 @@ async function api(request, env, url) {
   if(feeExport) return feeCsvExport(env,account,method,feeExport[1]);
   const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
   if (fees) return feeManageApi(request,env,method,account,fees[1],fees[2],fees[3] ? decodeURIComponent(fees[3]) : null);
-  if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, db, method, account);
+  if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, env, method, account);
   const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission|attachments|purge-supplements)(?:\/([a-f0-9-]{36})(?:\/(values|attachments))?)?)?)?$/);
   if (races) return raceApi(request, env, method, races[1], account,
     races[2] ? { type: races[2], id: races[3] ?? null, sub: races[4] ?? null } : undefined);
   if (path === '/api/admin/river') return manageRiver(request, env, account);
   if (path === '/api/admin/export' && method === 'GET') return exportBusiness(env, account);
   if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);
+  if (path === '/api/admin/activities' || path.startsWith('/api/admin/activities/')) return activityAdminApi(request, env, path, method, account);
   if (path.startsWith('/api/admin/training/')) return trainingAdminApi(request, env, path, method, account);
   const response = await manage(request, db, path, method, account);
   const changed = method !== 'GET' && path.match(/^\/api\/admin\/accounts\/([a-f0-9-]{36})(?:\/|$)/);

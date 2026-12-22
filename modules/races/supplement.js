@@ -64,15 +64,25 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
 }
 
 // 本人被選入的賽事與尚缺項目；沿用名單的缺件計算，只回傳欄位名稱，不回傳內容。
+// 報名賽事前本人須補齊的項目，與名單的缺件計算相同；組別由幹部設定，證號依 nationalIdRequested。只回傳欄位名稱。
+const ownMissing = (fields, photo) => [...fields.filter(field => field.missing && field.profile_source && (nationalIdRequested || field.field_id !== 'national_id')).map(field => field.label), ...(photo ? [] : ['參賽照片'])];
+const memberHasPhoto = (db, memberId) => sql(db, "SELECT 1 FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
+async function memberRaceFields(db, memberId) {
+  const [row, photo] = await Promise.all([sql(db, 'SELECT ' + raceProfileColumns + ' FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first(), memberHasPhoto(db, memberId)]);
+  const { fields } = entryFieldState(row, { groups_json: '[]' });
+  return { fields, photo: Boolean(photo) };
+}
+async function memberRaceMissing(db, memberId) {
+  const { fields, photo } = await memberRaceFields(db, memberId);
+  return ownMissing(fields, photo);
+}
+
+// 已取消的活動不再列出，也不再提醒補件；名單仍保留在賽務後台。
 async function ownRaces(db, memberId) {
   const { results } = await sql(db, 'SELECT ' + raceEntryColumns + ',r.name AS race_name,r.groups_json FROM race_entries e JOIN race_events r ON r.id=e.race_id ' +
-    "JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.member_id=? AND r.status='draft' ORDER BY r.created_at DESC,r.id", memberId).all();
-  const photo = results.length && await sql(db, "SELECT 1 FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
-  return results.map(entry => {
-    // 組別由幹部設定，不算本人缺件。
-    const missing = entryFieldState(entry, entry).fields.filter(field => field.missing && field.profile_source && (nationalIdRequested || field.field_id !== 'national_id'));
-    return { race_id: entry.race_id, race_name: entry.race_name, group_name: entry.group_name, missing: [...missing.map(field => field.label), ...(photo ? [] : ['參賽照片'])] };
-  });
+    "JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.member_id=? AND r.status='draft' AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.id=r.activity_id AND a.status='cancelled') ORDER BY r.created_at DESC,r.id", memberId).all();
+  const photo = results.length && await memberHasPhoto(db, memberId);
+  return results.map(entry => ({ race_id: entry.race_id, race_name: entry.race_name, group_name: entry.group_name, missing: ownMissing(entryFieldState(entry, entry).fields, photo) }));
 }
 
 async function raceReminder(db, memberId) {

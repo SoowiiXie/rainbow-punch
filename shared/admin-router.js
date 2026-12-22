@@ -6,7 +6,7 @@ async function refresh() {
   if (session.account.mustChange || session.tab === 'password') return showPassword();
   const panel = document.querySelector('#panel');
   const render = {
-    home: showStaffHome, notices: showNotices, training: showTraining, dispatch: showDispatch, river: showCameras, export: showExport,
+    home: showStaffHome, notices: showNotices, training: showTraining, activities: showActivities, dispatch: showDispatch, river: showCameras, export: showExport,
     theme: showThemes, accounts: showAccounts, audit: showAudit, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
   }[session.tab];
   try { await render(); }
@@ -52,6 +52,8 @@ app.addEventListener('submit', async event => {
       'member-create': membersAdminSubmit,
       'member-import': membersAdminSubmit,
       'member-profile': membersAdminSubmit,
+      'category': categoryAdminSubmit,
+      'activity': activitiesAdminSubmit,
       'training-season': trainingAdminSubmit,
       'training-plan': trainingAdminSubmit,
       'training-create': trainingAdminSubmit,
@@ -70,6 +72,7 @@ app.addEventListener('submit', async event => {
 
 app.addEventListener('input', event => {
   trainingAdminInput(event.target);
+  activityAdminInput(event.target);
   if (event.target.id === 'fee-entry-query') {feeState.query=event.target.value;filterFeeEntries();}
   if (event.target.id === 'fee-member-query') {
     syncFeeSelection();
@@ -96,6 +99,7 @@ app.addEventListener('input', event => {
 
 app.addEventListener('change', async event => {
   trainingAdminChange(event.target);
+  void activityAdminChange(event.target);
   if(event.target.id==='fee-entry-filter'){feeState.filter=event.target.value;filterFeeEntries();return;}
   if(event.target.id==='fee-method-filter'){feeState.methodFilter=event.target.value;filterFeeEntries();return;}
   if(event.target.id==='fee-sort'){feeState.sort=event.target.value;filterFeeEntries();return;}
@@ -220,6 +224,13 @@ app.addEventListener('click', async event => {
       'edit-member-profile': membersAdminClick,
       'clear-member-profile': membersAdminClick,
       'member-list-page': membersAdminClick,
+      'activity-open': activitiesAdminClick,
+      'activity-back': activitiesAdminClick,
+      'activity-status': activitiesAdminClick,
+      'activity-delete': activitiesAdminClick,
+      'activity-cover-delete': activitiesAdminClick,
+      'activity-join': activitiesAdminClick,
+      'activity-decline': activitiesAdminClick,
       'training-open': trainingAdminClick,
       'training-back': trainingAdminClick,
       'training-status': trainingAdminClick,

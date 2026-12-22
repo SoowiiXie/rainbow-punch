@@ -22,6 +22,12 @@ async function notify(env, { members, accounts, type, title, body = '', url = nu
   }
 }
 
+// 管理操作的 notify 欄位：未帶即通知，幹部可取消勾選（例如測試時）。
+const notifyWanted = body => {
+  requireValue(body.notify === undefined || typeof body.notify === 'boolean', 400, '請指定是否通知。');
+  return body.notify !== false;
+};
+
 const unreadCount = async (db, accountId) => (await sql(db, 'SELECT count(*) AS n FROM notifications WHERE account_id=? AND read_at IS NULL', accountId).first()).n;
 
 // 每頁載入時查詢；未登入回 200 而不是錯誤，也不查資料。

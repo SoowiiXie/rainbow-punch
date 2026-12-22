@@ -1,7 +1,9 @@
-function validatedNotice(body) {
+// 分類清單在 notice_categories；prior 為原公告，沿用已停用的原分類時不擋。
+async function validatedNotice(db, body, prior) {
   const title = requiredText(body.title, 120, '標題');
   const content = requiredText(body.body, 3000, '內文');
-  requireValue(categories.includes(body.category), 400, '請選擇有效公告類型。');
+  const available = (await categoryList(db, 'notice_categories')).filter(category => category.active).map(category => category.name);
+  requireValue(typeof body.category === 'string' && (available.includes(body.category) || body.category === prior?.category), 400, '請選擇有效公告分類：' + available.join('、') + '。');
   const date = body.publish_date;
   requireValue(typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date, 400, '請選擇有效發布日期。');

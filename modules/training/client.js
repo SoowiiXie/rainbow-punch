@@ -108,7 +108,7 @@ ${past.length ? `<section class="admin-card"><details><summary>已過去的練�
 
   function signedOut(error) {
     root.innerHTML = `<section class="admin-card"><p>${error.status === 401 ? '請先登入，再填寫自己的練習意願。' : esc(error.message)}</p>
-<div class="admin-actions"><a class="button" href="${error.status === 401 ? '/home?next=/training' : '/home'}">${error.status === 401 ? '登入或註冊' : '前往隊員首頁'}</a></div></section>`;
+<div class="admin-actions"><a class="button dark" href="${error.status === 401 ? '/home?next=/training' : '/home'}">${error.status === 401 ? '登入或註冊' : '前往隊員首頁'}</a></div></section>`;
   }
 
   root.addEventListener('input', event => {

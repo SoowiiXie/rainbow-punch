@@ -36,7 +36,7 @@ async function showRaces() {
 <p>一鍵建立「範例賽事（測試）」與停用的「測試隊員」（合成資料，已勾入報名名單，缺件只剩參賽組別），可直接實測報名名單與補件連結。重複按不會重複建立；測試隊員已停用並標記測試，不參與排船。賽事目前沒有刪除功能，測試後可把隊員移出名單。</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">建立測試賽事與隊員</button></div></section>` : ''}
 <section class="admin-card"><h2>${manages ? '賽事列表' : '我被指派的賽事'}</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
-<strong>${esc(race.name)}</strong>
+<strong>${esc(race.name)}</strong>${race.activity_id ? ` <span class="admin-tag">活動${{ draft: '草稿', published: '已發布', cancelled: '已取消' }[race.activity_status]}</span>` : ''}
 <p>賽務：${race.officers?.length ? race.officers.map(officer => esc(accountLabel(officer))).join('、') : '尚未指派'}</p>
 <div class="admin-actions">${manages ? `<button class="subtle" type="button" data-action="edit-race" data-id="${esc(race.id)}">編輯</button>
 ` : ''}
@@ -100,7 +100,7 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
   session.raceMembers = members;
   session.raceLinks = links;
   panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? '賽事')}｜報名名單</h2>${raceEntryForm()}
-<p>名單共 ${entries.length} 人（含備取），CSV 匯出全部名單，缺件欄位留白。</p>
+${race?.activity_id ? '<p>這場賽事可由隊員自行報名；在這裡勾選或移出，會同步更新活動報名狀態。</p>' : ''}<p>名單共 ${entries.length} 人（含備取），CSV 匯出全部名單，缺件欄位留白。</p>
 <a class="button subtle" href="/api/admin/races/${esc(raceId)}/export" download>匯出名單 CSV</a>
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">回賽事列表</button></div></section>
 <section class="admin-card"><h2>報名隊員與缺件</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
@@ -108,7 +108,7 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
 <p>${entry.missing.length ? '⚠ 資料不全，尚缺：' + esc(entry.missing.join('、')) : '必填欄位已齊全'}${entry.attachments?.length ? '' : ' · ⚠ 缺參賽個人照片'}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
 <p>永久資料：聯絡電話${entry.profile.contact ? '已填' : '未填'} · 緊急聯絡人${entry.profile.emergency_contact_name ? '已填' : '未填'} · 緊急聯絡人電話${entry.profile.emergency_contact_phone ? '已填' : '未填'} · 生日${entry.profile.birthday ? '已填' : '未填'}</p>
 ${entry.fields.filter(field => field.profile_source).map(field => `<p>${esc(field.label)}：${esc(field.value ?? '尚未填寫')}</p>`).join('')}
-<form class="admin-form" data-form="race-entry-group" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}"><label>參賽組別（幹部選）${raceGroupInput(entry, groups ?? [])}</label></form>
+<form class="admin-form" data-form="race-entry-group" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}"><label>參賽組別（幹部選）${raceGroupInput(entry, groups ?? [])}${!entry.group_name && entry.previous_group ? `<small>重新報名，原組別：${esc(entry.previous_group)}</small>` : ''}</label></form>
 <p>參賽個人照片：${entry.attachments?.length ? '' : '尚無'}</p>
 ${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
 <p>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</small></p>

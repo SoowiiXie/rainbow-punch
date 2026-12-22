@@ -21,10 +21,13 @@
     "auth/account-fields.js",
     "modules/notices/validation.js",
     "shared/write.js",
+    "shared/categories.js",
     "modules/notices/server.js",
     "auth/accounts.js",
     "modules/audit/server.js",
     "shared/manage-router.js",
+    "modules/activities/registrations.js",
+    "modules/races/roster.js",
     "modules/races/server.js",
     "modules/members/attachments.js",
     "modules/races/routes.js",
@@ -33,6 +36,7 @@
     "modules/races/supplement.js",
     "modules/fees/server.js",
     "modules/home/themes.js",
+    "shared/time.js",
     "modules/training/schedule.js",
     "modules/training/self.js",
     "modules/home/reminders.js",
@@ -45,6 +49,8 @@
     "modules/members/claims.js",
     "modules/dispatch/server.js",
     "modules/training/server.js",
+    "modules/activities/server.js",
+    "modules/activities/contract.js",
     "modules/members/public.js",
     "modules/dispatch/sheets.js",
     "modules/river/server.js",
@@ -62,6 +68,7 @@
     "modules/dispatch/page.js",
     "modules/fees/page.js",
     "modules/training/page.js",
+    "modules/activities/page.js",
     "modules/dispatch/table.js"
   ],
   "assets": {
@@ -70,10 +77,12 @@
     ],
     "adminScript": [
       "shared/admin-core.js",
+      "shared/category-admin.js",
       "modules/notices/admin.js",
       "modules/fees/admin.js",
       "modules/races/admin.js",
       "modules/training/admin.js",
+      "modules/activities/admin.js",
       "modules/members/admin.js",
       "auth/line-messages.js",
       "auth/admin.js",
@@ -89,6 +98,7 @@
       "modules/notices/admin-actions.js",
       "modules/races/admin-actions.js",
       "modules/training/admin-actions.js",
+      "modules/activities/admin-actions.js",
       "modules/river/admin-actions.js",
       "auth/admin-actions.js",
       "shared/admin-router.js"
@@ -116,6 +126,9 @@
     ],
     "feeScript": [
       "modules/fees/public.js"
+    ],
+    "activityScript": [
+      "modules/activities/client.js"
     ],
     "trainingScript": [
       "modules/training/client.js"

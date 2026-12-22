@@ -622,7 +622,7 @@ try {
   assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && m.has_profile && m.notes === '合成備註'));
   assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
-  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[], raceOfficer:true }).map(([key]) => key).join()", context), 'home,races');
+  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[], raceOfficer:true }).map(([key]) => key).join()", context), 'home,activities,races');
   assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[] }).map(([key]) => key).join()", context), 'home');
   assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
   vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);

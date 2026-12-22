@@ -207,11 +207,11 @@ async function dispatchWrite(env, action, body, account) {
     requireValue(table && typeof body.id === 'string', 400, '請指定有效的資料。');
     const conditional = body.type === 'boat' ? ' AND snapshot_id IS NULL' : body.type === 'practice'
       ? ' AND NOT EXISTS (SELECT 1 FROM dispatch_boats WHERE practice_id=?)'
-      : ' AND NOT EXISTS (SELECT 1 FROM accounts WHERE member_id=?) AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE member_id=?)';
-    const extra = { boat: [], practice: [body.id], member: [body.id, body.id] }[body.type];
+      : ' AND NOT EXISTS (SELECT 1 FROM accounts WHERE member_id=?) AND NOT EXISTS (SELECT 1 FROM practice_intentions WHERE member_id=?) AND NOT EXISTS (SELECT 1 FROM activity_registrations WHERE member_id=?)';
+    const extra = { boat: [], practice: [body.id], member: [body.id, body.id, body.id] }[body.type];
     await commitChange(db, sql(db, 'DELETE FROM ' + table + ' WHERE id=? AND version=? AND ' + actorGuard + conditional,
       body.id, body.version ?? 0, ...actorBindings(account), ...extra), account, ['dispatch.delete'], body.id,
-      body.type === 'member' ? '已連結登入帳號或已有練習意願紀錄的隊員不能刪除，請改為停用。若資料已變更，請重新整理。'
+      body.type === 'member' ? '已連結登入帳號，或已有練習意願、活動報名紀錄的隊員不能刪除，請改為停用。若資料已變更，請重新整理。'
         : '須先取消船次發布或移除此場次的船次。若資料已變更，請重新整理。');
     return json({ ok: true });
   }

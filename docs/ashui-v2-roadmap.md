@@ -258,28 +258,39 @@ Migration 為 `drizzle/0033`（只新增四張表）。開發前先審查第七�
 - **補班日**：2026、2027 年依政府行政機關辦公日曆表核對，皆無補班日；其他年度介面標示尚未核對。
 - 練習意願不影響排船、不計出席；與既有排船場次的連結留待 7-4。
 
+## 第七階段 7-2：活動、賽事自主報名與公告分類（Claude，2026/12/22）
+
+Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../modules/activities/README.md)。
+
+- **活動** `/activities`：隊員看活動、報名、取消、重新報名；後台「活動管理」建立、上傳封面、發布、取消、代為報名。分類由幹部自訂。
+- **賽事自主報名**：賽事可連結活動開放報名，不需審核；缺件補齊才能送出，不要求證號與組別。報名與賽事名單在同一交易更新，所有入口共用同一個寫入函式。既有賽事不自動上架。
+- **公告分類**可自訂；公告仍是純文字，可見範圍不變。
+- **權限**：新增 `activity`，與賽務互不包含。沒有授權任何真實幹部。
+- **財務**：只提供報名異動契約，沒有建立任何應收或繳費資料。
+
 ## 後續與未完成事項
 
 | 項目 | 負責 | 說明 |
 |---|---|---|
-| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **7-1 賽季與練習意願完成（2026/12/22），待實機驗收；下一個為 7-2**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
+| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **7-1 練習意願、7-2 活動與賽事報名完成（2026/12/22），待實機驗收；下一個為 7-3**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
 | 個資告知內容與證號保留期限 | 阿水／幹部 | 1/17 前確認；定案後將 `modules/members/privacy.js` 改為 `true` |
 | 清除公測合成資料 | 阿水／Claude | 1/17 導入真實資料前 |
 | 裝置與真實 LINE 操作驗收 | 阿水 | [驗收清單](v2-acceptance-checklist.md) |
 | 欠費名單與催繳規則 | Tom、隊長 | 未定案 |
+| 付費活動的費額、應收、退款 | Tom | 報名契約已備妥，見 [activities](../modules/activities/README.md)「給財務」 |
 | 行政與首頁新功能、招募 | 子賢 | 未定案 |
 | 其他隊員設計的新網站介面 | 阿水與資訊組 | 待取得 Figma 或原始碼 |
-| ChatGPT Sites 轉接站同步公告 `viewer_scope` | GPT | 程式端已完成，見 `mcp/schema.js` |
+| ChatGPT Sites 轉接站同步公告 `viewer_scope` 與 `category` | GPT | 程式端已完成，見 [mcp](../mcp/README.md) |
 | 是否更換不含隊名的中性網域 | 阿水 | 目前網址含隊名英文，系統通知可能顯示；更換時需同步 LINE Callback／Webhook、`publicSiteOrigin`、MCP 轉接，已安裝的 PWA 與推播須重新設定 |
-| 定時通知與排程 | 待規劃 | 目前沒有任何定時工作；「即將截止」類通知需要 |
+| 定時通知與排程 | 待集中規劃 | 目前沒有任何定時工作；練習與活動的「到達開放時間」「即將截止」都需要 |
 | 通知保留期限 | 待決定 | 目前不自動清除 |
 | 重複隊員主檔 | 超管人工 | 尚無合併工具 |
 | 停用資料表與欄位清理 | 待排入 | `line_bindings`、`social_type`、`social_account`、舊賽事欄位表 |
-| 停用隊員的活動限制 | 各模組 | 繳費登記與練習意願已限制 |
+| 停用隊員的活動限制 | 各模組 | 繳費登記、練習意願與活動報名已限制 |
 
 ## 接手入口
 
-先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1 已完成，7-2～7-9 尚未實作；依阿水當次指示只做指定子階段，優先 12/29 前完成核心工程，1/10 公測、1/17 幹部發表。
+先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1、7-2 已完成，7-3～7-9 尚未實作；依阿水當次指示只做指定子階段，優先 12/29 前完成核心工程，1/10 公測、1/17 幹部發表。
 
 
 ## 第 3 項完成交接（GPT，2026/12/22）

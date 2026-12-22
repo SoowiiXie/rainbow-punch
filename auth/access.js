@@ -7,8 +7,8 @@ function requireStaff(account) {
 }
 
 // 功能權限：代碼存 account_roles，定義只在這裡。職稱（accounts.position）僅供顯示，不參與判斷。
-// activity、marketing 尚無功能，未開放指派；見 docs/permissions.md。
-const permissionNames = { dispatch: '排船管理', training: '訓練管理', race: '賽務管理', finance: '財務管理', administration: '行政管理', member_management: '隊員管理' };
+// marketing 尚無功能，未開放指派；見 docs/permissions.md。
+const permissionNames = { dispatch: '排船管理', training: '訓練管理', race: '賽務管理', activity: '活動管理', finance: '財務管理', administration: '行政管理', member_management: '隊員管理' };
 const permissionCodes = Object.keys(permissionNames);
 // 每次請求都重新讀取，撤銷後既有 session 立即失效。
 const accountRoleCodes = id => '(SELECT json_group_array(role_code) FROM account_roles WHERE account_id=' + id + ') AS role_codes';

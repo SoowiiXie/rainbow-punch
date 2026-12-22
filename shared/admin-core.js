@@ -4,7 +4,6 @@ const app = document.querySelector('#app');
 const flash = document.querySelector('#flash');
 const campaignAdmin = document.body.dataset.theme === 'campaign';
 const audienceOptions = [['shared','共用公告'],['official','僅正式版'],['campaign','僅競選版']];
-const labels = ['練習通知', '隊務公告', '聚餐活動', '新生招募', '其他'];
 const events = {
   'account.bootstrap': '初始化超級管理員', 'account.created': '新增帳號',
   'account.username_changed': '修改登入帳號', 'account.position_changed': '修改職稱', 'account.role_changed': '修改帳號等級', 'account.permissions_changed': '修改功能權限',
@@ -29,6 +28,9 @@ const events = {
   'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
   'dispatch.import': '匯入船次', 'dispatch.publish': '發布排船', 'dispatch.unpublish': '取消公告排船',
   'dispatch.privacy': '修改排船公開設定', 'dispatch.sheet': '設定試算表來源', 'dispatch.delete': '刪除排船草稿資料',
+  'activity.created': '新增活動', 'activity.updated': '修改活動', 'activity.published': '發布活動', 'activity.cancelled': '取消活動', 'activity.restored': '恢復活動', 'activity.deleted': '刪除活動草稿',
+  'activity.race_linked': '賽事連結活動', 'activity.cover_updated': '更新活動封面', 'activity.registration_updated': '活動報名異動',
+  'activity_category.created': '新增活動分類', 'activity_category.updated': '修改活動分類', 'notice_category.created': '新增公告分類', 'notice_category.updated': '修改公告分類',
   'training.season_created': '新增賽季', 'training.season_updated': '修改賽季設定', 'training.season_opened': '啟用賽季', 'training.season_closed': '結束賽季', 'training.season_deleted': '刪除賽季',
   'training.days_added': '新增練習日', 'training.days_updated': '修改練習日', 'training.day_deleted': '刪除練習日',
   'training.intention_updated': '隊員更新練習意願', 'training.intention_proxied': '幹部代填練習意願', 'training.exception_granted': '個別開放填寫意願', 'training.exception_revoked': '撤銷個別開放',
@@ -42,17 +44,22 @@ function initialAdminTab() {
   if (params.get('tab') === 'members') return 'members';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['home','training','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'home';
+  return ['home','training','activities','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','theme','password'].includes(tab) ? tab : 'home';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], accountQuery: '', accountPage: 1, cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
+const session = { account: null, tab: initialAdminTab(), notices: [], noticeCategories: [], accounts: [], accountQuery: '', accountPage: 1, cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
 const roleName = role => role === 'super' ? '超級管理員' : role === 'member' ? '隊員' : '一般幹部';
 // 與 auth/access.js 的 permissionNames 對應；前端只決定顯示，實際驗權在伺服器。
-const permissionLabels = { dispatch: '排船管理', training: '訓練管理', race: '賽務管理', finance: '財務管理', administration: '行政管理', member_management: '隊員管理' };
+const permissionLabels = { dispatch: '排船管理', training: '訓練管理', race: '賽務管理', activity: '活動管理', finance: '財務管理', administration: '行政管理', member_management: '隊員管理' };
 const can = (...codes) => session.account?.role === 'super' || codes.some(code => session.account?.permissions?.includes(code));
 const accountTitle = account => account.position || account.username;
 const accountLabel = account => account.position ? account.position + '（' + account.username + '）' : account.username;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+// 台灣日期與時間顯示；localInput 供 datetime-local 欄位使用。
+const weekdayNames = '日一二三四五六';
+const dateText = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '（' + weekdayNames[new Date(date).getUTCDay()] + '）';
+const localInput = iso => iso ? new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 16) : '';
+const momentText = iso => { const local = localInput(iso); return dateText(local.slice(0, 10)) + ' ' + local.slice(11); };
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
 
 class ApiError extends Error {
@@ -149,6 +156,7 @@ function showLogin() {
   session.memberListPage = 1;
   resetDispatchView();
   resetTrainingView();
+  resetActivityView();
   const setup = new URLSearchParams(location.search).has('setup');
   // LINE 按鈕一律顯示；未設定時按下後提示改用帳密。
   app.innerHTML = `<section class="admin-card auth-card login-card"><h2>${setup ? '首次設定' : '幹部登入'}</h2>
@@ -182,6 +190,7 @@ function adminTabs(account) {
     [allowed('training', 'dispatch'), ['training', '訓練管理', 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13']],
     [allowed('dispatch'), ['dispatch', '排船管理', 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0']],
     [allowed('administration'), ['river', '攝影機管理', 'M3 6h12v12H3zM15 10l6-3v10l-6-3']],
+    [allowed('activity', 'race') || account.raceOfficer, ['activities', '活動管理', 'M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Zm10-3v2m0 3v2m0 3v2']],
     [allowed('race') || account.raceOfficer, ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5']],
     [allowed('finance'), ['fees', '繳費管理', 'M4 6h16v12H4zM4 10h16M8 14h4']],
     [allowed('member_management'), ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],

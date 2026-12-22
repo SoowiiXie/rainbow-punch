@@ -31,10 +31,10 @@ async function trainingAdminSubmit(form, data, id) {
       const change = { rule: { deadline: 'rule' }, deadline: { deadline: data.moment }, 'opens-now': { opens: 'now', mode: 'auto' }, opens: { opens: data.moment, mode: 'auto' }, close: { mode: 'closed' }, auto: { mode: 'auto' },
         cancel: { status: 'cancelled' }, restore: { status: 'scheduled' }, venue: { venue: data.text }, notes: { notes: data.text } }[data.kind];
       const { changes, skipped } = await api(trainingSeasonPath('/days'), 'PATCH', { items, change, preview: true });
-      const skip = skipped.length ? '\n\n略過 ' + skipped.length + ' 日：' + skipped.map(day => trainingDateText(day.date) + trainingSkips[day.reason]).join('、') : '';
+      const skip = skipped.length ? '\n\n略過 ' + skipped.length + ' 日：' + skipped.map(day => dateText(day.date) + trainingSkips[day.reason]).join('、') : '';
       if (!changes.length) { message('沒有可變更的日期。' + skip.trim(), true, statusIn(form)); break; }
       const timing = ['rule', 'deadline'].includes(data.kind);
-      if (!confirm('「' + trainingChanges[data.kind] + '」將變更 ' + changes.length + ' 日：\n' + changes.map(day => trainingDateText(day.date) + (timing ? ' ' + trainingTimeText(day.before) + ' → ' + trainingTimeText(day.after) : '') + (day.state === 'expired' ? '（變更後為已截止）' : '')).join('\n') + skip + (data.notify ? '\n\n會通知相關隊員。' : ''))) break;
+      if (!confirm('「' + trainingChanges[data.kind] + '」將變更 ' + changes.length + ' 日：\n' + changes.map(day => dateText(day.date) + (timing ? ' ' + momentText(day.before) + ' → ' + momentText(day.after) : '') + (day.state === 'expired' ? '（變更後為已截止）' : '')).join('\n') + skip + (data.notify ? '\n\n會通知相關隊員。' : ''))) break;
       const result = await api(trainingSeasonPath('/days'), 'PATCH', { items, change, notify: Boolean(data.notify) });
       trainingState.season = result;
       trainingState.picked = new Set();

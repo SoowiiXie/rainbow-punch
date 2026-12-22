@@ -23,7 +23,7 @@ const now = '2026-01-01T00:00:00.000Z', salt = '00112233445566778899aabbccddeeff
 const password = 'synthetic-only-password';
 const hash = `pbkdf2-sha256$100000$${salt}$${pbkdf2Sync(password, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex')}`;
 const bytes = text => Buffer.from('synthetic object ' + text);
-const keys = { photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg' };
+const keys = { photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png' };
 const sql = [
   `INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('a1','drill','演練 O''Hara','super',1,'${hash}',0)`,
   `INSERT INTO account_roles VALUES ('a1','captain')`,
@@ -57,6 +57,11 @@ const sql = [
   `INSERT INTO account_password_resets(token_hash,account_id,line_sub,auth_version,expires_at) VALUES ('${'d'.repeat(64)}','a1','sub-reset',0,4102444800000)`,
   `INSERT INTO notifications(account_id,type,title,body,target_url,event_key,created_at) VALUES ('a1','race.enrolled','合成通知','內容','/race-entry','k1','${now}')`,
   `INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES ('a1','https://fcm.googleapis.com/synthetic','${'p'.repeat(87)}','${'a'.repeat(22)}',0,'x','${now}','${now}')`,
+  `INSERT INTO activity_categories(id,name,created_at,updated_at) VALUES ('ac1','合成分類','${now}','${now}')`,
+  `INSERT INTO activities(id,kind,category_id,title,start_date,cover_key,cover_type,cover_size,status,registration_closes_at,created_at,updated_at) VALUES ('av1','race','ac1','合成活動','2026-02-01','${keys.cover}','image/png',${bytes('cover').length},'published','${now}','${now}','${now}')`,
+  `UPDATE race_events SET activity_id='av1' WHERE id='r1'`,
+  `INSERT INTO activity_registrations(activity_id,member_id,status,responded_at,updated_at,updated_by_account_id) VALUES ('av1','m1','joined','${now}','${now}','a1')`,
+  `INSERT INTO activity_registration_changes(activity_id,member_id,registration_version,next_status,group_name,source,changed_at,actor_account_id) VALUES ('av1','m1',1,'joined','公開組','link','${now}','a1')`,
   `INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES ('se1','合成賽季','2026-01-01','2026-03-31','active','{"mode":"weekly","weekday":3,"time":"23:59"}','${now}','${now}')`,
   `INSERT INTO practice_days(id,season_id,practice_date,venue,closes_at,created_at,updated_at) VALUES ('pd1','se1','2026-01-03','大佳','2026-01-02T00:00:00.000Z','${now}','${now}')`,
   `INSERT INTO practice_intentions(practice_day_id,member_id,response,note,responded_at,updated_at,updated_by_account_id) VALUES ('pd1','m1','maybe','只能到十點；O''Hara','${now}','${now}','a1')`,
@@ -101,8 +106,8 @@ try {
   const objects = dir => manifest(dir).objects.map(item => [item.key, item.type, item.sha256]).sort();
   assert.deepEqual(objects(second), objects(first));
   assert.deepEqual(objects(first).map(item => item[0]), Object.values(keys).sort());
-  assert.equal(referencedObjects(b.db).length, 4);
-  console.log(`通過：${a.names.length} 個資料表的欄位、索引、外鍵、資料列與 3 個附件往返一致，密碼雜湊保留。`);
+  assert.equal(referencedObjects(b.db).length, 5);
+  console.log(`通過：${a.names.length} 個資料表的欄位、索引、外鍵、資料列與 4 個附件往返一致，密碼雜湊保留。`);
 
   // 驗證必須能發現缺檔、毀損、不一致。
   const broken = (label, pattern, damage) => {

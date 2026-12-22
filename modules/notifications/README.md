@@ -65,6 +65,7 @@ await notify(env, {
 |---|---|---|
 | `race.enrolled` | 幹部或站主 MCP 將隊員加入賽事名單 | modules/races/server.js |
 | `practice.*` | 練習意願開放、重新開放、截止異動、取消、恢復、地點異動；一次操作合併一則 | modules/training/server.js |
+| `activity.*` | 活動發布、異動、取消、恢復，幹部代為報名或取消 | modules/activities/ |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
 
 待各模組接入（觸發條件由負責人決定）：
@@ -77,7 +78,7 @@ await notify(env, {
 | 賽事 | 缺件、比賽異動（加入名單已完成） |
 | 財務 | 入帳確認、適當催繳（繳費登記已完成） |
 | 行政 | 重要公告、幹部事項 |
-| 活動 | 報名開放、異動及取消 |
+| 活動 | 到達開放時間、即將截止（需要排程） |
 
 ## API（須登入，收件人一律取自 session）
 

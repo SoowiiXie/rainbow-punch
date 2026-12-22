@@ -12,7 +12,7 @@ document.addEventListener('rp:viewer', ({ detail }) => {
 (() => {
   const loader = document.querySelector('#site-navigation-loading');
   if (!loader) return;
-  const pages = new Set(['/', '/official', '/campaign', '/river', '/dispatch', '/central', '/home', '/members', '/fees', '/race-entry', '/training']);
+  const pages = new Set(['/', '/official', '/campaign', '/river', '/dispatch', '/central', '/home', '/members', '/fees', '/race-entry', '/training', '/activities']);
   let showTimer;
   let hideTimer;
 

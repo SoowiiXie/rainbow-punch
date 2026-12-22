@@ -428,3 +428,13 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .training-page .admin-card h2{font-size:clamp(1.3rem,5vw,1.7rem);letter-spacing:0;margin-bottom:.6rem}
 .training-bar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.7rem .8rem calc(.7rem + env(safe-area-inset-bottom));border:1px solid var(--navy);border-radius:.4rem .4rem 0 0;background:#fff;box-shadow:0 -.3rem 1rem rgb(23 23 67/.15)}
 .training-next{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
+
+/* 活動卡片與封面 */
+.activity-list{display:grid;gap:.9rem;margin:1rem 0;padding:0;list-style:none}
+.activity-card{display:block;overflow:hidden;border:1px solid var(--line);border-radius:7px;background:#fff;text-decoration:none}.activity-card>div:last-child{padding:.8rem 1rem}.activity-card h3{font-size:1.2rem;margin-bottom:.4rem;overflow-wrap:anywhere}.activity-card p{margin:.3rem 0}.activity-card:hover h3{text-decoration:underline}
+.activity-cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#eeecfb}
+.activity-cover-empty{display:grid;place-items:center;padding:1rem;background:linear-gradient(135deg,#dfeafc,#eeecfb);color:var(--navy);font-size:1.7rem;font-weight:800;text-align:center}.activity-cover-empty[data-kind="race"]{background:linear-gradient(135deg,#ffe3da,#fff0c2)}
+.activity-tags{display:flex;flex-wrap:wrap;gap:.35rem}.activity-checks{margin:.3rem 0 .7rem;padding-left:0;list-style:none}
+.activity-detail .activity-cover{margin-bottom:1rem;border-radius:5px}.activities-page .admin-card h2{font-size:clamp(1.3rem,5vw,1.7rem);letter-spacing:0;margin-bottom:.6rem;overflow-wrap:anywhere}
+.category-row{grid-template-columns:minmax(0,1fr) 5rem;align-items:end;gap:.5rem;padding:.6rem 0;border-top:1px solid var(--line)}
+.activities-page h3{font-size:1.1rem;letter-spacing:0;margin:.9rem 0 .3rem}

@@ -2,7 +2,7 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、`training` 權限已完成，本文件已更新；7-2 起仍待實作。活動、行事曆、同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。新權限 activity 尚未實作；training 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、7-2 活動與賽事自主報名已完成，本文件已更新；7-3 起仍待實作。行事曆、同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
@@ -11,6 +11,7 @@
 | 首頁、主題與吉祥物 | [home](../modules/home/README.md) | /、/official、/campaign、/home | tests/themes.mjs、tests/portal.mjs |
 | 公告 | [notices](../modules/notices/README.md) | 首頁、/home、/central | tests/portal.mjs、tests/themes.mjs、tests/river.mjs |
 | 賽季、練習日與意願 | [training](../modules/training/README.md) | /training、/central | tests/training.mjs |
+| 活動與報名 | [activities](../modules/activities/README.md) | /activities、/central | tests/activities.mjs |
 | 排船 | [dispatch](../modules/dispatch/README.md) | /dispatch、/central | tests/dispatch.mjs |
 | 隊員主檔及照片 | [members](../modules/members/README.md) | /members、/register、/claim、/central | tests/members.mjs、tests/races.mjs、tests/dispatch.mjs |
 | 賽事及補件 | [races](../modules/races/README.md) | /central、/race-entry | tests/races.mjs、tests/portal.mjs |
@@ -49,15 +50,16 @@
 | 繳費 fees | `fee_items`、`fee_entries`、`fee_methods`；`memberFees()`、`feeOwed()` 供隊員首頁與 LINE Bot，MCP `fee_query`／`fee_manage`；`feeReminder()` 供隊員首頁 | LINE、MCP、首頁提醒 | test:fees、test:line、test:river、test:portal |
 | 排船 dispatch | `dispatch_practices`、`dispatch_boats`、發布快照、`publicDispatch()` | LINE、MCP、匯出 | test:dispatch、test:line、test:river |
 | 訓練 training | `seasons`、`practice_days`、`practice_intentions`；`trainingReminder()` 供待辦提醒；`practiceCandidates()`（7-4 排船）、`memberTrainingDays()`（7-3 行事曆）已提供、尚未被使用；有意願紀錄的隊員主檔不能刪除（檢查在 dispatch 的刪除動作） | 首頁提醒、LINE「我的提醒」、隊員刪除 | test:training、test:portal、test:beta-data |
+| 活動 activities | `activities`、`activity_registrations`；`saveRegistrations()`、`activityRow()`（賽事名單使用）；`activityRegistrationChanges()`、`activityRegistrationState()`（財務）與 `memberActivityEvents()`（7-3 行事曆）已提供、尚未被使用；使用 races 的 `saveRaceRoster()`、`memberRaceFields()` | 賽事、隊員刪除、MCP race_manage | test:activities、test:races、test:notifications |
 | LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴下列模組的共用函式，修改它們時請跑 test:line | 登入 | test:line、test:line-login |
-| 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；`ownRaces()`／`raceReminder()` 供隊員首頁與 LINE Bot；`raceLinkOf()` 供註冊流程 | 隊員、MCP、首頁提醒、登入、LINE | test:races、test:portal、test:line |
-| 公告 notices | `notices`、`visibleNotices(db, theme, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:themes、test:line |
+| 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；名單只能用 `saveRaceRoster()` 寫入；`ownRaces()`／`raceReminder()` 供隊員首頁與 LINE Bot；`raceLinkOf()` 供註冊流程 | 活動、隊員、MCP、首頁提醒、登入、LINE | test:races、test:activities、test:portal、test:line |
+| 公告 notices | `notices`、`notice_categories`、`visibleNotices(db, theme, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:themes、test:line |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`） | 訓練、繳費、賽事、LINE Bot「我的提醒」 | test:portal、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations` | LINE（天氣）、MCP、匯出 | test:river、test:river-weather、test:line |
-| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push |
+| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練、活動呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push |
 | 即時事件 realtime | `realtimePublish()`、`realtimeRecheck()`、`background()`；前端事件 `rp:realtime`、`rp:session`；wrangler.jsonc 的 `REALTIME` 綁定 | 通知、登入（登出、改密碼、帳號管理）、日後排船與公告 | test:notifications |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
-| 共用介面 shared | `shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
+| 共用介面 shared | `shared/time.js`（台灣日期時間）、`shared/categories.js` 與 `category-admin.js`（公告、活動分類）、`shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
 | Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
 
 此表由站主統籌（`module-map.md` 屬站主管理）。功能負責人發現相依變更時，通知站主更新，或經站主授權後與功能程式同批修改。此表依各模組 README 與程式引用整理，若發現遺漏請回報。
