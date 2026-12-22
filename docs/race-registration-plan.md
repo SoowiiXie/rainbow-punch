@@ -73,7 +73,7 @@
 
 ## 部署及驗收
 
-正式部署分支 main；cloudflare-production 已退役。站主及受站主直接委託的 AI 可直接推 main；隊員及其 AI 目前仍分支 PR 至 main。未來功能負責人直推權限另待站主決定。Commit 格式「工具名稱：繁體中文」。部署／快取可能延遲。
+正式部署分支 main；cloudflare-production 已退役。站主及受站主直接委託的 AI 可直接推 main；功能負責人及其 AI 依 2026/12/21 資訊組會議分工可直推自己負責的功能，規則見 [功能負責人與直推規範](module-ownership.md)。Commit 格式「工具名稱：繁體中文」。部署／快取可能延遲。
 
 `npm run test:races` 為合成資料 API 測試，並非瀏覽器表單測試；曾有 field_undefined 導致補件未儲存，但 API 測試未發現，後由 Muse 修正且站主實測成功。交接須區分程式碼查核、API 測試、站主實際操作結果。真人資料須等會議結論及上線驗收；不以八階段完成等同已可正式收件。
 
