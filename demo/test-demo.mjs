@@ -170,8 +170,17 @@ await boss('/api/admin/export');
 passed.push('河道鏡頭修改、業務匯出；LINE 未設定');
 
 // 訪客持展示超管密碼可做的破壞，改標籤重新初始化後要完全還原。
-await boss('/api/password', { method: 'POST', body: { current: passwords.demo_super, password: 'changed-by-visitor' } });
-sqlite.prepare("UPDATE accounts SET password_hash='broken', active=0 WHERE username='demo_officer'").run();
+// 透過 API 接管：另建超管，停用原超管、改名並停用賽務帳號。
+await boss('/api/admin/accounts', { method: 'POST', status: 201, body: { username: 'intruder', position: '訪客', role: 'super', password: 'intruder-pass' } });
+const intruder = client();
+await intruder('/api/session', { method: 'POST', body: { username: 'intruder', password: 'intruder-pass' } });
+await intruder('/api/password', { method: 'POST', body: { current: 'intruder-pass', password: 'intruder-pass-2' } });
+await intruder('/api/session', { method: 'POST', body: { username: 'intruder', password: 'intruder-pass-2' } });
+const account = username => one('SELECT id FROM accounts WHERE username=?', username).id;
+await intruder('/api/admin/accounts/' + account('demo_officer'), { method: 'PATCH', body: { username: 'taken_over', active: false } });
+await intruder('/api/admin/accounts/' + account('demo_super'), { method: 'PATCH', body: { active: false } });
+await client()('/api/session', { method: 'POST', status: 401, body: { username: 'demo_super', password: passwords.demo_super } });
+sqlite.prepare("DELETE FROM accounts WHERE username IN ('demo_super','taken_over')").run(); // 模擬帳號被刪除
 assert.ok(one('SELECT COUNT(*) AS n FROM demo_objects').n > 0);
 const next = build('v2');
 const fresh = memoryD1();
