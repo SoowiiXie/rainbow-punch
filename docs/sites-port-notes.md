@@ -1,6 +1,6 @@
 # 1.0 移植獨立 ChatGPT Sites 注意事項
 
-更新：2026/12/22（Claude 依程式碼評估；未實際在 Sites 建置或部署）。供第 3 項「封存與展示版」接手使用；正式站不需為此先行重構。
+更新：2026/12/22（Claude 依程式碼分析與本機測試；未實際在 Sites 建置或部署）。供第 3 項「封存與展示版」接手使用；正式站不需為此先行重構。
 
 ## 不可帶入展示版
 
@@ -13,8 +13,8 @@
 
 | 相依 | 位置 | 展示版處理 |
 |---|---|---|
-| D1（`DB`） | 全部功能；`drizzle/` | `.openai/hosting.json` 已宣告 `d1: DB`。依序套用 migrations（只含結構、舊資料搬移與三種繳費方式），再灌合成資料。需確認 Sites 的 D1 支援 `batch` 與 `changes()` 語意。 |
-| R2（`ATTACHMENTS`） | 照片、附件、繳費證明 | `hosting.json` 為 `r2: null`。介面保留，上傳／下載回 503 原因；若資料庫有附件列但無 R2，縮圖會是破圖，需提供合成圖或佔位處理。 |
+| D1（`DB`） | 全部功能；`drizzle/` | `.openai/hosting.json` 已宣告 `d1: DB`。依序套用 migrations（只含結構、舊資料搬移與三種繳費方式），再套用展示分支產生的 seed。需確認 Sites 的 D1 支援 `batch` 與 `changes()` 語意。 |
+| R2（`ATTACHMENTS`） | 照片、附件、繳費證明 | `hosting.json` 為 `r2: null`。正式原始碼下上傳／下載回 503；展示分支以合成附件解決縮圖。 |
 | Cloudflare Worker | `worker/`、`scripts/build.sh`、`CF-Connecting-IP`（限流，缺少時記為 `unknown`） | 確認 Sites 的 Worker 相容性。`build.sh` 只在 `WORKERS_CI=1` 且 main 時跑遠端 migration。 |
 | 正式網域 | `modules/home/themes.js` 的 `publicSiteOrigin`（og 標籤、主題網址、LINE 訊息連結）；`tests/line.mjs`、`tests/themes.mjs` 有斷言 | 移植時改成展示網址，測試一併調整。 |
 | 對外連結 | 首頁／導覽的 LINE Bot `@838rusyp`、Instagram、貼圖商店 | 決定保留或標示為正式隊伍連結。 |
@@ -26,9 +26,39 @@
 | 首位超管 | `BOOTSTRAP_CODE`、`/central?setup=1` | 展示版另設新值。 |
 | 河道鏡頭 | `RIVER_INITIAL_CAMERAS` | 可用合成內容；未設影像時顯示佔位框。 |
 
-## 合成資料要涵蓋
+## 功能對照表
 
-LINE 頭像欄位只在「已綁定」時出現，需灌合成的 `line_bindings`、`account_line_logins`；繳費公開頁在沒有項目時不展開後續區塊，需灌合成費用項目與名單。另備公告、排船場次、賽事／報名／照片、繳費紀錄與鏡頭。
+依程式分析整理；「沿用」指程式碼層面不需修改，Sites 上是否可執行仍需實測。所有功能都依賴 D1（`DB`）。
+
+| 功能與檔案 | 頁面／API | 資料表 | 變數與外部服務 | 沿用 | 需調整或佔位 |
+|---|---|---|---|---|---|
+| 首頁、公告、主題：`modules/home/*`、`modules/notices/*` | `/`、`/official`、`/campaign`；`/api/notices`、`/api/admin/notices`、`/api/admin/theme` | `notices`、`site_settings` | 靜態圖 `web/campaign/` | 全部 | 正式網域、對外連結 |
+| 登入與權限：`auth/*`、`shared/actor.js` | `/central`；`/api/setup`、`/api/session`、`/api/password`、`/api/logout`、`/api/admin/accounts`、`/api/admin/audit` | `accounts`、`sessions`、`login_limits`、`audit_log` | `BOOTSTRAP_CODE` | 全部（PBKDF2、角色 `super`／`admin`、強制改密碼） | 合成帳號；確認 HTTPS（`__Host-` cookie）、Origin 檢查、PBKDF2 十萬次的 CPU 限制 |
+| LINE Login：`auth/line-login.js` | `/line/login`、`/line/login/callback`；`/api/line-login`（`/unlink`） | `account_line_logins`、`sessions` | `LINE_LOGIN_CHANNEL_ID`／`SECRET` | 介面與未啟用提示 | 不設定 |
+| LINE Bot：`modules/line/server.js` | `/line/webhook` | `line_bindings`、讀取公告／排船／繳費／隊員 | `LINE_CHANNEL_SECRET`／`ACCESS_TOKEN` | 程式保留 | 不設定，webhook 回 404；無網頁入口需佔位 |
+| 排船：`modules/dispatch/*`、`shared/dispatch-helpers.js` | `/dispatch`；`/api/dispatch`、`/api/admin/dispatch/*` | `dispatch_members`、`dispatch_practices`、`dispatch_boats`、`dispatch_publications`、`site_settings` | 無（手動、貼上匯入） | 編排、發布、匯出；需 D1 `json_each`／`json_extract` | 合成場次 |
+| Google Sheets：`modules/dispatch/sheets.js` | `/api/admin/dispatch/sheet`、`sheet/test`、`sheet/read` | `site_settings` | `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 停用提示 | 不設定 |
+| 隊員清單：`modules/members/*` | `/members`（含 POST 自助修改）；`/api/admin/member-profiles` | `dispatch_members`、`member_profiles`、`line_bindings` | `CF-Connecting-IP` 限流 | 全部 | 無此標頭時所有訪客共用限流額度 |
+| 照片上傳：`modules/members/attachments.js` | `/api/admin/member-profiles/:id/attachments`、`/api/admin/races/:id/…/attachments` | `member_race_attachments` | R2 `ATTACHMENTS` | 權限、格式與 5MB 檢查 | 展示分支提供合成圖；上傳需真正的 R2 |
+| 賽事與補件：`modules/races/*` | `/central`、`/race-entry/*`；`/api/admin/races/*` | `race_events`、`race_entries`、`race_officers`、`race_links` | R2 | 賽事、名單、限時連結 | 連結網址取自請求 origin，不需改 |
+| 繳費與財務：`modules/fees/*` | `/fees`；`/api/fees`、`/api/admin/fees/*` | `fee_items`、`fee_entries`、`fee_methods`、`site_settings` | R2（證明） | 名單、金額、手動登記、CSV | 送出證明需 R2 |
+| 河道監控：`modules/river/*` | `/river`；`/api/river`、`/api/river/cards`、`/api/admin/river` | `river_cameras` | `RIVER_INITIAL_CAMERAS`、Open-Meteo、外部影像 | 版面與天氣 | 合成鏡頭、影像佔位 |
+| MCP：`mcp/*` | `/mcp`、`/_sites/mcp` | 多表 | `RP_MCP_OWNER_EMAIL`、`RP_CLOUDFLARE_HOSTED`、`RP_MCP_RELAY_*` | `/mcp` 工具 | 不帶轉送變數；Sites 身分標頭待實測 |
+| 業務匯出：`modules/export/*` | `/api/admin/export` | 部分資料表 | 無 | 全部 | 非完整備份，見 [備份與還原](backup-restore.md) |
+
+## 已準備的移植分支
+
+`demo/sites-port`（基底 `30b4b46`，只新增 `demo/` 與 `.gitignore` 一行，**不併入 main**）：合成資料、合成附件、展示版建置與自我檢查。用法見該分支 `demo/README.md`。
+分支上的建置包裝會忽略 MCP 轉送變數，並在沒有 R2 時提供合成附件、讓上傳明確回 503。
+
+## 必須在 Sites 實際環境確認
+
+1. 能否部署本 Worker 格式，以及是否讀 `dist/`（分支預設輸出 `dist-demo/`，可用 `DEMO_OUT=dist`）。
+2. D1 是否依序套用 `drizzle/*.sql`（含展示 seed），及 `batch`、`changes()`、JSON 函式行為。
+3. 是否提供 R2；沒有則上傳維持停用。
+4. 能否設定環境變數、`/mcp` 身分標頭、對外連線（Open-Meteo）。
+5. 取得網址後以 `DEMO_SITE_ORIGIN` 重新建置。
+6. 展示帳號是否公開、公開聲明與重設頻率（阿水決定）。
 
 ## 展示版驗收
 
