@@ -94,7 +94,7 @@ for (const [page, active, theme] of [
   const activeLink = nav.split(`href="${active}" aria-current="page">`)[1]?.split('</a>')[0] ?? '';
   assert.match(activeLink, /^<span class="nav-current-mark"><svg class="nav-icon"/, theme);
   assert.match(activeLink, /<img class="nav-active-icon" src="\/campaign\/loading-dragon-boat\.svg\?v=2" alt="">/, theme);
-  assert.equal((nav.match(/<svg class="nav-icon"/g) ?? []).length, 7);
+  assert.equal((nav.match(/<svg class="nav-icon"/g) ?? []).length, 8);
 }
 for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=campaign']]) {
   const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
