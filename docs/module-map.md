@@ -2,7 +2,7 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-7 已完成，本文件已更新；7-8 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-8 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
@@ -53,7 +53,7 @@
 | 訓練 training | `seasons`、`practice_days`、`practice_intentions`；`trainingReminder()` 供待辦提醒；`memberTrainingDays()` 供行事曆；`practiceCandidates()` 供排船板；出席 `practice_attendance` 與 `attendanceRecords()`、出席率 `memberSeasonAttendance()` 與前端 `window.rpAttendance.mount()`（7-7）、`trainingAttendanceForFinance()`（財務）、`markAttendance()`（7-8）；使用 dispatch 的 `practiceBoatRoster()`；有意願紀錄的隊員主檔不能刪除（檢查在 dispatch 的刪除動作） | 首頁提醒、LINE「我的提醒」、隊員刪除 | test:training、test:attendance、test:attendance-stats、test:portal、test:beta-data |
 | 活動 activities | `activities`、`activity_registrations`；`saveRegistrations()`、`activityRow()`（賽事名單使用）；`activityRegistrationChanges()`、`activityRegistrationState()`（財務）已提供、尚未被使用；`memberActivityEvents()` 供行事曆；使用 races 的 `saveRaceRoster()`、`memberRaceFields()` | 賽事、隊員刪除、MCP race_manage | test:activities、test:races、test:notifications |
 | 個人行事曆 calendar | `calendarProviders`（新增來源）、`calendarExport()`（活動詳情使用）、前端 `window.rpCalendar.mount()`；沒有資料表。使用 training 的 `memberTrainingDays()` 與意願 API、activities 的 `memberActivityEvents()` | 活動、排船、隊員首頁 | test:calendar、test:activities |
-| LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴下列模組的共用函式，修改它們時請跑 test:line | 登入 | test:line、test:line-login |
+| LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴各模組的共用函式：7-8 起另使用 home `nextPractice()`、training `memberTrainingDays()`／`memberSeasonAttendance()`／`markAttendance()`、activities `memberActivities()`、calendar `calendarEntries()`；群組點名設定在 `site_settings` 的 `line.attendance_group:*` | 登入、訓練 | test:line、test:line-training、test:line-login |
 | 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；名單只能用 `saveRaceRoster()` 寫入；`ownRaces()`／`raceReminder()` 供隊員首頁與 LINE Bot；`raceLinkOf()` 供註冊流程 | 活動、隊員、MCP、首頁提醒、登入、LINE | test:races、test:activities、test:portal、test:line |
 | 公告 notices | `notices`、`notice_categories`、`visibleNotices(db, theme, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:themes、test:line |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`）；`homeSummary()` 使用 fees `feeSummary()`、activities `memberActivities()` 與 `rpActivityCards`、training `memberTrainingDays()`、dispatch `memberPublications()`、notices `visibleNotices()`、river `riverForecastPlace()`，以及三個前端元件 | 訓練、繳費、賽事、LINE Bot「我的提醒」 | test:home、test:portal、test:line |

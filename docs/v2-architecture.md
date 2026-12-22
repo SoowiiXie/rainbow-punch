@@ -4,7 +4,7 @@
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-7 已完成，本文件已更新；7-8 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/23）：7-1～7-8 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -341,7 +341,7 @@ erDiagram
 | 幹部帳號連結主檔 | 超管在「帳號與權限」連結；帳號 ID、角色、密碼、LINE 不變 | auth/accounts.js `manageAccountLinks()` |
 | 權限指派 | 超管設定等級與功能權限；移除權限即登出，改變等級時清空舊權限 | auth/accounts.js、[權限說明](permissions.md) |
 | 忘記密碼 | 重新登入 LINE（核對 `auth_time`）→ 10 分鐘一次性授權 → 新密碼；原 session 全部失效 | auth/password-reset.js |
-| LINE Bot 身分 | 私訊 user ID → `account_line_logins` → 帳號 → 主檔，每次重新查詢；群組一律視為訪客 | modules/line/server.js `lineSelf()` |
+| LINE Bot 身分 | 私訊 user ID → `account_line_logins` → 帳號 → 主檔，每次重新查詢；群組一律視為訪客，只有超管啟用的群組可由具 `training` 的幹部點名 | modules/line/server.js `lineSelf()`、attendance.js |
 
 通知：
 

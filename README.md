@@ -104,6 +104,7 @@ npm run test:fees
 npm run test:line
 npm run test:themes
 npm run test:home
+npm run test:line-training
 npm run test:training
 npm run test:activities
 npm run test:calendar
@@ -280,6 +281,8 @@ LINE 官方帳號「歐噴槳」讓隊員在 LINE 直接查公告、排船、天
 | `排船［日期］`、`我的船次` | 本人已公布的船次與自己的座位（限私訊） |
 | `我的綁定` | 查看 LINE、網站帳號與隊員資料是否已連結，僅限私人聊天 |
 | `我的資料`（`隊員`）、`改體重`、`改槳側`、`改暱稱` | 查看與修改本人一般資料，僅限私人聊天 |
+| `我的練習`、`我的活動`、`我的出席`、`我的行事曆` | 本人摘要與前往網站的按鈕，僅限私人聊天 |
+| `阿水未到`、`阿水請假`、`阿水到了` | 訓練幹部在超管啟用的群組登記出席例外，見 [LINE 模組](modules/line/README.md#群組點名) |
 | `我的繳費`、`我的賽事`、`我的提醒` | 本人的繳費狀態、賽事缺件與待辦，只讀；登記與補件在網站完成；僅限私人聊天 |
 
 圖文選單六格依序為公告、排船、天氣、隊員、我的繳費、說明，只能在 LINE 官方帳號後台編輯；修改指令名稱時需同步修改選單動作文字與 `lineHelpMessage()`。
@@ -287,7 +290,7 @@ LINE 官方帳號「歐噴槳」讓隊員在 LINE 直接查公告、排船、天
 ### 身分與隱私
 
 - 以網站的 LINE 登入辨識本人：用 LINE 註冊或綁定網站帳號後，Bot 直接認得，不需要另外綁定；解除 LINE 或停用帳號後立即失效。原本的「綁定 編號 暱稱」已停用。
-- 群組只回公開資訊，私人聊天才依身分提供隊內公告與本人資料。
+- 群組只回公開資訊與點名的操作結果，私人聊天才依身分提供隊內公告與本人資料。
 - 不提供他人資料，也不顯示證號、聯絡方式、照片、繳費證明或 LINE user ID。
 
 ### 技術組成
@@ -295,7 +298,7 @@ LINE 官方帳號「歐噴槳」讓隊員在 LINE 直接查公告、排船、天
 - 程式在 [`modules/line/server.js`](modules/line/server.js)，路由 `POST /line/webhook`。以 Channel Secret 對原始請求做 HMAC-SHA256 簽章驗證；未設定 Secrets 時回 404，不影響網站。
 - `LINE_CHANNEL_SECRET` 與 `LINE_CHANNEL_ACCESS_TOKEN` 存放於 Cloudflare Secrets，不進 Git。
 - 沒有專用資料表；舊的 `line_bindings`（`drizzle/0024`、`0025`）已停用，只留紀錄。跨模組相依見[模組索引](docs/module-map.md)。
-- 測試：`npm run test:line`（合成簽章與事件，不連 LINE）。
+- 測試：`npm run test:line`、`npm run test:line-training`（合成簽章與事件，不連 LINE）。
 - 需求、各階段進度與接手位置見 [`docs/line-bot-plan.md`](docs/line-bot-plan.md)，下一階段為公告推播到指定群組（低優先）。
 
 </details>

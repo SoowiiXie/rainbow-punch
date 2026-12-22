@@ -65,6 +65,8 @@
     "mcp/schema.js",
     "mcp/server.js",
     "modules/line/server.js",
+    "modules/line/personal.js",
+    "modules/line/attendance.js",
     "shared/page-shell.js",
     "modules/notices/public.js",
     "shared/layout.js",

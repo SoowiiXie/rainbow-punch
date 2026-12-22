@@ -18,7 +18,7 @@ async function lineSignatureValid(secret, raw, signature) {
 // ---- 身分 ----
 // 正式身分只有一種：私人聊天的 LINE user ID（webhook 已驗簽）→ account_line_logins → accounts → 隊員主檔。
 // 每次指令都重新查詢，停用、解除 LINE 或改綁後立即失效。舊的 line_bindings 只留紀錄，不讀取、不授權。
-// 群組與多人聊天一律視為訪客，不查詢發話者身分。
+// 群組與多人聊天一律視為訪客，不查詢發話者身分；唯一例外是超管啟用的群組點名（attendance.js），只用來驗權。
 const linePrivate = event => event.source?.type === 'user' && Boolean(event.source.userId);
 async function lineAccount(env, event) {
   if (!linePrivate(event)) return null;
@@ -296,13 +296,17 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
   lineHelpBubble(3, '隊員專屬功能', '#1971c2', [
     lineHelpItem('我的資料', '編號、暱稱、體重與槳側'),
     lineHelpItem('我的繳費', '應繳項目與繳費狀態'),
-    lineHelpItem('我的船次', '已公布的船次與自己的座位'),
+    lineHelpItem('我的練習', '下一次練習與填寫的意願'),
+    lineHelpItem('我的排船', '已公布的船次與自己的座位（也可說「我的船次」）'),
+    lineHelpItem('我的活動', '已報名與還沒回覆的活動'),
+    lineHelpItem('我的行事曆', '未來兩週的練習、船次與活動'),
+    lineHelpItem('我的出席', '本季出席率'),
     lineHelpItem('我的賽事', '參加的賽事與尚缺資料'),
     lineHelpItem('我的提醒', '練習意願、待繳款項與賽事缺件一次看'),
     lineHelpItem('改體重 65', '修改體重'),
     lineHelpItem('改槳側 左', '修改槳側（左、右、均可）'),
     lineHelpItem('改暱稱 新暱稱', '修改暱稱'),
-    lineHelpNote('需先用 LINE 註冊網站帳號，並在私人聊天使用。')], lineHelpLinks([['我的資料', lineSite('/members')], ['補件', lineSite('/race-entry')]])),
+    lineHelpNote('需先用 LINE 註冊網站帳號，並在私人聊天使用。訓練幹部的群組點名請傳「點名說明」。')], lineHelpLinks([['我的資料', lineSite('/members')], ['補件', lineSite('/race-entry')]])),
 ] } }];
 
 // 指令與參數之間通常要空一格；沒空格時，只有參數形式明確（日期、數字等）才接受，避免群組閒聊被誤觸發。
@@ -331,11 +335,17 @@ async function lineCommand(raw, event, env) {
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env, event);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
   const privateChat = linePrivate(event);
+  if (command === '我的練習' || (command === '練習' && privateChat)) return linePractices(env, event);
+  if (command === '我的活動' || (command === '活動' && privateChat)) return lineActivities(env, event);
+  if (command === '我的出席' || (['出席', '出席率'].includes(command) && privateChat)) return lineAttendanceSummary(env, event);
+  if (command === '我的行事曆' || (command === '行事曆' && privateChat)) return lineCalendar(env, event);
   for (const [name, field, loose] of [['改體重', 'weight', lineLoose.weight], ['改槳側', 'preference', lineLoose.side],
     ['改暱稱', 'nickname', privateChat ? /^\S/ : null]]) {
     const argument = lineArgument(text, name, loose);
     if (argument !== undefined) return lineEditMember(env, event, field, argument);
   }
+  const attendance = await lineAttendanceCommand(env, event, text);
+  if (attendance !== undefined) return attendance;
   if (command === '解除綁定') return lineUnbind();
   if (['我的綁定', '綁定狀態'].includes(command)) return lineBindingStatus(env, event);
   if (['我的繳費', '繳費狀態'].includes(command) || (command === '繳費' && privateChat)) return lineFees(env, event);
