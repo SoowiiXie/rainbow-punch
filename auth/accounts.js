@@ -1,8 +1,10 @@
 async function manageAccounts(db, method, id, reset, account, body) {
   requireValue(account.role === 'super', 403, '僅超級管理員可以管理職位帳號。');
   if (!id && method === 'GET') {
-    const rows = await sql(db, 'SELECT ' + accountFields + ' FROM accounts ORDER BY active DESC, role DESC, username').all();
-    return json({ accounts: rows.results.map(accountView) });
+    // 僅此超管列表附 LINE 綁定的名稱與頭像供核對；不輸出 LINE user ID。
+    const rows = await sql(db, 'SELECT ' + accountFields + ',l.account_id AS line_bound,l.line_name,l.line_picture FROM accounts LEFT JOIN account_line_logins l ON l.account_id=accounts.id ORDER BY active DESC, role DESC, username').all();
+    return json({ accounts: rows.results.map(row => ({ ...accountView(row),
+      line: row.line_bound ? { name: row.line_name, picture: row.line_picture } : null })) });
   }
   const actor = actorBindings(account);
   if (!id && method === 'POST') {

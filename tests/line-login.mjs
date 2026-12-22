@@ -31,6 +31,7 @@ let subject = 'U-owner';
 let pending;
 let tokenFails = false;
 let wrongNonce = false;
+let picture = 'https://evil.example/x.png';
 const lineCalls = [];
 globalThis.fetch = async (url, init) => {
   const fields = Object.fromEntries(init.body);
@@ -45,7 +46,7 @@ globalThis.fetch = async (url, init) => {
   }
   assert.equal(String(url), 'https://api.line.me/oauth2/v2.1/verify');
   assert.equal(fields.nonce, pending.get('nonce'));
-  return Response.json({ sub: subject, aud: '1234567890', nonce: wrongNonce ? 'other' : fields.nonce, name: ' 合成 LINE ' });
+  return Response.json({ sub: subject, aud: '1234567890', nonce: wrongNonce ? 'other' : fields.nonce, name: ' 合成 LINE ', picture });
 };
 
 async function call(path, { cookie, body, e = env } = {}) {
@@ -121,6 +122,14 @@ assert.equal(bindings().length, 0);
 // 綁定後可用 LINE 登入原帳號，角色不變。
 assert.equal(location(await authorize({ cookie: owner, mode: 'link' })), '/central?admin=password&line=linked');
 assert.equal(bindings()[0].line_name, '合成 LINE');
+assert.equal(bindings()[0].line_picture, null, '非 LINE 圖床網址不儲存');
+picture = 'https://profile.line-scdn.net/abc';
+assert.equal(location(await authorize()), '/central');
+assert.equal(bindings()[0].line_picture, picture, 'LINE 登入時補齊頭像');
+const list = (await (await call('/api/admin/accounts', { cookie: owner })).json()).accounts;
+assert.deepEqual(list.find(a => a.username === 'test-owner').line, { name: '合成 LINE', picture });
+assert.equal(list.find(a => a.username === 'test-staff').line, null);
+assert.ok(!JSON.stringify(list).includes('U-owner'), '列表不輸出 LINE user ID');
 const status = await (await call('/api/line-login', { cookie: owner })).json();
 assert.equal(status.linked.name, '合成 LINE');
 assert.ok(!JSON.stringify(status).includes('U-owner'), '不輸出 LINE user ID');

@@ -1,6 +1,6 @@
 # LINE Login 設定、行為與整合評估
 
-更新：2026/12/22（Claude）。程式在 `auth/line-login.js`，資料表 `account_line_logins`（`drizzle/0026`）。
+更新：2026/12/22（Claude）。程式在 `auth/line-login.js`，資料表 `account_line_logins`（`drizzle/0026`、`0027`）。
 
 ## 站主設定步驟（一次性）
 
@@ -27,7 +27,8 @@
 - 一個 LINE 對一個帳號，不覆蓋既有綁定。有多個職位帳號的人只能讓其中一個綁自己的 LINE。
 - 待修改密碼的帳號須先改密碼才能綁定；停用帳號不能登入。
 - **超級管理員重設某帳號密碼（含 MCP）會同時解除該帳號的 LINE 綁定**，供交接或收回帳號。只改登入名稱、職位或停用不會解除；交接時請重設密碼。
-- 只保存 LINE user ID（`sub`）、顯示名稱與綁定時間，不保存 LINE token、頭像或 Email；不輸出 user ID。
+- 保存 LINE user ID（`sub`）、顯示名稱、頭像網址（僅 LINE 官方圖床）與綁定時間；不保存 LINE token 或 Email，不複製圖檔。名稱與頭像於每次 LINE 登入時更新。
+- 超級管理員可在「職位帳號」列表看到各帳號綁定的 LINE 名稱與頭像，供交接核對；不輸出 user ID。解除綁定即整列刪除。
 - 依官方流程使用 state、nonce、PKCE，並向 LINE 驗證 ID Token。
 - 手機自動登入偶爾失敗（多見於 iOS 換了瀏覽器）時，畫面會請使用者再按一次；第二次改用 LINE 一般登入畫面。
 

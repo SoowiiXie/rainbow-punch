@@ -19,7 +19,7 @@ async function showAccounts() {
   session.accounts = accounts;
   panel.innerHTML = `<section class="admin-card" id="editor"><h2>建立職位帳號</h2>${accountForm()}</section>
 <section class="admin-card"><h2>職位帳號</h2><ul class="admin-list">${session.accounts.map(a => `<li>
-<strong>${esc(a.position)}</strong><p>${esc(a.username)} · ${roleName(a.role)} · ${a.active ? '啟用' : '停用'}${a.mustChange && a.active ? ' · 待修改密碼' : ''}</p>
+<strong>${esc(a.position)}</strong><p>${esc(a.username)} · ${roleName(a.role)} · ${a.active ? '啟用' : '停用'}${a.mustChange && a.active ? ' · 待修改密碼' : ''}</p>${a.line ? lineIdentityRow(a.line, 'LINE 已綁定') : ''}
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-account" data-id="${a.id}">編輯</button>
 ${a.id === session.account.id ? '' : `<button type="button" class="subtle" data-action="reset" data-id="${a.id}">重設密碼</button>`}</div></li>`).join('')}</ul></section>`;
 }
@@ -46,6 +46,10 @@ const lineMessages = {
   failed: ['無法向 LINE 確認身分，請稍後再試。', true],
   unavailable: ['LINE 登入尚未設定。', true],
 };
+
+function lineIdentityRow(line, label) {
+  return `<div class="member-line">${line.picture ? `<img class="member-thumb" src="${esc(line.picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}<span class="member-line-name">${label}${line.name ? '：' + esc(line.name) : ''}</span></div>`;
+}
 
 function takeLineResult() {
   const url = new URL(location.href);
@@ -84,7 +88,7 @@ async function showLineSettings() {
   const state = await lineLoginState();
   if (!state || !card?.isConnected || (!state.enabled && !state.linked)) return;
   card.innerHTML = state.linked
-    ? `<h2>LINE 登入</h2><p>已綁定${state.linked.name ? '：' + esc(state.linked.name) : ''}。要更換 LINE 請先解除綁定。</p>
+    ? `<h2>LINE 登入</h2>${lineIdentityRow(state.linked, '已綁定')}<p>要更換 LINE 請先解除綁定。</p>
 <div class="admin-actions"><button type="button" class="subtle" data-action="line-unlink">解除 LINE 綁定</button></div>`
     : `<h2>LINE 登入</h2><p>綁定自己的 LINE 後，可直接用 LINE 登入這個帳號，權限不變；帳號密碼仍可使用。</p>
 <div class="admin-actions">${lineLoginLink('link', '綁定 LINE')}</div>`;

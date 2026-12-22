@@ -58,7 +58,8 @@ async function lineIdentity(env, url, code, nonce, verifier) {
     if (!token?.id_token) return null;
     const claims = await post(lineVerifyApi, { id_token: token.id_token, client_id: env.LINE_LOGIN_CHANNEL_ID, nonce });
     if (!claims?.sub || claims.aud !== env.LINE_LOGIN_CHANNEL_ID || claims.nonce !== nonce) return null;
-    return { sub: claims.sub, name: typeof claims.name === 'string' ? claims.name.trim().slice(0, 100) : '' };
+    // 頭像網址沿用 LINE Bot 的 lineAvatarUrl()，只收 LINE 官方圖床。
+    return { sub: claims.sub, name: typeof claims.name === 'string' ? claims.name.trim().slice(0, 100) : '', picture: lineAvatarUrl(claims.picture) };
   } catch (error) {
     console.error('LINE Login failed', error?.name);
     return null;
@@ -83,7 +84,7 @@ async function lineLoginCallback(request, env, url) {
     const account = await sql(db, 'SELECT a.id,a.username FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1 AND a.must_change=0 AND a.auth_version=s.auth_version', session, Date.now()).first();
     if (!account) return done('session');
     const results = await db.batch([
-      sql(db, 'INSERT OR IGNORE INTO account_line_logins(account_id,line_sub,line_name,linked_at) VALUES (?,?,?,?)', account.id, identity.sub, identity.name || null, timestamp()),
+      sql(db, 'INSERT OR IGNORE INTO account_line_logins(account_id,line_sub,line_name,line_picture,linked_at) VALUES (?,?,?,?,?)', account.id, identity.sub, identity.name || null, identity.picture, timestamp()),
       auditAfterWrite(db, account, ['account.line_linked'], account.username),
     ]);
     return done(results[0].meta.changes === 1 ? 'linked' : 'taken');
@@ -91,6 +92,8 @@ async function lineLoginCallback(request, env, url) {
   const account = await sql(db, 'SELECT a.* FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE l.line_sub=?', identity.sub).first();
   if (!account) return done('unlinked');
   if (!account.active) return done('inactive');
+  // 每次 LINE 登入順便更新名稱與頭像（含補齊早期沒有頭像的綁定）。
+  await sql(db, 'UPDATE account_line_logins SET line_name=?,line_picture=? WHERE account_id=?', identity.name || null, identity.picture, account.id).run();
   const issued = await issueSession(db, account);
   return lineRedirect('/central', clear, issued.headers.get('Set-Cookie'));
 }
@@ -103,8 +106,8 @@ async function lineLoginRoute(request, env, url) {
 // 登入頁用來決定是否顯示按鈕；已登入者另外取得自己的綁定狀態（不回傳 LINE user ID）。
 async function lineLoginStatus(request, env) {
   const account = await getSession(env.DB, request);
-  const row = account && await sql(env.DB, 'SELECT line_name,linked_at FROM account_line_logins WHERE account_id=?', account.id).first();
-  return json({ enabled: lineLoginEnabled(env), linked: row ? { name: row.line_name, linkedAt: row.linked_at } : null });
+  const row = account && await sql(env.DB, 'SELECT line_name,line_picture,linked_at FROM account_line_logins WHERE account_id=?', account.id).first();
+  return json({ enabled: lineLoginEnabled(env), linked: row ? { name: row.line_name, picture: row.line_picture, linkedAt: row.linked_at } : null });
 }
 
 async function lineLoginUnlink(db, account) {
