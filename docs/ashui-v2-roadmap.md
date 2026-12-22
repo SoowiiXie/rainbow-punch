@@ -25,13 +25,25 @@
 
 以上是開發順序，不是要求所有工作串行；其他負責人的獨立功能可照常開發。進入下一階段由阿水決定，執行者更新相關項目的實際進度、commit／版本及未完成事項即可，不須頻繁重寫文件。
 
-## 第 2 項待阿水處理
+## 第 2 項進度
 
-- [ ] 在歐噴槳 Messaging API Channel 的同一 Provider 建立 LINE Login Channel（Web app），設定 Callback URL，並改為 Published。
-- [ ] Cloudflare 新增 Secrets `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`。
-- [ ] 實機驗收：帳密登入、綁定、LINE 登入、解除綁定（手機與電腦）。
+- [x] LINE Login Channel 建立並改為 Published，Cloudflare Secrets 已設定。
+- [x] 阿水實機確認綁定與 LINE 登入成功（2026/12/22）。
+- [ ] LINE Login Channel 的 Linked LINE Official Account 選擇歐噴槳，讓授權畫面可順便加好友。
+- [ ] 解除／重新綁定及加好友選項實機確認。
 
 步驟、行為與 LINE Bot 整合評估見 [LINE Login](line-login.md)。
+
+## LINE 後續事項（2026/12/22 與阿水討論）
+
+| 事項 | 安排 |
+|---|---|
+| 登入時順便加歐噴槳好友 | 第 2 項內完成（程式已加，待上方 LINE 後台設定） |
+| Bot 隊員綁定併入登入身分 | 阿水確認要做；需先有帳號與隊員主檔的關聯，於第 4、5 項設計實作。現行編號＋暱稱綁定不能當身分證明 |
+| 一人一帳號、職位改為角色指派 | 第 4 項討論（一個 LINE 只能綁一個帳號） |
+| 通知推播（排船、繳費等） | 有費用，之後做、順位較後；不做全隊一起推，依收件人數估用量 |
+| 備援管理員（Provider、Channel、官方帳號） | 暫緩 |
+| LIFF（LINE 內開網站自動登入）、個資告知頁 | Claude 建議，尚未確認，2.0 討論 |
 
 ## 1.0 最後工作與封存
 

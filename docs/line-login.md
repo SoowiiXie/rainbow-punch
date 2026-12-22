@@ -15,6 +15,10 @@
 
 憑證不得寫入 GitHub。未設定兩筆 Secret 時，登入頁不顯示 LINE 按鈕，帳密登入照常。
 
+## 加入歐噴槳好友
+
+授權網址帶 `bot_prompt=normal`，在 LINE 授權畫面上提供加好友選項，不增加步驟。需站主在 LINE Login Channel →「Basic settings」→ **Linked LINE Official Account** → Edit，選擇歐噴槳後按 Update（[官方說明](https://developers.line.biz/en/docs/line-login/link-a-bot/)）。須為兩邊的管理員，且兩個 Channel 在同一 Provider。已是好友者不會再被詢問加入。
+
 ## 使用方式
 
 - 綁定：帳密登入 → 右上帳號選單 →「密碼與 LINE 登入」→「綁定 LINE」。

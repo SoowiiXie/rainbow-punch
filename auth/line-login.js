@@ -38,7 +38,7 @@ async function lineLoginStart(request, env, url) {
   const target = new URL(lineAuthorizeUrl);
   target.search = new URLSearchParams({
     response_type: 'code', client_id: env.LINE_LOGIN_CHANNEL_ID, redirect_uri: url.origin + lineLoginCallbackPath,
-    state, nonce, scope: 'profile openid', code_challenge: challenge, code_challenge_method: 'S256',
+    state, nonce, scope: 'profile openid', bot_prompt: 'normal', code_challenge: challenge, code_challenge_method: 'S256',
     // 自動登入失敗（常見於 iOS 換了瀏覽器）後的重試改用一般登入，避免一直失敗。
     ...(url.searchParams.has('retry') ? { disable_auto_login: 'true' } : {}),
   });

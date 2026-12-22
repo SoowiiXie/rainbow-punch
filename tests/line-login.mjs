@@ -96,6 +96,7 @@ assert.equal(location(await call('/line/login?mode=link')), '/central?line=sessi
 const retry = new URL(location(await call('/line/login?retry=1')));
 assert.equal(retry.searchParams.get('disable_auto_login'), 'true');
 assert.equal(retry.searchParams.get('scope'), 'profile openid');
+assert.equal(retry.searchParams.get('bot_prompt'), 'normal', '授權畫面提供加好友');
 assert.equal(retry.searchParams.get('redirect_uri'), origin + '/line/login/callback');
 
 // 未綁定的 LINE 不能登入，也不建立帳號。
