@@ -17,19 +17,28 @@ function lineRedirect(location, ...cookies) {
   return new Response(null, { status: 302, headers });
 }
 
-// 回到出發頁（管理頁或我的資料）並帶結果代碼；訊息文字在 auth/line-messages.js。
-const lineResult = (code, settings, members, ...cookies) =>
-  lineRedirect((members ? '/members?' : '/central?' + (settings ? 'admin=password&' : '')) + 'line=' + code, ...cookies);
+// 登入流程的狀態（與 state 一起存在暫存 Cookie）：mode 為 login／link／reset，next 為登入後返回的站內路徑。
+const encodeReturn = path => path ? btoa(path).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
+function decodeReturn(value) {
+  try { return safeReturnPath(atob((value ?? '').replace(/-/g, '+').replace(/_/g, '/'))); } catch { return null; }
+}
+
+// 回到出發頁並帶結果代碼；訊息文字在 auth/line-messages.js。未指定 next 時視為從隊務管理出發。
+function lineResult(code, { mode, next }, ...cookies) {
+  if (mode === 'reset') return lineRedirect('/reset-password?line=' + code, ...cookies);
+  if (!next || next.startsWith('/central')) return lineRedirect('/central?' + (mode === 'link' ? 'admin=password&' : '') + 'line=' + code, ...cookies);
+  return lineRedirect(mode === 'link' ? '/members?line=' + code : '/home?line=' + code + (next === '/home' ? '' : '&next=' + encodeURIComponent(next)), ...cookies);
+}
 
 async function lineLoginStart(request, env, url) {
-  const link = url.searchParams.get('mode') === 'link';
-  const members = url.searchParams.get('from') === 'members';
-  if (!lineLoginEnabled(env)) return lineResult('unavailable', link, members);
+  const requested = url.searchParams.get('mode');
+  const flow = { mode: ['link', 'reset'].includes(requested) ? requested : 'login', next: safeReturnPath(url.searchParams.get('next')) };
+  if (!lineLoginEnabled(env)) return lineResult('unavailable', flow);
   let session = '';
-  if (link) {
+  if (flow.mode !== 'login') {
     const account = await getSession(env.DB, request);
-    if (!account || account.must_change) return lineResult('session', false, members);
-    session = account.token_hash;
+    if (flow.mode === 'link' && (!account || account.must_change)) return lineResult('session', { ...flow, mode: 'login' });
+    session = account?.token_hash ?? '';
   }
   const state = random(16);
   const nonce = random(16);
@@ -42,8 +51,10 @@ async function lineLoginStart(request, env, url) {
     state, nonce, scope: 'profile openid', bot_prompt: 'normal', code_challenge: challenge, code_challenge_method: 'S256',
     // 自動登入失敗（常見於 iOS 換了瀏覽器）後的重試改用一般登入，避免一直失敗。
     ...(url.searchParams.has('retry') ? { disable_auto_login: 'true' } : {}),
+    // 重設密碼必須重新登入 LINE，不能只靠裝置上既有的登入狀態。
+    ...(flow.mode === 'reset' ? { prompt: 'login', max_age: '600' } : {}),
   });
-  return lineRedirect(target.href, lineFlowCookie([state, nonce, verifier, session, ...(members ? ['m'] : [])].join('.'), 600));
+  return lineRedirect(target.href, lineFlowCookie([state, nonce, verifier, session, flow.mode, encodeReturn(flow.next)].join('.'), 600));
 }
 
 // 向 LINE 換取並驗證 ID Token；任何一步失敗回傳 null。
@@ -60,7 +71,7 @@ async function lineIdentity(env, url, code, nonce, verifier) {
     const claims = await post(lineVerifyApi, { id_token: token.id_token, client_id: env.LINE_LOGIN_CHANNEL_ID, nonce });
     if (!claims?.sub || claims.aud !== env.LINE_LOGIN_CHANNEL_ID || claims.nonce !== nonce) return null;
     // 頭像網址沿用 LINE Bot 的 lineAvatarUrl()，只收 LINE 官方圖床。
-    return { sub: claims.sub, name: typeof claims.name === 'string' ? claims.name.trim().slice(0, 100) : '', picture: lineAvatarUrl(claims.picture) };
+    return { sub: claims.sub, name: typeof claims.name === 'string' ? claims.name.trim().slice(0, 100) : '', picture: lineAvatarUrl(claims.picture), authTime: claims.auth_time };
   } catch (error) {
     console.error('LINE Login failed', error?.name);
     return null;
@@ -68,20 +79,20 @@ async function lineIdentity(env, url, code, nonce, verifier) {
 }
 
 async function lineLoginCallback(request, env, url) {
-  const flow = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rp_line=([a-f0-9]{32})\.([a-f0-9]{32})\.([a-f0-9]{64})\.([a-f0-9]{64})?(\.m)?(?:;|$)/);
-  const [, state, nonce, verifier, session, origin] = flow ?? [];
-  const members = Boolean(origin);
+  const match = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rp_line=([a-f0-9]{32})\.([a-f0-9]{32})\.([a-f0-9]{64})\.([a-f0-9]{64})?\.(login|link|reset)\.([A-Za-z0-9_-]*)(?:;|$)/);
+  const [, state, nonce, verifier, session, mode, encoded] = match ?? [];
+  const flow = { mode, next: decodeReturn(encoded) };
   const clear = lineFlowCookie('', 0);
-  if (!state || url.searchParams.get('state') !== state) return lineResult('retry', false, members, clear);
-  const link = Boolean(session);
-  const done = (code, ...cookies) => lineResult(code, link, members, clear, ...cookies);
+  if (!state || url.searchParams.get('state') !== state) return lineResult('retry', { ...flow, mode: mode === 'reset' ? mode : 'login' }, clear);
+  const done = (code, ...cookies) => lineResult(code, flow, clear, ...cookies);
   if (!lineLoginEnabled(env)) return done('unavailable');
   const code = url.searchParams.get('code');
   if (!code) return done(url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'failed');
   const identity = await lineIdentity(env, url, code, nonce, verifier);
   if (!identity) return done('failed');
   const db = env.DB;
-  if (link) {
+  if (mode === 'reset') return beginPasswordReset(db, identity, session, clear);
+  if (mode === 'link') {
     // 只寫入仍有效的原登入帳號；一個 LINE 與一個帳號互相唯一。
     const account = await sql(db, 'SELECT a.id,a.username FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1 AND a.must_change=0 AND a.auth_version=s.auth_version', session, Date.now()).first();
     if (!account) return done('session');
@@ -92,15 +103,18 @@ async function lineLoginCallback(request, env, url) {
     return done(results[0].meta.changes === 1 ? 'linked' : 'taken');
   }
   const account = await sql(db, 'SELECT a.* FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE l.line_sub=?', identity.sub).first();
-  if (!account) return beginRegistration(db, request, identity, clear);
+  if (!account) return beginRegistration(db, request, identity, flow.next, clear);
   if (!account.active) return done('inactive');
   // 每次 LINE 登入順便更新名稱與頭像（含補齊早期沒有頭像的綁定）。
   await sql(db, 'UPDATE account_line_logins SET line_name=?,line_picture=? WHERE account_id=?', identity.name || null, identity.picture, account.id).run();
   const issued = await issueSession(db, account);
   const cookies = [clear, issued.headers.get('Set-Cookie')];
   // 這個 LINE 已有帳號時不使用認領連結，登入後說明。
-  if (claimToken(request)) return lineRedirect('/members?line=claim_unused', ...cookies, claimCookieHeader('', 0));
-  return lineRedirect(members || account.role === 'member' ? '/members' : '/central', ...cookies);
+  if (claimToken(request)) return lineRedirect('/home?line=claim_unused', ...cookies, claimCookieHeader('', 0));
+  // 沒有指定其他返回頁時，隊員到隊員首頁、幹部到後台。
+  const member = account.role === 'member';
+  const target = flow.next && flow.next !== '/home' && !(member && flow.next.startsWith('/central')) ? flow.next : null;
+  return lineRedirect(target ?? (member ? '/home' : '/central'), ...cookies);
 }
 
 async function lineLoginRoute(request, env, url) {

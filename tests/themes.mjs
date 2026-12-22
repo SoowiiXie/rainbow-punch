@@ -57,7 +57,7 @@ assert.match(await html('/dispatch?theme=campaign'), /data-theme="official"/);
 assert.equal((await rpc('theme_manage', { action:'get' }, false)).status, 401);
 assert.equal((await set(1, { default_home_theme:'campaign' })).status, 400);
 
-const form = { body:'測試', category:'新生招募', publish_date:'2025-01-01', visible:true, link_label:'報名' };
+const form = { viewer_scope:'public', body:'測試', category:'新生招募', publish_date:'2025-01-01', visible:true, link_label:'報名' };
 for (const [title, audience, link] of [
   ['CampaignOnly','campaign','campaign-form'], ['OfficialOnly','official','official-form'], ['SharedNotice',undefined,null],
 ]) {
@@ -106,7 +106,7 @@ for (const [home, suffix] of [[publicOfficial, ''], [publicCampaign, '?theme=cam
     ['/river', '起步槳：河道即時影像', '比起默契，更喜歡你😍', 'campaign-spokesperson-start-paddle.webp?v=2'],
     ['/dispatch', '力量槳：排船系統', '比起肌肉，更喜歡你💪', 'campaign-organizer-power-paddle.webp'],
     ['/fees', '中長槳：隊員繳費', '比起坐正，更喜歡你👓', 'campaign-manager-middle-paddle.webp'],
-    ['/members', '伯洋槳：我的資料', '比起水滴，更喜歡你💧', 'campaign-boyang-paddle.webp?v=2'],
+    ['/home', '伯洋槳：隊員首頁', '比起水滴，更喜歡你💧', 'campaign-boyang-paddle.webp?v=2'],
     ['/central', '槳晚安：隊務管理', '比起牛奶，更喜歡你🍼', 'jiang-wan-an.webp?v=2'],
   ].entries()) {
     const [, href, content] = cards[index];

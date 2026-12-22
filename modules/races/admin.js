@@ -117,7 +117,7 @@ ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(race
 <button class="danger" type="button" data-action="delete-race-attachment" data-id="${esc(item.id)}" data-entry-id="${esc(entry.id)}">刪除參賽個人照片</button></div></li>`).join('')}</ul>` : '<div class="attachment-placeholder">尚無照片</div>'}
 <div class="admin-actions"><button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">移出名單</button></div></li>`).join('')}</ul>` : '<p>還沒有報名隊員，請在上方勾選。</p>'}</section>
 <section class="admin-card"><h2>隊員補件限時連結</h2>
-<p>請在隊員清單的賽務資料編輯頁產生個人補件連結。</p>
+<p>請在隊員清單的賽務資料編輯頁產生個人補件連結。連結只是入口，隊員須登入自己的帳號才能補件；已註冊的隊員也會在隊員首頁看到缺件提醒。</p>
 ${links.length ? `<ul class="admin-list">${links.map(link => `<li>
 <strong>${esc(raceMemberName({ name: link.member_name, nickname: link.member_nickname }))}</strong>
 <p>${{ active: '有效', expired: '已過期', revoked: '已撤銷' }[link.status] ?? esc(link.status)} · 到期：${esc(link.expires_at.replace('T', ' ').slice(0, 16))}${link.last_used_at ? ' · 最後使用：' + esc(link.last_used_at.replace('T', ' ').slice(0, 16)) : ''}</p>

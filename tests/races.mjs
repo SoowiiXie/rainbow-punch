@@ -405,152 +405,97 @@ try {
   await request(linksPath, 400, superActor, 'POST', { member_id: 'synthetic-member', days: 31 });
   await request(linksPath, 400, superActor, 'POST', { member_id: 'synthetic-member', days: 1.5 });
 
-  // Unknown, expired and revoked links all answer identically.
-  const invalidBodies = [];
-  const unknown = await raw('/race-entry/' + 'A'.repeat(43));
-  assert.equal(unknown.status, 404);
-  invalidBodies.push(unknown.text);
+  // 舊補件連結只是導引入口：任何 token 都只轉到 /race-entry，不判斷也不透露是否有效。
+  seedAccount('member-one', 'member', '5');
+  seedAccount('member-two', 'member', '6');
+  const memberOf = sqlite.prepare('UPDATE accounts SET member_id=? WHERE id=?');
+  memberOf.run('synthetic-member', 'member-one');
+  memberOf.run('synthetic-member-2', 'member-two');
+  const openLink = async url => {
+    const response = await raw('/race-entry/' + tokenOf(url));
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get('Location'), '/race-entry');
+    assert.match(response.headers.get('Set-Cookie'), /^__Host-rp_race=[A-Za-z0-9_-]{43}; Max-Age=3600; Path=\/; Secure; HttpOnly; SameSite=Lax$/);
+    return response.headers.get('Set-Cookie').split(';')[0];
+  };
+  const races = async (actor, linkCookie, status = 200) => {
+    const response = await raw('/api/me/races', { cookie: [actor && cookies[actor], linkCookie].filter(Boolean).join('; ') });
+    assert.equal(response.status, status, response.text);
+    return { ...JSON.parse(response.text), text: response.text, setCookie: response.headers.get('Set-Cookie') };
+  };
   assert.equal((await raw('/race-entry/not-a-token')).status, 404);
-  const expiring = await request(linksPath, 201, superActor, 'POST',
-    { member_id: 'synthetic-member-2', days: 1 });
-  sqlite.prepare('UPDATE race_links SET expires_at=? WHERE id=?')
-    .run(new Date(Date.now() - 1000).toISOString(), expiring.id);
-  const expired = await raw('/race-entry/' + tokenOf(expiring.url));
-  assert.equal(expired.status, 404);
-  invalidBodies.push(expired.text);
-  assert.equal((await request(linksPath, 200, superActor)).links
-    .find(link => link.id === expiring.id).status, 'expired');
+  assert.equal((await raw('/race-entry/' + tokenA, { method: 'POST', body: 'x=1', origin: 'https://test.invalid' })).status, 404);
+  assert.deepEqual((await races('member-one', await openLink('/race-entry/' + 'A'.repeat(43)))).link, { status: 'invalid' });
+  const expiring = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member-2', days: 1 });
+  assert.equal(expiring.registered, true);
+  sqlite.prepare('UPDATE race_links SET expires_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), expiring.id);
+  assert.deepEqual((await races('member-two', await openLink(expiring.url))).link, { status: 'invalid' });
+  assert.equal((await request(linksPath, 200, superActor)).links.find(link => link.id === expiring.id).status, 'expired');
 
-  // Exchange: token leaves the URL, session cookie is HttpOnly/Secure.
-  const exchange = await raw('/race-entry/' + tokenA);
-  assert.equal(exchange.status, 303);
-  assert.equal(exchange.headers.get('Location'), '/race-entry');
-  const setCookie = exchange.headers.get('Set-Cookie');
-  assert.match(setCookie, /^__Host-rp_race=[A-Za-z0-9_-]{43}; Max-Age=\d+; Path=\/; Secure; HttpOnly; SameSite=Lax$/);
-  assert.doesNotMatch(setCookie + exchange.headers.get('Location'), new RegExp(tokenA));
-  const cookieA = setCookie.split(';')[0];
-  const storedSession = sqlite.prepare('SELECT session_hash,last_used_at FROM race_links WHERE id=?').get(linkA.id);
-  assert.equal(storedSession.session_hash,
-    createHash('sha256').update(cookieA.split('=')[1]).digest('hex'));
-  assert.ok(storedSession.last_used_at);
-  assert.equal((await raw('/race-entry')).status, 404);
-
+  // 只有連結、沒有登入：看不到任何資料，也不能寫入。
+  const cookieA = await openLink(linkA.url);
+  assert.equal(sqlite.prepare('SELECT last_used_at FROM race_links WHERE id=?').get(linkA.id).last_used_at, null, '未登入不算使用');
   const memberPage = await raw('/race-entry', { cookie: cookieA });
   assert.equal(memberPage.status, 200);
-  assert.match(memberPage.text, /合成修訂賽事/);
-  // 連結未經登入：不回顯姓名等既有內容，也不提供證號欄位。
-  assert.doesNotMatch(memberPage.text, /合成隊員|synthetic-contact-111|合成緊急聯絡人|synthetic-emergency|1990-01-02/);
-  assert.doesNotMatch(memberPage.text, /合成隊員乙/);
-  assert.match(memberPage.text, /參賽組別：公開組/);
-  assert.match(memberPage.text, /必填欄位已齊全/);
-  assert.match(memberPage.text, /個資告知（占位/);
-  assert.doesNotMatch(memberPage.text, /interest_status|參賽意願/);
-  assert.doesNotMatch(memberPage.text, new RegExp(tokenA));
+  assert.doesNotMatch(memberPage.text, /合成修訂賽事|合成隊員|synthetic-contact|合成緊急聯絡人|1990-01-02|A200000000/);
+  await races(null, cookieA, 401);
+  assert.equal((await raw('/race-entry', { method: 'POST', cookie: cookieA, body: 'profile_contact=x', origin: 'https://test.invalid' })).status, 405);
+  for (const url of ['/api/me', '/api/me/reminders']) assert.equal((await raw(url, { cookie: cookieA })).status, 401);
+  // 登入別的帳號：說明不符，只回自己的賽事，連結對象不外洩。
+  const mismatch = await races('member-two', cookieA);
+  assert.deepEqual(mismatch.link, { status: 'mismatch' });
+  assert.doesNotMatch(mismatch.text, /synthetic-member|合成隊員/);
+  // 本人登入：連結完成任務後清除 Cookie。
+  const own = await races('member-one', cookieA);
+  assert.deepEqual(own.link, { status: 'ok', race_id: created.id });
+  assert.match(own.setCookie, /__Host-rp_race=; Max-Age=0/);
+  assert.ok(sqlite.prepare('SELECT last_used_at FROM race_links WHERE id=?').get(linkA.id).last_used_at);
+  assert.deepEqual(own.races.find(race => race.race_id === created.id), { race_id: created.id, race_name: '合成修訂賽事', group_name: '公開組', missing: ['參賽照片'] });
+  assert.doesNotMatch(own.text, /synthetic-contact|0900000000|1990-01-02|A200000000/, '只有欄位名稱，沒有內容');
 
-  // Read actual form input names and versions from the rendered HTML.
-  const formVersions = page => {
-    const form = new URLSearchParams();
-    for (const field of ['member_version', 'profile_version']) {
-      const match = page.text.match(new RegExp('name="' + field + '" value="(\\d+)"'));
-      assert.ok(match, field);
-      form.set(field, match[1]);
-    }
-    return form;
-  };
-  assert.doesNotMatch(memberPage.text, /A200000000|A2•/, '補件頁不回顯證號');
-  assert.match(memberPage.text, /已填寫，留空不變更/);
-  assert.doesNotMatch(memberPage.text, /profile_national_id/);
-  for (const field of ['name','contact','emergency_name','emergency_phone','birthday'])
-    assert.match(memberPage.text, new RegExp('name="profile_' + field + '"'));
-  assert.doesNotMatch(memberPage.text, new RegExp('name="field_' + textFieldId + '"'));
-  assert.doesNotMatch(memberPage.text, /legacy-stale-contact/);
-  const versions = formVersions(memberPage);
-  const submit = (params, origin = 'https://test.invalid') =>
-    raw('/race-entry', { method: 'POST', cookie: cookieA, body: params.toString(), origin });
-  const forged = new URLSearchParams(versions);
-  forged.set('field_' + textFieldId, 'synthetic-supplement-a');
-  forged.set('profile_contact','must-not-save');
-  assert.equal((await submit(forged)).status, 400);
-  const badDate = new URLSearchParams(versions);
-  badDate.set('profile_birthday','2999-01-01');
-  badDate.set('profile_contact','must-not-save');
-  assert.equal((await submit(badDate)).status, 400);
+  // 補件沿用本人資料 API：不能指定隊員，也不能改組別、備註、角色或名單。
+  const versions = sqlite.prepare('SELECT m.version AS member_version,p.version AS profile_version FROM dispatch_members m JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?');
+  const patchSelf = (body, status = 200) => request('/api/me', status, 'member-one', 'PATCH', { ...versions.get('synthetic-member'), ...body });
+  for (const extra of [{ member_id: 'synthetic-member-2' }, { group_name: '備取' }, { notes: 'x' }, { active: false }, { role: 'super' }, { boat: 'x' }]) await patchSelf({ contact: 'must-not-save', ...extra }, 400);
+  await patchSelf({ contact: 'must-not-save', birthday: '2999-01-01' }, 400);
+  await patchSelf({ contact: 'must-not-save', profile_version: 99 }, 409);
+  await request(entriesPath, 403, 'member-one');
+  await request(entriesPath + '/' + mineEntry.id, 403, 'member-one', 'PATCH', { group_name: '備取', version: mineEntry.version });
   assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('synthetic-member').contact, 'synthetic-contact-111');
-  const valid = new URLSearchParams(versions);
-  valid.set('profile_name','合成隊員（修改）');
-  valid.set('profile_contact','synthetic-contact-r2');
-  valid.set('profile_emergency_name','合成緊急聯絡人');
-  valid.set('profile_emergency_phone','0900000000');
-  valid.set('profile_birthday','1990-01-02');
-  valid.set('member_id','synthetic-member-2');
-  assert.equal((await submit(valid, 'https://other.invalid')).status, 403);
-  const nationalAttack = new URLSearchParams(versions);
-  nationalAttack.set('profile_national_id','A800000000');
-  assert.equal((await submit(nationalAttack)).status, 400, '補件連結不能寫入證號');
-  const submitted = await submit(valid);
-  assert.equal(submitted.status, 303, submitted.text);
-  assert.equal(submitted.headers.get('Location'), '/race-entry?saved=1');
-  assert.equal(sqlite.prepare('SELECT national_id FROM member_profiles WHERE member_id=?').get('synthetic-member').national_id, 'A200000000', '補件不影響證號');
-  assert.equal((await submit(valid)).status, 409, 'old form cannot overwrite newer profile');
+  await patchSelf({ contact: '', emergency_contact_phone: '' });
+  assert.deepEqual((await races('member-one')).races.find(race => race.race_id === created.id).missing, ['聯絡電話', '緊急聯絡人電話', '參賽照片']);
+  const reminder = (await request('/api/me/reminders', 200, 'member-one')).reminders.find(item => item.key === 'races');
+  assert.deepEqual(reminder.action, { label: '前往補件', url: '/race-entry' });
+  assert.ok(reminder.items.some(item => item === '合成修訂賽事：尚缺聯絡電話、緊急聯絡人電話、參賽照片'), JSON.stringify(reminder));
+  await patchSelf({ contact: 'synthetic-contact-r2', emergency_contact_name: '合成緊急聯絡人', emergency_contact_phone: '0900000000', birthday: '1990-01-02' });
+  assert.deepEqual((await races('member-one')).races.find(race => race.race_id === created.id).missing, ['參賽照片']);
   entryData = await request(entriesPath, 200, superActor);
   mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
-  assert.deepEqual(mineEntry.missing, []);
-  assert.equal(mineEntry.member_name, '合成隊員（修改）');
+  assert.deepEqual(mineEntry.missing, [], '幹部名單同步更新');
   assert.equal(mineEntry.fields.find(field => field.field_id === carriedId).value, 'synthetic-contact-r2');
   assert.equal(mineEntry.group_name, '公開組');
   assert.equal(entryData.entries.find(row => row.member_id === 'synthetic-member-2').group_name, '備取');
-  const storedProfile = sqlite.prepare('SELECT * FROM member_profiles WHERE member_id=?').get('synthetic-member');
-  assert.equal(storedProfile.emergency_contact_phone, '0900000000');
-  assert.equal(storedProfile.notes, profileBody.notes);
-  assert.equal(storedProfile.version, Number(versions.get('profile_version')) + 1);
-  assert.equal(sqlite.prepare('SELECT version FROM dispatch_members WHERE id=?').get('synthetic-member').version,
-    Number(versions.get('member_version')) + 1);
   assert.equal(sqlite.prepare('SELECT value FROM race_field_values WHERE id=?').get('legacy-override').value, 'legacy-stale-contact');
-  const refreshed = await raw('/race-entry?saved=1', { cookie: cookieA });
-  assert.match(refreshed.text, /補件成功/);
-  assert.doesNotMatch(refreshed.text, /synthetic-contact-r2|0900000000/);
-  const clear = formVersions(refreshed);
-  clear.set('profile_contact','');
-  clear.set('profile_name','合成隊員');
-  assert.equal((await submit(clear)).status, 303);
-  assert.equal((await request(entriesPath, 200, superActor)).entries.find(e => e.id === mineEntry.id)
-    .fields.find(f => f.field_id === carriedId).value, 'synthetic-contact-r2', '留空不變更既有資料');
-  const restore = formVersions(await raw('/race-entry', { cookie: cookieA }));
-  restore.set('profile_contact','synthetic-contact-r2');
-  assert.equal((await submit(restore)).status, 303);
-  const supplementAudit = sqlite.prepare("SELECT actor,action,target,detail FROM audit_log WHERE actor='隊員連結' AND action='member_profile.updated'").all();
-  assert.equal(supplementAudit.length, 3);
-  assert.doesNotMatch(JSON.stringify(supplementAudit), /synthetic-contact-r2|0900000000|1990-01-02/);
-  const emptySubmit = await raw('/race-entry', { method: 'POST', cookie: cookieA,
-    body: 'member_id=synthetic-member-2', origin: 'https://test.invalid' });
-  assert.equal(emptySubmit.status, 303);
-  assert.equal(emptySubmit.headers.get('location'), '/race-entry');
+  const storedProfile = sqlite.prepare('SELECT * FROM member_profiles WHERE member_id=?').get('synthetic-member');
+  assert.deepEqual([storedProfile.national_id, storedProfile.notes], ['A200000000', profileBody.notes]);
+  // 沒填證號：幹部仍列為缺件，隊員端不催收（個資告知定案前）。
+  sqlite.exec("UPDATE member_profiles SET national_id=NULL WHERE member_id='synthetic-member'");
+  assert.deepEqual((await request(entriesPath, 200, superActor)).entries.find(row => row.member_id === 'synthetic-member').missing.length, 1);
+  assert.doesNotMatch((await races('member-one')).text, /證/);
+  sqlite.exec("UPDATE member_profiles SET national_id='A200000000' WHERE member_id='synthetic-member'");
+  const selfAudit = JSON.stringify(sqlite.prepare("SELECT * FROM audit_log WHERE action='member.self_updated'").all());
+  assert.doesNotMatch(selfAudit, /synthetic-contact|0900000000|1990-01-02/);
 
-  // The other member's link sees only their own page.
+  // 重發會撤銷舊連結；撤銷後即使本人登入也只當作無效連結。
   const linkB = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member-2' });
-  const exchangeB = await raw('/race-entry/' + tokenOf(linkB.url));
-  const cookieB = exchangeB.headers.get('Set-Cookie').split(';')[0];
-  const pageB = await raw('/race-entry', { cookie: cookieB });
-  assert.match(pageB.text, /<strong>乙<\/strong>/);
-  assert.doesNotMatch(pageB.text, /合成隊員/);
-
-  // Reissuing revokes the previous link; explicit revoke kills the session.
+  assert.equal((await races('member-two', await openLink(linkB.url))).link.status, 'ok');
   const linkA2 = await request(linksPath, 201, superActor, 'POST', { member_id: 'synthetic-member' });
-  const replaced = await raw('/race-entry/' + tokenA);
-  assert.equal(replaced.status, 404);
-  invalidBodies.push(replaced.text);
-  const exchangeA2 = await raw('/race-entry/' + tokenOf(linkA2.url));
-  const cookieA2 = exchangeA2.headers.get('Set-Cookie').split(';')[0];
-  assert.equal((await raw('/race-entry', { cookie: cookieA2 })).status, 200);
+  assert.equal((await races('member-one', cookieA)).link.status, 'invalid');
+  const cookieA2 = await openLink(linkA2.url);
   assert.deepEqual(await request(linksPath + '/' + linkA2.id, 200, superActor, 'DELETE', {}), { ok: true });
   await request(linksPath + '/' + linkA2.id, 409, superActor, 'DELETE', {});
   await request(linksPath + '/00000000-0000-0000-0000-000000000000', 404, superActor, 'DELETE', {});
-  const revoked = await raw('/race-entry/' + tokenOf(linkA2.url));
-  assert.equal(revoked.status, 404);
-  invalidBodies.push(revoked.text);
-  assert.equal((await raw('/race-entry', { cookie: cookieA2 })).status, 404);
-  assert.ok(invalidBodies.every(body => body === invalidBodies[0]));
-  assert.doesNotMatch(invalidBodies[0], /合成隊員|合成修訂賽事/);
+  assert.equal((await races('member-one', cookieA2)).link.status, 'invalid');
   const linkAudit = sqlite.prepare(
     "SELECT actor,action,target FROM audit_log WHERE action LIKE 'race_link.%' ORDER BY id").all();
   assert.deepEqual(linkAudit.map(row => row.action),
@@ -1135,73 +1080,26 @@ try {
   await request(downloadPath, 403, officer);
   await request(entryAttachmentsPath, 403, officer);
   await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [officer] });
-  // Member link: upload own PDF, list/download own, cannot touch other's.
-  const memberLink = await request(aPath + '/links', 201, officer, 'POST',
-    { member_id: 'synthetic-member', days: 3 });
-  const attachExchange = await raw('/race-entry/' + tokenOf(memberLink.url));
-  assert.equal(attachExchange.status, 303);
-  const attachMemberCookie = attachExchange.headers.get('Set-Cookie').split(';')[0];
-  const attachMemberPage = await raw('/race-entry', { cookie: attachMemberCookie });
-  const groupAttack = formVersions(attachMemberPage);
-  groupAttack.set('field_' + groupField.id, '混合組');
-  groupAttack.set('profile_contact','must-not-save');
-  assert.equal((await raw('/race-entry', { method: 'POST', cookie: attachMemberCookie,
-    origin: 'https://test.invalid', body: groupAttack.toString() })).status, 400);
-  assert.equal((await request(aPath + '/entries', 200, officer)).entries.find(e => e.id === aEntry1.id)
-    .fields.find(f => f.field_id === groupField.id).value, '公開組');
-  assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('synthetic-member').contact, 'synthetic-contact-r2');
-  assert.match(attachMemberPage.text, /參賽組別：公開組/);
-  assert.doesNotMatch(attachMemberPage.text, new RegExp('name="field_' + groupField.id + '"'));
-  assert.match(attachMemberPage.text, /參賽個人照片/);
-  assert.match(attachMemberPage.text, /已上傳照片/);
-  assert.doesNotMatch(attachMemberPage.text, /secret|attachment-thumb|race-entry\/attachments\/[a-f0-9]/);
-  assert.match(attachMemberPage.text, /enctype="multipart\/form-data"/);
-  assert.match(attachMemberPage.text, /data-race-attachment-form/);
-  assert.match(attachMemberPage.text, /data-race-attachment-status/);
-  assert.match(attachMemberPage.text, /src="\/race-entry\.js"/);
-  assert.doesNotMatch(attachMemberPage.text, /對應欄位/);
-  assert.match(attachMemberPage.text, /更換參賽個人照片/);
-  assert.doesNotMatch(attachMemberPage.text, />上傳參賽個人照片<\/button>/);
-  const raceEntryScript = await request('/race-entry.js', 200);
-  assert.match(raceEntryScript, /addEventListener\('change'/);
-  assert.match(raceEntryScript, /Accept: 'application\/json'/);
-  assert.match(raceEntryScript, /✓ 參賽個人照片已上傳/);
-  assert.ok(raceEntryScript.indexOf('const formData = new FormData(form)') <
-    raceEntryScript.indexOf('controls.forEach(control => { control.disabled = true; })'),
-    'member captures FormData before disabling upload controls');
-  const memberUploadError = await upload('/race-entry/attachments', { cookie: attachMemberCookie,
-    type: 'text/plain', filename: 'x.txt', accept: 'application/json' });
-  assert.equal(memberUploadError.status, 400, memberUploadError.text);
-  assert.match(JSON.parse(memberUploadError.text).error, /只接受 JPG、PNG 或 PDF/);
+  // 本人登入後更換照片；所有賽事共用同一份。舊連結的上傳網址已停用。
+  const memberLink = await request(aPath + '/links', 201, officer, 'POST', { member_id: 'synthetic-member', days: 3 });
+  const linkOnly = (await raw('/race-entry/' + tokenOf(memberLink.url))).headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await upload('/race-entry/attachments', { cookie: linkOnly })).status, 404);
+  assert.equal((await upload('/api/me/photo', { cookie: linkOnly })).status, 401);
+  assert.match((await upload('/api/me/photo', { actor: 'member-one', type: 'text/plain', filename: 'x.txt' })).text, /只接受 JPG、PNG 或 PDF/);
   assert.equal(bucketObjects.size, 1);
-  const memberUpload = await upload('/race-entry/attachments', { cookie: attachMemberCookie,
-    bytes: pdfBytes, type: 'application/pdf', filename: '切結書-secret.pdf',
-    accept: 'application/json' });
+  const memberUpload = await upload('/api/me/photo', { actor: 'member-one', bytes: pdfBytes, type: 'application/pdf', filename: '切結書-secret.pdf' });
   assert.equal(memberUpload.status, 201, memberUpload.text);
-  assert.deepEqual(JSON.parse(memberUpload.text), { ok: true });
   assert.equal(bucketObjects.size, 1, 'new photo replaces old object');
-  const memberAttachments = sqlite.prepare(
-    "SELECT id,filename,uploaded_by FROM member_race_attachments WHERE member_id=? AND status='active' ORDER BY created_at, id")
-    .all(aEntry1.member_id);
+  const memberAttachments = sqlite.prepare("SELECT id,filename,uploaded_by FROM member_race_attachments WHERE member_id=? AND status='active'").all(aEntry1.member_id);
   assert.equal(memberAttachments.length, 1, 'one current photo per member across races');
-  const memberPdf = memberAttachments.find(item => item.filename === '切結書-secret.pdf');
+  const [memberPdf] = memberAttachments;
+  assert.deepEqual([memberPdf.filename, memberPdf.uploaded_by], ['切結書-secret.pdf', 'member-one']);
   assert.equal((await request(bPath + '/entries', 200, officer)).entries[0].attachments[0].id, memberPdf.id);
   assert.equal((await raw(bPath + '/attachments/' + memberPdf.id, { cookie: cookies[officer] })).status, 200);
   await request(bPath + '/attachments/' + attachment.id, 404, officer);
-  assert.equal(memberPdf.uploaded_by, '隊員連結');
-  // 連本人的補件連結也不能讀取或刪除照片。
-  for (const [suffix, method] of [['', 'GET'], ['?inline=1', 'GET'], ['/delete', 'POST']]) assert.equal((await raw('/race-entry/attachments/' + memberPdf.id + suffix,
-    { cookie: attachMemberCookie, ...(method === 'POST' ? { method, origin: 'https://test.invalid', body: '' } : {}) })).status, 404);
-  // Another member's link sees neither the attachment nor the entry.
-  const otherLink = await request(aPath + '/links', 201, officer, 'POST',
-    { member_id: 'synthetic-member-2', days: 3 });
-  const otherExchange = await raw('/race-entry/' + tokenOf(otherLink.url));
-  const attachOtherCookie = otherExchange.headers.get('Set-Cookie').split(';')[0];
-  const attachOtherPage = await raw('/race-entry', { cookie: attachOtherCookie });
-  assert.doesNotMatch(attachOtherPage.text, /secret/);
-  assert.equal((await raw('/race-entry/attachments/' + attachment.id, { cookie: attachOtherCookie })).status, 404);
-  assert.equal((await raw('/race-entry/attachments/' + attachment.id + '/delete',
-    { method: 'POST', cookie: attachOtherCookie, origin: 'https://test.invalid', body: '' })).status, 404);
+  assert.ok((await races('member-one')).races.every(race => !race.missing.includes('參賽照片')));
+  assert.equal((await raw('/api/me/photo/' + memberPdf.id, { cookie: cookies['member-two'] })).status, 404, '他人照片');
+  assert.equal((await raw('/api/me/photo/' + memberPdf.id, { cookie: linkOnly })).status, 401);
   // Audit records id/size/type only, never filenames.
   const attachmentAudit = sqlite.prepare(
     "SELECT actor,action,target,detail FROM audit_log WHERE action LIKE 'race_attachment.%' ORDER BY id").all();
@@ -1209,15 +1107,6 @@ try {
   assert.deepEqual(JSON.parse(attachmentAudit[0].detail),
     { attachment_id: attachment.id, size: pngBytes.length, content_type: 'image/png' });
   assert.doesNotMatch(JSON.stringify(attachmentAudit), /secret|合成隊員證件|切結書/);
-  // Same-origin guard on the remaining link write (mobile browsers may omit Origin).
-  const guarded = extra => raw('/race-entry', { method: 'POST', cookie: attachMemberCookie, body: 'member_id=x', ...extra });
-  const crossSite = await guarded({ secFetchSite: 'cross-site' });
-  assert.equal(crossSite.status, 403);
-  assert.match(crossSite.text, /sec-fetch-site: cross-site/);
-  const badOrigin = await guarded({ origin: 'https://evil.invalid' });
-  assert.equal(badOrigin.status, 403);
-  assert.match(badOrigin.text, /origin: https:\/\/evil\.invalid/);
-  for (const extra of [{ secFetchSite: 'same-site' }, { secFetchSite: 'same-origin' }, { origin: 'http://test.invalid' }]) assert.equal((await guarded(extra)).status, 303);
   await request(profilesPath + '/synthetic-member/attachments/' + memberPdf.id, 200, superActor, 'DELETE', {});
   // Isolation summary: public dispatch, front member list, MCP, business export.
   const secretPattern = /合成隊員證件-secret|切結書-secret|race_attachments|race-attachments|synthetic-contact|公開組|A200000000/;
@@ -1376,11 +1265,10 @@ try {
   assert.equal(bucketObjects.size,1);
   assert.ok(sqlite.prepare('SELECT 1 FROM member_profiles WHERE member_id=?').get('synthetic-member-2'));
   assert.equal((await request(aPath + '/entries',200,officer)).entries.find(e=>e.id===aEntry2.id).group_name,'混合組');
-  // Unbinding R2 again: uploads return 503, page shows the notice.
+  // Unbinding R2 again: uploads return 503.
   delete env.ATTACHMENTS;
   assert.equal((await upload(entryAttachmentsPath, { actor: superActor })).status, 503);
-  const unboundPage = await raw('/race-entry', { cookie: attachMemberCookie });
-  assert.match(unboundPage.text, /參賽個人照片儲存尚未開通/);
+  assert.match((await upload('/api/me/photo', { actor: 'member-one' })).text, /參賽個人照片儲存尚未開通/);
 
   console.log('通過：賽事 MCP 查詢、管理、授權、簽章轉接與防重送、照片共用、舊清除與送件功能停用、固定六欄、組別搬移與分場設定、全名單 CSV、既有資料保留、賽務授權、補件與主檔一致、版本衝突、稽核及公開隔離、後台渲染、流水號與公開隊員清單。');
 } finally {

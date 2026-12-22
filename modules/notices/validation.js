@@ -18,6 +18,9 @@ function validatedNotice(body) {
   }
   const audience = body.audience === undefined ? 'shared' : body.audience;
   requireValue(['shared','official','campaign'].includes(audience), 400, '公告適用主題無效。');
-  return [title, content, body.category, date, link, label, Number(body.pinned), Number(body.visible), audience];
+  // 誰看得到；與上面的適用主題無關。新增未指定時為隊內公告。
+  const scope = body.viewer_scope === undefined ? 'member' : body.viewer_scope;
+  requireValue(['public','member','staff'].includes(scope), 400, '公告可見範圍無效。');
+  return [title, content, body.category, date, link, label, Number(body.pinned), Number(body.visible), audience, scope];
 }
 

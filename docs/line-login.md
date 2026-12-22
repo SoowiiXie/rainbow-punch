@@ -26,6 +26,8 @@ Channel secret 不得寫入 GitHub。登入按鈕與綁定卡一律顯示；未�
 
 ## 行為
 
+- 登入後的頁面：隊員到 `/home`，幹部到 `/central`；從其他頁面登入則回到原頁，只接受 `shared/return-path.js` 列出的站內路徑。
+- 忘記密碼（`/reset-password` → `/line/login?mode=reset`）：以 `prompt=login`、`max_age` 要求重新登入 LINE，並核對 ID Token 的 `auth_time`；帳號由 LINE 身分決定，未綁定、停用或與目前登入帳號不符都會停止。成功後取得 10 分鐘的一次性授權，設定新密碼即失效，LINE 綁定保留。
 - 隊員（member）帳號可綁定與登入，但不能自行解除綁定。
 - 已綁定的 LINE 直接登入；未綁定的 LINE 轉到 /register 註冊新隊員，或完成認領（見 [auth](../auth/README.md)）。角色、權限、12 小時 session 與帳密登入相同。
 - 一個 LINE 對一個帳號，不覆蓋既有綁定。有多個職位帳號的人只能讓其中一個綁自己的 LINE。
@@ -40,8 +42,9 @@ Channel secret 不得寫入 GitHub。登入按鈕與綁定卡一律顯示；未�
 
 1. 帳密登入仍正常。
 2. 綁定 LINE → 登出 → 使用 LINE 登入，回到原帳號且權限相同。
-3. 解除綁定後用 LINE 登入，會進入註冊頁；已有帳號者不要註冊，改用帳密登入再綁定。
-4. 建議各在手機 LINE 內建瀏覽器、Safari／Chrome 與電腦試一次。
+3. 忘記密碼：登入頁 →「忘記密碼？」→ 用 LINE 驗證 → 設定新密碼；確認其他裝置已登出、LINE 仍可登入。
+4. 解除綁定後用 LINE 登入，會進入註冊頁；已有帳號者不要註冊，改用帳密登入再綁定。
+5. 建議各在手機 LINE 內建瀏覽器、Safari／Chrome 與電腦試一次。
 
 ## 與 LINE Bot 的整合評估
 

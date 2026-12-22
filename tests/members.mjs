@@ -71,7 +71,7 @@ function browser() {
       assert.equal(response.status, status, (method ?? '') + path + ' ' + text.slice(0, 200));
       return JSON.parse(text);
     },
-    async line(sub, query = 'from=members') {
+    async line(sub, query = 'next=/home') {
       subject = sub;
       const start = await client.raw('/line/login?' + query);
       const target = new URL(start.headers.get('Location'), origin);
@@ -132,9 +132,9 @@ assert.deepEqual(totals(), [3, 4, 0, 1, 0]);
 
 // LINE 與帳密登入；已綁定者不重複註冊。
 const again = browser();
-assert.equal(await again.line('U-a'), '/members');
+assert.equal(await again.line('U-a'), '/home');
 assert.equal((await again.json('/api/me', 200)).member.serial_no, 4);
-assert.equal(await browser().line('U-a', ''), '/members', '從隊務管理登入的隊員也導到本人頁');
+assert.equal(await browser().line('U-a', ''), '/home', '從隊務管理登入的隊員也導到隊員首頁');
 await browser().login('MEMBER-A', 'AbCd');
 await browser().login('member-a', 'abcd', 401);
 
@@ -259,7 +259,7 @@ assert.equal(await e.line('U-e'), '/claim', '連結過期時停下，不進入�
 const fifth = await owner.json('/api/admin/member-profiles/old-ig/claim', 201, {});
 const f = browser();
 await f.raw(claimPath(fifth));
-assert.equal(await f.line('U-a'), '/members?line=claim_unused');
+assert.equal(await f.line('U-a'), '/home?line=claim_unused');
 assert.equal(row("SELECT count(*) n FROM member_claim_links WHERE member_id='old-ig' AND used_at IS NOT NULL").n, 0);
 
 // ---- 既有幹部帳號連結主檔 ----
@@ -288,9 +288,9 @@ await owner.json('/api/admin/accounts/' + memberA.id + '/line', 409, {}, 'DELETE
 await a.json('/api/me', 401);
 await a.login('member-a', 'AbCd');
 assert.equal((await a.json('/api/me', 200)).member.serial_no, 4, '帳號與主檔保留');
-assert.equal(await a.line('U-b', 'mode=link&from=members'), '/members?line=taken', '不覆蓋他人綁定');
-assert.equal(await a.line('U-a-new', 'mode=link&from=members'), '/members?line=linked');
-assert.equal(await browser().line('U-a-new'), '/members');
+assert.equal(await a.line('U-b', 'mode=link&next=/members'), '/members?line=taken', '不覆蓋他人綁定');
+assert.equal(await a.line('U-a-new', 'mode=link&next=/members'), '/members?line=linked');
+assert.equal(await browser().line('U-a-new'), '/home');
 
 // ---- 帳號與隊員停用 ----
 const aMember = memberA.member_id;
@@ -301,7 +301,7 @@ assert.equal(row('SELECT active FROM dispatch_members WHERE id=?', aMember).acti
 await owner.json('/api/admin/accounts/' + memberA.id, 200, { active: false }, 'PATCH');
 await a.json('/api/me', 401);
 await browser().login('member-a', 'AbCd', 401);
-assert.equal(await browser().line('U-a-new'), '/members?line=inactive');
+assert.equal(await browser().line('U-a-new'), '/home?line=inactive');
 assert.ok(row('SELECT 1 FROM dispatch_members WHERE id=?', aMember));
 
 // ---- 公開面與 MCP ----

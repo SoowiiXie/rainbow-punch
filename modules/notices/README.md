@@ -1,7 +1,8 @@
 # 公告
 
 - server.js：manageNotices 增改刪；fields.js / validation.js 欄位及日期、連結、可見性驗證。
-- public.js：publicNotices 查詢有效、已發布的公告；markup.js：首頁公告呈現。
+- public.js：`visibleNotices(db, theme, account)` 查詢有效、已發布且該身分看得到的公告；省略 account 即訪客。所有前台與 Bot 都用它，不要自行查詢；markup.js：首頁公告呈現。
 - admin.js / admin-actions.js：後台表單及送出、編輯、刪除操作。
-- 資料 notices（0000、0004），共用／正式／競選 audience、置頂、發布日期與可見性；LINE、MCP 也讀取公告。
-- API /api/notices、/api/admin/notices；MCP content_manage、site_query。測試 tests/themes.mjs、tests/river.mjs。
+- 資料 notices（0000、0004、0030）。`viewer_scope`：public 公開、member 隊內、staff 幹部，決定誰看得到，新增預設 member；`audience`：共用／正式／競選，決定顯示在哪個主題；兩者獨立。`visible` 為啟用開關，另有置頂與發布日期。
+- LINE Bot 只給公開公告；站主 MCP 可管理全部。隊員可自行註冊，隊內公告勿放個資或欠費名單。
+- API /api/notices、/api/admin/notices；MCP content_manage、site_query。測試 tests/portal.mjs、tests/themes.mjs、tests/river.mjs。

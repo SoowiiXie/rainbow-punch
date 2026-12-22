@@ -3,12 +3,14 @@
     "shared/runtime.js",
     "auth/validation.js",
     "shared/text.js",
+    "shared/return-path.js",
     "auth/session.js",
     "auth/access.js",
     "shared/request.js",
     "auth/login.js",
     "auth/line-login.js",
     "auth/registration.js",
+    "auth/password-reset.js",
     "worker/index.js",
     "modules/notices/fields.js",
     "shared/actor.js",
@@ -23,9 +25,11 @@
     "modules/members/attachments.js",
     "modules/races/routes.js",
     "modules/members/profiles.js",
+    "modules/members/privacy.js",
     "modules/races/supplement.js",
     "modules/fees/server.js",
     "modules/home/themes.js",
+    "modules/home/reminders.js",
     "shared/dispatch-helpers.js",
     "modules/dispatch/practice.js",
     "modules/members/validation.js",
@@ -92,14 +96,13 @@
     "navigationScript": [
       "shared/navigation.js"
     ],
-    "raceEntryScript": [
-      "modules/races/public.js"
-    ],
     "feeScript": [
       "modules/fees/public.js"
     ],
     "memberScript": [
+      "shared/return-path.js",
       "auth/line-messages.js",
+      "modules/members/privacy.js",
       "modules/members/client.js"
     ]
   }

@@ -3,7 +3,7 @@ function feePage() {
 <section class="admin-card fee-card"><div class="admin-form">
 <p id="fee-member"></p>
 <p id="fee-status" role="status" aria-live="polite">正在載入…</p>
-<div id="fee-login" class="admin-actions" hidden><a class="button" href="/members">登入或註冊</a></div>
+<div id="fee-login" class="admin-actions" hidden><a class="button" href="/home">登入或註冊</a></div>
 <div id="fee-items" hidden><div class="admin-form">
 <label>應繳項目<select id="fee-item"><option value="">請選擇</option></select></label>
 <div id="fee-details" hidden><div class="admin-form">

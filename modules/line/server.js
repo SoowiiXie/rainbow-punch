@@ -21,7 +21,8 @@ async function lineSignatureValid(secret, raw, signature) {
 const lineNoticeLimit = 4;
 
 async function lineNotices(env) {
-  const notices = await publicNotices(env.DB, 'official');
+  // Bot 尚未接登入身分：一律以訪客身分查詢，只回公開公告。
+  const notices = await visibleNotices(env.DB, 'official');
   if (!notices.length) return [{ type: 'text', text: '目前沒有有效公告。' }];
   const shown = notices.slice(0, lineNoticeLimit).map(n => {
     const text = '【' + n.category + '】' + n.title + '\n' + n.publish_date + (n.pinned ? '（置頂）' : '') + '\n' + n.body +

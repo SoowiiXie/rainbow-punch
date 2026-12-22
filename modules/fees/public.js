@@ -21,7 +21,12 @@
   async function get(){
     const response=await fetch('/api/fees'+(presetFee?'?fee='+encodeURIComponent(presetFee):''),{cache:'no-store'});
     const body=await response.json();
-    if(response.status===401||response.status===403) byId('fee-login').hidden=false;
+    if(response.status===401||response.status===403){
+      byId('fee-login').hidden=false;
+      const link=byId('fee-login').querySelector('a');
+      if(response.status===401) link.href='/home?next='+encodeURIComponent(location.pathname+location.search);
+      else link.textContent='前往隊員首頁';
+    }
     if(!response.ok) throw new Error(response.status===401?'請先登入，再回到這個頁面查看自己的繳費項目。':body.error || '無法取得資料。');
     return body;
   }

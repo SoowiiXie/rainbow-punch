@@ -70,5 +70,5 @@ async function claimPage(request, env, url) {
 <h1>#${formatSerial(claim.serial_no)} ${escapeHtml(claim.nickname || '隊員')}</h1>
 <p>請確認這是你的隊員資料。用自己的 LINE 驗證並設定帳號密碼後，就會連結到這份資料，原有的繳費、賽事與排船紀錄都會保留。</p>
 <p>如果不是你，請不要繼續，並通知幹部。</p>
-<div class="admin-actions"><a class="button line-button" href="/line/login?from=members">這是我，使用 LINE 繼續</a></div></section></main>`);
+<div class="admin-actions"><a class="button line-button" href="/line/login?next=/home">這是我，使用 LINE 繼續</a></div></section></main>`);
 }

@@ -10,8 +10,8 @@ async function manageNotices(db, method, id, account, body) {
     const newId = crypto.randomUUID();
     const now = timestamp();
     await commitChange(db,
-      sql(db, 'INSERT INTO notices (' + noticeFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ' + actorGuard,
-        newId, ...values.slice(0, 8), now, account.username, now, account.username, values[8], ...actor),
+      sql(db, 'INSERT INTO notices (' + noticeFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ' + actorGuard,
+        newId, ...values.slice(0, 8), now, account.username, now, account.username, values[8], values[9], ...actor),
       account, values[7] ? ['notice.created', 'notice.published'] : ['notice.created'], newId);
     return json({ id: newId }, 201);
   }
@@ -28,7 +28,7 @@ async function manageNotices(db, method, id, account, body) {
       if (values[7] !== prior.visible) events.push(values[7] ? 'notice.published' : 'notice.hidden');
       const modified = new Date(Math.max(Date.now(), Date.parse(prior.updated_at) + 1)).toISOString();
       await commitChange(db,
-        sql(db, 'UPDATE notices SET title=?,body=?,category=?,publish_date=?,link_url=?,link_label=?,pinned=?,visible=?,audience=?,updated_at=?,updated_by=? WHERE id = ? AND updated_at = ? AND ' + actorGuard,
+        sql(db, 'UPDATE notices SET title=?,body=?,category=?,publish_date=?,link_url=?,link_label=?,pinned=?,visible=?,audience=?,viewer_scope=?,updated_at=?,updated_by=? WHERE id = ? AND updated_at = ? AND ' + actorGuard,
           ...values, modified, account.username, ...key),
         account, events, id);
     }

@@ -5,7 +5,7 @@ async function api(request, env, url) {
   if (path === '/api/notices' && method === 'GET') {
     const requested = url.searchParams.get('theme');
     const theme = requested === 'campaign' && (await readThemes(db)).campaign_enabled ? 'campaign' : 'official';
-    return json({ notices: await publicNotices(db, theme) });
+    return json({ notices: await visibleNotices(db, theme, await getSession(db, request)) });
   }
   if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
   if (path === '/api/river/cards' && method === 'GET') return json({
@@ -15,6 +15,7 @@ async function api(request, env, url) {
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
   if (method === 'GET' && path === '/api/line-login') return lineLoginStatus(request, env);
+  if (path === '/api/password-reset') return passwordResetApi(request, db, method);
   if (path === '/api/register') return registrationApi(request, db, method);
   const account = await getSession(db, request);
   requireValue(account, 401, '請先登入。');
@@ -124,9 +125,8 @@ export default {
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
       if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);
       if (url.pathname === '/claim' || url.pathname.startsWith('/claim/')) return await claimPage(request, env, url);
-      if (url.pathname === '/race-entry' || url.pathname.startsWith('/race-entry/')) {
-        return await raceEntryPage(request, env, url);
-      }
+      const raceLink = url.pathname.startsWith('/race-entry/') && raceLinkRedirect(request, url);
+      if (raceLink) return raceLink;
       if (url.pathname.startsWith('/api/')) return await api(request, env, url);
       return await page(url, env, request);
     } catch (error) {

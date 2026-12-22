@@ -8,5 +8,5 @@ function showStaffHome() {
 ${tabs.length ? `<div class="admin-actions">${tabs.map(([key, title]) => `<a class="button subtle" data-admin-tab="${key}" href="${adminHref(key)}">${title}</a>`).join('')}</div>`
     : '<p>你可以使用幹部後台，目前沒有被指派管理功能。需要時請聯絡超級管理員。</p>'}</section>
 <section class="admin-card"><h2>常用頁面</h2><div class="admin-actions"><a class="button subtle" href="/official">公告與首頁</a><a class="button subtle" href="/dispatch">排船場次</a>
-<a class="button subtle" href="/river">河道監控</a><a class="button subtle" href="/members">我的資料</a><a class="button subtle" href="/fees">我的繳費</a></div></section>`;
+<a class="button subtle" href="/river">河道監控</a><a class="button subtle" href="/home">我的隊員首頁</a></div></section>`;
 }

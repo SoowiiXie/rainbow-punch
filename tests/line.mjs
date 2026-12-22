@@ -67,7 +67,7 @@ assert.equal(sent[0].url, 'https://api.line.me/v2/bot/message/reply');
 assert.equal(sent[0].init.headers.Authorization, 'Bearer test-token');
 assert.equal(JSON.parse(sent[0].init.body).replyToken, 'r1');
 
-const insert = db.prepare("INSERT INTO notices(id,title,body,category,publish_date,link_url,link_label,pinned,visible,created_at,created_by,updated_at,updated_by,audience) VALUES (?,?,?,?,?,?,?,?,?,'t','t','t','t',?)");
+const insert = db.prepare("INSERT INTO notices(id,title,body,category,publish_date,link_url,link_label,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES (?,?,?,?,?,?,?,?,?,'t','t','t','t',?,?)");
 const rows = [
   ['1', '合成置頂', '置頂內容', '隊務公告', '2026-01-01', 'https://example.invalid/a', '報名', 1, 1, 'shared'],
   ['2', '合成一般', '一般內容', '練習通知', '2026-01-02', null, null, 0, 1, 'official'],
@@ -75,16 +75,25 @@ const rows = [
   ['4', '合成未來', '不應出現', '其他', '2999-01-01', null, null, 0, 1, 'shared'],
   ['5', '合成競選', '不應出現', '其他', '2026-01-04', null, null, 0, 1, 'campaign'],
 ];
-for (const row of rows) insert.run(...row);
+for (const row of rows) insert.run(...row, 'public');
+// 隊內與幹部公告不得出現在 Bot（匿名、群組都一樣）。
+insert.run('6', '合成隊內', '不應出現', '其他', '2026-01-05', null, null, 1, 1, 'shared', 'member');
+insert.run('7', '合成幹部', '不應出現', '其他', '2026-01-05', null, null, 1, 1, 'shared', 'staff');
 let b = event('公告');
 sent.length = 0;
 await call(b, sign(b));
 let texts = JSON.parse(sent[0].init.body).messages.map(m => m.text).join('\n');
 assert.match(texts, /合成置頂[\s\S]*置頂內容[\s\S]*報名：https:\/\/example.invalid\/a/);
 assert.ok(texts.indexOf('合成置頂') < texts.indexOf('合成一般'), '置頂排前');
-assert.doesNotMatch(texts, /不應出現|合成隱藏|合成未來|合成競選/);
+assert.doesNotMatch(texts, /不應出現|合成隱藏|合成未來|合成競選|合成隊內|合成幹部/);
 assert.match(texts, /完整公告：https:\/\/rainbow-punch/);
-for (let i = 10; i < 16; i++) insert.run(String(i), '多則' + i, '內容', '其他', '2026-02-0' + (i - 9), null, null, 0, 1, 'shared');
+// 群組與已綁定 Bot 的使用者同樣只拿到公開公告。
+const inGroup = event('公告', { type: 'group', groupId: 'G1', userId: 'U9' });
+sent.length = 0;
+await call(inGroup, sign(inGroup));
+assert.match(sent[0].init.body, /合成置頂/);
+assert.doesNotMatch(sent[0].init.body, /合成隊內|合成幹部/);
+for (let i = 10; i < 16; i++) insert.run(String(i), '多則' + i, '內容', '其他', '2026-02-0' + (i - 9), null, null, 0, 1, 'shared', 'public');
 sent.length = 0;
 await call(b, sign(b));
 const messages = JSON.parse(sent[0].init.body).messages;

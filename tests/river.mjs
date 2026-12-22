@@ -178,7 +178,7 @@ assert.doesNotMatch(JSON.stringify(lookup), /password|token/i);
 await mcp('account_manage', { action:'update', id:managedId, version:3, active:false });
 await call('/api/session', 401, undefined, 'resetMcp');
 
-const notice = await mcp('content_manage', { kind:'notice', action:'create', fields:{ title:'MCP 合成公告', body:'測試', category:'隊務公告', publish_date:'2026-12-16', visible:true } });
+const notice = await mcp('content_manage', { kind:'notice', action:'create', fields:{ title:'MCP 合成公告', body:'測試', category:'隊務公告', publish_date:'2026-12-16', visible:true, viewer_scope:'public' } });
 let item = (await mcp('site_query', { section:'notices', id:notice.id })).items[0];
 await mcp('content_manage', { kind:'notice', action:'update', id:notice.id, expectedUpdatedAt:item.updated_at, fields:{ title:'MCP 合成公告第二版', pinned:true } });
 assert.match(JSON.stringify(await call('/api/notices', 200)), /MCP 合成公告第二版/);

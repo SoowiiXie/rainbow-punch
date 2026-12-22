@@ -9,7 +9,7 @@ const events = {
   'account.bootstrap': '初始化超級管理員', 'account.created': '新增帳號',
   'account.username_changed': '修改登入帳號', 'account.position_changed': '修改職稱', 'account.role_changed': '修改帳號等級', 'account.permissions_changed': '修改功能權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
-  'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
+  'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼', 'account.password_reset_line': '以 LINE 驗證設定新密碼',
   'account.member_linked': '帳號連結隊員主檔', 'account.member_unlinked': '取消帳號與主檔連結',
   'member.registered': '隊員註冊', 'member.claimed': '隊員認領主檔', 'member.self_updated': '隊員更新本人資料',
   'member_claim.created': '產生認領連結', 'member_claim.revoked': '撤銷認領連結',
@@ -152,7 +152,7 @@ ${setup ? '<label>一次性設定碼<input name="code" type="password" autocompl
 ${usernameInput(setup ? 'off' : 'username')}
 ${passwordInput('password', setup ? '初始密碼（至少 4 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
 <button>${setup ? '建立超級管理員' : '登入'}</button></form>
-${setup ? '' : '<p>一般隊員請到<a href="/members">我的資料</a>登入或註冊。</p>'}</section>`;
+${setup ? '' : '<p><a href="/reset-password">忘記密碼？</a></p><p>一般隊員請到<a href="/home">隊員首頁</a>登入或註冊。</p>'}</section>`;
 }
 
 function showPassword() {
@@ -161,7 +161,7 @@ function showPassword() {
 ${mandatory ? '<p>請先修改初始或重設密碼，再重新登入。</p>' : ''}
 <form data-form="password" class="admin-form">${passwordInput('current', '目前密碼', 'current-password')}
 ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('confirm', '再次輸入新密碼')}
-<div><button>更新密碼</button></div></form></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings><h2>LINE 登入</h2></section>'}`;
+<div><button>更新密碼</button></div></form><p><a href="/reset-password">忘記目前密碼？用 LINE 驗證設定新密碼</a></p></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings><h2>LINE 登入</h2></section>'}`;
   if (!mandatory) showLineSettings();
 }
 

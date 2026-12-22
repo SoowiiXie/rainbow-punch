@@ -54,6 +54,7 @@ const sql = [
   `INSERT INTO line_bindings(line_user_id,member_id,bound_at,display_name) VALUES ('U-synthetic','m1','${now}','合成')`,
   `INSERT INTO member_claim_links(id,token_hash,member_id,expires_at,created_by,created_at) VALUES ('c1','${'b'.repeat(64)}','m2','${now}','a','${now}')`,
   `INSERT INTO line_registrations(token_hash,line_sub,claim_id,expires_at) VALUES ('${'c'.repeat(64)}','sub-pending','c1',4102444800000)`,
+  `INSERT INTO account_password_resets(token_hash,account_id,line_sub,auth_version,expires_at) VALUES ('${'d'.repeat(64)}','a1','sub-reset',0,4102444800000)`,
   `INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('a1','sub-synthetic','${now}')`,
 ];
 

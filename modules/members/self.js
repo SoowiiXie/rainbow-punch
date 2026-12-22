@@ -70,6 +70,10 @@ async function selfApi(request, env, path, method, account) {
     requireValue(method === 'PATCH', 405, '此操作不適用。');
     return updateSelf(db, account, await bodyOf(request));
   }
+  if (path === '/api/me/reminders' || path === '/api/me/races') {
+    requireValue(method === 'GET', 405, '此操作不適用。');
+    return path === '/api/me/races' ? ownRacesApi(request, db, account) : json(await selfReminders(db, account));
+  }
   const match = path.match(/^\/api\/me\/photo(?:\/([a-f0-9-]{36}))?$/);
   requireValue(match, 404, '找不到此功能。');
   const memberId = requireMemberId(account);

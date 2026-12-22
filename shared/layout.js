@@ -14,7 +14,7 @@ const navIcons = {
     '<path d="m2 13 2.5 2c5 1.4 10.2 1.1 14.2-1.5l-1.9 3.6c-3.4 2.7-8.7 3.2-12.4 1.1L2 13Zm14.3 1.7 1.2-3.8c-.3-1.2.1-2.3 1.2-3l.3-2 1.4 1.4 2.1.6-.3 2.6-2.1.4-1.4 2.6"/>' +
     '<path d="m6 13.5 1.3-1.2m2.7 1.3 1.3-1.2m8.8-3.6h.1"/>',
   ),
-  '/members': navIcon(
+  '/home': navIcon(
     '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.2.2 3.7 1.6 4.2 4"/>',
   ),
   '/fees': navIcon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2"/>'),
@@ -60,7 +60,7 @@ function shell(title, body, path, theme, script = '') {
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
 <nav aria-label="網站導覽">${navItem(homeHref, campaign ? '競選總部' : '首頁', navIcons.home, path === '/' || path === homeHref)}
-${routes.map(({ url, nav, campaignNav }) => navItem(themedUrl(url,theme), campaign ? campaignNav : nav, navIcons[url], path === url)).join('')}
+${routes.map(({ url, nav, campaignNav }) => navItem(themedUrl(url,theme), campaign ? campaignNav : nav, navIcons[url], url === (Object.hasOwn(memberViews, path) ? '/home' : path))).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer">${navIcons.instagram}Instagram</a>
 <a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineNavIcon}歐噴槳</a></nav></div></header>
 ${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">

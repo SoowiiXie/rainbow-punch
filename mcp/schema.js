@@ -19,7 +19,7 @@ const mcpSeat = mcpObject({ row: mcpInt(1, 30), side: mcpEnum('L', 'R'), name: m
 const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100),
   warmup: mcpString(100), helm: mcpString(100), helmWeight: mcpWeight, helmPreference: mcpMember.preference, notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
 const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcpEnum(...categories), publish_date: mcpDate,
-  audience: mcpEnum('shared','official','campaign'), link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
+  audience: mcpEnum('shared','official','campaign'), viewer_scope: mcpEnum('public','member','staff'), link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
   name: mcpString(100), source_name: mcpString(100), source_code: mcpString(100), provider: mcpString(100),
   image_url: mcpString(1000), watch_url: mcpString(1000), backup_url: mcpString(1000), description: mcpString(600),
   mode: mcpEnum('embed','image','link','pending'), sort_order: mcpInt(0,9999), active: mcpBool };

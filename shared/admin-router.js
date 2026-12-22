@@ -1,6 +1,6 @@
 async function refresh() {
-  // 隊員沒有後台功能，改到本人資料頁（含修改初始密碼與 LINE 綁定）。
-  if (session.account.role === 'member') { location.replace('/members'); return; }
+  // 隊員沒有後台功能，改到隊員首頁（含修改初始密碼）。
+  if (session.account.role === 'member') { location.replace('/home'); return; }
   if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'home';
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();

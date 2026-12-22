@@ -54,7 +54,7 @@ async function membersAdminClick(action, id, button) {
         const slot = document.querySelector('#member-race-link-result');
         if (slot) slot.innerHTML = '<label>補件連結（只顯示這一次，請立即複製傳給隊員）' +
           '<input readonly value="' + esc(created.url) + '"></label>';
-        message('補件連結已產生，只顯示這一次，請立即複製。');
+        message(created.registered ? '補件連結已產生，只顯示這一次。隊員須登入自己的帳號才能補件。' : '補件連結已產生，但這位隊員還沒有帳號。請先到「編輯一般資料」產生認領連結給他，完成註冊後才能補件。', !created.registered);
         break;
       }
       case 'delete-member-attachment':

@@ -19,7 +19,7 @@ async function page(url, env, request) {
     });
   }
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/race-entry.js': raceEntryScript, '/fees.js': feeScript, '/members.js': memberScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/fees.js': feeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -40,7 +40,7 @@ async function page(url, env, request) {
   let status = 200;
   let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
   if (['/', '/official', '/campaign'].includes(path)) {
-    const notices = await publicNotices(db, theme);
+    const notices = await visibleNotices(db, theme, await getSession(db, request));
     content = campaign ? campaignHome(notices) : officialHome(notices);
     title = campaign ? '槳晚安競選總部｜彩虹重擊 Rainbow Punch' : '彩虹重擊 Rainbow Punch';
   } else if (path === '/central') {
@@ -53,11 +53,10 @@ async function page(url, env, request) {
     title = campaign ? '智慧河道監控中心' : '河道監控';
     script = '<script src="/river.js" defer></script>';
     csp += "; img-src 'self' https:; connect-src 'self' https://api.open-meteo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
-  } else if (path === '/members' || path === '/register') {
-    // 舊版公開清單與 POST 編輯已移除，只接受讀取頁面。
+  } else if (Object.hasOwn(memberViews, path)) {
     requireValue(request.method === 'GET', 405, '此操作不適用。');
-    content = memberPage(path === '/register' ? 'register' : 'me');
-    title = path === '/register' ? '隊員註冊' : '我的資料';
+    content = memberPage(path);
+    title = memberViews[path][1];
     script = '<script src="/members.js" defer></script>';
     csp += "; img-src 'self' https://*.line-scdn.net";
   } else if (path === '/fees') {

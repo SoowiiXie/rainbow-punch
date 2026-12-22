@@ -5,6 +5,11 @@
   if (!root) return;
   const flash = document.querySelector('[data-member-flash]');
   const lineCode = takeLineResult();
+  const { view } = root.dataset;
+  const theme = document.body.dataset.theme === 'campaign' ? '?theme=campaign' : '';
+  // 登入後要回到的站內頁面：首頁與註冊頁看 ?next=，其他頁面就是自己。
+  const nextPath = safeReturnPath(['home', 'register'].includes(view) ? new URL(location.href).searchParams.get('next') : location.pathname + location.search);
+  const lineLoginUrl = '/line/login?next=' + encodeURIComponent(nextPath ?? '/home');
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const serial = value => '#' + String(value).padStart(3, '0');
   const when = value => value ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : '尚未更新';
@@ -38,6 +43,7 @@
 ${input('instagram_account', 'Instagram 帳號', member.instagram_account, 'maxlength="100" autocapitalize="none" autocomplete="off"')}`;
   const raceFields = member => `${input('name', '真實姓名', member.name, 'maxlength="100" autocomplete="name"')}
 ${input('national_id', '身分證字號／居留證號碼', member.national_id, 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
+${nationalIdRequested ? '' : '<p><small>證號目前先不用填寫，需要時會另外通知。</small></p>'}
 ${input('contact', '手機號碼', member.contact, 'type="tel" maxlength="200" autocomplete="tel"')}
 ${input('birthday', '出生日期', member.birthday, 'type="date" autocomplete="bday"')}
 ${input('emergency_contact_name', '緊急聯絡人姓名', member.emergency_contact_name, 'maxlength="100" autocomplete="off"')}
@@ -62,7 +68,7 @@ ${input('emergency_contact_phone', '緊急聯絡人電話', member.emergency_con
     if (!pending || claim_invalid) {
       root.innerHTML = `<section class="admin-card auth-card"><h2>${claim_invalid ? '認領連結已失效' : '請先使用 LINE 驗證'}</h2>
 <p>${claim_invalid ? '請聯絡幹部重新產生認領連結，再從新的連結開始。' : '首次註冊須先用 LINE 確認身分；驗證後 30 分鐘內完成填寫。'}</p>
-${claim_invalid ? '' : '<div class="admin-actions"><a class="button line-button" href="/line/login?from=members">使用 LINE 註冊或登入</a></div>'}</section>`;
+${claim_invalid ? '' : '<div class="admin-actions"><a class="button line-button" href="${esc(lineLoginUrl)}">使用 LINE 註冊或登入</a></div>'}</section>`;
       return;
     }
     root.innerHTML = `<section class="admin-card"><div class="member-line">${picture(pending)}<span class="member-line-name">LINE：${esc(pending.name || '已驗證')}</span></div>
@@ -82,23 +88,34 @@ ${password('password', '密碼（至少 4 字元）', 'new-password')}${showPass
     const data = Object.fromEntries(Object.entries(values(form)).filter(([key, value]) => value !== '' || key === 'preference'));
     if (root.dataset.memberVersion) data.member_version = Number(root.dataset.memberVersion);
     await api('/register', 'POST', data);
-    location.replace('/members?welcome=1');
+    location.replace(nextPath && nextPath !== '/home' ? nextPath : '/home?welcome=1');
   }
 
   // ---- 登入 ----
   function showLogin() {
     me = null;
     root.innerHTML = `<section class="admin-card auth-card login-card"><h2>登入或註冊</h2>
-<div class="login-line"><a class="button line-button" href="/line/login?from=members${lineCode === 'retry' ? '&retry=1' : ''}">使用 LINE 登入或註冊</a>
+<div class="login-line"><a class="button line-button" href="${esc(lineLoginUrl)}${lineCode === 'retry' ? '&amp;retry=1' : ''}">使用 LINE 登入或註冊</a>
 <p>第一次使用請按上面的按鈕，用 LINE 驗證後設定帳號密碼。</p><p class="line-divider">或用帳號密碼</p></div>
 <form data-member-form="login" class="admin-form">${username}${password('password', '密碼', 'current-password')}
-<div data-status role="status" aria-live="polite"></div><button>登入</button></form></section>`;
+<div data-status role="status" aria-live="polite"></div><button>登入</button></form>
+<p><a href="/reset-password">忘記密碼？</a></p></section>`;
+  }
+
+  async function login(form) {
+    const { account } = await api('/session', 'POST', values(form));
+    // 幹部從隊員首頁登入、又沒有指定返回頁時，仍進幹部後台；隊員不導向後台。
+    const staffHome = view === 'home' && account.role !== 'member' && !account.mustChange && (!nextPath || nextPath === '/home');
+    if (staffHome) { location.replace('/central'); return; }
+    say(flash);
+    await render();
   }
 
   // ---- 本人資料 ----
   const passwordCard = mandatory => `<section class="admin-card"><h2>修改密碼</h2>${mandatory ? '<p>請先修改初始或重設密碼，再重新登入。</p>' : ''}
 <form data-member-form="password" class="member-fields">${password('current', '目前密碼', 'current-password')}${password('password', '新密碼（至少 4 字元）', 'new-password')}${showPassword}
-<div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>更新密碼</button></div></form></section>`;
+<div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>更新密碼</button></div></form>
+<p><a href="/reset-password">忘記目前密碼？用 LINE 驗證設定新密碼</a></p></section>`;
   const editForm = (name, content, button) => `<form data-member-form="${name}"><div class="member-form-body">${content}</div>
 <div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${button}</button></div></form>`;
 
@@ -110,27 +127,109 @@ ${password('password', '密碼（至少 4 字元）', 'new-password')}${showPass
 <label>${photo ? '更換照片' : '上傳照片'}（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" data-member-photo accept="image/jpeg,image/png,application/pdf"></label>`;
   }
 
-  async function showMe() {
+  // 未登入顯示登入卡、須改密碼顯示修改表單，並回傳 null；否則回傳帳號。
+  async function signedIn() {
     let account;
     try { account = (await api('/session')).account; }
-    catch (error) { if (error.status === 401) return showLogin(); throw error; }
-    if (account.mustChange) { root.innerHTML = passwordCard(true); return; }
+    catch (error) { if (error.status === 401) { showLogin(); return null; } throw error; }
+    if (!account.mustChange) return account;
+    root.innerHTML = passwordCard(true);
+    return null;
+  }
+  const isStaff = account => account.role !== 'member';
+  const accountCard = account => `<section class="admin-card"><p>登入帳號：${esc(account.username)}</p><div class="admin-actions">${isStaff(account) ? '<a class="button subtle" href="/central">前往隊務管理</a>' : ''}<button type="button" class="subtle" data-member-action="logout">登出</button></div></section>`;
+  const noMemberCard = account => `<section class="admin-card"><h2>尚未連結隊員資料</h2><p>這個帳號還沒有對應的隊員主檔，所以沒有個人資料、繳費與賽事。請由超級管理員到「帳號與權限」連結${isStaff(account) ? '；幹部後台功能不受影響' : ''}。</p></section>`;
+  const inactiveNote = '<p><strong>你的隊員狀態目前是停用。</strong>仍可查看及更新自己的資料；如需參加練習或賽事，請聯絡幹部。</p>';
+  const raceForm = member => editForm('race', collapsible('賽務資料', racePurpose, raceFields(member)), '儲存賽務資料');
+  const photoCard = () => `<section class="admin-card"><h2>參賽照片<small>（選填）</small></h2><div data-status="photo" role="status" aria-live="polite"></div><div data-photo>${photoContent()}</div></section>`;
+
+  // ---- 隊員首頁 ----
+  const reminderCards = ({ reminders, incomplete }) => `${reminders.map(({ title, items, action }) => `<div class="member-reminder"><h3>${esc(title)}</h3>
+<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul><a class="button dark" href="${esc(action.url)}">${esc(action.label)}</a></div>`).join('')}
+${incomplete ? '<p>部分提醒暫時無法載入，請稍後重新整理。</p>' : reminders.length ? '' : '<p>目前沒有待辦事項。</p>'}`;
+  const scopeLabels = { member: '隊內公告', staff: '幹部公告' };
+  const noticeCards = notices => notices.length ? notices.map(notice => `<article class="member-notice"><p><small>${esc([notice.category, notice.publish_date, ...(notice.pinned ? ['置頂'] : []), scopeLabels[notice.viewer_scope] ?? '公開公告'].join(' · '))}</small></p>
+<h3>${esc(notice.title)}</h3><p class="notice-body">${esc(notice.body)}</p>${notice.link_url ? `<a class="button dark" href="${esc(notice.link_url)}" target="_blank" rel="noopener noreferrer">${esc(notice.link_label)}</a>` : ''}</article>`).join('') : '<p>目前沒有公告。</p>';
+
+  async function showHome() {
+    const account = await signedIn();
+    if (!account) return;
+    // 已登入又帶著返回頁（例如從繳費頁過來）就直接過去。
+    if (nextPath && nextPath !== '/home' && !lineCode) { location.replace(nextPath); return; }
+    const [personal, notices] = await Promise.all([api('/me/reminders'), api('/notices' + theme).catch(() => null)]);
+    const { member } = personal;
+    const link = (path, label) => `<a class="button subtle" href="${path}${theme}">${label}</a>`;
+    root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname)}</h2>${member.active ? '' : inactiveNote}</section>
+<section class="admin-card"><h2>待辦提醒</h2>${reminderCards(personal)}</section>` : noMemberCard(account)}
+<section class="admin-card"><h2>隊員功能</h2><div class="admin-actions">${member ? link('/members', '我的資料') + link('/fees', '我的繳費') + link('/race-entry', '我的賽事與補件') : link('/members', '帳號設定')}
+${link('/dispatch', '排船場次')}${link('/river', '河道監控與天氣')}</div></section>
+<section class="admin-card"><h2>公告</h2>${notices ? noticeCards(notices.notices) : '<p>公告暫時無法載入，請稍後重新整理。</p>'}</section>
+${accountCard(account)}`;
+  }
+
+  // ---- 我的賽事與補件 ----
+  const linkNotes = {
+    invalid: '這條補件連結已過期或已撤銷。你已登入，可以直接在這裡補件。',
+    mismatch: '這條補件連結不是給目前登入的帳號，無法使用。若連結是傳給你的，請登出後改用自己的帳號登入；以下只會顯示目前帳號本人的資料。',
+    absent: '你目前不在這條連結指定的賽事名單中，如有疑問請聯絡賽務。',
+  };
+  const raceList = races => races.length ? `<ul class="member-races">${races.map(race => `<li><strong>${esc(race.race_name)}</strong>${race.group_name ? `（${esc(race.group_name)}）` : ''}
+<p>${race.missing.length ? '尚缺：' + esc(race.missing.join('、')) : '✓ 資料已齊全'}</p></li>`).join('')}</ul>` : '<p>目前沒有被選入的賽事。</p>';
+  async function refreshRaces() {
+    const list = root.querySelector('[data-races]');
+    if (list) list.innerHTML = raceList((await api('/me/races')).races);
+  }
+
+  async function showRaces() {
+    const account = await signedIn();
+    if (!account) return;
+    if (!account.memberId) { root.innerHTML = noMemberCard(account) + accountCard(account); return; }
+    const [self, { races, link }] = await Promise.all([api('/me'), api('/me/races')]);
+    me = self;
+    const note = link && linkNotes[link.status === 'ok' && !races.some(race => race.race_id === link.race_id) ? 'absent' : link.status];
+    root.innerHTML = `${note ? `<section class="admin-card"><p><strong>${note}</strong></p></section>` : ''}
+<section class="admin-card"><h2>${serial(me.member.serial_no)} ${esc(me.member.nickname || me.member.name)}</h2><div data-races>${raceList(races)}</div>
+<p><small>在下面補一次，所有賽事都會更新。名單與參賽組別由賽務幹部設定。</small></p></section>
+<section class="admin-card">${raceForm(me.member)}</section>${photoCard()}${accountCard(account)}`;
+    if (races.some(race => race.missing.length)) root.querySelector('details').open = true;
+  }
+
+  // ---- 忘記密碼：以 LINE 重新驗證 ----
+  async function showReset() {
+    const { pending } = await api('/password-reset');
+    root.innerHTML = pending ? `<section class="admin-card auth-card"><h2>設定新密碼</h2><div class="member-line">${picture(pending)}<span class="member-line-name">LINE 已驗證${pending.name ? '：' + esc(pending.name) : ''}</span></div>
+<form data-member-form="reset" class="member-fields"><label>登入帳號<input value="${esc(pending.username)}" autocomplete="username" readonly></label>${password('password', '新密碼（至少 4 字元）', 'new-password')}${showPassword}
+<p><small>請在 10 分鐘內完成。設定後其他裝置會登出；LINE 綁定與隊員資料不變。</small></p>
+<div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>設定新密碼</button></div></form></section>`
+      : `<section class="admin-card auth-card"><h2>用 LINE 驗證本人</h2><p>帳號有綁定 LINE 就能自己設定新密碼，不需要原密碼。為了安全，LINE 會請你重新登入一次。</p>
+<div class="admin-actions"><a class="button line-button" href="/line/login?mode=reset">用 LINE 驗證</a></div>
+<p>沒有綁定 LINE，或原本的 LINE 也無法使用時，請聯絡超級管理員；確認本人身分後會協助重設密碼並解除舊的 LINE 綁定。</p></section>`;
+  }
+
+  async function submitReset(form) {
+    const { account } = await api('/password-reset', 'POST', values(form));
+    root.innerHTML = `<section class="admin-card auth-card"><h2>新密碼已設定</h2><p>已用新密碼登入，其他裝置的登入都已失效。</p>
+<div class="admin-actions">${isStaff(account) ? '<a class="button" href="/central">前往隊務管理</a>' : ''}<a class="button${isStaff(account) ? ' subtle' : ''}" href="/home">前往隊員首頁</a></div></section>`;
+  }
+
+  async function showMe() {
+    const account = await signedIn();
+    if (!account) return;
     const [self, line] = await Promise.all([api('/me'), api('/line-login').catch(() => null)]);
     me = self;
     const member = me.member;
-    const staff = account.role !== 'member';
     root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname || member.name)}</h2>
-${member.active ? '' : '<p><strong>你的隊員狀態目前是停用。</strong>仍可查看及更新自己的資料；如需參加練習或賽事，請聯絡幹部。</p>'}
+${member.active ? '' : inactiveNote}
 ${editForm('basic', `<div class="member-fields">${basicFields(member, true)}</div>`, '儲存基本資料')}
 <p><small>最後更新：<span data-updated="member">${when(member.member_updated_at)}</span></small></p></section>
 <section class="admin-card">${editForm('contact', collapsible('社群帳號', contactPurpose, contactFields(member)), '儲存社群帳號')}</section>
-<section class="admin-card">${editForm('race', collapsible('賽務資料', racePurpose, raceFields(member)), '儲存賽務資料')}</section>
-<section class="admin-card"><h2>參賽照片<small>（選填）</small></h2><div data-status="photo" role="status" aria-live="polite"></div><div data-photo>${photoContent()}</div></section>`
-      : `<section class="admin-card"><h2>尚未連結隊員資料</h2><p>這個帳號還沒有對應的隊員主檔，請由超級管理員到「帳號與權限」連結。</p></section>`}
+<section class="admin-card">${raceForm(member)}</section>
+${photoCard()}`
+      : noMemberCard(account)}
 ${passwordCard(false)}
-<section class="admin-card"><h2>LINE 登入</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">已綁定${line.linked.name ? '：' + esc(line.linked.name) : ''}</span></div><p>要解除或更換 LINE，${staff ? '請到隊務管理的「密碼與 LINE 登入」。' : '請聯絡幹部。'}</p>`
-      : '<p>綁定後可直接用 LINE 登入，帳號密碼仍可使用。</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&from=members">綁定 LINE</a></div>'}</section>
-<section class="admin-card"><p>登入帳號：${esc(account.username)}</p><div class="admin-actions">${staff ? '<a class="button subtle" href="/central">前往隊務管理</a>' : ''}<button type="button" class="subtle" data-member-action="logout">登出</button></div></section>`;
+<section class="admin-card"><h2>LINE 登入</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">已綁定${line.linked.name ? '：' + esc(line.linked.name) : ''}</span></div><p>要解除或更換 LINE，${isStaff(account) ? '請到隊務管理的「密碼與 LINE 登入」。' : '請聯絡幹部。'}</p>`
+      : '<p>綁定後可直接用 LINE 登入，帳號密碼仍可使用。</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&amp;next=/members">綁定 LINE</a></div>'}</section>
+${accountCard(account)}`;
   }
 
   // 只送出有變更的欄位；不同區塊各自儲存，不影響其他區塊尚未儲存的內容。
@@ -140,8 +239,10 @@ ${passwordCard(false)}
     if (!Object.keys(changes).length) return say(status, '沒有變更。', 'neutral');
     me = await api('/me', 'PATCH', { ...changes, member_version: me.member.member_version, profile_version: me.member.profile_version });
     for (const key of Object.keys(data)) if (key !== 'preference') form.elements[key].value = me.member[key] ?? '';
-    document.querySelector('[data-updated="member"]').textContent = when(me.member.member_updated_at);
+    const updated = root.querySelector('[data-updated="member"]');
+    if (updated) updated.textContent = when(me.member.member_updated_at);
     say(status, '✓ 已儲存。');
+    await refreshRaces().catch(() => {});
   }
 
   root.addEventListener('submit', async event => {
@@ -155,9 +256,9 @@ ${passwordCard(false)}
       switch (form.dataset.memberForm) {
         case 'register': await submitRegister(form); return;
         case 'login':
-          await api('/session', 'POST', values(form));
-          await showMe();
+          await login(form);
           break;
+        case 'reset': await submitReset(form); return;
         case 'password':
           await api('/password', 'POST', values(form));
           showLogin();
@@ -185,6 +286,7 @@ ${passwordCard(false)}
     try {
       me = { ...me, member: { ...me.member, photo: (await api('/me/photo', 'POST', data)).member.photo } };
       say(status, '✓ 照片已上傳。');
+      await refreshRaces().catch(() => {});
     } catch (error) { say(status, error.status ? error.message : '上傳失敗，請稍後再試。', 'error'); }
     root.querySelector('[data-photo]').innerHTML = photoContent();
   });
@@ -203,19 +305,23 @@ ${passwordCard(false)}
         me = { ...me, member: { ...me.member, photo: (await api('/me/photo/' + me.member.photo.id, 'DELETE')).member.photo } };
         root.querySelector('[data-photo]').innerHTML = photoContent();
         say(status, '照片已刪除。');
+        await refreshRaces().catch(() => {});
       }
     } catch (error) { say(button.dataset.memberAction === 'logout' ? flash : status, error.message, 'error'); }
     finally { button.disabled = false; }
   });
 
+  const views = { home: showHome, me: showMe, races: showRaces, register: showRegister, reset: showReset };
+  const render = () => views[view]();
+
   (async () => {
-    try { await (root.dataset.view === 'register' ? showRegister() : showMe()); }
+    try { await render(); }
     catch { root.innerHTML = '<section class="admin-card"><p>暫時無法載入，請重新整理。</p></section>'; }
     const url = new URL(location.href);
     if (url.searchParams.has('welcome')) {
       url.searchParams.delete('welcome');
       history.replaceState(null, '', url);
-      say(flash, '註冊完成！之後可用 LINE 或帳號密碼登入。有參賽照片的話，可以在下方上傳。');
+      say(flash, '註冊完成！之後可用 LINE 或帳號密碼登入。參賽照片可到「我的資料」上傳。');
     }
     if (lineCode) say(flash, lineMessages[lineCode][0], lineMessages[lineCode][1] ? 'error' : 'success');
   })();

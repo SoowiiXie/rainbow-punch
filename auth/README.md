@@ -14,7 +14,7 @@
 - 基礎角色 `accounts.role`：super／admin／member。`account_roles(account_id, role_code)` 記一般幹部的功能權限，見 [帳號等級與功能權限](../docs/permissions.md)；`position` 為選填職稱，只供顯示。
 - access.js：`isStaff`／`requireStaff`（幹部）、`requireMemberId`／`currentMember`（本人隊員身分）、`requireOwnMember`（本人資料）。
 - `/api` 權限：登入、session、登出、改密碼之後由 `requireStaff` 統一擋下 member（含自行解除 LINE 綁定）。隊員本人 API（`/api/me`）在閘門之前，以 session 帳號的 member_id 為準。
-- member 登入後使用 /members；進入 /central 會自動轉過去。超管可在「帳號與權限」調整等級；改為 member 前須已連結主檔。
+- member 登入後使用 /home；進入 /central 會自動轉過去。超管可在「帳號與權限」調整等級；改為 member 前須已連結主檔。
 - 測試 `npm run test:accounts`；合成資料見 [scripts/synthetic](../scripts/synthetic/README.md)。
 
 ## 註冊、認領與帳號連結（0029）
@@ -23,7 +23,7 @@
 - 建立主檔、帳號、LINE 綁定、賽務資料、標記認領與稽核在同一個 D1 batch；任何唯一鍵衝突整批回復，暫存身分保留，可改帳號名稱重試。
 - 註冊以「同一次 LINE 驗證」限流（10 分鐘 20 次），不用 IP。帳密登入仍有每 IP 10 分鐘 40 次限制，隊員大會同一網路請多用 LINE 登入。
 - accounts.js `manageAccountLinks()`（僅超管）：`PUT/DELETE /api/admin/accounts/:id/member` 連結／取消主檔，`DELETE /api/admin/accounts/:id/line` 解除 LINE 並登出該帳號（自己的除外）。隊員帳號不可取消主檔。
-- line-messages.js：LINE 導回訊息，後台與 /members 共用。
+- line-messages.js：LINE 導回訊息，後台與隊員頁面共用。
 - 狀態：`accounts.active=0` 禁止登入並使 session 失效；`dispatch_members.active=0` 仍可登入及維護本人資料，活動資格由各業務模組日後判斷。
 - 測試 `npm run test:members`。
 
@@ -32,3 +32,10 @@
 - access.js：`permissionNames`、`can()`、`requirePermission()`；`accountAccessFields` 是讀取帳號時一併帶出權限的欄位，驗權用的帳號列都要用它。
 - accounts.js：`PATCH /api/admin/accounts/:id` 接受 `role`、`permissions`（完整清單）、`position`、`active`；與稽核、收回賽事指派在同一批次完成。
 - 測試 `npm run test:permissions`。
+
+## 返回路徑與忘記密碼（第四階段，0030）
+
+- 登入返回頁：`/line/login?next=` 與 `/home?next=`，只接受 `shared/return-path.js` 的站內頁面；寫入與讀出暫存 Cookie 時各檢查一次。
+- password-reset.js：`/line/login?mode=reset` 重新驗證 LINE 後，在 `account_password_resets` 建立 10 分鐘一次性授權（只存雜湊，綁定當時的 LINE 與 auth_version）；`GET/POST /api/password-reset`。只收 `password`；成功後 auth_version+1、舊 session 失效並直接登入，稽核 `account.password_reset_line`。
+- LINE 與密碼都遺失：確認本人後，超管在「帳號與權限」重設密碼（會同時解除 LINE），本人登入後改密碼並綁定新 LINE。
+- 測試 `npm run test:portal`。

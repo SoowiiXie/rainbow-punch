@@ -4,11 +4,16 @@ const registerCookie = '__Host-rp_register';
 const registerLifetime = 30 * 60 * 1000;
 const registerCookieHeader = (value, maxAge) => registerCookie + '=' + value + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Lax';
 
-async function beginRegistration(db, request, identity, ...cookies) {
+async function beginRegistration(db, request, identity, next, ...cookies) {
   const token = claimToken(request);
   const claim = token && await openClaim(db, 'token_hash', await digest(token));
   // 帶著失效的認領連結時停下來說明，不可默默建立另一份主檔。
   if (token && !claim) return lineRedirect('/claim', ...cookies, claimCookieHeader('', 0));
+  // 從補件連結進來、但該隊員還沒有帳號：直接註冊會多出一份主檔，先請本人索取認領連結。
+  const raceLink = !claim && await raceLinkOf(db, request);
+  if (raceLink && !await sql(db, 'SELECT 1 FROM accounts WHERE member_id=?', raceLink.member_id).first()) {
+    return lineRedirect('/home?line=need_claim', ...cookies, raceLinkCookieHeader('', 0));
+  }
   const pending = random(32);
   const now = Date.now();
   await db.batch([
@@ -16,7 +21,7 @@ async function beginRegistration(db, request, identity, ...cookies) {
     sql(db, 'INSERT INTO line_registrations (token_hash,line_sub,line_name,line_picture,claim_id,expires_at) VALUES (?,?,?,?,?,?)',
       await digest(pending), identity.sub, identity.name || null, identity.picture, claim?.id ?? null, now + registerLifetime),
   ]);
-  return lineRedirect('/register', ...cookies, claimCookieHeader('', 0), registerCookieHeader(pending, registerLifetime / 1000));
+  return lineRedirect('/register' + (next && next !== '/home' ? '?next=' + encodeURIComponent(next) : ''), ...cookies, claimCookieHeader('', 0), registerCookieHeader(pending, registerLifetime / 1000));
 }
 
 async function pendingRegistration(db, request) {
