@@ -49,7 +49,7 @@ flowchart LR
 - 取消會移出名單，當時的組別記在異動紀錄的 `group_name`；重新報名時組別為空，賽務後台顯示「原組別」供參考。隊員主檔、賽務資料與共用參賽照片都不受影響；1.0 時期的舊補件值與舊附件列會隨名單列一起刪除，與原有「移出名單」相同。
 - 連結既有賽事：原名單成為 joined，異動 `source` 為 `link`，不通知、不自動發布。連結後不能解除。
 - 賽事名稱與活動名稱是同一個，任一邊修改都會同步。
-- 賽事報名前須補齊的項目沿用「我的賽事」的缺件規則（含參賽照片）；證號依 `nationalIdRequested`，組別不要求。
+- 賽事報名前須補齊的項目沿用「我的賽事」的缺件規則；證號依 `nationalIdRequested`，組別不要求。**參賽照片不擋報名**（2026/12/22 決定），報名後由「賽事資料待補」提醒追蹤，賽務後台照常顯示缺照片。
 
 ## 權限
 
@@ -100,7 +100,9 @@ const { activity, registrations } = await activityRegistrationState(db, activity
 - 活動沒有「是否收費」欄位。請由財務另建「活動 ↔ 收費項目」對應表，費額與規則都放在財務端。
 - 函式不自行驗權；若要做成 API，先 `requirePermission(account, 'finance')`。沒有排程，可在財務頁開啟時處理，或之後接共用排程。
 
-## 給個人行事曆（7-3）
+## 給個人行事曆
+
+7-3 已接入，見 [calendar](../calendar/README.md)。活動詳情在本人已報名時另附 `export`（加入自己的行事曆）。
 
 ```js
 const events = await memberActivityEvents(db, memberId, '2027-03-01', '2027-03-31');

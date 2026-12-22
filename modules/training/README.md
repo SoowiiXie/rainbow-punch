@@ -49,7 +49,7 @@
 ```js
 // 7-4 排船候選：全部啟用隊員與當日意願；response 為 null 即未填寫。呼叫前先驗 training 或 dispatch
 const members = await practiceCandidates(db, practiceDayId);
-// 7-3 行事曆：只含本人；state、closes_at 已算好，草稿賽季不會出現
+// 行事曆（7-3 已接入，見 modules/calendar）：只含本人；state、closes_at 已算好，草稿賽季不會出現
 const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
 ```
 

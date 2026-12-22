@@ -4,7 +4,7 @@ const trainingClosedReasons = { cancelled: '練習已取消', season_closed: '�
 // 由幹部代填：最後修改者不是本人。
 const trainingByStaff = '(i.updated_by_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts u WHERE u.id=i.updated_by_account_id AND u.member_id=i.member_id)) AS by_staff';
 
-// 某位隊員在日期範圍內的練習日與本人意願；草稿賽季不列。共用行事曆（7-3）可直接使用。
+// 某位隊員在日期範圍內的練習日與本人意願；草稿賽季不列。共用行事曆（modules/calendar）使用。
 async function memberTrainingDays(db, memberId, from, to, now = timestamp()) {
   const { results } = await sql(db, 'SELECT d.id,d.practice_date,d.venue,d.notes,d.status,d.registration_mode,d.opens_at,d.closes_at,s.name AS season_name,s.status AS season_status,' +
     'i.response,i.note,i.version,i.updated_at,' + trainingByStaff + ',x.expires_at FROM practice_days d JOIN seasons s ON s.id=d.season_id ' +

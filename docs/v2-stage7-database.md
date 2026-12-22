@@ -113,7 +113,9 @@ erDiagram
 
 新增 training、activity 於 auth/access.js 的 permissionNames 時一起更新 permissions 文件與測試矩陣；administration 跟 activity 分開授權，現有 super 保持全權，不替真實人自動指派。教練與舵手長建議兩者 training + dispatch，賽務權限不自動取得。無權幹部仍能進後台首頁。
 
-共用行事曆 provider（示意）：getCalendarEntries(db, memberId, from, to) 合併 sources 回傳 { key, source: 'practice'|'boat'|'activity'|'race', date, startsAt, endsAt, allDay, title, location, status, canEdit, detailUrl }。key 含 source/實體 id，活動賽事同一筆不重複；在已安排船的日期保留練習意願可改入口，不把同日多船誤算多日。僅本人、無其他隊員私密資訊；所有日期與來源參數驗證。外部行事曆使用最小中性標題／時間地點，避免外傳 roster、證號、欠費、敏感 URL；.ics 正確轉義／時區／穩定 UID，不提供自動訂閱。透過使用者主動操作，裝置行為由阿水驗收。
+> **7-3 已實作**，沒有新增資料表，見 [calendar](../modules/calendar/README.md)。與示意相比多了 `endDate`、`timePending` 與 `export`；練習另附 `intention`。
+
+共用行事曆 provider（原設計）：getCalendarEntries(db, memberId, from, to) 合併 sources 回傳 { key, source: 'practice'|'boat'|'activity'|'race', date, startsAt, endsAt, allDay, title, location, status, canEdit, detailUrl }。key 含 source/實體 id，活動賽事同一筆不重複；在已安排船的日期保留練習意願可改入口，不把同日多船誤算多日。僅本人、無其他隊員私密資訊；所有日期與來源參數驗證。外部行事曆使用最小中性標題／時間地點，避免外傳 roster、證號、欠費、敏感 URL；.ics 正確轉義／時區／穩定 UID，不提供自動訂閱。透過使用者主動操作，裝置行為由阿水驗收。
 
 共用通知：現有 notify(env,{members or accounts,type,title,body,url,key})，事件只在成功寫入且狀態變更後送。例 practice.signup_opened（批次一通知）、practice.changed/practice.cancelled、activity.registration_changed、activity.cancelled、dispatch.published/changed/unpublished。key 包含業務 id 與版本／發布 id，每收件者每事件一次；只對有權限者。Web Push 固定中性文字，不改 service worker，不在通知明文展示體重或其他個資。WebSocket 僅傳合法範圍的刷新信號，不送名單或私人內容；不用額外建 WS。
  

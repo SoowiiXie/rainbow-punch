@@ -20,13 +20,14 @@ async function memberActivityDetail(db, id, memberId) {
   const activity = await activityRow(db, id);
   requireValue(activity.status !== 'draft', 404, '找不到活動。');
   const mine = memberId && await sql(db, 'SELECT status,version FROM activity_registrations WHERE activity_id=? AND member_id=?', id, memberId).first();
-  const view = activityView(activity, mine, timestamp());
+  const now = timestamp();
+  const view = { ...activityView(activity, mine, now), export: mine?.status === 'joined' && activity.start_date ? calendarExport(activityEvent(activity, now), taipeiToday(now)) : null };
   if (!activity.race_id || !memberId) return view;
-  // 賽事另附本人資料是否齊全：只有欄位名稱，不含內容。
+  // 賽事另附本人資料是否齊全：只有欄位名稱，不含內容。missing 會擋住報名；later 可報名後再補。
   const { fields, photo } = await memberRaceFields(db, memberId);
-  const missing = ownMissing(fields, photo);
+  const missing = ownMissing(fields, true);
   const ready = fields.filter(field => field.profile_source && !field.missing && (nationalIdRequested || field.field_id !== 'national_id')).map(field => field.label);
-  return { ...view, race: { ready: [...ready, ...(photo ? ['參賽照片'] : [])], missing } };
+  return { ...view, race: { ready: [...ready, ...(photo ? ['參賽照片'] : [])], missing, later: photo ? [] : ['參賽照片'] } };
 }
 
 async function activityCover(env, activity) {

@@ -135,7 +135,7 @@ const links = async (cookie, path = '/official') => {
 };
 const guest = await links(null);
 assert.deepEqual([guest.nav, guest.cards], [['/official', '/home', '/river'], ['/home', '/river']], '訪客不列出隊內功能');
-const memberLinks = ['/official', '/home', '/members', '/training', '/activities', '/fees', '/race-entry', '/dispatch', '/river'];
+const memberLinks = ['/official', '/home', '/members', '/calendar', '/training', '/activities', '/fees', '/race-entry', '/dispatch', '/river'];
 const member = await links(as.one);
 assert.deepEqual([member.nav, member.cards], [memberLinks, ['/home', '/fees', '/dispatch', '/river']]);
 for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');

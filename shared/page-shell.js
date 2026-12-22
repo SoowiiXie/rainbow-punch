@@ -6,6 +6,7 @@ const routes = [
   { url: '/home', viewer: 'guest', nav: '隊員首頁', guestNav: '登入／註冊', title: '伯洋槳：隊員首頁', line: '比起水滴，更喜歡你💧',
     description: '登入後查看提醒、公告與自己的資料', image: 'campaign-boyang-paddle.webp?v=2' },
   { url: '/members', viewer: 'member', nav: '我的資料' },
+  { url: '/calendar', viewer: 'member', nav: '行事曆' },
   { url: '/training', viewer: 'member', nav: '練習意願' },
   { url: '/activities', viewer: 'member', nav: '活動' },
   { url: '/fees', viewer: 'member', nav: '我的繳費', title: '中長槳：隊員繳費', line: '比起坐正，更喜歡你👓',

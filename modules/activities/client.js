@@ -47,14 +47,16 @@ ${ended.length ? `<details class="member-optional"><summary>已結束的活動�
     if (!page.can_register) return '<p>這個帳號尚未連結隊員資料，不能報名。</p>';
     if (item.state === 'cancelled') return `<p><strong>活動已取消。</strong>${item.my_status === 'joined' ? '你原本已報名，不需要另外處理。' : ''}</p>`;
     const missing = item.race?.missing ?? [];
+    const later = item.race?.later ?? [];
     const current = { joined: '<p><strong>✓ 你已報名。</strong></p>', declined: '<p>你目前選擇<strong>不參加</strong>。</p>' }[item.my_status] ?? (item.state === 'open' ? '<p>你還沒有回覆。</p>' : '');
-    const race = item.race && item.my_status !== 'joined' ? `<h3>賽務資料</h3><ul class="activity-checks">${item.race.ready.map(label => `<li>✓ ${esc(label)}</li>`).join('')}${missing.map(label => `<li><strong>缺 ${esc(label)}</strong></li>`).join('')}</ul>
+    const race = item.race && item.my_status !== 'joined' ? `<h3>賽務資料</h3><ul class="activity-checks">${item.race.ready.map(label => `<li>✓ ${esc(label)}</li>`).join('')}${missing.map(label => `<li><strong>缺 ${esc(label)}</strong></li>`).join('')}${later.map(label => `<li>待補 ${esc(label)}（可先報名，之後再補）</li>`).join('')}</ul>
 <p><small>已帶入你在「我的資料」填過的內容，不用重填。參賽組別由賽務安排。</small></p>${missing.length && item.can_join ? `<p>補齊後即可報名。</p><div class="admin-actions"><a class="button dark" href="/race-entry?activity=${item.id}">前往補齊資料</a></div>` : ''}` : '';
+    const photo = item.my_status === 'joined' && later.length ? `<p>還沒有${later.map(esc).join('、')}，請記得補上。</p><div class="admin-actions"><a class="button subtle" href="/race-entry">前往補傳</a></div>` : '';
     const buttons = [item.can_join && !missing.length && `<button type="button" data-activity="joined">${item.my_status === 'declined' ? '重新報名' : '報名參加'}</button>`,
       item.can_decline && `<button type="button" class="subtle" data-activity="declined">${item.my_status === 'joined' ? '取消報名' : '不參加'}</button>`].filter(Boolean).join('');
     const limits = [item.state === 'not_open' && timeLabel(item.registration_opens_at) + ' 開放報名', timeLabel(item.registration_closes_at) + ' 報名截止',
       item.modification_closes_at !== item.registration_closes_at && timeLabel(item.modification_closes_at) + ' 前可取消或重新報名'].filter(Boolean).join(' · ');
-    return `${current}${race}${buttons ? `<div class="admin-actions">${buttons}</div>` : item.state === 'closed' ? '<p>已超過可變更的時間，如需變更請聯絡幹部。</p>' : ''}<p><small>${limits}</small></p>`;
+    return `${current}${photo}${race}${buttons ? `<div class="admin-actions">${buttons}</div>` : item.state === 'closed' ? '<p>已超過可變更的時間，如需變更請聯絡幹部。</p>' : ''}<p><small>${limits}</small></p>${calendarLinks(item.export)}`;
   }
 
   function renderDetail() {

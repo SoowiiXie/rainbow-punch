@@ -2,6 +2,7 @@
 
 - runtime.js、text.js、request.js：HTTP 錯誤、回應、SQL wrapper、日期、請求、雜湊與共用基礎工具。
 - time.js：台灣日期與 UTC 時間換算、顯示文字（伺服器）；categories.js、category-admin.js：公告與活動共用的自訂分類 API 與畫面。
+- calendar-links.js：加入外部行事曆的按鈕（行事曆與活動共用）。
 - actor.js、write.js：actorGuard / actorBindings、稽核與樂觀鎖寫入；manage-router.js：公告、帳號與稽核 API 的共用入口。
 - page-shell.js：首頁服務路由設定、主題網址與 escapeHtml；layout.js：導航、頁尾、通用 HTML shell；page-router.js：頁面及資源 URL 分派。
 - admin-core.js：後台共用登入畫面、session、通知、API helper、導覽；admin-router.js：各功能畫面與 submit/click 分派、共用 input/change 事件及初始化。新增管理功能應將業務操作寫在模組 admin-actions.js，再於共用路由註冊。

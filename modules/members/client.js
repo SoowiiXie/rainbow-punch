@@ -163,7 +163,7 @@ ${incomplete ? '<p>部分提醒暫時無法載入，請稍後重新整理。</p>
     const link = (path, label) => `<a class="button subtle" href="${path}${theme}">${label}</a>`;
     root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname)}</h2>${member.active ? '' : inactiveNote}</section>
 <section class="admin-card"><h2>待辦提醒</h2>${reminderCards(personal)}</section>` : noMemberCard(account)}
-<section class="admin-card"><h2>隊員功能</h2><div class="admin-actions">${member ? link('/members', '我的資料') + link('/training', '練習意願') + link('/activities', '活動') + link('/fees', '我的繳費') + link('/race-entry', '我的賽事與補件') : link('/members', '帳號設定')}
+<section class="admin-card"><h2>隊員功能</h2><div class="admin-actions">${member ? link('/members', '我的資料') + link('/calendar', '行事曆') + link('/training', '練習意願') + link('/activities', '活動') + link('/fees', '我的繳費') + link('/race-entry', '我的賽事與補件') : link('/members', '帳號設定')}
 ${link('/dispatch', '排船場次')}${link('/river', '河道監控與天氣')}</div></section>
 <section class="admin-card"><h2>公告</h2>${notices ? noticeCards(notices.notices) : '<p>公告暫時無法載入，請稍後重新整理。</p>'}</section>
 ${accountCard(account)}`;
@@ -191,7 +191,7 @@ ${accountCard(account)}`;
     const note = link && linkNotes[link.status === 'ok' && !races.some(race => race.race_id === link.race_id) ? 'absent' : link.status];
     // 從活動報名過來補件：補齊後回到該活動確認報名。
     const activity = new URL(location.href).searchParams.get('activity');
-    root.innerHTML = `${/^[a-f0-9-]{36}$/.test(activity ?? '') ? `<section class="admin-card"><p><strong>補齊下方資料與照片後，請回到活動完成報名。</strong>儲存資料不等於報名。</p><div class="admin-actions"><a class="button dark" href="/activities?id=${activity}">回到活動報名</a></div></section>` : ''}${note ? `<section class="admin-card"><p><strong>${note}</strong></p></section>` : ''}
+    root.innerHTML = `${/^[a-f0-9-]{36}$/.test(activity ?? '') ? `<section class="admin-card"><p><strong>補齊下方資料後，請回到活動完成報名。</strong>儲存資料不等於報名；參賽照片可以之後再補。</p><div class="admin-actions"><a class="button dark" href="/activities?id=${activity}">回到活動報名</a></div></section>` : ''}${note ? `<section class="admin-card"><p><strong>${note}</strong></p></section>` : ''}
 <section class="admin-card"><h2>${serial(me.member.serial_no)} ${esc(me.member.nickname || me.member.name)}</h2><div data-races>${raceList(races)}</div>
 <p><small>在下面補一次，所有賽事都會更新。名單與參賽組別由賽務幹部設定。</small></p></section>
 <section class="admin-card">${raceForm(me.member)}</section>${photoCard()}${accountCard(account)}`;

@@ -2,7 +2,7 @@
 
 更新：2026/12/22（第七階段 7-2）。程式定義只在 `auth/access.js`，資料存 `accounts.role` 與 `account_roles`。
 
-> 第七階段進度（2026/12/22）：7-1、7-2 已完成，本文件已更新；7-3 起仍待實作。行事曆、同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/22）：7-1～7-3 已完成，本文件已更新；7-4 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 帳號等級
 

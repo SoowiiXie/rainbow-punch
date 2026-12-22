@@ -64,7 +64,7 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
 }
 
 // 本人被選入的賽事與尚缺項目；沿用名單的缺件計算，只回傳欄位名稱，不回傳內容。
-// 報名賽事前本人須補齊的項目，與名單的缺件計算相同；組別由幹部設定，證號依 nationalIdRequested。只回傳欄位名稱。
+// 本人的賽事缺件，與名單的缺件計算相同；組別由幹部設定，證號依 nationalIdRequested。只回傳欄位名稱。
 const ownMissing = (fields, photo) => [...fields.filter(field => field.missing && field.profile_source && (nationalIdRequested || field.field_id !== 'national_id')).map(field => field.label), ...(photo ? [] : ['參賽照片'])];
 const memberHasPhoto = (db, memberId) => sql(db, "SELECT 1 FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
 async function memberRaceFields(db, memberId) {
@@ -72,9 +72,9 @@ async function memberRaceFields(db, memberId) {
   const { fields } = entryFieldState(row, { groups_json: '[]' });
   return { fields, photo: Boolean(photo) };
 }
+// 送出報名前一定要有的資料。參賽照片可以報名後再補（2026/12/22 決定），由缺件提醒追蹤。
 async function memberRaceMissing(db, memberId) {
-  const { fields, photo } = await memberRaceFields(db, memberId);
-  return ownMissing(fields, photo);
+  return ownMissing((await memberRaceFields(db, memberId)).fields, true);
 }
 
 // 已取消的活動不再列出，也不再提醒補件；名單仍保留在賽務後台。

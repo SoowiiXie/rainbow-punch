@@ -1,6 +1,6 @@
 # 彩虹重擊｜阿水 1.0 封存與 2.0 開發進度
 
-更新：2026/12/22  
+更新：2026/12/23  
 負責人：阿水（站主）；本文件是阿水及其受託 AI 的工作進度，不取代資訊組其他成員的功能分工。
 
 ## 負責人與提交身分
@@ -268,11 +268,21 @@ Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../modules/
 - **權限**：新增 `activity`，與賽務互不包含。沒有授權任何真實幹部。
 - **財務**：只提供報名異動契約，沒有建立任何應收或繳費資料。
 
+## 第七階段 7-3：個人行事曆（Claude，2026/12/23）
+
+沒有新增 migration，見 [calendar](../modules/calendar/README.md)。
+
+- **月曆** `/calendar`：本人的練習（四種意願）、已報名的活動與賽事；點日期看全部事項，開放期間可直接改意願。
+- **加入自己的行事曆**：Google 日曆連結與 ICS，單次匯出、不同步。標題只寫「練習」或「活動」，時段未公布時標示時間待公布。
+- **共用契約**：7-4 船次、7-7 首頁月曆可直接接入。
+- **7-2 調整**：參賽照片可在賽事報名後再補。
+- 決定：活動費用由 Tom 負責；合成資料於後續整合階段處理；定時通知集中規劃。
+
 ## 後續與未完成事項
 
 | 項目 | 負責 | 說明 |
 |---|---|---|
-| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **7-1 練習意願、7-2 活動與賽事報名完成（2026/12/22），待實機驗收；下一個為 7-3**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
+| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **7-1 練習意願、7-2 活動與賽事報名、7-3 個人行事曆完成（2026/12/23），待實機驗收；下一個為 7-4**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
 | 個資告知內容與證號保留期限 | 阿水／幹部 | 1/17 前確認；定案後將 `modules/members/privacy.js` 改為 `true` |
 | 清除公測合成資料 | 阿水／Claude | 1/17 導入真實資料前 |
 | 裝置與真實 LINE 操作驗收 | 阿水 | [驗收清單](v2-acceptance-checklist.md) |
@@ -290,7 +300,7 @@ Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../modules/
 
 ## 接手入口
 
-先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1、7-2 已完成，7-3～7-9 尚未實作；依阿水當次指示只做指定子階段，優先 12/29 前完成核心工程，1/10 公測、1/17 幹部發表。
+先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1～7-3 已完成，7-4～7-9 尚未實作；依阿水當次指示只做指定子階段，優先 12/29 前完成核心工程，1/10 公測、1/17 幹部發表。
 
 
 ## 第 3 項完成交接（GPT，2026/12/22）

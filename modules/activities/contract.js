@@ -18,11 +18,12 @@ async function activityRegistrationState(db, activityId) {
 }
 
 // 個人行事曆：本人已參加、且日期與範圍重疊的活動與賽事（含已取消）。沒有日期的不列；未連結活動的舊賽事沒有日期，也不列。
+const activityEvent = (activity, now) => ({ key: 'activity:' + activity.id, source: activity.kind === 'race' ? 'race' : 'activity', date: activity.start_date, endDate: activity.end_date ?? activity.start_date,
+  startsAt: activity.start_time, endsAt: activity.end_time, allDay: !activity.start_time, timePending: false, title: activity.title, location: activity.venue, status: activity.status,
+  canEdit: activityWindow(activity, 'joined', now).can_decline, detailUrl: '/activities?id=' + activity.id });
 async function memberActivityEvents(db, memberId, from, to) {
   const now = timestamp();
   const { results } = await sql(db, 'SELECT ' + activityColumns + activityFrom + "JOIN activity_registrations g ON g.activity_id=a.id AND g.member_id=? AND g.status='joined' " +
     "WHERE a.status<>'draft' AND a.start_date<=? AND COALESCE(a.end_date,a.start_date)>=? ORDER BY a.start_date,a.start_time", memberId, to, from).all();
-  return results.map(activity => ({ key: 'activity:' + activity.id, source: activity.kind === 'race' ? 'race' : 'activity', date: activity.start_date, endDate: activity.end_date ?? activity.start_date,
-    startsAt: activity.start_time, endsAt: activity.end_time, allDay: !activity.start_time, title: activity.title, location: activity.venue, status: activity.status,
-    canEdit: activityWindow(activity, 'joined', now).can_decline, detailUrl: '/activities?id=' + activity.id }));
+  return results.map(activity => activityEvent(activity, now));
 }

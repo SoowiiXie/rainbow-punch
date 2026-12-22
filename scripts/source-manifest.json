@@ -51,6 +51,8 @@
     "modules/training/server.js",
     "modules/activities/server.js",
     "modules/activities/contract.js",
+    "modules/calendar/export.js",
+    "modules/calendar/server.js",
     "modules/members/public.js",
     "modules/dispatch/sheets.js",
     "modules/river/server.js",
@@ -69,6 +71,7 @@
     "modules/fees/page.js",
     "modules/training/page.js",
     "modules/activities/page.js",
+    "modules/calendar/page.js",
     "modules/dispatch/table.js"
   ],
   "assets": {
@@ -127,7 +130,12 @@
     "feeScript": [
       "modules/fees/public.js"
     ],
+    "calendarScript": [
+      "shared/calendar-links.js",
+      "modules/calendar/component.js"
+    ],
     "activityScript": [
+      "shared/calendar-links.js",
       "modules/activities/client.js"
     ],
     "trainingScript": [

@@ -1,10 +1,10 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/22（第七階段 7-2）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/23（第七階段 7-3）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
 
-> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、7-2 活動與賽事自主報名已完成，本文件已更新；7-3 起仍待實作。行事曆、同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段進度（2026/12/22）：7-1 賽季與練習意願、7-2 活動與賽事自主報名、7-3 個人行事曆已完成，本文件已更新；7-4 起仍待實作。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -389,6 +389,8 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 ```
 
 **只要即時更新、不留紀錄**：`realtimePublish()` 與前端事件 `rp:realtime`，見 [realtime](../modules/realtime/README.md)。
+
+**個人行事曆**：各模組提供 `(db, memberId, from, to) => 事件清單`，加進 `modules/calendar/server.js` 的 `calendarProviders` 就會出現在月曆與匯出；沒有獨立資料表。格式見 [calendar](../modules/calendar/README.md)。
 
 **導覽與頁面**：新增頁面時在 `shared/page-router.js` 註冊、在 `shared/page-shell.js` 的 `routes` 加一筆並指定最低身分，導覽與首頁卡片會自動依身分顯示。入口只是顯示，不是權限：
 
