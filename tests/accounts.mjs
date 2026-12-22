@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { seedSql, cleanupSql, passwordHashOf } from '../scripts/synthetic/members.mjs';
+
+const root = new URL('../', import.meta.url);
+const source = readFileSync(new URL('dist/server/index.js', root));
+const { default: worker } = await import('data:text/javascript;base64,' + source.toString('base64'));
+const db = new DatabaseSync(':memory:');
+db.exec('PRAGMA foreign_keys=ON');
+const migrations = readdirSync(new URL('drizzle/', root)).sort();
+const apply = name => {
+  db.exec('BEGIN');
+  db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+  db.exec('COMMIT');
+};
+const split = migrations.indexOf('0028_member_accounts.sql');
+migrations.slice(0, split).forEach(apply);
+
+// migration 前先放入舊版資料與所有 accounts 子表。
+const hash = passwordHashOf('legacy-password');
+for (const [id, role] of [['old-super', 'super'], ['old-admin', 'admin']]) {
+  db.prepare('INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,auth_version,version) VALUES (?,?,?,?,1,?,0,3,5)')
+    .run(id, id, '合成職位', role, hash);
+  db.prepare('INSERT INTO sessions VALUES (?,?,3,?)').run('token-' + id, id, Date.now() + 100000);
+}
+db.prepare("INSERT INTO account_line_logins(account_id,line_sub,line_name,linked_at) VALUES ('old-super','U-old','舊','t')").run();
+db.prepare("INSERT INTO race_events(id,name,created_at,updated_at) VALUES ('race','合成賽事','t','t')").run();
+db.prepare("INSERT INTO race_officers(race_id,account_id,assigned_by,created_at) VALUES ('race','old-admin','t','t')").run();
+db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES ('real','真','真','',1,'',1)").run();
+
+const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(row => row.name);
+const snapshot = () => Object.fromEntries(tables.map(name => [name, db.prepare(`SELECT * FROM "${name}"`).all()
+  .map(row => JSON.stringify(Object.entries(row).filter(([key]) => !(name === 'accounts' && key === 'member_id')).sort())).sort()]));
+const before = snapshot();
+migrations.slice(split).forEach(apply);
+assert.deepEqual(snapshot(), before, 'migration 不得改變既有資料');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+for (const table of ['sessions', 'race_officers', 'account_line_logins', 'account_roles']) {
+  assert.ok(db.prepare(`PRAGMA foreign_key_list(${table})`).all().some(key => key.table === 'accounts'), table);
+}
+
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args) };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+const batch = statements => {
+  db.exec('BEGIN');
+  try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
+};
+const env = { DB: { prepare: statement, batch } };
+async function call(path, { cookie, body, method } = {}) {
+  const headers = new Headers();
+  if (cookie) headers.set('Cookie', cookie);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  return worker.fetch(new Request('https://test.invalid' + path, { headers, method: method ?? (body === undefined ? 'GET' : 'POST'),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env);
+}
+async function signIn(username, password) {
+  const response = await call('/api/session', { body: { username, password } });
+  assert.equal(response.status, 200, username);
+  return response.headers.get('Set-Cookie').split(';')[0];
+}
+const owner = await signIn('old-super', 'legacy-password');
+const staff = await signIn('old-admin', 'legacy-password');
+assert.equal((await call('/api/admin/accounts', { cookie: owner })).status, 200);
+assert.equal((await call('/api/admin/dispatch/state', { cookie: staff })).status, 200);
+
+// 合成資料：2 位已註冊、1 位僅有主檔。
+db.exec(seedSql({ registered: 2, unregistered: 1, password: 'synthetic-password' }));
+assert.equal(db.prepare("SELECT count(*) n FROM dispatch_members WHERE id GLOB 'synthetic-*'").get().n, 3);
+assert.equal(db.prepare('SELECT count(DISTINCT line_sub) n FROM account_line_logins').get().n, 3);
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+const member = await signIn('syn-member-001', 'synthetic-password');
+const me = (await (await call('/api/session', { cookie: member })).json()).account;
+assert.deepEqual([me.role, me.memberId], ['member', 'synthetic-member-001']);
+
+// member 打任何後台 API 都是 403，且不能自行解除 LINE。
+const id = '00000000-0000-4000-8000-000000000000';
+for (const path of ['theme', 'accounts', 'audit', 'notices', 'river', 'export', 'races', 'races/' + id, 'races/' + id + '/entries',
+  'races/' + id + '/fields', 'races/' + id + '/officers', 'races/' + id + '/export', 'races/seed-demo', 'member-profiles',
+  'member-profiles/real', 'member-profiles/real/races', 'member-profiles/real/attachments', 'member-profiles/real/line-binding',
+  'fees', 'fees/settings', 'fees/' + id + '/export', 'fees/' + id + '/entries/real/proof', 'dispatch/state', 'dispatch/members']) {
+  for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
+    const response = await call('/api/admin/' + path, { cookie: member, method, ...(method === 'GET' ? {} : { body: {} }) });
+    assert.equal(response.status, 403, method + ' ' + path);
+  }
+}
+assert.equal((await call('/api/line-login/unlink', { cookie: member, body: {} })).status, 403);
+assert.equal((await call('/api/line-login', { cookie: member })).status, 200);
+
+// 帳號管理：不能經由 API 新增 member 帳號。
+assert.equal((await call('/api/admin/accounts', { cookie: owner, body: { username: 'x-member', position: 'x', role: 'member', password: 'abcd' } })).status, 400);
+const created = await (await call('/api/admin/accounts', { cookie: owner, body: { username: 'new-admin', position: '合成', role: 'admin', password: 'abcd' } })).json();
+assert.equal((await call('/api/admin/accounts/' + created.id, { cookie: owner, method: 'PATCH', body: { role: 'member' } })).status, 400, '幹部不可改為 member');
+assert.equal(db.prepare('SELECT role FROM accounts WHERE id=?').get(created.id).role, 'admin');
+
+// 約束：一隊員一帳號、外鍵、角色值、職務複合主鍵。
+assert.throws(() => db.prepare("UPDATE accounts SET member_id='synthetic-member-001' WHERE id='old-super'").run(), /UNIQUE/);
+assert.throws(() => db.prepare("UPDATE accounts SET member_id='missing' WHERE id='old-super'").run(), /FOREIGN KEY/);
+assert.throws(() => db.prepare("UPDATE accounts SET role='root' WHERE id='old-super'").run(), /CHECK/);
+assert.throws(() => db.prepare("DELETE FROM dispatch_members WHERE id='synthetic-member-001'").run(), /FOREIGN KEY/);
+const role = db.prepare("INSERT INTO account_roles VALUES ('old-super',?)");
+role.run('captain'); role.run('treasurer');
+assert.throws(() => role.run('captain'), /UNIQUE/);
+
+// 清除只移除合成資料。
+db.exec(cleanupSql());
+assert.equal(db.prepare("SELECT count(*) n FROM accounts WHERE id GLOB 'synthetic-*'").get().n, 0);
+assert.deepEqual(db.prepare('SELECT id FROM dispatch_members').all().map(row => row.id), ['real']);
+assert.equal(db.prepare('SELECT count(*) n FROM account_line_logins').get().n, 1);
+assert.equal(db.prepare('SELECT count(*) n FROM race_officers').get().n, 1);
+assert.equal((await call('/api/session', { cookie: owner })).status, 200);
+console.log('通過：2.0 帳號 migration 完整性、member 權限隔離、約束、合成資料與清除。');

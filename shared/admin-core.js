@@ -40,7 +40,7 @@ function initialAdminTab() {
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], accounts: [], cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
-const roleName = role => role === 'super' ? '超級管理員' : '一般管理員';
+const roleName = role => role === 'super' ? '超級管理員' : role === 'member' ? '隊員' : '一般管理員';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
 
@@ -154,6 +154,8 @@ ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('c
 }
 
 function adminTabs(account) {
+  // 隊員帳號沒有後台功能，只能管理自己的密碼與 LINE 登入。
+  if (account.role === 'member') return [];
   const tabs = [
     ['notices', '公告管理', 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2'],
     ['dispatch', '排船管理', 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0'],
@@ -202,7 +204,7 @@ function showShell() {
     <div class="admin-account-menu"><p>${roleName(account.role)}</p>
     ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>密碼與 LINE 登入</a>`}
     <button type="button" data-action="logout">登出</button></div></details></div>
-    ${account.mustChange ? '' : `<nav class="admin-sections" aria-label="管理功能">${tabs.map(([key,title,icon]) => {
+    ${account.mustChange || account.role === 'member' ? '' : `<nav class="admin-sections" aria-label="管理功能">${tabs.map(([key,title,icon]) => {
       return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
       <span>${title}</span></a>`;

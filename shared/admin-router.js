@@ -1,5 +1,6 @@
 async function refresh() {
-  if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
+  if (session.account.role === 'member') session.tab = 'password';
+  else if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();
   const panel = document.querySelector('#panel');

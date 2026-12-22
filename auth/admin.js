@@ -1,5 +1,5 @@
 function roleSelect(role) {
-  return `<label>權限<select name="role"><option value="admin">一般管理員</option><option value="super" ${role === 'super' ? 'selected' : ''}>超級管理員</option></select></label>`;
+  return `<label>權限<select name="role"><option value="admin">一般管理員</option><option value="super" ${role === 'super' ? 'selected' : ''}>超級管理員</option>${role === 'member' ? '<option value="member" selected>隊員</option>' : ''}</select></label>`;
 }
 
 function accountForm(account) {
@@ -78,8 +78,8 @@ async function showLineSettings() {
   try { state = await api('/line-login'); } catch { /* 讀取失敗仍顯示綁定入口 */ }
   if (!card?.isConnected) return;
   card.innerHTML = state?.linked
-    ? `<h2>LINE 登入</h2>${lineIdentityRow(state.linked, '已綁定')}<p>要更換 LINE 請先解除綁定。</p>
-<div class="admin-actions"><button type="button" class="subtle" data-action="line-unlink">解除 LINE 綁定</button></div>`
+    ? `<h2>LINE 登入</h2>${lineIdentityRow(state.linked, '已綁定')}${session.account.role === 'member' ? '<p>要解除或更換 LINE 請聯絡幹部。</p>' : `<p>要更換 LINE 請先解除綁定。</p>
+<div class="admin-actions"><button type="button" class="subtle" data-action="line-unlink">解除 LINE 綁定</button></div>`}`
     : `<h2>LINE 登入</h2><p>綁定自己的 LINE 後，可直接用 LINE 登入這個帳號，權限不變；帳號密碼仍可使用。</p>
 <div class="admin-actions">${lineLoginLink('link', '綁定 LINE')}</div>`;
 }

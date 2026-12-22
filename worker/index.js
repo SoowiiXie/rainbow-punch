@@ -26,6 +26,8 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  // 以下（含解除 LINE 綁定）僅限幹部；日後開放 member 的本人 API 須放在此行之前並檢查本人身分。
+  requireStaff(account);
   if (path === '/api/line-login/unlink' && method === 'POST') {
     await bodyOf(request);
     return lineLoginUnlink(db, account);

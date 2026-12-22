@@ -13,7 +13,7 @@ async function issueSession(db, account) {
 }
 
 function accountView(account) {
-  return { id: account.id, username: account.username, position: account.position, role: account.role, active: Boolean(account.active), mustChange: Boolean(account.must_change), version: account.version, createdAt: account.created_at, updatedAt: account.updated_at };
+  return { id: account.id, username: account.username, position: account.position, role: account.role, memberId: account.member_id ?? null, active: Boolean(account.active), mustChange: Boolean(account.must_change), version: account.version, createdAt: account.created_at, updatedAt: account.updated_at };
 }
 
 async function getSession(db, request) {

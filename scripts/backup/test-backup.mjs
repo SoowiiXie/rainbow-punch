@@ -26,6 +26,7 @@ const bytes = text => Buffer.from('synthetic object ' + text);
 const keys = { photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg' };
 const sql = [
   `INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('a1','drill','演練 O''Hara','super',1,'${hash}',0)`,
+  `INSERT INTO account_roles VALUES ('a1','captain')`,
   `INSERT INTO sessions VALUES ('t','a1',0,4102444800000)`,
   `INSERT INTO login_limits VALUES ('x',1,4102444800000)`,
   `INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by) VALUES ('n1','多行','第一行\n第二行；含分號','其他','2026-01-01',0,1,'${now}','a','${now}','a')`,
@@ -33,6 +34,7 @@ const sql = [
   `DELETE FROM audit_log WHERE target='c'`,
   `INSERT INTO site_settings VALUES ('dispatch.namesPublic','1')`,
   `INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('m1','合成','演練',62.5,'L',1,'',1),('m2','合成二','二',NULL,'',1,'',2)`,
+  `UPDATE accounts SET member_id='m1' WHERE id='a1'`,
   `INSERT INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) VALUES ('p1','2026-01-01','大佳','大佳','09:00','10:00','')`,
   `INSERT INTO dispatch_boats(id,practice_id,name_key,details,seats,snapshot_id) VALUES ('b1','p1','甲','{"name":"甲"}','[]','s1')`,
   `INSERT INTO dispatch_publications VALUES ('s1','b1','${now}',1,'{"boat":{}}')`,

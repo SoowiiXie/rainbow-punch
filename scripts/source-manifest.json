@@ -4,6 +4,7 @@
     "auth/validation.js",
     "shared/text.js",
     "auth/session.js",
+    "auth/access.js",
     "shared/request.js",
     "auth/login.js",
     "auth/line-login.js",
