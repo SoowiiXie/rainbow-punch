@@ -46,7 +46,7 @@
 | LINE Bot：`modules/line/server.js` | `/line/webhook` | `line_bindings`、讀取公告／排船／繳費／隊員 | `LINE_CHANNEL_SECRET`／`ACCESS_TOKEN` | 程式保留 | 不設定，webhook 回 404；無網頁入口需佔位 |
 | 排船：`modules/dispatch/*`、`shared/dispatch-helpers.js` | `/dispatch`；`/api/dispatch`、`/api/admin/dispatch/*` | `dispatch_members`、`dispatch_practices`、`dispatch_boats`、`dispatch_publications`、`site_settings` | 無（手動、貼上匯入） | 編排、發布、匯出；需 D1 `json_each`／`json_extract` | 合成場次 |
 | Google Sheets：`modules/dispatch/sheets.js` | `/api/admin/dispatch/sheet`、`sheet/test`、`sheet/read` | `site_settings` | `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 停用提示 | 不設定 |
-| 隊員清單：`modules/members/*` | `/members`（含 POST 自助修改）；`/api/admin/member-profiles` | `dispatch_members`、`member_profiles`、`line_bindings` | `CF-Connecting-IP` 限流 | 全部 | 無此標頭時所有訪客共用限流額度 |
+| 隊員清單：`modules/members/*` | `/members`（1.0 含 POST 自助修改；2.0 已移除）；`/api/admin/member-profiles` | `dispatch_members`、`member_profiles`、`line_bindings` | `CF-Connecting-IP` 限流 | 全部 | 無此標頭時所有訪客共用限流額度 |
 | 照片上傳：`modules/members/attachments.js` | `/api/admin/member-profiles/:id/attachments`、`/api/admin/races/:id/…/attachments` | `member_race_attachments` | R2 `ATTACHMENTS` | 權限、格式與 5MB 檢查 | 展示分支提供合成圖，上傳存 D1 |
 | 賽事與補件：`modules/races/*` | `/central`、`/race-entry/*`；`/api/admin/races/*` | `race_events`、`race_entries`、`race_officers`、`race_links` | R2 | 賽事、名單、限時連結 | 連結網址取自請求 origin，不需改 |
 | 繳費與財務：`modules/fees/*` | `/fees`；`/api/fees`、`/api/admin/fees/*` | `fee_items`、`fee_entries`、`fee_methods`、`site_settings` | R2（證明） | 名單、金額、手動登記、CSV | 展示分支的證明存 D1 |

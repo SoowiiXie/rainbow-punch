@@ -1,6 +1,7 @@
 async function refresh() {
-  if (session.account.role === 'member') session.tab = 'password';
-  else if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
+  // 隊員沒有後台功能，改到本人資料頁（含修改初始密碼與 LINE 綁定）。
+  if (session.account.role === 'member') { location.replace('/members'); return; }
+  if (session.tab !== 'password' && !adminTabs(session.account).some(([key]) => key === session.tab)) session.tab = 'notices';
   showShell();
   if (session.account.mustChange || session.tab === 'password') return showPassword();
   const panel = document.querySelector('#panel');
@@ -36,6 +37,7 @@ app.addEventListener('submit', async event => {
       'account': authAdminSubmit,
       'edit-account': authAdminSubmit,
       'reset': authAdminSubmit,
+      'account-member': authAdminSubmit,
       'theme': homeAdminSubmit,
       'notice': noticesAdminSubmit,
       'fee-item': feesAdminSubmit,
@@ -159,6 +161,9 @@ app.addEventListener('click', async event => {
       'logout': authAdminClick,
       'edit-account': authAdminClick,
       'reset': authAdminClick,
+      'account-member': authAdminClick,
+      'account-member-unlink': authAdminClick,
+      'account-line-unlink': authAdminClick,
       'clear-account': authAdminClick,
       'line-unlink': authAdminClick,
       'edit-notice': noticesAdminClick,
@@ -190,6 +195,9 @@ app.addEventListener('click', async event => {
       'new-member': membersAdminClick,
       'edit-member': membersAdminClick,
       'member-line-unbind': membersAdminClick,
+      'member-claim': membersAdminClick,
+      'member-claim-revoke': membersAdminClick,
+      'member-contact-line': membersAdminClick,
       'clear-member': membersAdminClick,
       'edit-member-profile': membersAdminClick,
       'clear-member-profile': membersAdminClick,

@@ -1,0 +1,332 @@
+// 2.0 第二階段：LINE 首次註冊、認領、本人資料、帳號連結主檔與解除 LINE。全部使用合成資料。
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { seedSql, cleanupSql, passwordHashOf, syntheticNationalId } from '../scripts/synthetic/members.mjs';
+
+const root = new URL('../', import.meta.url);
+const source = readFileSync(new URL('dist/server/index.js', root));
+const { default: worker } = await import('data:text/javascript;base64,' + source.toString('base64'));
+const db = new DatabaseSync(':memory:');
+db.exec('PRAGMA foreign_keys=ON');
+const migrations = readdirSync(new URL('drizzle/', root)).sort();
+const split = migrations.indexOf('0029_member_registration.sql');
+const apply = name => db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+migrations.slice(0, split).forEach(apply);
+
+// 既有社群資料移轉。
+const oldMember = db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no,social_type,social_account,version) VALUES (?,?,?,'',1,'',?,?,?,4)");
+oldMember.run('old-line', '合成甲', '甲', 1, 'line', 'synthetic-old-line');
+oldMember.run('old-ig', '合成乙', '乙', 2, 'instagram', 'synthetic.old.ig');
+oldMember.run('old-none', '合成丙', '丙', 3, null, null);
+migrations.slice(split).forEach(apply);
+assert.deepEqual(db.prepare('SELECT id,line_contact_id,instagram_account,social_account,version FROM dispatch_members ORDER BY serial_no').all().map(row => Object.values(row)), [
+  ['old-line', 'synthetic-old-line', null, 'synthetic-old-line', 4], ['old-ig', null, 'synthetic.old.ig', 'synthetic.old.ig', 4], ['old-none', null, null, null, 4]]);
+
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args) };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+let beforeBatch = null;
+const batch = statements => {
+  const hook = beforeBatch; beforeBatch = null; hook?.();
+  db.exec('BEGIN');
+  try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
+};
+const files = new Map();
+const ATTACHMENTS = { put: async (key, value) => files.set(key, value), get: async key => files.has(key) ? { body: files.get(key) } : null, delete: async key => files.delete(key) };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS, LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const origin = 'https://test.invalid';
+let subject;
+let nonce;
+globalThis.fetch = async url => String(url).endsWith('/token') ? Response.json({ id_token: 'synthetic' })
+  : Response.json({ sub: subject, aud: '1234567890', nonce, name: '合成 ' + subject, picture: 'https://profile.line-scdn.net/' + subject });
+
+// 簡易瀏覽器：保存 Cookie；跨站導回時不帶 Strict 的登入 Cookie。
+function browser() {
+  const jar = new Map();
+  const keep = response => {
+    for (const cookie of response.headers.getSetCookie()) {
+      const [pair] = cookie.split(';');
+      const at = pair.indexOf('=');
+      if (/Max-Age=0\b/.test(cookie)) jar.delete(pair.slice(0, at)); else jar.set(pair.slice(0, at), pair.slice(at + 1));
+    }
+    return response;
+  };
+  const client = {
+    jar,
+    async raw(path, { method, body, crossSite, from = origin, form } = {}) {
+      const headers = new Headers({ Cookie: [...jar].filter(([name]) => !crossSite || name !== '__Host-rp_session').map(pair => pair.join('=')).join('; ') });
+      if (body) headers.set('Content-Type', 'application/json');
+      if (body || form) headers.set('Origin', from);
+      return keep(await worker.fetch(new Request(origin + path, { method: method ?? (body || form ? 'POST' : 'GET'), headers, ...(body ? { body: JSON.stringify(body) } : form ? { body: form } : {}) }), env));
+    },
+    async json(path, status, body, method) {
+      const response = await client.raw(path, { body, method });
+      const text = await response.text();
+      assert.equal(response.status, status, (method ?? '') + path + ' ' + text.slice(0, 200));
+      return JSON.parse(text);
+    },
+    async line(sub, query = 'from=members') {
+      subject = sub;
+      const start = await client.raw('/line/login?' + query);
+      const target = new URL(start.headers.get('Location'), origin);
+      if (target.origin === origin) return target.pathname + target.search;
+      nonce = target.searchParams.get('nonce');
+      return (await client.raw('/line/login/callback?code=x&state=' + target.searchParams.get('state'), { crossSite: true })).headers.get('Location');
+    },
+    login: (username, password, status = 200) => client.json('/api/session', status, { username, password }),
+  };
+  return client;
+}
+const row = (query, ...args) => db.prepare(query).get(...args);
+const count = table => row('SELECT count(*) n FROM ' + table).n;
+const totals = () => ['accounts', 'dispatch_members', 'member_profiles', 'account_line_logins', 'line_registrations'].map(count);
+
+const insertStaff = db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,?,'合成職位',?,1,?,0)");
+const ownerId = '00000000-0000-4000-8000-000000000001';
+insertStaff.run(ownerId, 'owner', 'super', passwordHashOf('owner-pass'));
+insertStaff.run('00000000-0000-4000-8000-000000000002', 'staff', 'admin', passwordHashOf('staff-pass'));
+const owner = browser(); await owner.login('owner', 'owner-pass');
+const staff = browser(); await staff.login('staff', 'staff-pass');
+
+// ---- 首次註冊 ----
+const basic = { nickname: '新隊員', weight: '62', preference: '' };
+const a = browser();
+assert.equal((await a.json('/api/register', 200)).pending, null);
+await a.json('/api/register', 401, { username: 'member-a', password: 'abcd', ...basic });
+assert.equal(await a.line('U-a'), '/register');
+const pending = await a.json('/api/register', 200);
+assert.equal(pending.pending.name, '合成 U-a');
+assert.ok(!JSON.stringify(pending).includes('"U-a"'), '不輸出 LINE user ID');
+let before = totals();
+for (const extra of [{ role: 'super' }, { member_id: 'old-line' }, { line_sub: 'U-x' }, { notes: 'x' }, { active: false }, { serial_no: 1 }]) {
+  await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, ...extra });
+}
+await a.json('/api/register', 400, { username: 'member-a', password: 'abc', ...basic });
+await a.json('/api/register', 400, { username: '1a', password: 'abcd', ...basic });
+await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', preference: '' });
+await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, weight: '' });
+assert.match((await a.json('/api/register', 409, { username: 'OWNER', password: 'abcd', ...basic })).error, /已被使用/);
+assert.equal((await a.raw('/api/register', { body: { username: 'member-a', password: 'abcd', ...basic }, from: 'https://other.invalid' })).status, 403);
+assert.deepEqual(totals(), before, '失敗不留下任何資料');
+// 檢查通過後、寫入前帳號被搶走：整批回復，仍可換名重試。
+beforeBatch = () => { beforeBatch = () => insertStaff.run('race-account', 'member-a', 'admin', 'x'); };
+assert.match((await a.json('/api/register', 409, { username: 'member-a', password: 'abcd', ...basic })).error, /已被使用/);
+db.exec("DELETE FROM accounts WHERE id='race-account'");
+assert.deepEqual(totals(), before);
+
+await a.json('/api/register', 200, { username: ' Member-A ', password: 'AbCd', ...basic });
+let view = await a.json('/api/me', 200);
+assert.equal(view.account.username, 'member-a', '帳號統一小寫');
+assert.deepEqual([view.member.serial_no, view.member.name, view.member.preference, view.member.national_id, view.member.contact], [4, '', '', null, null], '選填全部留空仍可註冊，真實姓名不自動帶入');
+const memberA = row("SELECT * FROM accounts WHERE username='member-a'");
+assert.deepEqual([memberA.role, memberA.must_change, memberA.active], ['member', 0, 1]);
+assert.equal(count('member_profiles'), 0, '沒有填賽務資料就不建立空白資料');
+await a.json('/api/register', 401, { username: 'member-a2', password: 'abcd', ...basic });
+assert.deepEqual(totals(), [3, 4, 0, 1, 0]);
+
+// LINE 與帳密登入；已綁定者不重複註冊。
+const again = browser();
+assert.equal(await again.line('U-a'), '/members');
+assert.equal((await again.json('/api/me', 200)).member.serial_no, 4);
+assert.equal(await browser().line('U-a', ''), '/members', '從隊務管理登入的隊員也導到本人頁');
+await browser().login('MEMBER-A', 'AbCd');
+await browser().login('member-a', 'abcd', 401);
+
+// 同一 LINE 兩個未完成的註冊：只有一個能成功。
+const b = browser(), b2 = browser();
+await b.line('U-b');
+await b2.line('U-b');
+await b.json('/api/register', 401, { username: 'member-b', password: 'abcd', ...basic });
+const optional = { line_contact_id: 'synthetic-b', instagram_account: '@synthetic.b', name: '合成姓名', contact: '0900000000', birthday: '1995-05-05',
+  emergency_contact_name: '合成聯絡人', emergency_contact_phone: '0911000000', national_id: syntheticNationalId(7).toLowerCase() };
+await b2.json('/api/register', 200, { username: 'member-b', password: 'abcd', ...basic, nickname: '乙員', preference: 'L>R', ...optional });
+view = (await b2.json('/api/me', 200)).member;
+assert.deepEqual([view.line_contact_id, view.instagram_account, view.name, view.national_id, view.birthday], ['synthetic-b', 'synthetic.b', '合成姓名', syntheticNationalId(7), '1995-05-05']);
+assert.equal(row("SELECT line_sub FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE a.username='member-b'").line_sub, 'U-b', 'LINE 身分與聯絡 ID 分開');
+
+// ---- 本人資料 ----
+const bId = row("SELECT member_id FROM accounts WHERE username='member-b'").member_id;
+db.prepare("UPDATE member_profiles SET notes='幹部備註' WHERE member_id=?").run(bId);
+const patch = (client, status, body, version = {}) => client.json('/api/me', 200).then(({ member }) =>
+  client.json('/api/me', status, { member_version: member.member_version, profile_version: member.profile_version, ...version, ...body }, 'PATCH'));
+await patch(b2, 200, { weight: '63.5' });
+await patch(b2, 200, { contact: '0922000000' });
+view = (await b2.json('/api/me', 200)).member;
+assert.deepEqual([view.weight, view.contact, view.line_contact_id, view.instagram_account, view.national_id, view.emergency_contact_name],
+  [63.5, '0922000000', 'synthetic-b', 'synthetic.b', syntheticNationalId(7), '合成聯絡人'], '只改有送出的欄位');
+await patch(b2, 200, { instagram_account: '' });
+await patch(b2, 200, { nickname: '乙員改', national_id: 'AC00000001' });
+view = (await b2.json('/api/me', 200)).member;
+assert.deepEqual([view.instagram_account, view.line_contact_id, view.nickname, view.national_id], [null, 'synthetic-b', '乙員改', 'AC00000001'], '舊式居留證');
+await patch(b2, 200, { national_id: 'A800000000' });
+assert.equal(row('SELECT notes FROM member_profiles WHERE member_id=?', bId).notes, '幹部備註');
+for (const bad of [{ role: 'super' }, { active: false }, { serial_no: 9 }, { notes: 'x' }, { member_id: 'old-line' }, { weight: '' }, { nickname: ' ' }, { national_id: 'A500000000' }, { birthday: '2999-01-01' }, {}]) await patch(b2, 400, bad);
+await patch(b2, 409, { weight: '1' }, { member_version: 1 });
+await patch(b2, 409, { contact: '1' }, { profile_version: 1 });
+assert.equal((await b2.json('/api/me', 200)).member.weight, 63.5);
+const audits = JSON.stringify(db.prepare('SELECT * FROM audit_log').all());
+assert.match(audits, /member\.self_updated/);
+assert.match(audits, /national_id/, '記錄欄位名稱');
+for (const secret of [syntheticNationalId(7), 'AC00000001', 'A800000000', '0922000000', 'synthetic-b', '1995-05-05']) assert.ok(!audits.includes(secret), '稽核不含內容 ' + secret);
+
+// 本人照片與他人隔離。
+const upload = (client, status = 201) => {
+  const form = new FormData();
+  form.append('file', new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1])], '合成.png', { type: 'image/png' }));
+  return client.raw('/api/me/photo', { form }).then(async response => { assert.equal(response.status, status); return response.json(); });
+};
+const photo = (await upload(b2)).member.photo;
+assert.equal((await b2.raw('/api/me/photo/' + photo.id)).status, 200);
+for (const method of ['GET', 'DELETE']) assert.equal((await a.raw('/api/me/photo/' + photo.id, { method })).status, 404, '不能存取他人照片');
+assert.equal((await browser().raw('/api/me/photo/' + photo.id)).status, 401);
+assert.equal((await a.raw('/api/admin/member-profiles/' + bId + '/attachments/' + photo.id)).status, 403);
+const replaced = (await upload(b2)).member.photo;
+assert.notEqual(replaced.id, photo.id);
+assert.equal(files.size, 1);
+await b2.json('/api/me/photo/' + replaced.id, 200, undefined, 'DELETE');
+assert.equal((await b2.json('/api/me', 200)).member.photo, null);
+
+// 越權：隊員不能使用任何幹部 API。
+for (const [path, method] of [['member-profiles', 'GET'], ['member-profiles/' + bId, 'GET'], ['member-profiles/old-line/claim', 'POST'], ['member-profiles/old-line/claim', 'DELETE'],
+  ['accounts/' + ownerId + '/line', 'DELETE'], ['accounts/' + ownerId + '/member', 'PUT'], ['export', 'GET'], ['dispatch/state', 'GET']]) {
+  assert.equal((await a.raw('/api/admin/' + path, { method, ...(method === 'GET' ? {} : { body: {} }) })).status, 403, path);
+}
+assert.equal((await a.raw('/api/line-login/unlink', { body: {} })).status, 403, '隊員不可自行解除 LINE');
+
+// ---- 認領 ----
+db.exec("INSERT INTO member_profiles(member_id,contact,notes,created_at,updated_at) VALUES ('old-line','0933000000','認領前備註','t','t')");
+db.exec("INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('fee','合成費用',100,'t','t'); INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at) VALUES ('fee','old-line','t','t')");
+for (const client of [staff]) await client.json('/api/admin/member-profiles/old-line/claim', 403, {});
+await owner.json('/api/admin/member-profiles/none/claim', 404, {});
+await owner.json('/api/admin/member-profiles/old-line/claim', 400, { days: 31 });
+await owner.json('/api/admin/member-profiles/' + bId + '/claim', 409, {});
+const first = await owner.json('/api/admin/member-profiles/old-line/claim', 201, {});
+const second = await owner.json('/api/admin/member-profiles/old-line/claim', 201, { days: 3 });
+const claimPath = link => new URL(link.url).pathname;
+assert.ok(!JSON.stringify(db.prepare('SELECT * FROM member_claim_links').all()).includes(claimPath(second).slice(7)), '只存雜湊');
+assert.equal((await browser().raw(claimPath(first))).status, 404, '重新產生後舊連結失效');
+const c = browser();
+assert.equal((await c.raw(claimPath(second))).headers.get('Location'), '/claim');
+await browser().raw(claimPath(second));
+assert.match(await (await c.raw('/claim')).text(), /#001 甲/);
+assert.equal(await c.line('U-c'), '/register');
+let claim = (await c.json('/api/register', 200)).claim;
+assert.deepEqual([claim.serial_no, claim.nickname], [1, '甲']);
+assert.ok(!('member_id' in claim) && !JSON.stringify(claim).includes('0933'), '註冊前不顯示既有個資');
+before = totals();
+const claimBody = { username: 'member-c', password: 'abcd', nickname: '甲改', weight: '70', preference: 'R', member_version: claim.member_version };
+await c.json('/api/register', 400, { ...claimBody, member_id: 'old-ig' });
+await c.json('/api/register', 400, { ...claimBody, claim_id: 'x' });
+await c.json('/api/register', 409, { ...claimBody, username: 'owner' });
+await c.json('/api/register', 409, { ...claimBody, member_version: 99 });
+assert.deepEqual(totals(), before);
+assert.equal(row('SELECT count(*) n FROM member_claim_links WHERE used_at IS NOT NULL').n, 0, '未完成不消耗認領資格');
+await c.json('/api/register', 200, claimBody);
+view = (await c.json('/api/me', 200)).member;
+assert.deepEqual([view.serial_no, view.nickname, view.name, view.contact, view.line_contact_id], [1, '甲改', '合成甲', '0933000000', 'synthetic-old-line'], '保留既有資料');
+assert.equal(row("SELECT member_id FROM accounts WHERE username='member-c'").member_id, 'old-line');
+assert.equal(row("SELECT notes FROM member_profiles WHERE member_id='old-line'").notes, '認領前備註');
+assert.equal(row("SELECT count(*) n FROM fee_entries WHERE member_id='old-line'").n, 1);
+assert.equal(count('dispatch_members'), before[1], '不建立重複主檔');
+assert.equal(row('SELECT count(*) n FROM member_claim_links WHERE used_at IS NOT NULL AND account_id IS NOT NULL').n, 1);
+assert.equal((await browser().raw(claimPath(second))).status, 404, '不可重複使用');
+await owner.json('/api/admin/member-profiles/old-line/claim', 409, {});
+
+// 撤銷後，已進入註冊頁的人不能完成，也不會改建新主檔。
+const third = await owner.json('/api/admin/member-profiles/old-ig/claim', 201, {});
+const d = browser();
+await d.raw(claimPath(third));
+await d.line('U-d');
+claim = (await d.json('/api/register', 200)).claim;
+assert.ok((await owner.json('/api/admin/member-profiles', 200)).members.find(m => m.member_id === 'old-ig').claim_expires_at);
+await owner.json('/api/admin/member-profiles/old-ig/claim', 200, {}, 'DELETE');
+assert.equal((await d.json('/api/register', 200)).claim_invalid, true);
+before = totals();
+await d.json('/api/register', 409, { username: 'member-d', password: 'abcd', ...basic, member_version: claim.member_version });
+assert.deepEqual(totals(), before);
+const fourth = await owner.json('/api/admin/member-profiles/old-ig/claim', 201, {});
+const e = browser();
+await e.raw(claimPath(fourth));
+db.exec("UPDATE member_claim_links SET expires_at='2000-01-01' WHERE used_at IS NULL AND revoked_at IS NULL");
+assert.equal(await e.line('U-e'), '/claim', '連結過期時停下，不進入一般註冊');
+// 已有帳號的 LINE 不消耗認領連結。
+const fifth = await owner.json('/api/admin/member-profiles/old-ig/claim', 201, {});
+const f = browser();
+await f.raw(claimPath(fifth));
+assert.equal(await f.line('U-a'), '/members?line=claim_unused');
+assert.equal(row("SELECT count(*) n FROM member_claim_links WHERE member_id='old-ig' AND used_at IS NOT NULL").n, 0);
+
+// ---- 既有幹部帳號連結主檔 ----
+const accountOf = async id => (await owner.json('/api/admin/accounts', 200)).accounts.find(item => item.id === id);
+const beforeLink = row('SELECT * FROM accounts WHERE id=?', ownerId);
+assert.equal((await owner.json('/api/me', 200)).member, null);
+const link = (id, status, member_id, version) => owner.json('/api/admin/accounts/' + id + '/member', status, { member_id, version }, 'PUT');
+await staff.json('/api/admin/accounts/' + ownerId + '/member', 403, { member_id: 'old-none', version: 1 }, 'PUT');
+await link(ownerId, 400, 'none', 1);
+await link(ownerId, 409, 'old-line', 1);
+await link(ownerId, 409, 'old-ig', 9);
+await link(ownerId, 200, 'old-ig', 1);
+assert.deepEqual({ ...row('SELECT * FROM accounts WHERE id=?', ownerId) }, { ...beforeLink, member_id: 'old-ig', version: 2, updated_at: row('SELECT updated_at FROM accounts WHERE id=?', ownerId).updated_at }, '角色、密碼、登入版本不變');
+assert.equal((await owner.json('/api/me', 200)).member.serial_no, 2, '原登入不中斷');
+assert.equal((await browser().raw(claimPath(fifth))).status, 404, '連結後認領連結失效');
+await link(ownerId, 409, 'old-none', 2);
+assert.equal((await accountOf(ownerId)).member.serial_no, 2);
+await owner.json('/api/admin/accounts/' + ownerId + '/member', 200, { version: 2 }, 'DELETE');
+await owner.json('/api/admin/accounts/' + memberA.id + '/member', 400, { version: 1 }, 'DELETE');
+await owner.json('/api/admin/dispatch/delete', 409, { type: 'member', id: bId, version: row('SELECT version FROM dispatch_members WHERE id=?', bId).version });
+
+// ---- 解除 LINE 與重新綁定 ----
+await staff.json('/api/admin/accounts/' + memberA.id + '/line', 403, {}, 'DELETE');
+await owner.json('/api/admin/accounts/' + memberA.id + '/line', 200, {}, 'DELETE');
+await owner.json('/api/admin/accounts/' + memberA.id + '/line', 409, {}, 'DELETE');
+await a.json('/api/me', 401);
+await a.login('member-a', 'AbCd');
+assert.equal((await a.json('/api/me', 200)).member.serial_no, 4, '帳號與主檔保留');
+assert.equal(await a.line('U-b', 'mode=link&from=members'), '/members?line=taken', '不覆蓋他人綁定');
+assert.equal(await a.line('U-a-new', 'mode=link&from=members'), '/members?line=linked');
+assert.equal(await browser().line('U-a-new'), '/members');
+
+// ---- 帳號與隊員停用 ----
+const aMember = memberA.member_id;
+db.prepare('UPDATE dispatch_members SET active=0 WHERE id=?').run(aMember);
+assert.equal((await a.json('/api/me', 200)).member.active, false, '隊員停用仍可登入並存取本人資料');
+await patch(a, 200, { weight: '61' });
+assert.equal(row('SELECT active FROM dispatch_members WHERE id=?', aMember).active, 0, '本人更新不改變停用狀態');
+await owner.json('/api/admin/accounts/' + memberA.id, 200, { active: false }, 'PATCH');
+await a.json('/api/me', 401);
+await browser().login('member-a', 'AbCd', 401);
+assert.equal(await browser().line('U-a-new'), '/members?line=inactive');
+assert.ok(row('SELECT 1 FROM dispatch_members WHERE id=?', aMember));
+
+// ---- 公開面與 MCP ----
+const visitor = browser();
+for (const path of ['/members', '/register', '/api/fees', '/api/dispatch']) {
+  const text = await (await visitor.raw(path)).text();
+  assert.doesNotMatch(text, /synthetic-b|A800000000|0922000000|合成姓名|weight":6/, path);
+}
+await visitor.json('/api/me', 401);
+const mcp = async (name, args) => (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json',
+  'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).text();
+for (const [name, args] of [['site_query', { section: 'members' }], ['site_export', { action: 'download' }], ['account_query', {}]]) {
+  const text = await mcp(name, args);
+  assert.ok(!text.includes('"isError":true'), name + text.slice(0, 200));
+  assert.doesNotMatch(text, /A800000000|synthetic-b\b|0922000000/, name);
+}
+
+// ---- 合成資料 ----
+before = totals();
+db.exec(seedSql({ registered: 4, unregistered: 2, password: 'synthetic-password' }));
+assert.equal(row("SELECT count(*) n FROM dispatch_members WHERE line_contact_id LIKE 'synthetic-line-%' AND instagram_account LIKE 'synthetic.ig.%'").n > 0, true);
+const checksum = id => ('10' + id.slice(1)).split('').reduce((sum, digit, i) => sum + Number(digit) * [1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1][i], 0) % 10;
+for (let i = 1; i <= 100; i++) assert.notEqual(checksum(syntheticNationalId(i)), 0, '合成證號檢查碼不成立');
+await browser().login('syn-member-001', 'synthetic-password');
+db.exec(cleanupSql());
+assert.deepEqual(totals(), before, '清除不影響其他資料');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+console.log('通過：LINE 註冊、認領、本人資料與照片隔離、帳號連結主檔、解除 LINE、停用、社群移轉、證號保護與合成資料。');

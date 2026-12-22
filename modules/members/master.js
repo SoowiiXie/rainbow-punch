@@ -4,19 +4,19 @@ async function saveMember(db, body, account) {
   const values = [member.name, member.nickname, member.weight, member.preference, member.active, ''];
   const id = body.id || crypto.randomUUID();
   const actor = actorBindings(account);
-  // Social account is only overwritten when the caller sends it, so batch
-  // import / MCP updates that omit it keep the stored value.
-  const hasSocial = Object.hasOwn(body, 'social_type') || Object.hasOwn(body, 'social_account');
+  // 社群帳號只更新呼叫端有送的欄位；批次匯入與 MCP 未送則保留原值。
+  const contacts = memberContacts(body);
+  const contactKeys = Object.keys(contacts);
   const now = timestamp();
   const write = body.id
     ? sql(db, 'UPDATE dispatch_members SET name=?,nickname=?,weight=?,preference=?,active=?,notes=?,updated_at=?' +
-        (hasSocial ? ',social_type=?,social_account=?' : '') +
+        contactKeys.map(key => ',' + key + '=?').join('') +
         ',version=version+1 WHERE id=? AND version=? AND ' + actorGuard,
-        ...values, now, ...(hasSocial ? [member.socialType, member.socialAccount] : []),
-        id, body.version ?? 0, ...actor)
-    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,social_type,social_account,updated_at,serial_no) ' +
-      'SELECT ?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) WHERE ' + actorGuard,
-      id, ...values, member.socialType, member.socialAccount, now, ...actor);
+        ...values, now, ...Object.values(contacts), id, body.version ?? 0, ...actor)
+    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,updated_at' +
+      contactKeys.map(key => ',' + key).join('') + ',serial_no) SELECT ?,?,?,?,?,?,?,?' + ',?'.repeat(contactKeys.length) +
+      ',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) WHERE ' + actorGuard,
+      id, ...values, now, ...Object.values(contacts), ...actor);
   await commitChange(db, write, account, ['dispatch.member'], id);
   const priorProfile = Object.hasOwn(body, 'notes')
     ? await sql(db, 'SELECT member_id FROM member_profiles WHERE member_id=?', id).first() : null;
@@ -29,4 +29,3 @@ async function saveMember(db, body, account) {
   }
   return id;
 }
-

@@ -17,11 +17,31 @@ async function showAccounts() {
   const { accounts } = await api('/admin/accounts');
   if (!panel.isConnected) return;
   session.accounts = accounts;
-  panel.innerHTML = `<section class="admin-card" id="editor"><h2>建立職位帳號</h2>${accountForm()}</section>
-<section class="admin-card"><h2>職位帳號</h2><ul class="admin-list">${session.accounts.map(a => `<li>
-<strong>${esc(a.position)}</strong><p>${esc(a.username)} · ${roleName(a.role)} · ${a.active ? '啟用' : '停用'}${a.mustChange && a.active ? ' · 待修改密碼' : ''}</p>${a.line ? lineIdentityRow(a.line, 'LINE 已綁定') : ''}
+  const row = a => `<li>
+<strong>${esc(a.position)}</strong><p>${esc(a.username)} · ${roleName(a.role)} · ${a.active ? '啟用' : '停用'}${a.mustChange && a.active ? ' · 待修改密碼' : ''}</p>
+<p>隊員主檔：${a.member ? '#' + formatSerial(a.member.serial_no) + ' ' + esc(a.member.nickname) : '尚未連結'}</p>${a.line ? lineIdentityRow(a.line, 'LINE 已綁定') : ''}
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-account" data-id="${a.id}">編輯</button>
-${a.id === session.account.id ? '' : `<button type="button" class="subtle" data-action="reset" data-id="${a.id}">重設密碼</button>`}</div></li>`).join('')}</ul></section>`;
+${a.id === session.account.id ? '' : `<button type="button" class="subtle" data-action="reset" data-id="${a.id}">重設密碼</button>`}
+${a.member ? a.role === 'member' ? '' : `<button type="button" class="subtle" data-action="account-member-unlink" data-id="${a.id}">取消主檔連結</button>`
+    : `<button type="button" class="subtle" data-action="account-member" data-id="${a.id}">連結隊員主檔</button>`}
+${a.line ? `<button type="button" class="subtle" data-action="account-line-unlink" data-id="${a.id}">解除 LINE 綁定</button>` : ''}</div></li>`;
+  const members = accounts.filter(a => a.role === 'member');
+  panel.innerHTML = `<section class="admin-card" id="editor"><h2>建立職位帳號</h2>${accountForm()}</section>
+<section class="admin-card"><h2>職位帳號</h2><ul class="admin-list">${accounts.filter(a => a.role !== 'member').map(row).join('')}</ul></section>
+<section class="admin-card"><h2>隊員帳號</h2>${members.length ? `<details class="member-optional"><summary>共 ${members.length} 個，展開查看</summary><ul class="admin-list">${members.map(row).join('')}</ul></details>` : '<p>還沒有隊員註冊。</p>'}</section>`;
+}
+
+// 只列出尚未被任何帳號連結的隊員。
+async function editAccountMember(account) {
+  const { members } = await api('/admin/member-profiles');
+  const editor = document.querySelector('#editor');
+  if (!editor) return;
+  const free = members.filter(m => !m.account_username).sort((a, b) => a.serial_no - b.serial_no);
+  editor.innerHTML = `<h2>連結隊員主檔</h2><form data-form="account-member" data-id="${esc(account.id)}" data-version="${account.version}" class="admin-form">
+<p>${esc(account.position)}（${esc(account.username)}）。連結後可在「我的資料」維護本人資料；帳號、角色、密碼與 LINE 綁定都不變。</p>
+<label>隊員<select name="member_id" required><option value="">請選擇</option>${free.map(m => `<option value="${esc(m.member_id)}">#${formatSerial(m.serial_no)} ${esc(raceMemberName(m))}${m.active ? '' : '（停用）'}</option>`).join('')}</select></label>
+<div class="admin-actions"><button>連結</button><button type="button" class="subtle" data-action="clear-account">取消</button></div></form>`;
+  editor.querySelector('select').focus();
 }
 
 function editAccount(account, reset = false) {
@@ -34,31 +54,9 @@ ${passwordInput('password', '重設密碼（至少 4 字元）')}<p>儲存後，
 }
 
 
-// LINE Login：登入按鈕、綁定設定及導回後的結果訊息。用一般連結導向，手機才能順利喚起 LINE。
-const lineMessages = {
-  linked: ['LINE 已綁定，之後可直接用 LINE 登入這個帳號。'],
-  unlinked: ['這個 LINE 尚未綁定任何帳號。請先用帳號密碼登入，再到帳號選單的「密碼與 LINE 登入」綁定。', true],
-  taken: ['綁定失敗：這個 LINE 已綁定其他帳號，或本帳號已綁定 LINE。請先到原帳號解除綁定。', true],
-  inactive: ['此帳號已停用，無法登入。', true],
-  cancelled: ['已取消 LINE 授權。', true],
-  retry: ['LINE 登入未完成，請在同一個瀏覽器再按一次。', true],
-  session: ['原登入已失效，請重新登入後再綁定。', true],
-  failed: ['無法向 LINE 確認身分，請稍後再試。', true],
-  unavailable: ['LINE 登入目前無法使用（此網站尚未啟用或設定異常），請改用帳號密碼登入。', true],
-};
-
+// LINE Login：登入按鈕與綁定設定；結果訊息在 line-messages.js。用一般連結導向，手機才能順利喚起 LINE。
 function lineIdentityRow(line, label) {
   return `<div class="member-line">${line.picture ? `<img class="member-thumb" src="${esc(line.picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="尚無 LINE 頭像">無頭像</span>'}<span class="member-line-name">${label}${line.name ? '：' + esc(line.name) : ''}</span></div>`;
-}
-
-function takeLineResult() {
-  const url = new URL(location.href);
-  const code = url.searchParams.get('line');
-  if (code !== null) {
-    url.searchParams.delete('line');
-    history.replaceState(null, '', url);
-  }
-  return Object.hasOwn(lineMessages, code) ? code : null;
 }
 
 let lineResultCode = null;
@@ -78,8 +76,8 @@ async function showLineSettings() {
   try { state = await api('/line-login'); } catch { /* 讀取失敗仍顯示綁定入口 */ }
   if (!card?.isConnected) return;
   card.innerHTML = state?.linked
-    ? `<h2>LINE 登入</h2>${lineIdentityRow(state.linked, '已綁定')}${session.account.role === 'member' ? '<p>要解除或更換 LINE 請聯絡幹部。</p>' : `<p>要更換 LINE 請先解除綁定。</p>
-<div class="admin-actions"><button type="button" class="subtle" data-action="line-unlink">解除 LINE 綁定</button></div>`}`
+    ? `<h2>LINE 登入</h2>${lineIdentityRow(state.linked, '已綁定')}<p>要更換 LINE 請先解除綁定。</p>
+<div class="admin-actions"><button type="button" class="subtle" data-action="line-unlink">解除 LINE 綁定</button></div>`
     : `<h2>LINE 登入</h2><p>綁定自己的 LINE 後，可直接用 LINE 登入這個帳號，權限不變；帳號密碼仍可使用。</p>
 <div class="admin-actions">${lineLoginLink('link', '綁定 LINE')}</div>`;
 }

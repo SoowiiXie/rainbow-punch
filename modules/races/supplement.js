@@ -156,10 +156,12 @@ async function raceEntryAttachments(request, env, url) {
 }
 
 
-// R2: a supplement link edits only the five personal fields, regardless
+// R2: a supplement link edits only the fixed personal fields, regardless
 // of legacy per-race field definitions. All values live in the member master.
 const supplementProfileFields = [
   ['name', '姓名', 'text', 100],
+  // 補件連結未經登入，證號只能填寫或更換，不回顯。
+  ['national_id', '身分證字號／居留證號碼', 'text', 20],
   ['contact', '聯絡電話', 'text', 200],
   ['emergency_name', '緊急聯絡人', 'text', 100],
   ['emergency_phone', '緊急聯絡人電話', 'text', 40],
@@ -186,6 +188,7 @@ async function saveSupplementProfile(db, link, entry, form) {
     contact: value('contact'), emergency_contact_name: value('emergency_name'),
     emergency_contact_phone: value('emergency_phone'), birthday: value('birthday')
   });
+  const nationalId = nationalIdOf(form.get('profile_national_id')); // 留空＝不變更
   const now = timestamp();
   // Guard the entire batch by the active session, enrollment and versions
   // at write time. D1 batch is transactional; changes() gates each write
@@ -200,12 +203,13 @@ async function saveSupplementProfile(db, link, entry, form) {
       link.member_id, entry.member_version, link.member_id, entry.profile_version),
     sql(db, 'UPDATE dispatch_members SET name=?,updated_at=?,version=version+1 WHERE id=? AND changes()=1',
       name, now, link.member_id),
-    sql(db, 'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,created_at,updated_at) ' +
-      'SELECT ?,?,?,?,?,?,? WHERE changes()=1 ON CONFLICT(member_id) DO UPDATE SET ' +
+    sql(db, 'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,created_at,updated_at) ' +
+      'SELECT ?,?,?,?,?,?,?,? WHERE changes()=1 ON CONFLICT(member_id) DO UPDATE SET ' +
       'contact=excluded.contact,emergency_contact_name=excluded.emergency_contact_name,' +
       'emergency_contact_phone=excluded.emergency_contact_phone,birthday=excluded.birthday,' +
+      'national_id=COALESCE(excluded.national_id,member_profiles.national_id),' +
       'updated_at=excluded.updated_at,version=member_profiles.version+1',
-      link.member_id, contact, emergencyName, emergencyPhone, birthday, now, now),
+      link.member_id, contact, emergencyName, emergencyPhone, birthday, nationalId, now, now),
     auditAfterWrite(db, { username: '隊員連結' }, ['member_profile.updated'], link.member_id),
   ]);
   requireValue(results[0].meta.changes === 1 && results[1].meta.changes === 1 && results[2].meta.changes === 1,
@@ -293,7 +297,7 @@ async function raceEntryPage(request, env, url) {
     'SELECT a.id,a.filename,a.content_type,a.size,a.created_at FROM member_race_attachments a ' +
     "WHERE a.member_id=? AND a.status='active'", link.member_id).all()).results;
   const editable = supplementProfileFields.map(([source, label, type, max]) =>
-    ({ source, label, type, max, value: profileSourceValue(entry, source) ?? '' }));
+    ({ source, label, type, max, value: source === 'national_id' ? '' : profileSourceValue(entry, source) ?? '' }));
   const carried = editable.filter(field => field.value);
   return raceEntryHtml('賽事補件', `<main id="main" class="section wrap">
 <section class="admin-card"><p class="kicker">賽事補件</p>
@@ -329,7 +333,8 @@ ${env.ATTACHMENTS ? '' : '<p>參賽個人照片儲存尚未開通，請先聯絡
 <input type="hidden" name="profile_version" value="${entry.profile_version}">
 ${editable.map(field => '<label>' + escapeHtml(field.label) +
   '<input type="' + field.type + '" name="profile_' + field.source + '" maxlength="' + field.max +
-  '" value="' + escapeHtml(field.value) + '"></label>').join('')}
+  '" value="' + escapeHtml(field.value) + '"' + (field.source === 'national_id'
+    ? ' autocomplete="off" placeholder="' + (entry.profile_national_id ? '已填寫，留空不變更' : '尚未填寫') + '"' : '') + '></label>').join('')}
 <div class="admin-actions"><button>送出欄位補件</button></div></form>
 </section></main>`);
 }

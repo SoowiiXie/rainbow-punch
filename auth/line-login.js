@@ -1,4 +1,4 @@
-// LINE Login（OAuth 2.1／OpenID Connect）：只替「已綁定的既有帳號」發 session，不建立帳號、不改角色。
+// LINE Login（OAuth 2.1／OpenID Connect）：已綁定的 LINE 直接登入既有帳號；未綁定者轉入註冊（registration.js）。
 // LINE_LOGIN_CHANNEL_ID 與 LINE_LOGIN_CHANNEL_SECRET 設定後才啟用；未設定仍顯示登入入口及原因。
 const lineLoginPath = '/line/login';
 const lineLoginCallbackPath = '/line/login/callback';
@@ -17,17 +17,18 @@ function lineRedirect(location, ...cookies) {
   return new Response(null, { status: 302, headers });
 }
 
-// 回到管理頁並帶結果代碼；訊息文字在 auth/admin.js。
-const lineResult = (code, settings, ...cookies) =>
-  lineRedirect('/central?' + (settings ? 'admin=password&' : '') + 'line=' + code, ...cookies);
+// 回到出發頁（管理頁或我的資料）並帶結果代碼；訊息文字在 auth/line-messages.js。
+const lineResult = (code, settings, members, ...cookies) =>
+  lineRedirect((members ? '/members?' : '/central?' + (settings ? 'admin=password&' : '')) + 'line=' + code, ...cookies);
 
 async function lineLoginStart(request, env, url) {
   const link = url.searchParams.get('mode') === 'link';
-  if (!lineLoginEnabled(env)) return lineResult('unavailable', link);
+  const members = url.searchParams.get('from') === 'members';
+  if (!lineLoginEnabled(env)) return lineResult('unavailable', link, members);
   let session = '';
   if (link) {
     const account = await getSession(env.DB, request);
-    if (!account || account.must_change) return lineResult('session');
+    if (!account || account.must_change) return lineResult('session', false, members);
     session = account.token_hash;
   }
   const state = random(16);
@@ -42,7 +43,7 @@ async function lineLoginStart(request, env, url) {
     // 自動登入失敗（常見於 iOS 換了瀏覽器）後的重試改用一般登入，避免一直失敗。
     ...(url.searchParams.has('retry') ? { disable_auto_login: 'true' } : {}),
   });
-  return lineRedirect(target.href, lineFlowCookie([state, nonce, verifier, session].join('.'), 600));
+  return lineRedirect(target.href, lineFlowCookie([state, nonce, verifier, session, ...(members ? ['m'] : [])].join('.'), 600));
 }
 
 // 向 LINE 換取並驗證 ID Token；任何一步失敗回傳 null。
@@ -67,12 +68,13 @@ async function lineIdentity(env, url, code, nonce, verifier) {
 }
 
 async function lineLoginCallback(request, env, url) {
-  const flow = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rp_line=([a-f0-9]{32})\.([a-f0-9]{32})\.([a-f0-9]{64})\.([a-f0-9]{64})?(?:;|$)/);
-  const [, state, nonce, verifier, session] = flow ?? [];
+  const flow = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-rp_line=([a-f0-9]{32})\.([a-f0-9]{32})\.([a-f0-9]{64})\.([a-f0-9]{64})?(\.m)?(?:;|$)/);
+  const [, state, nonce, verifier, session, origin] = flow ?? [];
+  const members = Boolean(origin);
   const clear = lineFlowCookie('', 0);
-  if (!state || url.searchParams.get('state') !== state) return lineResult('retry', false, clear);
+  if (!state || url.searchParams.get('state') !== state) return lineResult('retry', false, members, clear);
   const link = Boolean(session);
-  const done = (code, ...cookies) => lineResult(code, link, clear, ...cookies);
+  const done = (code, ...cookies) => lineResult(code, link, members, clear, ...cookies);
   if (!lineLoginEnabled(env)) return done('unavailable');
   const code = url.searchParams.get('code');
   if (!code) return done(url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'failed');
@@ -90,12 +92,15 @@ async function lineLoginCallback(request, env, url) {
     return done(results[0].meta.changes === 1 ? 'linked' : 'taken');
   }
   const account = await sql(db, 'SELECT a.* FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE l.line_sub=?', identity.sub).first();
-  if (!account) return done('unlinked');
+  if (!account) return beginRegistration(db, request, identity, clear);
   if (!account.active) return done('inactive');
   // 每次 LINE 登入順便更新名稱與頭像（含補齊早期沒有頭像的綁定）。
   await sql(db, 'UPDATE account_line_logins SET line_name=?,line_picture=? WHERE account_id=?', identity.name || null, identity.picture, account.id).run();
   const issued = await issueSession(db, account);
-  return lineRedirect('/central', clear, issued.headers.get('Set-Cookie'));
+  const cookies = [clear, issued.headers.get('Set-Cookie')];
+  // 這個 LINE 已有帳號時不使用認領連結，登入後說明。
+  if (claimToken(request)) return lineRedirect('/members?line=claim_unused', ...cookies, claimCookieHeader('', 0));
+  return lineRedirect(members || account.role === 'member' ? '/members' : '/central', ...cookies);
 }
 
 async function lineLoginRoute(request, env, url) {

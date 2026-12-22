@@ -52,6 +52,8 @@ const sql = [
   `INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('i1','合成費用',100,'${now}','${now}')`,
   `INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,bank_last5,proof_key,proof_filename,proof_content_type,proof_size) VALUES ('i1','m1','${now}','${now}','${now}',100,'bank_transfer','銀行轉帳','00000','${keys.proof}','c.jpg','image/jpeg',${bytes('proof').length})`,
   `INSERT INTO line_bindings(line_user_id,member_id,bound_at,display_name) VALUES ('U-synthetic','m1','${now}','合成')`,
+  `INSERT INTO member_claim_links(id,token_hash,member_id,expires_at,created_by,created_at) VALUES ('c1','${'b'.repeat(64)}','m2','${now}','a','${now}')`,
+  `INSERT INTO line_registrations(token_hash,line_sub,claim_id,expires_at) VALUES ('${'c'.repeat(64)}','sub-pending','c1',4102444800000)`,
   `INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('a1','sub-synthetic','${now}')`,
 ];
 

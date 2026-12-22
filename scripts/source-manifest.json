@@ -8,6 +8,7 @@
     "shared/request.js",
     "auth/login.js",
     "auth/line-login.js",
+    "auth/registration.js",
     "worker/index.js",
     "modules/notices/fields.js",
     "shared/actor.js",
@@ -30,6 +31,8 @@
     "modules/members/validation.js",
     "modules/dispatch/boats.js",
     "modules/members/master.js",
+    "modules/members/self.js",
+    "modules/members/claims.js",
     "modules/dispatch/server.js",
     "modules/members/public.js",
     "modules/dispatch/sheets.js",
@@ -59,6 +62,7 @@
       "modules/fees/admin.js",
       "modules/races/admin.js",
       "modules/members/admin.js",
+      "auth/line-messages.js",
       "auth/admin.js",
       "modules/audit/admin.js",
       "modules/river/admin.js",
@@ -92,6 +96,10 @@
     ],
     "feeScript": [
       "modules/fees/public.js"
+    ],
+    "memberScript": [
+      "auth/line-messages.js",
+      "modules/members/client.js"
     ]
   }
 }

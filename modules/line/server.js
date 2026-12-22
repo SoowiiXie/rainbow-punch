@@ -296,14 +296,21 @@ async function lineBindingStatus(env, event) {
   return lineText(current ? '你已綁定 ' + lineMemberLabel(current) + '。' : '你尚未綁定隊員身分，未綁定也能使用一般查詢。要綁定請在私人聊天傳「綁定 編號 暱稱」。');
 }
 
-// 隊員自助修改：只限私人聊天、已綁定者、本人的一般資料（暱稱、體重、槳側）。
-// 驗證與更新沿用網站公開編輯的 memberData() 及版本檢查，不碰賽務資料與幹部操作。
+// 隊員自助修改：只限私人聊天、已用 LINE 註冊網站帳號者、本人的一般資料（暱稱、體重、槳側）。
+// 驗證沿用 memberData() 及版本檢查，不碰賽務資料與幹部操作。
 const lineEditLabels = { weight: '體重', preference: '槳側', nickname: '暱稱' };
+
+// 可修改資料的身分：LINE 已綁定啟用中的網站帳號且帳號已對應主檔。
+// Bot 的「綁定 編號 暱稱」只核對公開資訊，不可作為修改資料的依據。
+async function lineAccountMember(env, userId) {
+  return sql(env.DB, 'SELECT m.id,m.serial_no FROM account_line_logins l JOIN accounts a ON a.id=l.account_id AND a.active=1 ' +
+    'JOIN dispatch_members m ON m.id=a.member_id WHERE l.line_sub=?', userId).first();
+}
 
 async function lineEditMember(env, event, field, raw) {
   if (event.source?.type !== 'user' || !event.source.userId) return lineText('修改資料只能在私人聊天進行。');
-  const bound = await lineBindingOf(env, event.source.userId);
-  if (!bound) return lineText('請先綁定隊員身分：在私人聊天傳「綁定 編號 暱稱」。');
+  const bound = await lineAccountMember(env, event.source.userId);
+  if (!bound) return lineText('修改資料需要先用 LINE 註冊網站帳號，請到「我的資料」登入或註冊：' + publicSiteOrigin + '/members');
   if (!raw) return lineText('請在指令後面加上新的內容，例如：改體重 65、改槳側 左、改暱稱 新暱稱。');
   await rateLimit(env.DB, [['line-member:' + event.source.userId, 30]]);
   const prior = await sql(env.DB, 'SELECT id,name,nickname,weight,preference,version,active FROM dispatch_members WHERE id=?', bound.id).first();
@@ -329,15 +336,13 @@ async function lineEditMember(env, event, field, raw) {
 
 const lineMemberLimit = 10;
 
-// 隊員公開查詢：只用網站公開欄位（編號、暱稱、體重、槳側），沿用 publicMembers()。
+// 隊員查詢：只回編號與暱稱，供綁定時確認編號；完整清單與個人資料不公開。
 async function lineMembers(env, keyword) {
-  if (!keyword) return [{ type: 'text', text: '請輸入編號或暱稱，例如：隊員 12 或 隊員 阿水\n完整清單：' + publicSiteOrigin + '/members' }];
-  const { rows, total } = await publicMembers(env.DB, keyword, 1);
-  if (!rows.length) return [{ type: 'text', text: '找不到符合「' + keyword + '」的隊員。' }];
-  const lines = rows.slice(0, lineMemberLimit).map(m => '#' + formatSerial(m.serial_no) + ' ' + (m.nickname || '隊員#' + formatSerial(m.serial_no)) +
-    '・' + (m.weight == null ? '體重未知' : m.weight + ' kg') + '・' + (publicPreferenceLabels[m.preference] ?? m.preference));
-  const more = total > lines.length ? '\n共 ' + total + ' 位，只列前 ' + lines.length + ' 位，請輸入更精確的關鍵字。' : '';
-  return [{ type: 'text', text: lines.join('\n') + more + '\n' + publicSiteOrigin + '/members?q=' + encodeURIComponent(keyword) }];
+  if (!keyword) return lineText('請輸入編號或暱稱，例如：隊員 12 或 隊員 阿水');
+  const rows = await memberLookup(env.DB, keyword, lineMemberLimit + 1);
+  if (!rows.length) return lineText('找不到符合「' + keyword + '」的隊員。');
+  return lineText(rows.slice(0, lineMemberLimit).map(lineMemberLabel).join('\n') +
+    (rows.length > lineMemberLimit ? '\n只列前 ' + lineMemberLimit + ' 位，請輸入更精確的關鍵字。' : ''));
 }
 
 // 說明：Flex 輪播三張卡片（一般功能／隊員身分綁定／隊員專屬功能），每項「指令範例＋簡短用途」。
@@ -366,7 +371,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
     lineHelpItem('排船 12/25', '指定日期的排船'),
     lineHelpItem('排船 阿水', '查某人的船（名字前要空一格）'),
     lineHelpItem('天氣', '練習地點天氣與河道監控'),
-    lineHelpItem('隊員 阿水', '查隊員公開資料（也可用編號：隊員 12）'),
+    lineHelpItem('隊員 阿水', '查隊員編號與暱稱'),
     lineHelpNote('在群組裡，只有傳指令我才會回覆，平常聊天不會打擾。')], lineHelpLinks),
   lineHelpBubble(2, '隊員身分綁定', '#2b8a3e', [
     lineHelpItem('① 點我的頭像，開啟私人聊天', '綁定只能在私人聊天進行'),
@@ -381,7 +386,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
     lineHelpItem('改暱稱 新暱稱', '修改暱稱'),
     lineHelpItem('我的綁定', '查看綁定狀態'),
     lineHelpItem('解除綁定', '解除綁定'),
-    lineHelpNote('需先綁定；修改與繳費請在私人聊天使用。')]),
+    lineHelpNote('需先綁定；改資料須先在網站「我的資料」用 LINE 註冊。修改與繳費請在私人聊天使用。')]),
 ] } }];
 
 // 指令與參數之間通常要空一格；沒空格時，只有參數形式明確（日期、數字等）才接受，避免群組閒聊被誤觸發。

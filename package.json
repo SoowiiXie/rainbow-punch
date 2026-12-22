@@ -13,7 +13,8 @@
     "test:line-login": "node tests/line-login.mjs",
     "test:themes": "node tests/themes.mjs",
     "test:accounts": "node tests/accounts.mjs",
+    "test:members": "node tests/members.mjs",
     "test:river-weather": "node tests/river-weather.mjs",
-    "test": "npm run build && npm run validate && npm run test:dispatch && npm run test:river && npm run test:races && npm run test:fees && npm run test:line && npm run test:line-login && npm run test:themes && npm run test:river-weather && npm run test:accounts"
+    "test": "npm run build && npm run validate && npm run test:dispatch && npm run test:river && npm run test:races && npm run test:fees && npm run test:line && npm run test:line-login && npm run test:themes && npm run test:river-weather && npm run test:accounts && npm run test:members"
   }
 }

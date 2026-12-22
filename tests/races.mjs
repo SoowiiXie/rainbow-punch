@@ -149,8 +149,9 @@ try {
   sqlite.prepare("INSERT INTO race_fields(id,race_id,label,field_type,required,sort_order,options,created_at,updated_at) VALUES ('legacy-group','legacy-race','參賽組別','select',1,30,?,'x','x')").run(JSON.stringify(['舊船別','備取']));
   sqlite.prepare("INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('legacy-group-value','legacy-entry','legacy-group','備取','x','x')").run();
   sqlite.exec(readFileSync(new URL('0020_race_group_name.sql', migrations), 'utf8'));
-  sqlite.exec(readFileSync(new URL('0024_line_bindings.sql', migrations), 'utf8'));
-  sqlite.exec(readFileSync(new URL('0025_line_binding_profile.sql', migrations), 'utf8'));
+  for (const name of readdirSync(migrations).sort().filter(name => name > '0021_')) {
+    sqlite.exec(readFileSync(new URL(name, migrations), 'utf8'));
+  }
   assert.equal(sqlite.prepare("SELECT group_name FROM race_entries WHERE id='legacy-entry'").get().group_name, '備取');
   assert.deepEqual(JSON.parse(sqlite.prepare("SELECT groups_json FROM race_events WHERE id='legacy-race'").get().groups_json), ['舊船別','備取']);
   assert.equal(sqlite.prepare("SELECT value FROM race_field_values WHERE id='legacy-group-value'").get().value, '備取');
@@ -218,7 +219,7 @@ try {
   const fieldsPath = target + '/fields';
   const standardFields = (await request(fieldsPath, 200, superActor)).fields;
   assert.deepEqual(standardFields.map(field => field.label),
-    ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別']);
+    ['姓名', '身分證字號／居留證號碼', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別']);
   assert.deepEqual(standardFields.at(-1).options, draft.groups);
   await request(fieldsPath, 405, superActor, 'POST', { label: '不得新增' });
   await request(fieldsPath + '/00000000-0000-0000-0000-000000000000', 405, superActor, 'DELETE', { version:1 });
@@ -243,7 +244,7 @@ try {
   assert.equal(entry.processing_status, undefined);
   // Missing: required text field has no value yet; contact field has no
   // profile yet either (stage 4 fills it and it becomes carried-in).
-  assert.deepEqual(entry.missing, ['聯絡電話','緊急聯絡人','緊急聯絡人電話','生日','參賽組別']);
+  assert.deepEqual(entry.missing, ['身分證字號／居留證號碼','聯絡電話','緊急聯絡人','緊急聯絡人電話','生日','參賽組別']);
   const again = await request(entriesPath, 200, superActor, 'POST', { member_id: 'synthetic-member' });
   assert.equal(again.changed, 0);
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
@@ -285,7 +286,7 @@ try {
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member').has_profile, false);
   const profileBody = { contact: 'synthetic-contact-000',
     emergency_contact_name: '合成緊急聯絡人', emergency_contact_phone: 'synthetic-emergency-000',
-    birthday: '1990-01-02', notes: '合成賽務備註', version: 0 };
+    birthday: '1990-01-02', notes: '合成賽務備註', national_id: 'a2-0000 0000', version: 0 };
   const memberVersionBefore = profileData.members.find(m => m.member_id === 'synthetic-member').member_version;
   const profileCreated = await request(profilesPath + '/synthetic-member', 201, superActor, 'PUT', profileBody);
   assert.deepEqual(profileCreated, { member_id: 'synthetic-member', version: 1, created: true, member_version: memberVersionBefore });
@@ -298,6 +299,15 @@ try {
   assert.equal(mineProfile.contact, 'synthetic-contact-111');
   assert.equal(mineProfile.birthday, '1990-01-02');
   assert.equal(mineProfile.notes, '合成賽務備註');
+  // 證號：清單只回報有無，單筆才有完整號碼；未送出時不變更。
+  assert.equal(mineProfile.has_national_id, true);
+  assert.doesNotMatch(JSON.stringify(profileData), /A200000000/);
+  assert.equal((await request(profilesPath + '/synthetic-member', 200, superActor)).national_id, 'A200000000');
+  await request(profilesPath + '/synthetic-member', 403, 'synthetic-admin');
+  for (const bad of ['A300000000', '1234567890', 'A20000000', 'AE00000000']) {
+    const rejected = await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { national_id: bad, version: 2 });
+    assert.ok(!rejected.error.includes(bad), '錯誤訊息不帶出證號');
+  }
   assert.equal(mineProfile.emergency_contact_name, '合成緊急聯絡人');
   assert.equal(mineProfile.emergency_contact_phone, 'synthetic-emergency-000');
   assert.ok(!('notice_version' in mineProfile) && !('notice_confirmed_at' in mineProfile));
@@ -321,7 +331,7 @@ try {
   const profileAudit = sqlite.prepare("SELECT actor,action,target FROM audit_log WHERE action='member_profile.updated' ORDER BY id").all();
   assert.equal(profileAudit.length, 2);
   assert.ok(profileAudit.every(row => row.target === 'synthetic-member'));
-  assert.doesNotMatch(JSON.stringify(profileAudit), /synthetic-contact|1990-01-02|合成賽務備註/);
+  assert.doesNotMatch(JSON.stringify(profileAudit), /synthetic-contact|1990-01-02|合成賽務備註|A200000000/);
   assert.throws(() => sqlite.prepare(
     "INSERT INTO member_profiles(member_id,created_at,updated_at) VALUES ('synthetic-member','x','x')").run(), /UNIQUE|PRIMARY KEY/);
   // 姓名屬賽務資料：改名須帶 member_version，與 profile version 一起守衛。
@@ -351,6 +361,8 @@ try {
   // R2/R3: profile carries in directly; legacy values are ignored.
   entryData = await request(entriesPath, 200, superActor);
   let mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
+  assert.equal(mineEntry.fields.find(field => field.field_id === 'national_id').value, 'A2•••••000');
+  assert.doesNotMatch(JSON.stringify(entryData), /A200000000/, '名單只顯示遮罩');
   assert.deepEqual(mineEntry.missing, []);
   const contactState = mineEntry.fields.find(field => field.label === '聯絡電話');
   assert.equal(contactState.source, 'profile');
@@ -445,7 +457,9 @@ try {
     }
     return form;
   };
-  for (const field of ['name','contact','emergency_name','emergency_phone','birthday'])
+  assert.doesNotMatch(memberPage.text, /A200000000|A2•/, '補件頁不回顯證號');
+  assert.match(memberPage.text, /已填寫，留空不變更/);
+  for (const field of ['name','national_id','contact','emergency_name','emergency_phone','birthday'])
     assert.match(memberPage.text, new RegExp('name="profile_' + field + '"'));
   assert.doesNotMatch(memberPage.text, new RegExp('name="field_' + textFieldId + '"'));
   assert.doesNotMatch(memberPage.text, /legacy-stale-contact/);
@@ -467,11 +481,13 @@ try {
   valid.set('profile_emergency_name','合成緊急聯絡人');
   valid.set('profile_emergency_phone','0900000000');
   valid.set('profile_birthday','1990-01-02');
+  valid.set('profile_national_id','');
   valid.set('member_id','synthetic-member-2');
   assert.equal((await submit(valid, 'https://other.invalid')).status, 403);
   const submitted = await submit(valid);
   assert.equal(submitted.status, 303, submitted.text);
   assert.equal(submitted.headers.get('Location'), '/race-entry?saved=1');
+  assert.equal(sqlite.prepare('SELECT national_id FROM member_profiles WHERE member_id=?').get('synthetic-member').national_id, 'A200000000', '留空不清除證號');
   assert.equal((await submit(valid)).status, 409, 'old form cannot overwrite newer profile');
   entryData = await request(entriesPath, 200, superActor);
   mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
@@ -560,11 +576,11 @@ try {
   assert.equal(demoRace.status, 'draft');
   const demoFields = (await request(path + '/' + seeded.race_id + '/fields', 200, superActor)).fields;
   assert.deepEqual(demoFields.map(field => [field.label, field.field_type, field.required, field.profile_source]),
-    [['姓名', 'text', true, 'name'], ['聯絡電話', 'text', true, 'contact'],
+    [['姓名', 'text', true, 'name'], ['身分證字號／居留證號碼', 'text', true, 'national_id'], ['聯絡電話', 'text', true, 'contact'],
      ['緊急聯絡人', 'text', true, 'emergency_name'],
      ['緊急聯絡人電話', 'text', true, 'emergency_phone'],
      ['生日', 'date', true, 'birthday'], ['參賽組別', 'select', true, null]]);
-  assert.deepEqual(demoFields[5].options, ['公開組', '混合組', '女子組']);
+  assert.deepEqual(demoFields[6].options, ['公開組', '混合組', '女子組']);
   let demoEntries = await request(path + '/' + seeded.race_id + '/entries', 200, superActor);
   assert.equal(demoEntries.entries.length, 1);
   const demoEntry = demoEntries.entries[0];
@@ -574,7 +590,7 @@ try {
   assert.equal(demoEntry.member_active, false);
   assert.deepEqual(demoEntry.missing, ['參賽組別']);
   assert.deepEqual(demoEntry.fields.filter(field => field.source === 'profile').map(field => field.label),
-    ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日']);
+    ['姓名', '身分證字號／居留證號碼', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日']);
   assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人').value, '測試緊急聯絡人（合成資料）');
   assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人電話').value, 'demo-emergency-phone-000');
   assert.equal(demoEntry.profile.emergency_contact_name, '測試緊急聯絡人（合成資料）');
@@ -704,8 +720,8 @@ try {
   vm.runInContext("session.tab = 'members'", context);
   await vm.runInContext('showMembers()', context);
   assert.match(panel.innerHTML, /隊員主檔/);
-  assert.match(panel.innerHTML, /幹部一次性登錄/);
-  assert.match(panel.innerHTML, /隊員不需辦帳號/);
+  assert.match(panel.innerHTML, /認領連結/);
+  assert.match(panel.innerHTML, /隊員可自行註冊/);
   assert.match(panel.innerHTML, /data-action="new-member">新增隊員/);
   assert.match(panel.innerHTML, /data-admin-tab="member-list"/);
   assert.match(panel.innerHTML, /前往隊員清單/);
@@ -757,7 +773,7 @@ try {
   // buttons and row height are identical with or without a photo; name/meta
   // reserve the thumbnail width, actions span the full row right-aligned.
   const siteCss = readFileSync(new URL('../shared/site.css', import.meta.url), 'utf8');
-  assert.match(siteCss, /\.member-row-admin\{position:relative;display:grid;[^}]*grid-template-rows:auto auto 1fr;[^}]*min-height:112px\}/);
+  assert.match(siteCss, /\.member-row-admin\{position:relative;display:grid;[^}]*grid-template-rows:auto auto auto 1fr;[^}]*min-height:112px\}/);
   assert.match(siteCss, /\.member-thumb-link\{position:absolute;top:\.55rem;right:\.7rem/);
   assert.match(siteCss, /\.member-row-admin \.member-name,\.member-row-admin \.member-meta\{max-width:calc\(100% - 60px\)/);
   assert.match(siteCss, /\.member-row-admin \.member-row-actions\{justify-content:flex-end;align-self:end;margin-left:0\}/);
@@ -788,7 +804,7 @@ try {
   assert.match(vm.runInContext("memberMasterForm({})", context), /啟用隊員/);
   assert.match(vm.runInContext("memberMasterForm({})", context), /新增後會出現在排船名冊/);
   assert.match(vm.runInContext("memberMasterForm({ member_id:'m1', member_version:3, name:'合成', weight:70, preference:'L', active:false })", context), /data-version="3"/);
-  assert.match(vm.runInContext('memberMasterForm({})', context), /<label>姓名<input name="name"[^>]*required/);
+  assert.match(vm.runInContext('memberMasterForm({})', context), /<label>姓名<input name="name"[^>]*不知道請留空/);
   const generalForm = vm.runInContext("memberMasterForm({ member_id:'m1', member_version:3, name:'合成姓名', nickname:'合成', active:true })", context);
   assert.doesNotMatch(generalForm, /<label>姓名<input/);
   assert.doesNotMatch(generalForm, /name="notes"/);
@@ -824,7 +840,7 @@ try {
   assert.match(panel.innerHTML, /合成新隊員/);
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /永久保存/);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /長期保存/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /賽務資料最後更新：尚未登錄/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, updated_at:'2026-12-19T14:00:00.000Z' })", context), /賽務資料最後更新：2026\/12\/19.+10:00:00/);
   const profileFormHtml = vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context);
@@ -848,118 +864,49 @@ try {
   assert.equal(serialProfiles.find(m => m.member_id === 'synthetic-member').serial_no, 1);
   assert.match(panel.innerHTML, /#\d+ 合成/);
 
-  // Social account: general data, but never displayed publicly.
-  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no,social_type,social_account,updated_at) VALUES ('social-member','社群姓名','社群員','both',1,'',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members),'line','synthetic-line-secret','2026-12-19T14:00:00.000Z')").run();
-  const socialProfile = (await request(profilesPath, 200, superActor)).members.find(m => m.member_id === 'social-member');
-  assert.equal(socialProfile.social_type, 'line');
-  assert.equal(socialProfile.social_account, 'synthetic-line-secret');
-  assert.equal(socialProfile.member_updated_at, '2026-12-19T14:00:00.000Z');
-  const masterFormHtml = vm.runInContext("memberMasterForm({ member_id:'social-member', member_version:1, social_type:'instagram', social_account:'synthetic-ig', member_updated_at:'2026-12-19T14:00:00.000Z' })", context);
-  assert.match(masterFormHtml, /社群帳號類型/);
-  assert.match(masterFormHtml, /value="instagram" selected/);
+  // 社群帳號：LINE ID 與 Instagram 各自保存；舊格式只更新對應的一種，不清除另一種。
+  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no,line_contact_id,updated_at) VALUES ('social-member','社群姓名','社群員','both',1,'',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members),'synthetic-line','2026-12-19T14:00:00.000Z')").run();
+  const socialRow = async () => (await request(profilesPath, 200, superActor)).members.find(m => m.member_id === 'social-member');
+  const saveSocial = async (extra, status = 200) => request('/api/admin/dispatch/member', status, superActor, 'POST',
+    { id: 'social-member', version: (await socialRow()).member_version, name: '社群姓名', nickname: '社群員', weight: '', preference: 'both', active: true, ...extra });
+  assert.equal((await socialRow()).member_updated_at, '2026-12-19T14:00:00.000Z');
+  await saveSocial({ social_type: 'Instagram', social_account: '@synthetic.ig' });
+  let social = await socialRow();
+  assert.deepEqual([social.line_contact_id, social.instagram_account], ['synthetic-line', 'synthetic.ig']);
+  await saveSocial({ social_type: '', social_account: '' });
+  await saveSocial({});
+  await request('/api/admin/dispatch/members/import', 200, superActor, 'POST', { items: [{ name: '社群姓名', nickname: '社群員', weight: '60', update: true }] });
+  social = await socialRow();
+  assert.deepEqual([social.line_contact_id, social.instagram_account, social.weight], ['synthetic-line', 'synthetic.ig', 60]);
+  await saveSocial({ line_contact_id: '' });
+  assert.deepEqual([(await socialRow()).line_contact_id, (await socialRow()).instagram_account], [null, 'synthetic.ig']);
+  await saveSocial({ line_contact_id: 'synthetic-line' });
+  await saveSocial({ social_type: 'twitter', social_account: 'x' }, 400);
+  // 一般幹部的排船資料與匯出不含社群帳號；超管業務匯出保留。
+  for (const target of ['/api/admin/dispatch/state', '/api/admin/dispatch/export']) {
+    assert.doesNotMatch(JSON.stringify(await request(target, 200, 'synthetic-admin')), /synthetic-line|synthetic\.ig|social_|_contact_id/);
+  }
+  assert.match(JSON.stringify(await request('/api/admin/export', 200, superActor)), /synthetic\.ig/);
+  const masterFormHtml = vm.runInContext("memberMasterForm({ member_id:'social-member', member_version:1, line_contact_id:'synthetic-line', instagram_account:'synthetic.ig', member_updated_at:'2026-12-19T14:00:00.000Z' })", context);
+  assert.match(masterFormHtml, /name="line_contact_id"[^>]*value="synthetic-line"/);
+  assert.match(masterFormHtml, /name="instagram_account"[^>]*value="synthetic.ig"/);
+  assert.match(masterFormHtml, /data-action="member-claim"/);
   assert.match(masterFormHtml, /一般資料最後更新：2026\/12\/19.+10:00:00/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /聯絡電話/);
-  assert.doesNotMatch(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /主要聯絡方式/);
+  const contactLinks = vm.runInContext("memberContactLinks({ member_id:'m', line_contact_id:'<l>', instagram_account:'a/b' })", context);
+  assert.match(contactLinks, /&lt;l&gt;/);
+  assert.match(contactLinks, /https:\/\/www\.instagram\.com\/a%2Fb\//);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, national_id:'A200000000' })", context), /name="national_id"[^>]*value="A200000000"/);
 
-  // Public member list: active only, nickname/serial, no race data.
-  const publicList = await raw('/members');
+  // 公開隊員清單與公開編輯已關閉。
+  const publicList = await raw('/members?q=' + encodeURIComponent('乙'));
   assert.equal(publicList.status, 200);
-  assert.match(publicList.text, /隊員清單/);
-  assert.match(publicList.text, /#001 隊員#001/);
-  assert.match(publicList.text, /#002 乙/);
-  assert.match(publicList.text, /<summary>編輯<\/summary>/);
-  assert.doesNotMatch(publicList.text, /編輯一般資料/);
-  assert.match(publicList.text, /class="member-row"/);
-  assert.doesNotMatch(publicList.text, /合成隊員|合成隊員乙|synthetic-contact|demo-contact|2000-01-01|測試隊員/);
-  assert.doesNotMatch(publicList.text, /name="name"|name="active"|name="notes"|啟用隊員|合成賽務備註|舊主檔備註/);
-  assert.doesNotMatch(publicList.text, /synthetic-line-secret|社群姓名/);
-  assert.match(publicList.text, /name="social_type"/);
-  assert.match(publicList.text, /name="social_account"/);
-  assert.match(publicList.text, /一般資料最後更新：2026\/12\/19.+10:00:00/);
-  const searched = await raw('/members?q=' + encodeURIComponent('乙'));
-  assert.match(searched.text, /#002 乙/);
-  assert.doesNotMatch(searched.text, /隊員#001/);
-  const searchedSerial = await raw('/members?q=2');
-  assert.match(searchedSerial.text, /#002 乙/);
-  const searchedPaddedSerial = await raw('/members?q=002');
-  assert.match(searchedPaddedSerial.text, /#002 乙/);
-  // Search by real name must not reveal members without that nickname.
-  const searchedName = await raw('/members?q=' + encodeURIComponent('合成隊員乙'));
-  assert.doesNotMatch(searchedName.text, /#002 乙/);
-  // Pagination: 35 synthetic members, 30 per page.
-  const bulkBase = maxSerial();
-  for (let i = 1; i <= 35; i++) {
-    sqlite.prepare('INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES (?,?,?,?,1,?,?)')
-      .run('bulk-member-' + i, '量測姓名' + i, '量測員' + i, 'both', '', bulkBase + i);
-  }
-  const bulkQuery = '/members?q=' + encodeURIComponent('量測員');
-  const bulkPage1 = await raw(bulkQuery);
-  assert.match(bulkPage1.text, /共 35 位隊員；第 1 \/ 2 頁（每頁 30 位）/);
-  assert.equal(bulkPage1.text.split('<summary>編輯</summary>').length - 1, 30);
-  assert.match(bulkPage1.text, /下一頁/);
-  const bulkPage2 = await raw(bulkQuery + '&page=2');
-  assert.equal(bulkPage2.text.split('<summary>編輯</summary>').length - 1, 5);
-  assert.match(bulkPage2.text, /上一頁/);
-  assert.doesNotMatch(bulkPage2.text, /量測姓名/);
-
-  // Public edit: general fields only, name/active in the form are ignored.
-  const member2 = sqlite.prepare('SELECT name,active,version FROM dispatch_members WHERE id=?').get('synthetic-member-2');
-  const editBody = new URLSearchParams({ id: 'synthetic-member-2', version: String(member2.version),
-    nickname: '乙改', weight: '66.5', preference: 'R', notes: '竄改備註',
-    name: '竄改姓名', active: '0' }).toString();
-  const publicEdited = await raw('/members', { method: 'POST', body: editBody, origin: 'https://test.invalid' });
-  assert.equal(publicEdited.status, 303, publicEdited.text.slice(0, 300));
-  assert.equal(publicEdited.headers.get('Location'), '/members?saved=1');
-  const member2After = sqlite.prepare(
-    'SELECT name,nickname,weight,preference,notes,active,version FROM dispatch_members WHERE id=?')
-    .get('synthetic-member-2');
-  assert.deepEqual({ ...member2After }, { name: member2.name, nickname: '乙改', weight: 66.5,
-    preference: 'R', notes: '', active: 1, version: member2.version + 1 });
-  assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?')
-    .get('synthetic-member-2').notes, null);
-  // Public form writes social account (write-only), blank keeps, clear removes.
-  const socialVersion = () => sqlite.prepare('SELECT version FROM dispatch_members WHERE id=?').get('social-member').version;
-  const socialRow = () => sqlite.prepare('SELECT social_type,social_account,updated_at FROM dispatch_members WHERE id=?').get('social-member');
-  const socialEdit = extra => raw('/members', { method: 'POST', origin: 'https://test.invalid',
-    body: new URLSearchParams({ id: 'social-member', version: String(socialVersion()),
-      nickname: '社群員', weight: '', preference: 'both', ...extra }).toString() });
-  assert.equal((await socialEdit({ social_type: 'instagram', social_account: 'synthetic-ig-secret' })).status, 303);
-  assert.deepEqual({ ...socialRow() }, { social_type: 'instagram', social_account: 'synthetic-ig-secret',
-    updated_at: socialRow().updated_at });
-  assert.ok(socialRow().updated_at > '2026-12-19T14:00:00.000Z');
-  assert.doesNotMatch((await raw('/members')).text, /synthetic-ig-secret/);
-  assert.equal((await socialEdit({ social_type: '', social_account: '' })).status, 303);
-  assert.equal(socialRow().social_account, 'synthetic-ig-secret');
-  assert.equal((await socialEdit({ social_clear: '1' })).status, 303);
-  assert.deepEqual([socialRow().social_type, socialRow().social_account], [null, null]);
-  assert.equal((await socialEdit({ social_type: 'twitter', social_account: 'x' })).status, 400);
-  const publicAudit = sqlite.prepare(
-    "SELECT actor,action,target FROM audit_log WHERE actor='public' ORDER BY rowid DESC LIMIT 1").get();
-  assert.deepEqual({ ...publicAudit }, { actor: 'public', action: 'dispatch.member', target: 'social-member' });
-  // Stale version conflicts; cross-origin and bad values are rejected.
-  const stale = await raw('/members', { method: 'POST', body: editBody, origin: 'https://test.invalid' });
-  assert.equal(stale.status, 409);
-  assert.match(stale.text, /資料已變更/);
-  const publicCrossOrigin = await raw('/members', { method: 'POST', body: editBody, origin: 'https://other.invalid' });
-  assert.equal(publicCrossOrigin.status, 403);
-  const badWeight = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
-    body: new URLSearchParams({ id: 'synthetic-member-2', version: String(member2After.version),
-      nickname: '乙改', weight: 'abc', preference: 'R', notes: '' }).toString() });
-  assert.equal(badWeight.status, 400);
-  // Inactive members cannot be edited publicly.
-  const inactiveEdit = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
-    body: new URLSearchParams({ id: 'demo-test-member', version: '1', nickname: '改', weight: '',
-      preference: '', notes: '' }).toString() });
-  assert.equal(inactiveEdit.status, 404);
-  // Rate limit by IP: 30 attempts per 10 minutes, then 429.
-  for (let i = 0; i < 30; i++) {
-    const attempt = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
-      ip: '203.0.113.9', body: 'id=no-such&version=1&nickname=x' });
-    assert.equal(attempt.status, 404);
-  }
-  const limited = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
-    ip: '203.0.113.9', body: 'id=no-such&version=1&nickname=x' });
-  assert.equal(limited.status, 429);
+  assert.match(publicList.text, /我的資料/);
+  assert.doesNotMatch(publicList.text, /隊員#001|#002|合成|synthetic|name="nickname"/);
+  const beforePublic = JSON.stringify(sqlite.prepare('SELECT * FROM dispatch_members').all());
+  const publicEdit = await raw('/members', { method: 'POST', origin: 'https://test.invalid',
+    body: new URLSearchParams({ id: 'synthetic-member-2', version: '1', nickname: '竄改', weight: '66', preference: 'R' }).toString() });
+  assert.equal(publicEdit.status, 405);
+  assert.equal(JSON.stringify(sqlite.prepare('SELECT * FROM dispatch_members').all()), beforePublic);
 
   // Stage 7: officer assignment, permission matrix, CSV export, submission.
   const officer = 'synthetic-admin';
@@ -1007,7 +954,7 @@ try {
   const officerLink = await request(aPath + '/links', 201, officer, 'POST',
     { member_id: 'synthetic-member-2', days: 3 });
   assert.match(officerLink.url, /\/race-entry\/[A-Za-z0-9_-]{43}$/);
-  assert.equal((await request(aPath + '/fields', 200, officer)).fields.length, 6);
+  assert.equal((await request(aPath + '/fields', 200, officer)).fields.length, 7);
   // Officer cannot edit fields, assignment, profiles, race, or create races.
   await request(aPath + '/fields', 403, officer, 'POST', { label: '不可新增', field_type: 'text' });
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'PATCH', { label: '不可修改', version: 1 });
@@ -1025,10 +972,10 @@ try {
   assert.equal(csv.status, 200, csv.text.slice(0, 200));
   assert.match(csv.headers.get('Content-Type'), /text\/csv; charset=utf-8/);
   assert.match(csv.headers.get('Content-Disposition'), /attachment; filename\*=UTF-8''/);
-  assert.ok(csv.text.startsWith('"姓名","聯絡電話","緊急聯絡人","緊急聯絡人電話","生日","參賽組別"'));
-  assert.match(csv.text, /"合成隊員","synthetic-contact-r2"/);
+  assert.ok(csv.text.startsWith('"姓名","身分證字號／居留證號碼","聯絡電話","緊急聯絡人","緊急聯絡人電話","生日","參賽組別"'));
+  assert.match(csv.text, /"合成隊員","A200000000","synthetic-contact-r2"/);
   assert.match(csv.text, /"公開組"/);
-  assert.match(csv.text, /"合成隊員乙","","","","","混合組"/);
+  assert.match(csv.text, /"合成隊員乙","","","","","","混合組"/);
   assert.equal(csv.text.trim().split('\n').length, 3);
   const csvPending = await raw(aPath + '/export?include_pending=1', { cookie: cookies[officer] });
   assert.equal(csvPending.text,csv.text);
@@ -1037,8 +984,8 @@ try {
   assert.deepEqual([...csvBytes.slice(0,3)],[0xEF,0xBB,0xBF]);
   const exportAudit = sqlite.prepare("SELECT actor,action,target,detail FROM audit_log WHERE action='race_export.created' ORDER BY id").all();
   assert.equal(exportAudit.length,3);
-  assert.deepEqual(JSON.parse(exportAudit[0].detail),{rows:2,fields:6,incomplete:1});
-  assert.doesNotMatch(JSON.stringify(exportAudit),/公開組|混合組|合成隊員/);
+  assert.deepEqual(JSON.parse(exportAudit[0].detail),{rows:2,fields:7,incomplete:1});
+  assert.doesNotMatch(JSON.stringify(exportAudit),/公開組|混合組|合成隊員|A200000000/);
   await request(aPath + '/submission',405,officer,'PUT',{submitted:true,version:1});
   // Officer UI: assigned list only, no create/fields/assign controls.
   vm.runInContext("session.account = { role:'admin' }; session.tab = 'races'", context);
@@ -1289,7 +1236,7 @@ try {
   assert.equal(pageAfterDelete.status, 200);
   assert.doesNotMatch(pageAfterDelete.text, /切結書-secret/);
   // Isolation summary: public dispatch, front member list, MCP, business export.
-  const secretPattern = /合成隊員證件-secret|切結書-secret|race_attachments|race-attachments|synthetic-contact|公開組/;
+  const secretPattern = /合成隊員證件-secret|切結書-secret|race_attachments|race-attachments|synthetic-contact|公開組|A200000000/;
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 200)), secretPattern);
   assert.doesNotMatch((await raw('/members')).text, secretPattern);
   assert.doesNotMatch(JSON.stringify(await request('/api/admin/export', 200, superActor)), secretPattern);

@@ -27,8 +27,11 @@ async function collectBusiness(env, account) {
     sql(db, "SELECT key,value FROM site_settings WHERE " + businessSettingFilter),
     ...dispatchQueries(db),
     publicationQuery(db),
+    sql(db, 'SELECT id,line_contact_id,instagram_account FROM dispatch_members'),
   ])).map(result => result.results);
-  const { members, practices, boats, publications } = dispatchExportRows(...dispatch);
+  const { practices, boats, publications, ...rows } = dispatchExportRows(...dispatch);
+  const contacts = new Map(dispatch.at(-1).map(row => [row.id, row]));
+  const members = rows.members.map(member => ({ ...member, ...contacts.get(member.id) }));
   return {
     schemaVersion: 5, exportVersion: 1, exportedAt: timestamp(), timeZone: 'Asia/Taipei',
     notices, cameras, members, practices, boats, publications,

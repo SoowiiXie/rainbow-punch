@@ -97,8 +97,8 @@ assert.match(JSON.parse(sent[0].init.body).messages[0].text, /沒有有效公告
 const addMember = db.prepare("INSERT INTO dispatch_members(id,serial_no,name,nickname,weight,preference,active,notes) VALUES (?,?,'真名',?,?,?,?,'')");
 for (const m of [['m1', 1, '測試甲', 65.5, 'R', 1], ['m2', 2, '測試乙', null, 'L', 1], ['m3', 3, '停用者', 70, 'R', 0]]) addMember.run(...m);
 const ask = async text => { const q = event(text); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages[0].text : null; };
-assert.match(await ask('隊員 測試甲'), /#001 測試甲・65.5 kg・右槳/);
-assert.match(await ask('查隊員 2'), /#002 測試乙・體重未知・左槳/);
+assert.match(await ask('隊員 測試甲'), /^#001 測試甲$/);
+assert.match(await ask('查隊員 2'), /^#002 測試乙$/);
 assert.match(await ask('隊員 #1'), /#001/);
 assert.match(await ask('隊員 停用'), /找不到/);
 assert.match(await ask('隊員'), /請輸入編號或暱稱/);
@@ -215,7 +215,15 @@ assert.match((await as('排船 自己', u1))[0].text, /還沒綁定/);
 const member1 = () => db.prepare("SELECT nickname,name,weight,preference,notes,version FROM dispatch_members WHERE id='m1'").get();
 const v0 = member1().version;
 assert.match((await as('改體重 70', group))[0].text, /只能在私人聊天/);
-assert.match((await as('改體重 70', u1))[0].text, /請先綁定/);
+// Bot 綁定只核對公開資訊，不能修改資料；須以 LINE 註冊的網站帳號為準。
+assert.match((await as('改體重 70', u2))[0].text, /先用 LINE 註冊網站帳號/, 'Bot 綁定者不能修改');
+assert.equal(member1().version, v0);
+for (const [account, member, sub, active] of [['web2', 'm1', 'U2', 1], ['web1', 'm2', 'U1', 0]]) {
+  db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'隊員','member',?,'x',0,?)").run(account, account, active, member);
+  db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES (?,?,'t')").run(account, sub);
+}
+assert.match((await as('改體重 70', u1))[0].text, /先用 LINE 註冊網站帳號/, '停用帳號不能修改');
+db.exec("UPDATE accounts SET active=1 WHERE id='web1'");
 assert.match((await as('改體重', u2))[0].text, /改體重 65/);
 assert.match((await as('改體重 70.5 kg', u2))[0].text, /已更新體重：#001 測試甲・70.5 kg・右槳/);
 assert.equal(member1().weight, 70.5);

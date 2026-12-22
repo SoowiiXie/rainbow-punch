@@ -16,6 +16,7 @@ async function api(request, env, url) {
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
   if (method === 'GET' && path === '/api/line-login') return lineLoginStatus(request, env);
+  if (path === '/api/register') return registrationApi(request, db, method);
   const account = await getSession(db, request);
   requireValue(account, 401, '請先登入。');
   if (path === '/api/session' && method === 'GET') return json({ account: accountView(account) });
@@ -26,7 +27,8 @@ async function api(request, env, url) {
   }
   if (path === '/api/password' && method === 'POST') return changePassword(db, account, await bodyOf(request));
   requireValue(!account.must_change, 403, '請先修改初始密碼。');
-  // 以下（含解除 LINE 綁定）僅限幹部；日後開放 member 的本人 API 須放在此行之前並檢查本人身分。
+  if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
+  // 以下（含自行解除 LINE 綁定）僅限幹部；隊員本人 API 須放在此行之前並檢查本人身分。
   requireStaff(account);
   if (path === '/api/line-login/unlink' && method === 'POST') {
     await bodyOf(request);
@@ -45,6 +47,8 @@ async function api(request, env, url) {
   }
   const profileLine = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/line-binding$/);
   if (profileLine) return memberLineUnbindApi(db, method, decodeURIComponent(profileLine[1]), account);
+  const profileClaim = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/claim$/);
+  if (profileClaim) return memberClaimApi(request, db, method, decodeURIComponent(profileClaim[1]), account);
   const profileAttachments = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/attachments(?:\/([a-f0-9-]{36}))?$/);
   if (profileAttachments) return memberAttachmentsApi(request, env, method,
     decodeURIComponent(profileAttachments[1]), account, profileAttachments[2]);
@@ -119,6 +123,7 @@ export default {
       if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
       if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);
+      if (url.pathname === '/claim' || url.pathname.startsWith('/claim/')) return await claimPage(request, env, url);
       if (url.pathname === '/race-entry' || url.pathname.startsWith('/race-entry/')) {
         return await raceEntryPage(request, env, url);
       }

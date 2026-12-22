@@ -19,7 +19,7 @@ function readRaceGroups(race) {
   return defaultRaceGroups;
 }
 const fixedRaceFields = [
-  ['name','姓名','text'], ['contact','聯絡電話','text'],
+  ['name','姓名','text'], ['national_id','身分證字號／居留證號碼','text'], ['contact','聯絡電話','text'],
   ['emergency_name','緊急聯絡人','text'], ['emergency_phone','緊急聯絡人電話','text'],
   ['birthday','生日','date'], ['group_name','參賽組別','select'],
 ];
@@ -69,6 +69,12 @@ async function raceFieldApi(request, db, method, raceId, fieldId, account) {
   return json({ fields: raceFieldViews(race) });
 }
 
+// 名單畫面只需判斷缺件，證號遮罩顯示；完整號碼限賽事 CSV 與超管的賽務資料頁。
+function maskedFieldState(entry, race) {
+  const state = entryFieldState(entry, race);
+  return { ...state, fields: state.fields.map(field => field.field_id === 'national_id' ? { ...field, value: maskNationalId(field.value) } : field) };
+}
+
 // Staff enroll members (stage 3 revised 2026-12-19): no member interest form,
 // so members cannot over- or under-register by mistake. interest_status is
 // kept for compatibility and set to 'interested' on enrollment.
@@ -78,7 +84,7 @@ const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.group_name,e.version,e.cr
   'p.emergency_contact AS profile_emergency_contact,' +
   'p.emergency_contact_name AS profile_emergency_name,' +
   'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday,' +
-  'p.updated_at AS profile_updated_at,m.version AS member_version,COALESCE(p.version,0) AS profile_version';
+  'p.national_id AS profile_national_id,p.updated_at AS profile_updated_at,m.version AS member_version,COALESCE(p.version,0) AS profile_version';
 
 function profileSourceValue(entry, source) {
   // Legacy combined source: name and phone joined, falling back to the
@@ -90,7 +96,7 @@ function profileSourceValue(entry, source) {
     contact: entry.profile_contact, emergency_contact: emergencyCombined,
     emergency_name: entry.profile_emergency_name,
     emergency_phone: entry.profile_emergency_phone,
-    birthday: entry.profile_birthday, weight: entry.member_weight,
+    birthday: entry.profile_birthday, national_id: entry.profile_national_id, weight: entry.member_weight,
     preference: entry.member_preference }[source];
   return value === null || value === undefined || value === '' ? null : String(value);
 }
@@ -122,13 +128,13 @@ async function raceEntryApi(request, db, method, raceId, entryId, account, sub) 
       'SELECT id,serial_no,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
     const enrolled = new Set(rows.results.map(row => row.member_id));
     return json({
-      entries: rows.results.map(row => ({ ...row, member_active: Boolean(row.member_active),
+      entries: rows.results.map(({ profile_national_id, ...row }) => ({ ...row, member_active: Boolean(row.member_active),
         profile: { contact: row.profile_contact,
           emergency_contact_name: row.profile_emergency_name,
           emergency_contact_phone: row.profile_emergency_phone,
           birthday: row.profile_birthday, updated_at: row.profile_updated_at },
         attachments: attachments.results.filter(item => item.member_id === row.member_id),
-        ...entryFieldState(row, race) })),
+        ...maskedFieldState({ ...row, profile_national_id }, race) })),
       members: members.results.map(row => ({ ...row, active: Boolean(row.active),
         enrolled: enrolled.has(row.id) })),
       fields: raceFieldViews(race), groups: readRaceGroups(race) });
@@ -216,6 +222,8 @@ const raceDemoIds = {
   member: 'demo-test-member',
   entry: '00000000-0000-4000-8000-000000000d02',
 };
+// 檢查碼不成立的合成號碼，不可能是真實證號。
+const raceDemoNationalId = 'A100000000';
 async function raceSeedDemoApi(request, db, method, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可建立測試資料。');
   requireValue(method === 'POST', 405, '此操作不適用。');
@@ -229,7 +237,7 @@ async function raceSeedDemoApi(request, db, method, account) {
   const [race, member, profile, entry] = await Promise.all([
     sql(db, 'SELECT id FROM race_events WHERE id=?', raceDemoIds.race).first(),
     sql(db, 'SELECT id FROM dispatch_members WHERE id=?', raceDemoIds.member).first(),
-    sql(db, 'SELECT contact,emergency_contact_name,emergency_contact_phone,birthday,notes FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
+    sql(db, 'SELECT contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,notes FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
     sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
       raceDemoIds.race, raceDemoIds.member).first(),
   ]);
@@ -244,21 +252,22 @@ async function raceSeedDemoApi(request, db, method, account) {
     raceDemoIds.member, '測試隊員', '測試', null, ''));
   if (!profile) {
     writes.push(sql(db,
-      'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,notes,created_at,updated_at) ' +
-      'VALUES (?,?,?,?,?,?,?,?)', raceDemoIds.member, 'demo-contact-000',
-      '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01',
+      'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,notes,created_at,updated_at) ' +
+      'VALUES (?,?,?,?,?,?,?,?,?)', raceDemoIds.member, 'demo-contact-000',
+      '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01', raceDemoNationalId,
       '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, now));
   } else if (!profile.contact || !profile.emergency_contact_name ||
-      !profile.emergency_contact_phone || !profile.birthday || !profile.notes) {
+      !profile.emergency_contact_phone || !profile.birthday || !profile.national_id || !profile.notes) {
     // Fill blanks so carried-in fields work; never overwrite staff edits.
     writes.push(sql(db,
       "UPDATE member_profiles SET contact=CASE WHEN contact IS NULL OR contact='' THEN ? ELSE contact END," +
       "emergency_contact_name=CASE WHEN emergency_contact_name IS NULL OR emergency_contact_name='' THEN ? ELSE emergency_contact_name END," +
       "emergency_contact_phone=CASE WHEN emergency_contact_phone IS NULL OR emergency_contact_phone='' THEN ? ELSE emergency_contact_phone END," +
       "birthday=CASE WHEN birthday IS NULL OR birthday='' THEN ? ELSE birthday END," +
+      "national_id=COALESCE(national_id,?)," +
       "notes=CASE WHEN notes IS NULL OR notes='' THEN ? ELSE notes END," +
       'updated_at=?,version=version+1 WHERE member_id=?',
-      'demo-contact-000', '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01',
+      'demo-contact-000', '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01', raceDemoNationalId,
       '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, raceDemoIds.member));
   }
   if (!entry) writes.push(sql(db,

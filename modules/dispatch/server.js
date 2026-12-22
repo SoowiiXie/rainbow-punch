@@ -84,7 +84,7 @@ async function publishBoat(db, body, account) {
 
 function dispatchQueries(db) {
   return [
-    sql(db, 'SELECT * FROM dispatch_members ORDER BY active DESC, nickname, name'),
+    sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members ORDER BY active DESC, nickname, name'),
     sql(db, 'SELECT * FROM dispatch_practices ORDER BY date DESC, starts DESC'),
     sql(db, 'SELECT b.*, p.visible AS public_visible FROM dispatch_boats b LEFT JOIN dispatch_publications p ON p.id=b.snapshot_id ORDER BY name_key'),
   ];
@@ -108,7 +108,7 @@ async function dispatchState(db, env, account) {
   const namesPublic = await setting(db, 'dispatch.namesPublic') === '1';
   const sources = await sheetSources(db);
   const googleConfigured = Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT);
-  return { members: members.results.map(({ social_type, social_account, ...member }) => member),
+  return { members: members.results,
     practices: practices.results, boats: dispatchBoatRows(boats.results),
     namesPublic, googleConfigured, googleReady: Boolean(sources.length && googleConfigured),
     sheetSources: sources.map(({ key, label }) => ({ key, label: label || '預設試算表' })),
@@ -181,15 +181,17 @@ async function dispatchWrite(env, action, body, account) {
     const table = Object.hasOwn(tables, body.type) && tables[body.type];
     requireValue(table && typeof body.id === 'string', 400, '請指定有效的資料。');
     const conditional = body.type === 'boat' ? ' AND snapshot_id IS NULL' : body.type === 'practice'
-      ? ' AND NOT EXISTS (SELECT 1 FROM dispatch_boats WHERE practice_id=?)' : '';
-    const extra = body.type === 'practice' ? [body.id] : [];
+      ? ' AND NOT EXISTS (SELECT 1 FROM dispatch_boats WHERE practice_id=?)'
+      : ' AND NOT EXISTS (SELECT 1 FROM accounts WHERE member_id=?)';
+    const extra = body.type === 'boat' ? [] : [body.id];
     await commitChange(db, sql(db, 'DELETE FROM ' + table + ' WHERE id=? AND version=? AND ' + actorGuard + conditional,
       body.id, body.version ?? 0, ...actorBindings(account), ...extra), account, ['dispatch.delete'], body.id,
-      '須先取消船次發布或移除此場次的船次。若資料已變更，請重新整理。');
+      body.type === 'member' ? '已連結登入帳號的隊員不能刪除，請改為停用。若資料已變更，請重新整理。'
+        : '須先取消船次發布或移除此場次的船次。若資料已變更，請重新整理。');
     return json({ ok: true });
   }
   if (action === 'boat' || action === 'import' || action === 'members/import') {
-    const members = (await sql(db, 'SELECT * FROM dispatch_members').all()).results;
+    const members = (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results;
     if (action === 'boat') return json(await saveBoat(db, body, account, members));
     requireValue(Array.isArray(body.items) && body.items.length >= 1 && body.items.length <= 80, 400, '每批可儲存 1–80 筆。');
     const results = [];

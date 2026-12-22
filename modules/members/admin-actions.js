@@ -13,7 +13,7 @@ async function membersAdminSubmit(form, data, id, feedback) {
           history.pushState(null, '', adminLocation('member-list'));
           await refresh();
           const member = session.memberProfiles.find(m => m.member_id === created.id);
-          if (member) editMemberProfile(member);
+          if (member) await editMemberProfile(member);
         } else if (session.tab === 'member-list') await showMemberList();
         else await showMembers();
         message(id ? '隊員一般資料已更新。' : '隊員已新增，已出現在排船名冊，可直接登錄賽務資料。');
@@ -77,15 +77,29 @@ async function membersAdminClick(action, id, button) {
         try { await navigator.clipboard.writeText(name); message('已複製 LINE 名稱：' + name); } catch { prompt('請手動複製 LINE 名稱：', name); }
         break;
       }
-      case 'member-social-open': {
-        const member = session.memberProfiles.find(item => item.member_id === id);
-        const account = String(member?.social_account ?? '').trim().replace(/^@/, '');
-        if (!account) break;
-        const url = member.social_type === 'line' ? 'https://line.me/ti/p/~' + encodeURIComponent(account)
-          : member.social_type === 'instagram' ? 'https://www.instagram.com/' + encodeURIComponent(account) + '/' : '';
-        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      case 'member-contact-line': {
+        const lineId = session.memberProfiles.find(item => item.member_id === id)?.line_contact_id;
+        if (!lineId) break;
+        try { await navigator.clipboard.writeText(lineId); } catch { prompt('請手動複製 LINE ID：', lineId); }
+        if (confirm('已複製 LINE ID：' + lineId + '。要開啟 LINE 的加好友畫面，用 ID 搜尋嗎？')) window.open('https://line.me/R/nv/addFriends', '_blank', 'noopener,noreferrer');
         break;
       }
+      case 'member-claim': {
+        const created = await api('/admin/member-profiles/' + encodeURIComponent(id) + '/claim', 'POST', { days: 7 });
+        session.memberProfiles = (await api('/admin/member-profiles')).members;
+        editMember(session.memberProfiles.find(item => item.member_id === id));
+        const slot = document.querySelector('[data-claim-result]');
+        if (slot) slot.innerHTML = '<label>認領連結（7 天有效，只顯示這一次，請私下傳給本人）<input readonly value="' + esc(created.url) + '"></label>';
+        message('認領連結已產生，先前的連結已失效。');
+        break;
+      }
+      case 'member-claim-revoke':
+        if (!confirm('確定撤銷認領連結？')) break;
+        await api('/admin/member-profiles/' + encodeURIComponent(id) + '/claim', 'DELETE');
+        session.memberProfiles = (await api('/admin/member-profiles')).members;
+        editMember(session.memberProfiles.find(item => item.member_id === id));
+        message('認領連結已撤銷。');
+        break;
       case 'member-line-unbind': {
         const member = session.memberProfiles.find(item => item.member_id === id);
         if (!member || !confirm('確定解除 #' + formatSerial(member.serial_no) + ' ' + raceMemberName(member) + ' 的 LINE 綁定？對方之後可以重新綁定。')) break;
@@ -100,7 +114,7 @@ async function membersAdminClick(action, id, button) {
         document.querySelector('#member-editor').innerHTML = '';
         break;
       case 'edit-member-profile':
-        editMemberProfile(session.memberProfiles.find(member => member.member_id === id));
+        await editMemberProfile(session.memberProfiles.find(member => member.member_id === id));
         break;
       case 'clear-member-profile':
         if (session.tab === 'member-list') await showMemberList();

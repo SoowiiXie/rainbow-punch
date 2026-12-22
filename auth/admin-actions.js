@@ -38,6 +38,11 @@ async function authAdminSubmit(form, data, id, feedback) {
           message('職位帳號已更新。');
         }
         break;
+      case 'account-member':
+        await api('/admin/accounts/' + id + '/member', 'PUT', { member_id: data.member_id, version: Number(form.dataset.version) });
+        await showAccounts();
+        message('已連結隊員主檔。');
+        break;
       case 'reset':
         await api('/admin/accounts/' + id + '/reset', 'POST', data);
         await showAccounts();
@@ -62,6 +67,25 @@ async function authAdminClick(action, id, button) {
       case 'reset':
         editAccount(session.accounts.find(a => a.id === id), action === 'reset');
         break;
+      case 'account-member':
+        await editAccountMember(session.accounts.find(a => a.id === id));
+        break;
+      case 'account-member-unlink': {
+        const target = session.accounts.find(a => a.id === id);
+        if (!confirm('確定取消「' + target.username + '」與隊員主檔的連結？主檔與帳號都會保留。')) break;
+        await api('/admin/accounts/' + id + '/member', 'DELETE', { version: target.version });
+        await showAccounts();
+        message('已取消主檔連結。');
+        break;
+      }
+      case 'account-line-unlink': {
+        const target = session.accounts.find(a => a.id === id);
+        if (!confirm('確定解除「' + target.username + '」的 LINE 登入綁定？帳號密碼仍可登入，本人登入後可重新綁定。')) break;
+        await api('/admin/accounts/' + id + '/line', 'DELETE');
+        await showAccounts();
+        message('已解除 LINE 綁定。');
+        break;
+      }
       case 'clear-account':
         editAccount();
         break;

@@ -50,7 +50,7 @@
 
 ### 開啟位置
 
-- [正式網站](https://rainbow-punch.e64009117.workers.dev/) ／ [隊務後台](https://rainbow-punch.e64009117.workers.dev/central) ／ [公開隊員清單](https://rainbow-punch.e64009117.workers.dev/members)
+- [正式網站](https://rainbow-punch.e64009117.workers.dev/) ／ [隊務後台](https://rainbow-punch.e64009117.workers.dev/central) ／ [我的資料](https://rainbow-punch.e64009117.workers.dev/members)
 - [Cloudflare 控制台](https://dash.cloudflare.com/)（Workers & Pages → rainbow-punch，及 D1 資料庫）
 - [共用開發及交接紀錄](race-registration-plan.md)
 

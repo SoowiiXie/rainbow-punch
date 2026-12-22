@@ -270,7 +270,7 @@ async function siteMcpImport(env, args) {
     })), tableWarnings: warnings }));
   }
   requireValue(Array.isArray(items) && items.length > 0 && items.length <= 40, 400, '一批可匯入 1–40 艘船。');
-  const members = (await sql(db, 'SELECT * FROM dispatch_members').all()).results;
+  const members = (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results;
   const preview = [];
   for (const [index, item] of items.entries()) {
     try {
@@ -335,7 +335,7 @@ async function siteMcpAccountWrite(db, args) {
 
 async function siteMcpExport(env, args) {
   if (args.action === 'scope') return { schemaVersion:5, transport:'單一 application/json 內嵌資源',
-    includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'], excludes:['賽務個資及附件','繳費名單、金額、末五碼及證明內容（財務 CSV 另行授權匯出）'] };
+    includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'], excludes:['賽務個資（含證號）及附件','社群聯絡帳號','繳費名單、金額、末五碼及證明內容（財務 CSV 另行授權匯出）'] };
   if (args.action === 'audit') {
     mcpDateFilter(args);
     return mcpRows(env.DB, { select:'SELECT id,actor,occurred_at,action,target FROM audit_log', order:'id DESC' }, args,
@@ -343,6 +343,8 @@ async function siteMcpExport(env, args) {
         [args.target,'instr(lower(target),lower(?))>0',args.target], [args.actor,'actor=?',args.actor]]);
   }
   const data = await collectBusiness(env, siteMcpActor);
+  // 社群聯絡帳號只供幹部聯絡，不經 MCP 輸出。
+  data.members = data.members.map(({ line_contact_id, instagram_account, ...member }) => member);
   const name = businessFilename();
   return { mcpContent:[{ type:'text', text:name }, { type:'resource', resource:{
     uri:'rainbow-punch://export/' + name, mimeType:'application/json', text:JSON.stringify(data),

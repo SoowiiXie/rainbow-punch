@@ -10,6 +10,9 @@ const events = {
   'account.username_changed': '修改職位登入帳號', 'account.position_changed': '修改職位名稱', 'account.role_changed': '修改權限',
   'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
   'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼',
+  'account.member_linked': '帳號連結隊員主檔', 'account.member_unlinked': '取消帳號與主檔連結',
+  'member.registered': '隊員註冊', 'member.claimed': '隊員認領主檔', 'member.self_updated': '隊員更新本人資料',
+  'member_claim.created': '產生認領連結', 'member_claim.revoked': '撤銷認領連結',
   'account.line_linked': '綁定 LINE 登入', 'account.line_unlinked': '解除 LINE 登入綁定',
   'fee.settings_updated': '切換公開繳費登記', 'fee.payment_submitted': '隊員登記繳費', 'fee.payment_updated': '隊員更新繳費', 'fee.payment_manual': '幹部登記繳費', 'fee.payment_corrected': '幹部更正繳費', 'fee.payment_revoked': '撤銷繳費登記',
   'fee.created': '新增收費項目', 'fee.updated': '修改收費項目',
@@ -140,7 +143,8 @@ ${setup ? '' : `<div class="login-line">${lineLoginLink('login', '使用 LINE �
 ${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
 ${passwordInput('password', setup ? '初始密碼（至少 4 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
-<button>${setup ? '建立超級管理員' : '登入'}</button></form></section>`;
+<button>${setup ? '建立超級管理員' : '登入'}</button></form>
+${setup ? '' : '<p>一般隊員請到<a href="/members">我的資料</a>登入或註冊。</p>'}</section>`;
 }
 
 function showPassword() {
@@ -154,7 +158,7 @@ ${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('c
 }
 
 function adminTabs(account) {
-  // 隊員帳號沒有後台功能，只能管理自己的密碼與 LINE 登入。
+  // 隊員帳號沒有後台功能。
   if (account.role === 'member') return [];
   const tabs = [
     ['notices', '公告管理', 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2'],
@@ -204,7 +208,7 @@ function showShell() {
     <div class="admin-account-menu"><p>${roleName(account.role)}</p>
     ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>密碼與 LINE 登入</a>`}
     <button type="button" data-action="logout">登出</button></div></details></div>
-    ${account.mustChange || account.role === 'member' ? '' : `<nav class="admin-sections" aria-label="管理功能">${tabs.map(([key,title,icon]) => {
+    ${account.mustChange ? '' : `<nav class="admin-sections" aria-label="管理功能">${tabs.map(([key,title,icon]) => {
       return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
       <span>${title}</span></a>`;

@@ -33,10 +33,11 @@ const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND
 const snapshot = () => Object.fromEntries(tables.map(name => [name, db.prepare(`SELECT * FROM "${name}"`).all()
   .map(row => JSON.stringify(Object.entries(row).filter(([key]) => !(name === 'accounts' && key === 'member_id')).sort())).sort()]));
 const before = snapshot();
-migrations.slice(split).forEach(apply);
+apply(migrations[split]);
 assert.deepEqual(snapshot(), before, 'migration 不得改變既有資料');
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+migrations.slice(split + 1).forEach(apply);
 for (const table of ['sessions', 'race_officers', 'account_line_logins', 'account_roles']) {
   assert.ok(db.prepare(`PRAGMA foreign_key_list(${table})`).all().some(key => key.table === 'accounts'), table);
 }

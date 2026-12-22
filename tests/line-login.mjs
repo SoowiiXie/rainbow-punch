@@ -99,9 +99,9 @@ assert.equal(retry.searchParams.get('scope'), 'profile openid');
 assert.equal(retry.searchParams.get('bot_prompt'), 'normal', '授權畫面提供加好友');
 assert.equal(retry.searchParams.get('redirect_uri'), origin + '/line/login/callback');
 
-// 未綁定的 LINE 不能登入，也不建立帳號。
+// 未綁定的 LINE 不能登入，也不自動建立帳號，轉往註冊。
 let response = await authorize();
-assert.equal(location(response), '/central?line=unlinked');
+assert.equal(location(response), '/register');
 assert.equal(sessionOf(response), undefined);
 assert.equal(db.prepare('SELECT count(*) n FROM accounts').get().n, 2);
 
@@ -151,7 +151,7 @@ assert.equal((await call('/api/admin/accounts', { cookie: viaLine })).status, 40
 assert.equal((await call('/api/line-login/unlink', { body: {} })).status, 401);
 assert.equal((await call('/api/line-login/unlink', { cookie: viaLine, body: {} })).status, 200);
 assert.equal(bindings().length, 1);
-assert.equal(location(await authorize()), '/central?line=unlinked');
+assert.equal(location(await authorize()), '/register');
 assert.equal(location(await authorize({ cookie: viaLine, mode: 'link' })), '/central?admin=password&line=linked');
 
 // 登出後，先前開始的綁定流程失效。
@@ -172,7 +172,7 @@ assert.equal(location(await authorize()), '/central?line=inactive');
 db.prepare('UPDATE accounts SET active=1 WHERE id=?').run(staffId);
 assert.equal((await call('/api/admin/accounts/' + staffId + '/reset', { cookie: owner, body: { password: 'staff-reset' } })).status, 200);
 assert.deepEqual(bindings().map(b => b.line_sub), ['U-owner'], '只解除被重設的帳號');
-assert.equal(location(await authorize()), '/central?line=unlinked');
+assert.equal(location(await authorize()), '/register');
 assert.ok(await signIn('test-staff', 'staff-reset'), '帳密登入保留');
 for (const action of ['account.line_linked', 'account.line_unlinked', 'account.password_reset']) {
   assert.ok(db.prepare('SELECT 1 FROM audit_log WHERE action=?').get(action), action);

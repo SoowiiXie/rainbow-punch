@@ -19,7 +19,7 @@ async function page(url, env, request) {
     });
   }
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/race-entry.js': raceEntryScript, '/fees.js': feeScript };
+    '/river.js': riverScript, '/navigation.js': navigationScript, '/race-entry.js': raceEntryScript, '/fees.js': feeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path === '/site.css';
     return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
@@ -53,12 +53,13 @@ async function page(url, env, request) {
     title = campaign ? '智慧河道監控中心' : '河道監控';
     script = '<script src="/river.js" defer></script>';
     csp += "; img-src 'self' https:; connect-src 'self' https://api.open-meteo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
-  } else if (path === '/members') {
-    const result = await membersPage(request, env, url, theme);
-    if (result instanceof Response) return result;
-    content = result.content;
-    status = result.status;
-    title = '隊員清單';
+  } else if (path === '/members' || path === '/register') {
+    // 舊版公開清單與 POST 編輯已移除，只接受讀取頁面。
+    requireValue(request.method === 'GET', 405, '此操作不適用。');
+    content = memberPage(path === '/register' ? 'register' : 'me');
+    title = path === '/register' ? '隊員註冊' : '我的資料';
+    script = '<script src="/members.js" defer></script>';
+    csp += "; img-src 'self' https://*.line-scdn.net";
   } else if (path === '/fees') {
     csp += "; img-src 'self' blob:";
     title = '隊員繳費';

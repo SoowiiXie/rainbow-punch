@@ -1,5 +1,4 @@
-// Stage 4: permanent member profiles, registered once by staff.
-// Members do not get accounts; LINE Login is a later, separate evaluation.
+// 幹部端的隊員賽務資料；隊員本人維護在 self.js。
 function optionalProfileText(value, max, label) {
   if (value === undefined || value === null || value === '') return null;
   requireValue(typeof value === 'string' && value.trim().length <= max, 400, label + '最多 ' + max + ' 字。');
@@ -59,7 +58,7 @@ async function memberRacesApi(request, db, method, memberId, account) {
   for (const entry of entries.results) {
     races.push({ race_id:entry.race_id, race_name:entry.race_name, entry_id:entry.id,
       group_name:entry.group_name, has_photo:Boolean(photo), profile_updated_at:entry.profile_updated_at,
-      ...entryFieldState(entry, entry) });
+      ...maskedFieldState(entry, entry) });
   }
   return json({ races });
 }
@@ -77,14 +76,18 @@ async function memberProfileApi(request, db, method, memberId, account) {
   requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
   if (!memberId && method === 'GET') {
     const rows = await sql(db,
-      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.social_type,m.social_account,' +
+      'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.line_contact_id,m.instagram_account,' +
       'm.updated_at AS member_updated_at,m.version AS member_version,' +
-      'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.notes,' +
+      'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,(p.national_id IS NOT NULL) AS has_national_id,p.notes,' +
       'p.version,p.created_at,p.updated_at,' +
-      'lb.bound_at AS line_bound_at,lb.display_name AS line_name,lb.picture_url AS line_picture ' +
+      'lb.bound_at AS line_bound_at,lb.display_name AS line_name,lb.picture_url AS line_picture,' +
+      'a.username AS account_username,a.role AS account_role,a.active AS account_active,l.line_name AS account_line_name,' +
+      '(l.account_id IS NOT NULL) AS account_line_bound,c.expires_at AS claim_expires_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
       'LEFT JOIN line_bindings lb ON lb.member_id=m.id ' +
-      'ORDER BY m.active DESC, m.nickname, m.name, m.id').all();
+      'LEFT JOIN accounts a ON a.member_id=m.id LEFT JOIN account_line_logins l ON l.account_id=a.id ' +
+      'LEFT JOIN member_claim_links c ON c.member_id=m.id AND c.revoked_at IS NULL AND c.used_at IS NULL AND c.expires_at>? ' +
+      'ORDER BY m.active DESC, m.nickname, m.name, m.id', timestamp()).all();
     // Latest image attachment per member for the admin list thumbnail.
     // This endpoint is super-only, so the ids never reach other APIs;
     // the image itself goes through the super-only member endpoint.
@@ -100,13 +103,23 @@ async function memberProfileApi(request, db, method, memberId, account) {
       if (item.content_type.startsWith('image/') && !latestImage.has(item.member_id)) latestImage.set(item.member_id, item);
     }
     return json({ members: rows.results.map(row => ({ ...row, active: Boolean(row.active),
+      has_national_id: Boolean(row.has_national_id), account_line_bound: Boolean(row.account_line_bound),
       has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
       latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,
       has_attachment: withAttachment.has(row.member_id) })) });
   }
+  // 清單只回報證號有無；完整號碼在開啟單一隊員的賽務資料時才讀取。
+  if (memberId && method === 'GET') {
+    const row = await sql(db, 'SELECT m.id AS member_id,p.national_id FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
+    requireValue(row, 404, '找不到這位隊員。');
+    return json(row);
+  }
   if (memberId && method === 'PUT') {
     const body = await bodyOf(request);
     const values = validatedMemberProfile(body);
+    // 未送出 national_id 的呼叫端不變更原號碼。
+    const hasNationalId = Object.hasOwn(body, 'national_id');
+    const nationalId = nationalIdOf(body.national_id);
     const member = await sql(db, 'SELECT id,name,nickname,version FROM dispatch_members WHERE id=?', memberId).first();
     requireValue(member, 404, '找不到這位隊員。');
     // 姓名屬賽務資料，在此編輯；變更時須帶 member_version，與 profile
@@ -128,19 +141,19 @@ async function memberProfileApi(request, db, method, memberId, account) {
     else requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
     const profileWrite = prior
       ? sql(db,
-        'UPDATE member_profiles SET contact=?,emergency_contact_name=?,emergency_contact_phone=?,birthday=?,notes=?,updated_at=?,version=version+1 ' +
+        'UPDATE member_profiles SET contact=?,emergency_contact_name=?,emergency_contact_phone=?,birthday=?,notes=?,national_id=CASE WHEN ? THEN ? ELSE national_id END,updated_at=?,version=version+1 ' +
         'WHERE member_id=? AND version=? AND ' + actorGuard +
         (nameChange === null ? '' : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)'),
-        ...values, now, memberId, prior.version, ...actor,
+        ...values, Number(hasNationalId), nationalId, now, memberId, prior.version, ...actor,
         ...(nameChange === null ? [] : [memberId, member.version + 1, nameChange]))
       : sql(db,
-        'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,notes,created_at,updated_at) ' +
-        'SELECT ?,?,?,?,?,?,?,? WHERE ' + actorGuard +
+        'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,notes,national_id,created_at,updated_at) ' +
+        'SELECT ?,?,?,?,?,?,?,?,? WHERE ' + actorGuard +
         (nameChange === null
           ? ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)'
           : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)' +
             ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)'),
-        memberId, ...values, now, now, ...actor, memberId,
+        memberId, ...values, nationalId, now, now, ...actor, memberId,
         ...(nameChange === null ? [] : [member.version + 1, nameChange, memberId]));
     if (nameChange === null) {
       await commitChange(db, profileWrite, account, ['member_profile.updated'], memberId);
