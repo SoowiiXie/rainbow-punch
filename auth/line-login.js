@@ -1,5 +1,5 @@
 // LINE Login（OAuth 2.1／OpenID Connect）：只替「已綁定的既有帳號」發 session，不建立帳號、不改角色。
-// 憑證由 Cloudflare Secrets 提供：LINE_LOGIN_CHANNEL_ID、LINE_LOGIN_CHANNEL_SECRET；未設定時不顯示按鈕。
+// LINE_LOGIN_CHANNEL_ID 與 LINE_LOGIN_CHANNEL_SECRET 設定後才啟用；未設定仍顯示登入入口及原因。
 const lineLoginPath = '/line/login';
 const lineLoginCallbackPath = '/line/login/callback';
 const lineAuthorizeUrl = 'https://access.line.me/oauth2/v2.1/authorize';
@@ -103,7 +103,7 @@ async function lineLoginRoute(request, env, url) {
   return url.pathname === lineLoginCallbackPath ? lineLoginCallback(request, env, url) : lineLoginStart(request, env, url);
 }
 
-// 登入頁用來決定是否顯示按鈕；已登入者另外取得自己的綁定狀態（不回傳 LINE user ID）。
+// 回報設定是否可用；已登入者另外取得自己的綁定狀態（不回傳 LINE user ID）。
 async function lineLoginStatus(request, env) {
   const account = await getSession(env.DB, request);
   const row = account && await sql(env.DB, 'SELECT line_name,line_picture,linked_at FROM account_line_logins WHERE account_id=?', account.id).first();

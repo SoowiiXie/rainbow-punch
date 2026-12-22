@@ -264,10 +264,10 @@ function importTab() {
   </details></section>
   <section class="admin-card import-source"><h3>從 Google Sheets 讀取</h3>
   <p>選擇隊上已設定的來源，讀取後核對船次。幹部使用網站帳號即可。</p>
-  ${ready ? `<label>試算表來源<select name="importSource">${sheetSources.map((source,i) =>
-    option(source.key, source.label, source.key === dispatch.sourceKey || (!dispatch.sourceKey && i === 0))).join('')}</select></label>`
-    : '<p class="inline-state" data-tone="neutral">' + (googleConfigured ? '尚未儲存試算表來源。' : 'Google Sheets 唯讀連線尚未設定。') + '可以先用下方的複製貼上。</p>'}
-  <div class="admin-actions">${ready ? '<button type="button" data-d="sheet-read">讀取所選來源</button>' : ''}${setup}</div>
+  <label>試算表來源<select name="importSource" ${ready ? '' : 'disabled'}>${sheetSources.length ? sheetSources.map((source,i) =>
+    option(source.key, source.label, source.key === dispatch.sourceKey || (!dispatch.sourceKey && i === 0))).join('') : '<option value="">尚未儲存試算表來源</option>'}</select></label>
+  ${ready ? '' : '<p class="inline-state" data-tone="neutral">' + (googleConfigured ? '尚未儲存試算表來源。' : 'Google Sheets 唯讀連線尚未設定。') + '可以先用下方的複製貼上。</p>'}
+  <div class="admin-actions"><button type="button" data-d="sheet-read" ${ready ? '' : 'disabled'}>讀取所選來源</button>${setup}</div>
   <div data-sheet-feedback role="status"></div></section>
   <section class="admin-card import-source"><h3>複製貼上排船表</h3>
   <ol class="paste-steps">

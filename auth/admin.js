@@ -48,7 +48,7 @@ const lineMessages = {
 };
 
 function lineIdentityRow(line, label) {
-  return `<div class="member-line">${line.picture ? `<img class="member-thumb" src="${esc(line.picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}<span class="member-line-name">${label}${line.name ? '：' + esc(line.name) : ''}</span></div>`;
+  return `<div class="member-line">${line.picture ? `<img class="member-thumb" src="${esc(line.picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="尚無 LINE 頭像">無頭像</span>'}<span class="member-line-name">${label}${line.name ? '：' + esc(line.name) : ''}</span></div>`;
 }
 
 function takeLineResult() {

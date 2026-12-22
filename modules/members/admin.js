@@ -26,7 +26,7 @@ function memberMasterForm(member = {}) {
 <label>社群帳號類型<select name="social_type"><option value="" ${member.social_type ? '' : 'selected'}>未填</option><option value="line" ${member.social_type === 'line' ? 'selected' : ''}>Line</option><option value="instagram" ${member.social_type === 'instagram' ? 'selected' : ''}>Instagram</option></select></label>
 <label>社群帳號<input name="social_account" maxlength="100" value="${esc(member.social_account)}" placeholder="不公開展示"></label></div>
 ${editing && member.social_type && member.social_account ? `<div class="member-line"><button class="subtle" type="button" data-action="member-social-open" data-id="${esc(member.member_id)}">開啟 ${member.social_type === 'line' ? 'LINE' : 'Instagram'}</button></div>` : ''}
-${editing ? `<div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : ''}${member.line_bound && member.line_name ? `<button class="member-line-name copyable" type="button" data-action="member-line-copy" data-id="${esc(member.member_id)}" title="點一下複製 LINE 名稱">${esc(member.line_name)}</button>` : `<span class="member-line-name">${member.line_bound ? '已綁定' : '未綁定'}</span>`}
+${editing ? `<div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : member.line_bound ? '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="尚無 LINE 頭像">無頭像</span>' : ''}${member.line_bound && member.line_name ? `<button class="member-line-name copyable" type="button" data-action="member-line-copy" data-id="${esc(member.member_id)}" title="點一下複製 LINE 名稱">${esc(member.line_name)}</button>` : `<span class="member-line-name">${member.line_bound ? '已綁定' : '未綁定'}</span>`}
 ${member.line_bound ? `<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">解除綁定</button>` : ''}</div>` : ''}
 <label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>啟用隊員</label>
 <p><small>社群帳號是唯一不展示的一般資料，前台隊員清單不顯示。${editing ? '一般資料最後更新：' + (member.member_updated_at ? esc(new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(member.member_updated_at))) : '尚未更新') : ''}</small></p>
@@ -84,7 +84,7 @@ ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li 
 <span class="member-meta">${member.active ? '啟用' : '停用'}·${member.weight == null ? '體重未知' : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}·${member.has_profile ? '賽務已登錄' : '賽務未登錄'}${member.contact ? '·聯絡✓' : ''}${member.emergency_contact_name && member.emergency_contact_phone ? '·緊急✓' : member.emergency_contact_name || member.emergency_contact_phone ? '·緊急△' : ''}${member.birthday ? '·生日✓' : ''}</span>
 <span class="member-row-actions"><button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">編輯一般資料</button>
 <button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? '編輯賽務資料' : '登錄賽務資料'}</button></span>
-${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : ''}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
+${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${esc(raceMemberName(member))} 參賽個人照片預覽" loading="lazy"></a>` : '<span class="member-thumb-link member-thumb-placeholder" role="img" aria-label="尚無參賽照片">無照片</span>'}</li>`).join('')}</ul>` : '<p>沒有符合條件的隊員。</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一頁</button>
 <span>第 ${page} / ${pages} 頁</span>
 <button class="subtle" type="button" data-action="member-list-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一頁</button></div>`;
@@ -117,7 +117,7 @@ function editMember(member = {}) {
 }
 
 function memberAttachmentList(attachments) {
-  if (!attachments.length) return '<p>這位隊員在各賽事還沒有參賽個人照片。</p>';
+  if (!attachments.length) return '<div class="attachment-placeholder">尚無照片</div><p>這位隊員在各賽事還沒有參賽個人照片。</p>';
   return `<ul class="admin-list">${attachments.map(item => `<li><h3>參賽個人照片</h3><p><small>${esc(item.filename)}<br>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · 上傳：${esc(item.uploaded_by)}</p>
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" alt="${esc(item.filename)} 預覽" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}" download>下載參賽個人照片</a>
@@ -134,7 +134,7 @@ async function loadMemberAttachments(memberId) {
 '<div data-inline-status data-member-attachment-status role="status" aria-live="polite"></div>';
   } catch (error) {
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
-    target.innerHTML = `<h3>參賽個人照片</h3><p>${esc(error instanceof ApiError ? error.message : '參賽個人照片載入失敗。')}</p>`;
+    target.innerHTML = `<h3>參賽個人照片</h3><div class="attachment-placeholder">照片無法載入</div><p>${esc(error instanceof ApiError ? error.message : '參賽個人照片載入失敗。')}</p>`;
   }
 }
 

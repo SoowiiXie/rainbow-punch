@@ -118,9 +118,9 @@ function riverWeather(cameraId, name) {
   if (!Object.hasOwn(riverWeatherLocations, cameraId)) return '';
   const [latitude, longitude] = riverWeatherLocations[cameraId];
   return `<section class="river-weather" aria-label="${escapeHtml(name)}氣象資訊" data-weather-lat="${latitude}" data-weather-lon="${longitude}">
-  <div class="river-weather-now" hidden><span data-weather-icon aria-hidden="true"></span>
+  <div class="river-weather-now"><span data-weather-icon aria-hidden="true"></span>
   <strong data-weather-temp>—</strong><span data-weather-description>—</span></div>
-  <dl class="river-weather-details" hidden>
+  <dl class="river-weather-details">
     <div><dt>體感</dt><dd data-weather-feels>—</dd></div>
     <div><dt data-weather-rain-label>降雨機率</dt><dd data-weather-rain>—</dd></div>
     <div><dt>風速</dt><dd data-weather-wind>—</dd></div>
@@ -155,25 +155,26 @@ function riverPage(cameras, origin, theme) {
 
 function riverCard(camera, origin) {
   const { name, source_name, source_code, provider, description, mode, image_url, watch_url, backup_url } = camera;
-  let media = '<p class="river-status">來源暫時無法取得。</p>';
+  const unavailable = '<div class="river-media"><div class="river-media-placeholder">影像尚未提供</div></div>';
+  let media = unavailable + '<p class="river-status">來源暫時無法取得。</p>';
   if (mode === 'image') media = `<div class="river-media" data-river-image="${escapeHtml(image_url)}">
-  <canvas hidden role="img" aria-label="${escapeHtml(name)}即時影像"></canvas>
+  <canvas hidden role="img" aria-label="${escapeHtml(name)}即時影像"></canvas><div class="river-media-placeholder">即時影像暫無畫面</div>
   <p class="river-status" aria-live="polite">正在載入影像。也可使用外部觀看入口。</p></div>`;
   if (mode === 'embed') {
     const player = new URL(image_url);
     player.searchParams.set('enablejsapi', '1');
     player.searchParams.set('origin', origin);
     media = `<div class="river-media"><iframe title="${escapeHtml(name)}直播" src="${escapeHtml(player.href)}" referrerpolicy="strict-origin-when-cross-origin"
-  data-river-video loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  data-river-video loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><div class="river-media-placeholder">直播暫無畫面</div></div>
   <p class="river-status" data-river-video-status aria-live="polite">若播放器無法顯示，請使用外部觀看入口。</p>`;
   }
-  if (mode === 'link') media = '<p class="river-status">站內影像暫時無法取得，請使用外部觀看入口。</p>';
+  if (mode === 'link') media = unavailable + '<p class="river-status">站內影像暫時無法取得，請使用外部觀看入口。</p>';
   return `<article class="admin-card river-card"><h3>${escapeHtml(name)}</h3>
   <p class="notice-meta">${[source_name, source_code, provider].filter(Boolean).map(item => '<span>' + escapeHtml(item) + '</span>').join('')}</p>
   ${description ? '<p>' + escapeHtml(description) + '</p>' : ''}
   ${riverWeather(camera.id, name)}
   ${media}<div class="admin-actions">
-  ${watch_url ? '<a class="button dark" href="' + escapeHtml(watch_url) + '" target="_blank" rel="noopener noreferrer">外部觀看</a>' : ''}
+  ${watch_url ? '<a class="button dark" href="' + escapeHtml(watch_url) + '" target="_blank" rel="noopener noreferrer">外部觀看</a>' : '<button type="button" disabled>外部觀看（尚未設定）</button>'}
   ${backup_url ? '<a class="button subtle" href="' + escapeHtml(backup_url) + '" target="_blank" rel="noopener noreferrer">備援觀看</a>' : ''}
   </div></article>`;
 }

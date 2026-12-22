@@ -79,9 +79,12 @@
     byId('fee-instructions-text').textContent=selected.instructions || '尚未設定收款資訊，請洽幹部。';
     instructions.hidden=false;
     other.hidden=selected.id!=='other';
-    form.hidden=!registrationEnabled;
-    const transfer=selected.id==='bank_transfer' && registrationEnabled;
-    last5Field.hidden=!transfer; last5.required=transfer; last5.disabled=!transfer;
+    form.hidden=false;
+    submit.disabled=!registrationEnabled;
+    file.disabled=!registrationEnabled;
+    const transfer=selected.id==='bank_transfer';
+    last5Field.hidden=!transfer; last5.required=transfer&&registrationEnabled; last5.disabled=!transfer||!registrationEnabled;
+    if(!registrationEnabled) submitStatus.textContent='目前僅供查詢，尚未開放繳費登記或上傳證明。';
   }
   function showDifference(){
     const selected=items.find(f=>f.id===item.value);
@@ -105,7 +108,8 @@
     byId('fee-already-paid').hidden=!selected.paid;
     byId('fee-already-paid').textContent=selected.fee_kind==='voluntary'?'✓ 已繳費，報名成功。':'✓ 已登記繳費。';
     byId('fee-unpaid').hidden=selected.paid;
-    replace.hidden=!(selected.paid&&registrationEnabled&&methods.length);
+    replace.hidden=!selected.paid;
+    replace.disabled=!registrationEnabled||!methods.length;
     submit.textContent=selected.fee_kind==='voluntary'?'完成繳費及報名':'登記已繳費';
   }
   replace.addEventListener('click',()=>{

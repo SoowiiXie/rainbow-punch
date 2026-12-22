@@ -318,7 +318,7 @@ ${carried.length ? '<p>以下資料由永久資料帶入，如有錯誤可直接
   '<div class="admin-actions"><a class="button subtle" href="/race-entry/attachments/' + item.id +
   '" download>下載</a><form method="post" action="/race-entry/attachments/' + item.id +
   '/delete"><button class="danger">刪除參賽個人照片</button></form></div></li>').join('')}</ul>
-${attachments.length ? '' : '<p data-race-attachment-empty>還沒有上傳參賽個人照片。</p>'}
+${attachments.length ? '' : '<div data-race-attachment-empty><div class="attachment-placeholder">尚無照片</div><p>還沒有上傳參賽個人照片。</p></div>'}
 ${env.ATTACHMENTS ? '' : '<p>參賽個人照片儲存尚未開通，請先聯絡賽務以其他管道繳交。</p>'}
 <form class="admin-form" method="post" action="/race-entry/attachments" enctype="multipart/form-data" data-race-attachment-form>
 <label>${attachments.length ? '更換參賽個人照片（選新檔案取代目前照片）' : '上傳參賽個人照片'}（JPG、PNG 或 PDF，5MB 以內，選完自動上傳）<input type="file" name="file" accept="image/jpeg,image/png,application/pdf" required></label>
