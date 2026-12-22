@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 1 | 建立另外兩位資訊組成員的網站超級管理員帳號，供後續同步開發 | 阿水／GPT | 已完成（2026/12/22，tom、kyle 已啟用；MCP 查回確認 super，首次登入需改密碼；未實際登入） |
 | 2 | 開發 LINE Login，保留原有帳密登入 | Claude（阿水委託） | 程式完成（2026/12/22，合成測試通過）；待阿水設定 LINE／Cloudflare 並實機驗收 |
-| 3 | 封存 Rainbow Punch 1.0，建立獨立 ChatGPT Sites 展示版 | 備份與 Tag：阿水／Claude；Sites：GPT | 1.0 已封存（`v1.0.0`）；Sites 展示站待 GPT 建置（見下方） |
+| 3 | 封存 Rainbow Punch 1.0，建立獨立 ChatGPT Sites 展示版 | 備份與 Tag：阿水／Claude；Sites：GPT | 1.0 備份完成；`v1.0.0` Tag／Release 與 Sites 展示站未完成（見下方） |
 | 4 | 2.0 帳號、外部登入身分、隊員主檔與角色關聯重新設計 | 阿水／受託 AI（新對話） | 待討論 |
 | 5 | 全隊員登入／首次註冊及基本資料填寫 | 阿水／受託 AI | 待討論 |
 | 6 | 各功能逐步導入登入與個人資料存取權限 | 阿水統籌，各功能負責人協作 | 待討論 |
@@ -98,7 +98,7 @@ Claude 建議、尚未確認：忘記密碼可用 LINE 登入後直接重設；L
 | ✅ 完成 | 功能對照與 Sites 待確認事項（[移植注意事項](sites-port-notes.md)） | Claude |
 | ✅ 完成 | 正式 D1 完整 DDL＋DML 匯出與試匯入驗證（阿水存於 Google Drive「ChatGPT」資料夾） | Claude／阿水 |
 | ✅ 完成 | R2 兩個附件下載、與 D1 對應及雜湊核對，交阿水保存 | Claude |
-| ✅ 完成 | 依阿水指示建立 `v1.0.0` Tag 與 [GitHub Release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) | Claude |
+| ⬜ 待辦 | 在 GitHub 網頁建立 `v1.0.0` Tag 與 [Release](https://github.com/SoowiiXie/rainbow-punch/releases)（Claude 的工作階段無建立權限） | 阿水 |
 | ➖ 保留紀錄 | LINE 頭像、解除／重新綁定、加好友、各瀏覽器登入、手機版面等實機項目，未回報驗收結果 | 阿水 |
 | ⬜ 待辦 | Sites 建站、移植、初始化、發布，補記網址與版本 | GPT |
 
