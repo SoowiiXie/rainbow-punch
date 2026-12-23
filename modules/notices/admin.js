@@ -5,6 +5,8 @@ function noticeForm(notice = {}) {
 <label>${t('notices.text')}<textarea name="body" rows="5" maxlength="3000" required>${esc(notice.body)}</textarea></label>
 <div class="form-grid"><label>${t('notices.category')}<select name="category">${categoryOptions(session.noticeCategories, notice.category, 'name')}</select></label>
 <label>${t('notices.publish_date')}<input name="publish_date" type="date" required value="${esc(notice.publish_date || today())}"></label></div>
+<label>${t('notices.show_until')}<input name="end_date" type="date" value="${esc(notice.id ? notice.end_date : noticeDefaultEnd(today(), today()))}"${notice.id ? '' : ' data-notice-end'}></label>
+<small>${t('notices.show_until_hint')}</small>
 <label>${t('notices.visible')}<select name="viewer_scope">${noticeScopeOptions.map(([value,label]) => `<option value="${value}"${(notice.viewer_scope ?? 'member') === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
 <div class="form-grid"><label>${t('common.external_link')}<input name="link_url" type="url" maxlength="1500" placeholder="https://" value="${esc(notice.link_url)}"></label>
 <label>${t('notices.link_button_text')}<input name="link_label" maxlength="60" value="${esc(notice.link_label)}"></label></div>
@@ -24,9 +26,18 @@ async function showNotices() {
   session.noticeCategories = categories;
   panel.innerHTML = `<section class="admin-card" id="editor"><h2>${t('common.add_notice')}</h2>${noticeForm()}</section>
 <section class="admin-card"><h2>${t('notices.notice_list')}</h2>${session.notices.length ? `<ul class="admin-list">${session.notices.map(n => `<li>
-<strong>${esc(n.title)}</strong><p>${esc(noticeScopeOptions.find(([value]) => value === n.viewer_scope)?.[2])} · ${esc(n.category)} · ${esc(n.publish_date)} · ${n.visible ? (n.publish_date <= today() ? t('common.published') : t('notices.scheduled')) : t('notices.hidden')}${n.pinned ? ' · ' + t('common.pinned') : ''}</p>
+<strong>${esc(n.title)}</strong><p>${esc(noticeScopeOptions.find(([value]) => value === n.viewer_scope)?.[2])} · ${esc(n.category)} · ${esc(n.publish_date)} · ${!n.visible ? t('notices.hidden') : n.publish_date > today() ? t('notices.scheduled') : n.end_date && n.end_date < today() ? t('notices.expired') : t('common.published')}${n.end_date ? ' · ' + t('notices.until_date', { date: esc(n.end_date) }) : ''}${n.pinned ? ' · ' + t('common.pinned') : ''}</p>
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-notice" data-id="${n.id}">${t('common.edit')}</button>
 <button type="button" class="danger" data-action="delete-notice" data-id="${n.id}">${t('notices.delete')}</button></div></li>`).join('')}</ul>` : '<p>' + t('notices.no_notices_yet') + '</p>'}</section>${categoryCard('notices', categories, t('notices.renaming_also_updates_notices_use_category'))}`;
+}
+
+// 新公告改發布日期時，還沒自己改過的下架日期跟著往後一個月。由 shared/admin-router.js 的共用 change 事件呼叫。
+function noticeAdminChange(target) {
+  const form = target.closest?.('form[data-form="notice"]');
+  if (!form) return;
+  if (target.name === 'end_date') delete target.dataset.noticeEnd;
+  const end = form.querySelector('[data-notice-end]');
+  if (end && target.name === 'publish_date' && target.value) end.value = noticeDefaultEnd(target.value, today());
 }
 
 function editNotice(notice) {

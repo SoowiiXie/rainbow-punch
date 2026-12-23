@@ -189,5 +189,7 @@ for (const url of ['training', 'activities', 'dispatch', 'calendar', 'attendance
 assert.doesNotMatch(html, /未繳費用|暱稱\d/);
 ({ html } = await render({ ...await home('one'), activities: { items: [], total: 0 }, notices: Array.from({ length: 6 }, (_, n) => ({ title: '<b>標題' + n + '</b>', body: '字'.repeat(80), category: '其他', publish_date: '2027-01-01', viewer_scope: 'member' })), fees: null, pending_races: null }));
 assert.match(html, /目前沒有活動/); assert.match(html, /查看全部公告（6）/); assert.equal((html.match(/class="home-notice" hidden/g) ?? []).length, 2); assert.doesNotMatch(html, /<b>標題/);
-assert.match(html, /未繳費用<\/span><strong>—</, '讀取失敗不顯示 0 元');
+assert.match(html, /未繳費用<\/span><strong>—</, '讀取失敗不顯示 0 元'); assert.doesNotMatch(html, /歷史公告/, '沒有到期公告就不顯示');
+({ html } = await render({ ...await home('one'), past_notices: [{ title: '<b>舊</b>', body: '內容', category: '其他', publish_date: '2026-01-01', viewer_scope: 'member' }] }));
+assert.match(html, /歷史公告（1）/); assert.doesNotMatch(html, /<b>舊/);
 console.log('通過：首頁摘要、下一次練習、待確認賽事與缺件區別、費用、活動與公告範圍、未連結帳號、簡化導覽、元件整合與空狀態。');

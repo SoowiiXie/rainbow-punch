@@ -20,6 +20,7 @@ const mcpMemberLink = { type: ['string','null'], maxLength: 100, description: '�
 const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100), coachId: mcpMemberLink,
   warmup: mcpString(100), helm: mcpString(100), helmId: mcpMemberLink, helmWeight: mcpWeight, helmPreference: mcpMember.preference, notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
 const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcpString(40, '公告分類名稱，須為後台啟用中的公告分類；不符時錯誤訊息會列出可用名稱。'), publish_date: mcpDate,
+  end_date: { type: ['string','null'], maxLength: 10, description: '公告顯示到哪一天（YYYY-MM-DD，含當天），到期移到歷史公告；null 代表不自動下架。新增未指定時為一個月。' },
   audience: mcpString(20), viewer_scope: mcpEnum('public','member','staff'), link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),
   name: mcpString(100), source_name: mcpString(100), source_code: mcpString(100), provider: mcpString(100),
   image_url: mcpString(1000), watch_url: mcpString(1000), backup_url: mcpString(1000), description: mcpString(600),

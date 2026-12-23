@@ -173,7 +173,7 @@ async function siteMcpContent(env, args) {
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，修改或刪除須提供 id。');
   if (kind === 'notice') {
     requireValue(action === 'create' || expectedUpdatedAt, 400, '修改或刪除前請查詢公告 updated_at。');
-    const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','viewer_scope'];
+    const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','viewer_scope','end_date'];
     requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符。');
     return mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
       id, siteMcpActor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt }));

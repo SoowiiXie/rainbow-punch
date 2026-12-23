@@ -33,6 +33,7 @@
 | 7-12 | 公告與活動自動翻譯、LINE ID 改選填 | `e2cd62a` | 0039 |
 | 7-13 | 資安與效能審查、併發測試、正式 D1 備份、分工與文件 | `9d1de7e`、`git log --grep 7-13` | 0040（只有索引） |
 | RC1 | 歷史網址、個資告知與註冊限制、展示計費隔離、首頁區塊 | `0ee0825` 起，見 [紀錄](v2-rc1.md) | 0041 |
+| 修正 | 公告到期自動下架與歷史公告（子賢 12/23 回報） | 見 [公告](../modules/notices/README.md) | 0042 |
 
 7-13 的發現、量測與已知上限見 [審查報告](v2-stage7-13-review.md)；12/25 展示見 [Demo 流程](v2-demo-flow.md)。
 
@@ -125,7 +126,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 | 工具 | 與舊 schema 比較 | 要同步的內容 |
 |---|---|---|
 | `theme_manage` | **移除** | 刪除工具與說明；呼叫只會得到錯誤 |
-| `content_manage` | **修改** | 公告新增 `viewer_scope`（`public`／`member`／`staff`，新增預設 `member`）；`category` 由五個固定選項改為文字（最長 40 字），由伺服器核對啟用中的自訂分類；`audience` 停用，仍接受但忽略，請從說明移除 |
+| `content_manage` | **修改** | 公告新增 `end_date`（顯示到哪一天，null 為不自動下架，新增未帶時為一個月）與 `viewer_scope`（`public`／`member`／`staff`，新增預設 `member`）；`category` 由五個固定選項改為文字（最長 40 字），由伺服器核對啟用中的自訂分類；`audience` 停用，仍接受但忽略，請從說明移除 |
 | `dispatch_manage` | **修改** | 船次可帶 `coachId`、`helmId`（隊員 id 或 null）；回傳 `unlinked`；說明文字更新 |
 | `dispatch_import` | **修改** | 同上；`visible=true` 改為「公布給同船隊員並通知」 |
 | `race_manage` | **修改** | `add_member` 新增 `fee_option_id`，賽事有多種收費方案時必填 |

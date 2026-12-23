@@ -116,6 +116,35 @@ await edit('幹部', { body: '修改' });
 assert.equal(noticeRow('幹部').viewer_scope, 'staff');
 await edit('公開', { viewer_scope: 'staff' });
 assert.deepEqual(await titles(visitor), ['既有公告']);
+// ---- 自動下架與歷史公告 ----
+{
+  const day = offset => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10);
+  const end = title => noticeRow(title).end_date;
+  assert.equal(end('既有公告'), null, '既有公告不自動下架');
+  await post({ title: '預設期限', publish_date: '2999-01-31' });
+  assert.equal(end('預設期限'), '2999-02-28', '預設一個月，沒有同一天取月底');
+  assert.ok(end('未指定') > today, '補登舊日期的公告從今天起算，不會一建立就到期');
+  await post({ title: '長期', end_date: '' });
+  assert.equal(end('長期'), null, '留空不自動下架');
+  await post({ title: '當天', publish_date: day(-5), end_date: today, pinned: true });
+  await post({ title: '到期', publish_date: day(-5), end_date: day(-1), pinned: true });
+  await post({ title: '到期幹部', publish_date: day(-5), end_date: day(-1), viewer_scope: 'staff' });
+  await post({ title: '到期停用', publish_date: day(-5), end_date: day(-1), visible: false });
+  for (const end_date of [day(-6), '2026-02-30', 'x', 5]) await post({ title: '錯誤', publish_date: day(-5), end_date }, 400);
+  const current = await titles(member);
+  assert.ok(current.includes('當天') && current.includes('長期') && !current.includes('到期'), '到期當天仍顯示，置頂到期也下架');
+  const past = async client => (await client.json('/api/me/home', 200)).past_notices.map(notice => notice.title);
+  assert.deepEqual(await past(member), ['到期'], '歷史公告沿用可見範圍，不含手動停用');
+  assert.deepEqual((await past(plain)).sort(), ['到期', '到期幹部'].sort());
+  assert.doesNotMatch(await (await member.raw('/official')).text(), />到期</);
+  await edit('到期', { body: '改內文' });
+  assert.equal(end('到期'), day(-1), '編輯未帶期限時保留原值');
+  await edit('到期', { end_date: day(3) });
+  assert.ok((await titles(member)).includes('到期'), '延長後重新顯示'); assert.deepEqual(await past(member), []);
+  await owner.json('/api/admin/notices/' + noticeRow('到期').id, 400, { publish_date: day(9), expectedUpdatedAt: noticeRow('到期').updated_at }, 'PATCH');
+  db.exec("DELETE FROM notices WHERE title IN ('預設期限','長期','當天','到期','到期幹部','到期停用')");
+}
+
 const mcp = async (name, args) => {
   const response = await (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json();
@@ -127,6 +156,9 @@ assert.ok(!(await titles(visitor)).includes('MCP 公告'), 'MCP 新增同樣預�
 assert.ok(JSON.stringify(await mcp('site_query', { section: 'notices' })).includes('"viewer_scope":"staff"'), '站主可查全部公告');
 await mcp('content_manage', { kind: 'notice', action: 'update', id: viaMcp.id, expectedUpdatedAt: noticeRow('MCP 公告').updated_at, fields: { viewer_scope: 'public' } });
 assert.ok((await titles(visitor)).includes('MCP 公告'));
+assert.ok(noticeRow('MCP 公告').end_date > today, 'MCP 新增同樣預設一個月');
+await mcp('content_manage', { kind: 'notice', action: 'update', id: viaMcp.id, expectedUpdatedAt: noticeRow('MCP 公告').updated_at, fields: { end_date: null } });
+assert.equal(noticeRow('MCP 公告').end_date, null);
 
 // ---- 個人提醒 ----
 const reminders = client => client.json('/api/me/reminders', 200);

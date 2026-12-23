@@ -47,6 +47,7 @@
   "home.seasons_attendance": ["本季出席率", "This season's attendance", "今シーズンの出席率", "อัตราเข้าซ้อมฤดูกาลนี้", "이번 시즌 출석률"],
   "home.see_all": ["查看全部", "See all", "すべて見る", "ดูทั้งหมด", "모두 보기"],
   "home.see_all_notices_count": ["查看全部公告（{count}）", "See all notices ({count})", "すべてのお知らせ（{count}）", "ดูประกาศทั้งหมด ({count})", "모든 공지 보기({count})"],
+  "home.past_notices_count": ["歷史公告（{count}）", "Past notices ({count})", "過去のお知らせ（{count}）", "ประกาศที่ผ่านมา ({count})", "지난 공지({count})"],
   "home.see_all_total": ["查看全部（{total}）", "See all ({total})", "すべて見る（{total}）", "ดูทั้งหมด ({total})", "모두 보기({total})"],
   "home.some_reminders_couldnt_loaded_refresh_later": ["部分提醒暫時無法載入，請稍後重新整理。", "Some reminders couldn't be loaded. Please refresh later.", "一部のリマインダーを読み込めませんでした。あとで再読み込みしてください。", "โหลดการเตือนบางรายการไม่ได้ กรุณารีเฟรชภายหลัง", "일부 알림을 불러오지 못했습니다. 잠시 후 새로고침해 주세요."],
   "home.staff": ["幹部", "Staff", "運営", "ทีมงาน", "운영진"],

@@ -74,9 +74,10 @@ ${items.length > 2 ? '<div class="home-slide"><button type="button" class="subtl
     return `<details class="home-notice"${index >= noticeLimit ? ' hidden' : ''}><summary><small>${esc([...(item.pinned ? [t('common.pinned')] : []), item.category, item.publish_date, scopes[item.viewer_scope] ?? t('home.public')].join(' · '))}</small><strong>${esc(title(item))}</strong><span>${esc(summary.length > 42 ? summary.slice(0, 42) + '…' : summary)}</span></summary>
 <p class="notice-body">${esc(text)}</p>${note(item, 'body')}${item.link_url ? `<a class="button dark" href="${esc(item.link_url)}" target="_blank" rel="noopener noreferrer">${esc(item.link_label)}</a>` : ''}</details>`;
   }
-  function notices(list) {
+  function notices(list, past) {
     if (!list) return head(t('common.team_notice')) + '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>';
-    return head(t('common.team_notice')) + (list.length ? list.map(notice).join('') + (list.length > noticeLimit ? `<button type="button" class="subtle" data-home-notices>${t('home.see_all_notices_count', { count: list.length })}</button>` : '') : '<p>' + t('home.no_notices_right_now') + '</p>');
+    return head(t('common.team_notice')) + (list.length ? list.map(notice).join('') + (list.length > noticeLimit ? `<button type="button" class="subtle" data-home-notices>${t('home.see_all_notices_count', { count: list.length })}</button>` : '') : '<p>' + t('home.no_notices_right_now') + '</p>') +
+      (past?.length ? `<details class="member-optional home-notice-history"><summary>${t('home.past_notices_count', { count: past.length })}</summary>${past.map(item => notice({ ...item, pinned: 0 }, 0)).join('')}</details>` : '');
   }
 
   const features = member => `<h2>${t('home.all_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/activities', t('common.activity')], ['/dispatch', t('common.my_boats')], ['/calendar', t('common.calendar')], ['/attendance', t('common.my_attendance')], ['/fees', t('common.my_payments')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')]]
@@ -91,7 +92,7 @@ ${items.length > 2 ? '<div class="home-slide"><button type="button" class="subtl
     const card = (name, content) => `<section class="admin-card home-${name}">${content}</section>`;
     root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('activity', activities(data.activities))}
 ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>'}</div>
-<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('notices', notices(data.notices))}${card('attendance', head(t('home.seasons_attendance')) + '<div data-home-attendance></div>')}${card('features', features(member))}</div></div>`;
+<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('notices', notices(data.notices, data.past_notices))}${card('attendance', head(t('home.seasons_attendance')) + '<div data-home-attendance></div>')}${card('features', features(member))}</div></div>`;
     void weather(root, data.next_practice);
     // 元件各自載入，單一元件失敗不影響其他區塊。
     void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false });
