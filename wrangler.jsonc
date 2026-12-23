@@ -10,10 +10,10 @@
   "preview_urls": false,
   "vars": {
     "RP_CLOUDFLARE_HOSTED": "1",
-    // 填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表關閉。目前是試用版，只供受邀隊員。
+    // 填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表關閉。目前是試用版。
     "RP_PRIVACY_NOTICE": "2026-12-trial-1",
     // invite：只開放持認領連結的指定隊員；open：開放所有人。
-    "RP_REGISTRATION": "invite",
+    "RP_REGISTRATION": "open",
     "LINE_LOGIN_CHANNEL_ID": "2013335477",
     "RP_MCP_RELAY_ORIGIN": "https://rainbow-punch.e64009117.workers.dev",
     "RP_MCP_RELAY_PUBLIC_KEY": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYvauu10quvnvC/Cbsec3l8z35e+crZow04fpQXQ4OiLce316x3RE4J/t/cdRHdcc8gUCVuTUt7Gbsz7BxRXPEw=="

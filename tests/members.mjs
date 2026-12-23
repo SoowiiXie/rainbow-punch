@@ -348,7 +348,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   const wrangler = JSON.parse(readFileSync(new URL('wrangler.jsonc', root), 'utf8').replace(/^\s*\/\/.*$/gm, '')).vars;
   const texts = Object.entries(JSON.parse(readFileSync(new URL('i18n/privacy.json', root), 'utf8')));
   assert.ok(!wrangler.RP_PRIVACY_NOTICE || (wrangler.RP_PRIVACY_NOTICE === privacyVersion && !texts.some(([, values]) => values.some(value => value.includes('待確認')))), '還有待確認內容時不可生效');
-  assert.equal(wrangler.RP_REGISTRATION, 'invite', '公測只開放指定隊員');
+  assert.ok(['invite', 'open'].includes(wrangler.RP_REGISTRATION), '註冊方式只能是 invite 或 open');
   const draft = readFileSync(new URL('docs/privacy-notice-draft.md', root), 'utf8');
   for (const [key, [text]] of texts) assert.ok(draft.includes(text), '草案文件與程式文字一致：' + key);
   assert.ok(draft.includes(privacyVersion));

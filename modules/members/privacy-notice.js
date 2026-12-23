@@ -1,7 +1,7 @@
 // 個資告知：版本、文字、確認紀錄與註冊限制。文字在 i18n/privacy.json，草案說明與待確認事項見 docs/privacy-notice-draft.md。
 //
 // 修改告知內容時一定要換新的版本代號，舊版的確認紀錄會保留，隊員需要重新確認。
-// 2026/12/23 阿水決定以試用版開放受邀註冊；正式版待與隊長確認後換新版本。
+// 2026/12/23 阿水決定以試用版開放註冊（RP_REGISTRATION=open）；正式版待與隊長確認後換新版本。
 // 生效方式：告知內容確認後，把 wrangler.jsonc 的 RP_PRIVACY_NOTICE 設成與這裡相同的版本；不一致（含空白）時視為尚未確認，所有新註冊都關閉。
 // RP_REGISTRATION：'invite' 只開放持有效認領連結的指定隊員；'open' 開放所有人。其他值一律當作 'invite'。
 const privacyVersion = '2026-12-trial-1';
