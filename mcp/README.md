@@ -11,3 +11,24 @@
 - 待同步項目總表見 [2.0 交接](../docs/v2-handoff.md#sitesmcp外掛待同步gpt)。
 - 修改 schema 或工具契約須同步 Sites relay 與外掛；純路徑重構未改公開契約，不須另外同步版本。
 - 測試 npm run test:river、npm run test:races、npm run test:fees、npm run test:dispatch、npm run test:lineup。
+
+## 工具
+
+私人外掛經 ChatGPT Sites 驗證站主身分後轉接到 Cloudflare；寫入共用正式 D1 與業務驗證，操作人記為 `site-mcp`。
+
+| 工具 | 用途 |
+| --- | --- |
+| `site_query` | 分頁讀取網站概要、公告、攝影機、設定、隊員、場次、船次、排船重量和歷史發布 |
+| `content_manage` | 管理公告與攝影機，公告更新與刪除須帶查詢取得的 `updated_at` |
+| `member_manage` | 批次新增或更新隊員，遇同名時回傳候選 |
+| `dispatch_manage` | 場次、船次、座位微調、複製、發布或取消發布 |
+| `dispatch_import` | 結構化資料、TSV、已設定的 Sheets；預設預覽，發布須指定公開狀態 |
+| `account_query` | 讀取職位帳號及版本（既有帳號未記錄時間保留為空值） |
+| `account_manage` | 建立、改登入名稱或權限、停用、重設；指定隨機初始密碼時僅在當次回傳 |
+| `race_query` / `race_manage` | 賽事及報名名單查詢與管理，不傳賽務個資或附件 |
+| `fee_query` / `fee_manage` | 查詢收費、名單、已登記金額與方式；建立、編輯款項、加入／移出未繳名單與應繳額，不傳證明、末五碼或更改付款狀態 |
+| `site_export` | 查詢匯出範圍、操作紀錄或單一 MCP `application/json` 內嵌資源 |
+
+寫入操作均須先查詢最新識別碼與版本（`version` 或 `updated_at`）再執行。
+
+- 2026/12/23（7-13）：`member_manage`、`dispatch_import`、`dispatch_manage` 的一次請求受免費方案 50 個查詢限制，未處理的項目以 `status: 429`、`unprocessed: true` 回報，請只把這些項目再送一次。約可處理 14 位隊員（含備註）至 40 位、8 艘新船。工具與參數沒有變更。

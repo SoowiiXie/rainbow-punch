@@ -2,7 +2,7 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段（7-1～7-11）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-13）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
@@ -28,7 +28,7 @@
 | MCP | [mcp](../mcp/README.md) | /mcp、/_sites/mcp | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/site.mjs、tests/beta-data.mjs |
 | 多語系介面 | [i18n](i18n.md) | 全站、/language、/i18n/* | tests/i18n.mjs |
-| 跨模組整合與負載 | [驗收清單](v2-acceptance-checklist.md) | — | tests/integration.mjs、tests/load.mjs |
+| 跨模組整合、併發與負載 | [7-13 審查](v2-stage7-13-review.md) | — | tests/integration.mjs、tests/scale.mjs、tests/load.mjs |
 | 資料表 ER 圖 | [ER 圖](v2-er-diagram.md)（由 `scripts/schema/er-diagram.mjs` 產生） | 指令列 | npm run test:schema |
 | 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs |
 
@@ -64,10 +64,10 @@
 | 多語系 `i18n/`、`shared/i18n*.js` | `t()`、`msg()`、`msgDate()`、`translator()`、`punct`、`i18nDate()` 等；`errorResponse()`（錯誤的 `error`、`code`、`message`）；`i18n/common.json` | 全部模組、LINE 與 MCP 的錯誤文字（須維持繁體中文） | test:i18n，改共用函式時 `npm test` |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`）；`homeSummary()` 使用 fees `feeSummary()`、activities `memberActivities()` 與 `rpActivityCards`、training `memberTrainingDays()`、dispatch `memberPublications()`、notices `visibleNotices()`、river `riverForecastPlace()`，以及三個前端元件 | 訓練、繳費、賽事、LINE Bot「我的提醒」 | test:home、test:portal、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations`、`riverWeatherConditions`、`riverForecastPlace()`、`riverDayForecast()` | LINE（天氣）、隊員首頁、MCP、匯出 | test:river、test:river-weather、test:line、test:home |
-| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練、活動、排船呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`scheduledNotices`（排程來源，目前有訓練與活動）、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push、test:schedule、test:load |
+| 站內通知 notifications | `notify(env, …)`、`notifyMany()`（同一次操作有多則不同內容，目前由排船使用）（目前由賽事、繳費、訓練、活動、排船呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`scheduledNotices`（排程來源，目前有訓練與活動）、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push、test:schedule、test:load |
 | 即時事件 realtime | `realtimePublish()`、`realtimeRecheck()`、`background()`；前端事件 `rp:realtime`、`rp:session`；wrangler.jsonc 的 `REALTIME` 綁定 | 通知、登入（登出、改密碼、帳號管理）、日後排船與公告 | test:notifications |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
-| 共用介面 shared | `shared/time.js`（台灣日期時間）、`shared/categories.js` 與 `category-admin.js`（公告、活動分類）、`shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
+| 共用介面 shared | `shared/time.js`（台灣日期時間）、`shared/query-budget.js` 的 `meteredDb()` 與前端 `apiBatch()`（批次不超過免費方案查詢上限，排船、隊員匯入與 MCP 使用）、`shared/categories.js` 與 `category-admin.js`（公告、活動分類）、`shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
 | Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
 
 此表由站主統籌（`module-map.md` 屬站主管理）。功能負責人發現相依變更時，通知站主更新，或經站主授權後與功能程式同批修改。此表依各模組 README 與程式引用整理，若發現遺漏請回報。

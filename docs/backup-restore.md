@@ -1,6 +1,55 @@
-# 1.0 私人完整備份與還原
+# 私人完整備份與還原
 
-更新：2026/12/23（7-12 重跑演練通過，涵蓋至 migration 0039 的全部資料表）。演練：`node scripts/backup/test-backup.mjs`（wrangler `--local`、合成資料）。已通過全部應用資料表的欄位、索引、外鍵、資料列、密碼雜湊與 R2 附件往返比對，以及缺檔、毀損、漏列、筆數不符、非空目標的攔截。**尚未對正式站執行；`--remote`（匯出、下載、匯入）未實測。**
+更新：2026/12/23（7-13）。
+
+| 項目 | 狀態 |
+|---|---|
+| 工具演練（本機、合成資料） | 通過，涵蓋至 migration 0040：`node scripts/backup/test-backup.mjs` |
+| 正式 D1 | **2026/12/23 已完整匯出並驗證還原** |
+| 正式 R2 | 已核對清單與校驗碼；**檔案本體尚未備份**，需由阿水在自己的電腦執行（見下） |
+| `full-backup.mjs --remote` | 尚未對正式站執行過 |
+
+## 2026/12/23 正式備份（7-13）
+
+| 項目 | 結果 |
+|---|---|
+| D1 大小 | 888,832 bytes；48 張資料表（含 `d1_migrations`）、782 列、30 個索引，至 0040 |
+| 匯出方式 | Cloudflare 官方連接器唯讀查詢，一次讀完全部資料表，壓縮後分兩段取回，兩段的內容校驗碼相同 |
+| 驗證 | 逐表筆數、逐列內容、結構與 repo 的 migration 一致；外鍵與完整性檢查通過 |
+| 還原 | 以 wrangler 匯入本機空白 D1 成功；用還原後的資料啟動程式，頁面正常，執行一次排程後新增通知 0 則、對外請求 0 次 |
+| 保存 | `rainbow-punch-d1-20261223.zip` 已以私人檔案交給阿水；內容為 `d1.sql` 與 `manifest.json`。**含密碼雜湊與 LINE 識別碼** |
+| R2 | 2 個物件、共 4,750,800 bytes：繳費證明 1、選手證照片 1；大小、數量與資料庫引用一致。MD5 與 12/22 封存紀錄相同，也就是當時阿水決定不另備份的測試圖片 |
+
+R2 檔案沒有交付的原因：開發環境的連接器每次只能帶出約 24,000 字元，4.75MB 需要約 270 次搬運，不適合當作備份方式。需要含 R2 的完整備份時，請用下方「阿水操作步驟」，約 5 分鐘。這份 D1 備份的 `manifest.json` 已記錄兩個檔案的 SHA-256，日後取得檔案時可以核對；因為缺少檔案，`restore.mjs` 會照設計回報「附件不在備份中」。
+
+## 定期備份規劃（尚未啟用）
+
+以下是建議，**沒有建立任何排程或服務**，由阿水決定後再執行。
+
+| 方式 | 頻率 | 保留 | 說明 |
+|---|---|---|---|
+| D1 Time Travel | 自動，不需設定 | 免費方案 7 天 | 可回到任一分鐘，但會**覆蓋整個資料庫**；適合剛發生的誤刪，不能取代備份檔 |
+| D1 完整匯出 | 每週一次 | 4 份（約 30 天） | 目前不到 1MB，幾秒完成；匯出期間資料庫可能短暫無法服務，選清晨 |
+| R2 | 每週增量 | 與正式站同步；刪除的檔案最多再留 30 天 | 只下載新檔案；不能只增不刪，否則已清除的證件會一直留著 |
+| 重大 migration 前 | 每次 | 14 天 | 修改或刪除既有資料的 migration 才需要；只加欄位或索引時用 Time Travel 即可 |
+| 正式版（導入真實資料前、正式上線前） | 各一次 | 上線穩定後 90 天刪除 | 用完整工具，含 R2 |
+
+**空間與成本**（估計）：D1 百人一年約 5～10MB。R2 以每人 3 個賽務檔案、每年 8 筆繳費證明、平均 2.5MB 計算，一年約 2～3GB；R2 免費額度為每月 10GB 儲存、1,000 萬次讀取，下載不收流量費，每週備份只用數百次讀取。Google Drive 免費空間 15GB 與 Gmail 共用，因此 R2 只留一份增量，不要每週各存一份完整的。
+
+**存放在阿水的私人 Google Drive**：
+
+1. 建立「彩虹重擊備份」資料夾，共用設定維持「限制」，不分享給任何人或共用雲端硬碟。
+2. 在自己的電腦執行備份工具，將輸出資料夾用 7-Zip 或 macOS 磁碟工具**加密**後再上傳；密碼存在密碼管理器，不放在同一個 Drive。
+3. 檔名用日期，例如 `rp-20261227.7z`；上傳後刪除電腦上未加密的資料夾。
+4. 依上表刪除過期檔案，並清空 Drive 垃圾桶（垃圾桶另外保留 30 天）。
+
+每次約 5～10 分鐘人工時間。先人工執行一兩個月，確認習慣後再評估自動化；自動化需要另外保管 Cloudflare 與 Google 的存取權杖，會增加外洩風險，目前不建議。
+
+**隊員清除過的賽務資料**：清除只作用於正式站，備份仍保有備份當下的內容。因此：
+
+- 對隊員說明時應寫「正式站立即清除，備份最多保留 30 天」。實際文字由阿水與幹部在個資告知中定案。
+- 還原後、開放使用前，必須先重新執行備份時間點之後的清除（步驟見[還原](#還原)），不得直接恢復給一般使用。
+- Time Travel 回復也一樣，會讓 7 天內清除的資料重新出現。
 
 ## 1.0 封存實際備份（2026/12/22）
 
@@ -14,7 +63,6 @@
 
 資料庫內其他賽事附件列狀態為 `deleted`，R2 本來就沒有物件。備份檔不放 GitHub 或 Release：SQL 含密碼雜湊與 LINE 識別碼。secret 值無法由 Cloudflare 讀回，仍依下方清單由阿水自行保存。
 
-以下工具與步驟供日後有正式資料時使用；`full-backup.mjs --remote` 本次未執行。
 
 ## 既有「完整業務資料匯出」不是完整備份
 
@@ -33,8 +81,8 @@ node --version
 npx --yes wrangler@4 login          # 瀏覽器登入並允許
 npx --yes wrangler@4 whoami         # 確認是正式站所在帳號
 
-node scripts/backup/full-backup.mjs --remote --out "$HOME/rp-private-backup-1.0"
-node scripts/backup/restore.mjs --from "$HOME/rp-private-backup-1.0"
+node scripts/backup/full-backup.mjs --remote --out "$HOME/rp-private-backup"
+node scripts/backup/restore.mjs --from "$HOME/rp-private-backup"
 ```
 
 第一個指令最後一行應是「非預期 0、大小不符 0」，第二個應是「備份檔驗證通過」。
@@ -43,14 +91,14 @@ node scripts/backup/restore.mjs --from "$HOME/rp-private-backup-1.0"
 
 ```bash
 mkdir "$HOME/rp-restore-check"
-cp "$HOME/rp-private-backup-1.0/wrangler.config.json" "$HOME/rp-restore-check/wrangler.json"
-node scripts/backup/restore.mjs --from "$HOME/rp-private-backup-1.0" --config "$HOME/rp-restore-check/wrangler.json" --local --apply
+cp "$HOME/rp-private-backup/wrangler.config.json" "$HOME/rp-restore-check/wrangler.json"
+node scripts/backup/restore.mjs --from "$HOME/rp-private-backup" --config "$HOME/rp-restore-check/wrangler.json" --local --apply
 ```
 
 出現「還原完成」後刪除 `rp-restore-check`（內含個資）。最後保存原始碼與登出：
 
 ```bash
-git clone --mirror https://github.com/SoowiiXie/rainbow-punch "$HOME/rp-source-1.0.git"
+git clone --mirror https://github.com/SoowiiXie/rainbow-punch "$HOME/rp-source.git"
 npx --yes wrangler@4 logout
 ```
 
@@ -81,18 +129,18 @@ Cloudflare 無法讀回 secret 值，請從原始來源存進密碼管理器：
 - [ ] LINE Developers：Provider／Channel、Callback URL、Webhook URL、連結的官方帳號
 - [ ] Cloudflare：Workers Builds 的 Git 連線與分支設定、D1／R2 名稱
 
-將 `rp-private-backup-1.0` 與 `rp-source-1.0.git` 打包加密後離線保存（例如 7-Zip 設密碼、勾選加密檔名），密碼另存。不可提交到 GitHub 或放進展示版。
+將 `rp-private-backup` 與 `rp-source.git` 打包加密後離線保存（例如 7-Zip 設密碼、勾選加密檔名），密碼另存。不可提交到 GitHub 或放進展示版。
 
 ## 還原
 
 只還原到**全新空白**的資源；工具拒絕寫入正式 D1／R2 與非空資料庫。
 
 ```bash
-node scripts/backup/restore.mjs --from ~/rp-private-backup-1.0      # 只驗證：缺檔、校驗碼、筆數、附件是否齊全、外鍵
+node scripts/backup/restore.mjs --from ~/rp-private-backup      # 只驗證：缺檔、校驗碼、筆數、附件是否齊全、外鍵
 npx wrangler@4 d1 create rp-restore
 npx wrangler@4 r2 bucket create rp-restore-attachments
 # 複製 wrangler.jsonc 為 restore.json，改 database_name、database_id、bucket_name，name 改成新 Worker 名稱
-node scripts/backup/restore.mjs --from ~/rp-private-backup-1.0 --config restore.json --remote --apply
+node scripts/backup/restore.mjs --from ~/rp-private-backup --config restore.json --remote --apply
 ```
 
 之後設定 secrets、`npm run build`、`npx wrangler@4 deploy --config restore.json`。`restore.json` 放在 Repository 根目錄才能對到 `dist/`。

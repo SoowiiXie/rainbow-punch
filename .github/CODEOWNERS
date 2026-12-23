@@ -1,6 +1,6 @@
 # 負責區域；不限制 GitHub Write 或直接推送。
 # 表示主要維護責任，不禁止其他負責人做必要的相依修改（範圍見 docs/module-ownership.md）。
-# 站主保有全域權限；陳龍加入後更新排船、賽事、訓練負責人。
+# 站主保有全域權限。陳龍（AlvinLiang0310）接受邀請並取得 Write 前，GitHub 會略過他的帳號，因此同列站主。
 * @SoowiiXie
 
 # 財務
@@ -9,19 +9,28 @@
 /modules/finance/ @chunyaocheng
 /modules/accounting/ @chunyaocheng
 /tests/fees.mjs @chunyaocheng
+/tests/billing.mjs @chunyaocheng
 /docs/fee-management-plan.md @chunyaocheng
 
-# 排船、賽事、訓練（暫由站主代管）
-/modules/dispatch/ @SoowiiXie
-/modules/races/ @SoowiiXie
-/modules/training/ @SoowiiXie
-/tests/dispatch.mjs @SoowiiXie
-/tests/races.mjs @SoowiiXie
-/tests/race-data.mjs @SoowiiXie
-/docs/race-registration-*.md @SoowiiXie
+# 訓練、出席、排船、賽事、行事曆
+/modules/training/ @AlvinLiang0310 @SoowiiXie
+/modules/dispatch/ @AlvinLiang0310 @SoowiiXie
+/modules/races/ @AlvinLiang0310 @SoowiiXie
+/modules/calendar/ @AlvinLiang0310 @SoowiiXie
+/tests/training.mjs @AlvinLiang0310 @SoowiiXie
+/tests/attendance.mjs @AlvinLiang0310 @SoowiiXie
+/tests/attendance-stats.mjs @AlvinLiang0310 @SoowiiXie
+/tests/dispatch.mjs @AlvinLiang0310 @SoowiiXie
+/tests/lineup.mjs @AlvinLiang0310 @SoowiiXie
+/tests/races.mjs @AlvinLiang0310 @SoowiiXie
+/tests/race-data.mjs @AlvinLiang0310 @SoowiiXie
+/tests/calendar.mjs @AlvinLiang0310 @SoowiiXie
+/docs/race-registration-*.md @AlvinLiang0310 @SoowiiXie
 
-# 站主：隊員、登入、LINE Bot
+# 站主：隊員、登入、LINE Bot、通知與即時
 /modules/members/ @SoowiiXie
+/modules/notifications/ @SoowiiXie
+/modules/realtime/ @SoowiiXie
 /modules/line/ @SoowiiXie
 /modules/translation/ @SoowiiXie
 /modules/translation/admin.js @kyletseng9681-alt
@@ -30,7 +39,10 @@
 /tests/line.mjs @SoowiiXie
 /docs/line-bot-plan.md @SoowiiXie
 
-# 行政
+# 行政、公告、活動、首頁
+/modules/activities/ @kyletseng9681-alt
+/tests/activities.mjs @kyletseng9681-alt
+/docs/equipment-purchase-requirements.md @kyletseng9681-alt @chunyaocheng
 /modules/home/ @kyletseng9681-alt
 /modules/notices/ @kyletseng9681-alt
 /modules/river/ @kyletseng9681-alt
@@ -53,7 +65,7 @@
 /docs/brand-assets.md @kyletseng9681-alt
 /docs/images/ @kyletseng9681-alt
 # 排船預覽圖屬排船功能，後面的規則優先，故放在 docs/images/ 之後
-/docs/images/dispatch-preview.jpg @SoowiiXie
+/docs/images/dispatch-preview.jpg @AlvinLiang0310 @SoowiiXie
 /docs/assets/open-paddle-rich-menu.jpg @SoowiiXie
 
 # 跨功能基礎設施與規範（站主統籌）
@@ -70,6 +82,11 @@
 # 多語系：各模組文字由功能負責人維護（見 docs/i18n.md）
 /i18n/ @SoowiiXie
 /i18n/fees.json @chunyaocheng
+/i18n/training.json @AlvinLiang0310 @SoowiiXie
+/i18n/dispatch.json @AlvinLiang0310 @SoowiiXie
+/i18n/races.json @AlvinLiang0310 @SoowiiXie
+/i18n/calendar.json @AlvinLiang0310 @SoowiiXie
+/i18n/activities.json @kyletseng9681-alt
 /i18n/home.json @kyletseng9681-alt
 /i18n/notices.json @kyletseng9681-alt
 /i18n/river.json @kyletseng9681-alt

@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜核心開發交接
 
-更新：2026/12/23（7-12）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
+更新：2026/12/23（7-13，集中開發期的最後階段）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
 
 ## 從哪裡開始
 
@@ -30,7 +30,10 @@
 | 7-10 | 基礎計費與首頁金額連動 | `f24a8af` | 0037 |
 | 7-11 | 五語系介面 | `8fe302c` | — |
 | 7-11.5 | 註冊欄位、報名前驗證、送件狀態、賽務個資清除 | `1ca875e` | 0038 |
-| 7-12 | 公告與活動自動翻譯、LINE ID 改選填 | `git log --grep 7-12` | 0039 |
+| 7-12 | 公告與活動自動翻譯、LINE ID 改選填 | `e2cd62a` | 0039 |
+| 7-13 | 資安與效能審查、併發測試、正式 D1 備份、分工與文件 | `9d1de7e`、`git log --grep 7-13` | 0040（只有索引） |
+
+7-13 的發現、量測與已知上限見 [審查報告](v2-stage7-13-review.md)；12/25 展示見 [Demo 流程](v2-demo-flow.md)。
 
 ## 多語系（所有負責人）
 
@@ -42,7 +45,7 @@
 
 ### 陳龍：訓練、排船、出席、行事曆（以及賽事）
 
-GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
+GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，是否接受待阿水確認；取得 Write 前由阿水代管。
 
 | 範圍 | 開發入口 | 資料表 | 隊員 API | 後台 API |
 |---|---|---|---|---|
@@ -71,6 +74,7 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 - **先協調**：改 `feeDue()` 會同時影響首頁、LINE 與 MCP；欠費時限制報名或填意願要改 activities／training（子賢、陳龍、阿水）；新資料表（阿水）；MCP `fee_*` 參數（阿水、GPT）。
 - **7-10 已完成的基礎**：活動報名與練習意願自動建立應收，公式為 `min(參加意願日數 × 每日費率, 賽季上限)`。這是**暫定展示規則**，可以整套替換。
 - **未完成**：正式費率、個別收費資格、退款、折抵、取消費、分次繳款、欠費限制、入帳確認、實際出席計費。未完成的當日出席不可作為計費依據。
+- **裝備採購與團購**：多選商品與數量的需求已記錄，由子賢協同 Tom 決定應收、取消與退款，見 [需求](equipment-purchase-requirements.md)。
 - **設計提醒**：不同賽季的隊員可能適用不同方案，建議用「隊員 × 賽季 × 收費方案」的關聯資料，不要寫進 `dispatch_members`，也不要和幹部權限混用。欠費限制須先與陳龍、子賢協調。
 
 ### 子賢：公告、活動、行政、首頁、招募、前端設計
@@ -86,6 +90,7 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 - **共用函式**：`visibleNotices(db, account)`（所有前台讀公告都用它）、`officialHome()`、`rpActivityCards`、`rpBoats`／`rpCalendar`／`rpAttendance` 的 `mount()`、`routes`（導覽與首頁卡片）。
 - **可直接修改**：`shared/site.css`、`shared/layout.js` 的頁首與頁尾文字、首頁區塊順序與版面、活動卡片、公告畫面、`web/brand/`；套用新設計不需要動 API。
 - **先協調**：`shared/page-shell.js` 的函式與 `viewer` 身分、`shared/navigation.js` 的登入切換、`escapeHtml`／`esc` 等共用函式（阿水）；收費方案與應收（Tom）；月曆、船次、出席率元件（陳龍）；活動報名狀態與賽事連動（陳龍、Tom）。
+- **裝備採購與團購**（待開發）：沿用活動與財務架構，見 [需求](equipment-purchase-requirements.md)。
 - **必須保留**：隊徽、AI 協作署名、主畫面 App 的中性名稱與圖示。
 - **內容翻譯**（7-12）：公告與活動的翻譯勾選、修正與隊員端顯示由子賢維護，見 [translation](../modules/translation/README.md)；模型、額度與資料表找阿水。
 - **未完成**：Figma／正式視覺、招募、排房、會議紀錄；公告發布時是否通知。
@@ -110,22 +115,36 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 
 ## Sites／MCP／外掛待同步（GPT）
 
-Worker 端都已完成；Sites 轉接站與 ChatGPT 外掛仍是舊 schema。以 `mcp/schema.js` 為準更新，舊參數相容，**未同步前既有功能仍可用**。
+2026/12/23（7-13）比對 `v1.0.0` 與目前原始碼的 `tools/list`，並確認正式站部署的程式包含相同的 12 項工具。Sites 轉接站與 ChatGPT 外掛仍是舊 schema，請以 `mcp/schema.js` 為準更新。舊參數相容，**未同步前既有功能仍可用**。
 
-| 項目 | 內容 |
+### 工具對照
+
+| 工具 | 與舊 schema 比較 | 要同步的內容 |
+|---|---|---|
+| `theme_manage` | **移除** | 刪除工具與說明；呼叫只會得到錯誤 |
+| `content_manage` | **修改** | 公告新增 `viewer_scope`（`public`／`member`／`staff`，新增預設 `member`）；`category` 由五個固定選項改為文字（最長 40 字），由伺服器核對啟用中的自訂分類；`audience` 停用，仍接受但忽略，請從說明移除 |
+| `dispatch_manage` | **修改** | 船次可帶 `coachId`、`helmId`（隊員 id 或 null）；回傳 `unlinked`；說明文字更新 |
+| `dispatch_import` | **修改** | 同上；`visible=true` 改為「公布給同船隊員並通知」 |
+| `race_manage` | **修改** | `add_member` 新增 `fee_option_id`，賽事有多種收費方案時必填 |
+| `fee_query`、`fee_manage` | **只改說明** | `source` 為 `activity`／`season` 的項目由系統計算，不能用 `fee_manage` 改名稱、金額或名單 |
+| `site_query`、`member_manage`、`account_query`、`account_manage`、`race_query`、`site_export` | 參數**不變** | 回傳差異見下表 |
+
+沒有新增工具。訓練、意願、出席、活動方案、練習費率、送件狀態、證件與翻譯都**沒有** MCP 工具，是否新增由站主決定。
+
+### 行為與回傳（不需改 schema，建議更新外掛／Skill 文字）
+
+| 階段 | 內容 |
 |---|---|
-| 工具數 | 13 → 12，移除 `theme_manage`；同步前呼叫會得到錯誤，不影響其他工具 |
-| `content_manage` 公告 | 新增 `viewer_scope`（public／member／staff，新增預設 member）；`category` 改為文字，由伺服器核對啟用中的分類；`audience` 停用（仍接受但忽略），請從說明與 schema 移除 |
-| `dispatch_manage`、`dispatch_import` | 船次可帶 `coachId`、`helmId`；回傳 `unlinked`（姓名未對應者與候選）；姓名不再自動對應；`visible=true` 為公布給同船隊員並通知 |
-| `race_manage`、`race_query`（7-10） | `add_member` 可帶 `fee_option_id`，賽事有多種收費方案時必填；races 回傳 `fee` |
-| `fee_query`、`fee_manage`（7-10） | items 新增 `source`、`review_count`，entries 新增 `review_reason`；自動項目不能用 `fee_manage` 改名稱、金額與名單 |
-| `site_query`、`site_export` | 設定不再含首頁主題與 `dispatch.namesPublic` |
-| 權限說明 | MCP 只限站主，不適用一般幹部權限；訓練、活動、出席沒有 MCP 工具，是否新增由站主決定 |
-| 外掛／Skill 文字 | 移除「競選頁、首頁主題」說明，補上公告可見範圍 |
-| API 錯誤（7-11） | HTTP API 的錯誤回應新增 `code`（穩定代碼）；`error` 仍是繁體中文，既有欄位不變。介面為其他語言時另有 `message`，MCP 不會收到。**MCP 工具、參數與回傳沒有變更，不需要同步 schema** |
-| `race_manage`（7-11.5） | 參數與 schema 沒有變更。`add_member` 遇到賽務資料不齊會回傳錯誤並列出缺少的欄位，建議在說明補上「資料須齊全」；`race_query` 的 `missing` 多了國籍、生理性別。送件狀態、地址、證件與保留選擇都不提供給 MCP |
-| 內容翻譯（7-12） | MCP 沒有變更：公告與活動維持原文，也沒有翻譯工具。`content_manage` 修改公告後，舊譯文會自動失效，由幹部在後台重新產生 |
-| 驗證 | 同步後由站主實際查詢一次、新增一則【模擬】隊內公告再刪除（[驗收清單](v2-acceptance-checklist.md) 第 49 項） |
+| 7-4 | 姓名不再自動對應隊員；`unlinked` 列出未對應者與候選，須與站主確認後才填 id。同一人排在重疊時段回 409。內容沒變回 `unchanged` |
+| 7-9 | 移除競選頁與首頁主題的說明；`site_query`、`site_export` 的設定不再含首頁主題 |
+| 7-10 | `race_query` 的 races 新增 `fee`；`fee_query` 的 items 新增 `source`、`review_count`，entries 新增 `review_reason` |
+| 7-11 | HTTP API 的錯誤新增 `code`（穩定代碼），`error` 仍為繁體中文。MCP 的回應沒有改變 |
+| 7-11.5 | `add_member` 會檢查賽務資料，不齊時回錯誤並列出缺少的欄位；`race_query` 的 `missing` 多了國籍、生理性別。LINE ID 改為選填 |
+| 7-12 | **不影響契約**。公告與活動一律是原文；修改公告後舊譯文自動失效，由幹部在後台重新產生 |
+| 7-13 | `member_manage`、`dispatch_manage`、`dispatch_import` 一次請求處理不完時，未處理的項目回 `status: 429`、`unprocessed: true`。**請只把這些項目再送一次**；建議外掛說明寫「隊員每次 15 位以內、船次每次 8 艘以內」 |
+| 權限 | MCP 只限站主，不適用一般幹部權限 |
+
+同步後由站主查詢一次、新增一則【模擬】隊內公告再刪除（[驗收清單](v2-acceptance-checklist.md) 第 49 項）。
 
 ## 公測前必須處理
 
@@ -134,12 +153,13 @@ Worker 端都已完成；Sites 轉接站與 ChatGPT 外掛仍是舊 schema。以
 1. **真實帳號與裝置驗收**：LINE 註冊、認領、LINE Login、忘記密碼、Web Push、手機版面，見 [驗收清單](v2-acceptance-checklist.md) 的「待驗」。
 2. **指派真實幹部權限**：教練與舵手長 `training` + `dispatch`；目前沒有任何真人具 `training`、`activity`。
 3. **自動通知**：以「測試」模式驗收後再決定是否正式啟用；目前停用。
-4. **正式資料完整備份**執行一次（第 50 項）。
+4. **正式資料備份**：D1 已於 2026/12/23 完成並驗證；含 R2 的完整備份由阿水在自己的電腦執行一次（第 50 項），並決定[定期備份與保留期限](backup-restore.md#定期備份規劃尚未啟用)。
+5. **幹部密碼長度**：目前最短 4 個字元，建議幹部至少 8 個，由阿水決定。
 
 導入真實資料前（預計 2027/1/17）另須完成：
 
-5. **合成資料與特權帳號**：003～010 具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
-6. **個資告知與保留期限**定案（阿水、幹部、賽務）：證號、地址、證件正反面是否收集、哪些賽事需要；之後將 `modules/members/privacy.js` 的 `raceCollects` 對應項目改為 `true`。同時確認教練與舵手長能否查看緊急聯絡人。
+6. **合成資料與特權帳號**：003～010 具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
+7. **個資告知與保留期限**（含備份最多保留多久）定案（阿水、幹部、賽務）：證號、地址、證件正反面是否收集、哪些賽事需要；之後將 `modules/members/privacy.js` 的 `raceCollects` 對應項目改為 `true`。同時確認教練與舵手長能否查看緊急聯絡人。
 
 ## 可延後
 

@@ -71,3 +71,11 @@ void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, h
 ```
 
 - 頁面已有的 `[data-my-boats]` 會自動顯示。元件自己取資料、處理未登入，不能指定隊員。
+
+## 匯入與 Google Sheets（唯讀）
+
+- **複製貼上匯入**：複製試算表矩形範圍（含表頭、L／R 欄及左右排數），以九欄區塊為辨識基準，支援多個區塊並排或上下放置。原表僅有月日時以台灣當年為預設，也可於預覽逐筆填日期。HTML 格式保留合併位置並以非白色淡色輔助預勾他船；純文字以 Tab 保留空白欄。
+- **Google Sheets 唯讀直讀**：啟用 Google Sheets API 並將試算表分享給服務帳戶「檢視者」，將 `GOOGLE_SHEETS_SERVICE_ACCOUNT` 設為 Worker 執行階段機密。超級管理員可設定預設來源的網址、工作表名稱與有限 A1 矩形範圍（例如 `排船!A1:AM120`），並可額外加入最多 8 個唯讀來源，共用同一服務帳戶。幹部僅從清單選取讀取，不會接觸試算表識別碼或伺服器金鑰，來源檔可維持私人分享。
+- 同場次同名船次預設擋下，需明選「更新同名既有船次」或略過。直達網址：`/central?dispatch=1&tab=import`、`/central?dispatch=1&tab=settings`（超管的來源設定）。
+
+場次欄位：`date,venue,starts,ends,notes`。船次欄位：`practiceId`（或 `practice` 物件）及 `name,rows,kind,training,coach,warmup,helm,notes,seats`。座位欄位：`side,row,name,memberId,weight,preference,other,notes`（體重可為 `null`，槳側為空字串、`L`、`R`、`both`、`L>R` 或 `R>L`）。主檔欄位：`name,nickname,weight,preference,active`；舊 `notes` 輸入相容寫至賽務資料；社群帳號不公開讀取。

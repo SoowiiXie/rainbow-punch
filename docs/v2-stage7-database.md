@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜第七階段資料庫及跨模組契約
 
-2026/12/22，GPT／阿水規劃。7-1～7-12 已全部實作（`drizzle/0033`～`0039`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
+2026/12/22，GPT／阿水規劃。7-1～7-13 已全部實作（`drizzle/0033`～`0040`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
 
 ## A. 關聯摘要（第七階段新表與既有表）
 
@@ -150,4 +150,8 @@ erDiagram
 - 各階段先同步 main、查現有 schema，備份 D1 並以本機 D1 演練新增與舊程式相容；新表／欄位先增量，不重建 accounts/race_events/dispatch_boats 等連帶刪除歷史。依法規／隱私文字待確認，不輸出敏感資料至 GitHub；不論 repo 可見範圍，嚴禁測試憑證、備份、真實個資。
 - 舊排船未連季不反推歷史意願出席；可由幹部明確選擇未來場次關聯，舊快照無 memberId 不由姓名猜測。合成資料依固定批次識別，新增表後清除工具與備份演練要覆蓋 FK、活動封面 R2 與事件；不重建全批或清除真實資料。
 - 活動封面與其他 R2 分離且 backup/restore/cleanup 規劃相容；不可曝光現有賽務、財務附件。新路由註冊 source-manifest、shared/page-router、shared/return-path，必要時更新 MCP schema 並由 GPT 同步 Sites；不因產品規劃自動新增 MCP 工具或更改已封存 1.0。
-- 規格如需更改：留明確理由與受影響契約、測試、roadmap；未定的財務與參賽規則不作假實作。 
+- 規格如需更改：留明確理由與受影響契約、測試、roadmap；未定的財務與參賽規則不作假實作。
+
+### 7-13 索引（已實作，`drizzle/0040_query_indexes.sql`）
+
+只加 `fee_entries(member_id, fee_id)` 與 `sessions(account_id)`，不改資料。前者讓首頁與繳費頁只讀本人的應收，後者供即時事件驗證與登出其他裝置。其餘沒有索引的外鍵只在刪除或極少數查詢使用，資料量小，不另外加。

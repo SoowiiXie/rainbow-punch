@@ -47,3 +47,7 @@
 ## 註冊必填欄位（7-11.5）
 
 `registerRequired` 定義註冊必填：聯絡電話、證件姓名、國籍、生理性別、生日（另有暱稱、體重、槳側）。缺少時一次列出（`auth.registration_missing_fields`）。認領時 `GET /api/register` 的 `claim.on_file` 只回報主檔已有的欄位名稱。LINE ID 自 2026/12/23 起為選填，與 LINE Login 綁定無關。規則見 [members](../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)。
+
+## 全新資料庫的首次設定
+
+設定一次性 Secret `BOOTSTRAP_CODE` 後部署，持有設定碼者開啟 `/central?setup=1` 建立第一位超級管理員；只在帳號表沒有任何帳號時開放。完成後移除該 Secret。

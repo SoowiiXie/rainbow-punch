@@ -1,10 +1,10 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/23（第七階段 7-11）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/23（第七階段 7-13）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，各負責人的接手入口見 [2.0 核心開發交接](v2-handoff.md)。
 
-> 第七階段（7-1～7-11）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-13）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -445,6 +445,21 @@ npx wrangler@4 dev                         # http://localhost:8787，本機 D1�
 3. 推送 `main` 後，GitHub Actions 執行 `npm test`（只通知，不阻擋）；Cloudflare Workers Builds 同時建置、套用 migration 並 `wrangler deploy`。只有 `main` 會部署。
 4. 沒有強制 PR。功能負責人可直推自己的模組，見 [功能分工](module-ownership.md)。
 
+Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
+
+| 編號 | 內容 |
+|---|---|
+| 0000～0004 | 帳號、登入、公告、稽核、設定；隊員、場次、船次與快照；河道 |
+| 0005～0014、0017～0020 | 賽事、名單、隊員賽務資料、限時連結、照片（0015、0016 不存在） |
+| 0021～0023 | 收費項目、應收名單、繳款登記與證明 |
+| 0024、0025 | 舊 LINE Bot 綁定（停用） |
+| 0026～0030 | LINE Login、帳號與主檔關聯、註冊認領、公告可見範圍、密碼重設 |
+| 0031、0032 | 站內通知、推播訂閱 |
+| 0033～0036 | 賽季與意願、活動與報名、出席、自動通知 |
+| 0037 | 活動收費方案、練習費、應收異動 |
+| 0038、0039 | 賽務個資與清除、內容翻譯 |
+| 0040 | 索引：本人應收、帳號的登入紀錄 |
+
 ### 設定與 Secret（只列名稱）
 
 | 名稱 | 用途 | 位置 |
@@ -483,6 +498,7 @@ npx wrangler@4 dev                         # http://localhost:8787，本機 D1�
 
 | 項目 | 上限 | 目前情況 |
 |---|---|---|
+| D1 查詢數 | 每次請求 50 個，`batch()` 整批算一個 | 一般請求最多 13 個；逐筆匯入用 `shared/query-budget.js` 控制，見 [7-13 審查](v2-stage7-13-review.md) |
 | Worker CPU | 每次 HTTP 或 Cron 10ms | 停用狀態的 Cron 正式站約 3.7ms；全隊通知由轉送物件扇出，見 [notifications](../modules/notifications/README.md#百人規模與免費方案) |
 | 子請求 | 每次對外 50、Cloudflare 服務 1,000 | 排程單次約 10 多個；推播由各帳號物件分別送出 |
 | Cron Trigger | 每帳號 5 個 | 使用 1 個 |
@@ -497,7 +513,7 @@ npx wrangler@4 dev                         # http://localhost:8787，本機 D1�
 |---|---|
 | 阿水 | 架構、帳號、權限、隊員、LINE Bot、共用基礎設施（通知、即時、導覽契約、migration、部署） |
 | Tom | 繳費、出納、財務及會計 |
-| 陳龍 | 練習、排船、賽事及訓練 |
-| 子賢 | 行政、首頁、公告、河道、招募及其他行政功能 |
+| 陳龍（`AlvinLiang0310`） | 訓練、排船、賽事、出席及行事曆 |
+| 子賢 | 行政、公告、活動、首頁、前端、河道及招募 |
 
 詳細範圍與直推規範見 [module-ownership.md](module-ownership.md) 與 `.github/CODEOWNERS`。
