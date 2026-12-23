@@ -73,7 +73,7 @@ Migration 不適用本節，見下一節。
 
 2026/12/21 查核：Tom、子賢皆已有 Write；main 未設分支保護／ruleset。子賢的實際協作者帳號為 kyletseng9681-alt（kyletseng 不是具 Write 權限的帳號）。
 
-2026/12/23（7-13）：阿水確認陳龍的帳號為 `AlvinLiang0310`，並已發出邀請。**是否已接受尚未查證**：開發環境的 GitHub 連線不能讀取協作者與邀請清單，請阿水在 Repository 的 Settings → Collaborators 確認。`main` 仍未設分支保護。
+2026/12/23（7-13）：阿水確認陳龍的帳號為 `AlvinLiang0310`，並已發出邀請。當日以 GitHub 的 CODEOWNERS 檢查（`/codeowners/errors`）查證，他仍列為 Unknown owner，表示**尚未取得 Write**；Tom 與子賢正常。他接受邀請後該錯誤會自動消失，也可在 Settings → Collaborators 確認。`main` 仍未設分支保護。
 
 本文件的更新不變更現有 GitHub 權限，不另外授予任何名為 claude 的第三方帳號。站主授權自己的 Claude 依原有連線使用全功能權限。
 
