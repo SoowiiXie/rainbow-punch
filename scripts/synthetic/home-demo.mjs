@@ -97,24 +97,39 @@ export function homeDemoSql({ sizes, now = new Date().toISOString() }) {
   ].join('\n') + '\n';
 }
 
-const synthetic = `member_id ${all('01')}`;
-const unused = `NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE g.activity_id=activities.id AND g.member_id NOT ${all('01')})`;
+// 清除展示項目：賽季、活動、賽事、收費項目連同計費規則、應收、報名、意願、出席與相關通知一律移除，不論對象是合成或真實隊員，
+// 不留下會繼續計費的規則。真實隊員的主檔、帳號與其他項目的紀錄不動。pattern 為各類編號的 GLOB 樣式；members.mjs 的 cleanup 共用。
+export function clearItems({ fee, activity, race, category, season, day }) {
+  const like = pattern => `GLOB '${pattern}'`;
+  const fees = demoFees({ fee, activity, season });
+  const days = `(SELECT id FROM practice_days WHERE id ${like(day)} OR season_id ${like(season)})`;
+  return [
+    ...['fee_entry_changes', 'fee_entries'].map(table => `DELETE FROM ${table} WHERE fee_id IN ${fees};`),
+    `UPDATE fee_items SET name='synthetic:clear:'||id WHERE id IN ${fees};`, // 規則移除後就認不出現場新增的收費項目，先標記
+    ...['activity_registration_changes', 'activity_registrations', 'fee_activity_options', 'fee_activities'].map(table => `DELETE FROM ${table} WHERE activity_id ${like(activity)};`),
+    `DELETE FROM race_entries WHERE race_id ${like(race)};`,
+    `DELETE FROM race_events WHERE id ${like(race)};`,
+    `UPDATE race_events SET activity_id=NULL WHERE activity_id ${like(activity)};`,
+    `DELETE FROM activities WHERE id ${like(activity)};`,
+    `DELETE FROM activity_categories WHERE id ${like(category)} AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.category_id=activity_categories.id);`,
+    ...['practice_attendance', 'practice_intentions'].map(table => `DELETE FROM ${table} WHERE practice_day_id IN ${days};`),
+    `DELETE FROM practice_days WHERE id ${like(day)} OR season_id ${like(season)};`,
+    `DELETE FROM fee_seasons WHERE season_id ${like(season)};`,
+    `DELETE FROM seasons WHERE id ${like(season)};`,
+    `DELETE FROM fee_items WHERE name GLOB 'synthetic:clear:*';`,
+    `DELETE FROM notifications WHERE ${[activity, race, season, day].flatMap(pattern => ['target_url', 'event_key'].map(column => `${column} GLOB '*${pattern}*'`)).join(' OR ')};`,
+  ];
+}
+// 展示收費項目，含現場在展示賽季或活動新增的收費規則所建立的項目。
+export const demoFees = ({ fee, activity, season }) => `(SELECT id FROM fee_items WHERE id GLOB '${fee}' UNION SELECT fee_id FROM fee_activities WHERE fee_id IS NOT NULL AND activity_id GLOB '${activity}' UNION SELECT fee_id FROM fee_seasons WHERE season_id GLOB '${season}')`;
+
+const only = kind => `${batch}${kind}-0000000009??`;
+const patterns = { fee: only('05'), activity: only('13'), race: only('03'), category: only('12'), season: only('10'), day: only('11') };
 // 只清除這一批時要先從 R2 刪除的檔案。
-export const homeDemoObjectsSql = `SELECT cover_key AS object_key FROM activities WHERE cover_key IS NOT NULL AND id ${demo('13')} AND ${unused} UNION ALL SELECT object_key FROM member_race_attachments WHERE object_key='${demoImages[0]}' UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND fee_id ${demo('05')} AND ${synthetic};`;
-// 保留合成隊員、帳號與船次，只移除這一批；有真實隊員參與的活動、練習日、賽季與收費項目會留下。
+export const homeDemoObjectsSql = `SELECT cover_key AS object_key FROM activities WHERE cover_key IS NOT NULL AND id ${demo('13')} UNION ALL SELECT object_key FROM member_race_attachments WHERE object_key='${demoImages[0]}' UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND fee_id IN ${demoFees(patterns)};`;
+// 保留合成隊員、帳號與船次，只移除這一批。
 export const homeDemoClearSql = () => [
-  ...['fee_entry_changes', 'fee_entries'].map(table => `DELETE FROM ${table} WHERE fee_id ${demo('05')} AND ${synthetic};`),
-  ...['activity_registration_changes', 'activity_registrations'].map(table => `DELETE FROM ${table} WHERE activity_id ${demo('13')} AND ${synthetic};`),
-  `DELETE FROM race_entries WHERE race_id ${demo('03')} AND ${synthetic};`,
-  `DELETE FROM race_events WHERE id ${demo('03')} AND NOT EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=race_events.id) AND NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE g.activity_id=race_events.activity_id);`,
-  ...['fee_activity_options', 'fee_activities'].map(table => `DELETE FROM ${table} WHERE activity_id IN (SELECT id FROM activities WHERE id ${demo('13')} AND ${unused});`),
-  `DELETE FROM activities WHERE id ${demo('13')} AND ${unused} AND NOT EXISTS (SELECT 1 FROM race_events r WHERE r.activity_id=activities.id);`,
-  `DELETE FROM activity_categories WHERE id ${demo('12')} AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.category_id=activity_categories.id);`,
-  ...['practice_attendance', 'practice_intentions'].map(table => `DELETE FROM ${table} WHERE practice_day_id ${demo('11')} AND ${synthetic};`),
-  `DELETE FROM practice_days WHERE id ${demo('11')} AND NOT EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=practice_days.id) AND NOT EXISTS (SELECT 1 FROM practice_attendance t WHERE t.practice_day_id=practice_days.id);`,
-  `DELETE FROM fee_seasons WHERE season_id ${demo('10')} AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.season_id=fee_seasons.season_id);`,
-  `DELETE FROM seasons WHERE id ${demo('10')} AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.season_id=seasons.id);`,
-  `DELETE FROM fee_items WHERE id ${demo('05')} AND NOT EXISTS (SELECT 1 FROM fee_entries e WHERE e.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_entry_changes h WHERE h.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_activities x WHERE x.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_seasons x WHERE x.fee_id=fee_items.id);`,
+  ...clearItems(patterns),
   `DELETE FROM notices WHERE id ${demo('09')};`,
   `DELETE FROM notifications WHERE event_key GLOB 'synthetic:home:*';`,
   `DELETE FROM member_race_attachments WHERE object_key='${demoImages[0]}';`,

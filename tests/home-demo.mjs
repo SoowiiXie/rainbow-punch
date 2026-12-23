@@ -42,6 +42,8 @@ if (!existing) {
   for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
   db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('real-1','真人','真人',60,'L',1,'',1)");
   db.exec("INSERT INTO river_cameras(id,location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active) VALUES ('pb048','百齡','百齡','','','','https://example.invalid/i','https://example.invalid/w','','','image',1,1)");
+  db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES ('real-account','real-user','','member',1,?,0,'real-1')").run(passwordHashOf('local-check'));
+  db.exec("INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('00000000-0000-4000-8000-000000000001','真實隊費',500,'t','t');INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at) VALUES ('00000000-0000-4000-8000-000000000001','real-1','t','t')");
   db.exec(seedSql({ password: 'member-password', now: '2026-12-22T10:00:00.000Z' }));
   // 正式站的批次沒有賽季、活動與計費：移除 seed 的這一部分，船次的教練、舵手也改回只有姓名。
   db.exec(homeDemoClearSql().split('\n').filter(text => !text.includes('notices') && !text.includes('notifications')).join('\n').replaceAll('05-0000000009??', '05-0000000000[12]?').replaceAll('03-0000000009??', '03-000000000003').replaceAll('0000000009??', '0000000000??').replaceAll('synthetic-demo', 'none'));
@@ -78,7 +80,7 @@ async function call(cookie, path, body, method, language) {
   return response;
 }
 const data = async (...args) => (await call(...args)).json();
-const login = async n => (await call(null, '/api/session', { username: get('SELECT username FROM accounts WHERE id=?', syntheticId('account', n)).username, password: 'local-check' })).headers.get('Set-Cookie').split(';')[0];
+const login = async n => (await call(null, '/api/session', { username: typeof n === 'string' ? n : get('SELECT username FROM accounts WHERE id=?', syntheticId('account', n)).username, password: 'local-check' })).headers.get('Set-Cookie').split(';')[0];
 const me = await login(1), captain = await login(18);
 const home = () => data(me, '/api/me/home');
 let view = await home();
@@ -135,11 +137,30 @@ if (!existing) {
   const left = Object.values(get(previewSql()));
   assert.deepEqual(left.slice(0, 9), before.slice(0, 9), '只移除展示資料，合成隊員、帳號、賽事與船次保留');
   assert.equal(get("SELECT (SELECT count(*) FROM seasons)+(SELECT count(*) FROM activities)+(SELECT count(*) FROM fee_seasons)+(SELECT count(*) FROM activity_categories) n").n, 0);
+  // 真人經網站操作展示內容：可以填寫與報名，但任何路徑都不會產生應收；清除後規則、應收、報名與通知都不殘留。
   apply();
-  db.exec("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES ('" + syntheticId('day', 909) + "','real-1','yes','t','t')");
+  const person = await login('real-user'), realFees = () => db.prepare("SELECT fee_id,amount_override FROM fee_entries WHERE member_id='real-1'").all().map(item => ({ ...item }));
+  const untouched = realFees();
+  const days = (await data(person, '/api/me/training')).days.filter(day => day.state === 'open').slice(0, 6);
+  const answered = await data(person, '/api/me/training/intentions', { items: days.map(day => ({ day_id: day.id, response: 'yes', version: 0 })) }, 'PUT');
+  assert.deepEqual([days.length, answered.fees.map(fee => fee.amount)], [6, [0]], '真人的展示賽季練習費為 0');
+  const plan = trip.fee.options[0];
+  await data(person, '/api/me/activities/' + trip.id + '/registration', { status: 'joined', version: 0, fee_option_id: plan.id, fee_amount: plan.amount }, 'PUT');
+  let [rule] = (await data(captain, '/api/admin/fees/seasons')).seasons;
+  await data(captain, '/api/admin/fees/seasons/' + rule.id, { daily_rate: 300, season_cap: 1500, active: true, version: rule.version }, 'PUT');
+  await assert.rejects(call(captain, '/api/admin/fees/' + syntheticId('fee', 1) + '/entries', { member_ids: ['real-1'] }), /400/, '手動加入合成收費項目也會拒絕');
+  assert.deepEqual([realFees(), (await data(person, '/api/me/home')).fees], [untouched, { count: 1, total: 500 }]);
+  assert.equal(get("SELECT count(*) n FROM fee_entry_changes WHERE member_id='real-1'").n, 0);
+  assert.ok(get('SELECT count(*) n FROM fee_entries WHERE fee_id=? AND amount_override>600', syntheticId('fee', 910)).n > 0, '合成隊員照常計費');
+  // 現場以後台替展示活動新設收費：收費項目是新編號，仍要一併清除。
+  const free = view.activities.items[0], detail = (await data(captain, '/api/admin/activities/' + free.id)).activity;
+  await data(captain, '/api/admin/activities/' + free.id + '/fees', { mode: 'priced', version: detail.fee?.version ?? 1, options: [{ name: '現場新增', amount: 100 }] }, 'PUT');
+  assert.equal(get("SELECT count(*) n FROM fee_items WHERE id NOT GLOB 'ffff2026-*'").n, 2);
+  db.prepare("INSERT INTO notifications(account_id,type,title,body,target_url,event_key,created_at) VALUES ('real-account','activity.published','t','b',?,'k','t'),('real-account','other','t','b','/home','keep','t')").run('/activities?id=' + trip.id);
   db.exec(homeDemoClearSql());
-  assert.deepEqual([get('SELECT count(*) n FROM practice_days').n, get('SELECT count(*) n FROM seasons').n], [1, 1], '真人填過的練習日保留');
-  db.exec("DELETE FROM practice_intentions WHERE member_id='real-1'");
+  for (const table of ['seasons', 'practice_days', 'practice_intentions', 'practice_attendance', 'fee_seasons', 'fee_activities', 'fee_activity_options', 'activities', 'activity_registrations', 'activity_registration_changes']) assert.equal(get('SELECT count(*) n FROM ' + table).n, 0, table);
+  assert.deepEqual([db.prepare("SELECT id FROM fee_items WHERE id NOT GLOB 'ffff2026-*'").all().map(item => item.id), get("SELECT count(*) n FROM fee_items WHERE id GLOB '*-0000000009??' OR name GLOB 'synthetic:*'").n, realFees()], [['00000000-0000-4000-8000-000000000001'], 0, untouched]);
+  assert.deepEqual(db.prepare("SELECT event_key FROM notifications WHERE account_id='real-account'").all().map(item => item.event_key), ['keep']);
   apply();
   db.exec(cleanupSql());
   assert.ok(Object.values(get(previewSql())).every(value => value === 0), '既有 cleanup 一併清除');

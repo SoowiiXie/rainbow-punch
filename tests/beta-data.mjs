@@ -259,24 +259,22 @@ await call(as.one, '/api/me', { status: 200 }); await call(as.owner, '/api/admin
 seed();
 assert.equal(row("SELECT count(*) n FROM accounts WHERE id GLOB 'ffff2026-*' AND role<>'member' AND active=1").n, 0, '重跑不會重新啟用');
 
-// 真實帳號認領了合成隊員、真實隊員被加進合成賽事：保留並列出。
+// 真實帳號認領了合成隊員：保留並列出。真實隊員在合成賽事、活動與練習日的紀錄跟著項目清除，不留下名單、規則與應收。
 db.prepare("UPDATE accounts SET member_id=? WHERE id=?").run(m(90), uuid(1));
 db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'real-2','t','t')").run(uuid(73), syntheticId('race', 1));
 db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES (?,'real-1','yes','t','t')").run(syntheticId('day', 1));
 for (const [day, member] of [[1, syntheticId('member', 1)], [2, 'real-1'], [2, syntheticId('member', 2)]]) db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,source,created_at,updated_at) VALUES (?,?,1,'present','roster','t','t')").run(syntheticId('day', day), member);
 db.prepare("INSERT INTO activity_registrations(activity_id,member_id,status,responded_at,updated_at) VALUES (?,'real-1','joined','t','t')").run(syntheticId('activity', 1));
 db.exec(cleanupSql());
-assert.deepEqual([row('SELECT count(*) n FROM practice_days').n, row('SELECT count(*) n FROM practice_intentions').n, row('SELECT count(*) n FROM seasons').n, db.prepare('SELECT member_id FROM practice_attendance').all().map(item => item.member_id).join()], [2, 1, 1, 'real-1'], '真實隊員填過意願或有出席紀錄的合成練習日保留');
+assert.deepEqual([row('SELECT count(*) n FROM practice_days').n, row('SELECT count(*) n FROM practice_intentions').n, row('SELECT count(*) n FROM seasons').n, db.prepare('SELECT member_id FROM practice_attendance').all().map(item => item.member_id).join()], [0, 0, 0, ''], '合成賽季與練習日全部清除');
 let left = preview();
-assert.deepEqual([left[0], left[1], left[2]], [1, 0, 1], '只留下與真實資料相連的一名隊員與一場賽事');
-assert.deepEqual(left.slice(15, 17), [1, 1]);
-assert.equal(row('SELECT count(*) n FROM race_entries WHERE id=?', uuid(73)).n, 1);
+assert.deepEqual([left[0], left[1], left[2]], [1, 0, 0], '只留下被真實帳號認領的一名隊員');
+assert.deepEqual(left.slice(15, 17), [1, 0]);
+assert.deepEqual([row('SELECT count(*) n FROM race_entries WHERE id=?', uuid(73)).n, row('SELECT count(*) n FROM race_entries WHERE id=?', uuid(71)).n], [0, 1], '真實賽事的名單不動');
 assert.ok(row("SELECT 1 FROM account_line_logins WHERE line_sub='U-real'"));
 // 人工處理後再次清除，回到原狀。
 db.prepare('UPDATE accounts SET member_id=NULL WHERE id=?').run(uuid(1));
-db.prepare('DELETE FROM race_entries WHERE id=?').run(uuid(73));
-assert.deepEqual([row('SELECT count(*) n FROM activities').n, row('SELECT count(*) n FROM activity_registrations').n, row('SELECT count(*) n FROM activity_categories').n], [1, 1, 1], '真實隊員報名過的合成活動保留');
-db.exec("DELETE FROM practice_intentions WHERE member_id='real-1';DELETE FROM practice_attendance;DELETE FROM activity_registrations WHERE member_id='real-1'");
+assert.deepEqual([row('SELECT count(*) n FROM activities').n, row('SELECT count(*) n FROM activity_registrations').n, row('SELECT count(*) n FROM activity_categories').n], [0, 0, 0]);
 db.exec(cleanupSql());
 assert.ok(preview().every(value => value === 0));
 assert.equal(snapshot(), original, '真實帳號、LINE、隊員、賽事、繳費與同名公告完全不變');

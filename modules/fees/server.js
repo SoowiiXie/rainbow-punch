@@ -84,7 +84,7 @@ async function feeManageApi(request,env,method,account,id,section,memberId) {
     if (method !== 'GET') await requireManualFee(db,id);
     if (!memberId && method === 'GET') {
       const entries = await sql(db,'SELECT e.member_id,e.amount_override,COALESCE(e.amount_override,?) AS amount,e.version,e.paid_at,e.updated_at AS payment_updated_at,e.paid_amount,e.payment_method_id,e.payment_method_name,e.payment_note,e.bank_last5,(e.proof_key IS NOT NULL) AS has_proof,e.review_reason,m.serial_no,m.nickname,m.name,m.active FROM fee_entries e JOIN dispatch_members m ON m.id=e.member_id WHERE e.fee_id=? ORDER BY m.active DESC,m.serial_no,m.id',item.default_amount,id).all();
-      const candidates = await sql(db,'SELECT id,serial_no,nickname,name FROM dispatch_members m WHERE active=1 AND NOT EXISTS(SELECT 1 FROM fee_entries e WHERE e.fee_id=? AND e.member_id=m.id) ORDER BY serial_no,id',id).all();
+      const candidates = await sql(db,'SELECT id,serial_no,nickname,name FROM dispatch_members m WHERE active=1 AND '+chargeable('?','m.id')+' AND NOT EXISTS(SELECT 1 FROM fee_entries e WHERE e.fee_id=? AND e.member_id=m.id) ORDER BY serial_no,id',id,id).all();
       const {source}=await sql(db,'SELECT '+feeSourceColumn+' FROM fee_items f WHERE f.id=?',id).first();
       return json({item:{...feeView(item),source},entries:entries.results,candidates:source?[]:candidates.results,changes:source?await feeEntryChanges(db,id):[]});
     }
@@ -93,7 +93,7 @@ async function feeManageApi(request,env,method,account,id,section,memberId) {
       requireValue(Array.isArray(body.member_ids) && body.member_ids.length>0 && body.member_ids.length<=500 && body.member_ids.every(v=>typeof v==='string' && v.length>0 && v.length<=160),400,msg('fees.tick_valid_members'));
       const ids = [...new Set(body.member_ids)];
       const list = JSON.stringify(ids);
-      const count = await sql(db,'SELECT count(*) AS n FROM dispatch_members WHERE active=1 AND id IN (SELECT value FROM json_each(?))',list).first();
+      const count = await sql(db,'SELECT count(*) AS n FROM dispatch_members WHERE active=1 AND '+chargeable('?','id')+' AND id IN (SELECT value FROM json_each(?))',id,list).first();
       requireValue(count.n===ids.length,400,msg('fees.list_includes_members_who_dont_exist'));
       const now = timestamp();
       const [result] = await db.batch([

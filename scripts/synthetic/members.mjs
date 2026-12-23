@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { demoImage } from './covers.mjs';
-import { demoImages, homeDemoSql, homeDemoClearSql, homeDemoObjectsSql } from './home-demo.mjs';
+import { demoImages, homeDemoSql, homeDemoClearSql, homeDemoObjectsSql, clearItems, demoFees } from './home-demo.mjs';
 
 const batch = 'ffff2026-0006-4000-80';
 const kinds = { member: '01', account: '02', race: '03', entry: '04', fee: '05', practice: '06', boat: '07', publication: '08', notice: '09', season: '10', day: '11', category: '12', activity: '13', option: '14' };
@@ -157,7 +157,7 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
 export function demoStaffSql({ usernames, passwords, now = new Date().toISOString() }) {
   const valid = (list, check) => Array.isArray(list) && list.length === demoAccounts.length && list.every(check);
   if (!valid(usernames, name => /^[a-z][a-z0-9_-]{2,31}$/.test(name)) || new Set(usernames).size !== usernames.length) throw new Error('請以 SYNTHETIC_DEMO_USERS 提供 4 個不同的帳號名稱（逗號分隔，依序為隊長、訓練及賽務、財務、行政及活動）。');
-  if (!valid(passwords, value => value.length >= 8 && value.length <= 128)) throw new Error('請以 SYNTHETIC_DEMO_PASSWORDS 提供對應的 4 組密碼（逗號分隔，8 字元以上）。');
+  if (!valid(passwords, value => value.length >= 12 && value.length <= 128) || new Set(passwords).size !== passwords.length) throw new Error('請以 SYNTHETIC_DEMO_PASSWORDS 提供對應的 4 組不同密碼（逗號分隔，各 12 字元以上，請用隨機產生）。');
   return demoAccounts.flatMap(([n, role, title, codes], index) => {
     const id = quote(syntheticId('account', n)), name = quote(usernames[index]), t = quote(now);
     const ready = `EXISTS (SELECT 1 FROM accounts WHERE id=${id} AND username=${name})`;
@@ -175,31 +175,16 @@ export function demoStaffSql({ usernames, passwords, now = new Date().toISOStrin
 const claimed = `(SELECT member_id FROM accounts WHERE member_id ${glob('member')} AND id NOT ${glob('account')})`;
 const removable = column => `${column} ${glob('member')} AND ${column} NOT IN ${claimed}`;
 
-// 可刪的合成活動：沒有真實隊員報名，也沒有連結到會保留的賽事。清除 R2 封面時須在刪除前判斷，故另看隊員是否真實。
-const unusedActivity = `NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE g.activity_id=activities.id AND g.member_id NOT ${glob('member')}) AND NOT EXISTS (SELECT 1 FROM race_events r WHERE r.activity_id=activities.id AND (r.id NOT ${glob('race')} OR EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=r.id AND e.member_id NOT ${glob('member')})))`;
+const pattern = kind => glob(kind).slice(6, -1);
+const itemPatterns = () => Object.fromEntries(['fee', 'activity', 'race', 'category', 'season', 'day'].map(kind => [kind, pattern(kind)]));
 
-// 掛有非合成資料的合成賽事、收費項目、場次與練習日（及其賽季）會保留。帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派）由外鍵 CASCADE 清除。
+// 合成項目連同計費規則、應收與相關紀錄全部移除（clearItems）；合成隊員在其他項目的紀錄也移除。真實隊員、帳號與正式項目的紀錄不動。
+// 帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派）由外鍵 CASCADE 清除。
 export function cleanupSql() {
   return [
     `DELETE FROM login_limits WHERE scope GLOB '*:${batch}02-*' OR scope IN (SELECT 'account:'||username FROM accounts WHERE id ${glob('account')});`,
-    `DELETE FROM fee_entry_changes WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    `DELETE FROM fee_entries WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    // 活動報名：合成活動的合成隊員，以及要移除的合成隊員在其他活動的紀錄；先刪異動、再刪報名。真實隊員報名過的合成活動會保留。
-    `DELETE FROM activity_registration_changes WHERE (activity_id ${glob('activity')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    `DELETE FROM activity_registrations WHERE (activity_id ${glob('activity')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    `DELETE FROM race_entries WHERE member_id ${glob('member')} AND race_id IN (SELECT id FROM race_events WHERE activity_id ${glob('activity')});`,
-    `DELETE FROM race_events WHERE id ${glob('race')} AND NOT EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=race_events.id AND e.member_id NOT ${glob('member')}) AND NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE g.activity_id=race_events.activity_id);`,
-    `DELETE FROM fee_activity_options WHERE activity_id IN (SELECT id FROM activities WHERE id ${glob('activity')} AND ${unusedActivity});`,
-    `DELETE FROM fee_activities WHERE activity_id IN (SELECT id FROM activities WHERE id ${glob('activity')} AND ${unusedActivity});`,
-    `DELETE FROM activities WHERE id ${glob('activity')} AND ${unusedActivity};`,
-    `DELETE FROM activity_categories WHERE id ${glob('category')} AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.category_id=activity_categories.id);`,
-    `DELETE FROM member_race_attachments WHERE ${removable('member_id')};`,
-    `DELETE FROM practice_attendance WHERE (practice_day_id ${glob('day')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    `DELETE FROM practice_intentions WHERE (practice_day_id ${glob('day')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    `DELETE FROM practice_days WHERE id ${glob('day')} AND NOT EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=practice_days.id) AND NOT EXISTS (SELECT 1 FROM practice_attendance t WHERE t.practice_day_id=practice_days.id);`,
-    `DELETE FROM fee_seasons WHERE season_id ${glob('season')} AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.season_id=fee_seasons.season_id);`,
-    `DELETE FROM seasons WHERE id ${glob('season')} AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.season_id=seasons.id);`,
-    `DELETE FROM fee_items WHERE id ${glob('fee')} AND NOT EXISTS (SELECT 1 FROM fee_entries e WHERE e.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_entry_changes h WHERE h.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_activities x WHERE x.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_seasons x WHERE x.fee_id=fee_items.id);`,
+    ...clearItems(itemPatterns()),
+    ...['fee_entry_changes', 'fee_entries', 'activity_registration_changes', 'activity_registrations', 'practice_attendance', 'practice_intentions', 'member_race_attachments'].map(table => `DELETE FROM ${table} WHERE ${removable('member_id')};`),
     `DELETE FROM dispatch_publications WHERE id ${glob('publication')} OR boat_id ${glob('boat')};`,
     `DELETE FROM dispatch_boats WHERE id ${glob('boat')};`,
     `DELETE FROM dispatch_practices WHERE id ${glob('practice')} AND NOT EXISTS (SELECT 1 FROM dispatch_boats b WHERE b.practice_id=dispatch_practices.id);`,
@@ -213,7 +198,7 @@ export function cleanupSql() {
 export const disableStaffSql = () => `DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nDELETE FROM push_subscriptions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nUPDATE accounts SET active=0,auth_version=auth_version+1,version=version+1 WHERE id ${glob('account')} AND role<>'member' AND active=1;\n`;
 
 // 清除前要先從 R2 刪除的檔案（測試時上傳的照片、繳款證明與活動封面）。
-export const objectsSql = `SELECT object_key FROM member_race_attachments WHERE status='active' AND ${removable('member_id')} UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND ((fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')})) UNION ALL SELECT cover_key FROM activities WHERE cover_key IS NOT NULL AND id ${glob('activity')} AND ${unusedActivity};`;
+export const objectsSql = `SELECT object_key FROM member_race_attachments WHERE status='active' AND ${removable('member_id')} UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND (fee_id IN ${demoFees(itemPatterns())} OR (${removable('member_id')})) UNION ALL SELECT cover_key FROM activities WHERE cover_key IS NOT NULL AND id ${glob('activity')};`;
 
 // 單列結果：前半為合成資料筆數，「需注意」為不會清除或須人工判斷者。
 export function previewSql() {
@@ -227,17 +212,17 @@ export function previewSql() {
     count('R2檔案', `(${objectsSql.slice(0, -1)})`),
     count('啟用中的合成幹部', `accounts WHERE id ${glob('account')} AND role<>'member' AND active=1`),
     count('需注意：真實帳號連結的合成隊員（保留）', `accounts WHERE member_id ${glob('member')} AND id NOT ${glob('account')}`),
-    count('需注意：真實隊員在合成賽事（賽事保留）', `race_entries WHERE race_id ${glob('race')} AND member_id NOT ${glob('member')}`),
-    count('需注意：真實隊員在合成收費（項目保留）', `fee_entries WHERE fee_id ${glob('fee')} AND member_id NOT ${glob('member')}`),
+    count('需注意：真實隊員在合成賽事（名單會清除）', `race_entries WHERE race_id ${glob('race')} AND member_id NOT ${glob('member')}`),
+    count('需注意：真實隊員在合成收費（應收會清除）', `fee_entries WHERE fee_id ${glob('fee')} AND member_id NOT ${glob('member')}`),
     count('需注意：其他船次在合成場次（場次保留）', `dispatch_boats WHERE practice_id ${glob('practice')} AND id NOT ${glob('boat')}`),
     count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats||details,'${batch}01-')>0`),
     count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by IN (SELECT username FROM accounts WHERE id ${glob('account')}) AND id NOT ${glob('notice')}`),
     count('賽季', `seasons WHERE id ${glob('season')}`), count('練習日', `practice_days WHERE id ${glob('day')}`), count('練習意願', `practice_intentions WHERE member_id ${glob('member')}`), count('出席紀錄', `practice_attendance WHERE member_id ${glob('member')}`),
     count('活動', `activities WHERE id ${glob('activity')}`), count('活動分類', `activity_categories WHERE id ${glob('category')}`), count('活動報名', `activity_registrations WHERE member_id ${glob('member')}`), count('收費活動設定', `fee_activities WHERE activity_id ${glob('activity')}`), count('練習費設定', `fee_seasons WHERE season_id ${glob('season')}`), count('應收異動', `fee_entry_changes WHERE member_id ${glob('member')}`),
-    count('需注意：真實隊員報名合成活動（活動保留）', `activity_registrations WHERE activity_id ${glob('activity')} AND member_id NOT ${glob('member')}`),
-    count('需注意：真實隊員在合成練習日的出席（練習日與賽季保留）', `practice_attendance WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
+    count('需注意：真實隊員報名合成活動（報名會清除）', `activity_registrations WHERE activity_id ${glob('activity')} AND member_id NOT ${glob('member')}`),
+    count('需注意：真實隊員在合成練習日的出席（會清除）', `practice_attendance WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
     count('需注意：合成隊員在其他練習日的出席（會清除）', `practice_attendance WHERE practice_day_id NOT ${glob('day')} AND member_id ${glob('member')}`),
-    count('需注意：真實隊員填寫合成練習日（練習日與賽季保留）', `practice_intentions WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
+    count('需注意：真實隊員填寫合成練習日（意願會清除）', `practice_intentions WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
   ];
   return 'SELECT ' + items.join(',') + ';\n';
 }
