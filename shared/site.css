@@ -269,7 +269,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .notification-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:44px}
 .notification-panel ul{margin:.3rem 0;padding:0;list-style:none}.notification-panel li{padding:.6rem .5rem;border-top:1px solid #dceaf4}.notification-panel li.unread{background:#eaf7ff}
 .notification-panel li>:is(a,div){display:grid;gap:.2rem;color:inherit;text-decoration:none}.notification-panel li>a:hover strong{text-decoration:underline}.notification-panel li small{color:#4d6274}.notification-panel li button{margin-top:.4rem}
-.notification-push{margin-top:.7rem;padding-top:.7rem;border-top:1px solid #dceaf4;font-size:.9rem}.notification-panel .notification-push-status{padding:.5rem .65rem;border-left:4px solid #1d5f8a;background:#eaf7ff}
+.notification-push{margin-top:.7rem;padding-top:.7rem;border-top:1px solid #dceaf4;font-size:.9rem}.notification-push-actions{display:flex;flex-wrap:wrap;gap:.5rem}.notification-panel .notification-push-status{padding:.5rem .65rem;border-left:4px solid #1d5f8a;background:#eaf7ff}
 
 
 /* 練習意願：四種狀態以顏色加文字標示，不只靠顏色 */

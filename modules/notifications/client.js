@@ -75,7 +75,7 @@
     'practice.cancelled': t('notifications.kind_practice_cancelled'), 'practice.restored': t('notifications.kind_practice_restored'),
     'activity.opening': t('notifications.kind_activity_open'), 'activity.published': t('notifications.kind_activity_open'), 'activity.closing': t('notifications.kind_activity_closing'),
     'activity.changed': t('notifications.kind_activity_changed'), 'activity.cancelled': t('notifications.kind_activity_cancelled'), 'activity.restored': t('notifications.kind_activity_restored'),
-    'activity.registration_changed': t('notifications.kind_registration_changed'), 'race.enrolled': t('notifications.kind_race_list'), 'fee.registered': t('notifications.kind_payment'),
+    'activity.registration_changed': t('notifications.kind_registration_changed'), 'race.enrolled': t('notifications.kind_race_list'), 'fee.registered': t('notifications.kind_payment'), 'push.test': t('notifications.kind_push_test'),
     'dispatch.published': t('notifications.kind_boat_published'), 'dispatch.changed': t('notifications.kind_boat_changed'),
   };
   const kind = item => i18nLanguage() !== 'zh-TW' && kinds[item.type] ? `<span class="notification-kind">${kinds[item.type]}</span>` : '';

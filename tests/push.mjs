@@ -43,8 +43,15 @@ const pushed = () => sent.splice(0).map(({ url }) => url.split('/').at(-1)).sort
 
 globalThis.WebSocketRequestResponsePair = class {};
 const objects = new Map();
+// 物件儲存空間與 alarm：每個物件各自一份，alarm 由 ring() 觸發。
+const storages = new Map();
+const storageOf = name => {
+  if (!storages.has(name)) { const values = new Map(); storages.set(name, { values, alarm: null, get: async key => structuredClone(values.get(key)), put: async (key, value) => { values.set(key, structuredClone(value)); }, delete: async key => values.delete(key), async setAlarm(at) { this.alarm = at; } }); }
+  return storages.get(name);
+};
+const ring = async name => { const storage = storageOf(name), at = storage.alarm; storage.alarm = null; await objects.get(name).alarm(); return at; };
 const REALTIME = { idFromName: name => name, get: name => ({ fetch: async (url, init) => {
-  if (!objects.has(name)) objects.set(name, new AccountRealtime({ setWebSocketAutoResponse() {}, getWebSockets: () => [] }, env));
+  if (!objects.has(name)) objects.set(name, new AccountRealtime({ setWebSocketAutoResponse() {}, getWebSockets: () => [], storage: storageOf(name) }, env));
   return objects.get(name).fetch(new Request(url, init));
 } }) };
 const env = { DB: { prepare: statement, batch }, REALTIME, VAPID_PRIVATE_KEY: JSON.stringify(privateJwk), RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
@@ -199,6 +206,44 @@ for (let i = 0; i < 12; i++) await subscribe(one, await device('many' + i));
 assert.equal((await data(one, '/api/push')).devices, 10, '每帳號最多 10 台');
 await data(one, '/api/push/unsubscribe', { body: { all: true }, status: 200 });
 
+// ---- 測試通知：只給自己、延遲送出、每分鐘一次 ----
+const realNow = Date.now;
+let clock = realNow();
+Date.now = () => clock;
+const test = (cookie, status, body = {}) => data(cookie, '/api/push/test', { body, status });
+const testRows = () => db.prepare("SELECT account_id FROM notifications WHERE type='push.test' ORDER BY id").all().map(item => item.account_id);
+await call(null, '/api/push/test', { body: {}, status: 401 });
+await call(one, '/api/push/test', { status: 405 });
+await call(one, '/api/push/test', { body: {}, from: 'https://evil.invalid', status: 403 });
+assert.equal((await test(one, 409)).error, '還沒有啟用背景推播的裝置，請先啟用這台裝置。');
+await subscribe(one, phone); await subscribe(await signIn('race'), laptop);
+for (const extra of [{ account_id: id.race }, { accounts: [id.race] }, { members: ['m2'] }, { delay: 0 }, { title: 'x' }]) await test(one, 400, extra);
+assert.equal(storages.get(id.one)?.values.size ?? 0, 0, '不合格的要求不會排入');
+const answers1 = await Promise.all([1, 2, 3].map(() => call(one, '/api/push/test', { body: {} })));
+assert.deepEqual(answers1.map(response => response.status).sort(), [202, 429, 429], '一般隊員可用；同時連按只成立一次');
+assert.deepEqual(await answers1.find(response => response.status === 202).json(), { ok: true, delay: 10 });
+assert.deepEqual([pushed(), testRows()], [[], []], '按下當時不送出');
+clock += 10000;
+assert.equal(await ring(id.one), clock, '10 秒後送出');
+assert.deepEqual([pushed(), testRows()], [['one-phone'], [id.one]], '只送給本人');
+clock += 49000;
+assert.match((await test(await signIn('one'), 429)).error, /請 1 秒後再試/, '換一個登入仍是同一個帳號');
+clock += 1000;
+assert.equal(await ring(id.one), clock); assert.equal(storages.get(id.one).values.size, 0, '滿一分鐘後不留資料');
+assert.deepEqual([pushed(), testRows().length], [[], 1]);
+await test(await signIn('race'), 202); await test(one, 202);
+clock += 10000; await ring(id.race); assert.deepEqual(pushed(), ['one-laptop'], '帳號之間互不影響');
+// 等待期間關閉推播或停用帳號：不再送出。
+await data(one, '/api/push/unsubscribe', { body: { all: true }, status: 200 });
+await ring(id.one); assert.deepEqual([pushed(), testRows().filter(value => value === id.one).length], [[], 1]);
+await subscribe(one, phone); clock += 60000; await test(one, 202);
+db.exec("UPDATE accounts SET active=0 WHERE id='" + id.one + "'"); clock += 10000; await ring(id.one);
+assert.deepEqual([pushed(), testRows().filter(value => value === id.one).length], [[], 1]);
+db.exec("UPDATE accounts SET active=1 WHERE id='" + id.one + "'");
+Date.now = realNow;
+await data(one, '/api/push/unsubscribe', { body: { all: true }, status: 200 });
+db.exec("DELETE FROM push_subscriptions WHERE account_id='" + id.race + "'");
+
 // ---- 未設定金鑰、沒有 Durable Object ----
 await subscribe(await signIn('two'), phone);
 delete env.REALTIME;
@@ -208,6 +253,7 @@ env.REALTIME = REALTIME;
 const secret = env.VAPID_PRIVATE_KEY; delete env.VAPID_PRIVATE_KEY;
 assert.equal((await data(one, '/api/push')).key, null);
 await subscribe(one, laptop, 503);
+await test(one, 503);
 assert.equal(await send(['two']), 1, '站內通知照常');
 assert.deepEqual(pushed(), []);
 env.VAPID_PRIVATE_KEY = secret;
@@ -277,7 +323,7 @@ assert.match(html, /彩虹重擊/, '網站內原有品牌保留');
 const clientSource = readFileSync(new URL('modules/notifications/push-client.js', root), 'utf8');
 const never = () => new Promise(() => {});
 const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); };
-function browser({ permission = 'default', ask = async () => 'granted', register, ready, subscribePush, api = {}, standalone = true, language = 'zh-TW', userAgent = 'SamsungBrowser/31.0', supported = true } = {}) {
+function browser({ permission = 'default', ask = async () => 'granted', register, ready, subscribePush, api = {}, standalone = true, language = 'zh-TW', userAgent = 'Android SamsungBrowser/31.0', supported = true } = {}) {
   const calls = [], timers = new Map(), events = new Map();
   let timer = 0, subscription = null;
   const Notification = { permission, requestPermission: () => { calls.push('ask'); return ask(Notification).then(value => (Notification.permission = value)); } };
@@ -291,7 +337,7 @@ function browser({ permission = 'default', ask = async () => 'granted', register
   const context = vm.createContext({ window, document, navigator: supported ? { userAgent, maxTouchPoints: 5, serviceWorker } : { userAgent, maxTouchPoints: 5 }, Notification, matchMedia: () => ({ matches: standalone }), atob, console: { warn() {} },
     localStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
     setTimeout: (work, delay) => { timers.set(++timer, { work, delay }); return timer; }, clearTimeout: key => timers.delete(key),
-    fetch: async path => { calls.push(path); const answer = { '/api/push': { key: publicKey, devices: 0 }, '/api/push/subscribe': { ok: true, devices: 1 }, '/api/push/check': { enabled: true }, '/api/push/unsubscribe': { ok: true, devices: 0 }, ...api }[path];
+    fetch: async path => { calls.push(path); const answer = { '/api/push': { key: publicKey, devices: 0 }, '/api/push/subscribe': { ok: true, devices: 1 }, '/api/push/check': { enabled: true }, '/api/push/unsubscribe': { ok: true, devices: 0 }, '/api/push/test': { ok: true, delay: 10 }, ...api }[path];
       if (answer === 'offline') throw new TypeError('Failed to fetch');
       return { ok: !answer.error, status: answer.error ? 503 : 200, json: async () => answer }; } });
   vm.runInContext(browserI18n(language) + clientSource + '\nglobalThis.devicePush = devicePush;', context);
@@ -313,10 +359,12 @@ assert.equal(await finished, true);
 assert.deepEqual(page.calls, ['ask', 'register', 'subscribe', '/api/push/subscribe']);
 assert.match(page.screens[1], /正在設定背景推播/);
 assert.match(page.push.view(), /設定完成。[\s\S]*已啟用。[\s\S]*data-push="disable"/);
+assert.equal(await page.push.run('test', page.changed), true);
+assert.match(page.push.view(), /約 10 秒後送出，請現在關閉 App[\s\S]*data-push="test">傳送測試通知/);
 await page.push.load();
 assert.match(page.push.view(), /已啟用。/);
 assert.equal(await page.push.run('disable', page.changed), true);
-assert.match(page.push.view(), /已停用背景推播。[\s\S]*data-push="enable"/);
+assert.match(page.push.view(), /已停用背景推播。[\s\S]*data-push="enable"/); assert.doesNotMatch(page.push.view(), /data-push="test"/, '沒有啟用的裝置看不到測試按鈕');
 
 // 2026/12/23 實機問題（Samsung Internet 安裝的 App）：不跳詢問，requestPermission() 也永遠不回覆。
 page = await pressed({ ask: never });
@@ -331,9 +379,11 @@ assert.equal(page.calls.filter(name => name === 'ask').length, 2);
 page.Notification.permission = 'granted'; page.visible();
 assert.deepEqual(await Promise.all([page.done, retry]), [false, true], '從手機設定允許後回來會自動繼續，且只完成一次');
 assert.equal(page.calls.filter(name => name === 'subscribe').length, 1);
-page = await pressed({ ask: never, standalone: false });
-page.elapse(8000);
-assert.match(page.push.view(), /瀏覽器的網站通知設定/);
+for (const [options, expected, excluded] of [[{ standalone: false }, /瀏覽器的網站通知設定/, /Safari/], [{ userAgent: 'Windows NT 10.0' }, /瀏覽器的網站通知設定/, /手機「設定」/], [{ userAgent: 'iPhone' }, /「通知」→「隊務」[\s\S]*Safari/, /Chrome/]]) {
+  page = await pressed({ ask: never, ...options });
+  page.elapse(8000);
+  assert.match(page.push.view(), expected); assert.doesNotMatch(page.push.view(), excluded, '指引依裝置而不同');
+}
 
 // 拒絕、關閉詢問、已允許、不支援。
 page = await pressed({ ask: async () => 'denied' });
@@ -369,7 +419,7 @@ assert.equal(await page.done, false);
 assert.ok(!page.calls.includes('subscribe') && page.push.view() === '');
 
 // 五語：每種狀態都有文字，沒有漏譯。
-for (const language of ['zh-TW', 'en', 'ja', 'th', 'ko']) for (const options of [{ ask: never }, { ask: never, standalone: false }, { ask: async () => 'denied' }, { ask: async () => 'default' }, { subscribePush: never }, {}]) {
+for (const language of ['zh-TW', 'en', 'ja', 'th', 'ko']) for (const options of [{ ask: never }, { ask: never, standalone: false }, { ask: never, userAgent: 'iPhone' }, { ask: async () => 'denied' }, { ask: async () => 'default' }, { subscribePush: never }, {}]) {
   page = await pressed({ ...options, language });
   page.elapse(20000); await settle();
   for (const screen of [...page.screens, page.push.view()]) {
@@ -377,4 +427,4 @@ for (const language of ['zh-TW', 'en', 'ja', 'th', 'ko']) for (const options of 
     if (language !== 'zh-TW') assert.doesNotMatch(screen, /還沒收到|正在|設定完成|推播/, language);
   }
 }
-console.log('通過：推播訂閱隔離、多裝置、換帳號、停用、去重、失效清除、收件人、中性內容、PWA，以及啟用流程的進度、失敗、權限指引與五語。');
+console.log('通過：推播訂閱隔離、多裝置、換帳號、停用、去重、失效清除、收件人、中性內容、PWA，啟用流程的進度、失敗、權限指引與五語，以及只給自己的測試通知。');

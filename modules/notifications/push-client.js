@@ -4,6 +4,8 @@ const devicePush = (() => {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // 通知設定的位置依裝置而不同：iPhone／iPad 主畫面、Android 已安裝的 App，其餘（瀏覽器分頁、電腦安裝）看瀏覽器設定。
+  const place = !installed ? 'browser' : apple ? 'apple' : navigator.userAgent.includes('Android') ? 'android' : 'browser';
   const storageKey = 'rp-push-session';
   const permissionHintAfter = 8000;
   const stepLimit = 20000;
@@ -115,7 +117,10 @@ const devicePush = (() => {
     return t('notifications.push_turned_off');
   }
 
-  const actions = { enable, disable, disableAll, reload: () => read().then(() => '') };
+  // 伺服器約 10 秒後才送出，讓使用者有時間關閉 App；收件人由登入身分決定。
+  const test = () => api('/test', {}).then(({ delay }) => t('notifications.push_test_scheduled', { delay }));
+
+  const actions = { enable, disable, disableAll, test, reload: () => read().then(() => '') };
 
   // changed：狀態改變時由通知清單重新繪製。回傳 false 表示已被下一次操作或登出取代。
   async function run(action, changed) {
@@ -151,9 +156,9 @@ const devicePush = (() => {
       : '<p>' + t('notifications.browser_doesnt_support_push_if_opened') + '</p>');
     if (!state) return loadFailed ? section('<p>' + t('notifications.push_status_unavailable') + '</p>' + action('reload', t('notifications.push_try_again'))) : '';
     if (!state.key) return section('<p>' + t('notifications.push_isnt_available_yet_in_app') + '</p>');
-    if (Notification.permission === 'denied') return section('<p>' + (installed ? t('notifications.push_blocked_in_installed_app') : t('notifications.notifications_blocked_allow_them_for_site')) + '</p>' + others());
-    if (waiting) return section('<p class="notification-push-status" role="status">' + (installed ? t('notifications.push_no_answer_in_installed_app') : t('notifications.push_no_answer_in_browser')) + '</p>' + action('enable', t('notifications.push_try_again'), false));
-    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p>' + action('disable', t('notifications.turn_off_on_device')) + others()
+    if (Notification.permission === 'denied') return section('<p>' + { apple: t('notifications.push_blocked_in_installed_app'), android: t('notifications.push_blocked_in_installed_app'), browser: t('notifications.notifications_blocked_allow_them_for_site') }[place] + '</p>' + others());
+    if (waiting) return section('<p class="notification-push-status" role="status">' + { apple: t('notifications.push_no_answer_on_iphone'), android: t('notifications.push_no_answer_in_installed_app'), browser: t('notifications.push_no_answer_in_browser') }[place] + '</p>' + action('enable', t('notifications.push_try_again'), false));
+    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p>' + '<div class="notification-push-actions">' + action('test', t('notifications.push_send_test')) + action('disable', t('notifications.turn_off_on_device')) + '</div>' + others()
       : '<p>' + t('notifications.off_turn_on_get_reminders_even') + '</p>' + privacy + action('enable', t('notifications.turn_on_for_device'), false) + others());
   }
 

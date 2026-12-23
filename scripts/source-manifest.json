@@ -14,6 +14,7 @@
     "modules/notifications/recipients.js",
     "modules/notifications/schedule.js",
     "modules/notifications/push.js",
+    "modules/notifications/push-test.js",
     "auth/login.js",
     "auth/line-login.js",
     "auth/registration.js",

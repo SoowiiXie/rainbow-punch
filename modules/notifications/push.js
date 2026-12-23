@@ -34,12 +34,15 @@ async function vapidHeader(keys, audience) {
   return 'vapid t=' + token.value + ', k=' + keys.publicKey;
 }
 
+// 目前真的送得到的裝置：帳號啟用，且訂閱屬於現行登入世代。
+const pushDevicesFrom = ' FROM push_subscriptions p JOIN accounts a ON a.id=p.account_id WHERE p.account_id=? AND a.active=1 AND a.must_change=0 AND a.auth_version=p.auth_version';
+const pushDeviceCount = async (db, accountId) => (await sql(db, 'SELECT count(*) AS n' + pushDevicesFrom, accountId).first()).n;
+
 // 送給一個帳號目前有效的所有裝置。由該帳號的 Durable Object 呼叫，每個帳號各自計算請求與 CPU 上限。
 async function pushToAccount(env, accountId) {
   const keys = await vapid(env);
   if (!keys) return;
-  const { results } = await sql(env.DB, 'SELECT p.id,p.endpoint FROM push_subscriptions p JOIN accounts a ON a.id=p.account_id ' +
-    'WHERE p.account_id=? AND a.active=1 AND a.must_change=0 AND a.auth_version=p.auth_version ORDER BY p.id DESC LIMIT ?', accountId, pushDeviceLimit).all();
+  const { results } = await sql(env.DB, 'SELECT p.id,p.endpoint' + pushDevicesFrom + ' ORDER BY p.id DESC LIMIT ?', accountId, pushDeviceLimit).all();
   await Promise.all(results.map(async ({ id, endpoint }) => {
     const { origin, host } = new URL(endpoint);
     try {
@@ -81,11 +84,12 @@ async function pushApi(request, env, path, method, account) {
     return json({ key: (await vapid(env))?.publicKey ?? null, devices: await devices() });
   }
   const action = path.slice('/api/push/'.length);
-  requireValue(['subscribe', 'check', 'unsubscribe'].includes(action), 404, msg('common.feature_wasnt_found'));
+  requireValue(['subscribe', 'check', 'unsubscribe', 'test'].includes(action), 404, msg('common.feature_wasnt_found'));
   requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
-  const allowed = { subscribe: ['endpoint', 'keys'], check: ['endpoint'], unsubscribe: ['endpoint', 'all'] }[action];
+  const allowed = { subscribe: ['endpoint', 'keys'], check: ['endpoint'], unsubscribe: ['endpoint', 'all'], test: [] }[action];
   requireValue(Object.keys(body).every(key => allowed.includes(key)), 400, msg('notifications.push_data_includes_fields_dont_apply'));
+  if (action === 'test') return pushTest(env, account);
   if (action === 'unsubscribe') {
     if (body.all === true) await sql(db, 'DELETE FROM push_subscriptions WHERE account_id=?', account.id).run();
     else await sql(db, 'DELETE FROM push_subscriptions WHERE account_id=? AND endpoint=?', account.id, pushEndpoint(body.endpoint)).run();

@@ -11,7 +11,7 @@
 
 「待辦提醒」（未繳款、缺件）是另一件事，由 [home](../home/README.md) 的 `selfReminders()` 即時計算，不要轉存成通知。
 
-- server.js：`notify()` 與通知 API；recipients.js：收件人輔助函式；push.js：推播訂閱與傳送。
+- server.js：`notify()` 與通知 API；recipients.js：收件人輔助函式；push.js：推播訂閱與傳送；push-test.js：[測試通知](#測試通知)。
 - client.js：頁首鈴鐺；`/api/notifications/count` 另回傳 `name`，以 `rp:account` 事件供個人選單顯示暱稱；push-client.js：這台裝置的推播設定；service-worker.js：輸出 /sw.js。
 - 資料表 `notifications`（0031）：以帳號為對象，`(account_id, event_key)` 唯一。`push_subscriptions`（0032）：一列為一台裝置的一個瀏覽器。
 - schedule.js：共用排程通知與設定 API；admin.js：後台「自動通知」（超管）。見[排程通知](#排程通知)。
@@ -130,6 +130,7 @@ async function feeScheduledNotices(db, window) {
 | `activity.opening`、`activity.closing` | 排程：到達報名開放時間；截止前 24 小時提醒未回覆者。賽事與活動共用，只發一次 | modules/activities/scheduled.js |
 | `dispatch.published`、`dispatch.changed` | 船次公布、異動或取消公布，只通知該船已對應的隊員 | modules/dispatch/published.js |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
+| `push.test` | 使用者在通知面板按「傳送測試通知」，只通知本人 | modules/notifications/push-test.js |
 
 待各模組接入（觸發條件由負責人決定）：
 
@@ -146,6 +147,7 @@ async function feeScheduledNotices(db, window) {
 - `GET /api/notifications?before=<id>`：由新到舊每頁 20 筆，`next` 為下一頁的 `before`。
 - `POST /api/notifications/read`：`{ id }` 單筆，或 `{ through }` 將該筆以前全部標為已讀。
 - `GET /api/push`、`POST /api/push/subscribe`、`check`、`unsubscribe`：這台裝置的推播訂閱，只處理本人的裝置。
+- `POST /api/push/test`：傳測試通知給自己，內容固定為 `{}`；回 202 `{ ok, delay }`、409 沒有啟用推播的裝置、429 一分鐘內已測試過。
 
 ## 背景推播
 
@@ -160,9 +162,22 @@ async function feeScheduledNotices(db, window) {
 - 由各帳號的 Durable Object 傳送，人數多時再由轉送物件逐一喚醒，因此全隊通知不會撞到單次請求的 CPU 與對外連線上限。
 - Service Worker 沒有 `fetch` 事件、不使用 Cache，不會快取頁面、程式或私人資料。日後不要加入離線快取。
 
+### 測試通知
+
+通知面板的「傳送測試通知」，讓使用者自己確認手機收不收得到，也用於實機驗收。所有登入帳號都能用，不限幹部，也不需要連結隊員主檔；這台裝置已啟用推播時才會顯示。
+
+- **收件人只取自 session**：請求帶任何欄位（例如 `account_id`）一律回 400。會送到本人所有已啟用的裝置。
+- **延遲約 10 秒**，讓使用者有時間關閉 App、鎖定螢幕。由該帳號的 `AccountRealtime` 物件設定一次 alarm，等待時照常休眠，關閉 App 也會送出；不使用 Cron 或計時器。
+- **每帳號每分鐘一次**：由同一個物件判斷，換裝置、重新登入或同時連按都算同一次。
+- 送出時走一般的 `notify()`：留下站內通知、更新已開啟的頁面並推播；鎖定畫面仍是固定的「隊務通知」。等待期間登出、停用帳號或關閉推播就不送。
+- 物件儲存空間只暫存帳號 id、時間與是否已送，滿一分鐘由第二次 alarm 刪除。
+- 用量：每次測試約 1 次請求、2 次 alarm 與少量讀寫，加上一則通知，都在免費方案內。
+
+收到站內通知但手機沒有跳出，問題在手機端（通知設定、省電或瀏覽器限制）；兩者都沒有，看 Worker 紀錄的 `Push rejected`、`Push failed`。
+
 ### PWA
 
-`/manifest.webmanifest`（shared/page-shell.js）：名稱「隊務」、灰藍色清單圖示（web/app/），由 `/home` 開啟。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；Samsung Internet 安裝的 App 有收不到推播的公開回報，必要時改用 Chrome 安裝；背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
+`/manifest.webmanifest`（shared/page-shell.js）：名稱「隊務」、灰藍色清單圖示（web/app/），由 `/home` 開啟。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；**Android 建議用 Chrome 安裝**：2026/12/23 在同一支 Galaxy S23 Ultra 上，Samsung Internet 安裝的 App 即使在手機設定允許通知，仍無法啟用推播；Chrome 安裝的可以啟用（是否收到另見驗收清單）。背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
 
 **無法完全隱藏網站身分**：未安裝成主畫面 App 而直接在瀏覽器啟用時，系統可能在通知上顯示網址 `rainbow-punch…workers.dev`；手機的通知設定、瀏覽器紀錄與多工畫面也可能看得到網址或網站畫面。要徹底避免，需改用不含隊名的網域。
 

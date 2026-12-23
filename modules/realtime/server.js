@@ -58,7 +58,7 @@ async function realtimeSend(env, accountIds, message, push = false, direct = fal
 }
 
 // Durable Object。只使用 Hibernation API：閒置時可移出記憶體，連線仍保留，因此不可放計時器或常駐狀態。
-// 沒有使用物件儲存空間；帳號與 session 存在各連線的 attachment。
+// 帳號與 session 存在各連線的 attachment；物件儲存空間只在測試通知期間暫存一筆（見 modules/notifications/push-test.js）。
 class AccountRealtime {
   constructor(state, env) {
     this.state = state;
@@ -83,6 +83,7 @@ class AccountRealtime {
       for (const { reason } of results) if (reason) console.error('Realtime delivery failed', reason.name, reason.message);
       return new Response(null, { status: 204 });
     }
+    if (pathname === '/push-test') return pushTestRequest(this.state.storage, account);
     const sockets = this.state.getWebSockets();
     if (sockets.length >= realtimeSocketLimit) {
       sockets.sort((a, b) => (a.deserializeAttachment()?.at ?? 0) - (b.deserializeAttachment()?.at ?? 0));
@@ -93,6 +94,9 @@ class AccountRealtime {
     server.serializeAttachment({ session: request.headers.get('X-RP-Session'), at: Date.now() });
     return new Response(null, { status: 101, webSocket: client });
   }
+
+  // 平台在設定的時間喚醒物件，等待期間照常休眠。目前只有測試通知使用；一個物件同時只有一個 alarm，另有用途時須先合併。
+  async alarm() { await pushTestAlarm(this.state.storage, this.env); }
 
   // 送出前重新確認每條連線的 session；帳號停用、登出、改密碼、權限變更或逾時者一律關閉，不會收到事件。
   async deliver(account, message) {
