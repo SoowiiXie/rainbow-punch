@@ -123,3 +123,15 @@ for (const role of ['admin', 'super']) {
   assert.equal((await request('/api/admin/theme', { headers: { Cookie: '__Host-rp_session=' + token } })).status, 404);
 }
 console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、競選主題移除與舊資料相容、隊徽與協作署名。');
+
+// 後台各模組的按鈕與表單都要登記在 shared/admin-router.js，漏了會變成按下去沒有反應。
+{
+  const { readFileSync: read, readdirSync: list } = await import('node:fs');
+  const base = new URL('../', import.meta.url);
+  const router = read(new URL('shared/admin-router.js', base), 'utf8');
+  const files = [...list(new URL('modules/', base)).map(name => 'modules/' + name + '/admin-actions.js'), 'auth/admin-actions.js'];
+  for (const file of files) {
+    let source; try { source = read(new URL(file, base), 'utf8'); } catch { continue; }
+    for (const [, action] of source.matchAll(/^ {6}case '([\w-]+)':/gm)) assert.ok(router.includes("'" + action + "':"), file + ' 的 ' + action + ' 沒有登記');
+  }
+}

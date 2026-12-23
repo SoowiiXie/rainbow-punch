@@ -15,6 +15,7 @@
 - client.js：頁首鈴鐺；`/api/notifications/count` 另回傳 `name`，以 `rp:account` 事件供個人選單顯示暱稱；push-client.js：這台裝置的推播設定；service-worker.js：輸出 /sw.js。
 - 資料表 `notifications`（0031）：以帳號為對象，`(account_id, event_key)` 唯一。`push_subscriptions`（0032）：一列為一台裝置的一個瀏覽器。
 - schedule.js：共用排程通知與設定 API；admin.js：後台「自動通知」（超管）。見[排程通知](#排程通知)。
+- 同一個 Cron 也執行 members 的 `runRaceDataClears()`（中斷的賽務資料清除與檔案刪除重試），與自動通知是否啟用無關。
 - 測試 npm run test:notifications、npm run test:push、npm run test:schedule。
 
 ## 新增通知事件

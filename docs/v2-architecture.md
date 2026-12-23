@@ -43,13 +43,13 @@ flowchart TB
 - **單一 Worker、無框架**。`scripts/build.sh` 依 `scripts/source-manifest.json` 把 JS **串接**成 `dist/server/index.js`，前端程式以字串內嵌。同一組（bundle）內的函式與常數不可重名；新檔案要登記 manifest；不可直接改 `dist/`。
 - **頁面**：`shared/page-router.js` 分派網址，`shared/layout.js` 的 `shell()` 產生共用頁首、導覽與頁尾，`shared/page-shell.js` 定義導覽項目與 PWA manifest。隊員頁面的外框是 `modules/members/public.js`，內容由 `client.js` 登入後向 API 取得。
 - **Session**：Cookie `__Host-rp_session`（HttpOnly、SameSite=Strict、12 小時），D1 只存雜湊。從 LINE 等外站導回的第一個請求不帶這個 Cookie，所以頁面一律由前端再確認登入狀態。
-- **R2**：參賽照片與繳款證明，只能經 Worker 驗權後讀取。
+- **R2**：選手證照片、證件附件與繳款證明，只能經 Worker 驗權後讀取。賽務附件的刪除排在 `race_file_deletions`，刪除成功才移除，失敗由排程重試。
 - **MCP**：站主專用。正式路徑是 Sites 轉接站簽章後打 `/_sites/mcp`；Worker 驗簽、防重送後執行 `mcp/server.js`。修改工具 schema 需同步 Sites 轉接站（GPT 負責）。
 - **Service Worker 與 PWA**：`/sw.js` 沒有 fetch 事件、不用 Cache；只有使用者啟用推播時才安裝。詳見 [notifications](../modules/notifications/README.md)。
 
 ## 2. 資料庫
 
-D1（SQLite，外鍵啟用）。目前 migration 到 `0037`；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+D1（SQLite，外鍵啟用）。目前 migration 到 `0038`；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
 
 ### 帳號與隊員
 

@@ -380,7 +380,7 @@ async function siteMcpRaceQuery(env, args) {
       id:e.id, race_id:e.race_id, member_id:e.member_id,
       serial_no:members.get(e.member_id)?.serial_no, nickname:e.member_nickname,
       active:e.member_active, group_name:e.group_name, version:e.version,
-      missing:e.missing, has_photo:e.attachments.length > 0,
+      missing:e.missing, has_photo:e.attachments.some(item => item.kind === 'athlete'),
     })).filter(e => !needle || [e.member_id,e.nickname,String(e.serial_no),
       String(e.serial_no).padStart(3,'0'), '#' + String(e.serial_no).padStart(3,'0')]
       .some(v => String(v ?? '').toLowerCase().includes(needle)));

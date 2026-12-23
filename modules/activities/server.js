@@ -23,11 +23,8 @@ async function memberActivityDetail(db, id, memberId, t) {
   const now = timestamp();
   const view = { ...activityView(activity, mine, now), export: mine?.status === 'joined' && activity.start_date ? calendarExport(activityEvent(activity, now), taipeiToday(now), t) : null };
   if (!activity.race_id || !memberId) return view;
-  // 賽事另附本人資料是否齊全：只有欄位名稱，不含內容。missing 會擋住報名；later 可報名後再補。
-  const { fields, photo } = await memberRaceFields(db, memberId);
-  const missing = ownMissing(fields, true);
-  const ready = fields.filter(field => field.profile_source && !field.missing && (nationalIdRequested || field.field_id !== 'national_id')).map(field => field.label);
-  return { ...view, race: { ready: [...ready, ...(photo ? [msg('common.race_photo')] : [])], missing, later: photo ? [] : [msg('common.race_photo')] } };
+  // 賽事另附本人資料是否齊全：只有欄位名稱，不含內容。missing 會擋住報名。
+  return { ...view, race: await memberRaceState(db, memberId, activity.race_id) };
 }
 
 async function activityCover(env, activity) {
@@ -53,6 +50,7 @@ async function activityApi(request, env, path, method, account) {
   if (own) {
     requireValue(method === 'PUT', 405, msg('common.action_isnt_available_here'));
     await registerSelf(db, account, id, await bodyOf(request));
+    await settleRaceData(env);
     return json({ activity: await memberActivityDetail(db, id, memberId, t) });
   }
   requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
@@ -155,7 +153,9 @@ async function changeActivityStatus(env, activity, body, account) {
   await commitChange(db, sql(db, 'UPDATE activities SET status=?,cancelled_at=?,auto_notify_from=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, cancelled ? now : null, wanted && !cancelled ? now : null, now, activity.id, body.version ?? 0, ...actorBindings(account)),
     account, [cancelled ? 'activity.cancelled' : activity.status === 'draft' ? 'activity.published' : 'activity.restored'], activity.id, undefined,
     // 整場取消時未繳的應收一併取消，已登記的保留並標記待財務處理；恢復舉行時依原報名方案恢復。
-    activityFeeSync(db, activity.id, { reason: 'activity_status', account, now }));
+    [...activityFeeSync(db, activity.id, { reason: 'activity_status', account, now }),
+      ...(cancelled && activity.race_id ? [markRaceDataClear(db, now, 'SELECT member_id FROM race_entries WHERE race_id=?', [activity.race_id], "EXISTS (SELECT 1 FROM activities WHERE id=? AND status='cancelled' AND cancelled_at=?)", [activity.id, now])] : [])]);
+  if (cancelled && activity.race_id) await settleRaceData(env);
   if (!wanted) return;
   const common = { url: '/activities?id=' + activity.id, key: 'activity.' + body.status + ':' + activity.id + ':' + activity.version };
   const where = '「' + activity.title + '」' + activityWhen(activity) + '。';

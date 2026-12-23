@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { completeRaceData } from './race-ready.mjs';
 
 const root = new URL('../', import.meta.url);
 const bundle = readFileSync(new URL('dist/server/index.js', root), 'utf8');
@@ -181,6 +182,7 @@ const old = await device('one-old'), down = await device('one-down'), busy = awa
 for (const item of [old, down, busy]) await subscribe(one, item);
 answers.set(old.endpoint, 410); answers.set(down.endpoint, 'down'); answers.set(busy.endpoint, 429);
 const errors = []; const errorLog = console.error; console.error = (...args) => errors.push(args.join(' '));
+completeRaceData(db);
 const race = await data(owner, '/api/admin/races', { body: { name: '合成賽事' }, status: 201 });
 await call(owner, '/api/admin/races/' + race.id + '/entries', { body: { member_ids: ['m1'] }, status: 200 });
 console.error = errorLog;

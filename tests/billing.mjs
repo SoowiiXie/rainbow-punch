@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { completeRaceData } from './race-ready.mjs';
 
 const RealDate = Date;
 let clock;
@@ -186,6 +187,8 @@ const raceId = uuid(900);
 db.prepare("INSERT INTO race_events(id,name,groups_json,created_at,updated_at) VALUES (?,'既有賽事','[]','t','t')").run(raceId);
 db.prepare("INSERT INTO race_entries(id,race_id,member_id,interest_status,created_at,updated_at) VALUES (?,?,'m1','interested','t','t')").run(uuid(901), raceId);
 db.prepare("INSERT INTO race_officers(race_id,account_id,assigned_by,created_at) VALUES (?,?,'t','t')").run(raceId, accountId('officer'));
+// 資料不齊：本人、幹部、後台名單與 MCP 都不能成立，也不產生應收；見 tests/race-data.mjs。
+completeRaceData(db);
 let { activity: cup } = await call('race', admin, 201, { kind: 'race', title: '合成盃', race_id: raceId, start_date: '2027-03-20', registration_closes_at: '2027-02-01T12:00' });
 await settings('events', cup.id, { mode: 'free' }, 403);
 await settings('officer', cup.id, { mode: 'priced', options: [{ name: 'A 組', amount: 500 }, { name: 'B 組', amount: 700 }] });

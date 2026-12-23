@@ -95,7 +95,7 @@ const change = async (target, dates, body) => { const detail = await call('coach
 assert.equal(db.prepare("SELECT title FROM notifications WHERE type='practice.signup_opened' LIMIT 1").get().title, '練習意願即將開放填寫');
 const before = total();
 assert.deepEqual(await tick('2027-01-06T20:00'), [], '停用時不發送');
-assert.deepEqual([queries, writes], [1, 0], '停用時只讀一次設定');
+assert.deepEqual([queries, writes], [2, 0], '停用時只讀一次設定，另一次確認沒有待清除的賽務資料');
 
 // ---- 到達開放時間：合併為一則、只通知啟用中的隊員、不重複、不補發啟用前的事件 ----
 assert.equal((await setMode('on')).mode, 'on');
@@ -237,7 +237,7 @@ assert.deepEqual(await tick('2027-04-27T12:00'), []);
 // ---- 空執行與失敗 ----
 await setMode('on');
 await tick('2027-05-10T10:00');
-for (const time of ['10:15', '10:30', '10:45']) { assert.deepEqual(await tick('2027-05-10T' + time), []); assert.equal(writes, 0, '空執行不寫資料庫'); assert.equal(queries, 3); }
+for (const time of ['10:15', '10:30', '10:45']) { assert.deepEqual(await tick('2027-05-10T' + time), []); assert.equal(writes, 0, '空執行不寫資料庫'); assert.equal(queries, 4); }
 await tick('2027-05-10T11:01'); assert.equal(writes, 1, '每小時最多一次執行紀錄');
 at('2027-05-11T10:00');
 const log = console.error; console.error = () => {};

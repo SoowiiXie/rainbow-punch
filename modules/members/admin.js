@@ -1,11 +1,14 @@
 function memberProfileForm(member = {}) {
   return `<form class="admin-form" data-form="member-profile" data-id="${esc(member.member_id)}" data-version="${esc(member.version ?? 0)}" data-member-version="${esc(member.member_version)}">
 <div class="form-grid"><label>${t('common.full_name')}<input name="name" maxlength="100" value="${esc(member.name)}" placeholder="${t('members.legal_name_optional')}"></label>
+<label>${t('common.nationality')}<select name="nationality"><option value="">${t('common.not_set')}</option>${nationalityCodes.map(code => `<option value="${code}"${member.nationality === code ? ' selected' : ''}>${esc(nationalityName(code, i18nLanguage()))}</option>`).join('')}</select></label>
+<label>${t('common.sex')}<select name="sex">${[['', t('common.not_set')], ['male', t('common.male')], ['female', t('common.female')]].map(([value, label]) => `<option value="${value}"${(member.sex ?? '') === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
 <label>${t('common.national_id_arc_number')}<input name="national_id" maxlength="20" value="${esc(member.national_id)}" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
 <label>${t('common.phone')}<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="${t('members.mobile_number')}"></label>
 <label>${t('common.emergency_contact')}<input name="emergency_contact_name" maxlength="100" value="${esc(member.emergency_contact_name)}" placeholder="${t('common.full_name')}"></label>
 <label>${t('common.emergency_contact_phone')}<input name="emergency_contact_phone" maxlength="40" value="${esc(member.emergency_contact_phone)}" placeholder="${t('members.phone')}"></label>
-<label>${t('common.date_birth')}<input name="birthday" type="date" value="${esc(member.birthday)}"></label></div>
+<label>${t('common.date_birth')}<input name="birthday" type="date" value="${esc(member.birthday)}"></label>
+<label>${t('common.address')}<input name="address" maxlength="300" value="${esc(member.address)}" autocomplete="off"></label></div>
 <label>${t('common.notes')}<textarea name="notes" rows="2" maxlength="1200" placeholder="${t('members.optional_race_notes')}">${esc(member.notes)}</textarea></label>
 <small>${t('members.race_details_kept_long_term_filled')}</small>
 <p><small>${t('members.race_details_last_updated')}${member.updated_at ? esc(i18nDateTime(member.updated_at, 'medium')) : t('members.not_entered_yet')}</small></p>
@@ -143,7 +146,7 @@ function editMember(member = {}) {
 
 function memberAttachmentList(attachments) {
   if (!attachments.length) return '<div class="attachment-placeholder">' + t('common.no_photo_yet') + '</div><p>' + t('members.member_has_no_race_photo_yet') + '</p>';
-  return `<ul class="admin-list">${attachments.map(item => `<li><h3>${t('members.race_photo')}</h3><p><small>${esc(item.filename)}<br>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · ${t('members.uploaded_by_uploaded_by', { uploaded_by: esc(item.uploaded_by) })}</p>
+  return `<ul class="admin-list">${attachments.map(item => `<li><h3>${{ id_front: t('common.id_front'), id_back: t('common.id_back') }[item.kind] ?? t('members.race_photo')}</h3><p><small>${esc(item.filename)}<br>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · ${t('members.uploaded_by_uploaded_by', { uploaded_by: esc(item.uploaded_by) })}</p>
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" alt="${t('common.preview_filename', { filename: esc(item.filename) })}" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}" download>${t('common.download_race_photo')}</a>
 <button class="danger" type="button" data-action="delete-member-attachment" data-id="${esc(item.id)}" data-member-id="${esc(session.profileAttachmentMemberId)}">${t('common.delete_race_photo')}</button></div></li>`).join('')}</ul>`;
@@ -179,13 +182,13 @@ async function loadMemberRaces(memberId) {
   }
 }
 
-// 證號只在開啟單一隊員時讀取，不隨清單下載。
+// 證號與地址只在開啟單一隊員時讀取，不隨清單下載。
 async function editMemberProfile(member) {
   const editor = document.querySelector('#member-profile-editor');
   session.profileAttachmentMemberId = member.member_id;
-  const { national_id } = await api('/admin/member-profiles/' + encodeURIComponent(member.member_id));
+  const { national_id, address } = await api('/admin/member-profiles/' + encodeURIComponent(member.member_id));
   if (!editor.isConnected || session.profileAttachmentMemberId !== member.member_id) return;
-  member = { ...member, national_id };
+  member = { ...member, national_id, address };
   editor.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>${memberProfileForm(member)}
 <div id="member-race-link-result"></div>
 <div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>

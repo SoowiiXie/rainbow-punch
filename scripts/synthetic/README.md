@@ -40,7 +40,7 @@ node scripts/synthetic/members.mjs cleanup --local --apply
 
 | 帳號 | 用途 |
 |---|---|
-| syn-member-001 | 一般隊員，資料完整（只缺照片）、已繳費 |
+| syn-member-001 | 一般隊員，資料完整（缺選手證照片，上傳前不能報名賽事）、已繳費 |
 | syn-member-002 | 一般隊員，兩場賽事缺件、有待繳款項、通知較多 |
 | syn-member-003 | 無功能權限的幹部 |
 | syn-member-004 | 排船 |

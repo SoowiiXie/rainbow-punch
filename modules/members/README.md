@@ -8,10 +8,58 @@
 - 測試 npm run test:races、npm run test:dispatch、npm run test:line、npm run test:portal。正式個資的可見範圍及保留方式依站主會議決議。
 - `dispatch_members` 是全站共用隊員主檔；可沒有登入帳號。2.0 起帳號以 `accounts.member_id` 對應（見 [auth](../../auth/README.md)），已連結帳號的主檔不可刪除。
 - self.js：本人資料 `GET/PATCH /api/me`、`/api/me/photo`。隊員主鍵一律取自 session；只寫有送出的欄位，版本衝突回 409；稽核 `member.self_updated` 只記欄位名稱。讀寫為 `selfView()`、`writeSelf()`，LINE Bot 也用同一份。client.js 為上述頁面的前端（輸出 /members.js），一律登入後才向 API 取資料。
-- privacy.js：`nationalIdRequested`，個資告知定案前為 false，隊員端不催填證號；定案後改為 true。
+- privacy.js：`raceCollects`，證號、地址、證件正反面是否開始收集；定案前都是 false。見[下方](#註冊欄位賽務資料保留與清除7-1150038)。
 - claims.js：`POST/DELETE /api/admin/member-profiles/:id/claim`（僅超管）與 /claim/<token>。連結預設 7 天、一次性、只存雜湊；開啟不消耗，完成註冊才標記使用。
 - 社群帳號：`line_contact_id`（好友搜尋 ID，與登入用的 `line_sub` 無關）與 `instagram_account`。舊 `social_type`／`social_account` 保留 0029 移轉當下內容，程式不再讀寫；API 仍接受舊格式輸入，只更新對應的一種。LINE 官方沒有開啟個人好友頁的連結，後台採複製 ID 並開啟加好友畫面。
 - 證號 `member_profiles.national_id`：身分證與新舊式居留證共用，只檢查 10 碼格式，不驗檢查碼。完整號碼只出現在本人頁、超管單一隊員賽務資料與賽事 CSV；賽事名單遮罩、隊員清單只有有無、提醒只列欄位名稱，不進 MCP、業務匯出與稽核。
 - 查詢主檔給排船等一般幹部功能時用 `dispatchMemberColumns`，不要用 `SELECT *`，避免帶出社群帳號。
 - 權限：清單 `GET /api/admin/member-profiles` 供 member_management、race、dispatch，欄位依權限不同（`memberListFields`）；單筆賽務資料、照片、歷史賽事需 race；認領連結與 Bot 解除綁定限超管。
 - `GET /api/me/home` 由 self.js 分派，內容在 [home](../home/README.md)；首頁畫面也在該模組。
+
+## 註冊欄位、賽務資料保留與清除（7-11.5，`0038`）
+
+維護：阿水（隊員資料、登入、清除機制）。哪些資料是參賽必要、送件管理由賽事模組決定，見 [races](../races/README.md#報名前檢查與送件7-115)。
+
+**註冊**
+
+| 分類 | 必填 | 選填 |
+|---|---|---|
+| 基本與聯絡 | 暱稱、大約體重、槳側、LINE ID、個人聯絡電話 | Instagram、緊急聯絡人姓名與電話 |
+| 賽務 | 證件姓名、國籍、生理性別、生日 | 證號、居住地址、證件正反面、選手證照片 |
+
+- 後端檢查在 `auth/registration.js` 的 `registerRequired`。認領既有主檔時，主檔已有的欄位可留空沿用；畫面只顯示「已有哪些欄位」，不顯示內容。
+- 照片在帳號建立後才上傳，失敗不影響註冊，會請本人到「我的資料」重傳。
+- 既有隊員缺少新欄位時照常登入與使用；LINE ID 與聯絡電話填過後不能改成空白，沒填過的不強迫補。
+- **LINE ID 必填的已知問題**：LINE 不提供公開 ID，登入只會得到 `line_sub`，兩者不能互相替代。沒有設定 LINE ID 的人會卡在這一欄，須先到 LINE 設定；ID 設定後不能更改，也無法驗證是否填對。若隊員大會現場有人因此無法註冊，請站主決定是否改為選填（移除 `registerRequired` 的 `line_contact_id`，前端 `contactFields` 的必填會一起改），不要填假的 ID。
+- 國籍存 ISO 3166-1 兩碼（nationality.js），名稱由瀏覽器依語言顯示，不另存翻譯。性別存 `male`、`female`，資料庫沒有寫死選項，日後可在程式增加。
+- 證號仍只接受 10 碼的身分證／居留證格式；外籍證件與護照尚未定案，沒有的人留空即可。
+
+**附件**：`member_race_attachments.kind` 為 `athlete`（選手證照片，即原參賽照片）、`id_front`、`id_back`，每種保留一份。本人上傳 `POST /api/me/photo?kind=`；幹部只能代傳選手證照片。
+
+**是否開始收集證號、地址、證件**：privacy.js 的 `raceCollects`，四項目前都是 `false`＝選填、不催收、不擋報名。個資告知定案後把需要的項目改為 `true`，報名檢查、提醒、缺件、頁面說明與單場賽務的可見範圍會一起生效。這是全站設定，若各賽事要求不同須另行規劃。
+
+**保留選擇**：`PUT /api/me/race-data`，存 `member_profiles.race_data_retention`。
+
+| 值 | 意思 |
+|---|---|
+| 空白 | 還沒選擇，視同保留 |
+| `keep` | 持續保留 |
+| `files` | 送件後清除選手證照片與證件正反面 |
+| `all` | 送件後清除證件姓名、國籍、生理性別、生日、證號、地址與全部附件 |
+
+**清除規則**（retention.js）
+
+1. 觸發：賽務確認送件、本人或幹部取消報名、移出名單、整場取消。只回覆「不參加」不算取消。
+2. 條件：該隊員**沒有任何**「名單上、尚未送件、活動未取消」的賽事，而且選擇 `files` 或 `all`。選擇本身不會立即清除，也不會在沒有觸發時定時清除。
+3. 觸發的操作與「待清除」標記（`race_data_clear_due_at`）寫在同一個交易，隨後立即執行；中斷時由每 15 分鐘的排程接手。執行前再確認一次，期間又報名就取消這次清除。
+4. 選擇會持續有效：重新填寫、下一次全部送件後會再清除一次。
+5. 本人可隨時按「立即清除」（`POST /api/me/race-data/clear`）。還有待送件賽事時拒絕並列出賽事，請本人先取消報名或聯絡賽務。
+6. 待送件期間，必要欄位與選手證照片可以更正或換檔，不能改成空白或刪除；幹部修改也相同。
+
+保留的內容：帳號、LINE 登入、編號、暱稱、LINE ID、Instagram、體重、槳側、聯絡電話、緊急聯絡人、賽務備註，以及參賽、出席、排船、繳費與稽核紀錄。清除不刪除 `member_profiles` 整筆。
+
+**檔案刪除**：附件標記刪除時，物件名稱同時寫入 `race_file_deletions`；R2 真的刪除成功才移除該列。失敗會累計 `attempts` 並由排程重試，畫面顯示「還有幾個檔案尚未刪除」，不會顯示已全部清除。查詢未完成的項目：`SELECT count(*), max(attempts) FROM race_file_deletions`。清除會連同舊表 `race_attachments` 的檔案一起處理，檔名也會移除。
+
+**清除不到的範圍**：已交付主辦單位的資料、幹部下載的 CSV 與照片、尚未到期的備份與 D1 Time Travel。從備份還原後，要重新處理備份之後的清除，見 [備份還原](../../docs/backup-restore.md)。
+
+稽核：`member_race_data.retention_updated`、`member_race_data.clear_requested`、`member_race_data.purged`，只記隊員 ID 與範圍。測試 `npm run test:race-data`。

@@ -1,4 +1,5 @@
-// R1: member-owned photos in private R2. D1 stores metadata only.
+// R1: member-owned files in private R2. D1 stores metadata only.
+// kind：athlete 選手證照片、id_front／id_back 證件正反面；每種各保留一份有效檔案。
 // A race officer can access a photo only through an assigned race with
 // that member currently enrolled; the super-only member route does not
 // depend on any race. Object keys and audit details contain no filenames.
@@ -8,7 +9,7 @@ const raceAttachmentTypes = {
   'image/png': { extension: 'png', magic: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] },
   'application/pdf': { extension: 'pdf', magic: [0x25, 0x50, 0x44, 0x46, 0x2D] }, // %PDF-
 };
-const raceAttachmentColumns = 'a.id,a.member_id,a.object_key,a.filename,a.content_type,' +
+const raceAttachmentColumns = 'a.id,a.member_id,a.kind,a.object_key,a.filename,a.content_type,' +
   'a.size,a.status,a.uploaded_by,a.created_at,a.updated_at,a.deleted_at';
 
 function requireAttachmentBucket(env) {
@@ -21,7 +22,7 @@ function requireAttachmentBucket(env) {
 
 function attachmentAudit(db, actor, action, raceId, attachment) {
   return sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
-    actor, timestamp(), action, raceId, JSON.stringify({ attachment_id: attachment.id,
+    actor, timestamp(), action, raceId, JSON.stringify({ attachment_id: attachment.id, kind: attachment.kind,
       size: attachment.size, content_type: attachment.content_type }));
 }
 
@@ -55,39 +56,41 @@ async function validatedAttachmentUpload(request, { label = msg('members.race_ph
   return { bytes, filename, contentType: file.type, extension: type.extension };
 }
 
-async function storeRaceAttachment(env, db, raceId, entry, upload, actor) {
+const queueRaceFile = (db, attachment, now) => sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', attachment.object_key, attachment.member_id, now);
+
+async function storeRaceAttachment(env, db, raceId, entry, upload, actor, kind = 'athlete') {
   const bucket = requireAttachmentBucket(env);
   const id = crypto.randomUUID();
   const objectKey = 'race-attachments/members/' + id + '.' + upload.extension;
   const now = timestamp();
-  const attachment = { id, member_id: entry.member_id, object_key: objectKey,
+  const attachment = { id, member_id: entry.member_id, kind, object_key: objectKey,
     filename: upload.filename, content_type: upload.contentType, size: upload.bytes.length,
     status: 'active', uploaded_by: actor, created_at: now, updated_at: now, deleted_at: null };
   const replaced = (await sql(db, 'SELECT ' + raceAttachmentColumns +
-    " FROM member_race_attachments a WHERE a.member_id=? AND a.status='active'", entry.member_id).all()).results;
+    " FROM member_race_attachments a WHERE a.member_id=? AND a.kind=? AND a.status='active'", entry.member_id, kind).all()).results;
   await bucket.put(objectKey, upload.bytes, { httpMetadata: { contentType: upload.contentType } });
   try {
     // Retire only the rows observed above. The partial unique index rejects
     // overlapping uploads instead of silently leaving two active photos.
     await db.batch([
       ...replaced.flatMap(old => [
-        sql(db, "UPDATE member_race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
+        sql(db, "UPDATE member_race_attachments SET status='deleted',filename='deleted',deleted_at=?,updated_at=? " +
           "WHERE id=? AND status='active'", now, now, old.id),
+        queueRaceFile(db, old, now),
         attachmentAudit(db, actor, 'race_attachment.deleted', raceId, old),
       ]),
-      sql(db, 'INSERT INTO member_race_attachments (id,member_id,object_key,filename,content_type,' +
-        'size,status,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-        id, entry.member_id, objectKey, upload.filename, upload.contentType,
+      sql(db, 'INSERT INTO member_race_attachments (id,member_id,kind,object_key,filename,content_type,' +
+        'size,status,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        id, entry.member_id, kind, objectKey, upload.filename, upload.contentType,
         upload.bytes.length, 'active', actor, now, now),
       attachmentAudit(db, actor, 'race_attachment.uploaded', raceId, attachment),
     ]);
   } catch (error) {
-    try { await bucket.delete(objectKey); } catch { /* orphan cleanup is in the launch checklist */ }
+    // 沒有寫入成功的新檔也要刪掉；刪不掉就排入重試。
+    try { await bucket.delete(objectKey); } catch { await queueRaceFile(db, attachment, now).run(); }
     throw error;
   }
-  for (const old of replaced) {
-    try { await bucket.delete(old.object_key); } catch { /* orphan cleanup is in the launch checklist */ }
-  }
+  if (replaced.length) await flushRaceFiles(env);
   return attachment;
 }
 
@@ -110,23 +113,22 @@ async function downloadRaceAttachment(env, attachment, inline = false) {
       ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(attachment.filename) } });
 }
 
-// Soft-delete first so access is revoked immediately, then remove the R2
-// object. If object removal fails the row stays deleted (undownloadable)
-// and the orphan is reported for manual cleanup.
+// 先標記刪除（立即無法下載）並排入刪除，再刪 R2 物件；物件刪除失敗時回報 object_deleted: false，由排程重試。
+// 賽事還需要的檔案不能刪成空白，要改用上傳新檔取代。
 async function deleteRaceAttachment(env, db, attachment, actor, auditTarget) {
-  const bucket = requireAttachmentBucket(env);
+  requireAttachmentBucket(env);
   requireValue(attachment.status === 'active', 404, msg('common.race_photo_not_found'));
+  const needed = raceNeeds(attachment.kind);
+  if (needed) await requireNoPendingRace(db, attachment.member_id);
   const now = timestamp();
   const results = await db.batch([
-    sql(db, "UPDATE member_race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
-      "WHERE id=? AND status='active'", now, now, attachment.id),
-    attachmentAudit(db, actor, 'race_attachment.deleted', auditTarget, attachment),
+    sql(db, "UPDATE member_race_attachments SET status='deleted',filename='deleted',deleted_at=?,updated_at=? " +
+      "WHERE id=? AND status='active'" + (needed ? ' AND NOT ' + hasPendingRace('member_race_attachments.member_id') : ''), now, now, attachment.id),
+    sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) SELECT ?,?,? WHERE changes()=1 ON CONFLICT DO NOTHING', attachment.object_key, attachment.member_id, now),
+    sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,'race_attachment.deleted',?,? WHERE changes()=1",
+      actor, now, auditTarget, JSON.stringify({ attachment_id: attachment.id, kind: attachment.kind, size: attachment.size, content_type: attachment.content_type })),
   ]);
+  if (needed && results[0].meta.changes !== 1) await requireNoPendingRace(db, attachment.member_id);
   requireValue(results[0].meta.changes === 1, 409, msg('common.race_photo_has_been_deleted'));
-  let objectDeleted = true;
-  try { await bucket.delete(attachment.object_key); } catch { objectDeleted = false; }
-  return { ok: true, object_deleted: objectDeleted };
+  return { ok: true, object_deleted: await flushRaceFiles(env) };
 }
-
-// Admin attachment API: assigned officers and super admins, same gate as
-// entries/links. List/upload are per entry; download/delete per attachment.

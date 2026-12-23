@@ -22,7 +22,7 @@ function activityWindow(activity, mine, now) {
 // wanted：[{ member_id, status, entry_id?, fee_option_id? }]。狀態沒變的略過，回傳實際變更。整批一起成功或失敗：
 // 1. 活動版本與每人的報名版本都沒被別人改過才寫入；2. 每個變化寫一列異動紀錄；3. 賽事名單依寫入後的報名狀態增減；4. 應收依報名狀態與當下方案更新。
 // source：member 本人、staff 幹部、mcp 站主。condition 為呼叫端額外要在同一交易確認的條件。
-async function saveRegistrations(db, account, activity, wanted, { source, condition = '1', bindings = [] }) {
+async function saveRegistrations(db, account, activity, wanted, { source, condition = '1', bindings = [], sample = false }) {
   const now = timestamp();
   const prior = new Map((await sql(db, 'SELECT member_id,status,version,fee_option_id,fee_option_name,fee_amount FROM activity_registrations WHERE activity_id=? AND member_id IN (SELECT value FROM json_each(?))',
     activity.id, JSON.stringify(wanted.map(item => item.member_id))).all()).results.map(row => [row.member_id, row]));
@@ -34,15 +34,18 @@ async function saveRegistrations(db, account, activity, wanted, { source, condit
       fee_option_id: option?.id ?? null, fee_option_name: option?.name ?? null, fee_amount: option?.amount ?? null };
   });
   if (!changes.length) return [];
+  // 賽事報名：資料不齊就不成立，也不會產生應收；下方寫入條件再確認一次，避免同時清除或修改資料。
+  const joining = activity.race_id && !sample ? changes.filter(item => item.status === 'joined').map(item => item.member_id) : [];
+  await requireRaceReady(db, joining, { self: source === 'member' });
   const payload = JSON.stringify(changes);
   const field = name => "json_extract(e.value,'$." + name + "')";
   const actor = [account.username, now];
   const writes = [
     sql(db, 'INSERT INTO activity_registrations (activity_id,member_id,status,fee_option_id,fee_option_name,fee_amount,responded_at,updated_at,updated_by_account_id) SELECT ?,' + ['member_id', 'status', 'fee_option_id', 'fee_option_name', 'fee_amount'].map(field).join(',') + ',?,?,? FROM json_each(?) e ' +
       'WHERE EXISTS (SELECT 1 FROM activities WHERE id=? AND version=?) AND COALESCE((SELECT version FROM fee_activities WHERE activity_id=?),0)=? AND NOT EXISTS (SELECT 1 FROM json_each(?) q LEFT JOIN dispatch_members m ON m.id=json_extract(q.value,\'$.member_id\') ' +
-      "LEFT JOIN activity_registrations v ON v.activity_id=? AND v.member_id=m.id WHERE m.id IS NULL OR COALESCE(v.version,0)<>json_extract(q.value,'$.version')) AND " + condition + ' AND ' + actorGuard +
+      "LEFT JOIN activity_registrations v ON v.activity_id=? AND v.member_id=m.id WHERE m.id IS NULL OR COALESCE(v.version,0)<>json_extract(q.value,'$.version')) AND " + (joining.length ? 'NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value NOT IN ' + raceReadyMembers + ') AND ' : '') + condition + ' AND ' + actorGuard +
       ' ON CONFLICT(activity_id,member_id) DO UPDATE SET status=excluded.status,fee_option_id=excluded.fee_option_id,fee_option_name=excluded.fee_option_name,fee_amount=excluded.fee_amount,updated_at=excluded.updated_at,updated_by_account_id=excluded.updated_by_account_id,version=activity_registrations.version+1',
-      activity.id, now, now, account.id, payload, activity.id, activity.version, activity.id, activityFeeOf(activity)?.version ?? 0, payload, activity.id, ...bindings, ...actorBindings(account)),
+      activity.id, now, now, account.id, payload, activity.id, activity.version, activity.id, activityFeeOf(activity)?.version ?? 0, payload, activity.id, ...(joining.length ? [JSON.stringify(joining)] : []), ...bindings, ...actorBindings(account)),
     sql(db, 'INSERT INTO activity_registration_changes (activity_id,member_id,registration_version,previous_status,next_status,fee_option_name,fee_amount,group_name,source,changed_at,actor_account_id) ' +
       'SELECT ?,' + field('member_id') + ',' + field('version') + '+1,' + field('previous') + ',' + ['status', 'fee_option_name', 'fee_amount'].map(field).join(',') + ',(SELECT n.group_name FROM race_entries n WHERE n.race_id=? AND n.member_id=' + field('member_id') + '),?,?,? FROM json_each(?) e WHERE changes()=?',
       activity.id, activity.race_id, source, now, account.id, payload, changes.length),
@@ -57,7 +60,9 @@ async function saveRegistrations(db, account, activity, wanted, { source, condit
       sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'race_entry.removed',? WHERE changes()>0", ...actor, activity.race_id),
       sql(db, "INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) SELECT " + field('entry_id') + ',?,' + field('member_id') + ",'interested',?,?,? FROM json_each(?) e WHERE " + field('member_id') + ' IN (' + joined + ') ON CONFLICT(race_id,member_id) DO NOTHING',
         activity.race_id, now, now, now, payload, activity.id),
-      sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'race_entry.created',? WHERE changes()>0", ...actor, activity.race_id));
+      sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'race_entry.created',? WHERE changes()>0", ...actor, activity.race_id),
+      // 取消報名（不含原本就沒報名、只回覆不參加的人）後若已沒有其他待送件賽事，依本人選擇標記清除賽務資料；呼叫端完成後以 settleRaceData() 執行。
+      markRaceDataClear(db, now, "SELECT member_id FROM activity_registration_changes WHERE activity_id=? AND changed_at=? AND previous_status='joined' AND next_status='declined'", [activity.id, now]));
   }
   writes.push(...activityFeeSync(db, activity.id, { reason: 'registration', account, now }));
   const results = await db.batch(writes);
@@ -83,8 +88,6 @@ async function registerSelf(db, account, activityId, body) {
   requireValue(joining ? window.can_join : window.can_decline, 409, { cancelled: msg('activities.activity_was_cancelled'), not_open: msg('activities.registration_isnt_open_yet'), closed: mine ? msg('activities.deadline_for_changes_has_passed_contact') : msg('activities.registration_has_closed') }[window.state] ?? msg('activities.deadline_for_changes_has_passed_contact'));
   if (joining) {
     requireValue((await currentMember(db, account)).active, 403, msg('activities.member_status_currently_inactive_so_cant'));
-    const missing = activity.race_id ? await memberRaceMissing(db, memberId) : [];
-    requireValue(!missing.length, 400, msg('activities.before_registering_for_race_complete_missing', { missing: missing }));
   }
   if (joining) {
     const fee = activityFeeOf(activity);

@@ -19,8 +19,20 @@ function validatedMemberProfile(body) {
     birthday = body.birthday;
   }
   const notes = optionalProfileText(body.notes, 1200, msg('members.race_notes'));
-  return [contact, emergencyName, emergencyPhone, birthday, notes];
+  return { contact, emergency_contact_name: emergencyName, emergency_contact_phone: emergencyPhone, birthday, notes, ...raceIdentity(body) };
 }
+
+// 國籍、生理性別、居住地址、證號。證號以外不檢查格式；外籍證件的規則尚未定案。
+const raceSexes = ['male', 'female'];
+function raceIdentity(body) {
+  const choice = (value, allowed, text) => { requireValue(!value || allowed.includes(value), 400, text); return value || null; };
+  return { nationality: choice(body.nationality, nationalityCodes, msg('members.choose_nationality')), sex: choice(body.sex, raceSexes, msg('members.choose_sex')),
+    address: optionalProfileText(body.address, 300, msg('common.address')), national_id: nationalIdOf(body.national_id) };
+}
+
+// 賽事還需要的必要欄位不能改成空白：回傳這次會被清空、而且目前有值的欄位。
+const raceProfileFieldOf = { emergency_contact_name: 'emergency_name', emergency_contact_phone: 'emergency_phone' };
+const raceBlanks = (current, next) => Object.keys(next).filter(key => (raceProfileFieldOf[key] ?? key) in raceDataColumns && raceNeeds(raceProfileFieldOf[key] ?? key) && current?.[key] && !next[key]);
 
 // Member-profile photo route is super-only and has no race dependency.
 async function memberAttachmentsApi(request, env, method, memberId, account, attachmentId) {
@@ -53,7 +65,7 @@ async function memberRacesApi(request, db, method, memberId, account) {
     'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
     'WHERE e.member_id=? ORDER BY r.created_at, r.id', memberId).all();
   const photo = await sql(db,
-    "SELECT id FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
+    "SELECT id FROM member_race_attachments WHERE member_id=? AND kind='athlete' AND status='active'", memberId).first();
   const races = [];
   for (const entry of entries.results) {
     races.push({ race_id:entry.race_id, race_name:entry.race_name, entry_id:entry.id,
@@ -77,7 +89,7 @@ async function memberLineUnbindApi(db, method, memberId, account) {
 const memberListFields = {
   base: ['member_id', 'serial_no', 'nickname', 'weight', 'preference', 'active', 'member_version', 'member_updated_at'],
   member_management: ['name', 'line_contact_id', 'instagram_account', 'registered'],
-  race: ['name', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'has_national_id', 'notes', 'version', 'created_at', 'updated_at',
+  race: ['name', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'nationality', 'sex', 'has_national_id', 'has_address', 'notes', 'version', 'created_at', 'updated_at',
     'has_profile', 'latest_image_attachment_id', 'has_attachment'],
 };
 function memberListView(row, account) {
@@ -93,7 +105,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
     const rows = await sql(db,
       'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.line_contact_id,m.instagram_account,' +
       'm.updated_at AS member_updated_at,m.version AS member_version,' +
-      'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,(p.national_id IS NOT NULL) AS has_national_id,p.notes,' +
+      'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.nationality,p.sex,(p.national_id IS NOT NULL) AS has_national_id,(p.address IS NOT NULL) AS has_address,p.notes,' +
       'p.version,p.created_at,p.updated_at,' +
       'lb.bound_at AS line_bound_at,lb.display_name AS line_name,lb.picture_url AS line_picture,' +
       'a.username AS account_username,a.role AS account_role,a.active AS account_active,l.line_name AS account_line_name,' +
@@ -109,7 +121,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
     // 只有 PDF 的隊員不可被佔位誤標成「無照片」，故一併回傳是否有附件。
     const attachments = await sql(db,
       'SELECT a.member_id,a.id,a.content_type FROM member_race_attachments a ' +
-      "WHERE a.status='active' " +
+      "WHERE a.status='active' AND a.kind='athlete' " +
       'ORDER BY a.created_at DESC, a.id DESC').all();
     const latestImage = new Map();
     const withAttachment = new Set();
@@ -118,23 +130,23 @@ async function memberProfileApi(request, db, method, memberId, account) {
       if (item.content_type.startsWith('image/') && !latestImage.has(item.member_id)) latestImage.set(item.member_id, item);
     }
     return json({ members: rows.results.map(row => memberListView({ ...row, active: Boolean(row.active), registered: Boolean(row.account_username),
-      has_national_id: Boolean(row.has_national_id), account_line_bound: Boolean(row.account_line_bound),
+      has_national_id: Boolean(row.has_national_id), has_address: Boolean(row.has_address), account_line_bound: Boolean(row.account_line_bound),
       has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
       latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,
       has_attachment: withAttachment.has(row.member_id) }, account)) });
   }
-  // 清單只回報證號有無；完整號碼在開啟單一隊員的賽務資料時才讀取。
+  // 清單只回報證號與地址有無；內容在開啟單一隊員的賽務資料時才讀取。
   if (memberId && method === 'GET') {
-    const row = await sql(db, 'SELECT m.id AS member_id,p.national_id FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
+    const row = await sql(db, 'SELECT m.id AS member_id,p.national_id,p.address FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
     requireValue(row, 404, msg('common.member_not_found'));
     return json(row);
   }
   if (memberId && method === 'PUT') {
     const body = await bodyOf(request);
-    const values = validatedMemberProfile(body);
-    // 未送出 national_id 的呼叫端不變更原號碼。
-    const hasNationalId = Object.hasOwn(body, 'national_id');
-    const nationalId = nationalIdOf(body.national_id);
+    const { notes, ...checked } = validatedMemberProfile(body);
+    // 未送出國籍、性別、地址、證號的呼叫端不變更原內容；其餘欄位未送視為留空（既有行為）。
+    const values = { ...Object.fromEntries(Object.entries(checked).filter(([key]) => !['nationality', 'sex', 'address', 'national_id'].includes(key) || Object.hasOwn(body, key))), notes };
+    const keys = Object.keys(values);
     const member = await sql(db, 'SELECT id,name,nickname,version FROM dispatch_members WHERE id=?', memberId).first();
     requireValue(member, 404, msg('common.member_not_found'));
     // 姓名屬賽務資料，在此編輯；變更時須帶 member_version，與 profile
@@ -149,36 +161,40 @@ async function memberProfileApi(request, db, method, memberId, account) {
         nameChange = name;
       }
     }
-    const prior = await sql(db, 'SELECT version FROM member_profiles WHERE member_id=?', memberId).first();
+    const prior = await sql(db, 'SELECT * FROM member_profiles WHERE member_id=?', memberId).first();
+    const blanks = raceBlanks({ ...prior, name: member.name }, { ...values, ...(nameChange === null ? {} : { name: nameChange }) }).length > 0;
+    if (blanks) await requireNoPendingRace(db, memberId);
+    const kept = blanks ? ' AND NOT ' + hasPendingRace('?') : '';
+    const keptBindings = blanks ? [memberId] : [];
     const now = timestamp();
     const actor = actorBindings(account);
     if (!prior) requireValue(body.version === undefined || body.version === 0, 409, msg('members.member_record_has_been_changed_refresh'));
     else requireValue(body.version === prior.version, 409, msg('members.member_record_has_been_changed_refresh'));
     const profileWrite = prior
       ? sql(db,
-        'UPDATE member_profiles SET contact=?,emergency_contact_name=?,emergency_contact_phone=?,birthday=?,notes=?,national_id=CASE WHEN ? THEN ? ELSE national_id END,updated_at=?,version=version+1 ' +
-        'WHERE member_id=? AND version=? AND ' + actorGuard +
+        'UPDATE member_profiles SET ' + keys.map(key => key + '=?,').join('') + 'updated_at=?,version=version+1 ' +
+        'WHERE member_id=? AND version=?' + kept + ' AND ' + actorGuard +
         (nameChange === null ? '' : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)'),
-        ...values, Number(hasNationalId), nationalId, now, memberId, prior.version, ...actor,
+        ...Object.values(values), now, memberId, prior.version, ...keptBindings, ...actor,
         ...(nameChange === null ? [] : [memberId, member.version + 1, nameChange]))
       : sql(db,
-        'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,notes,national_id,created_at,updated_at) ' +
-        'SELECT ?,?,?,?,?,?,?,?,? WHERE ' + actorGuard +
+        'INSERT INTO member_profiles (member_id,' + keys.join(',') + ',created_at,updated_at) ' +
+        'SELECT ?,' + '?,'.repeat(keys.length) + '?,? WHERE ' + actorGuard +
         (nameChange === null
           ? ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)'
           : ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=? AND name=?)' +
             ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)'),
-        memberId, ...values, nationalId, now, now, ...actor, memberId,
+        memberId, ...Object.values(values), now, now, ...actor, memberId,
         ...(nameChange === null ? [] : [member.version + 1, nameChange, memberId]));
     if (nameChange === null) {
       await commitChange(db, profileWrite, account, ['member_profile.updated'], memberId);
     } else {
       const nameWrite = sql(db,
-        'UPDATE dispatch_members SET name=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard +
+        'UPDATE dispatch_members SET name=?,version=version+1 WHERE id=? AND version=?' + kept + ' AND ' + actorGuard +
         (prior
           ? ' AND EXISTS (SELECT 1 FROM member_profiles WHERE member_id=? AND version=?)'
           : ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)'),
-        nameChange, memberId, member.version, ...actor, memberId, ...(prior ? [prior.version] : []));
+        nameChange, memberId, member.version, ...keptBindings, ...actor, memberId, ...(prior ? [prior.version] : []));
       const results = await db.batch([nameWrite, profileWrite,
         auditAfterWrite(db, account, ['member_profile.updated', 'dispatch.member'], memberId)]);
       requireValue(results[0].meta.changes === 1 && results[1].meta.changes === 1,

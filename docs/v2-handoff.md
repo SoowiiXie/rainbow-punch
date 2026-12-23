@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜核心開發交接
 
-更新：2026/12/23（7-11）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
+更新：2026/12/23（7-11.5）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
 
 ## 從哪裡開始
 
@@ -28,7 +28,8 @@
 | 7-8.5 | 共用排程通知 | `80dab7a` | 0036 |
 | 7-9 | 整合測試、移除競選主題、交接 | `da1c50f` | — |
 | 7-10 | 基礎計費與首頁金額連動 | `f24a8af` | 0037 |
-| 7-11 | 五語系介面 | `git log --grep 7-11` | — |
+| 7-11 | 五語系介面 | `8fe302c` | — |
+| 7-11.5 | 註冊欄位、報名前驗證、送件狀態、賽務個資清除 | `git log --grep 7-11.5` | 0038 |
 
 ## 多語系（所有負責人）
 
@@ -48,12 +49,12 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 | 出席、出席率 | 同上（attendance.js、stats.js） | `practice_attendance`、`practice_days.attendance_*` | `/api/me/training/attendance`、`/stats` | `/api/admin/training/days/:id/attendance` |
 | 排船與公布 | [dispatch](../modules/dispatch/README.md) | `dispatch_practices`、`dispatch_boats`、`dispatch_publications` | `/api/me/boats` | `/api/admin/dispatch/*` |
 | 個人行事曆 | [calendar](../modules/calendar/README.md) | 無（即時彙整） | `/api/me/calendar` | — |
-| 賽事名單與補件 | [races](../modules/races/README.md) | `race_*` | `/api/me/races` | `/api/admin/races/*` |
+| 賽事名單、必要資料、送件狀態 | [races](../modules/races/README.md#報名前檢查與送件7-115) | `race_*` | `/api/me/races` | `/api/admin/races/*` |
 
 - **共用函式**：`practiceCandidates()`（排船候選）、`practiceBoatRoster()`（應到名單）、`markAttendance()`（網站與 LINE 點名共用寫入）、`memberSeasonAttendance()`、`memberTrainingDays()`、`memberPublications()`、`calendarProviders`、`saveRaceRoster()`（名單唯一寫入入口）。
 - **可直接修改**：上列模組的畫面、文字、篩選、後台操作與測試；行事曆的顯示方式。
 - **先協調**：`trainingAttendanceForFinance()` 的欄位與 `seasonFeeSync()` 的呼叫（Tom）；出席率公式與請假是否扣除（隊長）；同船可見範圍、`training`／`dispatch` 權限（阿水）；LINE 點名指令（阿水）；活動與賽事名單的連動（子賢、阿水）。
-- **未完成**：賽季流程表、特殊計次課程、固定船隊、比賽排船與參賽資格、中途入隊與請假扣除。沒有定案前不要寫成規則。
+- **未完成**：賽季流程表、特殊計次課程、固定船隊、比賽排船與參賽資格、各賽事自訂必要文件與主辦單位格式匯出、中途入隊與請假扣除。沒有定案前不要寫成規則。
 
 ### Tom：繳費、財務、會計
 
@@ -92,7 +93,7 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 | 範圍 | 開發入口 | 資料表 | API |
 |---|---|---|---|
 | 登入、註冊、認領、權限 | [auth](../auth/README.md)、[權限](permissions.md) | `accounts`、`account_roles`、`sessions`、`account_line_logins`、`line_registrations`、`account_password_resets`、`login_limits` | `/api/session`、`/api/register`、`/api/admin/accounts/*` |
-| 隊員主檔 | [members](../modules/members/README.md) | `dispatch_members`、`member_profiles`、`member_race_attachments`、`member_claim_links` | `/api/me`、`/api/admin/member-profiles/*` |
+| 隊員主檔 | [members](../modules/members/README.md) | `dispatch_members`、`member_profiles`、`member_race_attachments`、`race_file_deletions`、`member_claim_links` | `/api/me`、`/api/me/race-data`、`/api/admin/member-profiles/*` |
 | LINE Bot | [line](../modules/line/README.md) | `site_settings` 的 `line.attendance_group:*` | `/line/webhook` |
 | 通知、排程、推播、WebSocket | [notifications](../modules/notifications/README.md)、[realtime](../modules/realtime/README.md) | `notifications`、`push_subscriptions` | `/api/notifications`、`/api/push`、`/api/admin/schedule`、`/ws` |
 | 共用、MCP、部署、備份 | [shared](../shared/README.md)、[mcp](../mcp/README.md)、[備份](backup-restore.md) | `site_settings`、`audit_log` | `/_sites/mcp` |
@@ -120,6 +121,7 @@ Worker 端都已完成；Sites 轉接站與 ChatGPT 外掛仍是舊 schema。以
 | 權限說明 | MCP 只限站主，不適用一般幹部權限；訓練、活動、出席沒有 MCP 工具，是否新增由站主決定 |
 | 外掛／Skill 文字 | 移除「競選頁、首頁主題」說明，補上公告可見範圍 |
 | API 錯誤（7-11） | HTTP API 的錯誤回應新增 `code`（穩定代碼）；`error` 仍是繁體中文，既有欄位不變。介面為其他語言時另有 `message`，MCP 不會收到。**MCP 工具、參數與回傳沒有變更，不需要同步 schema** |
+| `race_manage`（7-11.5） | 參數與 schema 沒有變更。`add_member` 遇到賽務資料不齊會回傳錯誤並列出缺少的欄位，建議在說明補上「資料須齊全」；`race_query` 的 `missing` 多了國籍、生理性別。送件狀態、地址、證件與保留選擇都不提供給 MCP |
 | 驗證 | 同步後由站主實際查詢一次、新增一則【模擬】隊內公告再刪除（[驗收清單](v2-acceptance-checklist.md) 第 49 項） |
 
 ## 公測前必須處理
@@ -134,7 +136,7 @@ Worker 端都已完成；Sites 轉接站與 ChatGPT 外掛仍是舊 schema。以
 導入真實資料前（預計 2027/1/17）另須完成：
 
 5. **合成資料與特權帳號**：003～010 具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
-6. **個資告知與證號保留期限**定案（阿水、幹部），之後將 `modules/members/privacy.js` 改為 `true` 才向隊員收證號。
+6. **個資告知與保留期限**定案（阿水、幹部、賽務）：證號、地址、證件正反面是否收集、哪些賽事需要；之後將 `modules/members/privacy.js` 的 `raceCollects` 對應項目改為 `true`。同時確認 LINE ID 是否維持註冊必填、教練與舵手長能否查看緊急聯絡人。
 
 ## 可延後
 

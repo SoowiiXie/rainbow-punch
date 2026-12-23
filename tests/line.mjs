@@ -330,7 +330,7 @@ db.prepare("INSERT INTO member_profiles(member_id,contact,created_at,updated_at)
   const { races } = await site('/api/me/races');
   const answer = (await as('我的賽事', u1))[0].text;
   assert.ok(answer.includes('合成賽事') && answer.includes('尚缺：' + races[0].missing.join('、')) && answer.includes('/race-entry'));
-  assert.doesNotMatch(answer, /0900111222|證|新甲|測試甲/, '不含內容、證號催填或其他參賽者');
+  assert.doesNotMatch(answer, /0900111222|證號|證件|地址|新甲|測試甲/, '不含內容、證號催填或其他參賽者');
   const { reminders } = await site('/api/me/reminders');
   assert.deepEqual(reminders.map(item => item.key), ['fees', 'races']);
   const reminder = (await as('我的提醒', u1))[0].text;

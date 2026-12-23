@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { completeRaceData } from './race-ready.mjs';
 
 const RealDate = Date;
 let clock;
@@ -126,6 +127,7 @@ await publish(false);
 assert.equal(JSON.stringify(db.prepare('SELECT * FROM practice_attendance ORDER BY member_id').all()), before);
 
 // ---- 活動與賽事：報名、名單、行事曆、提醒與 LINE 一致 ----
+completeRaceData(db);
 at('2027-01-11T10:00');
 const activities = '/api/admin/activities';
 async function event(kind, title, date) {
@@ -140,6 +142,7 @@ await register('one', cup.id, 'joined', 0); await register('one', party.id, 'joi
 const roster = () => db.prepare('SELECT member_id FROM race_entries e JOIN race_events r ON r.id=e.race_id WHERE r.activity_id=? ORDER BY 1').all(cup.id).map(item => item.member_id);
 assert.deepEqual(roster(), ['m1']);
 assert.deepEqual([(await home('one')).pending_races, (await home('two')).pending_races, (await home('three')).pending_races], [0, 0, 1]);
+db.exec("UPDATE member_profiles SET contact=NULL WHERE member_id='m1'"); // 舊名單可能有缺件，仍要提醒
 assert.ok((await home('one')).reminders.some(item => item.key === 'races' && /合成盃/.test(JSON.stringify(item))), '缺件提醒');
 assert.deepEqual((await calendar('one')).filter(item => ['activity', 'race'].includes(item.source)).map(item => item.title), ['春酒', '合成盃']);
 assert.equal((await calendar('two')).filter(item => ['activity', 'race'].includes(item.source)).length, 0, '未報名者的行事曆不顯示');

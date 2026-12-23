@@ -1,6 +1,6 @@
 # 1.0 私人完整備份與還原
 
-更新：2026/12/23（7-10 重跑演練通過，涵蓋至 migration 0037 的全部資料表）。演練：`node scripts/backup/test-backup.mjs`（wrangler `--local`、合成資料）。已通過全部應用資料表的欄位、索引、外鍵、資料列、密碼雜湊與 R2 附件往返比對，以及缺檔、毀損、漏列、筆數不符、非空目標的攔截。**尚未對正式站執行；`--remote`（匯出、下載、匯入）未實測。**
+更新：2026/12/23（7-11.5 重跑演練通過，涵蓋至 migration 0038 的全部資料表）。演練：`node scripts/backup/test-backup.mjs`（wrangler `--local`、合成資料）。已通過全部應用資料表的欄位、索引、外鍵、資料列、密碼雜湊與 R2 附件往返比對，以及缺檔、毀損、漏列、筆數不符、非空目標的攔截。**尚未對正式站執行；`--remote`（匯出、下載、匯入）未實測。**
 
 ## 1.0 封存實際備份（2026/12/22）
 
@@ -99,4 +99,5 @@ node scripts/backup/restore.mjs --from ~/rp-private-backup-1.0 --config restore.
 網域改變時，另需更新 LINE 的 Callback／Webhook URL、`publicSiteOrigin` 與 `RP_MCP_RELAY_ORIGIN`。
 `wrangler.jsonc` 內的 Durable Object 設定（`REALTIME`）會隨部署自動建立，沒有資料需要還原。
 備份含 `push_subscriptions`（裝置推播位址，請與其他個資同樣保密）。還原成另一個網站時請先清空這張表，且不要沿用正式站的推播金鑰，避免兩邊重複推播。還原成另一個網站時，也請刪除 `site_settings` 的 `schedule.notifications`，讓自動通知回到停用。
+**賽務資料清除**：備份保留備份當下的內容，還原會讓之後才清除的賽務資料與檔案重新出現。還原後先比對備份時間之後的稽核 `member_race_data.purged`（正式站或較新的備份），把這些隊員重新清除，再開放使用；過期備份請照保留期限刪除。
 登入階段與限流紀錄不帶回。還原中途失敗時，刪掉新資源重建再執行。

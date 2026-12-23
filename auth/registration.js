@@ -30,13 +30,20 @@ async function pendingRegistration(db, request) {
   return sql(db, 'SELECT * FROM line_registrations WHERE token_hash=? AND expires_at>?', await digest(token), Date.now()).first();
 }
 
+// 註冊必填；認領既有主檔時，主檔已有的內容可以留空沿用。證號、地址、照片與緊急聯絡人選填。
+const registerRequired = { line_contact_id: 'LINE ID', contact: msg('common.phone'), name: msg('members.legal_name'), nationality: msg('common.nationality'), sex: msg('common.sex'), birthday: msg('common.date_birth') };
+async function claimedFields(db, memberId) {
+  const row = await sql(db, 'SELECT m.line_contact_id,m.name,p.contact,p.nationality,p.sex,p.birthday FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
+  return Object.keys(registerRequired).filter(key => row[key]);
+}
+
 async function registrationApi(request, db, method) {
   const pending = await pendingRegistration(db, request);
   const claim = pending?.claim_id ? await openClaim(db, 'id', pending.claim_id) : null;
   if (method === 'GET') {
     if (!pending) return json({ pending: null });
     return json({ pending: { name: pending.line_name, picture: pending.line_picture }, claim_invalid: Boolean(pending.claim_id && !claim),
-      claim: claim && { serial_no: claim.serial_no, nickname: claim.nickname, weight: claim.weight, preference: claim.preference, member_version: claim.member_version } });
+      claim: claim && { serial_no: claim.serial_no, nickname: claim.nickname, weight: claim.weight, preference: claim.preference, member_version: claim.member_version, on_file: await claimedFields(db, claim.member_id) } });
   }
   requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
@@ -45,6 +52,11 @@ async function registrationApi(request, db, method) {
   const { username: rawUsername, password, member_version, ...personal } = body;
   requireValue(Object.keys(personal).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('auth.registration_includes_fields_cant_set'));
   for (const key of ['nickname', 'weight', 'preference']) requireValue(Object.hasOwn(personal, key), 400, msg('auth.enter_nickname_approximate_weight_paddling_side'));
+  // 沒填的必填欄位一次列出；認領時留空代表沿用主檔。
+  for (const key of Object.keys(registerRequired)) if (typeof personal[key] === 'string' && !personal[key].trim()) delete personal[key];
+  const onFile = claim ? await claimedFields(db, claim.member_id) : [];
+  const lacking = Object.keys(registerRequired).filter(key => !Object.hasOwn(personal, key) && !onFile.includes(key)).map(key => registerRequired[key]);
+  requireValue(!lacking.length, 400, msg('auth.registration_missing_fields', { fields: lacking }));
   const { member, profile } = selfValues(personal);
   if (claim) {
     requireValue(member_version === claim.member_version, 409, msg('auth.member_record_has_been_updated_refresh'));

@@ -64,25 +64,24 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
 }
 
 // 本人被選入的賽事與尚缺項目；沿用名單的缺件計算，只回傳欄位名稱，不回傳內容。
-// 本人的賽事缺件，與名單的缺件計算相同；組別由幹部設定，證號依 nationalIdRequested。只回傳欄位名稱。
-const ownMissing = (fields, photo) => [...fields.filter(field => field.missing && field.profile_source && (nationalIdRequested || field.field_id !== 'national_id')).map(field => field.label), ...(photo ? [] : [msg('common.race_photo')])];
-const memberHasPhoto = (db, memberId) => sql(db, "SELECT 1 FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
-async function memberRaceFields(db, memberId) {
-  const [row, photo] = await Promise.all([sql(db, 'SELECT ' + raceProfileColumns + ' FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first(), memberHasPhoto(db, memberId)]);
+// 本人的賽事缺件，與名單的缺件計算相同；組別由幹部設定，需另外定案的項目依 raceCollects。只回傳欄位名稱。
+const ownMissing = (fields, files) => [...fields.filter(field => !field.value && field.profile_source && raceNeeds(field.field_id)).map(field => field.label), ...requiredRaceFiles.filter(kind => !files.includes(kind)).map(kind => raceFileLabels[kind])];
+const memberRaceFiles = async (db, memberId) => (await sql(db, "SELECT kind FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).all()).results.map(row => row.kind);
+// 本人的資料齊全程度，供活動報名頁顯示；報名時另由 requireRaceReady() 把關。
+async function memberRaceState(db, memberId, raceId) {
+  const [row, files, submitted] = await Promise.all([sql(db, 'SELECT ' + raceProfileColumns + ' FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first(), memberRaceFiles(db, memberId),
+    sql(db, "SELECT 1 FROM race_entries WHERE race_id=? AND member_id=? AND processing_status='confirmed'", raceId, memberId).first()]);
   const { fields } = entryFieldState(row, { groups_json: '[]' });
-  return { fields, photo: Boolean(photo) };
-}
-// 送出報名前一定要有的資料。參賽照片可以報名後再補（2026/12/22 決定），由缺件提醒追蹤。
-async function memberRaceMissing(db, memberId) {
-  return ownMissing((await memberRaceFields(db, memberId)).fields, true);
+  return { submitted: Boolean(submitted), ready: [...fields.filter(field => field.profile_source && field.value && raceNeeds(field.field_id)).map(field => field.label), ...requiredRaceFiles.filter(kind => files.includes(kind)).map(kind => raceFileLabels[kind])], missing: submitted ? [] : ownMissing(fields, files) };
 }
 
+// 已送件的賽事不再檢查缺件：資料可能已依本人選擇清除。
 // 已取消的活動不再列出，也不再提醒補件；名單仍保留在賽務後台。
 async function ownRaces(db, memberId) {
   const { results } = await sql(db, 'SELECT ' + raceEntryColumns + ',r.name AS race_name,r.groups_json FROM race_entries e JOIN race_events r ON r.id=e.race_id ' +
     "JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.member_id=? AND r.status='draft' AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.id=r.activity_id AND a.status='cancelled') ORDER BY r.created_at DESC,r.id", memberId).all();
-  const photo = results.length && await memberHasPhoto(db, memberId);
-  return results.map(entry => ({ race_id: entry.race_id, race_name: entry.race_name, group_name: entry.group_name, missing: ownMissing(entryFieldState(entry, entry).fields, photo) }));
+  const files = results.length ? await memberRaceFiles(db, memberId) : [];
+  return results.map(entry => ({ race_id: entry.race_id, race_name: entry.race_name, group_name: entry.group_name, submitted: raceSubmitted(entry), missing: raceSubmitted(entry) ? [] : ownMissing(entryFieldState(entry, entry).fields, files) }));
 }
 
 async function raceReminder(db, memberId) {

@@ -43,3 +43,7 @@
 - password-reset.js：`/line/login?mode=reset` 重新驗證 LINE 後，在 `account_password_resets` 建立 10 分鐘一次性授權（只存雜湊，綁定當時的 LINE 與 auth_version）；`GET/POST /api/password-reset`。只收 `password`；成功後 auth_version+1、舊 session 失效並直接登入，稽核 `account.password_reset_line`。
 - LINE 與密碼都遺失：確認本人後，超管在「帳號與權限」重設密碼（會同時解除 LINE），本人登入後改密碼並綁定新 LINE。
 - 測試 `npm run test:portal`。
+
+## 註冊必填欄位（7-11.5）
+
+`registerRequired` 定義註冊必填：LINE ID、聯絡電話、證件姓名、國籍、生理性別、生日（另有暱稱、體重、槳側）。缺少時一次列出（`auth.registration_missing_fields`）。認領時 `GET /api/register` 的 `claim.on_file` 只回報主檔已有的欄位名稱。規則與 LINE ID 必填的已知問題見 [members](../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)。

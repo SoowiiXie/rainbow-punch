@@ -32,6 +32,7 @@
   }
 
   // ---- 註冊與本人資料共用的欄位 ----
+  const optional = t('members.optional_2');
   const input = (name, label, value, attributes = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${attributes}></label>`;
   const preferenceOptions = [['', t('common.maybe')], ['L', t('common.left')], ['R', t('common.right')], ['both', t('common.either')], ['L>R', t('common.left_right')], ['R>L', t('common.right_left')]];
   const basicFields = (member, chosen) => `${input('nickname', t('members.nickname'), member.nickname, 'maxlength="100" required autocomplete="nickname"')}
@@ -39,20 +40,33 @@
 <p id="weight-hint"><small>${t('members.enter_approximate_weight_its_used_balance')}</small></p>
 <label>${t('common.paddling_side')}<select name="preference" required>${chosen ? '' : '<option value="" disabled selected>' + t('common.select') + '</option>'}${preferenceOptions.map(([value, label]) =>
   `<option value="${esc(value || 'unset')}"${chosen && member.preference === value ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`;
-  const contactFields = member => `${input('line_contact_id', 'LINE ID', member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
-<p><small>${t('members.id_used_for_friend_search_not')}</small></p>
-${input('instagram_account', t('members.instagram_account'), member.instagram_account, 'maxlength="100" autocapitalize="none" autocomplete="off"')}`;
-  const raceFields = member => `${input('name', t('members.legal_name'), member.name, 'maxlength="100" autocomplete="name"')}
-${input('national_id', t('common.national_id_arc_number'), member.national_id, 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
-${nationalIdRequested ? '' : '<p><small>' + t('members.dont_need_enter_id_number_for') + '</small></p>'}
-${input('contact', t('members.mobile_number'), member.contact, 'type="tel" maxlength="200" autocomplete="tel"')}
-${input('birthday', t('members.date_birth'), member.birthday, 'type="date" autocomplete="bday"')}
-${input('emergency_contact_name', t('members.emergency_contact_name'), member.emergency_contact_name, 'maxlength="100" autocomplete="off"')}
-${input('emergency_contact_phone', t('common.emergency_contact_phone'), member.emergency_contact_phone, 'type="tel" maxlength="40" autocomplete="off"')}`;
+  // needed(欄位)：註冊時必填；之後編輯時，只有原本有值的不能清空，不強迫既有隊員補填。
+  const need = on => on ? 'required' : '';
+  const contactFields = (member, needed = key => Boolean(member[key])) => `${input('line_contact_id', 'LINE ID', member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off" ' + need(needed('line_contact_id')))}
+<p><small>${t('members.id_used_for_friend_search_not')}<br>${t('members.how_to_set_line_id')}</small></p>
+${input('contact', t('members.mobile_number'), member.contact, 'type="tel" maxlength="200" autocomplete="tel" ' + need(needed('contact')))}
+${input('instagram_account', t('members.instagram_account') + optional, member.instagram_account, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
+${input('emergency_contact_name', t('members.emergency_contact_name') + optional, member.emergency_contact_name, 'maxlength="100" autocomplete="off"')}
+${input('emergency_contact_phone', t('common.emergency_contact_phone') + optional, member.emergency_contact_phone, 'type="tel" maxlength="40" autocomplete="off"')}
+<p><small>${t('members.emergency_contact_needed_for_races')}</small></p>`;
+  const select = (name, label, value, options, attributes = '') => `<label>${label}<select name="${name}" ${attributes}><option value="">${t('common.select')}</option>${options.map(([key, text]) => `<option value="${key}"${key === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  // 台灣排第一，其餘依目前語言的名稱排序。
+  const nationalities = () => { const [first, ...rest] = nationalityCodes.map(code => [code, nationalityName(code, i18nLanguage())]); return [first, ...rest.sort((a, b) => a[1].localeCompare(b[1], i18nLanguage()))]; };
+  const raceFields = (member, needed = () => false) => `${input('name', t('members.legal_name'), member.name, 'maxlength="100" autocomplete="name" ' + need(needed('name')))}
+${select('nationality', t('common.nationality'), member.nationality, nationalities(), need(needed('nationality')))}
+${select('sex', t('common.sex'), member.sex, [['male', t('common.male')], ['female', t('common.female')]], need(needed('sex')))}
+${input('birthday', t('members.date_birth'), member.birthday, 'type="date" autocomplete="bday" ' + need(needed('birthday')))}`;
+  // 個資告知與賽事需求定案前（raceCollects），證號、地址與證件都只是選填。
+  const identityNote = () => Object.values(raceCollects).some(Boolean) ? '' : '<p><small>' + t('members.dont_need_enter_id_number_for') + '</small></p>';
+  const identityFields = member => `${identityNote()}
+${input('national_id', t('common.national_id_arc_number') + optional, member.national_id, 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
+${input('address', t('common.address') + optional, member.address, 'maxlength="300" autocomplete="street-address"')}`;
+  const optionalBlock = (title, content) => `<details class="member-optional"><summary>${title}${optional}</summary><div class="member-fields">${content}</div></details>`;
+  const fileKinds = [['athlete', t('common.race_photo')], ['id_front', t('common.id_front')], ['id_back', t('common.id_back')]];
+  const fileTypes = 'accept="image/jpeg,image/png,application/pdf"';
   const contactPurpose = t('members.only_for_staff_contact_about_team');
   const racePurpose = t('members.only_needed_when_enter_race_can');
-  const collapsible = (title, purpose, content) => `<h2>${title}<small>${t('members.optional_2')}</small></h2><p>${purpose}</p>
-<details class="member-optional"><summary>${t('members.open_fill_in')}</summary><div class="member-fields">${content}</div></details>`;
+  const section = (title, purpose, content) => `<h2>${title}</h2><p>${purpose}</p><div class="member-fields">${content}</div>`;
   function values(form) {
     const data = Object.fromEntries(new FormData(form));
     if (data.preference === 'unset') data.preference = '';
@@ -69,18 +83,24 @@ ${input('emergency_contact_phone', t('common.emergency_contact_phone'), member.e
     if (!pending || claim_invalid) {
       root.innerHTML = `<section class="admin-card auth-card"><h2>${claim_invalid ? t('members.claim_link_no_longer_valid') : t('members.verify_with_line_first')}</h2>
 <p>${claim_invalid ? t('members.ask_staff_for_new_claim_link') : t('members.first_time_registration_needs_line_confirm')}</p>
-${claim_invalid ? '' : '<div class="admin-actions"><a class="button line-button" href="${esc(lineLoginUrl)}">' + t('members.sign_up_log_in_with_line') + '</a></div>'}</section>`;
+${claim_invalid ? '' : `<div class="admin-actions"><a class="button line-button" href="${esc(lineLoginUrl)}">${t('members.sign_up_log_in_with_line')}</a></div>`}</section>`;
       return;
     }
+    // 認領的主檔已有的項目可以留空沿用；只告訴本人有哪些，不顯示內容。
+    const onFile = claim?.on_file ?? [];
+    const needed = key => !onFile.includes(key);
+    const labels = { line_contact_id: 'LINE ID', contact: t('members.mobile_number'), name: t('members.legal_name'), nationality: t('common.nationality'), sex: t('common.sex'), birthday: t('members.date_birth') };
     root.innerHTML = `<section class="admin-card"><div class="member-line">${picture(pending)}<span class="member-line-name">LINE${punct.colon}${esc(pending.name || t('members.verified'))}</span></div>
-${claim ? `<p>${t('members.linked_member_record_staff_created_for', { serial: serial(claim.serial_no), nickname: esc(claim.nickname) })}</p>` : ''}
+${claim ? `<p>${t('members.linked_member_record_staff_created_for', { serial: serial(claim.serial_no), nickname: esc(claim.nickname) })}</p>${onFile.length ? `<p>${t('members.already_on_file_leave_blank', { fields: onFile.map(key => labels[key]) })}</p>` : ''}` : ''}
 <p><small>${t('members.already_have_account_dont_register_again', { link: '<a href="/members">' })}</small></p></section>
 <form data-member-form="register"><section class="admin-card"><h2>${t('common.account_settings')}</h2><div class="member-fields">${username}
 <p><small>${t('members.3_32_characters_starting_with_letter')}</small></p>
 ${password('password', t('members.password_at_least_4_characters'), 'new-password')}${showPassword}</div></section>
 <section class="admin-card"><h2>${t('members.basic_details')}</h2><div class="member-fields">${basicFields(claim ?? {}, Boolean(claim))}</div></section>
-<section class="admin-card">${collapsible(t('members.social_account'), contactPurpose, contactFields({}))}</section>
-<section class="admin-card">${collapsible(t('common.race_details'), racePurpose, raceFields({}) + '<p><small>' + t('members.after_registering_can_upload_race_photo') + '</small></p>')}</section>
+<section class="admin-card">${section(t('members.contact_details'), contactPurpose, contactFields({}, needed))}</section>
+<section class="admin-card">${section(t('common.race_details'), racePurpose, raceFields({}, needed))}
+${optionalBlock(t('members.identity_documents'), identityFields({}) + fileKinds.slice(1).map(([kind, label]) => `<label>${label}${optional}<input type="file" data-register-file="${kind}" ${fileTypes}></label>`).join(''))}
+${optionalBlock(t('common.race_photo'), `<p><small>${t('members.after_registering_can_upload_race_photo')}</small></p><label>${t('common.race_photo')}<input type="file" data-register-file="athlete" ${fileTypes}></label>`)}</section>
 <section class="admin-card"><div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${t('members.finish_registration')}</button></div></section></form>`;
     root.dataset.memberVersion = claim?.member_version ?? '';
   }
@@ -89,6 +109,12 @@ ${password('password', t('members.password_at_least_4_characters'), 'new-passwor
     const data = Object.fromEntries(Object.entries(values(form)).filter(([key, value]) => value !== '' || key === 'preference'));
     if (root.dataset.memberVersion) data.member_version = Number(root.dataset.memberVersion);
     await api('/register', 'POST', data);
+    // 帳號已建立才能上傳；檔案失敗不影響註冊，請本人到「我的資料」重傳。
+    const files = [...form.querySelectorAll('[data-register-file]')].filter(field => field.files.length);
+    if (files.length) say(form.querySelector('[data-status]'), t('members.uploading_photo'), 'neutral');
+    let failed = false;
+    for (const field of files) await upload(field.dataset.registerFile, field.files[0]).catch(() => { failed = true; });
+    if (failed) { location.replace('/members?upload=failed'); return; }
     location.replace(nextPath && nextPath !== '/home' ? nextPath : '/home?welcome=1');
   }
 
@@ -121,12 +147,18 @@ ${password('password', t('members.password_at_least_4_characters'), 'new-passwor
   const editForm = (name, content, button) => `<form data-member-form="${name}"><div class="member-form-body">${content}</div>
 <div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${button}</button></div></form>`;
 
-  function photoContent() {
-    const photo = me.member.photo;
-    return `${photo ? `${photo.content_type.startsWith('image/') ? `<a href="/api/me/photo/${photo.id}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/me/photo/${photo.id}?inline=1" alt="${t('members.my_race_photo')}"></a>` : `<p>${esc(photo.filename)}</p>`}
-<div class="admin-actions"><a class="button subtle" href="/api/me/photo/${photo.id}" download>${t('members.download')}</a><button type="button" class="danger" data-member-action="photo-delete">${t('members.delete_photo')}</button></div>`
+  const upload = (kind, file) => {
+    const data = new FormData();
+    data.append('file', file);
+    return api('/me/photo?kind=' + kind, 'POST', data);
+  };
+  const fileOf = kind => me.member[kind === 'athlete' ? 'photo' : kind];
+  function photoContent(kind, label) {
+    const photo = fileOf(kind);
+    return `${photo ? `${photo.content_type.startsWith('image/') ? `<a href="/api/me/photo/${photo.id}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/me/photo/${photo.id}?inline=1" alt="${label}"></a>` : `<p>${esc(photo.filename)}</p>`}
+<div class="admin-actions"><a class="button subtle" href="/api/me/photo/${photo.id}" download>${t('members.download')}</a><button type="button" class="danger" data-member-action="photo-delete" data-kind="${kind}">${t('members.delete_photo')}</button></div>`
       : '<div class="attachment-placeholder">' + t('common.no_photo_yet') + '</div>'}
-<label>${photo ? t('members.replace_photo') : t('members.upload_photo')}${t('members.jpg_png_pdf_up_5_mb')}<input type="file" data-member-photo accept="image/jpeg,image/png,application/pdf"></label>`;
+<label>${photo ? t('members.replace_photo') : t('members.upload_photo')}${t('members.jpg_png_pdf_up_5_mb')}<input type="file" data-member-photo="${kind}" ${fileTypes}></label>`;
   }
 
   // 未登入顯示登入卡、須改密碼顯示修改表單，並回傳 null；否則回傳帳號。
@@ -142,8 +174,30 @@ ${password('password', t('members.password_at_least_4_characters'), 'new-passwor
   const accountCard = account => `<section class="admin-card"><p>${t('members.username_username', { username: esc(account.username) })}</p><div class="admin-actions">${isStaff(account) ? '<a class="button subtle" href="/central">' + t('members.go_staff_console') + '</a>' : ''}<button type="button" class="subtle" data-member-action="logout">${t('common.log_out')}</button></div></section>`;
   const noMemberCard = account => `<section class="admin-card"><h2>${t('members.no_member_record_linked_yet')}</h2><p>${t('members.account_has_no_member_record_yet')}${isStaff(account) ? t('common.staff_console_still_works') : ''}</p></section>`;
   const inactiveNote = '<p>' + t('members.member_status_currently_inactive_can_still') + '</p>';
-  const raceForm = member => editForm('race', collapsible(t('common.race_details'), racePurpose, raceFields(member)), t('members.save_race_details'));
-  const photoCard = () => `<section class="admin-card"><h2>${t('common.race_photo')}<small>${t('members.optional_2')}</small></h2><div data-status="photo" role="status" aria-live="polite"></div><div data-photo>${photoContent()}</div></section>`;
+  const contactForm = member => editForm('contact', section(t('members.contact_details'), contactPurpose, contactFields(member)), t('members.save_contact_details'));
+  const raceForm = member => editForm('race', section(t('common.race_details'), racePurpose, raceFields(member)) + optionalBlock(t('members.identity_documents'), identityFields(member)), t('members.save_race_details'));
+  const fileBox = ([kind, label]) => `<h3>${label}</h3><div data-status="${kind}" role="status" aria-live="polite"></div><div data-photo="${kind}">${photoContent(kind, label)}</div>`;
+  const photoCard = () => `<section class="admin-card"><h2>${t('members.race_files')}</h2><p>${t('members.race_files_are_private')}</p>${fileBox(fileKinds[0])}
+<details class="member-optional"${me.member.id_front || me.member.id_back ? ' open' : ''}><summary>${t('members.id_photos')}${optional}</summary>${identityNote()}${fileKinds.slice(1).map(fileBox).join('')}</details></section>`;
+  function drawFile(kind) {
+    root.querySelector(`[data-photo="${kind}"]`).innerHTML = photoContent(kind, fileKinds.find(([key]) => key === kind)[1]);
+  }
+
+  // ---- 賽務資料的保留與清除 ----
+  function retentionContent() {
+    const { retention, clearing, cleared_at, pending, files_left } = me.member.race_data;
+    const choices = [['keep', t('members.keep_race_data')], ['files', t('members.clear_files_after_submission')], ['all', t('members.clear_all_after_submission')]];
+    return `<p>${t('members.race_data_retention_explained')}</p>
+<form data-member-form="retention"><fieldset class="activity-fees"><legend>${t('members.after_races_submitted')}</legend>${choices.map(([value, label]) => `<label class="check"><input type="radio" name="retention" value="${value}" required${retention === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}</fieldset>
+${retention ? '' : `<p><small>${t('members.not_chosen_so_kept')}</small></p>`}
+<div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${t('members.save_choice')}</button></div></form>
+<details class="member-optional"><summary>${t('members.what_gets_cleared')}</summary><p>${t('members.clearing_removes')}</p><p>${t('members.clearing_keeps')}</p><p>${t('members.clearing_cannot_reach')}</p></details>
+${pending.length ? `<p>${t('members.races_waiting_for_submission')}</p><ul>${pending.map(race => `<li>${race.activity_id ? `<a href="/activities?id=${race.activity_id}">${esc(race.name)}</a>` : esc(race.name)}</li>`).join('')}</ul><p><small>${t('members.to_clear_now_cancel_first')}</small></p>` : ''}
+${clearing ? `<p><strong>${t('members.clearing_in_progress')}</strong></p>` : ''}${files_left ? `<p><strong>${t('members.files_still_being_deleted', { count: files_left })}</strong></p>` : ''}
+${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) })}</small></p>` : ''}
+<div data-status="clear" role="status" aria-live="polite"></div><div class="admin-actions"><button type="button" class="subtle" data-member-action="clear" data-scope="files"${pending.length ? ' disabled' : ''}>${t('members.clear_files_now')}</button><button type="button" class="danger" data-member-action="clear" data-scope="all"${pending.length ? ' disabled' : ''}>${t('members.clear_all_now')}</button></div>`;
+  }
+  const retentionCard = () => `<section class="admin-card"><h2>${t('members.race_data_retention')}</h2><div data-retention>${retentionContent()}</div></section>`;
 
   // ---- 隊員首頁：畫面在 modules/home/member-home.js ----
   async function showHome() {
@@ -160,8 +214,10 @@ ${password('password', t('members.password_at_least_4_characters'), 'new-passwor
     absent: t('members.not_on_list_for_race_in'),
   };
   const raceList = races => races.length ? `<ul class="member-races">${races.map(race => `<li><strong>${esc(race.race_name)}</strong>${race.group_name ? `${punct.open}${esc(race.group_name)}${punct.close}` : ''}
-<p>${race.missing.length ? t('members.still_missing_missing', { missing: esc(race.missing.join(punct.list)) }) : t('members.all_details_complete')}</p></li>`).join('')}</ul>` : '<p>' + t('members.havent_been_selected_for_any_race') + '</p>';
+<p>${race.submitted ? t('common.submitted_to_organiser') : race.missing.length ? t('members.still_missing_missing', { missing: esc(race.missing.join(punct.list)) }) : t('members.all_details_complete')}</p></li>`).join('')}</ul>` : '<p>' + t('members.havent_been_selected_for_any_race') + '</p>';
   async function refreshRaces() {
+    const kept = root.querySelector('[data-retention]');
+    if (kept && !kept.contains(document.activeElement)) kept.innerHTML = retentionContent();
     const list = root.querySelector('[data-races]');
     if (list) list.innerHTML = raceList((await api('/me/races')).races);
   }
@@ -178,8 +234,7 @@ ${password('password', t('members.password_at_least_4_characters'), 'new-passwor
     root.innerHTML = `${/^[a-f0-9-]{36}$/.test(activity ?? '') ? `<section class="admin-card"><p>${t('members.fill_in_details_below_then_go')}</p><div class="admin-actions"><a class="button dark" href="/activities?id=${activity}">${t('members.back_activity_registration')}</a></div></section>` : ''}${note ? `<section class="admin-card"><p><strong>${note}</strong></p></section>` : ''}
 <section class="admin-card"><h2>${serial(me.member.serial_no)} ${esc(me.member.nickname || me.member.name)}</h2><div data-races>${raceList(races)}</div>
 <p><small>${t('members.fill_in_once_every_race_updated')}</small></p></section>
-<section class="admin-card">${raceForm(me.member)}</section>${photoCard()}${accountCard(account)}`;
-    if (activity || races.some(race => race.missing.length)) root.querySelector('details').open = true;
+<section class="admin-card">${contactForm(me.member)}</section><section class="admin-card">${raceForm(me.member)}</section>${photoCard()}${retentionCard()}${accountCard(account)}`;
   }
 
   // ---- 忘記密碼：以 LINE 重新驗證 ----
@@ -210,9 +265,9 @@ ${password('password', t('members.password_at_least_4_characters'), 'new-passwor
 ${member.active ? '' : inactiveNote}
 ${editForm('basic', `<div class="member-fields">${basicFields(member, true)}</div>`, t('members.save_basic_details'))}
 <p><small>${t('members.last_updated')}<span data-updated="member">${when(member.member_updated_at)}</span></small></p></section>
-<section class="admin-card">${editForm('contact', collapsible(t('members.social_account'), contactPurpose, contactFields(member)), t('members.save_social_accounts'))}</section>
+<section class="admin-card">${contactForm(member)}</section>
 <section class="admin-card">${raceForm(member)}</section>
-${photoCard()}`
+${photoCard()}${retentionCard()}`
       : noMemberCard(account)}
 ${passwordCard(false)}
 <section class="admin-card"><h2>${t('common.line_login')}</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">${t('common.linked')}${line.linked.name ? punct.colon + esc(line.linked.name) : ''}</span></div><p>${isStaff(account) ? t('members.unlink_change_line_go_password_line') : t('members.unlink_change_line_contact_staff')}</p>`
@@ -252,6 +307,11 @@ ${accountCard(account)}`;
           showLogin();
           say(flash, t('common.password_updated_log_in_with_new'));
           break;
+        case 'retention':
+          me = await api('/me/race-data', 'PUT', { ...values(form), profile_version: me.member.profile_version });
+          root.querySelector('[data-retention]').innerHTML = retentionContent();
+          say(root.querySelector('[data-status="clear"]'), t('members.saved'));
+          break;
         default: await saveSection(form, status);
       }
     } catch (error) {
@@ -266,33 +326,42 @@ ${accountCard(account)}`;
       return;
     }
     if (!event.target.matches('[data-member-photo]') || !event.target.files.length) return;
-    const status = root.querySelector('[data-status="photo"]');
-    const data = new FormData();
-    data.append('file', event.target.files[0]);
+    const kind = event.target.dataset.memberPhoto;
+    const status = root.querySelector(`[data-status="${kind}"]`);
     event.target.disabled = true;
     say(status, t('members.uploading_photo'), 'neutral');
     try {
-      me = { ...me, member: { ...me.member, photo: (await api('/me/photo', 'POST', data)).member.photo } };
+      const { member } = await upload(kind, event.target.files[0]);
+      me = { ...me, member: { ...me.member, photo: member.photo, id_front: member.id_front, id_back: member.id_back, race_data: member.race_data } };
       say(status, t('members.photo_uploaded'));
       await refreshRaces().catch(() => {});
     } catch (error) { say(status, error.status ? error.message : t('members.upload_failed_try_again_later'), 'error'); }
-    root.querySelector('[data-photo]').innerHTML = photoContent();
+    drawFile(kind);
   });
 
   root.addEventListener('click', async event => {
     const button = event.target.closest('[data-member-action]');
     if (!button) return;
     button.disabled = true;
-    const status = root.querySelector('[data-status="photo"]');
+    const { kind, scope } = button.dataset;
+    const status = root.querySelector(`[data-status="${kind ?? 'clear'}"]`);
     try {
       if (button.dataset.memberAction === 'logout') {
         await api('/logout', 'POST');
         showLogin();
         say(flash, t('common.logged_out'));
+      } else if (scope) {
+        if (!confirm(scope === 'all' ? t('members.confirm_clear_all') : t('members.confirm_clear_files'))) return;
+        me = await api('/me/race-data/clear', 'POST', { scope, profile_version: me.member.profile_version });
+        const left = me.member.race_data.files_left;
+        await render();
+        say(root.querySelector('[data-status="clear"]'), left ? t('members.cleared_but_files_left') : t('members.race_data_cleared'), left ? 'warning' : 'success');
+        root.querySelector('[data-status="clear"]').scrollIntoView({ block: 'center' });
       } else if (confirm(t('members.delete_race_photo'))) {
-        me = { ...me, member: { ...me.member, photo: (await api('/me/photo/' + me.member.photo.id, 'DELETE')).member.photo } };
-        root.querySelector('[data-photo]').innerHTML = photoContent();
-        say(status, t('members.photo_deleted'));
+        const { member } = await api('/me/photo/' + fileOf(kind).id, 'DELETE');
+        me = { ...me, member: { ...me.member, photo: member.photo, id_front: member.id_front, id_back: member.id_back, race_data: member.race_data } };
+        drawFile(kind);
+        say(status, member.race_data.files_left ? t('members.cleared_but_files_left') : t('members.photo_deleted'), member.race_data.files_left ? 'warning' : 'success');
         await refreshRaces().catch(() => {});
       }
     } catch (error) { say(button.dataset.memberAction === 'logout' ? flash : status, error.message, 'error'); }
@@ -310,6 +379,11 @@ ${accountCard(account)}`;
       url.searchParams.delete('welcome');
       history.replaceState(null, '', url);
       say(flash, t('members.registered_from_now_on_can_log'));
+    }
+    if (url.searchParams.has('upload')) {
+      url.searchParams.delete('upload');
+      history.replaceState(null, '', url);
+      say(flash, t('members.registered_but_upload_failed'), 'warning');
     }
     if (lineCode) say(flash, lineMessages[lineCode][0], lineMessages[lineCode][1] ? 'error' : 'success');
   })();

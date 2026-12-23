@@ -252,6 +252,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .member-fields{display:grid;gap:.8rem}.member-fields p{margin:0}.member-fields label{display:grid;gap:.3rem;min-width:0}.member-fields label.check{display:flex;align-items:center;gap:.5rem}
 .member-fields input:not([type="checkbox"]),.member-fields select{width:100%;min-height:44px;padding:.55rem;font:inherit;border:1px solid #938599;border-radius:.3rem;background:white;color:inherit}
 .member-optional summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:700}
+.member-form-body~.admin-actions{margin-top:.8rem}[data-photo]+h3,.member-optional>h3{margin-top:1.4rem}
 .member-reminder,.member-notice{padding-block:.8rem;border-top:1px solid var(--line);overflow-wrap:anywhere}.member-reminder h3,.member-notice h3{margin:0 0 .4rem}.member-reminder ul,.member-races{margin:.3rem 0 .7rem;padding-left:1.2rem}.member-notice p{margin:.2rem 0 .5rem}.member-races p{margin:.15rem 0 .6rem}
 .admin-form fieldset{display:grid;gap:.2rem;margin:0;padding:.5rem .8rem;border:1px solid #95869d;border-radius:4px;min-width:0}.admin-form fieldset[hidden]{display:none}.admin-form legend{font-weight:650;padding:0 .3rem}
 #account-results h3{margin:1.1rem 0 .5rem}

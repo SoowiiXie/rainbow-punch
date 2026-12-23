@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { completeRaceData } from './race-ready.mjs';
 
 const RealDate = Date;
 let clock;
@@ -189,7 +190,11 @@ const races = '/api/admin/races';
 const oldRace = (await call('race', races, 201, 'POST', { name: '舊賽事', groups: ['公開組', '混合組'] })).id;
 const entries = id => call('race', races + '/' + id + '/entries', 200);
 const sync = (id, member_ids, known_ids, code = 200) => call('race', races + '/' + id + '/entries', code, 'POST', { member_ids, ...(known_ids ? { known_ids } : {}) });
+await sync(oldRace, ['m1', 'm2', 'm4'], undefined, 400); // 資料不齊不能加入名單
+completeRaceData(db, "id<>'m4'");
+completeRaceData(db, "id='m4'");
 await sync(oldRace, ['m1', 'm2', 'm4']);
+db.exec("UPDATE member_profiles SET contact=NULL WHERE member_id='m4'; UPDATE member_race_attachments SET status='deleted' WHERE member_id='m4'"); // 舊名單上的缺件
 await call('owner', races + '/' + oldRace + '/officers', 200, 'PUT', { account_ids: [accountId('officer')] });
 const entryOf = async (id, member) => (await entries(id)).entries.find(entry => entry.member_id === member);
 const group = async (id, member, name) => { const entry = await entryOf(id, member); return call('race', races + '/' + id + '/entries/' + entry.id, 200, 'PATCH', { group_name: name, version: entry.version }); };
@@ -227,17 +232,18 @@ const consistent = label => {
 assert.deepEqual(consistent('連結後'), ['m1', 'm2', 'm4']);
 // 本人：缺件不能報名，補齊後才行；不要求證號，也不要求選組別。
 let view = (await call('three', '/api/activities/' + regatta.id, 200)).activity;
-assert.deepEqual(view.race, { ready: ['姓名', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽照片'], missing: [], later: [] });
+assert.deepEqual(view.race, { submitted: false, ready: ['姓名', '國籍', '生理性別', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '選手證照片'], missing: [] });
 assert.doesNotMatch(JSON.stringify(view), new RegExp(secret.phone + '|' + secret.name + '|證號|組別'));
 await reply('four', 200, regatta.id, 'declined', 1);
-assert.match((await reply('four', 400, regatta.id, 'joined', 2)).error, /補齊：聯絡電話。/);
+assert.match((await reply('four', 400, regatta.id, 'joined', 2)).error, /補齊：聯絡電話、選手證照片。/);
 assert.deepEqual(consistent('缺件未報名'), ['m1', 'm2']);
-// 只缺照片可先報名，之後由缺件提醒追蹤。
+// 只缺照片也不能報名（2026/12/23 起）；補上後才成立。
 db.exec("UPDATE member_profiles SET contact='0900' WHERE member_id='m4'");
-assert.deepEqual((await call('four', '/api/activities/' + regatta.id, 200)).activity.race.later, ['參賽照片']);
+assert.deepEqual((await call('four', '/api/activities/' + regatta.id, 200)).activity.race.missing, ['選手證照片']);
+await reply('four', 400, regatta.id, 'joined', 2);
+completeRaceData(db, "id='m4'");
 await reply('four', 200, regatta.id, 'joined', 2);
-assert.deepEqual(consistent('缺照片仍可報名'), ['m1', 'm2', 'm4']);
-assert.match(JSON.stringify((await call('four', '/api/me/reminders', 200)).reminders), /尚缺參賽照片/);
+assert.deepEqual(consistent('補齊後報名'), ['m1', 'm2', 'm4']);
 await reply('four', 200, regatta.id, 'declined', 3);
 await reply('three', 200, regatta.id, 'joined', 0);
 assert.deepEqual(consistent('本人報名'), ['m1', 'm2', 'm3']);

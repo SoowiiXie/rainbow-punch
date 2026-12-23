@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
 import { browserI18n } from './i18n-context.mjs';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { completeRaceData } from './race-ready.mjs';
 
 const RealDate = Date;
 let clock;
@@ -83,6 +84,7 @@ let view = await calendar('one');
 assert.equal(view.today, '2027-01-05', '以台灣日期為今天');
 assert.deepEqual(view.entries.map(entry => [entry.date, entry.source, entry.intention.state, entry.canEdit]), [['2027-01-03', 'practice', 'expired', false], ['2027-01-09', 'practice', 'open', true], ['2027-01-10', 'practice', 'closed', false],
   ['2027-01-16', 'practice', 'not_open', false], ['2027-01-17', 'practice', 'cancelled', false], ['2027-02-06', 'practice', 'open', true]]);
+completeRaceData(db, "id='m1'");
 for (const [id, version] of [[party, 0], [camp, 0], [race, 0]]) await reply('one', id, 'joined', version);
 view = await calendar('one');
 const on = date => view.entries.filter(entry => entry.date <= date && entry.endDate >= date);

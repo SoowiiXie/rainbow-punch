@@ -250,13 +250,13 @@ const lineFees = (env, event) => lineSelf(env, event, '我的繳費', '/fees', a
 });
 
 // ---- 我的賽事與提醒 ----
-// 沿用網站的 ownRaces()、selfReminders()：只有缺件名稱，沒有內容；證號依 nationalIdRequested 決定是否列出。
+// 沿用網站的 ownRaces()、selfReminders()：只有缺件名稱，沒有內容；尚未開放收集的項目（raceCollects）不列出。
 const lineRaceLimit = 10;
 const lineRaces = (env, event) => lineSelf(env, event, '我的賽事', '/race-entry', async account => {
   const races = await ownRaces(env.DB, account.member_id);
   if (!races.length) return lineText('你目前沒有被選入的賽事。\n我的賽事與補件：' + lineSite('/race-entry'));
   return lineText(['我的賽事（' + races.length + ' 場）', ...races.slice(0, lineRaceLimit).map(race => '・' + race.race_name + (race.group_name ? '（' + race.group_name + '）' : '') + '\n　' +
-    (race.missing.length ? '尚缺：' + race.missing.join('、') : '✓ 資料已齊全')), ...(races.length > lineRaceLimit ? ['其餘請到網站查看。'] : []), '我的賽事與補件：' + lineSite('/race-entry')].join('\n'));
+    (race.submitted ? '✓ 已送件' : race.missing.length ? '尚缺：' + race.missing.join('、') : '✓ 資料已齊全')), ...(races.length > lineRaceLimit ? ['其餘請到網站查看。'] : []), '我的賽事與補件：' + lineSite('/race-entry')].join('\n'));
 });
 
 const lineReminders = (env, event) => lineSelf(env, event, '我的提醒', '/home', async account => {

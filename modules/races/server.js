@@ -19,13 +19,13 @@ function readRaceGroups(race) {
   return defaultRaceGroups;
 }
 const fixedRaceFields = [
-  ['name',msg('common.full_name'),'text'], ['national_id',msg('common.national_id_arc_number'),'text'], ['contact',msg('common.phone'),'text'],
+  ['name',msg('common.full_name'),'text'], ['nationality',msg('common.nationality'),'text'], ['sex',msg('common.sex'),'text'], ['national_id',msg('common.national_id_arc_number'),'text'], ['contact',msg('common.phone'),'text'],
   ['emergency_name',msg('common.emergency_contact'),'text'], ['emergency_phone',msg('common.emergency_contact_phone'),'text'],
-  ['birthday',msg('common.date_birth'),'date'], ['group_name',msg('races.race_division'),'select'],
+  ['birthday',msg('common.date_birth'),'date'], ['address',msg('common.address'),'text'], ['group_name',msg('races.race_division'),'select'],
 ];
 function raceFieldViews(race) {
   return fixedRaceFields.map(([id,label,field_type], index) => ({
-    id, label, field_type, required:true, sort_order:index * 10,
+    id, label, field_type, required:id !== 'address' || raceNeeds(id), sort_order:index * 10,
     profile_source:id === 'group_name' ? null : id,
     options:id === 'group_name' ? readRaceGroups(race) : [],
   }));
@@ -68,10 +68,14 @@ async function raceFieldApi(request, db, method, raceId, fieldId, account) {
   return json({ fields: raceFieldViews(race) });
 }
 
-// 名單畫面只需判斷缺件，證號遮罩顯示；完整號碼限賽事 CSV 與超管的賽務資料頁。
+// 單場賽務指派者只看得到該場需要的資料：地址與證件附件在 raceCollects 開放收集前，只有 race 權限與超管可看；證號依 2026/12/22 同意的範圍。
+const canSeeRaceItem = (account, id) => can(account, 'race') || id === 'national_id' || raceNeeds(id);
+const raceSubmitted = entry => entry.processing_status === 'confirmed';
+
+// 名單畫面只需判斷缺件，證號與地址遮罩顯示；完整內容限賽事 CSV 與單一隊員的賽務資料頁。
 function maskedFieldState(entry, race) {
   const state = entryFieldState(entry, race);
-  return { ...state, fields: state.fields.map(field => field.field_id === 'national_id' ? { ...field, value: maskNationalId(field.value) } : field) };
+  return { ...state, fields: state.fields.map(field => field.field_id === 'national_id' ? { ...field, value: maskNationalId(field.value) } : field.field_id === 'address' && field.value ? { ...field, value: '•••••' } : field) };
 }
 
 // Staff enroll members (stage 3 revised 2026-12-19): no member interest form,
@@ -83,8 +87,8 @@ const raceProfileColumns = 'm.name AS member_name,' +
   'p.emergency_contact AS profile_emergency_contact,' +
   'p.emergency_contact_name AS profile_emergency_name,' +
   'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday,' +
-  'p.national_id AS profile_national_id,p.updated_at AS profile_updated_at,m.version AS member_version,COALESCE(p.version,0) AS profile_version';
-const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.group_name,e.version,e.created_at,e.updated_at,' + raceProfileColumns;
+  'p.national_id AS profile_national_id,p.nationality AS profile_nationality,p.sex AS profile_sex,p.address AS profile_address,p.updated_at AS profile_updated_at,m.version AS member_version,COALESCE(p.version,0) AS profile_version';
+const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.group_name,e.processing_status,e.confirmed_at,e.version,e.created_at,e.updated_at,' + raceProfileColumns;
 
 function profileSourceValue(entry, source) {
   // Legacy combined source: name and phone joined, falling back to the
@@ -96,7 +100,7 @@ function profileSourceValue(entry, source) {
     contact: entry.profile_contact, emergency_contact: emergencyCombined,
     emergency_name: entry.profile_emergency_name,
     emergency_phone: entry.profile_emergency_phone,
-    birthday: entry.profile_birthday, national_id: entry.profile_national_id, weight: entry.member_weight,
+    birthday: entry.profile_birthday, national_id: entry.profile_national_id, nationality: entry.profile_nationality, sex: entry.profile_sex, address: entry.profile_address, weight: entry.member_weight,
     preference: entry.member_preference }[source];
   return value === null || value === undefined || value === '' ? null : String(value);
 }
@@ -105,10 +109,10 @@ function profileSourceValue(entry, source) {
 function entryFieldState(entry, race) {
   const states = raceFieldViews(race).map(field => {
     const value = field.profile_source ? profileSourceValue(entry, field.profile_source) : entry.group_name;
-    return { field_id: field.id, label:field.label, field_type:field.field_type, required:true,
+    return { field_id: field.id, label:field.label, field_type:field.field_type, required:field.required,
       options:field.options, profile_source:field.profile_source, value:value ?? null,
       source:value ? (field.profile_source ? 'profile' : 'entry') : null,
-      missing:!value };
+      missing:field.required && !value };
   });
   return { fields: states, missing: states.filter(state => state.missing).map(state => state.label) };
 }
@@ -118,27 +122,30 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
   const race = await draftRace(db, raceId);
   if (!entryId && method === 'GET') {
     // 取消後重新報名者組別為空；附上取消當時的組別供賽務參考，不自動恢復。
-    const rows = await sql(db, 'SELECT ' + raceEntryColumns + ',(SELECT h.group_name FROM activity_registration_changes h WHERE h.activity_id=? AND h.member_id=e.member_id AND h.group_name IS NOT NULL ORDER BY h.id DESC LIMIT 1) AS previous_group' +
+    const rows = await sql(db, 'SELECT ' + raceEntryColumns + ',(SELECT h.group_name FROM activity_registration_changes h WHERE h.activity_id=? AND h.member_id=e.member_id AND h.group_name IS NOT NULL ORDER BY h.id DESC LIMIT 1) AS previous_group,' +
+      "(SELECT p2.race_data_retention IN ('files','all') AND (SELECT count(*) FROM " + pendingRaceEntries + ' AND e.member_id=p2.member_id)<=1 FROM member_profiles p2 WHERE p2.member_id=e.member_id) AS clears_data' +
       ' FROM race_entries e JOIN dispatch_members m ON m.id=e.member_id ' +
       'LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.race_id=?' +
       ' ORDER BY m.active DESC, m.nickname, m.name, e.id', race.activity_id, raceId).all();
     const attachments = await sql(db,
-      'SELECT a.id,a.member_id,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
+      'SELECT a.id,a.member_id,a.kind,a.filename,a.content_type,a.size,a.uploaded_by,a.created_at ' +
       'FROM member_race_attachments a JOIN race_entries e ON e.member_id=a.member_id ' +
       "WHERE e.race_id=? AND a.status='active' ORDER BY a.created_at, a.id", raceId).all();
     const members = await sql(db,
-      'SELECT id,serial_no,name,nickname,active FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
+      'SELECT id,serial_no,name,nickname,active,id IN ' + raceReadyMembers + ' AS ready FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
     const enrolled = new Set(rows.results.map(row => row.member_id));
     return json({
-      entries: rows.results.map(({ profile_national_id, ...row }) => ({ ...row, member_active: Boolean(row.member_active),
+      // submitted 為已向主辦單位送件；clears_data 表示確認送件後會依本人選擇立即清除其賽務資料。
+      entries: rows.results.map(({ profile_national_id, profile_address, processing_status, confirmed_at, clears_data, ...row }) => ({ ...row, member_active: Boolean(row.member_active),
+        submitted: processing_status === 'confirmed', submitted_at: confirmed_at, clears_data: processing_status === 'pending' && Boolean(clears_data),
         profile: { contact: row.profile_contact,
           emergency_contact_name: row.profile_emergency_name,
           emergency_contact_phone: row.profile_emergency_phone,
           birthday: row.profile_birthday, updated_at: row.profile_updated_at },
-        attachments: attachments.results.filter(item => item.member_id === row.member_id),
-        ...maskedFieldState({ ...row, profile_national_id }, race) })),
+        attachments: attachments.results.filter(item => item.member_id === row.member_id && canSeeRaceItem(account, item.kind)),
+        ...maskedFieldState({ ...row, profile_national_id, profile_address: canSeeRaceItem(account, 'address') ? profile_address : null }, race) })),
       // 單一賽事的賽務可選人，但未入選者只提供暱稱。
-      members: members.results.map(row => ({ ...row, name: can(account, 'race') || enrolled.has(row.id) || !row.nickname ? row.name : '', active: Boolean(row.active),
+      members: members.results.map(row => ({ ...row, name: can(account, 'race') || enrolled.has(row.id) || !row.nickname ? row.name : '', active: Boolean(row.active), ready: Boolean(row.ready),
         enrolled: enrolled.has(row.id) })),
       fields: raceFieldViews(race), groups: readRaceGroups(race), fee: race.activity_id ? activityFeeView(await activityRow(db, race.activity_id)) : null });
   }
@@ -222,7 +229,7 @@ async function raceSeedDemoApi(request, env, method, account) {
   const [race, member, profile, entry] = await Promise.all([
     sql(db, 'SELECT id FROM race_events WHERE id=?', raceDemoIds.race).first(),
     sql(db, 'SELECT id FROM dispatch_members WHERE id=?', raceDemoIds.member).first(),
-    sql(db, 'SELECT contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,notes FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
+    sql(db, 'SELECT contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,nationality,sex,notes FROM member_profiles WHERE member_id=?', raceDemoIds.member).first(),
     sql(db, 'SELECT id FROM race_entries WHERE race_id=? AND member_id=?',
       raceDemoIds.race, raceDemoIds.member).first(),
   ]);
@@ -237,26 +244,26 @@ async function raceSeedDemoApi(request, env, method, account) {
     raceDemoIds.member, '測試隊員', '測試', null, ''));
   if (!profile) {
     writes.push(sql(db,
-      'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,notes,created_at,updated_at) ' +
-      'VALUES (?,?,?,?,?,?,?,?,?)', raceDemoIds.member, 'demo-contact-000',
+      'INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,nationality,sex,notes,created_at,updated_at) ' +
+      "VALUES (?,?,?,?,?,?,'TW','female',?,?,?)", raceDemoIds.member, 'demo-contact-000',
       '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01', raceDemoNationalId,
       '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, now));
   } else if (!profile.contact || !profile.emergency_contact_name ||
-      !profile.emergency_contact_phone || !profile.birthday || !profile.national_id || !profile.notes) {
+      !profile.emergency_contact_phone || !profile.birthday || !profile.national_id || !profile.nationality || !profile.sex || !profile.notes) {
     // Fill blanks so carried-in fields work; never overwrite staff edits.
     writes.push(sql(db,
       "UPDATE member_profiles SET contact=CASE WHEN contact IS NULL OR contact='' THEN ? ELSE contact END," +
       "emergency_contact_name=CASE WHEN emergency_contact_name IS NULL OR emergency_contact_name='' THEN ? ELSE emergency_contact_name END," +
       "emergency_contact_phone=CASE WHEN emergency_contact_phone IS NULL OR emergency_contact_phone='' THEN ? ELSE emergency_contact_phone END," +
       "birthday=CASE WHEN birthday IS NULL OR birthday='' THEN ? ELSE birthday END," +
-      "national_id=COALESCE(national_id,?)," +
+      "national_id=COALESCE(national_id,?),nationality=COALESCE(nationality,'TW'),sex=COALESCE(sex,'female')," +
       "notes=CASE WHEN notes IS NULL OR notes='' THEN ? ELSE notes END," +
       'updated_at=?,version=version+1 WHERE member_id=?',
       'demo-contact-000', '測試緊急聯絡人（合成資料）', 'demo-emergency-phone-000', '2000-01-01', raceDemoNationalId,
       '測試資料（合成，可刪除）；僅供賽事報名實測，不參與排船。', now, raceDemoIds.member));
   }
   if (writes.length || !entry) await db.batch([...writes, audit(db, account.username, 'race_demo.seeded', raceDemoIds.race)]);
-  if (!entry) await saveRaceRoster(env, await draftRace(db, raceDemoIds.race), { add: [raceDemoIds.member], entryId: raceDemoIds.entry }, account);
+  if (!entry) await saveRaceRoster(env, await draftRace(db, raceDemoIds.race), { add: [raceDemoIds.member], entryId: raceDemoIds.entry, sample: true }, account);
   const anyCreated = created.race || created.member || created.profile || created.entry;
   return json({ ok: true, race_id: raceDemoIds.race, member_id: raceDemoIds.member,
     entry_id: entry?.id ?? raceDemoIds.entry, created,
@@ -316,14 +323,16 @@ function csvCell(value) {
 async function raceExportApi(request, db, method, raceId, account) {
   requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   const race = await requireRaceAccess(db, raceId, account);
-  const fields = raceFieldViews(race);
+  const fields = raceFieldViews(race).filter(field => field.id === 'group_name' || canSeeRaceItem(account, field.id));
+  // CSV 交給主辦單位，固定用中文；國籍與性別轉成名稱。
+  const text = { nationality: code => nationalityName(code, 'zh-TW'), sex: value => ({ male: '男', female: '女' })[value] ?? value };
   const rows = await sql(db, 'SELECT ' + raceEntryColumns +
     ' FROM race_entries e JOIN dispatch_members m ON m.id=e.member_id ' +
     'LEFT JOIN member_profiles p ON p.member_id=e.member_id WHERE e.race_id=? ' +
     'ORDER BY m.active DESC, m.nickname, m.name, e.id', raceId).all();
   const states = rows.results.map(row => entryFieldState(row, race));
   const lines = [fields.map(field => csvCell(field.label)).join(',')];
-  for (const state of states) lines.push(state.fields.map(field => csvCell(field.value)).join(','));
+  for (const state of states) lines.push(fields.map(({ id }) => state.fields.find(field => field.field_id === id).value).map((value, index) => csvCell(value && text[fields[index].id]?.(value) || value)).join(','));
   await sql(db,
     'INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,?)',
     account.username, timestamp(), 'race_export.created', raceId,

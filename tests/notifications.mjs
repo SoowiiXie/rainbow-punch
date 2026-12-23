@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { completeRaceData } from './race-ready.mjs';
 
 const root = new URL('../', import.meta.url);
 const { default: worker, AccountRealtime } = await import('data:text/javascript;base64,' + readFileSync(new URL('dist/server/index.js', root)).toString('base64'));
@@ -105,6 +106,7 @@ await open(two, 101, { 'X-RP-Account': uuid(2), 'X-RP-Session': 'forged' });
 assert.equal(objects.get(uuid(2)).sockets.length, 2, '不能自行指定接收身分');
 
 // ---- 加入賽事名單 ----
+completeRaceData(db);
 const race = await data(owner, '/api/admin/races', { body: { name: '合成賽事' }, status: 201 });
 const entries = '/api/admin/races/' + race.id + '/entries';
 const roster = member_ids => call(owner, entries, { body: { member_ids }, status: 200 });

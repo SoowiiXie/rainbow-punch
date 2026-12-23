@@ -23,7 +23,7 @@ const now = '2026-01-01T00:00:00.000Z', salt = '00112233445566778899aabbccddeeff
 const password = 'synthetic-only-password';
 const hash = `pbkdf2-sha256$100000$${salt}$${pbkdf2Sync(password, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex')}`;
 const bytes = text => Buffer.from('synthetic object ' + text);
-const keys = { photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png' };
+const keys = { front: 'race-attachments/members/front.png', photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png' };
 const sql = [
   `INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('a1','drill','演練 O''Hara','super',1,'${hash}',0)`,
   `INSERT INTO account_roles VALUES ('a1','captain')`,
@@ -43,7 +43,10 @@ const sql = [
   `INSERT INTO race_fields(id,race_id,label,field_type,created_at,updated_at) VALUES ('f1','r1','舊欄位','text','${now}','${now}')`,
   `INSERT INTO race_entries(id,race_id,member_id,group_name,created_at,updated_at) VALUES ('e1','r1','m1','公開組','${now}','${now}')`,
   `INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('v1','e1','f1','舊值','${now}','${now}')`,
-  `INSERT INTO member_profiles(member_id,contact,birthday,notes,created_at,updated_at) VALUES ('m1','demo','2000-01-01','備註','${now}','${now}')`,
+  `INSERT INTO member_profiles(member_id,contact,birthday,nationality,sex,address,race_data_retention,race_data_cleared_at,notes,created_at,updated_at) VALUES ('m1','demo','2000-01-01','TW','female','合成路 1 號','files','${now}','備註','${now}','${now}')`,
+  `UPDATE race_entries SET processing_status='confirmed',confirmed_at='${now}' WHERE id='e1'`,
+  `INSERT INTO race_file_deletions(object_key,member_id,requested_at,attempts,last_failed_at) VALUES ('race-attachments/members/gone.png','m1','${now}',2,'${now}')`,
+  `INSERT INTO member_race_attachments(id,member_id,kind,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('mf','m1','id_front','${keys.front}','f.png','image/png',${bytes('front').length},'a','${now}','${now}')`,
   `INSERT INTO race_links(id,token_hash,race_id,member_id,expires_at,created_by,created_at) VALUES ('l1','${'a'.repeat(64)}','r1','m1','${now}','a','${now}')`,
   `INSERT INTO race_officers VALUES ('r1','a1','drill','${now}')`,
   `INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('ra','e1','f1','${keys.legacy}','b.pdf','application/pdf',${bytes('legacy').length},'a','${now}','${now}')`,
@@ -115,8 +118,8 @@ try {
   const objects = dir => manifest(dir).objects.map(item => [item.key, item.type, item.sha256]).sort();
   assert.deepEqual(objects(second), objects(first));
   assert.deepEqual(objects(first).map(item => item[0]), Object.values(keys).sort());
-  assert.equal(referencedObjects(b.db).length, 5);
-  console.log(`通過：${a.names.length} 個資料表的欄位、索引、外鍵、資料列與 4 個附件往返一致，密碼雜湊保留。`);
+  assert.equal(referencedObjects(b.db).length, 6);
+  console.log(`通過：${a.names.length} 個資料表的欄位、索引、外鍵、資料列與 5 個附件往返一致，密碼雜湊保留。`);
 
   // 驗證必須能發現缺檔、毀損、不一致。
   const broken = (label, pattern, damage) => {

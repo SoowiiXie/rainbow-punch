@@ -95,7 +95,8 @@ const owner = browser(); await owner.login('owner', 'owner-pass');
 const staff = browser(); await staff.login('staff', 'staff-pass');
 
 // ---- 首次註冊 ----
-const basic = { nickname: '新隊員', weight: '62', preference: '' };
+const required = { line_contact_id: 'synthetic-id', contact: '0900000000', name: '合成姓名', nationality: 'TW', sex: 'female', birthday: '1995-05-05' };
+const basic = { nickname: '新隊員', weight: '62', preference: '', ...required };
 const a = browser();
 assert.equal((await a.json('/api/register', 200)).pending, null);
 await a.json('/api/register', 401, { username: 'member-a', password: 'abcd', ...basic });
@@ -109,7 +110,12 @@ for (const extra of [{ role: 'super' }, { member_id: 'old-line' }, { line_sub: '
 }
 await a.json('/api/register', 400, { username: 'member-a', password: 'abc', ...basic });
 await a.json('/api/register', 400, { username: '1a', password: 'abcd', ...basic });
-await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', preference: '' });
+await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', preference: '', ...required });
+for (const key of Object.keys(required)) {
+  assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, [key]: ' ' })).code, 'auth.registration_missing_fields', key + ' 註冊必填');
+}
+assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', weight: '62', preference: '' })).error, '註冊還缺少：LINE ID、聯絡電話、證件姓名、國籍、生理性別、生日。');
+for (const bad of [{ nationality: 'XX' }, { nationality: '台灣' }, { sex: 'x' }]) await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, ...bad });
 await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, weight: '' });
 assert.match((await a.json('/api/register', 409, { username: 'OWNER', password: 'abcd', ...basic })).error, /已被使用/);
 assert.equal((await a.raw('/api/register', { body: { username: 'member-a', password: 'abcd', ...basic }, from: 'https://other.invalid' })).status, 403);
@@ -123,12 +129,11 @@ assert.deepEqual(totals(), before);
 await a.json('/api/register', 200, { username: ' Member-A ', password: 'AbCd', ...basic });
 let view = await a.json('/api/me', 200);
 assert.equal(view.account.username, 'member-a', '帳號統一小寫');
-assert.deepEqual([view.member.serial_no, view.member.name, view.member.preference, view.member.national_id, view.member.contact], [4, '', '', null, null], '選填全部留空仍可註冊，真實姓名不自動帶入');
+assert.deepEqual([view.member.serial_no, view.member.name, view.member.preference, view.member.national_id, view.member.address, view.member.emergency_contact_name, view.member.nationality], [4, '合成姓名', '', null, null, null, 'TW'], '選填全部留空仍可註冊');
 const memberA = row("SELECT * FROM accounts WHERE username='member-a'");
 assert.deepEqual([memberA.role, memberA.must_change, memberA.active], ['member', 0, 1]);
-assert.equal(count('member_profiles'), 0, '沒有填賽務資料就不建立空白資料');
 await a.json('/api/register', 401, { username: 'member-a2', password: 'abcd', ...basic });
-assert.deepEqual(totals(), [3, 4, 0, 1, 0]);
+assert.deepEqual(totals(), [3, 4, 1, 1, 0]);
 
 // LINE 與帳密登入；已綁定者不重複註冊。
 const again = browser();
@@ -218,9 +223,11 @@ assert.match(await (await c.raw('/claim')).text(), /#001 甲/);
 assert.equal(await c.line('U-c'), '/register');
 let claim = (await c.json('/api/register', 200)).claim;
 assert.deepEqual([claim.serial_no, claim.nickname], [1, '甲']);
+assert.deepEqual(claim.on_file, ['line_contact_id', 'contact', 'name'], '只說明主檔已有哪些欄位');
 assert.ok(!('member_id' in claim) && !JSON.stringify(claim).includes('0933'), '註冊前不顯示既有個資');
 before = totals();
-const claimBody = { username: 'member-c', password: 'abcd', nickname: '甲改', weight: '70', preference: 'R', member_version: claim.member_version };
+const claimBody = { username: 'member-c', password: 'abcd', nickname: '甲改', weight: '70', preference: 'R', nationality: 'JP', sex: 'male', birthday: '1991-01-01', member_version: claim.member_version };
+assert.equal((await c.json('/api/register', 400, { ...claimBody, nationality: '', birthday: '' })).error, '註冊還缺少：國籍、生日。', '主檔沒有的才需要填');
 await c.json('/api/register', 400, { ...claimBody, member_id: 'old-ig' });
 await c.json('/api/register', 400, { ...claimBody, claim_id: 'x' });
 await c.json('/api/register', 409, { ...claimBody, username: 'owner' });

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
 import { browserI18n } from './i18n-context.mjs';
 import worker from '../dist/server/index.js';
+import { completeRaceData } from './race-ready.mjs';
 
 const directory = mkdtempSync(join(tmpdir(), 'rp-races-'));
 const dbPath = join(directory, 'synthetic.sqlite');
@@ -220,7 +221,7 @@ try {
   const fieldsPath = target + '/fields';
   const standardFields = (await request(fieldsPath, 200, superActor)).fields;
   assert.deepEqual(standardFields.map(field => field.label),
-    ['姓名', '身分證字號／居留證號碼', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '參賽組別']);
+    ['姓名', '國籍', '生理性別', '身分證字號／居留證號碼', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '居住地址', '參賽組別']);
   assert.deepEqual(standardFields.at(-1).options, draft.groups);
   await request(fieldsPath, 405, superActor, 'POST', { label: '不得新增' });
   await request(fieldsPath + '/00000000-0000-0000-0000-000000000000', 405, superActor, 'DELETE', { version:1 });
@@ -234,8 +235,21 @@ try {
   assert.deepEqual(entryData.entries, []);
   assert.equal(entryData.members.length, 4);
   assert.ok(entryData.members.every(member => member.enrolled === false));
-  const bulk = await request(entriesPath, 200, superActor, 'POST',
-    { member_ids: ['synthetic-member', 'synthetic-member-2'] });
+  // 7-11.5：資料不齊不能加入名單。要測試「名單上已有缺件者」的既有行為時，先補齊加入，再還原成原本的缺件狀態。
+  const enrolling = async action => {
+    const saved = ['member_profiles', 'member_race_attachments'].map(table => [table, sqlite.prepare('SELECT * FROM ' + table).all()]);
+    completeRaceData(sqlite);
+    try { return await action(); } finally {
+      for (const [table, rows] of saved) {
+        sqlite.exec('DELETE FROM ' + table);
+        for (const row of rows) sqlite.prepare(`INSERT INTO ${table}(${Object.keys(row).join(',')}) VALUES (${Object.keys(row).map(() => '?').join(',')})`).run(...Object.values(row));
+      }
+    }
+  };
+  const refused = await request(entriesPath, 400, superActor, 'POST', { member_ids: ['synthetic-member', 'synthetic-member-2'] });
+  assert.match(refused.error, /乙（缺國籍、生理性別、聯絡電話、緊急聯絡人、緊急聯絡人電話、生日、選手證照片）/);
+  const bulk = await enrolling(() => request(entriesPath, 200, superActor, 'POST',
+    { member_ids: ['synthetic-member', 'synthetic-member-2'] }));
   assert.deepEqual(bulk, { ok: true, enrolled: 2, changed: 2 });
   entryData = await request(entriesPath, 200, superActor);
   assert.equal(entryData.entries.length, 2);
@@ -245,7 +259,7 @@ try {
   assert.equal(entry.processing_status, undefined);
   // Missing: required text field has no value yet; contact field has no
   // profile yet either (stage 4 fills it and it becomes carried-in).
-  assert.deepEqual(entry.missing, ['身分證字號／居留證號碼','聯絡電話','緊急聯絡人','緊急聯絡人電話','生日','參賽組別']);
+  assert.deepEqual(entry.missing, ['國籍','生理性別','身分證字號／居留證號碼','聯絡電話','緊急聯絡人','緊急聯絡人電話','生日','參賽組別']);
   const again = await request(entriesPath, 200, superActor, 'POST', { member_id: 'synthetic-member' });
   assert.equal(again.changed, 0);
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
@@ -277,8 +291,8 @@ try {
   entryData = await request(entriesPath, 200, superActor);
   assert.equal(entryData.entries.length, 1);
   assert.equal(entryData.members.find(m => m.id === 'synthetic-member-2').enrolled, false);
-  await request(entriesPath, 200, superActor, 'POST',
-    { member_ids: ['synthetic-member', 'synthetic-member-2'] });
+  await enrolling(() => request(entriesPath, 200, superActor, 'POST',
+    { member_ids: ['synthetic-member', 'synthetic-member-2'] }));
 
   // Stage 4: permanent member profile, staff-registered, no member account.
   const profilesPath = '/api/admin/member-profiles';
@@ -287,7 +301,7 @@ try {
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member').has_profile, false);
   const profileBody = { contact: 'synthetic-contact-000',
     emergency_contact_name: '合成緊急聯絡人', emergency_contact_phone: 'synthetic-emergency-000',
-    birthday: '1990-01-02', notes: '合成賽務備註', national_id: 'a2-0000 0000', version: 0 };
+    birthday: '1990-01-02', notes: '合成賽務備註', national_id: 'a2-0000 0000', nationality: 'TW', sex: 'female', version: 0 };
   const memberVersionBefore = profileData.members.find(m => m.member_id === 'synthetic-member').member_version;
   const profileCreated = await request(profilesPath + '/synthetic-member', 201, superActor, 'PUT', profileBody);
   assert.deepEqual(profileCreated, { member_id: 'synthetic-member', version: 1, created: true, member_version: memberVersionBefore });
@@ -451,7 +465,7 @@ try {
   assert.deepEqual(own.link, { status: 'ok', race_id: created.id });
   assert.match(own.setCookie, /__Host-rp_race=; Max-Age=0/);
   assert.ok(sqlite.prepare('SELECT last_used_at FROM race_links WHERE id=?').get(linkA.id).last_used_at);
-  assert.deepEqual(own.races.find(race => race.race_id === created.id), { race_id: created.id, race_name: '合成修訂賽事', group_name: '公開組', missing: ['參賽照片'] });
+  assert.deepEqual(own.races.find(race => race.race_id === created.id), { race_id: created.id, race_name: '合成修訂賽事', group_name: '公開組', submitted: false, missing: ['選手證照片'] });
   assert.doesNotMatch(own.text, /synthetic-contact|0900000000|1990-01-02|A200000000/, '只有欄位名稱，沒有內容');
 
   // 補件沿用本人資料 API：不能指定隊員，也不能改組別、備註、角色或名單。
@@ -463,13 +477,16 @@ try {
   await request(entriesPath, 403, 'member-one');
   await request(entriesPath + '/' + mineEntry.id, 403, 'member-one', 'PATCH', { group_name: '備取', version: mineEntry.version });
   assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('synthetic-member').contact, 'synthetic-contact-111');
-  await patchSelf({ contact: '', emergency_contact_phone: '' });
-  assert.deepEqual((await races('member-one')).races.find(race => race.race_id === created.id).missing, ['聯絡電話', '緊急聯絡人電話', '參賽照片']);
+  // 還沒送件時，必要欄位不能改成空白，並說明是哪一場；更正內容不受影響。
+  assert.match((await patchSelf({ emergency_contact_phone: '' }, 409)).error, /合成修訂賽事/);
+  assert.match((await patchSelf({ contact: '' }, 400)).error, /不能留空/);
+  sqlite.exec("UPDATE member_profiles SET contact=NULL,emergency_contact_phone=NULL WHERE member_id='synthetic-member'");
+  assert.deepEqual((await races('member-one')).races.find(race => race.race_id === created.id).missing, ['聯絡電話', '緊急聯絡人電話', '選手證照片']);
   const reminder = (await request('/api/me/reminders', 200, 'member-one')).reminders.find(item => item.key === 'races');
   assert.deepEqual(reminder.action, { label: '前往補件', url: '/race-entry' });
-  assert.ok(reminder.items.some(item => item === '合成修訂賽事：尚缺聯絡電話、緊急聯絡人電話、參賽照片'), JSON.stringify(reminder));
+  assert.ok(reminder.items.some(item => item === '合成修訂賽事：尚缺聯絡電話、緊急聯絡人電話、選手證照片'), JSON.stringify(reminder));
   await patchSelf({ contact: 'synthetic-contact-r2', emergency_contact_name: '合成緊急聯絡人', emergency_contact_phone: '0900000000', birthday: '1990-01-02' });
-  assert.deepEqual((await races('member-one')).races.find(race => race.race_id === created.id).missing, ['參賽照片']);
+  assert.deepEqual((await races('member-one')).races.find(race => race.race_id === created.id).missing, ['選手證照片']);
   entryData = await request(entriesPath, 200, superActor);
   mineEntry = entryData.entries.find(row => row.member_id === 'synthetic-member');
   assert.deepEqual(mineEntry.missing, [], '幹部名單同步更新');
@@ -482,7 +499,7 @@ try {
   // 沒填證號：幹部仍列為缺件，隊員端不催收（個資告知定案前）。
   sqlite.exec("UPDATE member_profiles SET national_id=NULL WHERE member_id='synthetic-member'");
   assert.deepEqual((await request(entriesPath, 200, superActor)).entries.find(row => row.member_id === 'synthetic-member').missing.length, 1);
-  assert.doesNotMatch((await races('member-one')).text, /證/);
+  assert.doesNotMatch((await races('member-one')).text, /證號|地址|證件/);
   sqlite.exec("UPDATE member_profiles SET national_id='A200000000' WHERE member_id='synthetic-member'");
   const selfAudit = JSON.stringify(sqlite.prepare("SELECT * FROM audit_log WHERE action='member.self_updated'").all());
   assert.doesNotMatch(selfAudit, /synthetic-contact|0900000000|1990-01-02/);
@@ -525,11 +542,11 @@ try {
   assert.equal(demoRace.status, 'draft');
   const demoFields = (await request(path + '/' + seeded.race_id + '/fields', 200, superActor)).fields;
   assert.deepEqual(demoFields.map(field => [field.label, field.field_type, field.required, field.profile_source]),
-    [['姓名', 'text', true, 'name'], ['身分證字號／居留證號碼', 'text', true, 'national_id'], ['聯絡電話', 'text', true, 'contact'],
+    [['姓名', 'text', true, 'name'], ['國籍', 'text', true, 'nationality'], ['生理性別', 'text', true, 'sex'], ['身分證字號／居留證號碼', 'text', true, 'national_id'], ['聯絡電話', 'text', true, 'contact'],
      ['緊急聯絡人', 'text', true, 'emergency_name'],
      ['緊急聯絡人電話', 'text', true, 'emergency_phone'],
-     ['生日', 'date', true, 'birthday'], ['參賽組別', 'select', true, null]]);
-  assert.deepEqual(demoFields[6].options, ['公開組', '混合組', '女子組']);
+     ['生日', 'date', true, 'birthday'], ['居住地址', 'text', false, 'address'], ['參賽組別', 'select', true, null]]);
+  assert.deepEqual(demoFields.at(-1).options, ['公開組', '混合組', '女子組']);
   let demoEntries = await request(path + '/' + seeded.race_id + '/entries', 200, superActor);
   assert.equal(demoEntries.entries.length, 1);
   const demoEntry = demoEntries.entries[0];
@@ -539,7 +556,7 @@ try {
   assert.equal(demoEntry.member_active, false);
   assert.deepEqual(demoEntry.missing, ['參賽組別']);
   assert.deepEqual(demoEntry.fields.filter(field => field.source === 'profile').map(field => field.label),
-    ['姓名', '身分證字號／居留證號碼', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日']);
+    ['姓名', '國籍', '生理性別', '身分證字號／居留證號碼', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日']);
   assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人').value, '測試緊急聯絡人（合成資料）');
   assert.equal(demoEntry.fields.find(field => field.label === '緊急聯絡人電話').value, 'demo-emergency-phone-000');
   assert.equal(demoEntry.profile.emergency_contact_name, '測試緊急聯絡人（合成資料）');
@@ -650,7 +667,7 @@ try {
   assert.doesNotMatch(panel.innerHTML, /data-form="race-attachment-upload"/);
   assert.doesNotMatch(panel.innerHTML, /對應欄位/);
   assert.doesNotMatch(panel.innerHTML, /處理狀態/);
-  assert.doesNotMatch(panel.innerHTML, />上傳參賽個人照片<\/button>|>更新處理狀態<\/button>/);
+  assert.doesNotMatch(panel.innerHTML, />上傳選手證照片<\/button>|>更新處理狀態<\/button>/);
   assert.match(panel.innerHTML, /<button class="danger" type="button" data-action="remove-race-entry"/);
   assert.match(source, /form\.dataset\.form === 'race-attachment-upload'/);
   assert.match(source, /form\.dataset\.form === 'race-entry-group'/);
@@ -662,7 +679,7 @@ try {
   assert.doesNotMatch(source, /case 'race-attachment-upload':|case 'race-entry-process':/);
   assert.match(panel.innerHTML, /尚缺：.*聯絡電話/);
   assert.match(panel.innerHTML, /隊員補件限時連結/);
-  assert.doesNotMatch(panel.innerHTML, /data-form="race-link"/);
+  assert.match(panel.innerHTML, /data-form="race-link"/);
   assert.match(panel.innerHTML, /產生個人補件連結/);
   assert.match(panel.innerHTML, /data-action="revoke-race-link"/);
   assert.doesNotMatch(panel.innerHTML, /race-entry\/[A-Za-z0-9_-]{43}/);
@@ -714,8 +731,8 @@ try {
   const thumbResults = vm.runInContext('memberListResults()', context);
   assert.match(thumbResults, /class="member-thumb" src="\/api\/admin\/member-profiles\/thumb-1\/attachments\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\?inline=1"/);
   assert.match(thumbResults, /target="_blank"/);
-  assert.match(thumbResults, /aria-label="尚無參賽照片">無照片</);
-  assert.match(thumbResults, /aria-label="參賽照片為 PDF 檔，無法預覽">PDF</);
+  assert.match(thumbResults, /aria-label="尚無選手證照片">無照片</);
+  assert.match(thumbResults, /aria-label="選手證照片為 PDF 檔，無法預覽">PDF</);
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
   // Thumbnail sits right of the name; serials are zero-padded to 3 digits.
   assert.ok(thumbResults.indexOf('#001 縮圖（合成縮圖）') < thumbResults.indexOf('class="member-thumb"'));
@@ -791,7 +808,7 @@ try {
   assert.match(panel.innerHTML, /合成新隊員/);
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);
-  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /長期保存/);
+  assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /所有賽事共用/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context), /賽務資料最後更新：尚未登錄/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, updated_at:'2026-12-19T14:00:00.000Z' })", context), /賽務資料最後更新：2026\/12\/19.+10:00:00/);
   const profileFormHtml = vm.runInContext("memberProfileForm({ member_id:'m1', version:2 })", context);
@@ -869,8 +886,8 @@ try {
   const aPath = path + '/' + raceA.id;
   const bPath = path + '/' + raceB.id;
   const groupField = { id:'group_name' };
-  await request(aPath + '/entries', 200, superActor, 'POST',
-    { member_ids: ['synthetic-member', 'synthetic-member-2'] });
+  await enrolling(() => request(aPath + '/entries', 200, superActor, 'POST',
+    { member_ids: ['synthetic-member', 'synthetic-member-2'] }));
   let aEntries = (await request(aPath + '/entries', 200, superActor)).entries;
   const aEntry1 = aEntries.find(entry => entry.member_id === 'synthetic-member');
   const aEntry2 = aEntries.find(entry => entry.member_id === 'synthetic-member-2');
@@ -908,7 +925,7 @@ try {
   const officerLink = await request(aPath + '/links', 201, officer, 'POST',
     { member_id: 'synthetic-member-2', days: 3 });
   assert.match(officerLink.url, /\/race-entry\/[A-Za-z0-9_-]{43}$/);
-  assert.equal((await request(aPath + '/fields', 200, officer)).fields.length, 7);
+  assert.equal((await request(aPath + '/fields', 200, officer)).fields.length, 10);
   // Officer cannot edit fields, assignment, profiles, race, or create races.
   await request(aPath + '/fields', 403, officer, 'POST', { label: '不可新增', field_type: 'text' });
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'PATCH', { label: '不可修改', version: 1 });
@@ -926,10 +943,10 @@ try {
   assert.equal(csv.status, 200, csv.text.slice(0, 200));
   assert.match(csv.headers.get('Content-Type'), /text\/csv; charset=utf-8/);
   assert.match(csv.headers.get('Content-Disposition'), /attachment; filename\*=UTF-8''/);
-  assert.ok(csv.text.startsWith('"姓名","身分證字號／居留證號碼","聯絡電話","緊急聯絡人","緊急聯絡人電話","生日","參賽組別"'));
-  assert.match(csv.text, /"合成隊員","A200000000","synthetic-contact-r2"/);
+  assert.ok(csv.text.startsWith('"姓名","國籍","生理性別","身分證字號／居留證號碼","聯絡電話","緊急聯絡人","緊急聯絡人電話","生日","參賽組別"'));
+  assert.match(csv.text, /"合成隊員","台灣","女","A200000000","synthetic-contact-r2"/);
   assert.match(csv.text, /"公開組"/);
-  assert.match(csv.text, /"合成隊員乙","","","","","","混合組"/);
+  assert.match(csv.text, /"合成隊員乙","","","","","","","","混合組"/);
   assert.equal(csv.text.trim().split('\n').length, 3);
   const csvPending = await raw(aPath + '/export?include_pending=1', { cookie: cookies[officer] });
   assert.equal(csvPending.text,csv.text);
@@ -938,7 +955,7 @@ try {
   assert.deepEqual([...csvBytes.slice(0,3)],[0xEF,0xBB,0xBF]);
   const exportAudit = sqlite.prepare("SELECT actor,action,target,detail FROM audit_log WHERE action='race_export.created' ORDER BY id").all();
   assert.equal(exportAudit.length,3);
-  assert.deepEqual(JSON.parse(exportAudit[0].detail),{rows:2,fields:7,incomplete:1});
+  assert.deepEqual(JSON.parse(exportAudit[0].detail),{rows:2,fields:9,incomplete:1});
   assert.doesNotMatch(JSON.stringify(exportAudit),/公開組|混合組|合成隊員|A200000000/);
   await request(aPath + '/submission',405,officer,'PUT',{submitted:true,version:1});
   // Officer UI: assigned list only, no create/fields/assign controls.
@@ -978,7 +995,7 @@ try {
   assert.equal(env.ATTACHMENTS, undefined);
   const unbound = await upload(entryAttachmentsPath, { actor: superActor });
   assert.equal(unbound.status, 503, unbound.text);
-  assert.match(unbound.text, /參賽個人照片儲存尚未開通/);
+  assert.match(unbound.text, /選手證照片儲存尚未開通/);
   assert.equal((await upload(entryAttachmentsPath, { actor: officer })).status, 503);
   await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [] });
   assert.equal((await upload(entryAttachmentsPath, { actor: officer })).status, 403);
@@ -1055,7 +1072,7 @@ try {
   await request(bPath + '/officers', 200, superActor, 'PUT', { account_ids: [officer] });
   // Being assigned to a race alone does not grant access to an unrelated member.
   await request(bPath + '/attachments/' + attachment.id, 404, officer);
-  await request(bPath + '/entries', 200, superActor, 'POST', { member_ids: ['synthetic-member'] });
+  await enrolling(() => request(bPath + '/entries', 200, superActor, 'POST', { member_ids: ['synthetic-member'] }));
   const bEntry = (await request(bPath + '/entries', 200, officer)).entries[0];
   assert.equal(bEntry.profile.contact, 'synthetic-contact-r2');
   await request(bPath + '/entries/' + bEntry.id, 200, officer, 'PATCH',
@@ -1077,7 +1094,7 @@ try {
   assert.equal((await raw(memberPhotoPath, { cookie: cookies[superActor] })).status, 200);
   assert.equal(bucketObjects.size, 1);
   // Re-enroll so the replacement through race A can be checked from B too.
-  await request(bPath + '/entries', 200, superActor, 'POST', { member_ids: ['synthetic-member'] });
+  await enrolling(() => request(bPath + '/entries', 200, superActor, 'POST', { member_ids: ['synthetic-member'] }));
   await request(aPath + '/officers', 200, superActor, 'PUT', { account_ids: [] });
   await request(downloadPath, 403, officer);
   await request(entryAttachmentsPath, 403, officer);
@@ -1099,7 +1116,7 @@ try {
   assert.equal((await request(bPath + '/entries', 200, officer)).entries[0].attachments[0].id, memberPdf.id);
   assert.equal((await raw(bPath + '/attachments/' + memberPdf.id, { cookie: cookies[officer] })).status, 200);
   await request(bPath + '/attachments/' + attachment.id, 404, officer);
-  assert.ok((await races('member-one')).races.every(race => !race.missing.includes('參賽照片')));
+  assert.ok((await races('member-one')).races.every(race => !race.missing.includes('選手證照片')));
   assert.equal((await raw('/api/me/photo/' + memberPdf.id, { cookie: cookies['member-two'] })).status, 404, '他人照片');
   assert.equal((await raw('/api/me/photo/' + memberPdf.id, { cookie: linkOnly })).status, 401);
   // Audit records id/size/type only, never filenames.
@@ -1107,9 +1124,15 @@ try {
     "SELECT actor,action,target,detail FROM audit_log WHERE action LIKE 'race_attachment.%' ORDER BY id").all();
   assert.equal(attachmentAudit.length, 3, 'upload, replace-upload, replaced-delete');
   assert.deepEqual(JSON.parse(attachmentAudit[0].detail),
-    { attachment_id: attachment.id, size: pngBytes.length, content_type: 'image/png' });
+    { attachment_id: attachment.id, kind: 'athlete', size: pngBytes.length, content_type: 'image/png' });
   assert.doesNotMatch(JSON.stringify(attachmentAudit), /secret|合成隊員證件|切結書/);
+  // 還沒送件的賽事需要這張照片：不能刪成空白（可以上傳新檔取代）；全部送件後才能刪。
+  const allPending = value => sqlite.exec(`UPDATE race_entries SET processing_status='${value}',confirmed_at=${value === 'confirmed' ? "'t'" : 'NULL'} WHERE member_id='synthetic-member'`);
+  await request(profilesPath + '/synthetic-member/attachments/' + memberPdf.id, 409, superActor, 'DELETE', {});
+  assert.equal(bucketObjects.size, 1);
+  allPending('confirmed');
   await request(profilesPath + '/synthetic-member/attachments/' + memberPdf.id, 200, superActor, 'DELETE', {});
+  allPending('pending');
   // Isolation summary: public dispatch, front member list, MCP, business export.
   const secretPattern = /合成隊員證件-secret|切結書-secret|race_attachments|race-attachments|synthetic-contact|公開組|A200000000/;
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 401)), secretPattern);
@@ -1150,9 +1173,9 @@ try {
   assert.equal(queried.items[0].version,2);
   assert.equal((await raceMcp('race_query',{section:'races',q:'MCP 合成',limit:1})).total,1);
   await raceMcp('race_query',{section:'entries'},400);
-  await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'});
-  await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member-2'});
-  await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'});
+  await enrolling(() => raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'}));
+  await enrolling(() => raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member-2'}));
+  await enrolling(() => raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'}));
   let roster = await raceMcp('race_query',{section:'entries',race_id:mcpRace.id});
   assert.equal(roster.total,2);
   const mcpEntry = roster.items.find(e=>e.member_id==='synthetic-member');
@@ -1208,9 +1231,9 @@ try {
   assert.match(panel.innerHTML, /合成隊員證件-secret\.png/);
   assert.doesNotMatch(panel.innerHTML, /data-form="race-attachment-upload"/);
   assert.doesNotMatch(panel.innerHTML, /對應欄位/);
-  assert.doesNotMatch(panel.innerHTML, />上傳參賽個人照片<\/button>|>更新處理狀態<\/button>/);
-  assert.match(panel.innerHTML, /下載參賽個人照片/);
-  assert.doesNotMatch(panel.innerHTML, /更換參賽個人照片/);
+  assert.doesNotMatch(panel.innerHTML, />上傳選手證照片<\/button>|>更新處理狀態<\/button>/);
+  assert.match(panel.innerHTML, /下載檔案/);
+  assert.doesNotMatch(panel.innerHTML, /更換選手證照片/);
   assert.match(panel.innerHTML, /class="attachment-thumb" src="\/api\/admin\/races\/[a-f0-9-]+\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(panel.innerHTML, /data-action="delete-race-attachment"/);
   assert.doesNotMatch(panel.innerHTML, /data-action="purge-race-supplements"/);
@@ -1230,8 +1253,10 @@ try {
   assert.doesNotMatch(memberAttachmentHtml, /賽事：合成賽事/);
   assert.match(memberAttachmentHtml, /class="attachment-thumb" src="\/api\/admin\/member-profiles\/m1\/attachments\/[a-f0-9-]+\?inline=1"/);
   assert.match(memberAttachmentHtml, /data-action="delete-member-attachment"/);
-  assert.match(vm.runInContext('memberAttachmentList([])', context), /還沒有參賽個人照片/);
+  assert.match(vm.runInContext('memberAttachmentList([])', context), /還沒有選手證照片/);
   // Delete: officer soft-deletes, object removed, download gone.
+  await request(aPath + '/attachments/' + currentPhoto.id, 409, officer, 'DELETE', {});
+  allPending('confirmed');
   const deleted = await request(aPath + '/attachments/' + currentPhoto.id, 200, officer, 'DELETE', {});
   assert.deepEqual(deleted, { ok: true, object_deleted: true });
   assert.equal(bucketObjects.size, 0);
@@ -1270,7 +1295,7 @@ try {
   // Unbinding R2 again: uploads return 503.
   delete env.ATTACHMENTS;
   assert.equal((await upload(entryAttachmentsPath, { actor: superActor })).status, 503);
-  assert.match((await upload('/api/me/photo', { actor: 'member-one' })).text, /參賽個人照片儲存尚未開通/);
+  assert.match((await upload('/api/me/photo', { actor: 'member-one' })).text, /選手證照片儲存尚未開通/);
 
   console.log('通過：賽事 MCP 查詢、管理、授權、簽章轉接與防重送、照片共用、舊清除與送件功能停用、固定六欄、組別搬移與分場設定、全名單 CSV、既有資料保留、賽務授權、補件與主檔一致、版本衝突、稽核及公開隔離、後台渲染、流水號與公開隊員清單。');
 } finally {

@@ -82,7 +82,7 @@ function raceMemberPicker(query = '') {
     (member.nickname ?? '').toLowerCase().includes(q) ||
     (member.name ?? '').toLowerCase().includes(q));
   if (!matches.length) return '<p>' + t('races.no_matching_members_found') + '</p>';
-  return matches.map(member => `<label class="check"><input type="checkbox" name="member_ids" value="${esc(member.id)}" ${member.enrolled ? 'checked' : ''}>#${esc(String(member.serial_no ?? '').padStart(3, '0'))} ${esc(raceMemberName(member))}${member.active ? '' : t('common.inactive_3')}</label>`).join('');
+  return matches.map(member => `<label class="check"><input type="checkbox" name="member_ids" value="${esc(member.id)}" ${member.enrolled ? 'checked' : ''}>#${esc(String(member.serial_no ?? '').padStart(3, '0'))} ${esc(raceMemberName(member))}${member.active ? '' : t('common.inactive_3')}${member.enrolled || member.ready ? '' : `<small>${t('races.details_incomplete')}</small>`}</label>`).join('');
 }
 
 function raceGroupInput(entry, groups) {
@@ -91,6 +91,8 @@ function raceGroupInput(entry, groups) {
     '<option value="' + esc(option) + '"' + (option === entry.group_name ? ' selected' : '') + '>' +
     esc(option) + '</option>').join('') + '</select>';
 }
+
+const raceFieldText = ({ field_id, value }) => value === null ? t('races.not_filled_in') : field_id === 'nationality' ? nationalityName(value, i18nLanguage()) : field_id === 'sex' ? { male: t('common.male'), female: t('common.female') }[value] ?? value : value;
 
 async function showRaceEntries(raceId = session.raceEntryRaceId) {
   const panel = document.querySelector('#panel');
@@ -107,14 +109,16 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
 ${race?.activity_id ? '<p>' + t('races.members_can_register_for_race_themselves') + '</p>' : ''}<p>${t('races.count_person_on_list_including_reserves', { count: entries.length })}</p>
 <a class="button subtle" href="/api/admin/races/${esc(raceId)}/export" download>${t('races.export_list_csv')}</a>
 <div class="admin-actions"><button class="subtle" type="button" data-action="back-races">${t('races.back_race_list')}</button></div></section>
-<section class="admin-card"><h2>${t('races.members_missing_details')}</h2>${entries.length ? `<ul class="admin-list">${entries.map(entry => `<li>
+<section class="admin-card"><h2>${t('races.members_missing_details')}</h2>${entries.length ? `<p>${t('races.submission_explained')}</p>
+<div class="admin-actions"><button class="subtle" type="button" data-action="select-unsubmitted">${t('races.select_all_unsubmitted')}</button><button type="button" data-action="mark-submitted">${t('races.mark_submitted')}</button><button class="subtle" type="button" data-action="unmark-submitted">${t('races.unmark_submitted')}</button></div><ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
-<p>${entry.missing.length ? t('races.incomplete_missing_missing', { missing: esc(entry.missing.join(punct.list)) }) : t('races.all_required_fields_complete')}${entry.attachments?.length ? '' : ' ' + t('races.no_race_photo')}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
+<label class="check"><input type="checkbox" data-submission="${esc(entry.id)}">${entry.submitted ? t('races.submitted_at', { time: i18nDateTime(entry.submitted_at) }) : t('races.not_submitted')}</label>
+<p>${entry.submitted ? '' : entry.missing.length ? t('races.incomplete_missing_missing', { missing: esc(entry.missing.join(punct.list)) }) : t('races.all_required_fields_complete')}${entry.submitted || entry.attachments?.some(item => item.kind === 'athlete') ? '' : ' ' + t('races.no_race_photo')}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
 <p>${t('races.saved_details')}${[[t('common.phone'), entry.profile.contact], [t('common.emergency_contact'), entry.profile.emergency_contact_name], [t('common.emergency_contact_phone'), entry.profile.emergency_contact_phone], [t('common.date_birth'), entry.profile.birthday]].map(([label, value]) => label + ' ' + (value ? t('races.yes') : t('common.not_filled_in'))).join(' · ')}</p>
-${entry.fields.filter(field => field.profile_source).map(field => `<p>${esc(field.label)}${punct.colon}${esc(field.value ?? t('races.not_filled_in'))}</p>`).join('')}
+${entry.fields.filter(field => field.profile_source).map(field => `<p>${esc(field.label)}${punct.colon}${esc(raceFieldText(field))}</p>`).join('')}
 <form class="admin-form" data-form="race-entry-group" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}"><label>${t('races.race_division_chosen_by_staff_race_group_input', { race_group_input: raceGroupInput(entry, groups ?? []) })}${!entry.group_name && entry.previous_group ? `<small>${t('races.registered_again_previous_division_previous_grou', { previous_group: esc(entry.previous_group) })}</small>` : ''}</label></form>
 <p>${t('races.race_photo')}${entry.attachments?.length ? '' : t('races.none')}</p>
-${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${esc(item.filename)}</strong>
+${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${{ id_front: t('common.id_front'), id_back: t('common.id_back') }[item.kind] ?? t('members.race_photo')}</strong> ${esc(item.filename)}
 <p>${t('races.content_type_max_kb_uploaded_by_uploaded_by', { content_type: esc(item.content_type), max: Math.max(1, Math.round(item.size / 1024)), uploaded_by: esc(item.uploaded_by) })}</small></p>
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}?inline=1" alt="${t('common.preview_filename', { filename: esc(item.filename) })}" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}" download>${t('common.download_race_photo')}</a>
@@ -122,6 +126,8 @@ ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(race
 <div class="admin-actions"><button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">${t('common.remove_from_list')}</button></div></li>`).join('')}</ul>` : '<p>' + t('races.no_members_yet_tick_them_above') + '</p>'}</section>
 <section class="admin-card"><h2>${t('races.timed_links_for_missing_details')}</h2>
 <p>${t('races.create_personal_link_on_members_race')}</p>
+<form class="admin-form" data-form="race-link"><label>${t('races.member_for_info_link')}<select name="member_id" required><option value="">${t('common.select')}</option>${members.filter(member => member.active).map(member => `<option value="${esc(member.id)}">#${esc(String(member.serial_no ?? '').padStart(3, '0'))} ${esc(raceMemberName(member))}${member.ready ? '' : ' ' + t('races.details_incomplete')}</option>`).join('')}</select></label>
+<div class="admin-actions"><button>${t('members.create_info_link')}</button></div><div data-race-link-once></div></form>
 ${links.length ? `<ul class="admin-list">${links.map(link => `<li>
 <strong>${esc(raceMemberName({ name: link.member_name, nickname: link.member_nickname }))}</strong>
 <p>${{ active: t('races.valid'), expired: t('races.expired'), revoked: t('races.revoked') }[link.status] ?? esc(link.status)} ${t('races.expires_expires_at', { expires_at: esc(link.expires_at.replace('T', ' ').slice(0, 16)) })}${link.last_used_at ? ' ' + t('races.last_used_last_used_at', { last_used_at: esc(link.last_used_at.replace('T', ' ').slice(0, 16)) }) : ''}</p>

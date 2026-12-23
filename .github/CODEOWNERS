@@ -17,6 +17,7 @@
 /modules/training/ @SoowiiXie
 /tests/dispatch.mjs @SoowiiXie
 /tests/races.mjs @SoowiiXie
+/tests/race-data.mjs @SoowiiXie
 /docs/race-registration-*.md @SoowiiXie
 
 # 站主：隊員、登入、LINE Bot

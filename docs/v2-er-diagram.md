@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0037_fee_charges.sql`，共 45 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0038_race_personal_data.sql`，共 46 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -61,6 +61,7 @@ erDiagram
   race_entries ||--o{ race_field_values : entry_id
   race_fields ||--o{ race_field_values : field_id
   race_events ||--o{ race_fields : race_id
+  dispatch_members |o--o{ race_file_deletions : member_id
   dispatch_members ||--o{ race_links : member_id
   race_events ||--o{ race_links : race_id
   accounts ||--o{ race_officers : account_id
@@ -185,6 +186,13 @@ erDiagram
     text created_at
     text updated_at
     text national_id "可空"
+    text nationality "可空"
+    text sex "可空"
+    text address "可空"
+    text race_data_retention "可空"
+    text race_data_clear_due_at "可空"
+    text race_data_clear_scope "可空"
+    text race_data_cleared_at "可空"
   }
   member_race_attachments {
     text id PK
@@ -198,6 +206,14 @@ erDiagram
     text created_at
     text updated_at
     text deleted_at "可空"
+    text kind
+  }
+  race_file_deletions {
+    text object_key PK
+    text member_id FK "可空"
+    text requested_at
+    integer attempts
+    text last_failed_at "可空"
   }
   member_claim_links {
     text id PK
@@ -212,14 +228,16 @@ erDiagram
   }
   dispatch_members ||--o| member_profiles : member_id
   dispatch_members ||--o{ member_race_attachments : member_id
+  dispatch_members |o--o{ race_file_deletions : member_id
   dispatch_members ||--o{ member_claim_links : member_id
 ```
 
 | 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
 | --- | --- | --- |
 | `dispatch_members` | — | 唯一（serial_no） |
-| `member_profiles` | member_id → dispatch_members.id（CASCADE） | — |
-| `member_race_attachments` | member_id → dispatch_members.id（RESTRICT） | 唯一（member_id），部分索引<br>唯一（object_key） |
+| `member_profiles` | member_id → dispatch_members.id（CASCADE） | 索引（race_data_clear_due_at），部分索引 |
+| `member_race_attachments` | member_id → dispatch_members.id（RESTRICT） | 唯一（member_id, kind），部分索引<br>唯一（object_key） |
+| `race_file_deletions` | member_id → dispatch_members.id（SET NULL） | — |
 | `member_claim_links` | account_id → accounts.id（SET NULL）<br>member_id → dispatch_members.id（CASCADE） | 唯一（member_id），部分索引<br>唯一（token_hash） |
 
 ## 3. 賽季、意願與出席

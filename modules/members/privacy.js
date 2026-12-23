@@ -1,3 +1,3 @@
-// 個資告知文字與證號保留期限定案前，不向隊員催收證號（2026/12/22 決策）；定案後改為 true。
-// 伺服器（提醒）與隊員頁面（欄位說明）共用；幹部端的缺件計算不受影響。
-const nationalIdRequested = false;
+// 需依個資告知與賽事需求才收的項目（2026/12/22、12/23）：定案前一律 false，隊員可自行先填，但不催收、缺了也不擋報名。
+// 定案後把對應項目改為 true，報名檢查、提醒、缺件與頁面說明會一起生效。伺服器與隊員頁面共用。
+const raceCollects = { national_id: false, address: false, id_front: false, id_back: false };

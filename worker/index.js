@@ -67,7 +67,7 @@ async function api(request, env, url) {
   const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|seasons|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
   if (fees) return feeManageApi(request,env,method,account,fees[1],fees[2],fees[3] ? decodeURIComponent(fees[3]) : null);
   if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, env, method, account);
-  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission|attachments|purge-supplements)(?:\/([a-f0-9-]{36})(?:\/(values|attachments))?)?)?)?$/);
+  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission|submissions|attachments|purge-supplements)(?:\/([a-f0-9-]{36})(?:\/(values|attachments))?)?)?)?$/);
   if (races) return raceApi(request, env, method, races[1], account,
     races[2] ? { type: races[2], id: races[3] ?? null, sub: races[4] ?? null } : undefined);
   if (path === '/api/admin/river') return manageRiver(request, env, account);
@@ -121,9 +121,11 @@ async function relayMcp(request, env) {
 }
 
 export default {
-  // Cron Trigger（wrangler.jsonc）：共用排程通知，預設停用。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
+  // Cron Trigger（wrangler.jsonc）：共用排程通知（預設停用），以及中斷的賽務資料清除與 R2 刪除重試。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
   async scheduled(event, bindings, ctx) {
-    await runScheduledNotices(ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings);
+    const env = ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings;
+    const results = await Promise.allSettled([runScheduledNotices(env), runRaceDataClears(env)]);
+    for (const { reason } of results) if (reason) throw reason;
   },
   async fetch(request, bindings, ctx) {
     const env = ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings;

@@ -8,7 +8,7 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
     if (method === 'GET') {
       const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM member_race_attachments a ' +
         "WHERE a.member_id=? AND a.status='active'", entry.member_id).all();
-      return json({ attachments: rows.results.map(attachmentView),
+      return json({ attachments: rows.results.filter(row => canSeeRaceItem(account, row.kind)).map(attachmentView),
         storage_ready: Boolean(env?.ATTACHMENTS) });
     }
     requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
@@ -21,6 +21,7 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
   requireValue(attachment && await sql(db,
     'SELECT 1 FROM race_entries WHERE race_id=? AND member_id=?', raceId, attachment.member_id).first(),
     404, msg('common.race_photo_not_found'));
+  requireValue(canSeeRaceItem(account, attachment.kind), 404, msg('common.race_photo_not_found'));
   if (method === 'GET') return downloadRaceAttachment(env, attachment,
     new URL(request.url).searchParams.get('inline') === '1');
   if (method === 'DELETE') {
@@ -34,6 +35,7 @@ async function raceApi(request, env, method, id, account, child) {
   const db = env.DB;
   if (child?.type === 'officers') return raceOfficerApi(request, db, method, id, account);
   if (child?.type === 'export') return raceExportApi(request, db, method, id, account);
+  if (child?.type === 'submissions') return raceSubmissionApi(request, env, method, id, account);
   if (['submission','purge-supplements'].includes(child?.type)) {
     await requireRaceAccess(db, id, account);
     throw new RequestError(405, msg('races.old_feature_retired'));
