@@ -27,9 +27,9 @@
 ## 2. 個資告知與註冊限制
 
 - 修正前，任何 LINE 帳號都能自行註冊，也沒有告知。
-- 現在新註冊**全部關閉**，不暫存 LINE 名稱與頭像。告知確認後，預設只有持認領連結的指定隊員可以註冊。設定為 `wrangler.jsonc` 的 `RP_PRIVACY_NOTICE`、`RP_REGISTRATION`。
+- RC1 當時將新註冊**全部關閉**，不暫存 LINE 名稱與頭像。**同日 Demo 前，阿水決定以告知試用版 `2026-12-trial-1` 開放受邀註冊**：只有持認領連結的指定隊員可以註冊，沒有連結的人仍被擋下。設定為 `wrangler.jsonc` 的 `RP_PRIVACY_NOTICE`、`RP_REGISTRATION`。
 - 註冊時必須確認目前版本；版本、語言與時間存 `privacy_acknowledgements`（0041）。既有帳號生效後可在「我的資料」確認，不擋登入。
-- 草案、待決定事項與生效步驟：[個資告知草案](privacy-notice-draft.md)。**未經法律專業審查。**
+- 草案、待決定事項與生效步驟：[個資告知](privacy-notice-draft.md)。**未經法律專業審查。**
 - 不受影響：既有帳號的登入、LINE 登入與綁定、忘記密碼、12/25 Demo。
 
 ## 3. 展示資料與計費隔離

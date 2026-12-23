@@ -25,13 +25,14 @@ flowchart TD
   s8["<b>8 五種語言與 AI 翻譯</b>｜2 分<br/>切日文 → 開置頂公告 → 看原文<br/>最後切回繁體中文"]
   s9["<b>9 測試通知</b>｜2 分<br/>阿水自己的「隊務」App<br/>約 10 秒後鎖定畫面跳出通知"]
   s10["<b>10 幹部後台（只看）</b>｜2 分<br/>訓練 → 排船 → 繳費<br/>看得到阿海剛才填的「參加」"]
+  s11["<b>11 隊長自己註冊</b>｜3 分<br/>Travis 點專屬連結 → 用 LINE 登入<br/>填資料、看個資告知 → 完成註冊"]
   talk(["隊長討論<br/>版面美術、個資告知、公測名單<br/>模組負責人、暫定規則"])
   reset(["結束後<br/>還原 001、停用四組展示幹部帳號"])
 
   more{{"還有 3 分鐘以上？"}}
   extra["<b>時間足夠才展示</b><br/>取消報名，金額退回<br/>12/26 已截止、加入自己的行事曆<br/>1/9 停練公告、我的出席<br/>後台：出席統計、公告管理"]
 
-  prep --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s9 --> s10 --> more
+  prep --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s9 --> s10 --> s11 --> more
   more -- 有 --> extra --> talk
   more -- 沒有 --> talk
   talk --> reset
@@ -39,6 +40,6 @@ flowchart TD
   classDef must fill:#e6eefb,stroke:#12305b,stroke-width:2px,color:#0f2747
   classDef ends fill:#12305b,stroke:#12305b,color:#ffffff
   classDef extra fill:#fff7dc,stroke:#b98900,stroke-dasharray:5 4,color:#4d3a00
-  class s1,s2,s3,s4,s5,s6,s7,s8,s9,s10 must
+  class s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11 must
   class prep,talk,reset ends
   class more,extra extra

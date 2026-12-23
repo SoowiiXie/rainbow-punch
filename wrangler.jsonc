@@ -10,8 +10,8 @@
   "preview_urls": false,
   "vars": {
     "RP_CLOUDFLARE_HOSTED": "1",
-    // 個資告知由阿水與隊長確認後，填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表尚未確認。
-    "RP_PRIVACY_NOTICE": "",
+    // 填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表關閉。目前是試用版，只供受邀隊員。
+    "RP_PRIVACY_NOTICE": "2026-12-trial-1",
     // invite：只開放持認領連結的指定隊員；open：開放所有人。
     "RP_REGISTRATION": "invite",
     "LINE_LOGIN_CHANNEL_ID": "2013335477",
