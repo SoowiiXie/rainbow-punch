@@ -77,12 +77,16 @@ ${input('address', t('common.address') + optional, member.address, 'maxlength="3
   const showPassword = '<label class="check"><input type="checkbox" data-show-password>' + t('members.show_password') + '</label>';
   const username = '<label>' + t('common.username') + '<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required></label>';
 
+  // ---- 個資告知：內容與版本由伺服器提供 ----
+  const privacyText = notice => `<div class="privacy-notice" tabindex="0" role="region" aria-label="${t('members.privacy_notice')}">${notice.sections.map(item => `<h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>`).join('')}<p><small>${t('members.privacy_version', { version: esc(notice.version) })}</small></p></div>`;
+  const privacyCard = ({ notice, acknowledged_at }) => `<h2>${t('members.privacy_notice')}</h2>${acknowledged_at ? `<p>${t('members.privacy_confirmed', { time: when(acknowledged_at) })}</p>` : ''}<details class="member-optional"${acknowledged_at ? '' : ' open'}><summary>${t('members.privacy_read')}</summary>${privacyText(notice)}</details>${acknowledged_at ? '' : `<div data-status="privacy" role="status" aria-live="polite"></div><div class="admin-actions"><button type="button" data-member-action="privacy" data-version="${esc(notice.version)}">${t('members.privacy_agree')}</button></div>`}`;
+
   // ---- 註冊 ----
   async function showRegister() {
-    const { pending, claim, claim_invalid } = await api('/register');
+    const { pending, claim, claim_invalid, privacy, invited_only } = await api('/register');
     if (!pending || claim_invalid) {
       root.innerHTML = `<section class="admin-card auth-card"><h2>${claim_invalid ? t('members.claim_link_no_longer_valid') : t('members.verify_with_line_first')}</h2>
-<p>${claim_invalid ? t('members.ask_staff_for_new_claim_link') : t('members.first_time_registration_needs_line_confirm')}</p>
+<p>${claim_invalid ? t('members.ask_staff_for_new_claim_link') : t('members.first_time_registration_needs_line_confirm')}</p>${invited_only ? `<p><strong>${t('members.registration_by_invitation')}</strong></p>` : ''}
 ${claim_invalid ? '' : `<div class="admin-actions"><a class="button line-button" href="${esc(lineLoginUrl)}">${t('members.sign_up_log_in_with_line')}</a></div>`}</section>`;
       return;
     }
@@ -101,13 +105,16 @@ ${password('password', t('members.password_at_least_4_characters'), 'new-passwor
 <section class="admin-card">${section(t('common.race_details'), racePurpose, raceFields({}, needed))}
 ${optionalBlock(t('members.identity_documents'), identityFields({}) + fileKinds.slice(1).map(([kind, label]) => `<label>${label}${optional}<input type="file" data-register-file="${kind}" ${fileTypes}></label>`).join(''))}
 ${optionalBlock(t('common.race_photo'), `<p><small>${t('members.after_registering_can_upload_race_photo')}</small></p><label>${t('common.race_photo')}<input type="file" data-register-file="athlete" ${fileTypes}></label>`)}</section>
-<section class="admin-card"><div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${t('members.finish_registration')}</button></div></section></form>`;
+<section class="admin-card"><h2>${t('members.privacy_notice')}</h2>${privacyText(privacy)}<label class="check"><input type="checkbox" required><span>${t('members.privacy_agree')}</span></label>
+<div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${t('members.finish_registration')}</button></div></section></form>`;
+    root.dataset.privacyVersion = privacy.version;
     root.dataset.memberVersion = claim?.member_version ?? '';
   }
 
   async function submitRegister(form) {
     const data = Object.fromEntries(Object.entries(values(form)).filter(([key, value]) => value !== '' || key === 'preference'));
     if (root.dataset.memberVersion) data.member_version = Number(root.dataset.memberVersion);
+    data.privacy_version = root.dataset.privacyVersion;
     await api('/register', 'POST', data);
     // 帳號已建立才能上傳；檔案失敗不影響註冊，請本人到「我的資料」重傳。
     const files = [...form.querySelectorAll('[data-register-file]')].filter(field => field.files.length);
@@ -258,7 +265,7 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
   async function showMe() {
     const account = await signedIn();
     if (!account) return;
-    const [self, line] = await Promise.all([api('/me'), api('/line-login').catch(() => null)]);
+    const [self, line, privacy] = await Promise.all([api('/me'), api('/line-login').catch(() => null), api('/me/privacy').catch(() => null)]);
     me = self;
     const member = me.member;
     root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname || member.name)}</h2>
@@ -272,7 +279,7 @@ ${photoCard()}${retentionCard()}`
 ${passwordCard(false)}
 <section class="admin-card"><h2>${t('common.line_login')}</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">${t('common.linked')}${line.linked.name ? punct.colon + esc(line.linked.name) : ''}</span></div><p>${isStaff(account) ? t('members.unlink_change_line_go_password_line') : t('members.unlink_change_line_contact_staff')}</p>`
       : '<p>' + t('members.once_linked_can_log_in_with') + '</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&amp;next=/members">' + t('common.link_line') + '</a></div>'}</section>
-${accountCard(account)}`;
+${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(privacy)}</section>` : ''}${accountCard(account)}`;
   }
 
   // 只送出有變更的欄位；不同區塊各自儲存，不影響其他區塊尚未儲存的內容。
@@ -344,12 +351,14 @@ ${accountCard(account)}`;
     if (!button) return;
     button.disabled = true;
     const { kind, scope } = button.dataset;
-    const status = root.querySelector(`[data-status="${kind ?? 'clear'}"]`);
+    const status = root.querySelector(`[data-status="${button.dataset.memberAction === 'privacy' ? 'privacy' : kind ?? 'clear'}"]`);
     try {
       if (button.dataset.memberAction === 'logout') {
         await api('/logout', 'POST');
         showLogin();
         say(flash, t('common.logged_out'));
+      } else if (button.dataset.memberAction === 'privacy') {
+        root.querySelector('[data-privacy]').innerHTML = privacyCard(await api('/me/privacy', 'POST', { version: button.dataset.version }));
       } else if (scope) {
         if (!confirm(scope === 'all' ? t('members.confirm_clear_all') : t('members.confirm_clear_files'))) return;
         me = await api('/me/race-data/clear', 'POST', { scope, profile_version: me.member.profile_version });

@@ -8,7 +8,7 @@ const events = {
   'account.enabled': t('common.activate_account'), 'account.disabled': t('admin.deactivate_account'),
   'account.password_reset': t('common.reset_password'), 'account.password_changed': t('common.change_password'), 'account.password_reset_line': t('admin.set_new_password_via_line'),
   'account.member_linked': t('admin.link_account_member_record'), 'account.member_unlinked': t('admin.unlink_account_from_member_record'),
-  'member.registered': t('common.member_registration'), 'member.claimed': t('admin.member_claimed_their_record'), 'member.self_updated': t('admin.member_updated_own_details'),
+  'member.registered': t('common.member_registration'), 'privacy.acknowledged': t('admin.privacy_notice_confirmed'), 'member.claimed': t('admin.member_claimed_their_record'), 'member.self_updated': t('admin.member_updated_own_details'),
   'member_claim.created': t('common.create_claim_link'), 'member_claim.revoked': t('common.revoke_claim_link'),
   'account.line_linked': t('admin.link_line_login'), 'account.line_unlinked': t('admin.unlink_line_login'),
   'fee.settings_updated': t('admin.switch_member_payment_reporting_on_off'), 'fee.payment_submitted': t('admin.member_reported_payment'), 'fee.payment_updated': t('admin.member_updated_payment'), 'fee.payment_manual': t('admin.staff_recorded_payment'), 'fee.payment_corrected': t('admin.staff_corrected_payment'), 'fee.payment_revoked': t('admin.withdraw_payment_record'), 'fee.reviewed': t('admin.post_payment_change_handled'), 'fee.season_updated': t('admin.set_season_practice_fee'),

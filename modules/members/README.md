@@ -9,6 +9,7 @@
 - `dispatch_members` 是全站共用隊員主檔；可沒有登入帳號。2.0 起帳號以 `accounts.member_id` 對應（見 [auth](../../auth/README.md)），已連結帳號的主檔不可刪除。
 - self.js：本人資料 `GET/PATCH /api/me`、`/api/me/photo`。隊員主鍵一律取自 session；只寫有送出的欄位，版本衝突回 409；稽核 `member.self_updated` 只記欄位名稱。讀寫為 `selfView()`、`writeSelf()`，LINE Bot 也用同一份。client.js 為上述頁面的前端（輸出 /members.js），一律登入後才向 API 取資料。
 - privacy.js：`raceCollects`，證號、地址、證件正反面是否開始收集；定案前都是 false。見[下方](#註冊欄位賽務資料保留與清除7-1150038)。
+- privacy-notice.js：個資告知版本、確認紀錄與註冊限制，見 [auth](../../auth/README.md#個資告知與註冊限制rc10041)；文字在 `i18n/privacy.json`。
 - claims.js：`POST/DELETE /api/admin/member-profiles/:id/claim`（僅超管）與 /claim/<token>。連結預設 7 天、一次性、只存雜湊；開啟不消耗，完成註冊才標記使用。
 - 社群帳號：`line_contact_id`（好友搜尋 ID，與登入用的 `line_sub` 無關）與 `instagram_account`。舊 `social_type`／`social_account` 保留 0029 移轉當下內容，程式不再讀寫；API 仍接受舊格式輸入，只更新對應的一種。LINE 官方沒有開啟個人好友頁的連結，後台採複製 ID 並開啟加好友畫面。
 - 證號 `member_profiles.national_id`：身分證與新舊式居留證共用，只檢查 10 碼格式，不驗檢查碼。完整號碼只出現在本人頁、超管單一隊員賽務資料與賽事 CSV；賽事名單遮罩、隊員清單只有有無、提醒只列欄位名稱，不進 MCP、業務匯出與稽核。

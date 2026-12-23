@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0040_query_indexes.sql`，共 47 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0041_privacy_acknowledgements.sql`，共 48 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -55,6 +55,7 @@ erDiagram
   dispatch_members ||--o{ practice_intentions : member_id
   practice_days ||--o{ practice_intentions : practice_day_id
   accounts |o--o{ practice_intentions : updated_by_account_id
+  accounts ||--o{ privacy_acknowledgements : account_id
   accounts ||--o{ push_subscriptions : account_id
   race_entries ||--o{ race_attachments : entry_id
   race_fields |o--o{ race_attachments : field_id
@@ -138,10 +139,17 @@ erDiagram
     text claim_id FK "可空"
     integer expires_at
   }
+  privacy_acknowledgements {
+    text account_id PK, FK
+    text version PK
+    text language
+    text acknowledged_at
+  }
   accounts ||--o{ account_roles : account_id
   accounts ||--o{ sessions : account_id
   accounts ||--o{ account_password_resets : account_id
   accounts ||--o| account_line_logins : account_id
+  accounts ||--o{ privacy_acknowledgements : account_id
 ```
 
 | 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
@@ -154,6 +162,7 @@ erDiagram
 | `account_line_logins` | account_id → accounts.id（CASCADE） | 唯一（line_sub） |
 | `line_bindings` | member_id → dispatch_members.id（CASCADE） | 唯一（member_id） |
 | `line_registrations` | claim_id → member_claim_links.id（CASCADE） | — |
+| `privacy_acknowledgements` | account_id → accounts.id（CASCADE） | — |
 
 ## 2. 隊員主檔
 

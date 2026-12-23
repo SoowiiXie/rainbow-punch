@@ -12,7 +12,7 @@ async function api(request, env, url) {
   if (method === 'GET' && path === '/api/line-login') return lineLoginStatus(request, env);
   if (path === '/api/password-reset') return passwordResetApi(request, env, method);
   if (path === '/api/notifications/count' && method === 'GET') return notificationCountApi(request, env);
-  if (path === '/api/register') return registrationApi(request, db, method);
+  if (path === '/api/register') return registrationApi(request, env, method);
   const account = await getSession(db, request);
   requireValue(account, 401, msg('common.log_in_first'));
   if (path === '/api/session' && method === 'GET') return json({ account: accountView(account) });
@@ -29,6 +29,7 @@ async function api(request, env, url) {
   if (path === '/api/me/boats') return memberBoatApi(env, url, method, account);
   if (path === '/api/me/calendar' || path.startsWith('/api/me/calendar/')) return calendarApi(request, env, url, method, account);
   if (path === '/api/me/training' || path.startsWith('/api/me/training/')) return trainingSelfApi(request, env, url, method, account);
+  if (path === '/api/me/privacy') return privacyApi(request, env, method, account);
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
   if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
   if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account);

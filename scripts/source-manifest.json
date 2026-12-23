@@ -19,6 +19,7 @@
     "auth/login.js",
     "auth/line-login.js",
     "auth/registration.js",
+    "modules/members/privacy-notice.js",
     "auth/password-reset.js",
     "worker/index.js",
     "modules/notices/fields.js",

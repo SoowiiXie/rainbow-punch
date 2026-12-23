@@ -39,7 +39,8 @@ const batch = statements => {
 };
 const files = new Map();
 const ATTACHMENTS = { put: async (key, value) => files.set(key, value), get: async key => files.has(key) ? { body: files.get(key) } : null, delete: async key => files.delete(key) };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const privacyVersion = readFileSync(new URL('modules/members/privacy-notice.js', root), 'utf8').match(/privacyVersion = '([^']+)'/)[1];
+const env = { RP_PRIVACY_NOTICE: privacyVersion, RP_REGISTRATION: 'open', DB: { prepare: statement, batch }, ATTACHMENTS, LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
 const origin = 'https://test.invalid';
 let subject;
 let nonce;
@@ -96,7 +97,7 @@ const staff = browser(); await staff.login('staff', 'staff-pass');
 
 // ---- 首次註冊 ----
 const required = { contact: '0900000000', name: '合成姓名', nationality: 'TW', sex: 'female', birthday: '1995-05-05' };
-const basic = { nickname: '新隊員', weight: '62', preference: '', ...required };
+const basic = { nickname: '新隊員', weight: '62', preference: '', privacy_version: privacyVersion, ...required };
 const a = browser();
 assert.equal((await a.json('/api/register', 200)).pending, null);
 await a.json('/api/register', 401, { username: 'member-a', password: 'abcd', ...basic });
@@ -230,7 +231,7 @@ assert.deepEqual([claim.serial_no, claim.nickname], [1, '甲']);
 assert.deepEqual(claim.on_file, ['line_contact_id', 'contact', 'name'], '只說明主檔已有哪些欄位');
 assert.ok(!('member_id' in claim) && !JSON.stringify(claim).includes('0933'), '註冊前不顯示既有個資');
 before = totals();
-const claimBody = { username: 'member-c', password: 'abcd', nickname: '甲改', weight: '70', preference: 'R', nationality: 'JP', sex: 'male', birthday: '1991-01-01', member_version: claim.member_version };
+const claimBody = { privacy_version: privacyVersion, username: 'member-c', password: 'abcd', nickname: '甲改', weight: '70', preference: 'R', nationality: 'JP', sex: 'male', birthday: '1991-01-01', member_version: claim.member_version };
 assert.equal((await c.json('/api/register', 400, { ...claimBody, nationality: '', birthday: '' })).error, '註冊還缺少：國籍、生日。', '主檔沒有的才需要填');
 await c.json('/api/register', 400, { ...claimBody, member_id: 'old-ig' });
 await c.json('/api/register', 400, { ...claimBody, claim_id: 'x' });
@@ -342,4 +343,54 @@ await browser().login('syn-member-001', 'synthetic-password');
 db.exec(cleanupSql());
 assert.deepEqual(totals(), before, '清除不影響其他資料');
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+// ---- 個資告知與註冊限制 ----
+{
+  const wrangler = JSON.parse(readFileSync(new URL('wrangler.jsonc', root), 'utf8').replace(/^\s*\/\/.*$/gm, '')).vars;
+  const texts = Object.entries(JSON.parse(readFileSync(new URL('i18n/privacy.json', root), 'utf8')));
+  assert.ok(!wrangler.RP_PRIVACY_NOTICE || (wrangler.RP_PRIVACY_NOTICE === privacyVersion && !texts.some(([, values]) => values.some(value => value.includes('待確認')))), '還有待確認內容時不可生效');
+  assert.equal(wrangler.RP_REGISTRATION, 'invite', '公測只開放指定隊員');
+  const draft = readFileSync(new URL('docs/privacy-notice-draft.md', root), 'utf8');
+  for (const [key, [text]] of texts) assert.ok(draft.includes(text), '草案文件與程式文字一致：' + key);
+  assert.ok(draft.includes(privacyVersion));
+
+  // 既有註冊都留下當時的版本；沒有確認、確認錯版本都不能註冊。
+  const records = () => db.prepare('SELECT a.username,p.version,p.language FROM privacy_acknowledgements p JOIN accounts a ON a.id=p.account_id ORDER BY a.username').all().map(item => ({ ...item }));
+  assert.ok(records().some(item => item.username === 'member-a' && item.version === privacyVersion && item.language === 'zh-TW'), JSON.stringify(records()));
+  const f = browser();
+  assert.equal(await f.line('U-f'), '/register');
+  const view = await f.json('/api/register', 200);
+  assert.deepEqual([view.privacy.version, view.privacy.sections.length], [privacyVersion, 12]);
+  for (const privacy_version of [undefined, 'old']) assert.equal((await f.json('/api/register', 400, { username: 'member-f', password: 'abcd', ...basic, privacy_version })).code, 'auth.privacy_notice_must_be_confirmed');
+
+  // 等待期間改為只限受邀：已暫存的身分不能繼續；新的 LINE 身分完全不暫存。
+  env.RP_REGISTRATION = 'invite';
+  assert.deepEqual(await f.json('/api/register', 200), { pending: null, invited_only: true });
+  assert.equal((await f.json('/api/register', 403, { username: 'member-f', password: 'abcd', ...basic })).code, 'auth.registration_not_open');
+  const before = totals();
+  assert.equal(await browser().line('U-g'), '/home?line=registration_closed');
+  assert.deepEqual(totals(), before, '不留下 LINE 名稱、頭像或任何資料');
+  // 指定隊員以認領連結註冊；告知尚未確認時同樣關閉，且不消耗連結。
+  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('invited','','受邀',null,'',1,'',900)");
+  const invite = claimPath(await owner.json('/api/admin/member-profiles/invited/claim', 201, {}));
+  const g = browser();
+  await g.raw(invite);
+  for (const value of ['', undefined, 'other-version']) { env.RP_PRIVACY_NOTICE = value; assert.equal(await g.line('U-g'), '/home?line=registration_closed'); }
+  const h = browser();
+  await h.login('member-b', 'abcd'); // 既有帳號的登入不受影響
+  assert.deepEqual(await h.json('/api/me/privacy', 200), { notice: null, acknowledged_at: null }, '草案不提供給隊員');
+  await h.json('/api/me/privacy', 409, { version: privacyVersion });
+  assert.equal(await browser().line('U-b'), '/home', '既有帳號的 LINE 登入不受影響');
+  env.RP_PRIVACY_NOTICE = privacyVersion;
+  assert.equal(await g.line('U-g'), '/register');
+  await g.json('/api/register', 200, { username: 'member-g', password: 'abcd', ...basic, member_version: (await g.json('/api/register', 200)).claim.member_version });
+  assert.ok(records().some(item => item.username === 'member-g'));
+
+  // 既有帳號（含沒有主檔的幹部）可查看並確認；重複確認保留第一次的時間。
+  await browser().json('/api/me/privacy', 401);
+  const [open, first] = [await staff.json('/api/me/privacy', 200), await staff.json('/api/me/privacy', 200, { version: privacyVersion })];
+  assert.deepEqual([open.acknowledged_at, open.notice.version, Boolean(first.acknowledged_at)], [null, privacyVersion, true]);
+  assert.equal((await staff.json('/api/me/privacy', 200, { version: privacyVersion })).acknowledged_at, first.acknowledged_at);
+  await staff.json('/api/me/privacy', 400, { version: 'old' });
+  assert.equal(row("SELECT count(*) n FROM audit_log WHERE action='privacy.acknowledged'").n, 1);
+}
 console.log('通過：LINE 註冊、認領、本人資料與照片隔離、帳號連結主檔、解除 LINE、停用、社群移轉、證號保護與合成資料。');

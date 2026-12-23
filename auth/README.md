@@ -51,3 +51,7 @@
 ## 全新資料庫的首次設定
 
 設定一次性 Secret `BOOTSTRAP_CODE` 後部署，持有設定碼者開啟 `/central?setup=1` 建立第一位超級管理員；只在帳號表沒有任何帳號時開放。完成後移除該 Secret。
+
+## 個資告知與註冊限制（RC1，0041）
+
+`modules/members/privacy-notice.js`：版本 `privacyVersion`、`registrationAllowed(env, claim)`、`GET/POST /api/me/privacy`。`RP_PRIVACY_NOTICE` 與版本相同才開放註冊，`RP_REGISTRATION=invite` 時只接受有效的認領連結。不開放時 callback 直接導回，不寫 `line_registrations`。註冊必須送出相同的 `privacy_version`，與帳號在同一批次寫入 `privacy_acknowledgements`。改告知文字一定要換版本，流程見 [草案文件](../docs/privacy-notice-draft.md)。測試 `npm run test:members`。

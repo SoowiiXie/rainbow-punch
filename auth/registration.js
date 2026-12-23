@@ -4,7 +4,8 @@ const registerCookie = '__Host-rp_register';
 const registerLifetime = 30 * 60 * 1000;
 const registerCookieHeader = (value, maxAge) => registerCookie + '=' + value + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Lax';
 
-async function beginRegistration(db, request, identity, next, ...cookies) {
+async function beginRegistration(env, request, identity, next, ...cookies) {
+  const db = env.DB;
   const token = claimToken(request);
   const claim = token && await openClaim(db, 'token_hash', await digest(token));
   // 帶著失效的認領連結時停下來說明，不可默默建立另一份主檔。
@@ -14,6 +15,8 @@ async function beginRegistration(db, request, identity, next, ...cookies) {
   if (raceLink && !await sql(db, 'SELECT 1 FROM accounts WHERE member_id=?', raceLink.member_id).first()) {
     return lineRedirect('/home?line=need_claim', ...cookies, raceLinkCookieHeader('', 0));
   }
+  // 個資告知尚未確認，或不是受邀的指定隊員：不暫存 LINE 身分，也不建立任何資料。認領連結保留，開放後可再使用。
+  if (!registrationAllowed(env, claim)) return lineRedirect('/home?line=registration_closed', ...cookies);
   const pending = random(32);
   const now = Date.now();
   await db.batch([
@@ -37,19 +40,22 @@ async function claimedFields(db, memberId) {
   return ['line_contact_id', ...Object.keys(registerRequired)].filter(key => row[key]);
 }
 
-async function registrationApi(request, db, method) {
+async function registrationApi(request, env, method) {
+  const db = env.DB;
   const pending = await pendingRegistration(db, request);
   const claim = pending?.claim_id ? await openClaim(db, 'id', pending.claim_id) : null;
   if (method === 'GET') {
-    if (!pending) return json({ pending: null });
-    return json({ pending: { name: pending.line_name, picture: pending.line_picture }, claim_invalid: Boolean(pending.claim_id && !claim),
+    // 等待期間告知內容或限制有變動時，已暫存的身分也不能繼續。
+    if (!pending || !registrationAllowed(env, claim) && !(pending.claim_id && !claim)) return json({ pending: null, invited_only: !registrationAllowed(env, null) });
+    return json({ privacy: privacyApproved(env) ? privacyNotice() : null, pending: { name: pending.line_name, picture: pending.line_picture }, claim_invalid: Boolean(pending.claim_id && !claim),
       claim: claim && { serial_no: claim.serial_no, nickname: claim.nickname, weight: claim.weight, preference: claim.preference, member_version: claim.member_version, on_file: await claimedFields(db, claim.member_id) } });
   }
   requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
   requireValue(pending, 401, msg('auth.line_verification_expired_registration_already_d'));
   requireValue(!pending.claim_id || claim, 409, msg('auth.claim_link_no_longer_valid_ask'));
-  const { username: rawUsername, password, member_version, ...personal } = body;
+  requireValue(registrationAllowed(env, claim), 403, msg('auth.registration_not_open'));
+  const { username: rawUsername, password, member_version, privacy_version, ...personal } = body;
   requireValue(Object.keys(personal).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('auth.registration_includes_fields_cant_set'));
   for (const key of ['nickname', 'weight', 'preference']) requireValue(Object.hasOwn(personal, key), 400, msg('auth.enter_nickname_approximate_weight_paddling_side'));
   // 沒填的必填欄位一次列出；認領時留空代表沿用主檔。
@@ -64,6 +70,7 @@ async function registrationApi(request, db, method) {
     for (const values of [member, profile]) for (const key of Object.keys(values)) if (values[key] === null || values[key] === '') delete values[key];
     if (Object.hasOwn(personal, 'preference')) member.preference = personal.preference;
   }
+  requirePrivacyVersion(privacy_version);
   const username = usernameOf(rawUsername);
   validatePassword(password);
   // 以同一次 LINE 驗證為單位限流；不用 IP，避免隊員大會同一網路多人註冊時被擋。
@@ -100,6 +107,7 @@ async function registrationApi(request, db, method) {
       accountId, now, pending.token_hash, accountId),
   );
   if (profileKeys.length) writes.push(profileUpsert(db, memberId, Object.fromEntries(profileKeys.map(key => [key, profile[key]])), now, created, [accountId]));
+  writes.push(privacyWrite(db, accountId, requestLanguage(request), now, created, [accountId]));
   if (claim) writes.push(sql(db, 'UPDATE member_claim_links SET used_at=?,account_id=? WHERE id=? AND ' + created, now, accountId, claim.id, accountId));
   writes.push(
     sql(db, 'DELETE FROM line_registrations WHERE token_hash=? AND ' + created, pending.token_hash, accountId),

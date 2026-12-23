@@ -29,7 +29,7 @@ Channel secret 不得寫入 GitHub。登入按鈕與綁定卡一律顯示；未�
 - 登入後的頁面：隊員到 `/home`，幹部到 `/central`；從其他頁面登入則回到原頁，只接受 `shared/return-path.js` 列出的站內路徑。
 - 忘記密碼（`/reset-password` → `/line/login?mode=reset`）：以 `prompt=login`、`max_age` 要求重新登入 LINE，並核對 ID Token 的 `auth_time`；帳號由 LINE 身分決定，未綁定、停用或與目前登入帳號不符都會停止。成功後取得 10 分鐘的一次性授權，設定新密碼即失效，LINE 綁定保留。
 - 隊員（member）帳號可綁定與登入，但不能自行解除綁定。
-- 已綁定的 LINE 直接登入；未綁定的 LINE 轉到 /register 註冊新隊員，或完成認領（見 [auth](../auth/README.md)）。角色、權限、12 小時 session 與帳密登入相同。
+- 已綁定的 LINE 直接登入；未綁定的 LINE 在開放註冊時轉到 /register 註冊新隊員，或完成認領；個資告知尚未確認或不是受邀隊員時回到登入頁說明，不暫存身分（見 [auth](../auth/README.md)）。角色、權限、12 小時 session 與帳密登入相同。
 - 一個 LINE 對一個帳號，不覆蓋既有綁定。有多個職位帳號的人只能讓其中一個綁自己的 LINE。
 - 待修改密碼的帳號須先改密碼才能綁定；停用帳號不能登入。
 - **超級管理員重設某帳號密碼（含 MCP）會同時解除該帳號的 LINE 綁定**，供交接或收回帳號。只改登入名稱、職位或停用不會解除；交接時請重設密碼。

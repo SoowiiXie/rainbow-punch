@@ -82,6 +82,7 @@
   "admin.password_line_login": ["密碼與 LINE 登入", "Password & LINE Login", "パスワードと LINE ログイン", "รหัสผ่านและการเข้าสู่ระบบด้วย LINE", "비밀번호 및 LINE 로그인"],
   "admin.payments": ["繳費管理", "Payments", "支払い管理", "จัดการการชำระเงิน", "납부 관리"],
   "admin.post_payment_change_handled": ["登記後異動已處理", "Post-payment change handled", "支払い登録後の変更を処理済み", "จัดการการเปลี่ยนแปลงหลังแจ้งชำระแล้ว", "납부 등록 후 변경 처리 완료"],
+  "admin.privacy_notice_confirmed": ["確認個資告知", "Privacy notice confirmed", "個人情報のお知らせを確認", "ยืนยันประกาศข้อมูลส่วนบุคคล", "개인정보 안내 확인"],
   "admin.publish_activity": ["發布活動", "Publish activity", "イベントを公開", "เผยแพร่กิจกรรม", "활동 게시"],
   "admin.publish_notice": ["開啟公告發布", "Publish notice", "お知らせを公開", "เผยแพร่ประกาศ", "공지 게시"],
   "admin.race_photo_uploaded": ["✓ 選手證照片已上傳。", "✓ Athlete card photo uploaded.", "✓ 選手証の写真をアップロードしました。", "✓ อัปโหลดรูปถ่ายบัตรนักกีฬาแล้ว", "✓ 선수증 사진을 올렸습니다."],

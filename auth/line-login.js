@@ -103,7 +103,7 @@ async function lineLoginCallback(request, env, url) {
     return done(results[0].meta.changes === 1 ? 'linked' : 'taken');
   }
   const account = await sql(db, 'SELECT a.* FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE l.line_sub=?', identity.sub).first();
-  if (!account) return beginRegistration(db, request, identity, flow.next, clear);
+  if (!account) return beginRegistration(env, request, identity, flow.next, clear);
   if (!account.active) return done('inactive');
   // 每次 LINE 登入順便更新名稱與頭像（含補齊早期沒有頭像的綁定）。
   await sql(db, 'UPDATE account_line_logins SET line_name=?,line_picture=? WHERE account_id=?', identity.name || null, identity.picture, account.id).run();

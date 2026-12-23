@@ -459,6 +459,7 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 | 0037 | 活動收費方案、練習費、應收異動 |
 | 0038、0039 | 賽務個資與清除、內容翻譯 |
 | 0040 | 索引：本人應收、帳號的登入紀錄 |
+| 0041 | 個資告知確認紀錄 |
 
 ### 設定與 Secret（只列名稱）
 
@@ -473,6 +474,8 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 | `VAPID_PRIVATE_KEY` | 背景推播 | Secret |
 | `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 排船試算表唯讀 | Secret |
 | `RP_CLOUDFLARE_HOSTED`、`RP_MCP_RELAY_ORIGIN`、`RP_MCP_RELAY_PUBLIC_KEY` | 驗證 Sites 轉接 | wrangler.jsonc |
+| `RP_PRIVACY_NOTICE`、`RP_REGISTRATION` | 個資告知已確認的版本、開放註冊的對象（`invite`／`open`），見 [個資告知草案](privacy-notice-draft.md) | wrangler.jsonc |
+| `preview_urls` | 必須為 `false`：歷史版本的網址會連到正式 D1 | wrangler.jsonc |
 | `BOOTSTRAP_CODE` | 只在全新資料庫建立第一位超管時需要 | Secret，平時不設 |
 
 ### 備份與還原
@@ -483,6 +486,7 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 
 ### 回復版本
 
+- **不可開啟 Preview URLs**。1.0 等舊版本沒有現在的權限檢查，開啟後任何人都能讀到正式資料。
 - **不能在 Cloudflare 後台回復到第 5.5 階段（commit `7fc18fc`）之前的版本**，因為當時還沒有 Durable Object。要退回請用 `git revert` 重新部署，並保留 `wrangler.jsonc` 的 `REALTIME` 與 `exports`。
 - Migration 不會隨程式回復，舊程式須能在新 schema 上執行。
 

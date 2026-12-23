@@ -23,7 +23,8 @@ const batch = statements => {
   try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
 };
 const DB = { prepare: statement, batch };
-const env = { DB, BOOTSTRAP_CODE: 'SYNTHETIC_ONLY', LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret' };
+const privacyVersion = readFileSync(new URL('../modules/members/privacy-notice.js', import.meta.url), 'utf8').match(/privacyVersion = '([^']+)'/)[1];
+const env = { RP_PRIVACY_NOTICE: privacyVersion, RP_REGISTRATION: 'open', DB, BOOTSTRAP_CODE: 'SYNTHETIC_ONLY', LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret' };
 const origin = 'https://test.invalid';
 
 // 合成 LINE 端點：依授權碼決定身分，並檢查 PKCE、憑證與 nonce。

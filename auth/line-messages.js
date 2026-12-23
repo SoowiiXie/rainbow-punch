@@ -4,6 +4,7 @@ const lineMessages = {
   taken: [msg('auth.couldnt_link_line_belongs_another_account'), true],
   claim_unused: [msg('auth.line_already_has_account_so_were'), true],
   need_claim: [msg('auth.staff_already_created_member_record_but'), true],
+  registration_closed: [msg('auth.registration_not_open'), true],
   reset_unlinked: [msg('auth.line_isnt_linked_any_account_so'), true],
   reset_mismatch: [msg('auth.line_belongs_different_account_from_one'), true],
   inactive: [msg('auth.account_inactive_cant_log_in'), true],
