@@ -1,6 +1,6 @@
 # 公測合成資料
 
-2.0 公測用。正式站與本機共用同一個工具；產生的 SQL 可重複執行。**正式站已於 2026/12/22 建立一批**（內容如下表，但不含賽季、意願、出席、活動與計費、第 3 場賽事與第 4、5 艘船；013、014 仍是一般隊員），尚未清除。
+2.0 公測用。正式站與本機共用同一個工具；產生的 SQL 可重複執行。**正式站已於 2026/12/22 建立一批**（內容如下表，但不含賽季、意願、出席、活動與計費、第 3 場賽事與第 4、5 艘船；013、014 仍是一般隊員），尚未清除。2026/12/23 另加入[隊員首頁展示資料](#隊員首頁展示資料home-demo)。
 
 ## 用法
 
@@ -12,6 +12,8 @@ node scripts/synthetic/members.mjs preview --local        # 查看目前數量�
 node scripts/synthetic/members.mjs seed --local           # 預覽，不寫入
 node scripts/synthetic/members.mjs seed --local --apply   # 寫入
 node scripts/synthetic/members.mjs demo-staff --local --apply      # 設定四個幹部展示帳號，見下方
+node scripts/synthetic/members.mjs home-demo --local --apply       # 隊員首頁展示資料，見下方
+node scripts/synthetic/members.mjs home-demo-clear --local --apply # 只清除展示資料
 node scripts/synthetic/members.mjs disable-staff --local --apply   # 只停用合成幹部，保留其他資料
 node scripts/synthetic/members.mjs cleanup --local --apply
 ```
@@ -80,6 +82,18 @@ export SYNTHETIC_DEMO_PASSWORDS='密碼1,密碼2,密碼3,密碼4'    # 8 字元�
 
 > **展示超管看得到正式站的全部資料，包含真實帳號與隊員，也能修改權限。** 展示結束或導入真實資料前，務必執行 `disable-staff`，或由阿水在「帳號與權限」停用。
 
+## 隊員首頁展示資料（`home-demo`）
+
+2026/12/25 隊長 Demo 用，展示步驟見 [Demo 流程](../../docs/v2-demo-flow.md)。在既有合成隊員上補一個賽季（18 個練習日）、六個有封面的活動、四則公告、出席、應收與通知，並把 12/26 的兩艘船改到「【模擬】百齡碼頭」07:00–08:30 重新公布。主要帳號 001，備用 018。
+
+- 資料在 `home-demo.mjs`，編號都是保留區段的 `9xx`；圖片由 `covers.mjs` 以程式繪製，沒有外部素材。
+- 前提是正式站那種**沒有賽季**的批次。`seed` 會建立另一個賽季且日期重疊，兩者不要同時使用；要重跑 `seed` 先執行 `home-demo-clear`。
+- 可重複執行，只補缺少的列，不覆蓋現場操作。日期固定，不會隨執行日改變。
+- 練習費（200／上限 1,000）對該賽季所有填「參加」的隊員生效。目前沒有真人帳號連結隊員，所以只有合成隊員產生應收；真人開始填意願前要先清除或停用。
+- 不經過 `notify()`，不推播、不傳 LINE。公告 901 會建立四種語言的待翻譯紀錄，由每 15 分鐘的排程呼叫 Workers AI。
+- `home-demo-clear` 保留合成隊員、帳號與船次（船次不改回原地點）；真人參與過的活動與練習日會留下。`cleanup` 也會清除全部展示資料。
+- 測試 `npm run test:home-demo`；`node tests/home-demo.mjs <SQLite 檔>` 可核對匯出的資料（會寫入該檔案，請用副本）。
+
 ## 識別與安全
 
 - 所有合成列的 id 都在保留區段 `ffff2026-0006-4000-80TT-…`（TT 為種類），一般資料的隨機 UUID 不會落在這裡。**清除只看 id，不看姓名或暱稱。**
@@ -99,4 +113,4 @@ export SYNTHETIC_DEMO_PASSWORDS='密碼1,密碼2,密碼3,密碼4'    # 8 字元�
 
 **導入真實資料前必須清除**：003–010（重建後另含 013、014）與四個展示帳號具有真實的功能權限，知道密碼就能看到對應的真實資料。清除方式見上；只想先關閉權限時執行 `disable-staff`：停用全部合成幹部、登出並移除其推播，其餘資料不變；重跑 `seed` 不會重新啟用，需要時由超管在「帳號與權限」逐一啟用。
 
-測試：`npm run test:beta-data`（建立、重跑、角色矩陣、清除與真實資料不變）。
+測試：`npm run test:home-demo`、`npm run test:beta-data`（建立、重跑、角色矩陣、清除與真實資料不變）。

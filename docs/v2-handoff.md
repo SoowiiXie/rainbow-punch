@@ -161,7 +161,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 
 導入真實資料前（預計 2027/1/17）另須完成：
 
-7. **合成資料與特權帳號**：003～010 與四個[幹部展示帳號](../scripts/synthetic/README.md#幹部展示帳號demo-staff)（含一個展示超管）具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
+7. **合成資料與特權帳號**：正式站另有[隊員首頁展示資料](../scripts/synthetic/README.md#隊員首頁展示資料home-demo)（賽季、活動、練習費），真人開始填意願前須先清除。003～010 與四個[幹部展示帳號](../scripts/synthetic/README.md#幹部展示帳號demo-staff)（含一個展示超管）具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
 8. **個資告知與保留期限**（含備份最多保留多久）定案（阿水、幹部、賽務）：證號、地址、證件正反面是否收集、哪些賽事需要；之後將 `modules/members/privacy.js` 的 `raceCollects` 對應項目改為 `true`。同時確認教練與舵手長能否查看緊急聯絡人。
 
 ## 可延後

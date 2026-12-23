@@ -30,7 +30,7 @@
 | 多語系介面 | [i18n](i18n.md) | 全站、/language、/i18n/* | tests/i18n.mjs |
 | 跨模組整合、併發與負載 | [7-13 審查](v2-stage7-13-review.md) | — | tests/integration.mjs、tests/scale.mjs、tests/load.mjs |
 | 資料表 ER 圖 | [ER 圖](v2-er-diagram.md)（由 `scripts/schema/er-diagram.mjs` 產生） | 指令列 | npm run test:schema |
-| 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs |
+| 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs、tests/home-demo.mjs |
 
 ## 架構與分工
 

@@ -1,0 +1,149 @@
+// 隊員首頁展示資料：在公測合成資料上建立、以網站程式核對首頁各摘要、走一次展示操作，再清除。時鐘固定在展示當天。
+// 傳入資料庫檔案路徑時，改為核對該檔案（例如匯出的正式站合成資料），不重新建立。
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { seedSql, cleanupSql, objectsSql, previewSql, syntheticId, passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { demoImages, homeDemoSql, homeDemoClearSql, homeDemoObjectsSql } from '../scripts/synthetic/home-demo.mjs';
+import { demoImage } from '../scripts/synthetic/covers.mjs';
+
+const RealDate = Date;
+let clock = RealDate.parse('2026-12-23T14:00:00+08:00');
+globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [clock++])); } static now() { return clock++; } };
+const root = new URL('../', import.meta.url);
+const { default: worker } = await import('data:text/javascript;base64,' + readFileSync(new URL('dist/server/index.js', root)).toString('base64'));
+const existing = process.argv[2];
+const db = new DatabaseSync(existing ?? ':memory:');
+db.exec('PRAGMA foreign_keys=ON');
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args).map(item => ({ ...item })), meta: { changes: 0 } };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+const files = new Map(), pushed = [];
+const env = { DB: { prepare: statement, batch: list => { db.exec('BEGIN'); try { const result = list.map(item => item.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } } },
+  ATTACHMENTS: { get: async key => files.has(key) ? { body: files.get(key) } : null, put: async (key, value) => { files.set(key, value); }, delete: async key => { files.delete(key); } } };
+globalThis.fetch = async url => { pushed.push(String(url)); throw new Error('展示資料不得呼叫外部服務'); };
+const get = (query, ...args) => db.prepare(query).get(...args);
+
+const images = await Promise.all(demoImages.map((_, index) => demoImage(index)));
+for (const [index, image] of images.entries()) {
+  assert.deepEqual([...image.slice(0, 4)], [137, 80, 78, 71]);
+  assert.ok(image.length < 100000);
+  files.set(demoImages[index], image);
+}
+const sizes = images.map(image => image.length);
+const apply = () => db.exec(homeDemoSql({ sizes, now: '2026-12-23T06:00:00.000Z' }));
+let before;
+if (!existing) {
+  for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('real-1','真人','真人',60,'L',1,'',1)");
+  db.exec("INSERT INTO river_cameras(id,location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active) VALUES ('pb048','百齡','百齡','','','','https://example.invalid/i','https://example.invalid/w','','','image',1,1)");
+  db.exec(seedSql({ password: 'member-password', now: '2026-12-22T10:00:00.000Z' }));
+  // 正式站的批次沒有賽季、活動與計費：移除 seed 的這一部分，船次的教練、舵手也改回只有姓名。
+  db.exec(homeDemoClearSql().split('\n').filter(text => !text.includes('notices') && !text.includes('notifications')).join('\n').replaceAll('05-0000000009??', '05-0000000000[12]?').replaceAll('03-0000000009??', '03-000000000003').replaceAll('0000000009??', '0000000000??').replaceAll('synthetic-demo', 'none'));
+  db.exec(`UPDATE dispatch_boats SET details=json_remove(details,'$.coachId','$.helmId') WHERE id='${syntheticId('boat', 1)}'`);
+  for (const n of [4, 5]) db.exec(`DELETE FROM dispatch_publications WHERE id='${syntheticId('publication', n)}';DELETE FROM dispatch_boats WHERE id='${syntheticId('boat', n)}';DELETE FROM dispatch_practices WHERE id='${syntheticId('practice', n - 1)}'`);
+  assert.deepEqual([get('SELECT count(*) n FROM seasons').n, get('SELECT count(*) n FROM activities').n, get("SELECT count(*) n FROM race_events").n], [0, 0, 2]);
+  assert.throws(() => homeDemoSql({ sizes: [1] }));
+  before = Object.values(get(previewSql()));
+  apply();
+}
+const tables = ['practice_intentions', 'practice_attendance', 'activity_registrations', 'fee_entries', 'fee_entry_changes', 'notifications', 'notices', 'dispatch_publications', 'content_translations', 'race_entries', 'member_race_attachments'];
+const counts = () => tables.map(name => get('SELECT count(*) n FROM ' + name).n);
+if (!existing) { const first = counts(); apply(); assert.deepEqual(counts(), first, '重跑不重複新增'); }
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+
+// ---- 真人不受影響：應收、意願、報名、出席與通知都只有合成隊員，沒有推播訂閱與自動通知 ----
+for (const [table, scope] of [['fee_entries', "fee_id GLOB '*-0000000009??'"], ['fee_entry_changes', "fee_id GLOB '*-0000000009??'"], ['practice_intentions', '1'], ['practice_attendance', '1'], ['activity_registrations', '1']]) assert.equal(get(`SELECT count(*) n FROM ${table} WHERE ${scope} AND member_id NOT GLOB 'ffff2026-*'`).n, 0, table);
+assert.equal(get("SELECT count(*) n FROM notifications WHERE event_key GLOB 'synthetic:home:*' AND account_id NOT GLOB 'ffff2026-*'").n, 0);
+assert.equal(get('SELECT count(*) n FROM push_subscriptions').n, 0);
+assert.equal(get('SELECT (SELECT count(*) FROM practice_days WHERE auto_notify_from IS NOT NULL)+(SELECT count(*) FROM activities WHERE auto_notify_from IS NOT NULL) n').n, 0);
+assert.equal(get("SELECT count(*) n FROM site_settings WHERE key='schedule.notifications' AND json_extract(value,'$.mode')<>'off'").n, 0, '自動通知維持停用');
+for (const [table, column] of [['activities', 'title'], ['seasons', 'name'], ['race_events', 'name'], ['notices', 'title'], ['fee_items', 'name']]) assert.equal(get(`SELECT count(*) n FROM ${table} WHERE id GLOB 'ffff2026-*' AND ${column} NOT LIKE '【模擬】%'`).n, 0, table + ' 標示為模擬');
+
+// ---- 以網站程式核對 ----
+for (const n of [1, 18]) db.prepare("UPDATE accounts SET password_hash=? WHERE id=?").run(passwordHashOf('local-check'), syntheticId('account', n));
+db.prepare("UPDATE accounts SET role='super' WHERE id=?").run(syntheticId('account', 18));
+clock = RealDate.parse('2026-12-25T10:00:00+08:00');
+async function call(cookie, path, body, method, language) {
+  const headers = new Headers({ Origin: 'https://test.invalid', 'Sec-Fetch-Site': 'same-origin' });
+  if (cookie) headers.set('Cookie', cookie + (language ? '; rp_lang=' + language : ''));
+  if (body) headers.set('Content-Type', 'application/json');
+  const response = await worker.fetch(new Request('https://test.invalid' + path, { headers, method: method ?? (body ? 'POST' : 'GET'), body: body && JSON.stringify(body) }), env);
+  assert.ok(response.ok, path + ' ' + response.status + ' ' + (response.ok ? '' : await response.clone().text()).slice(0, 300));
+  return response;
+}
+const data = async (...args) => (await call(...args)).json();
+const login = async n => (await call(null, '/api/session', { username: get('SELECT username FROM accounts WHERE id=?', syntheticId('account', n)).username, password: 'local-check' })).headers.get('Set-Cookie').split(';')[0];
+const me = await login(1), captain = await login(18);
+const home = () => data(me, '/api/me/home');
+let view = await home();
+assert.deepEqual([view.next_practice.state, view.next_practice.date, view.next_practice.starts, view.next_practice.boat], ['published', '2026-12-26', '07:00', '模擬甲船']);
+assert.deepEqual([view.pending_races, view.fees], [2, { count: 1, total: 600 }], '兩場待確認賽事、三次練習 600 元');
+assert.equal(view.next_practice.forecast_place?.name, '百齡', '天氣地點');
+assert.deepEqual(view.activities.items.map(item => [item.title.slice(4), item.kind, item.my_status, item.state]), [['新年迎新茶會', 'general', 'joined', 'open'], ['冬季聚餐', 'general', 'joined', 'open'], ['兩天一夜隊遊', 'general', null, 'open'], ['陸上體能工作坊', 'general', null, 'open'], ['春季龍舟錦標賽', 'race', null, 'open'], ['端午盃龍舟賽', 'race', null, 'open']]);
+for (const [index, item] of view.activities.items.entries()) {
+  const cover = await call(me, item.cover_url);
+  assert.equal(cover.headers.get('Content-Type'), 'image/png');
+  assert.equal(Number(cover.headers.get('Content-Length')), existing ? get('SELECT cover_size n FROM activities WHERE cover_key=?', demoImages[index + 1]).n : sizes[index + 1]);
+}
+const stats = await data(me, '/api/me/training/stats');
+assert.deepEqual([stats.days, stats.stats.season_rate, stats.stats.excused], [{ held: 6, pending: 0, cancelled: 0 }, { count: 5, days: 6, percent: 83.3 }, 1], '出席率 5/6');
+const { boats: [boat, ...more] } = await data(me, '/api/me/boats');
+assert.deepEqual([more.length, boat.name, boat.roles, boat.coach, boat.helm, boat.seats.length, boat.weights.missing], [0, '模擬甲船', ['L1'], '模擬阿豆', '模擬大豆', 20, 0]);
+assert.ok(boat.helm_weight > 0 && boat.seats.every(seat => seat.weight > 0));
+const calendar = async () => (await data(me, '/api/me/calendar?from=2026-12-01&to=2027-01-31')).entries;
+let entries = await calendar();
+const states = () => entries.filter(item => item.source === 'practice' && item.date > '2026-12-25').map(item => item.status === 'cancelled' ? 'cancelled' : item.intention.response);
+assert.deepEqual(states(), ['yes', 'no', 'yes', 'maybe', 'cancelled', 'cancelled', 'yes', null, null, null, null, null], '四種意願與停練');
+assert.deepEqual(entries.filter(item => item.source !== 'practice').map(item => [item.source, item.date]), [['boat', '2026-12-26'], ['activity', '2027-01-02'], ['activity', '2027-01-08']], '活動只列已報名');
+const notes = await data(me, '/api/notifications');
+assert.deepEqual([notes.items.filter(item => item.title.startsWith('【模擬】') && !item.title.includes('通知 ')).length], [5]);
+assert.ok(notes.items.some(item => item.read_at) && notes.items.some(item => !item.read_at));
+assert.ok(view.notices.filter(item => item.id.endsWith('90' + item.id.slice(-1))).length === 4);
+// 應收與網站計算一致：以相同設定重新套用沒有任何變動。
+const [season] = (await data(captain, '/api/admin/fees/seasons')).seasons;
+assert.equal((await data(captain, '/api/admin/fees/seasons/' + season.id, { daily_rate: season.daily_rate, season_cap: season.season_cap, active: true, version: season.version, preview: true }, 'PUT')).effect.changed, 0);
+assert.equal(get("SELECT count(*) n FROM activity_registrations g JOIN fee_activities f ON f.activity_id=g.activity_id LEFT JOIN fee_entries e ON e.fee_id=f.fee_id AND e.member_id=g.member_id WHERE COALESCE(e.amount_override,0)<>CASE WHEN g.status='joined' THEN COALESCE(g.fee_amount,0) ELSE 0 END").n, 0);
+assert.equal((await data(captain, '/api/me/home')).pending_races, 2);
+
+// ---- 展示操作 ----
+const fill = async (date, response) => { const entry = (await calendar()).find(item => item.source === 'practice' && item.date === date); await data(me, '/api/me/training/intentions', { items: [{ day_id: entry.intention.day_id, response, version: entry.intention.version }] }, 'PUT'); return (await home()).fees.total; };
+assert.deepEqual([await fill('2027-01-17', 'yes'), await fill('2027-01-23', 'yes'), await fill('2027-01-24', 'yes'), await fill('2027-01-24', null), await fill('2027-01-23', null)], [800, 1000, 1000, 1000, 800], '每次 200，封頂 1,000');
+const trip = view.activities.items[2];
+const join = async (activity, status, option) => { const { activity: current } = await data(me, '/api/activities/' + activity.id); await data(me, '/api/me/activities/' + activity.id + '/registration', { status, version: current.my_version, ...(option ? { fee_option_id: option.id, fee_amount: option.amount } : {}) }, 'PUT'); view = await home(); entries = await calendar(); return [view.fees.total, view.pending_races, entries.some(item => item.key === 'activity:' + activity.id)]; };
+assert.deepEqual(await join(trip, 'joined', trip.fee.options.find(item => item.amount === 2400)), [3200, 2, true], '四人房 2,400 並進入行事曆');
+assert.deepEqual(await join(trip, 'declined'), [800, 2, false]);
+assert.deepEqual((await data(me, '/api/activities/' + view.activities.items[4].id)).activity.race.missing, [], '001 參賽資料齊全');
+const race = view.activities.items[4];
+assert.deepEqual((await join(race, 'joined', race.fee.options[0])).slice(0, 2), [1300, 1], '賽事報名後待確認減一');
+await join(race, 'declined');
+for (const path of ['/api/admin/training/seasons', '/api/admin/dispatch/state', '/api/admin/activities', '/api/admin/fees', '/api/admin/notices', '/api/admin/member-profiles', '/api/admin/training/stats']) await call(captain, path);
+const translated = get("SELECT count(*) n FROM content_translations WHERE status='done' AND title IS NOT NULL").n;
+if (translated) for (const language of ['en', 'ja', 'th', 'ko']) assert.ok((await data(me, '/api/me/home', undefined, 'GET', language)).notices.some(item => item.translation), language);
+assert.deepEqual(pushed, []);
+
+// ---- 清除 ----
+if (!existing) {
+  assert.deepEqual(db.prepare(homeDemoObjectsSql).all().map(item => item.object_key).sort(), [...demoImages].sort());
+  assert.ok(demoImages.every(key => db.prepare(objectsSql).all().some(item => Object.values(item)[0] === key)), '既有 cleanup 也會列出檔案');
+  db.exec(homeDemoClearSql());
+  const left = Object.values(get(previewSql()));
+  assert.deepEqual(left.slice(0, 9), before.slice(0, 9), '只移除展示資料，合成隊員、帳號、賽事與船次保留');
+  assert.equal(get("SELECT (SELECT count(*) FROM seasons)+(SELECT count(*) FROM activities)+(SELECT count(*) FROM fee_seasons)+(SELECT count(*) FROM activity_categories) n").n, 0);
+  apply();
+  db.exec("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES ('" + syntheticId('day', 909) + "','real-1','yes','t','t')");
+  db.exec(homeDemoClearSql());
+  assert.deepEqual([get('SELECT count(*) n FROM practice_days').n, get('SELECT count(*) n FROM seasons').n], [1, 1], '真人填過的練習日保留');
+  db.exec("DELETE FROM practice_intentions WHERE member_id='real-1'");
+  apply();
+  db.exec(cleanupSql());
+  assert.ok(Object.values(get(previewSql())).every(value => value === 0), '既有 cleanup 一併清除');
+  assert.deepEqual(db.prepare('SELECT id FROM dispatch_members').all().map(item => item.id), ['real-1']);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+}
+console.log('通過：隊員首頁展示資料的摘要一致性、現場操作與清除。' + (existing ? '（既有資料庫）譯文 ' + translated + ' 種' : ''));

@@ -8,6 +8,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { demoImage } from './covers.mjs';
+import { demoImages, homeDemoSql, homeDemoClearSql, homeDemoObjectsSql } from './home-demo.mjs';
 
 const batch = 'ffff2026-0006-4000-80';
 const kinds = { member: '01', account: '02', race: '03', entry: '04', fee: '05', practice: '06', boat: '07', publication: '08', notice: '09', season: '10', day: '11', category: '12', activity: '13', option: '14' };
@@ -247,21 +249,28 @@ function wrangler(args, input) {
   return result.stdout;
 }
 
-function main([command, ...rest]) {
+async function main([command, ...rest]) {
   const has = name => rest.includes(name);
   const option = (name, fallback) => has(name) ? Number(rest[rest.indexOf(name) + 1]) : fallback;
   const target = ['--local', '--remote'].find(has);
-  const make = { seed: () => seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD, staffPassword: process.env.SYNTHETIC_STAFF_PASSWORD }), 'demo-staff': () => demoStaffSql({ usernames: process.env.SYNTHETIC_DEMO_USERS?.split(','), passwords: process.env.SYNTHETIC_DEMO_PASSWORDS?.split(',') }), cleanup: cleanupSql, 'disable-staff': disableStaffSql, preview: previewSql }[command];
-  if (!make) throw new Error('用法：members.mjs preview|seed|demo-staff|disable-staff|cleanup [--local|--remote] [--apply] [--registered 80] [--unregistered 20]');
+  const images = command === 'home-demo' ? await Promise.all(demoImages.map((_, index) => demoImage(index))) : [];
+  const make = { seed: () => seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD, staffPassword: process.env.SYNTHETIC_STAFF_PASSWORD }), 'demo-staff': () => demoStaffSql({ usernames: process.env.SYNTHETIC_DEMO_USERS?.split(','), passwords: process.env.SYNTHETIC_DEMO_PASSWORDS?.split(',') }), cleanup: cleanupSql, 'home-demo': () => homeDemoSql({ sizes: images.map(image => image.length) }), 'home-demo-clear': homeDemoClearSql, 'disable-staff': disableStaffSql, preview: previewSql }[command];
+  if (!make) throw new Error('用法：members.mjs preview|seed|demo-staff|home-demo|home-demo-clear|disable-staff|cleanup [--local|--remote] [--apply] [--registered 80] [--unregistered 20]');
   if (!target) { process.stdout.write(make()); return; }
   const query = sql => JSON.parse(wrangler(['d1', 'execute', 'DB', target, '--json', '--command', sql]))[0].results;
   const show = title => { console.log('\n' + title); for (const [label, value] of Object.entries(query(previewSql())[0])) console.log('  ' + label + '：' + value); };
   show('目前的合成資料');
   if (command === 'preview') return;
   if (!has('--apply')) { console.log('\n預覽模式，沒有寫入。確認後加上 --apply 執行 ' + command + '。'); return; }
-  if (command === 'cleanup') for (const { object_key } of query(objectsSql)) { wrangler(['r2', 'object', 'delete', 'rainbow-punch-attachments/' + object_key, target]); console.log('已刪除 R2 檔案 1 個'); }
+  const objects = { cleanup: objectsSql, 'home-demo-clear': homeDemoObjectsSql }[command];
+  if (objects) for (const { object_key } of query(objects)) { wrangler(['r2', 'object', 'delete', 'rainbow-punch-attachments/' + object_key, target]); console.log('已刪除 R2 檔案 1 個'); }
   const directory = mkdtempSync(join(tmpdir(), 'rp-synthetic-'));
   try {
+    for (const [index, image] of images.entries()) {
+      const file = join(directory, index + '.png');
+      writeFileSync(file, image);
+      wrangler(['r2', 'object', 'put', 'rainbow-punch-attachments/' + demoImages[index], '--file', file, '--content-type', 'image/png', target]);
+    }
     const file = join(directory, command + '.sql');
     writeFileSync(file, make(), { mode: 0o600 });
     wrangler(['d1', 'execute', 'DB', target, '--yes', '--file', file]);
@@ -269,4 +278,4 @@ function main([command, ...rest]) {
   show('執行後');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main(process.argv.slice(2));
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main(process.argv.slice(2));
