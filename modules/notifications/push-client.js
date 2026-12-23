@@ -1,15 +1,30 @@
 // 這台裝置的背景推播設定，顯示在通知清單下方。只有按下啟用才會要求通知權限並安裝 Service Worker。
+// 每一步都可能沒有回應（例如已安裝的 App 不跳權限詢問，requestPermission() 也永遠不回覆），所以都有期限，並把進度與結果顯示在畫面上。
 const devicePush = (() => {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const storageKey = 'rp-push-session';
+  const permissionHintAfter = 8000;
+  const stepLimit = 20000;
   let state = null;
+  let loadFailed = false;
+  let busy = ''; // 進行中的說明；有值時按鈕停用，也不重新整理狀態，避免取消正在建立的訂閱
+  let waiting = false; // 權限詢問遲遲沒有回覆：繼續等，同時顯示指引並可再試一次
+  let message = '';
+  let attempt = 0;
+
+  // 顯示給使用者的文字放在 text；code 供回報問題時辨識停在哪一步，不含個資。
+  const pushError = (code, text = t('notifications.push_failed_with_code', { code })) => Object.assign(new Error(code), { text });
+  const limited = (code, promise) => {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(pushError(code + '-timeout')), stepLimit); })]).finally(() => clearTimeout(timer));
+  };
 
   async function api(path = '', body) {
-    const response = await fetch('/api/push' + path, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+    const response = await limited('server', fetch('/api/push' + path, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }));
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(i18nError(data, t('notifications.couldnt_set_up_push_try_again')));
+    if (!response.ok) throw pushError('server-' + response.status, i18nError(data, t('notifications.couldnt_set_up_push_try_again')));
     return data;
   }
   const current = async () => supported ? (await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription()) ?? null : null;
@@ -18,65 +33,129 @@ const devicePush = (() => {
 
   // 每次換了登入，確認這台裝置的訂閱是否仍屬於目前帳號；不是就取消，避免收到前一位使用者的通知。
   async function sync(session) {
-    if (!supported || remembered() === session) return;
+    if (!supported || busy || waiting || remembered() === session) return;
     const subscription = await current();
     if (subscription && !(await api('/check', { endpoint: subscription.endpoint })).enabled) await subscription.unsubscribe();
     remember(session);
   }
 
-  // 登出：伺服器已同時移除關聯，這裡取消瀏覽器端的訂閱。
+  // 登出：伺服器已同時移除關聯，這裡取消瀏覽器端的訂閱，並放棄進行中的啟用。
   async function forget() {
+    attempt++;
+    busy = message = '';
+    waiting = false;
     remember(null);
     state = null;
     await (await current())?.unsubscribe();
   }
 
-  async function load() {
-    const [server, subscription] = await Promise.all([api(), current()]);
+  async function read() {
+    const [server, subscription] = await Promise.all([api(), limited('subscription', current())]);
     // 以伺服器為準：可能已在別台裝置按「全部停用」。
     const enabled = Boolean(subscription) && (await api('/check', { endpoint: subscription.endpoint })).enabled;
     if (subscription && !enabled) await subscription.unsubscribe();
     state = { ...server, enabled: enabled && Notification.permission === 'granted' };
+    loadFailed = false;
+  }
+  async function load() {
+    if (!supported || busy || waiting) return;
+    try { await read(); } catch (error) { loadFailed = true; console.warn('Push status', error?.message); }
   }
 
-  async function enable() {
-    // 必須在點擊當下就要求權限，前面不能有其他等待。
-    if (await Notification.requestPermission() !== 'granted') return;
-    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
-    await navigator.serviceWorker.ready;
-    await (await registration.pushManager.getSubscription())?.unsubscribe();
-    const applicationServerKey = Uint8Array.from(atob(state.key.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
-    const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+  // 使用者從手機設定開啟權限後回到畫面，原本的詢問不一定會回覆，所以回來時也檢查一次。
+  function askPermission(onWaiting) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(onWaiting, permissionHintAfter);
+      const check = () => { if (!document.hidden && Notification.permission !== 'default') done(resolve)(Notification.permission); };
+      const done = settle => value => { clearTimeout(timer); document.removeEventListener('visibilitychange', check); settle(value); };
+      document.addEventListener('visibilitychange', check);
+      Notification.requestPermission().then(done(resolve), done(reject));
+    });
+  }
+
+  async function enable({ live, progress, wait }) {
+    const { key } = state;
+    if (Notification.permission !== 'granted') {
+      // 必須在點擊當下就要求權限，前面不能有其他等待。
+      progress(t('notifications.push_asking_permission'));
+      const answer = await askPermission(wait);
+      if (!live()) return '';
+      if (answer === 'denied') return ''; // view() 會顯示操作指引
+      if (answer !== 'granted') return t('notifications.push_not_allowed_yet');
+    }
+    progress(t('notifications.push_setting_up'));
+    const registration = await limited('service-worker', navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }));
+    await limited('service-worker-ready', navigator.serviceWorker.ready);
+    await (await limited('subscription', registration.pushManager.getSubscription()))?.unsubscribe();
+    const applicationServerKey = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
+    const subscription = await limited('subscribe', registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey }));
+    if (!live()) { await subscription.unsubscribe(); return ''; }
     const { endpoint, keys } = subscription.toJSON();
-    try { await api('/subscribe', { endpoint, keys }); }
+    let devices;
+    try { ({ devices } = await api('/subscribe', { endpoint, keys })); }
     catch (error) { await subscription.unsubscribe(); throw error; }
+    if (live()) state = { ...state, enabled: true, devices };
+    return t('notifications.push_ready_on_device');
   }
 
   async function disable() {
-    const subscription = await current();
-    if (!subscription) return;
-    await api('/unsubscribe', { endpoint: subscription.endpoint });
-    await subscription.unsubscribe();
+    const subscription = await limited('subscription', current());
+    if (subscription) {
+      const { devices } = await api('/unsubscribe', { endpoint: subscription.endpoint });
+      await subscription.unsubscribe();
+      state = { ...state, enabled: false, devices };
+    }
+    return t('notifications.push_turned_off');
   }
 
   async function disableAll() {
-    await api('/unsubscribe', { all: true });
-    await (await current())?.unsubscribe();
+    const { devices } = await api('/unsubscribe', { all: true });
+    await (await limited('subscription', current()))?.unsubscribe();
+    state = { ...state, enabled: false, devices };
+    return t('notifications.push_turned_off');
+  }
+
+  const actions = { enable, disable, disableAll, reload: () => read().then(() => '') };
+
+  // changed：狀態改變時由通知清單重新繪製。回傳 false 表示已被下一次操作或登出取代。
+  async function run(action, changed) {
+    const mine = ++attempt;
+    const live = () => mine === attempt;
+    const progress = text => { if (live()) { busy = text; waiting = false; changed(); } };
+    const wait = () => { if (live()) { busy = ''; waiting = true; changed(); } };
+    message = '';
+    let result;
+    try {
+      if (action !== 'enable') progress(t('notifications.push_updating'));
+      result = await actions[action]({ live, progress, wait });
+    } catch (error) {
+      console.warn('Push ' + action, error?.name, error?.message);
+      result = error?.text ?? (error?.name === 'NotAllowedError' ? (Notification.permission === 'denied' ? '' : t('notifications.push_not_allowed_yet')) : pushError(error?.name ?? 'unknown').text);
+    }
+    if (!live()) return false;
+    busy = '';
+    waiting = false;
+    message = result;
+    changed();
+    return true;
   }
 
   const privacy = `<p>${t('notifications.notification_only_says_team_notice_without')}${installed ? '' : t('notifications.if_enable_directly_in_browser_system')}</p>`;
-  const others = () => state.devices > (state.enabled ? 1 : 0) ? `<p>${t('notifications.push_on_for_devices_device_on', { devices: state.devices })}<button type="button" class="subtle" data-push="disableAll">${t('notifications.turn_off_all')}</button></p>` : '';
+  const action = (name, text, subtle = true) => `<button type="button"${subtle ? ' class="subtle"' : ''} data-push="${name}"${busy ? ' disabled' : ''}>${text}</button>`;
+  const others = () => state.devices > (state.enabled ? 1 : 0) ? `<p>${t('notifications.push_on_for_devices_device_on', { devices: state.devices })}${action('disableAll', t('notifications.turn_off_all'))}</p>` : '';
+  const escape = value => String(value).replace(/[&<>"']/g, char => '&#' + char.charCodeAt(0) + ';');
   function view() {
-    const section = content => `<section class="notification-push"><strong>${t('notifications.push_on_device')}</strong>${content}</section>`;
+    const section = content => `<section class="notification-push"${busy ? ' aria-busy="true"' : ''}><strong>${t('notifications.push_on_device')}</strong>${busy || message ? `<p class="notification-push-status" role="status">${escape(busy || message)}</p>` : ''}${content}</section>`;
     if (!supported) return section(apple && !installed
       ? '<p>' + t('notifications.on_iphone_ipad_open_site_in') + '</p>'
       : '<p>' + t('notifications.browser_doesnt_support_push_if_opened') + '</p>');
-    if (!state) return '';
+    if (!state) return loadFailed ? section('<p>' + t('notifications.push_status_unavailable') + '</p>' + action('reload', t('notifications.push_try_again'))) : '';
     if (!state.key) return section('<p>' + t('notifications.push_isnt_available_yet_in_app') + '</p>');
-    if (Notification.permission === 'denied') return section('<p>' + t('notifications.notifications_blocked_allow_them_for_site') + '</p>' + others());
-    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p><button type="button" class="subtle" data-push="disable">' + t('notifications.turn_off_on_device') + '</button>' + others()
-      : '<p>' + t('notifications.off_turn_on_get_reminders_even') + '</p>' + privacy + '<button type="button" data-push="enable">' + t('notifications.turn_on_for_device') + '</button>' + others());
+    if (Notification.permission === 'denied') return section('<p>' + (installed ? t('notifications.push_blocked_in_installed_app') : t('notifications.notifications_blocked_allow_them_for_site')) + '</p>' + others());
+    if (waiting) return section('<p class="notification-push-status" role="status">' + (installed ? t('notifications.push_no_answer_in_installed_app') : t('notifications.push_no_answer_in_browser')) + '</p>' + action('enable', t('notifications.push_try_again'), false));
+    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p>' + action('disable', t('notifications.turn_off_on_device')) + others()
+      : '<p>' + t('notifications.off_turn_on_get_reminders_even') + '</p>' + privacy + action('enable', t('notifications.turn_on_for_device'), false) + others());
   }
 
-  return { sync, forget, load, view, run: action => ({ enable, disable, disableAll })[action]() };
+  return { sync, forget, load, view, run, clear: () => { message = ''; } };
 })();

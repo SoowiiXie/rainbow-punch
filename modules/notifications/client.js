@@ -12,8 +12,8 @@
   let next = null;
   let unread = 0;
   let checkedAt = 0;
+  let listStatus = '';
   let request = 0;
-  let pushStatus = '';
   // 從系統通知點進來時直接展開清單；尚未登入則等登入後展開。
   let openRequested = false;
   const address = new URL(location.href);
@@ -88,9 +88,10 @@ ${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id
   };
 
   function render(status = '') {
+    listStatus = status;
     panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : ''}</div>
 ${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${items.map(row).join('')}</ul>` : status ? '' : '<p>' + t('notifications.no_notifications') + '</p>'}
-${next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : ''}${pushStatus ? `<p role="status">${esc(pushStatus)}</p>` : ''}${devicePush.view()}`;
+${next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : ''}${devicePush.view()}`;
   }
 
   // 重新讀取最新一頁；已載入的較舊通知收合，需要時再載入。
@@ -111,15 +112,16 @@ ${next ? '<button type="button" class="subtle" data-older>' + t('notifications.l
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     if (!items.length) render(t('common.loading'));
-    pushStatus = '';
+    devicePush.clear();
     try { await load(); } catch (error) { failed(error); return; }
     await showPush();
   }
 
-  // 推播設定另外載入，失敗不影響通知清單。
+  // 推播設定另外載入，失敗不影響通知清單，只在推播區塊顯示。
+  const redraw = () => { if (!panel.hidden) render(listStatus); };
   async function showPush() {
-    try { await devicePush.load(); } catch { return; }
-    if (!panel.hidden) render();
+    await devicePush.load();
+    redraw();
   }
 
   function failed(error) {
@@ -148,9 +150,7 @@ ${next ? '<button type="button" class="subtle" data-older>' + t('notifications.l
     if (!target) return;
     target.disabled = true;
     if (target.dataset.push) {
-      pushStatus = '';
-      try { await devicePush.run(target.dataset.push); } catch (error) { pushStatus = error.message || t('notifications.couldnt_set_up_push_in_app'); }
-      await showPush();
+      if (await devicePush.run(target.dataset.push, redraw)) await showPush();
       return;
     }
     try {
@@ -178,6 +178,10 @@ ${next ? '<button type="button" class="subtle" data-older>' + t('notifications.l
   });
   document.addEventListener('rp:realtime', ({ detail }) => { if (['notifications.changed', 'realtime.open', 'realtime.failed', 'realtime.revoked'].includes(detail.type)) refresh(); });
   // 沒有即時連線時的補查：回到畫面且距上次超過 1 分鐘才查，不定時輪詢。
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checkedAt > 60000) refresh(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    redraw(); // 可能剛從手機設定改過通知權限
+    if (Date.now() - checkedAt > 60000) refresh();
+  });
   refresh();
 })();

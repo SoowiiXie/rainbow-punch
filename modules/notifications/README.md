@@ -151,6 +151,9 @@ async function feeScheduledNotices(db, window) {
 
 - **內容固定**：標題「隊務通知」、內文「您有一則新通知，請登入查看。」寫死在 service-worker.js。推播本身沒有內容，隊名、事件與個資不會傳給推播服務，也不會出現在鎖定畫面。不要為了「方便」把標題或內文放進推播。
 - 訂閱預設關閉；使用者在鈴鐺清單下方按「啟用這台裝置」才要求權限並安裝 Service Worker。每帳號最多 10 台，可停用單一或全部裝置。
+- **瀏覽器可能完全不回覆**：已安裝的 App 有時不跳權限詢問，`requestPermission()` 也不結束（2026/12/23，Samsung Internet）。push-client.js 的每一步都有期限：權限 8 秒後顯示指引並可再試，其餘 20 秒後顯示失敗代碼。新增步驟時請包在 `limited()` 內，不要直接等待。
+- 啟用流程的狀態由 push-client.js 的 `view()` 顯示；進行中時 `load()` 與 `sync()` 不動作，避免把剛建立、還沒存到伺服器的訂閱取消。
+- 失敗代碼：`service-worker-timeout`、`service-worker-ready-timeout`、`subscription-timeout`、`subscribe-timeout`、`server-timeout`，或瀏覽器的錯誤名稱（例如 `AbortError` 表示連不上推播服務）。
 - 登出即移除該裝置；同一瀏覽器換帳號登入時，舊帳號的訂閱會移除，新帳號須自己啟用。登入逾時不影響推播。
 - 帳號停用、改密碼、權限移除後立即停止推播；同一人在該裝置重新登入即恢復。推播服務回覆 404／410 時自動刪除該筆。
 - 只接受 Chrome／Edge／Firefox／Safari 的推播服務網址，避免伺服器被指使連線到任意網址。不自動重試；裝置離線時只保留最新一則，最多一天。
@@ -159,7 +162,7 @@ async function feeScheduledNotices(db, window) {
 
 ### PWA
 
-`/manifest.webmanifest`（shared/page-shell.js）：名稱「隊務」、灰藍色清單圖示（web/app/），由 `/home` 開啟。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
+`/manifest.webmanifest`（shared/page-shell.js）：名稱「隊務」、灰藍色清單圖示（web/app/），由 `/home` 開啟。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；Samsung Internet 安裝的 App 有收不到推播的公開回報，必要時改用 Chrome 安裝；背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
 
 **無法完全隱藏網站身分**：未安裝成主畫面 App 而直接在瀏覽器啟用時，系統可能在通知上顯示網址 `rainbow-punch…workers.dev`；手機的通知設定、瀏覽器紀錄與多工畫面也可能看得到網址或網站畫面。要徹底避免，需改用不含隊名的網域。
 

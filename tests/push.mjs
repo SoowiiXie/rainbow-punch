@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
 import { completeRaceData } from './race-ready.mjs';
+import { browserI18n } from './i18n-context.mjs';
 
 const root = new URL('../', import.meta.url);
 const bundle = readFileSync(new URL('dist/server/index.js', root), 'utf8');
@@ -272,4 +273,108 @@ const html = await (await call(null, '/home')).text();
 assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
 assert.match(html, /apple-mobile-web-app-title" content="隊務"/);
 assert.match(html, /彩虹重擊/, '網站內原有品牌保留');
-console.log('通過：推播訂閱隔離、多裝置、換帳號、停用、去重、失效清除、收件人、中性內容與 PWA。');
+// ---- 前端啟用流程：每一步都要有進度、結果或指引，不可無聲卡住 ----
+const clientSource = readFileSync(new URL('modules/notifications/push-client.js', root), 'utf8');
+const never = () => new Promise(() => {});
+const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); };
+function browser({ permission = 'default', ask = async () => 'granted', register, ready, subscribePush, api = {}, standalone = true, language = 'zh-TW', userAgent = 'SamsungBrowser/31.0', supported = true } = {}) {
+  const calls = [], timers = new Map(), events = new Map();
+  let timer = 0, subscription = null;
+  const Notification = { permission, requestPermission: () => { calls.push('ask'); return ask(Notification).then(value => (Notification.permission = value)); } };
+  const makeSubscription = () => ({ endpoint: 'https://fcm.googleapis.com/x', toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/x', keys: {} }), unsubscribe: async () => { calls.push('browser-unsubscribe'); subscription = null; } });
+  const pushManager = { getSubscription: async () => subscription, subscribe: subscribePush ?? (async () => { calls.push('subscribe'); return (subscription = makeSubscription()); }) };
+  const registration = { pushManager };
+  const serviceWorker = { getRegistration: async () => registration, register: register ?? (async () => { calls.push('register'); return registration; }), get ready() { return ready?.() ?? Promise.resolve(registration); } };
+  const document = { hidden: false, addEventListener: (name, handler) => events.set(handler, name), removeEventListener: (_, handler) => events.delete(handler) };
+  const window = supported ? { PushManager: {}, Notification } : {};
+  const stored = new Map();
+  const context = vm.createContext({ window, document, navigator: supported ? { userAgent, maxTouchPoints: 5, serviceWorker } : { userAgent, maxTouchPoints: 5 }, Notification, matchMedia: () => ({ matches: standalone }), atob, console: { warn() {} },
+    localStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
+    setTimeout: (work, delay) => { timers.set(++timer, { work, delay }); return timer; }, clearTimeout: key => timers.delete(key),
+    fetch: async path => { calls.push(path); const answer = { '/api/push': { key: publicKey, devices: 0 }, '/api/push/subscribe': { ok: true, devices: 1 }, '/api/push/check': { enabled: true }, '/api/push/unsubscribe': { ok: true, devices: 0 }, ...api }[path];
+      if (answer === 'offline') throw new TypeError('Failed to fetch');
+      return { ok: !answer.error, status: answer.error ? 503 : 200, json: async () => answer }; } });
+  vm.runInContext(browserI18n(language) + clientSource + '\nglobalThis.devicePush = devicePush;', context);
+  const screens = [];
+  return { push: context.devicePush, calls, screens, timers, Notification, changed: () => screens.push(context.devicePush.view()),
+    elapse: limit => { for (const [key, { work, delay }] of [...timers]) if (delay <= limit) { timers.delete(key); work(); } },
+    visible: () => { for (const [handler, name] of [...events]) if (name === 'visibilitychange') handler(); } };
+}
+const pressed = async options => { const page = browser(options); await page.push.load(); page.done = page.push.run('enable', page.changed); await settle(); return page; };
+
+// 正常啟用：詢問權限前不能有其他等待，並依序顯示進度與結果。
+let page = browser();
+await page.push.load();
+page.calls.length = 0;
+const finished = page.push.run('enable', page.changed);
+assert.deepEqual(page.calls, ['ask'], '點擊當下就要求權限');
+assert.match(page.screens[0], /aria-busy="true"[\s\S]*正在詢問通知權限[\s\S]*data-push="enable" disabled/);
+assert.equal(await finished, true);
+assert.deepEqual(page.calls, ['ask', 'register', 'subscribe', '/api/push/subscribe']);
+assert.match(page.screens[1], /正在設定背景推播/);
+assert.match(page.push.view(), /設定完成。[\s\S]*已啟用。[\s\S]*data-push="disable"/);
+await page.push.load();
+assert.match(page.push.view(), /已啟用。/);
+assert.equal(await page.push.run('disable', page.changed), true);
+assert.match(page.push.view(), /已停用背景推播。[\s\S]*data-push="enable"/);
+
+// 2026/12/23 實機問題（Samsung Internet 安裝的 App）：不跳詢問，requestPermission() 也永遠不回覆。
+page = await pressed({ ask: never });
+assert.deepEqual(page.calls, ['/api/push', 'ask'], '停在權限詢問，還沒有安裝 Service Worker');
+await page.push.load(); await page.push.sync('other');
+assert.deepEqual(page.calls, ['/api/push', 'ask'], '進行中重新整理清單不會干擾啟用');
+page.elapse(8000);
+assert.match(page.screens.at(-1), /還沒收到通知權限的回覆[\s\S]*「隊務」→「通知」[\s\S]*Chrome[\s\S]*data-push="enable">再試一次/);
+assert.doesNotMatch(page.screens.at(-1), /disabled|aria-busy/, '可以再試一次');
+const retry = page.push.run('enable', page.changed);
+assert.equal(page.calls.filter(name => name === 'ask').length, 2);
+page.Notification.permission = 'granted'; page.visible();
+assert.deepEqual(await Promise.all([page.done, retry]), [false, true], '從手機設定允許後回來會自動繼續，且只完成一次');
+assert.equal(page.calls.filter(name => name === 'subscribe').length, 1);
+page = await pressed({ ask: never, standalone: false });
+page.elapse(8000);
+assert.match(page.push.view(), /瀏覽器的網站通知設定/);
+
+// 拒絕、關閉詢問、已允許、不支援。
+page = await pressed({ ask: async () => 'denied' });
+assert.match(page.push.view(), /已拒絕通知權限[\s\S]*「應用程式」/); assert.doesNotMatch(page.push.view(), /data-push="enable"/);
+page = await pressed({ ask: async () => 'denied', standalone: false });
+assert.match(page.push.view(), /瀏覽器或手機的通知設定/);
+page = await pressed({ ask: async () => 'default' });
+assert.match(page.push.view(), /尚未允許通知，所以沒有啟用。[\s\S]*data-push="enable">/);
+page = await pressed({ permission: 'granted' });
+assert.deepEqual([page.calls.includes('ask'), await page.done], [false, true], '已允許就不再詢問');
+assert.match(browser({ supported: false }).push.view(), /這個瀏覽器不支援背景推播/);
+assert.match(browser({ supported: false, standalone: false, userAgent: 'iPhone' }).push.view(), /加入主畫面/);
+
+// Service Worker、瀏覽器訂閱或伺服器沒有回應、失敗。
+for (const [options, code] of [[{ register: never }, 'service-worker-timeout'], [{ ready: never }, 'service-worker-ready-timeout'], [{ subscribePush: never }, 'subscribe-timeout'],
+  [{ register: async () => { throw Object.assign(new Error('x'), { name: 'SecurityError' }); } }, 'SecurityError'], [{ subscribePush: async () => { throw Object.assign(new Error('x'), { name: 'AbortError' }); } }, 'AbortError'], [{ api: { '/api/push/subscribe': 'offline' } }, 'TypeError']]) {
+  page = await pressed(options);
+  page.elapse(20000);
+  assert.equal(await page.done, true);
+  assert.match(page.push.view(), new RegExp('推播設定沒有完成[\\s\\S]*代碼：' + code + '[\\s\\S]*data-push="enable">'), code);
+}
+page = await pressed({ api: { '/api/push/subscribe': { error: '背景推播尚未設定。' } } });
+assert.match(page.push.view(), /背景推播尚未設定。/); assert.ok(page.calls.includes('browser-unsubscribe'), '伺服器沒有存下就取消瀏覽器訂閱');
+page = browser({ api: { '/api/push': 'offline' } });
+await page.push.load();
+assert.match(page.push.view(), /暫時讀不到這台裝置的推播狀態[\s\S]*data-push="reload">再試一次/);
+
+// 啟用途中登出：放棄啟用，不留下訂閱。
+let allow;
+page = await pressed({ ask: () => new Promise(resolve => { allow = resolve; }) });
+await page.push.forget(); allow('granted');
+assert.equal(await page.done, false);
+assert.ok(!page.calls.includes('subscribe') && page.push.view() === '');
+
+// 五語：每種狀態都有文字，沒有漏譯。
+for (const language of ['zh-TW', 'en', 'ja', 'th', 'ko']) for (const options of [{ ask: never }, { ask: never, standalone: false }, { ask: async () => 'denied' }, { ask: async () => 'default' }, { subscribePush: never }, {}]) {
+  page = await pressed({ ...options, language });
+  page.elapse(20000); await settle();
+  for (const screen of [...page.screens, page.push.view()]) {
+    assert.doesNotMatch(screen, /<p[^>]*><\/p>|undefined|\{code\}|notifications\./, language);
+    if (language !== 'zh-TW') assert.doesNotMatch(screen, /還沒收到|正在|設定完成|推播/, language);
+  }
+}
+console.log('通過：推播訂閱隔離、多裝置、換帳號、停用、去重、失效清除、收件人、中性內容、PWA，以及啟用流程的進度、失敗、權限指引與五語。');
