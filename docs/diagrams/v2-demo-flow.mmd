@@ -1,0 +1,44 @@
+---
+config:
+  theme: base
+  fontFamily: Noto Sans CJK TC, Noto Sans TC, PingFang TC, sans-serif
+  themeVariables:
+    fontFamily: Noto Sans CJK TC, Noto Sans TC, PingFang TC, sans-serif
+    fontSize: 19px
+    lineColor: "#12305b"
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    nodeSpacing: 20
+    rankSpacing: 28
+    wrappingWidth: 430
+---
+%% 2026/12/25 隊長 Demo 操作流程。重新輸出圖片的指令見 docs/v2-demo-flow.md
+flowchart TD
+  prep(["開始前 5 分鐘<br/>001 首頁顯示 2 場、NT$ 600、83.3%"])
+  s1["<b>1 登入</b>｜1 分<br/>模擬阿海進入隊員專區"]
+  s2["<b>2 個人摘要</b>｜1 分<br/>下次練習、待確認賽事 2、未繳 NT$ 600"]
+  s3["<b>3 賽事報名</b>｜2 分<br/>春季龍舟錦標賽 → 報名參加 → 確定<br/>賽事 2 → 1，未繳 600 → 1,100"]
+  s4["<b>4 活動選方案</b>｜2 分<br/>兩天一夜隊遊 → 四人房 → 確定<br/>未繳 1,100 → 3,500"]
+  s5["<b>5 公告與本週船次</b>｜2 分<br/>模擬甲船，左槳第 1 排"]
+  s6["<b>6 月曆填意願</b>｜3 分<br/>1/17、1/23、1/24 選「參加」<br/>未繳 3,700 → 3,900 → 3,900（封頂）"]
+  s7["<b>7 本季出席率</b>｜1 分<br/>83.3%，6 次出席 5 次"]
+  s8["<b>8 五種語言與 AI 翻譯</b>｜2 分<br/>切日文 → 開置頂公告 → 看原文<br/>最後切回繁體中文"]
+  s9["<b>9 測試通知</b>｜2 分<br/>阿水自己的「隊務」App<br/>約 10 秒後鎖定畫面跳出通知"]
+  s10["<b>10 幹部後台（只看）</b>｜2 分<br/>訓練 → 排船 → 繳費<br/>看得到阿海剛才填的「參加」"]
+  talk(["隊長討論<br/>版面美術、個資告知、公測名單<br/>模組負責人、暫定規則"])
+  reset(["結束後<br/>還原 001、停用四組展示幹部帳號"])
+
+  more{{"還有 3 分鐘以上？"}}
+  extra["<b>時間足夠才展示</b><br/>取消報名，金額退回<br/>12/26 已截止、加入自己的行事曆<br/>1/9 停練公告、我的出席<br/>後台：出席統計、公告管理"]
+
+  prep --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s9 --> s10 --> more
+  more -- 有 --> extra --> talk
+  more -- 沒有 --> talk
+  talk --> reset
+
+  classDef must fill:#e6eefb,stroke:#12305b,stroke-width:2px,color:#0f2747
+  classDef ends fill:#12305b,stroke:#12305b,color:#ffffff
+  classDef extra fill:#fff7dc,stroke:#b98900,stroke-dasharray:5 4,color:#4d3a00
+  class s1,s2,s3,s4,s5,s6,s7,s8,s9,s10 must
+  class prep,talk,reset ends
+  class more,extra extra

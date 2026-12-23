@@ -92,6 +92,7 @@ export SYNTHETIC_DEMO_PASSWORDS='密碼1,密碼2,密碼3,密碼4'    # 各 12 �
 - 練習費與活動收費**只對合成隊員產生應收**（`modules/fees/charges.js` 的 `chargeable()`，以保留編號判斷）。真人可以填意願、報名展示活動，金額一律為 0，也不能手動加入合成收費項目。
 - 不經過 `notify()`，不推播、不傳 LINE。公告 901 會建立四種語言的待翻譯紀錄，由每 15 分鐘的排程呼叫 Workers AI。
 - `home-demo-clear` 保留合成隊員、帳號與船次（船次不改回原地點）。真人對展示項目的意願、報名與通知會跟著清除，不留下計費規則、應收或附件；真人主檔、帳號與正式項目不動。`cleanup` 也會清除全部展示資料。
+- 只想把主要帳號 001 還原成起始狀態（試走或展示後）時用 `demo-reset-001.sql`，做法見 [Demo 流程](../../docs/v2-demo-flow.md#還原與展示後)；不動其他隊員與展示內容。
 - 測試 `npm run test:home-demo`；`node tests/home-demo.mjs <SQLite 檔>` 可核對匯出的資料（會寫入該檔案，請用副本）。
 
 ## 識別與安全
