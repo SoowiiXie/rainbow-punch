@@ -11,6 +11,7 @@ at('2027-01-05T10:00');
 globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [clock++])); } static now() { return clock++; } };
 const utc = local => new RealDate(local + ':00+08:00').toISOString();
 const root = new URL('../', import.meta.url);
+assert.match(readFileSync(new URL('wrangler.jsonc', root), 'utf8'), /"preview_urls": false/); // 歷史版本的預覽網址會連到正式 D1
 assert.match(readFileSync(new URL('wrangler.jsonc', root), 'utf8'), /"crons": \["\*\/15 \* \* \* \*"\]/);
 const { default: worker } = await import('data:text/javascript;base64,' + readFileSync(new URL('dist/server/index.js', root)).toString('base64'));
 const db = new DatabaseSync(':memory:');

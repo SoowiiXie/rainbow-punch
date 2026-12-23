@@ -5,6 +5,9 @@
   "compatibility_flags": [
     "fetch_redirect_error"
   ],
+  // 正式站只保留 workers.dev 網址；歷史版本的預覽網址會連到正式 D1，必須維持關閉。
+  "workers_dev": true,
+  "preview_urls": false,
   "vars": {
     "RP_CLOUDFLARE_HOSTED": "1",
     "LINE_LOGIN_CHANNEL_ID": "2013335477",
