@@ -11,6 +11,9 @@
   let items = [];
   let next = null;
   let unread = 0;
+  // 每次打開先列最新幾則，避免把下方的推播設定擠掉；按「顯示更多」才展開其餘。
+  const previewCount = 3;
+  let expanded = false;
   let checkedAt = 0;
   let listStatus = '';
   let request = 0;
@@ -89,9 +92,17 @@ ${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id
 
   function render(status = '') {
     listStatus = status;
-    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : ''}</div>
-${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${items.map(row).join('')}</ul>` : status ? '' : '<p>' + t('notifications.no_notifications') + '</p>'}
-${next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : ''}${devicePush.view()}`;
+    const shown = expanded ? items : items.slice(0, previewCount);
+    const collapsed = shown.length < items.length;
+    // 未讀總數含尚未載入的較舊通知，這裡扣掉看得到的，讓鈴鐺數字和清單對得起來。
+    const hiddenUnread = unread - shown.filter(item => !item.read_at).length;
+    const more = collapsed ? '<button type="button" class="subtle" data-more>' + (hiddenUnread > 0 ? t('notifications.show_more_with_unread', { count: hiddenUnread }) : t('notifications.show_more')) + '</button>'
+      : next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : '';
+    // 「全部已讀」包含沒列出與尚未載入的較舊通知。
+    const actions = more + (unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : '');
+    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong></div>
+${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${shown.map(row).join('')}</ul>` : status ? '' : '<p>' + t('notifications.no_notifications') + '</p>'}
+${actions ? `<div class="notification-actions">${actions}</div>` : ''}${devicePush.view()}`;
   }
 
   // 重新讀取最新一頁；已載入的較舊通知收合，需要時再載入。
@@ -111,6 +122,8 @@ ${next ? '<button type="button" class="subtle" data-older>' + t('notifications.l
   async function open() {
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
+    expanded = false;
+    panel.scrollTop = 0;
     if (!items.length) render(t('common.loading'));
     devicePush.clear();
     try { await load(); } catch (error) { failed(error); return; }
@@ -148,6 +161,12 @@ ${next ? '<button type="button" class="subtle" data-older>' + t('notifications.l
     }
     const target = event.target.closest('button');
     if (!target) return;
+    if (target.hasAttribute('data-more')) {
+      expanded = true;
+      render(listStatus);
+      panel.querySelectorAll('li')[previewCount]?.querySelector('a, button')?.focus();
+      return;
+    }
     target.disabled = true;
     if (target.dataset.push) {
       if (await devicePush.run(target.dataset.push, redraw)) await showPush();

@@ -158,7 +158,7 @@ const devicePush = (() => {
     if (!state.key) return section('<p>' + t('notifications.push_isnt_available_yet_in_app') + '</p>');
     if (Notification.permission === 'denied') return section('<p>' + { apple: t('notifications.push_blocked_in_installed_app'), android: t('notifications.push_blocked_in_installed_app'), browser: t('notifications.notifications_blocked_allow_them_for_site') }[place] + '</p>' + others());
     if (waiting) return section('<p class="notification-push-status" role="status">' + { apple: t('notifications.push_no_answer_on_iphone'), android: t('notifications.push_no_answer_in_installed_app'), browser: t('notifications.push_no_answer_in_browser') }[place] + '</p>' + action('enable', t('notifications.push_try_again'), false));
-    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p>' + '<div class="notification-push-actions">' + action('test', t('notifications.push_send_test')) + action('disable', t('notifications.turn_off_on_device')) + '</div>' + others()
+    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p>' + '<div class="notification-actions">' + action('test', t('notifications.push_send_test')) + action('disable', t('notifications.turn_off_on_device')) + '</div>' + others()
       : '<p>' + t('notifications.off_turn_on_get_reminders_even') + '</p>' + privacy + action('enable', t('notifications.turn_on_for_device'), false) + others());
   }
 
