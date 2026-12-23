@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜核心開發交接
 
-更新：2026/12/23（7-13，集中開發期的最後階段）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
+更新：2026/12/23（RC1）。公測前的資安、註冊限制與展示資料修正見 [RC1 修正紀錄](v2-rc1.md)。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
 
 ## 從哪裡開始
 
@@ -32,6 +32,7 @@
 | 7-11.5 | 註冊欄位、報名前驗證、送件狀態、賽務個資清除 | `1ca875e` | 0038 |
 | 7-12 | 公告與活動自動翻譯、LINE ID 改選填 | `e2cd62a` | 0039 |
 | 7-13 | 資安與效能審查、併發測試、正式 D1 備份、分工與文件 | `9d1de7e`、`git log --grep 7-13` | 0040（只有索引） |
+| RC1 | 歷史網址、個資告知與註冊限制、展示計費隔離、首頁區塊 | `0ee0825` 起，見 [紀錄](v2-rc1.md) | 0041 |
 
 7-13 的發現、量測與已知上限見 [審查報告](v2-stage7-13-review.md)；12/25 展示見 [Demo 流程](v2-demo-flow.md)。
 
@@ -107,7 +108,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 
 - **共用函式**：`requireMemberId()`、`requirePermission()`、`can()`、`commitChange()`、`notify()`、`realtimePublish()`、`scheduledNotices`、`reminderProviders`、`safeReturnPath()`。
 - 其他人要新增權限代碼、資料表、排程來源以外的共用介面時由阿水協調；修改 `notify()`、session 或 `auth/access.js` 後一律跑 `npm test`。
-- **未完成**：真實 LINE Login／Web Push／群組驗收、個資告知、證號保留期限、正式網域、重複主檔合併。
+- **未完成**：真實 LINE Login／Web Push／群組驗收、個資告知定稿、證號保留期限、正式網域、重複主檔合併。
 
 ### 同時會改到的檔案
 
@@ -161,8 +162,8 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 
 導入真實資料前（預計 2027/1/17）另須完成：
 
-7. **合成資料與特權帳號**：正式站另有[隊員首頁展示資料](../scripts/synthetic/README.md#隊員首頁展示資料home-demo)（賽季、活動、練習費），真人開始填意願前須先清除。003～010 與四個[幹部展示帳號](../scripts/synthetic/README.md#幹部展示帳號demo-staff)（含一個展示超管）具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
-8. **個資告知與保留期限**（含備份最多保留多久）定案（阿水、幹部、賽務）：證號、地址、證件正反面是否收集、哪些賽事需要；之後將 `modules/members/privacy.js` 的 `raceCollects` 對應項目改為 `true`。同時確認教練與舵手長能否查看緊急聯絡人。
+7. **合成資料與特權帳號**：正式站另有[隊員首頁展示資料](../scripts/synthetic/README.md#隊員首頁展示資料home-demo)（賽季、活動、練習費；不對真人計費）。003～010 已於 RC1 停用。四個[幹部展示帳號](../scripts/synthetic/README.md#幹部展示帳號demo-staff)（含一個展示超管）具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
+8. **個資告知與保留期限**：[草案](privacy-notice-draft.md)已完成，**1/10 有真人註冊前就要確認**，確認前所有新註冊關閉。其他待定（含備份最多保留多久）定案（阿水、幹部、賽務）：證號、地址、證件正反面是否收集、哪些賽事需要；之後將 `modules/members/privacy.js` 的 `raceCollects` 對應項目改為 `true`。同時確認教練與舵手長能否查看緊急聯絡人。
 
 ## 可延後
 
