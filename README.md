@@ -1,22 +1,41 @@
 # 彩虹重擊 Rainbow Punch
 
-台灣性別友善龍舟隊「彩虹重擊」的**數位隊務管理平台**：從練習意願、排船、點名，到活動、賽事與繳費，為一百多人的隊伍設計，隊員用手機完成自己的事，志工幹部不必再靠試算表與群組訊息追資料。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
+台灣性別友善龍舟隊「彩虹重擊」的**數位隊務管理平台**，為一百多人的隊伍設計，涵蓋練習意願、排船、點名、活動、賽事與繳費。
 
-| | |
-|---|---|
-| **2.0 正式網站** | https://rainbow-punch.e64009117.workers.dev （Cloudflare；核心開發完成，公測準備中） |
-| **1.0 公開展示站** | https://rainbow-punch-1-0.shapedfrond3.chatgpt.site （展示帳號列於登入頁；訪客共用的合成資料，請勿填寫真實資料） |
-| **1.0 版本紀錄** | [v1.0.0 Release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)（2026/12/22 封存） |
+隊員用手機完成自己的事，志工幹部不必再靠試算表與群組訊息追資料。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
+
+| 版本 Version | 連結 Link | 說明 Notes |
+|---|---|---|
+| **2.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev) | 核心開發完成，公測準備中 |
+| **1.0** | [公開展示站 Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) | 展示帳號列於登入頁；訪客共用合成資料，請勿填寫真實資料 |
+| **1.0** | [原始碼封存 Source release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) | 2026/12/22 封存的 `v1.0.0` 程式碼 |
 
 ## English Overview
 
-**Rainbow Punch** is the operations platform of an LGBTQ+-inclusive dragon boat team in Taiwan. It is built for a roster of more than a hundred: members say when they can practise, see which boat they are in, sign up for events and races, and report payments from their phones, while volunteer officers build lineups, take attendance and prepare race entries. Version 2.0 is deployed and being prepared for its team beta.
+**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 2.0 is deployed and being prepared for its team beta.
 
-Version 2.0 runs as a single Cloudflare Worker with no web framework. It offers LINE Login, permission-scoped administration, a drag-and-drop lineup board with weight balancing, an installable web app with live updates and content-free push notifications, a LINE bot, and an interface in five languages. Announcements and events can be machine-translated by an open model on Workers AI, with staff review.
+**What it does**
 
-You can try the [1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) (synthetic, shared data — please do not enter real information). The code is [MIT-licensed](LICENSE); the team crest and artwork are not.
+- **Members** say when they can practise, see which boat they are in, sign up for events and races, and report payments from their phones.
+- **Volunteer officers** build lineups on a drag and drop board with weight balancing, take attendance and prepare race entries.
+- **Everyone** gets an installable web app in five languages, with live updates, push notifications that carry no team name or content, and a LINE bot.
 
-## 核心功能
+**How it is built**
+
+- **Platform:** a single Cloudflare Worker with no web framework, using D1, private R2 storage and Durable Objects.
+- **Access:** LINE Login, with administration limited by permission.
+- **ChatGPT:** a private MCP bridge through ChatGPT Sites, with 12 tools, for the site owner only.
+- **Translation:** announcements and events can be translated by an open model on Workers AI, with staff review.
+- **AI collaboration:** ChatGPT (GPT) led the architecture, lineups and fees in 1.0, alongside Muse, Claude and other AI tools. Version 2.0 is planned with GPT and developed by Claude.
+
+**Try it**
+
+- Open the [1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site). Demo accounts are listed on the sign-in page.
+- The data is synthetic and shared by all visitors, so please do not enter real information.
+
+The code is [MIT licensed](LICENSE); the team crest and artwork are not.
+
+## 核心功能 Features
 
 | 功能 | 內容 | 模組 |
 |---|---|---|
@@ -32,9 +51,7 @@ You can try the [1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) 
 | 多語系與翻譯 | 五語介面；公告與活動由 AI 翻譯、幹部可修正 | [i18n](docs/i18n.md)、[translation](modules/translation/README.md) |
 | 河道與天氣 | 練習地點即時影像、天氣與下一次練習預報 | [river](modules/river/README.md) |
 
-<p align="center"><img src="docs/images/dispatch-preview.jpg" alt="1.0 排船畫面：龍舟座位、槳側與左右重量統計" width="440"><br><sub>1.0 的排船畫面；2.0 起隊員登入後只看得到自己所在的船。</sub></p>
-
-## 技術架構
+## 技術架構 Architecture
 
 ```mermaid
 flowchart LR
@@ -59,7 +76,7 @@ flowchart LR
 
 介面支援繁體中文、English、日本語、ไทย、한국어，由固定的 i18n 翻譯檔提供；公告與活動內容則由 Workers AI 動態翻譯，並可查看原文。繁體中文以外的四種語言尚未經母語者全面校對。
 
-## 開發入口
+## 開發入口 Development
 
 ```bash
 npm run build && npm test   # 需 Node.js 24 與 Bash；全部使用合成資料，不需任何憑證
@@ -78,12 +95,19 @@ npm run build && npm test   # 需 Node.js 24 與 Bash；全部使用合成資料
 
 自動測試通過、已部署與實機驗收是三件不同的事，各項目前狀態以驗收清單為準。
 
-## 團隊與歷史
+## 團隊與歷史 Team
 
-- **資訊組**：阿水（[@SoowiiXie](https://github.com/SoowiiXie)，站主、架構、帳號、隊員、LINE、通知）、Tom（[@chunyaocheng](https://github.com/chunyaocheng)，財務）、陳龍（[@AlvinLiang0310](https://github.com/AlvinLiang0310)，訓練、排船、賽事、行事曆）、子賢（[@kyletseng9681-alt](https://github.com/kyletseng9681-alt)，行政、公告、活動、前端）。
-- **AI 協作**：1.0 由 ChatGPT（GPT）主導系統架構、排船與財務，Muse 主導賽事報名與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 共同參與。2.0 由阿水與 GPT 規劃、Claude 開發。
+| 資訊組 | GitHub | 負責 |
+|---|---|---|
+| 阿水 | [@SoowiiXie](https://github.com/SoowiiXie) | 站主、架構、帳號、隊員、LINE、通知 |
+| Tom | [@chunyaocheng](https://github.com/chunyaocheng) | 財務 |
+| 陳龍 | [@AlvinLiang0310](https://github.com/AlvinLiang0310) | 訓練、排船、賽事、行事曆 |
+| 子賢 | [@kyletseng9681-alt](https://github.com/kyletseng9681-alt) | 行政、公告、活動、前端 |
+
+- **1.0 的 AI 協作**：ChatGPT（GPT）主導系統架構、排船與財務，Muse 主導賽事報名與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 共同參與。
+- **2.0 的 AI 協作**：由阿水與 GPT 規劃、Claude 開發。
 - **歷程**：1.0 於 2026/12/22 封存並發布展示站；2.0 重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯。
 
-## 授權
+## 授權 License
 
 程式碼與軟體文件採 [MIT License](LICENSE)，依現況提供。彩虹重擊隊徽、品牌識別、角色圖片、1.0 競選素材及其他美術素材（包括 `web/brand/`，以及 Git 歷史與 `v1.0.0` 中的 `web/campaign/`）**不在** MIT 授權範圍，權利歸各原權利人；使用程式碼不代表取得品牌使用許可或背書。第三方素材沿用原授權。
