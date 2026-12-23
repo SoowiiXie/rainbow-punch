@@ -15,7 +15,7 @@
 | 下一次練習 | `nextPractice()` | 已公布的本人船次與填「參加」的練習日取較早者；有船顯示時間，否則「時間待公布」；都沒有時提示可填幾日。不計草稿、已取消、當天已結束的船 |
 | 天氣與河道監控入口 | [river](../river/README.md) 的 `riverForecastPlace()`、`riverDayForecast()` | 日期在預報範圍（含今天共 16 天）且地點對得上監控地點才顯示；有船看練習時段，否則看全天。首頁不載入攝影機 |
 | 待確認賽事 | `memberActivities()` | 開放報名中且本人未回覆。已報名但缺資料屬於待辦提醒，兩者分開 |
-| 未繳費用 | fees 的 `feeSummary()` | 使用 `feeOwed()`，首頁不自行計算 |
+| 未繳費用 | fees 的 `feeSummary()` | 使用 `feeDue()`，含活動與練習費的自動應收，首頁不自行計算；點擊進入 `/fees` 明細 |
 | 待辦提醒 | reminders.js 的 `selfReminders()` | 與 LINE Bot 相同 |
 | 近期活動 | `memberActivities()`，卡片 `window.rpActivityCards` | 最多六張、由近到遠；已取消的只有報名過才顯示 |
 | 隊內公告 | notices 的 `visibleNotices()` | 可見範圍、置頂順序不變；先列 4 則，可展開全部 |

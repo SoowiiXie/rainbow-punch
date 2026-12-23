@@ -140,7 +140,7 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
       // 單一賽事的賽務可選人，但未入選者只提供暱稱。
       members: members.results.map(row => ({ ...row, name: can(account, 'race') || enrolled.has(row.id) || !row.nickname ? row.name : '', active: Boolean(row.active),
         enrolled: enrolled.has(row.id) })),
-      fields: raceFieldViews(race), groups: readRaceGroups(race) });
+      fields: raceFieldViews(race), groups: readRaceGroups(race), fee: race.activity_id ? activityFeeView(await activityRow(db, race.activity_id)) : null });
   }
   if (!entryId && method === 'POST') {
     const body = await bodyOf(request);
@@ -159,7 +159,7 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
     requireValue(!bulk || !race.activity_id || known, 409, '這場賽事已開放自主報名，請重新整理頁面後再儲存名單。');
     const add = unique.filter(id => !current.has(id) && !(bulk && known?.has(id)));
     const remove = bulk ? [...current].filter(id => !unique.includes(id) && (!known || known.has(id))) : [];
-    const { added, removed } = await saveRaceRoster(env, race, { add, remove }, account);
+    const { added, removed } = await saveRaceRoster(env, race, { add, remove, feeOptionId: body.fee_option_id }, account);
     const changed = added.length + removed.length;
     return json({ ok: true, enrolled: unique.length, changed }, changed && !bulk ? 201 : 200);
   }

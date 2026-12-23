@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜第七階段資料庫及跨模組契約
 
-2026/12/22，GPT／阿水規劃。7-1～7-8.5 已全部實作（`drizzle/0033`～`0036`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
+2026/12/22，GPT／阿水規劃。7-1～7-10 已全部實作（`drizzle/0033`～`0037`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
 
 ## A. 關聯摘要（第七階段新表與既有表）
 
@@ -60,7 +60,7 @@ erDiagram
 > - `modification_closes_at` 為空代表與報名截止相同，改截止時不會漏改另一欄。新增 `cancelled_at` 供財務判斷。
 > - 異動紀錄的 `id` 改為遞增整數，可直接當讀取游標；另存 `group_name`（原組別）與 `source`。
 > - 公告不加 `category_id`：`notice_categories` 只管理名稱，改名時同一交易更新 `notices.category`（阿水、GPT 已同意）。
-> - 沒有「是否收費」欄位，由財務端另建對應。
+> - 沒有「是否收費」欄位；7-10 由財務端的 `fee_activities` 對應，並在報名列保存方案與金額快照。
 
 | 表 | 核心欄位 | 重要約束 |
 |---|---|---|
@@ -75,7 +75,7 @@ erDiagram
 **賽事關聯與單一真相**：現有真正表名是 race_events，不是 races。race_events.status = draft 目前是舊賽務讀寫的入口條件，不使用它當新活動發布狀態；活動發布由 activities.status 控制。現有 race_events.name 非空，已連結名稱以 activities.title 為準，必要的 legacy name 同交易同步；舊路徑修改不能產生不一致。現有 race_entries.interest_status / processing_status 為早期保留欄位，現在名單存在即入列。新版已連結活動的參加意願由 activity_registrations 唯一管理，race_entries 是維持既有組別、補件、匯出的賽務名單關聯；所有隊員、幹部單筆／批次、MCP 等會影響名單的寫入統一調用報名服務（或同一交易同步），任一寫入失敗不可留下不同步。不要機械改用舊 interest_deadline 等停用欄位。
 - 舊賽事選擇連結時，以原有效名單建 joined 對應，保留既有 ID、組別、補件、指派及照片；不自動公布、不向真實隊員發補發通知、不因導入新增財務債務。處理活動取消時保留已報名紀錄、公告及通知，給財務取消事件來源（可從活動狀態和時間取得），不亂退費。
 - 賽事本人報名前獨立查本人主檔使用現有 entryFieldState／profileSourceValue 等可重用驗證，服務端同樣檢查；先照現有 nationalIdRequested=false 的業務規則，不催收證號，組別由幹部決定不阻擋本人報名；其餘現行必要個資及已定附件要求照既有規則。這不是翻開歷史已停用 race_fields 動態表。個人資料寫回仍走本人 API，不讓活動組查看。
-- 活動是否收費、金額、何時入帳及取消後如何沖銷是財務業務。先定報名資料契約，不同時建立新帳本／直接寫 fee_entries。財務未接入時不得顯示「已產生待繳」的假結果。活動狀態取消也要提供可識別版本供財務知道整場異動；需要額外費用關聯由 Tom 另設。
+- 活動是否收費、金額、何時入帳及取消後如何沖銷是財務業務。先定報名資料契約，不同時建立新帳本／直接寫 fee_entries。財務未接入時不得顯示「已產生待繳」的假結果。（7-10 已接入基礎應收，見下。）活動狀態取消也要提供可識別版本供財務知道整場異動；需要額外費用關聯由 Tom 另設。
 
 ### 7-4 排船（無 migration）
 
@@ -101,6 +101,9 @@ erDiagram
 
 ### 7-8.5 自動通知（已實作，`drizzle/0036_auto_notify.sql`）
 `practice_days`、`activities` 各加 `auto_notify_from TEXT`：`NULL` 不自動通知；有值時只通知在該時間之後才到期的事件。設定與執行摘要存 `site_settings`，去重沿用 `notifications`，沒有新增資料表。
+
+### 7-10 基礎計費（已實作，`drizzle/0037_fee_charges.sql`）
+沿用 `fee_items`、`fee_entries`，新增 `fee_activities`、`fee_activity_options`、`fee_seasons`、`fee_entry_changes`；`fee_entries` 加 `review_reason`，`activity_registrations` 與異動表加方案快照欄位。全部可空或新表，既有活動、賽季與收費項目沒有對應資料，因此不計費、不追溯。規則與接手見 [fees](../modules/fees/README.md#自動應收7-100037)。
 
 ### 7-6 統計暫定口徑（不作強制政策）
 

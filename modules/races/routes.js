@@ -57,8 +57,8 @@ async function raceApi(request, env, method, id, account, child) {
           " FROM race_events r JOIN race_officers o ON o.race_id=r.id " +
           "WHERE r.status='draft' AND o.account_id=? ORDER BY r.updated_at DESC, r.id", account.id).all();
     const officers = await raceOfficersOf(db, rows.results.map(race => race.id));
-    const linked = new Map((await sql(db, 'SELECT id,status FROM activities WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(rows.results.map(race => race.activity_id).filter(Boolean))).all()).results.map(row => [row.id, row.status]));
-    const result = { races: rows.results.map(({ groups_json, ...race }) => ({ ...race, activity_status: linked.get(race.activity_id) ?? null,
+    const linked = new Map((await sql(db, 'SELECT a.id,a.status,' + activityFeeColumn + ' FROM activities a WHERE a.id IN (SELECT value FROM json_each(?))', JSON.stringify(rows.results.map(race => race.activity_id).filter(Boolean))).all()).results.map(row => [row.id, row]));
+    const result = { races: rows.results.map(({ groups_json, ...race }) => ({ ...race, activity_status: linked.get(race.activity_id)?.status ?? null, fee: linked.has(race.activity_id) ? activityFeeView(linked.get(race.activity_id)) : null,
       officers: officers.get(race.id), groups: readRaceGroups({groups_json}) })) };
     if (account.role === 'super') {
       const accounts = await sql(db,
@@ -92,7 +92,7 @@ async function raceApi(request, env, method, id, account, child) {
     const now = timestamp();
     // 已連結活動時，賽事名稱與活動名稱是同一個，兩邊一起改。
     const renamed = prior.activity_id && name !== prior.name ? [sql(db, 'UPDATE activities SET title=?,updated_at=?,version=version+1 WHERE id=? AND EXISTS (SELECT 1 FROM race_events WHERE activity_id=activities.id AND name=? AND version=?)',
-      name, now, prior.activity_id, name, prior.version + 1)] : [];
+      name, now, prior.activity_id, name, prior.version + 1), feeNameSync(db, 'activity', prior.activity_id)] : [];
     await commitChange(db, sql(db,
       "UPDATE race_events SET name=?,groups_json=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND status='draft' AND " + actorGuard,
       name, groups ? JSON.stringify(groups) : prior.groups_json, now, id, prior.version, ...actorBindings(account)),

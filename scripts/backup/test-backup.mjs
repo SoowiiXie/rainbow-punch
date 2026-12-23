@@ -68,6 +68,13 @@ const sql = [
   `INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,note,source,version,created_at,updated_at,updated_by_account_id) VALUES ('pd1','m1',1,'excused','合成；理由','roster',2,'${now}','${now}','a1'),('pd1','m2',0,'present','','manual',1,'${now}','${now}',NULL)`,
   `UPDATE practice_days SET attendance_finalized_at='${now}',attendance_finalized_by='a1',attendance_version=3 WHERE id='pd1'`,
   `INSERT INTO practice_intention_exceptions(practice_day_id,member_id,expires_at,granted_by_account_id,created_at) VALUES ('pd1','m2','2026-01-03T00:00:00.000Z','a1','${now}')`,
+  `INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('i2','合成活動',0,'${now}','${now}'),('i3','合成賽季 練習費',0,'${now}','${now}')`,
+  `INSERT INTO fee_activities(activity_id,mode,fee_id,created_at,updated_at) VALUES ('av1','priced','i2','${now}','${now}')`,
+  `INSERT INTO fee_activity_options(id,activity_id,name,amount,created_at,updated_at) VALUES ('fo1','av1','四人房',2400,'${now}','${now}')`,
+  `INSERT INTO fee_seasons(season_id,fee_id,daily_rate,season_cap,created_at,updated_at) VALUES ('se1','i3',200,1000,'${now}','${now}')`,
+  `UPDATE activity_registrations SET fee_option_id='fo1',fee_option_name='四人房',fee_amount=2400`,
+  `INSERT INTO fee_entries(fee_id,member_id,amount_override,review_reason,created_at,updated_at,paid_at,paid_amount) VALUES ('i2','m1',0,'cancelled','${now}','${now}','${now}',2400)`,
+  `INSERT INTO fee_entry_changes(fee_id,member_id,previous_amount,next_amount,reason,detail,paid,changed_at,actor_account_id) VALUES ('i2','m1',2400,0,'registration','四人房',1,'${now}','a1')`,
   `INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('a1','sub-synthetic','${now}')`,
 ];
 

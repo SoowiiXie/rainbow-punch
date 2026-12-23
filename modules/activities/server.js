@@ -4,22 +4,22 @@ const activityCoverUrl = activity => activity.cover_key ? '/api/activities/' + a
 // 給登入者看的內容；不含其他人的報名、人數與內部識別。
 function activityView(activity, mine, now) {
   const { id, kind, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at } = activity;
-  return { id, kind, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at,
+  return { id, kind, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at, fee: activityFeeView(activity), my_fee: mine?.status === 'joined' && mine.fee_amount !== null ? { name: mine.fee_option_name, amount: mine.fee_amount } : null,
     modification_closes_at: activity.modification_closes_at ?? registration_closes_at, cover_url: activityCoverUrl(activity),
     my_status: mine?.status ?? null, my_version: mine?.version ?? 0, ...activityWindow(activity, mine?.status ?? null, now) };
 }
 
 // 已發布與已取消的活動；memberId 可為 null（沒有連結主檔的帳號只能看）。
 async function memberActivities(db, memberId, now = timestamp()) {
-  const { results } = await sql(db, 'SELECT ' + activityColumns + ',g.status AS my_status,g.version AS my_version' + activityFrom +
+  const { results } = await sql(db, 'SELECT ' + activityColumns + ',g.status AS my_status,g.version AS my_version,g.fee_option_name AS my_fee_name,g.fee_amount AS my_fee_amount' + activityFrom +
     "LEFT JOIN activity_registrations g ON g.activity_id=a.id AND g.member_id=? WHERE a.status<>'draft' ORDER BY a.start_date IS NULL,a.start_date DESC,a.created_at DESC LIMIT 200", memberId).all();
-  return results.map(row => activityView(row, row.my_status && { status: row.my_status, version: row.my_version }, now));
+  return results.map(row => activityView(row, row.my_status && { status: row.my_status, version: row.my_version, fee_option_name: row.my_fee_name, fee_amount: row.my_fee_amount }, now));
 }
 
 async function memberActivityDetail(db, id, memberId) {
   const activity = await activityRow(db, id);
   requireValue(activity.status !== 'draft', 404, '找不到活動。');
-  const mine = memberId && await sql(db, 'SELECT status,version FROM activity_registrations WHERE activity_id=? AND member_id=?', id, memberId).first();
+  const mine = memberId && await sql(db, 'SELECT status,version,fee_option_name,fee_amount FROM activity_registrations WHERE activity_id=? AND member_id=?', id, memberId).first();
   const now = timestamp();
   const view = { ...activityView(activity, mine, now), export: mine?.status === 'joined' && activity.start_date ? calendarExport(activityEvent(activity, now), taipeiToday(now)) : null };
   if (!activity.race_id || !memberId) return view;
@@ -136,7 +136,7 @@ async function updateActivity(env, activity, body, account) {
   const columns = Object.keys(data);
   await commitChange(db, sql(db, 'UPDATE activities SET ' + columns.map(key => key + '=?,').join('') + 'updated_at=?,version=version+1 WHERE id=? AND version=? AND status=? AND ' + actorGuard,
     ...Object.values(data), now, activity.id, body.version ?? 0, activity.status, ...actorBindings(account)), account, ['activity.updated'], activity.id, undefined,
-    activity.race_id && data.title !== activity.race_name ? [sql(db, 'UPDATE race_events SET name=?,updated_at=?,version=version+1 WHERE activity_id=? AND EXISTS (SELECT 1 FROM activities WHERE id=? AND version=? AND title=?)', data.title, now, activity.id, activity.id, (body.version ?? 0) + 1, data.title)] : []);
+    [...(activity.race_id && data.title !== activity.race_name ? [sql(db, 'UPDATE race_events SET name=?,updated_at=?,version=version+1 WHERE activity_id=? AND EXISTS (SELECT 1 FROM activities WHERE id=? AND version=? AND title=?)', data.title, now, activity.id, activity.id, (body.version ?? 0) + 1, data.title)] : []), feeNameSync(db, 'activity', activity.id)]);
   const moved = ['start_date', 'start_time', 'end_date', 'end_time', 'venue'].some(key => data[key] !== activity[key]);
   if (activity.status === 'published' && moved && notifyWanted(body)) await notify(env, { members: await joinedMembers(db, activity.id), type: 'activity.changed', title: '活動時間或地點異動',
     body: '「' + data.title + '」' + activityWhen(data) + '。', url: '/activities?id=' + activity.id, key: 'activity.changed:' + activity.id + ':' + activity.version });
@@ -152,7 +152,9 @@ async function changeActivityStatus(env, activity, body, account) {
   const now = timestamp();
   const cancelled = body.status === 'cancelled';
   await commitChange(db, sql(db, 'UPDATE activities SET status=?,cancelled_at=?,auto_notify_from=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, cancelled ? now : null, wanted && !cancelled ? now : null, now, activity.id, body.version ?? 0, ...actorBindings(account)),
-    account, [cancelled ? 'activity.cancelled' : activity.status === 'draft' ? 'activity.published' : 'activity.restored'], activity.id);
+    account, [cancelled ? 'activity.cancelled' : activity.status === 'draft' ? 'activity.published' : 'activity.restored'], activity.id, undefined,
+    // 整場取消時未繳的應收一併取消，已登記的保留並標記待財務處理；恢復舉行時依原報名方案恢復。
+    activityFeeSync(db, activity.id, { reason: 'activity_status', account, now }));
   if (!wanted) return;
   const common = { url: '/activities?id=' + activity.id, key: 'activity.' + body.status + ':' + activity.id + ':' + activity.version };
   const where = '「' + activity.title + '」' + activityWhen(activity) + '。';
@@ -171,10 +173,11 @@ async function deleteActivity(env, activity, body, account) {
   // 連同建立的賽事會保留為未連結賽事。
   const results = await db.batch([
     sql(db, 'UPDATE race_events SET activity_id=NULL,version=version+1 WHERE activity_id=? AND ' + removable, activity.id, ...bindings),
+    ...feeRuleRemoval(db, 'activity', activity.id, activityFeeOf(activity)?.fee_id ?? '', removable, bindings),
     sql(db, 'DELETE FROM activities WHERE id=? AND ' + removable, activity.id, ...bindings),
     auditAfterWrite(db, account, ['activity.deleted'], activity.title),
   ]);
-  requireValue(results[1].meta.changes === 1, 409, '只能刪除沒有任何報名紀錄的草稿；其他活動請改為取消，以保留紀錄。');
+  requireValue(results.at(-2).meta.changes === 1, 409, '只能刪除沒有任何報名紀錄的草稿；其他活動請改為取消，以保留紀錄。');
   if (activity.cover_key) await deleteCoverObject(env, activity.cover_key);
 }
 
@@ -198,7 +201,7 @@ async function changeActivityCover(request, env, method, activity, account) {
 
 // 管理用報名名單：只有編號與暱稱，賽務資料一律在賽事管理查看。
 async function activityRoster(db, activity, account) {
-  const { results } = await sql(db, 'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.active,EXISTS (SELECT 1 FROM accounts o WHERE o.member_id=m.id) AS registered,g.status,g.version,g.updated_at,' +
+  const { results } = await sql(db, 'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.active,EXISTS (SELECT 1 FROM accounts o WHERE o.member_id=m.id) AS registered,g.status,g.version,g.updated_at,g.fee_option_name,g.fee_amount,' +
     '(g.updated_by_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts u WHERE u.id=g.updated_by_account_id AND u.member_id=m.id)) AS by_staff ' +
     'FROM dispatch_members m LEFT JOIN activity_registrations g ON g.member_id=m.id AND g.activity_id=? WHERE m.active=1 OR g.member_id IS NOT NULL ORDER BY m.active DESC,m.serial_no', activity.id).all();
   return results.map(row => dispatchMemberView({ ...row, version: row.version ?? 0, active: Boolean(row.active), registered: Boolean(row.registered), by_staff: Boolean(row.by_staff) }, account));
@@ -212,12 +215,12 @@ async function staffRegistration(env, activity, body, account) {
   requireValue(member, 404, '找不到隊員資料。');
   requireValue(body.version === member.version, 409, '這位隊員的報名已更新，請重新整理後再修改。');
   requireValue(member.active || body.status === 'declined', 403, '停用的隊員不能加入新的活動。');
-  if (activity.race_id) return saveRaceRoster(env, await draftRace(db, activity.race_id), { [body.status === 'joined' ? 'add' : 'remove']: [body.member_id] }, account);
-  const changes = await saveRegistrations(db, account, activity, [{ member_id: body.member_id, status: body.status }], { source: 'staff' });
+  if (activity.race_id) return saveRaceRoster(env, await draftRace(db, activity.race_id), { [body.status === 'joined' ? 'add' : 'remove']: [body.member_id], feeOptionId: body.fee_option_id }, account);
+  const changes = await saveRegistrations(db, account, activity, [{ member_id: body.member_id, status: body.status, fee_option_id: body.fee_option_id }], { source: 'staff' });
   await notifyRegistrationChanged(env, activity, changes, timestamp());
 }
 
-const activityAdminView = activity => ({ ...activity, cover_key: undefined, cover_url: activityCoverUrl(activity) });
+const activityAdminView = activity => ({ ...activity, fee_json: undefined, fee: activityFeeView(activity), cover_key: undefined, cover_url: activityCoverUrl(activity) });
 async function activityAdminDetail(db, id, account) {
   const activity = await activityRow(db, id);
   return { activity: activityAdminView(activity), categories: await categoryList(db, 'activity_categories'), members: await activityRoster(db, activity, account) };
@@ -232,7 +235,7 @@ async function activityAdminApi(request, env, path, method, account) {
     if (method !== 'GET') requirePermission(account, 'activity');
     return categoryApi(db, method, category[1], method === 'GET' ? undefined : await bodyOf(request), account, { table: 'activity_categories', event: 'activity_category' });
   }
-  const match = path.match(/^\/api\/admin\/activities(?:\/([a-f0-9-]{36})(?:\/(status|cover|registrations))?)?$/);
+  const match = path.match(/^\/api\/admin\/activities(?:\/([a-f0-9-]{36})(?:\/(status|cover|registrations|fees|charges))?)?$/);
   requireValue(match, 404, '找不到此功能。');
   const [, id, sub] = match;
   if (!id) {
@@ -248,12 +251,14 @@ async function activityAdminApi(request, env, path, method, account) {
   const activity = await activityRow(db, id);
   await requireActivityAccess(db, account, activity);
   if (!sub && method === 'GET') return json(await activityAdminDetail(db, id, account));
-  requireValue({ undefined: ['PATCH', 'DELETE'], status: ['POST'], cover: ['POST', 'DELETE'], registrations: ['PUT'] }[sub].includes(method), 405, '此操作不適用。');
+  requireValue({ undefined: ['PATCH', 'DELETE'], status: ['POST'], cover: ['POST', 'DELETE'], registrations: ['PUT'], fees: ['PUT'], charges: ['POST'] }[sub].includes(method), 405, '此操作不適用。');
   if (sub === 'cover') await changeActivityCover(request, env, method, activity, account);
   else {
     const body = await bodyOf(request);
     if (sub === 'status') await changeActivityStatus(env, activity, body, account);
     else if (sub === 'registrations') await staffRegistration(env, activity, body, account);
+    else if (sub === 'fees') await saveActivityFees(db, activity, body, account);
+    else if (sub === 'charges') await chargeRegistrations(db, activity, body, account);
     else if (method === 'PATCH') await updateActivity(env, activity, body, account);
     else { await deleteActivity(env, activity, body, account); return json({ ok: true }); }
   }

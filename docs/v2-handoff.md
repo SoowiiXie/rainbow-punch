@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜核心開發交接
 
-更新：2026/12/23（7-9）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
+更新：2026/12/23（7-10）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
 
 ## 從哪裡開始
 
@@ -26,7 +26,8 @@
 | 7-7 | 隊員首頁與導覽 | `0b91df7` | — |
 | 7-8 | LINE Bot 訓練查詢與群組點名 | `5102f87` | — |
 | 7-8.5 | 共用排程通知 | `80dab7a` | 0036 |
-| 7-9 | 整合測試、移除競選主題、交接 | `git log --grep 7-9` | — |
+| 7-9 | 整合測試、移除競選主題、交接 | `da1c50f` | — |
+| 7-10 | 基礎計費與首頁金額連動 | `git log --grep 7-10` | 0037 |
 
 ## 負責人交接
 
@@ -46,7 +47,7 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 
 - **共用函式**：`practiceCandidates()`（排船候選）、`practiceBoatRoster()`（應到名單）、`markAttendance()`（網站與 LINE 點名共用寫入）、`memberSeasonAttendance()`、`memberTrainingDays()`、`memberPublications()`、`calendarProviders`、`saveRaceRoster()`（名單唯一寫入入口）。
 - **可直接修改**：上列模組的畫面、文字、篩選、後台操作與測試；行事曆的顯示方式。
-- **先協調**：`trainingAttendanceForFinance()` 的欄位（Tom）；出席率公式與請假是否扣除（隊長）；同船可見範圍、`training`／`dispatch` 權限（阿水）；LINE 點名指令（阿水）；活動與賽事名單的連動（子賢、阿水）。
+- **先協調**：`trainingAttendanceForFinance()` 的欄位與 `seasonFeeSync()` 的呼叫（Tom）；出席率公式與請假是否扣除（隊長）；同船可見範圍、`training`／`dispatch` 權限（阿水）；LINE 點名指令（阿水）；活動與賽事名單的連動（子賢、阿水）。
 - **未完成**：賽季流程表、特殊計次課程、固定船隊、比賽排船與參賽資格、中途入隊與請假扣除。沒有定案前不要寫成規則。
 
 ### Tom：繳費、財務、會計
@@ -54,13 +55,16 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 | 範圍 | 開發入口 | 資料表 | API |
 |---|---|---|---|
 | 隊員繳費與對帳 | [fees](../modules/fees/README.md) | `fee_items`、`fee_entries`、`fee_methods` | `/api/fees`、`/api/admin/fees/*` |
+| 自動應收：活動方案、賽季練習費 | [fees「自動應收」](../modules/fees/README.md#自動應收7-100037) | `fee_activities`、`fee_activity_options`、`fee_seasons`、`fee_entry_changes` | `/api/admin/fees/seasons`、`/api/admin/activities/:id/fees`、`/charges` |
 | 活動報名異動（讀取） | [activities「給財務」](../modules/activities/README.md) | `activity_registration_changes`（遞增 id 可當游標） | 伺服器函式 `activityRegistrationChanges()`、`activityRegistrationState()` |
 | 出席計費（讀取） | [training](../modules/training/README.md) | `practice_attendance` | 伺服器函式 `trainingAttendanceForFinance()`，只回已完成的日期 |
 
-- **共用函式**：`feeOwed()`（唯一的待繳判斷）、`feeSummary()`（首頁）、`feeReminder()`（待辦）、`memberFees()`（網站與 LINE）。
+- **共用函式**：`feeDue()`（唯一的待繳金額計算）、`feeSyncWrites()`（自動應收唯一寫入）、`seasonCharges()`（暫定公式）、`feeSummary()`（首頁）、`feeReminder()`（待辦）、`memberFees()`（網站與 LINE）。
 - **可直接修改**：`modules/fees/` 全部；新增 `treasury`、`finance`、`accounting` 模組；繳費截止提醒接 [排程通知](../modules/notifications/README.md#接入新的來源)。
-- **先協調**：改 `feeOwed()` 會同時影響首頁、LINE 與 MCP；欠費時限制報名或填意願要改 activities／training（子賢、陳龍、阿水）；新資料表（阿水）；MCP `fee_*` 參數（阿水、GPT）。
-- **未完成**：費額、應收產生、退款、折抵、欠費限制、入帳確認、按次計費。目前活動報名**不會**產生任何應繳紀錄，出席也不會計費。未完成的當日出席不可作為計費依據。
+- **先協調**：改 `feeDue()` 會同時影響首頁、LINE 與 MCP；欠費時限制報名或填意願要改 activities／training（子賢、陳龍、阿水）；新資料表（阿水）；MCP `fee_*` 參數（阿水、GPT）。
+- **7-10 已完成的基礎**：活動報名與練習意願自動建立應收，公式為 `min(參加意願日數 × 每日費率, 賽季上限)`。這是**暫定展示規則**，可以整套替換。
+- **未完成**：正式費率、個別收費資格、退款、折抵、取消費、分次繳款、欠費限制、入帳確認、實際出席計費。未完成的當日出席不可作為計費依據。
+- **設計提醒**：不同賽季的隊員可能適用不同方案，建議用「隊員 × 賽季 × 收費方案」的關聯資料，不要寫進 `dispatch_members`，也不要和幹部權限混用。欠費限制須先與陳龍、子賢協調。
 
 ### 子賢：公告、活動、行政、首頁、招募、前端設計
 
@@ -74,7 +78,7 @@ GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
 
 - **共用函式**：`visibleNotices(db, account)`（所有前台讀公告都用它）、`officialHome()`、`rpActivityCards`、`rpBoats`／`rpCalendar`／`rpAttendance` 的 `mount()`、`routes`（導覽與首頁卡片）。
 - **可直接修改**：`shared/site.css`、`shared/layout.js` 的頁首與頁尾文字、首頁區塊順序與版面、活動卡片、公告畫面、`web/brand/`；套用新設計不需要動 API。
-- **先協調**：`shared/page-shell.js` 的函式與 `viewer` 身分、`shared/navigation.js` 的登入切換、`escapeHtml`／`esc` 等共用函式（阿水）；月曆、船次、出席率元件（陳龍）；活動報名狀態與賽事連動（陳龍、Tom）。
+- **先協調**：`shared/page-shell.js` 的函式與 `viewer` 身分、`shared/navigation.js` 的登入切換、`escapeHtml`／`esc` 等共用函式（阿水）；收費方案與應收（Tom）；月曆、船次、出席率元件（陳龍）；活動報名狀態與賽事連動（陳龍、Tom）。
 - **必須保留**：隊徽、AI 協作署名、主畫面 App 的中性名稱與圖示。
 - **未完成**：Figma／正式視覺、多語系、招募、排房、會議紀錄；公告發布時是否通知。
 
@@ -105,6 +109,8 @@ Worker 端都已完成；Sites 轉接站與 ChatGPT 外掛仍是舊 schema。以
 | 工具數 | 13 → 12，移除 `theme_manage`；同步前呼叫會得到錯誤，不影響其他工具 |
 | `content_manage` 公告 | 新增 `viewer_scope`（public／member／staff，新增預設 member）；`category` 改為文字，由伺服器核對啟用中的分類；`audience` 停用（仍接受但忽略），請從說明與 schema 移除 |
 | `dispatch_manage`、`dispatch_import` | 船次可帶 `coachId`、`helmId`；回傳 `unlinked`（姓名未對應者與候選）；姓名不再自動對應；`visible=true` 為公布給同船隊員並通知 |
+| `race_manage`、`race_query`（7-10） | `add_member` 可帶 `fee_option_id`，賽事有多種收費方案時必填；races 回傳 `fee` |
+| `fee_query`、`fee_manage`（7-10） | items 新增 `source`、`review_count`，entries 新增 `review_reason`；自動項目不能用 `fee_manage` 改名稱、金額與名單 |
 | `site_query`、`site_export` | 設定不再含首頁主題與 `dispatch.namesPublic` |
 | 權限說明 | MCP 只限站主，不適用一般幹部權限；訓練、活動、出席沒有 MCP 工具，是否新增由站主決定 |
 | 外掛／Skill 文字 | 移除「競選頁、首頁主題」說明，補上公告可見範圍 |
@@ -126,4 +132,4 @@ Worker 端都已完成；Sites 轉接站與 ChatGPT 外掛仍是舊 schema。以
 
 ## 可延後
 
-正式 UI／Figma／多語系；行事曆是否顯示未報名的活動；賽季流程表與特殊計次；比賽排船與參賽資格；收費、退款與欠費限制（Tom）；正式網域（更換會影響 LINE Callback／Webhook、MCP 轉接、已安裝的 App 與推播）；LINE 官方帳號名稱、頭像與圖文選單是否更換；通知保留期限；重複主檔合併工具；停用欄位與資料表清理（`line_bindings`、`notices.audience`、`site_settings.home_theme`、`social_type`／`social_account`、舊賽事欄位表）。這些都還沒有決定，**不要自行寫成規則**。
+正式 UI／Figma／多語系；賽季流程表與特殊計次；比賽排船與參賽資格；正式收費政策、退款與欠費限制（Tom）；正式網域（更換會影響 LINE Callback／Webhook、MCP 轉接、已安裝的 App 與推播）；LINE 官方帳號名稱、頭像與圖文選單是否更換；通知保留期限；重複主檔合併工具；停用欄位與資料表清理（`line_bindings`、`notices.audience`、`site_settings.home_theme`、`social_type`／`social_account`、舊賽事欄位表）。這些都還沒有決定，**不要自行寫成規則**。

@@ -59,10 +59,6 @@ async function trainingDayDetail(db, id, account) {
   return { day: { ...day, state: trainingDayState(day, timestamp()) }, members };
 }
 
-// 寫入一筆附明細的稽核；只在前一句剛好影響 expected 列時成立。
-const trainingAudit = (db, account, action, target, detail, expected = 1) => sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,?,?,? WHERE changes()=?',
-  account.username, timestamp(), action, target, JSON.stringify(detail), expected);
-
 async function saveTrainingSeason(db, body, account, prior) {
   const data = trainingSeasonData(body);
   const now = timestamp();
@@ -76,7 +72,7 @@ async function saveTrainingSeason(db, body, account, prior) {
   const outside = 'SELECT 1 FROM practice_days WHERE season_id=? AND (practice_date<? OR practice_date>?)';
   requireValue(!await sql(db, outside, id, data.start_date, data.end_date).first(), 400, '有練習日落在新的期間之外，請先處理那些日期。');
   await commitChange(db, sql(db, 'UPDATE seasons SET ' + columns.map(key => key + '=?,').join('') + 'updated_at=?,version=version+1 WHERE id=? AND version=? AND NOT EXISTS (' + outside + ') AND ' + actorGuard,
-    ...Object.values(data), now, id, body.version ?? 0, id, data.start_date, data.end_date, ...actorBindings(account)), account, ['training.season_updated'], id);
+    ...Object.values(data), now, id, body.version ?? 0, id, data.start_date, data.end_date, ...actorBindings(account)), account, ['training.season_updated'], id, undefined, [feeNameSync(db, 'season', id)]);
   return id;
 }
 
@@ -167,7 +163,7 @@ async function addTrainingDays(env, season, body, account) {
         "FROM json_each(?) e WHERE EXISTS (SELECT 1 FROM seasons WHERE id=? AND version=? AND status<>'closed') AND " + actorGuard, season.id, venue, now, now, JSON.stringify(rows), season.id, season.version, ...actorBindings(account)),
       // 日期變動也推進賽季版本，重複送出或同時縮短期間會得到 409。
       sql(db, 'UPDATE seasons SET version=version+1,updated_at=? WHERE id=? AND version=? AND changes()=?', now, season.id, season.version, rows.length),
-      trainingAudit(db, account, 'training.days_added', season.id, { dates: rows.map(row => row.date) }),
+      auditDetail(db, account, 'training.days_added', season.id, { dates: rows.map(row => row.date) }),
     ]);
   } catch (error) {
     if (/UNIQUE/i.test(error?.message)) throw new RequestError(409, '有日期剛被其他人建立，請重新預覽。');
@@ -236,7 +232,9 @@ async function changeTrainingDays(env, season, body, account) {
     sql(db, 'UPDATE practice_days SET ' + ['status', 'venue', 'notes', 'registration_mode', 'opens_at', 'closes_at', 'auto_notify_from'].map(field).join(',') + ",updated_at=?,version=practice_days.version+1 FROM json_each(?) e WHERE practice_days.id=json_extract(e.value,'$.id') " +
       "AND NOT EXISTS (SELECT 1 FROM json_each(?) r LEFT JOIN practice_days c ON c.id=json_extract(r.value,'$.id') AND c.version=json_extract(r.value,'$.version') WHERE c.id IS NULL) AND " + actorGuard,
       now, payload, payload, ...actorBindings(account)),
-    trainingAudit(db, account, 'training.days_updated', season.id, { change, dates: pairs.map(({ prior }) => prior.practice_date) }, pairs.length),
+    auditDetail(db, account, 'training.days_updated', season.id, { change, dates: pairs.map(({ prior }) => prior.practice_date) }, pairs.length),
+    // 取消或恢復練習會改變計費日數，全隊一起重算。
+    ...(has('status') ? seasonFeeSync(db, season.id, { reason: 'practice_day', account, now }) : []),
   ]);
   requireValue(results[0].meta.changes === pairs.length, 409, '練習日已被修改，請重新整理。');
   if (wanted) await notifyTrainingDayChanges(env, season, pairs, now);
@@ -320,8 +318,12 @@ async function trainingAdminApi(request, env, path, method, account) {
   else if (sub === 'status') await changeTrainingSeasonStatus(env, season, body, account);
   else if (method === 'PATCH') await saveTrainingSeason(db, body, account, season);
   else {
-    await commitChange(db, sql(db, 'DELETE FROM seasons WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_days WHERE season_id=?) AND ' + actorGuard, id, body.version ?? 0, id, ...actorBindings(account)),
-      account, ['training.season_deleted'], season.name, '賽季內還有練習日或資料已變更，不能刪除。');
+    const removable = 'EXISTS (SELECT 1 FROM seasons WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM practice_days WHERE season_id=seasons.id)) AND ' + actorGuard;
+    const bindings = [id, body.version ?? 0, ...actorBindings(account)];
+    const feeId = (await sql(db, 'SELECT fee_id FROM fee_seasons WHERE season_id=?', id).first())?.fee_id ?? '';
+    const results = await db.batch([...feeRuleRemoval(db, 'season', id, feeId, removable, bindings),
+      sql(db, 'DELETE FROM seasons WHERE id=? AND ' + removable, id, ...bindings), auditAfterWrite(db, account, ['training.season_deleted'], season.name)]);
+    requireValue(results.at(-2).meta.changes === 1, 409, '賽季內還有練習日或資料已變更，不能刪除。');
     return json({ ok: true });
   }
   return json(await trainingSeasonDetail(db, id));

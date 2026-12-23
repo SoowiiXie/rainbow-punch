@@ -10,7 +10,15 @@ window.rpActivityCards = window.rpActivityCards ?? (() => {
   // 沒有封面時以日期與類型排版，不顯示破圖。
   const cover = item => item.cover_url ? `<img class="activity-cover" src="${esc(item.cover_url)}" alt="" loading="lazy">`
     : `<div class="activity-cover activity-cover-empty" data-kind="${item.kind}" aria-hidden="true"><span>${item.start_date ? dateLabel(item.start_date) : esc(item.category ?? '活動')}</span></div>`;
-  const tags = item => `<p class="activity-tags">${status(item)}${item.kind === 'race' ? tag('賽事') : ''}${item.category ? tag(esc(item.category)) : ''}</p>`;
+  // 費用文字；沒有設定收費方式時不顯示，避免誤以為免費。
+  const money = amount => 'NT$ ' + amount.toLocaleString('en-US');
+  const fee = item => {
+    if (!item.fee) return '';
+    if (item.fee.mode !== 'priced') return { free: '免費', pending: '費用待定' }[item.fee.mode];
+    const amounts = item.fee.options.map(option => option.amount);
+    return money(Math.min(...amounts)) + (amounts.some(amount => amount !== amounts[0]) ? ' 起' : '');
+  };
+  const tags = item => `<p class="activity-tags">${status(item)}${item.kind === 'race' ? tag('賽事') : ''}${item.category ? tag(esc(item.category)) : ''}${fee(item) ? tag(fee(item)) : ''}</p>`;
   const card = item => `<li><a class="activity-card" href="/activities?id=${item.id}">${cover(item)}<div><h3>${esc(item.title)}</h3><p>${when(item)}${item.venue ? '<br>' + esc(item.venue) : ''}</p>${tags(item)}</div></a></li>`;
-  return { when, tag, status, cover, tags, card };
+  return { when, tag, status, cover, tags, card, money };
 })();

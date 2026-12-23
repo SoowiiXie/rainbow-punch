@@ -4,7 +4,7 @@
 // source 為 link 的是既有賽事名單匯入，不是新的報名。
 async function activityRegistrationChanges(db, { after = 0, limit = 200, activityId = null } = {}) {
   const { results } = await sql(db, 'SELECT h.id,h.activity_id,a.kind AS activity_kind,a.title AS activity_title,a.status AS activity_status,a.version AS activity_version,a.cancelled_at AS activity_cancelled_at,' +
-    'h.member_id,h.registration_version,h.previous_status,h.next_status,h.changed_at,h.source FROM activity_registration_changes h JOIN activities a ON a.id=h.activity_id ' +
+    'h.member_id,h.registration_version,h.previous_status,h.next_status,h.fee_option_name,h.fee_amount,h.changed_at,h.source FROM activity_registration_changes h JOIN activities a ON a.id=h.activity_id ' +
     'WHERE h.id>? AND (? IS NULL OR h.activity_id=?) ORDER BY h.id LIMIT ?', after, activityId, activityId, limit).all();
   return results;
 }
@@ -13,7 +13,7 @@ async function activityRegistrationChanges(db, { after = 0, limit = 200, activit
 async function activityRegistrationState(db, activityId) {
   const activity = await sql(db, 'SELECT id,kind,title,status,version,cancelled_at,start_date FROM activities WHERE id=?', activityId).first();
   if (!activity) return null;
-  const { results } = await sql(db, 'SELECT member_id,status,version,responded_at,updated_at FROM activity_registrations WHERE activity_id=? ORDER BY member_id', activityId).all();
+  const { results } = await sql(db, 'SELECT member_id,status,version,fee_option_id,fee_option_name,fee_amount,responded_at,updated_at FROM activity_registrations WHERE activity_id=? ORDER BY member_id', activityId).all();
   return { activity, registrations: results };
 }
 

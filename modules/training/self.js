@@ -73,6 +73,8 @@ async function saveTrainingIntentions(db, account, memberId, rawItems, staff = f
   const detail = JSON.stringify({ staff, days: items.map(item => ({ date: days.get(item.id).practice_date, before: days.get(item.id).response ?? null, after: item.response })) });
   writes.push(sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,?,?,? WHERE changes()=?",
     account.username, now, staff ? 'training.intention_proxied' : 'training.intention_updated', memberId, detail, cleared || filled));
+  // 練習費依寫入後的意願重新計算；沒有設定計費的賽季不會有作用。
+  for (const seasonId of new Set(current.results.map(day => day.season_id))) writes.push(...seasonFeeSync(db, seasonId, { reason: 'intention', account, now }, memberId));
   const results = await db.batch(writes);
   requireValue(results[0].meta.changes === (filled || cleared), 409, '資料或開放狀態已變更，沒有儲存任何變更。請重新整理。');
 }
@@ -84,7 +86,7 @@ async function trainingSelfApi(request, env, url, method, account) {
   const now = timestamp();
   const today = taipeiToday(now);
   const view = async (from, to) => json({ member: await currentMember(db, account).then(({ serial_no, nickname, name, active }) => ({ serial_no, nickname: nickname || name, active: Boolean(active) })),
-    today, days: await memberTrainingDays(db, memberId, from, to) });
+    today, days: await memberTrainingDays(db, memberId, from, to), fees: await memberSeasonFees(db, memberId, today, to) });
   const defaults = [today.slice(0, 8) + '01', dateAdd(today, trainingRangeLimit)];
   if (url.pathname === '/api/me/training') {
     requireValue(method === 'GET', 405, '此操作不適用。');

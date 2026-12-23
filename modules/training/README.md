@@ -104,7 +104,7 @@ const rows = await trainingAttendanceForFinance(db, { seasonId, from, to, change
 ```
 
 - 財務以 `(practice_day_id, member_id)` 為鍵，`version` 或 `day_version` 變大就重新計算；`corrected` 為結案後曾更正。`changedSince` 會回傳該時間（含）之後結案、更正或取消的列，可能重複，請以版本去重。
-- `countable: false` 表示那一天後來被取消。未結案的日期不會出現，不可自行推算。這裡不決定費率、請假是否收費或退費，也不寫入繳費資料。
+- `countable: false` 表示那一天後來被取消。未結案的日期不會出現，不可自行推算。這裡不決定費率、請假是否收費或退費，也不寫入繳費資料。7-10 的練習費依**意願**計算，還沒有使用這個函式；保留給 Tom 日後改為實際出席計費。
 
 ```js
 // 7-8「阿水未到」「阿水請假」「阿水到了」：status 為 no_show、excused、present
@@ -165,3 +165,7 @@ const summary = await memberSeasonAttendance(db, memberId);
 | `practice.closing`（排程） | 截止前 24 小時，同一天截止的日期合併一則 | 未填寫或尚未確定者 |
 
 排程通知在 scheduled.js，機制見 [notifications](../notifications/README.md#排程通知)，由超管在後台「自動通知」啟用。`practice_days.auto_notify_from`（0036）記錄幹部的選擇：啟用賽季、新增日期、恢復練習、修改開放或截止時間時，取消勾選「通知隊員」就不會自動通知（列表顯示「不自動通知」）；也可用「開啟／關閉自動通知」單獨調整。
+
+## 練習費（7-10，暫定）
+
+費率、公式與應收都在財務模組，見 [fees](../fees/README.md#自動應收7-100037)。本模組只在 `saveTrainingIntentions()` 與取消、恢復練習日的同一交易最後呼叫 `seasonFeeSync()`；沒有設定練習費的賽季不受影響。`GET /api/me/training` 附 `fees`（本人目前日數與應繳），只供顯示。**新增會改變意願或練習狀態的寫入時，也要呼叫 `seasonFeeSync()`。**

@@ -9,3 +9,6 @@ async function commitChange(db, write, account, actions, target, message = '資�
   requireValue(results[0].meta.changes === 1, 409, message);
 }
 
+// 寫入一筆附明細的稽核；只在前一句剛好影響 expected 列時成立。
+const auditDetail = (db, account, action, target, detail, expected = 1) => sql(db, 'INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,?,?,? WHERE changes()=?',
+  account.username, timestamp(), action, target, JSON.stringify(detail), expected);

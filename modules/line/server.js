@@ -224,17 +224,17 @@ const lineFees = (env, event) => lineSelf(env, event, '我的繳費', '/fees', a
   const items = (await memberFees(env.DB, me.id)).sort((a, b) => Number(feeOwed(b)) - Number(feeOwed(a)));
   if (!items.length) return lineText(lineMemberLabel(me) + ' 目前沒有繳費項目。\n' + lineSite('/fees'));
   const open = Boolean(me.active) && await feeRegistrationEnabled(env.DB);
-  const owed = items.filter(feeOwed).length;
-  const summary = owed ? owed + ' 項待繳' : '沒有待繳款項';
+  const { count: owed, total } = feeTotals(items);
+  const summary = owed ? owed + ' 項待繳，共 NT$' + total : '沒有待繳款項';
   const row = item => {
     const register = !item.paid && open;
-    const [status, color] = item.paid ? ['✓ 已繳', '#276d4c'] : feeOwed(item) ? ['未繳', '#a8342e'] : [item.fee_kind === 'voluntary' ? '未登記' : '免繳', '#666666'];
+    const [status, color] = item.paid && feeOwed(item) ? ['補差額', '#a8342e'] : item.paid ? ['✓ 已繳', '#276d4c'] : feeOwed(item) ? ['未繳', '#a8342e'] : [item.fee_kind === 'voluntary' ? '未登記' : '免繳', '#666666'];
     return { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', ...(register ? { action: { type: 'uri', label: '登記繳費', uri: lineSite('/fees?fee=' + encodeURIComponent(item.id)) } } : {}),
       contents: [
         { type: 'box', layout: 'horizontal', contents: [
           { type: 'text', text: item.name, wrap: true, flex: 4, size: 'sm', weight: 'bold' },
           { type: 'text', text: status, flex: 1, size: 'sm', align: 'end', weight: 'bold', color }] },
-        { type: 'text', size: 'xs', color: '#666666', text: (item.fee_kind === 'voluntary' ? '自願・報名　' : '必繳　') + '應繳 NT$' + item.amount + (register ? '　點此登記 ›' : '') }] };
+        { type: 'text', size: 'xs', color: '#666666', text: (item.fee_kind === 'voluntary' ? '自願・報名　' : '必繳　') + '應繳 NT$' + item.amount + (item.paid && feeOwed(item) ? '　尚差 NT$' + item.due + '，請聯絡財務' : '') + (register ? '　點此登記 ›' : '') }] };
   };
   const notes = [];
   if (items.length > lineFeeLimit) notes.push('另有項目未列出，請至網頁查看。');

@@ -314,7 +314,7 @@ const stream = [];
 for (let after = 0; ;) { const page = await activityRegistrationChanges(env.DB, { after, limit: 5 }); if (!page.length) break; stream.push(...page); after = page.at(-1).id; }
 assert.equal(stream.length, row('SELECT count(*) n FROM activity_registration_changes').n, '分頁讀取不重複也不遺漏');
 assert.ok(stream.every((item, index) => !index || item.id > stream[index - 1].id));
-assert.deepEqual(Object.keys(stream[0]).sort(), ['activity_cancelled_at', 'activity_id', 'activity_kind', 'activity_status', 'activity_title', 'activity_version', 'changed_at', 'id', 'member_id', 'next_status', 'previous_status', 'registration_version', 'source'].sort());
+assert.deepEqual(Object.keys(stream[0]).sort(), ['activity_cancelled_at', 'activity_id', 'activity_kind', 'activity_status', 'activity_title', 'activity_version', 'changed_at', 'fee_amount', 'fee_option_name', 'id', 'member_id', 'next_status', 'previous_status', 'registration_version', 'source'].sort());
 // 依異動重放得到的結果等於目前狀態。
 for (const id of [party.id, regatta.id]) {
   const replay = new Map();

@@ -89,8 +89,8 @@ async function publicCall(member,query='',method='GET',expected=200){
 // 未登入拿不到隊員清單或任何人的繳費資料；登入後指定他人編號也只回本人。
 assert.deepEqual(Object.keys(await publicCall(null,'','GET',401)),['error']);
 await publicCall(null,'?member=1','GET',401);
-assert.deepEqual((await publicCall(1)).items,[{id,name:'合成新隊費',fee_kind:'required',amount:600,paid:false}]);
-assert.deepEqual(await publicCall(2,'?member=1'),{member:{serial_no:2,nickname:'暱稱m2'},items:[],methods:[],registration_enabled:false});
+assert.deepEqual((await publicCall(1)).items,[{id,name:'合成新隊費',fee_kind:'required',amount:600,paid:false,due:600}]);
+assert.deepEqual(await publicCall(2,'?member=1'),{member:{serial_no:2,nickname:'暱稱m2'},items:[],methods:[],registration_enabled:false,summary:{count:0,total:0}});
 assert.equal((await publicCall(3)).registration_enabled,false,'停用隊員可看自己的紀錄');
 await publicCall(1,'','POST',403);
 const available=(await publicCall(1)).methods;
@@ -117,7 +117,7 @@ assert.ok(!html.includes('fee-query'));
 assert.deepEqual((await publicCall(1,'?fee='+event.id)).items,[]);
 await call('/'+event.id+'/entries','POST',{member_ids:['m1','m2']},'super',201);
 const preview=await publicCall(1,'?fee='+event.id);
-assert.deepEqual(preview.items,[{id:event.id,name:'合成尾牙',fee_kind:'voluntary',amount:900,paid:false}]);
+assert.deepEqual(preview.items,[{id:event.id,name:'合成尾牙',fee_kind:'voluntary',amount:900,paid:false,due:0}]);
 assert.equal(preview.registration_enabled,false);
 const png=Uint8Array.of(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1);
 async function payment({member='1',forged=null,fee=event.id,method='other',amount='900',paidAmount=null,bytes=png,type='image/png',last5='',origin='https://example.test'}={},expected=201){

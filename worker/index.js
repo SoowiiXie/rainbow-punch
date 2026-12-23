@@ -64,7 +64,7 @@ async function api(request, env, url) {
   if(feeProof) return feeProofApi(request,env,account,method,feeProof[1],decodeURIComponent(feeProof[2]));
   const feeExport = path.match(/^\/api\/admin\/fees\/([a-f0-9-]{36})\/export$/);
   if(feeExport) return feeCsvExport(env,account,method,feeExport[1]);
-  const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
+  const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|seasons|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
   if (fees) return feeManageApi(request,env,method,account,fees[1],fees[2],fees[3] ? decodeURIComponent(fees[3]) : null);
   if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, env, method, account);
   const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission|attachments|purge-supplements)(?:\/([a-f0-9-]{36})(?:\/(values|attachments))?)?)?)?$/);

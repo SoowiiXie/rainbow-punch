@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const batch = 'ffff2026-0006-4000-80';
-const kinds = { member: '01', account: '02', race: '03', entry: '04', fee: '05', practice: '06', boat: '07', publication: '08', notice: '09', season: '10', day: '11', category: '12', activity: '13' };
+const kinds = { member: '01', account: '02', race: '03', entry: '04', fee: '05', practice: '06', boat: '07', publication: '08', notice: '09', season: '10', day: '11', category: '12', activity: '13', option: '14' };
 export const syntheticId = (kind, n) => batch + kinds[kind] + '-' + String(n).padStart(12, '0');
 const idSql = (kind, expression) => `'${batch}${kinds[kind]}-'||printf('%012d',${expression})`;
 const glob = kind => `GLOB '${batch}${kinds[kind]}-*'`;
@@ -89,7 +89,13 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
   // 活動：1 一般活動報名中、2 已發布的賽事（連結第 3 場賽事）、3 草稿、4 已取消。名單先寫報名狀態，再推導賽事名單，與網站規則相同。
   const moment = (offset, time) => quote(new Date(day(offset) + 'T' + time + ':00+08:00').toISOString());
   const activity = (n, kind, title, offset, status, closes) => `(${quote(syntheticId('activity', n))},'${kind}',${quote(syntheticId('category', n === 2 ? 2 : 1))},${quote('【模擬】' + title)},'合成測試資料，不是真實活動。','【模擬】集合地點',${quote(day(offset))},'10:00','12:00','${status}',${moment(closes, '23:59')},${status === 'cancelled' ? t : 'NULL'},${t},${t})`;
-  const register = (n, where) => `INSERT INTO activity_registrations (activity_id,member_id,status,responded_at,updated_at,updated_by_account_id) SELECT ${quote(syntheticId('activity', n))},m.id,CASE WHEN m.i%5=0 THEN 'declined' ELSE 'joined' END,${t},${t},(SELECT a.id FROM accounts a WHERE a.member_id=m.id) FROM ${members} m WHERE ${where} AND EXISTS (SELECT 1 FROM activities WHERE id=${quote(syntheticId('activity', n))}) ON CONFLICT DO NOTHING;`;
+  // 收費：1 單一費用、5 三種方案、6 免費、2（賽事）費用待定；3、4 未設定。方案依編號輪流選擇。
+  const plans = { 1: [['餐費', 600]], 5: [['雙人房', 3000], ['四人房', 2400], ['僅白天', 800]] };
+  const planCase = (n, value) => plans[n] ? `CASE WHEN m.i%5=0 THEN NULL ${plans[n].map((plan, index) => `WHEN m.i%${plans[n].length}=${index} THEN ${value(plan, index)}`).join(' ')} END` : 'NULL';
+  const planId = (n, index) => quote(syntheticId('option', n * 10 + index));
+  // 自動應收：與網站規則相同，由報名與意願推導；部分標為已登記，供財務對帳展示。
+  const autoCharge = (source, paid) => `INSERT INTO fee_entries (fee_id,member_id,amount_override,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,payment_note) SELECT fee_id,member_id,amount,${t},${t},CASE WHEN ${paid} THEN ${t} END,CASE WHEN ${paid} THEN amount END,CASE WHEN ${paid} THEN (SELECT id FROM fee_methods WHERE id='other') END,CASE WHEN ${paid} THEN '其他' END,CASE WHEN ${paid} THEN '合成登記，沒有證明檔' END FROM (${source}) WHERE amount>0 ON CONFLICT DO NOTHING;`;
+  const register = (n, where) => `INSERT INTO activity_registrations (activity_id,member_id,status,fee_option_id,fee_option_name,fee_amount,responded_at,updated_at,updated_by_account_id) SELECT ${quote(syntheticId('activity', n))},m.id,CASE WHEN m.i%5=0 THEN 'declined' ELSE 'joined' END,${planCase(n, (plan, index) => planId(n, index))},${planCase(n, plan => quote(plan[0]))},${planCase(n, plan => plan[1])},${t},${t},(SELECT a.id FROM accounts a WHERE a.member_id=m.id) FROM ${members} m WHERE ${where} AND EXISTS (SELECT 1 FROM activities WHERE id=${quote(syntheticId('activity', n))}) ON CONFLICT DO NOTHING;`;
   const position = 'CASE i ' + testAccounts.filter(([, role]) => role === 'admin').map(([i, , title]) => `WHEN ${i} THEN '【模擬】${title}'`).join(' ') + " ELSE '模擬隊員' END";
 
   return [
@@ -120,12 +126,20 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
     `UPDATE practice_days SET attendance_finalized_at=${t},attendance_finalized_by=(SELECT id FROM accounts WHERE id=${quote(syntheticId('account', 13))}),attendance_version=1 WHERE id=${quote(syntheticId('day', 9))} AND attendance_version=0;`,
     `INSERT INTO practice_intentions (practice_day_id,member_id,response,note,responded_at,updated_at,updated_by_account_id) SELECT id,member_id,response,CASE WHEN i%11=3 AND response='yes' THEN '【模擬】只能到十點' ELSE '' END,${t},${t},account_id FROM (SELECT d.id,m.id AS member_id,m.i,${answer} AS response,(SELECT a.id FROM accounts a WHERE a.member_id=m.id) AS account_id FROM ${members} m JOIN (SELECT id,CAST(substr(id,-12) AS INTEGER) AS n FROM practice_days WHERE id ${glob('day')}) d) WHERE response IS NOT NULL ON CONFLICT DO NOTHING;`,
     `INSERT INTO activity_categories (id,name,sort_order,created_at,updated_at) SELECT * FROM (VALUES (${quote(syntheticId('category', 1))},'【模擬】聯誼',90,${t},${t}),(${quote(syntheticId('category', 2))},'【模擬】比賽',91,${t},${t})) WHERE 1 ON CONFLICT DO NOTHING;`,
-    `INSERT INTO activities (id,kind,category_id,title,description,venue,start_date,start_time,end_time,status,registration_closes_at,cancelled_at,created_at,updated_at) SELECT * FROM (VALUES ${activity(1, 'general', '新春聚餐', 20, 'published', 15)},${activity(2, 'race', '自主報名賽事', 45, 'published', 30)},${activity(3, 'general', '草稿活動', 30, 'draft', 25)},${activity(4, 'general', '已取消活動', 10, 'cancelled', 5)}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
+    `INSERT INTO activities (id,kind,category_id,title,description,venue,start_date,start_time,end_time,status,registration_closes_at,cancelled_at,created_at,updated_at) SELECT * FROM (VALUES ${activity(1, 'general', '新春聚餐', 20, 'published', 15)},${activity(2, 'race', '自主報名賽事', 45, 'published', 30)},${activity(3, 'general', '草稿活動', 30, 'draft', 25)},${activity(4, 'general', '已取消活動', 10, 'cancelled', 5)},${activity(5, 'general', '兩天一夜隊遊', 35, 'published', 25)},${activity(6, 'general', '免費體驗課', 25, 'published', 20)}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
     `INSERT INTO race_events (id,name,activity_id,created_at,updated_at) SELECT ${quote(syntheticId('race', 3))},title,id,${t},${t} FROM activities WHERE id=${quote(syntheticId('activity', 2))} ON CONFLICT(id) DO NOTHING;`,
+    `INSERT INTO fee_items (id,name,default_amount,fee_kind,active,created_at,updated_at) SELECT * FROM (VALUES ${fee(11, '新春聚餐', 0, 'required', 1)},${fee(15, '兩天一夜隊遊', 0, 'required', 1)},${fee(21, '公測賽季 練習費', 0, 'required', 1)}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
+    `INSERT INTO fee_activities (activity_id,mode,fee_id,created_at,updated_at) SELECT * FROM (VALUES ${[[1, 'priced', 11], [2, 'pending'], [5, 'priced', 15], [6, 'free']].map(([n, mode, feeNo]) => `(${quote(syntheticId('activity', n))},'${mode}',${feeNo ? quote(syntheticId('fee', feeNo)) : 'NULL'},${t},${t})`).join(',')}) WHERE 1 ON CONFLICT DO NOTHING;`,
+    `INSERT INTO fee_activity_options (id,activity_id,name,amount,sort_order,created_at,updated_at) SELECT * FROM (VALUES ${Object.entries(plans).flatMap(([n, list]) => list.map(([name, amount], index) => `(${planId(n, index)},${quote(syntheticId('activity', n))},${quote(name)},${amount},${index},${t},${t})`)).join(',')}) WHERE 1 ON CONFLICT DO NOTHING;`,
     // 002 都不回覆；賽事只讓資料完整者（i%5 為 1、3、4）報名。
-    register(1, 'm.i BETWEEN 3 AND 40 AND m.i<>12'), register(2, 'm.i BETWEEN 13 AND 40 AND m.i%5 IN (0,1,3,4)'), register(4, 'm.i BETWEEN 1 AND 10 AND m.i<>2'),
-    `INSERT INTO activity_registration_changes (activity_id,member_id,registration_version,next_status,source,changed_at,actor_account_id) SELECT activity_id,member_id,version,status,'member',${t},updated_by_account_id FROM activity_registrations WHERE activity_id ${glob('activity')} AND version=1 ON CONFLICT DO NOTHING;`,
+    register(1, 'm.i BETWEEN 3 AND 40 AND m.i<>12'), register(2, 'm.i BETWEEN 13 AND 40 AND m.i%5 IN (0,1,3,4)'), register(4, 'm.i BETWEEN 1 AND 10 AND m.i<>2'), register(5, 'm.i BETWEEN 3 AND 30 AND m.i<>12'), register(6, 'm.i BETWEEN 15 AND 25'),
+    `INSERT INTO activity_registration_changes (activity_id,member_id,registration_version,next_status,fee_option_name,fee_amount,source,changed_at,actor_account_id) SELECT activity_id,member_id,version,status,fee_option_name,fee_amount,'member',${t},updated_by_account_id FROM activity_registrations WHERE activity_id ${glob('activity')} AND version=1 ON CONFLICT DO NOTHING;`,
     `INSERT INTO race_entries (id,race_id,member_id,interest_status,created_at,updated_at) SELECT ${idSql('entry', "3000+CAST(substr(g.member_id,-12) AS INTEGER)")},r.id,g.member_id,'interested',${t},${t} FROM activity_registrations g JOIN race_events r ON r.activity_id=g.activity_id WHERE r.id=${quote(syntheticId('race', 3))} AND g.status='joined' ON CONFLICT DO NOTHING;`,
+    // 練習費：展示用的暫定規則，每日 200、每季上限 1,000。001 已登記繳款，002 未填意願所以是 0，可用來展示逐日累加。
+    `INSERT INTO fee_seasons (season_id,fee_id,daily_rate,season_cap,created_at,updated_at) SELECT id,${quote(syntheticId('fee', 21))},200,1000,${t},${t} FROM seasons WHERE id=${quote(syntheticId('season', 1))} ON CONFLICT DO NOTHING;`,
+    autoCharge(`SELECT f.fee_id,g.member_id,g.fee_amount AS amount,CAST(substr(g.member_id,-12) AS INTEGER) AS i FROM fee_activities f JOIN activities a ON a.id=f.activity_id AND a.status='published' JOIN activity_registrations g ON g.activity_id=a.id AND g.status='joined' WHERE f.activity_id ${glob('activity')} AND f.fee_id ${glob('fee')}`, 'i%3=0'),
+    autoCharge(`SELECT f.fee_id,i.member_id,MIN(count(*)*f.daily_rate,f.season_cap) AS amount,CAST(substr(i.member_id,-12) AS INTEGER) AS i FROM fee_seasons f JOIN practice_days d ON d.season_id=f.season_id AND d.status='scheduled' JOIN practice_intentions i ON i.practice_day_id=d.id AND i.response='yes' WHERE f.season_id=${quote(syntheticId('season', 1))} AND f.active=1 GROUP BY i.member_id`, 'i%4=1'),
+    `INSERT INTO fee_entry_changes (fee_id,member_id,previous_amount,next_amount,reason,detail,paid,changed_at) SELECT e.fee_id,e.member_id,0,e.amount_override,CASE WHEN e.fee_id=${quote(syntheticId('fee', 21))} THEN 'intention' ELSE 'registration' END,NULL,0,${t} FROM fee_entries e WHERE e.fee_id IN (${[11, 15, 21].map(n => quote(syntheticId('fee', n))).join(',')}) AND e.amount_override>0 AND NOT EXISTS (SELECT 1 FROM fee_entry_changes h WHERE h.fee_id=e.fee_id AND h.member_id=e.member_id);`,
   ].join('\n') + '\n';
 }
 
@@ -140,20 +154,24 @@ const unusedActivity = `NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE
 export function cleanupSql() {
   return [
     `DELETE FROM login_limits WHERE scope GLOB '*:${batch}02-*' OR scope GLOB 'account:syn-member-*';`,
+    `DELETE FROM fee_entry_changes WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
+    `DELETE FROM fee_entries WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     // 活動報名：合成活動的合成隊員，以及要移除的合成隊員在其他活動的紀錄；先刪異動、再刪報名。真實隊員報名過的合成活動會保留。
     `DELETE FROM activity_registration_changes WHERE (activity_id ${glob('activity')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM activity_registrations WHERE (activity_id ${glob('activity')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM race_entries WHERE member_id ${glob('member')} AND race_id IN (SELECT id FROM race_events WHERE activity_id ${glob('activity')});`,
     `DELETE FROM race_events WHERE id ${glob('race')} AND NOT EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id=race_events.id AND e.member_id NOT ${glob('member')}) AND NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE g.activity_id=race_events.activity_id);`,
+    `DELETE FROM fee_activity_options WHERE activity_id IN (SELECT id FROM activities WHERE id ${glob('activity')} AND ${unusedActivity});`,
+    `DELETE FROM fee_activities WHERE activity_id IN (SELECT id FROM activities WHERE id ${glob('activity')} AND ${unusedActivity});`,
     `DELETE FROM activities WHERE id ${glob('activity')} AND ${unusedActivity};`,
     `DELETE FROM activity_categories WHERE id ${glob('category')} AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.category_id=activity_categories.id);`,
-    `DELETE FROM fee_entries WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
-    `DELETE FROM fee_items WHERE id ${glob('fee')} AND NOT EXISTS (SELECT 1 FROM fee_entries e WHERE e.fee_id=fee_items.id);`,
     `DELETE FROM member_race_attachments WHERE ${removable('member_id')};`,
     `DELETE FROM practice_attendance WHERE (practice_day_id ${glob('day')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM practice_intentions WHERE (practice_day_id ${glob('day')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM practice_days WHERE id ${glob('day')} AND NOT EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=practice_days.id) AND NOT EXISTS (SELECT 1 FROM practice_attendance t WHERE t.practice_day_id=practice_days.id);`,
+    `DELETE FROM fee_seasons WHERE season_id ${glob('season')} AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.season_id=fee_seasons.season_id);`,
     `DELETE FROM seasons WHERE id ${glob('season')} AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.season_id=seasons.id);`,
+    `DELETE FROM fee_items WHERE id ${glob('fee')} AND NOT EXISTS (SELECT 1 FROM fee_entries e WHERE e.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_entry_changes h WHERE h.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_activities x WHERE x.fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_seasons x WHERE x.fee_id=fee_items.id);`,
     `DELETE FROM dispatch_publications WHERE id ${glob('publication')} OR boat_id ${glob('boat')};`,
     `DELETE FROM dispatch_boats WHERE id ${glob('boat')};`,
     `DELETE FROM dispatch_practices WHERE id ${glob('practice')} AND NOT EXISTS (SELECT 1 FROM dispatch_boats b WHERE b.practice_id=dispatch_practices.id);`,
@@ -187,7 +205,7 @@ export function previewSql() {
     count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats||details,'${batch}01-')>0`),
     count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by GLOB 'syn-member-*' AND id NOT ${glob('notice')}`),
     count('賽季', `seasons WHERE id ${glob('season')}`), count('練習日', `practice_days WHERE id ${glob('day')}`), count('練習意願', `practice_intentions WHERE member_id ${glob('member')}`), count('出席紀錄', `practice_attendance WHERE member_id ${glob('member')}`),
-    count('活動', `activities WHERE id ${glob('activity')}`), count('活動分類', `activity_categories WHERE id ${glob('category')}`), count('活動報名', `activity_registrations WHERE member_id ${glob('member')}`),
+    count('活動', `activities WHERE id ${glob('activity')}`), count('活動分類', `activity_categories WHERE id ${glob('category')}`), count('活動報名', `activity_registrations WHERE member_id ${glob('member')}`), count('收費活動設定', `fee_activities WHERE activity_id ${glob('activity')}`), count('練習費設定', `fee_seasons WHERE season_id ${glob('season')}`), count('應收異動', `fee_entry_changes WHERE member_id ${glob('member')}`),
     count('需注意：真實隊員報名合成活動（活動保留）', `activity_registrations WHERE activity_id ${glob('activity')} AND member_id NOT ${glob('member')}`),
     count('需注意：真實隊員在合成練習日的出席（練習日與賽季保留）', `practice_attendance WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
     count('需注意：合成隊員在其他練習日的出席（會清除）', `practice_attendance WHERE practice_day_id NOT ${glob('day')} AND member_id ${glob('member')}`),

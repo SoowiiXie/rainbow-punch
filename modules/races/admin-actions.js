@@ -11,7 +11,7 @@ async function racesAdminSubmit(form, data, id, feedback) {
         break;
       case 'race-entry':
         await api('/admin/races/' + session.raceEntryRaceId + '/entries', 'POST',
-          { member_ids: new FormData(form).getAll('member_ids'), known_ids: session.raceEntries.map(entry => entry.member_id) });
+          { member_ids: new FormData(form).getAll('member_ids'), known_ids: session.raceEntries.map(entry => entry.member_id), ...(data.fee_option_id ? { fee_option_id: data.fee_option_id } : {}) });
         await showRaceEntries();
         message('報名名單已儲存。');
         break;

@@ -53,7 +53,7 @@ const original = snapshot();
 const seed = () => db.exec(seedSql({ password: 'member-password', staffPassword: 'staff-password', now: '2026-12-22T10:00:00.000Z' }));
 seed();
 const created = preview();
-assert.deepEqual(created.slice(0, 10), [100, 80, 3, 3, 4, 5, 3, 83, 85, 80]);
+assert.deepEqual(created.slice(0, 10), [100, 80, 3, 6, 4, 5, 3, 83, 85 + 29 + 21 + 82, 80]);
 seed();
 assert.deepEqual(preview(), created, '重跑不重複新增');
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
@@ -101,6 +101,17 @@ for (const [path, allowed] of Object.entries(matrix)) for (const [name, cookie] 
 for (const name of ['one', 'two', 'paused']) for (const path of ['/api/admin/schedule', '/api/admin/river', '/api/admin/races']) await call(as[name], path, { status: 403 });
 // 後台可用合成帳號的識別碼操作（路由只接受 UUID 格式）。
 await call(as.owner, '/api/admin/accounts/' + syntheticId('account', 3), { method: 'PATCH', body: { position: '【模擬】改職稱' }, status: 200 });
+
+// ---- 自動計費：合成資料與網站計算完全一致，重新套用同一設定不會有任何變動 ----
+{
+  const { seasons } = await data(as.finance, '/api/admin/fees/seasons');
+  const [season] = seasons;
+  assert.deepEqual([season.daily_rate, season.season_cap, season.active], [200, 1000, true]);
+  const response = await call(as.finance, '/api/admin/fees/seasons/' + season.id, { method: 'PUT', body: { daily_rate: 200, season_cap: 1000, active: true, version: season.version, preview: true } });
+  assert.equal((await response.json()).effect.changed, 0);
+  assert.equal(row("SELECT count(*) n FROM activity_registrations g JOIN fee_activities f ON f.activity_id=g.activity_id JOIN activities a ON a.id=g.activity_id LEFT JOIN fee_entries e ON e.fee_id=f.fee_id AND e.member_id=g.member_id WHERE COALESCE(e.amount_override,0)<>CASE WHEN g.status='joined' AND a.status<>'cancelled' THEN COALESCE(g.fee_amount,0) ELSE 0 END").n, 0);
+  assert.deepEqual([(await data(as.one, '/api/me/home')).fees.total, (await data(as.two, '/api/fees')).items.some(item => item.source)], [0, false], '001 練習費已登記；002 沒有意願也沒有報名');
+}
 
 // ---- 本人資料、提醒、繳費與賽事 ----
 const reminders = async cookie => (await data(cookie, '/api/me/reminders', { status: 200 })).reminders;
@@ -191,7 +202,8 @@ assert.equal(row("SELECT count(*) n FROM practice_days WHERE auto_notify_from IS
 
 // ---- 活動：各狀態齊全，賽事名單與報名一致 ----
 const activities = (await data(as.two, '/api/activities', { status: 200 })).activities;
-assert.deepEqual(activities.map(item => [item.kind, item.state, item.my_status]).sort(), [['general', 'cancelled', null], ['general', 'open', null], ['race', 'open', null]], '草稿不出現');
+assert.deepEqual(activities.map(item => [item.kind, item.state, item.my_status]).sort(), [['general', 'cancelled', null], ...Array(3).fill(['general', 'open', null]), ['race', 'open', null]], '草稿不出現');
+assert.deepEqual(activities.map(item => [item.title.slice(4), item.fee?.mode ?? null, item.fee?.options.length ?? 0]).sort(), [['免費體驗課', 'free', 0], ['兩天一夜隊遊', 'priced', 3], ['已取消活動', null, 0], ['新春聚餐', 'priced', 1], ['自主報名賽事', 'pending', 0]]);
 const rosterOf = raceId => db.prepare('SELECT member_id FROM race_entries WHERE race_id=? ORDER BY member_id').all(raceId).map(item => item.member_id);
 assert.deepEqual(rosterOf(syntheticId('race', 3)), db.prepare("SELECT member_id FROM activity_registrations WHERE activity_id=? AND status='joined' ORDER BY member_id").all(syntheticId('activity', 2)).map(item => item.member_id));
 assert.ok((await data(as.activity, '/api/admin/activities')).activities.every(item => item.kind === 'general'), '活動幹部看不到賽事');

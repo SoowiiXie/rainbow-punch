@@ -68,12 +68,19 @@ flowchart LR
 |---|---|
 | `GET /api/activities`、`/api/activities/:id` | 登入即可；只含本人狀態，不含他人與人數 |
 | `GET /api/activities/:id/cover` | 登入即可；草稿限管理者 |
-| `PUT /api/me/activities/:id/registration` `{ status, version }` | 本人；未回覆的 version 為 0 |
-| `/api/admin/activities`、`/:id`、`/:id/status`、`/:id/cover`、`/:id/registrations`、`/categories` | 見上方權限 |
+| `PUT /api/me/activities/:id/registration` `{ status, version, fee_option_id?, fee_amount? }` | 本人；未回覆的 version 為 0 |
+| `/api/admin/activities`、`/:id`、`/:id/status`、`/:id/cover`、`/:id/registrations`、`/:id/fees`、`/:id/charges`、`/categories` | 見上方權限 |
+
+## 費用（7-10）
+
+- 收費方式、方案與應收都屬於財務模組，規則見 [fees 的「自動應收」](../fees/README.md#自動應收7-100037)。這裡只在 `saveRegistrations()` 保存所選方案與金額，並在同一交易最後呼叫 `activityFeeSync()`；整場取消與恢復也會呼叫。
+- 後台「活動管理 → 費用」：免費、收費（一個以上方案）、費用待定。一般活動需 `activity`，賽事需 `race` 或該場賽務。
+- 本人報名多帶 `fee_option_id` 與畫面上的 `fee_amount`，方案停用或金額已變回 409。幹部代報、賽事名單與 MCP 帶 `fee_option_id`；只有一個方案時可省略。
+- 活動資料附 `fee: { mode, version, options }`（未設定為 null）與本人的 `my_fee: { name, amount }`。卡片上的費用文字在 cards.js。
 
 ## 給財務（Tom）
 
-隊員 joined 付費活動，就是待繳款項的業務來源。**本模組不建立應收、不寫任何 `fee_*` 資料，也不判斷費額、退款或欠費。**
+7-10 起應收在報名的同一交易內建立，**不需要另外輪詢異動**。下面的唯讀函式保留，供對帳、報表或之後的會計模組使用。
 
 ```js
 // 1. 依序讀取新的異動。把處理到的 id 存在財務自己的資料表。
@@ -83,7 +90,7 @@ for (;;) {
   if (!changes.length) break;
   for (const change of changes) {
     // { id, activity_id, activity_kind, activity_title, activity_status, activity_version, activity_cancelled_at,
-    //   member_id, registration_version, previous_status, next_status, changed_at, source }
+    //   member_id, registration_version, previous_status, next_status, fee_option_name, fee_amount, changed_at, source }
     if (change.source === 'link') continue;          // 既有賽事名單匯入，不是新報名，不要因此產生應收
     if (change.next_status === 'joined') { /* 報名或重新報名：依財務規則建立或恢復應收 */ }
     else if (change.previous_status === 'joined') { /* 取消：依財務規則沖銷或退款 */ }
@@ -98,7 +105,7 @@ const { activity, registrations } = await activityRegistrationState(db, activity
 - **避免重複**：`id` 永不重複、內容永不改變；（activity_id, member_id, registration_version）也唯一。財務表以 `id` 或這三欄建唯一鍵，重跑就不會重複入帳。
 - 處理異動與記錄 `after` 請放在同一個 D1 交易。
 - `activity_title`、`activity_status`、`activity_version` 是讀取當下的值，不是異動當時的值。活動恢復舉行時 `cancelled_at` 會清空、`activity_version` 增加。
-- 活動沒有「是否收費」欄位。請由財務另建「活動 ↔ 收費項目」對應表，費額與規則都放在財務端。
+- 活動 ↔ 收費項目的對應在 `fee_activities`；活動本身沒有金額欄位。
 - 函式不自行驗權；若要做成 API，先 `requirePermission(account, 'finance')`。可在財務頁開啟時處理，或接[共用排程](../notifications/README.md#排程通知)。
 
 ## 給個人行事曆

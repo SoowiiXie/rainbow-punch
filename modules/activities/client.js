@@ -23,7 +23,7 @@
     flash.textContent = text;
   }
 
-  const { when, cover, tags, card } = window.rpActivityCards;
+  const { when, cover, tags, card, money } = window.rpActivityCards;
 
   function renderList() {
     const past = item => item.start_date && (item.end_date ?? item.start_date) < page.today;
@@ -32,6 +32,19 @@
     const list = items => `<ul class="activity-list">${items.map(card).join('')}</ul>`;
     root.innerHTML = `${upcoming.length ? list(upcoming) : '<section class="admin-card"><p>目前沒有活動。</p></section>'}
 ${ended.length ? `<details class="member-optional"><summary>已結束的活動（${ended.length}）</summary>${list(ended)}</details>` : ''}`;
+  }
+
+  // 收費方案：只有一個時直接顯示金額，多個時必須自己選。金額一律由伺服器提供。
+  function feeSection(item) {
+    const joined = item.my_status === 'joined';
+    if (joined && item.my_fee) return `<p>費用：${item.my_fee.name ? esc(item.my_fee.name) + ' ' : ''}<strong>${money(item.my_fee.amount)}</strong>${item.my_fee.amount && item.state !== 'cancelled' ? `，已列入<a href="/fees">我的繳費</a>。` : '。'}</p>`;
+    if (!item.fee) return '';
+    if (item.fee.mode === 'free') return '<p>費用：<strong>免費</strong></p>';
+    if (item.fee.mode === 'pending') return `<p>費用：<strong>待定</strong>。可以先報名，幹部確認金額後才會列入繳費。</p>`;
+    if (joined) return '<p>費用：幹部尚未將你的報名列入收費。</p>';
+    const [first, ...others] = item.fee.options;
+    if (!others.length) return `<p>費用：${esc(first.name)} <strong>${money(first.amount)}</strong></p>`;
+    return `<fieldset class="activity-fees"><legend>收費方案（報名時請選一項）</legend>${item.fee.options.map(option => `<label class="check"><input type="radio" name="activity-fee" value="${esc(option.id)}" ${item.can_join ? '' : 'disabled'}><span>${esc(option.name)}</span><strong>${money(option.amount)}</strong></label>`).join('')}</fieldset>`;
   }
 
   function registration(item) {
@@ -47,7 +60,7 @@ ${ended.length ? `<details class="member-optional"><summary>已結束的活動�
       item.can_decline && `<button type="button" class="subtle" data-activity="declined">${item.my_status === 'joined' ? '取消報名' : '不參加'}</button>`].filter(Boolean).join('');
     const limits = [item.state === 'not_open' && timeLabel(item.registration_opens_at) + ' 開放報名', timeLabel(item.registration_closes_at) + ' 報名截止',
       item.modification_closes_at !== item.registration_closes_at && timeLabel(item.modification_closes_at) + ' 前可取消或重新報名'].filter(Boolean).join(' · ');
-    return `${current}${photo}${race}${buttons ? `<div class="admin-actions">${buttons}</div>` : item.state === 'closed' ? '<p>已超過可變更的時間，如需變更請聯絡幹部。</p>' : ''}<p><small>${limits}</small></p>${calendarLinks(item.export)}`;
+    return `${current}${feeSection(item)}${photo}${race}${buttons ? `<div class="admin-actions">${buttons}</div>` : item.state === 'closed' ? '<p>已超過可變更的時間，如需變更請聯絡幹部。</p>' : ''}<p><small>${limits}</small></p>${calendarLinks(item.export)}`;
   }
 
   function renderDetail() {
@@ -62,11 +75,14 @@ ${ended.length ? `<details class="member-optional"><summary>已結束的活動�
     if (!button) return;
     const { activity: next } = button.dataset;
     const item = page.activity;
-    const text = next === 'joined' ? '確定報名「' + item.title + '」？送出後即完成報名。' : item.my_status === 'joined' ? '確定取消報名「' + item.title + '」？' + (item.kind === 'race' ? '重新報名時，參賽組別須由賽務重新安排。' : '') : '確定不參加「' + item.title + '」？';
+    const options = next === 'joined' && item.fee?.mode === 'priced' ? item.fee.options : [];
+    const chosen = options.length > 1 ? options.find(option => option.id === root.querySelector('[name="activity-fee"]:checked')?.value) : options[0];
+    if (options.length && !chosen) { say('請先選擇收費方案。', 'warning'); root.querySelector('[name="activity-fee"]').focus(); return; }
+    const text = next === 'joined' ? '確定報名「' + item.title + '」？送出後即完成報名' + (chosen ? '，並列入應繳 ' + money(chosen.amount) + '（' + chosen.name + '）' : '') + '。' : item.my_status === 'joined' ? '確定取消報名「' + item.title + '」？' + (item.kind === 'race' ? '重新報名時，參賽組別須由賽務重新安排。' : '') + (item.my_fee?.amount ? '還沒繳的費用會取消；已登記繳款的會保留紀錄並交由財務處理，不會自動退款。' : '') : '確定不參加「' + item.title + '」？';
     if (!confirm(text)) return;
     root.querySelectorAll('button').forEach(other => { other.disabled = true; });
     try {
-      Object.assign(page, await api('/me/activities/' + item.id + '/registration', { status: next, version: item.my_version }));
+      Object.assign(page, await api('/me/activities/' + item.id + '/registration', { status: next, version: item.my_version, ...(chosen ? { fee_option_id: chosen.id, fee_amount: chosen.amount } : {}) }));
       say(next === 'joined' ? '✓ 報名完成。' : '✓ 已更新為不參加。');
     } catch (error) {
       say(error.status ? error.message : '無法連線，尚未送出，請稍後再試。', 'error');

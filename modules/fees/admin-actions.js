@@ -21,6 +21,13 @@ async function feesAdminSubmit(form, data, id, feedback) {
         await apiForm(feePaymentPath(feeState.current,id),formData);
         await showFeeEntries();message('繳費資料已儲存。');break;
       }
+      case 'fee-season': {
+        const path='/admin/fees/seasons/'+encodeURIComponent(id), payload={daily_rate:Number(data.daily_rate),season_cap:Number(data.season_cap),active:form.elements.active.checked,version:Number(form.dataset.version)};
+        const {effect}=await api(path,'PUT',{...payload,preview:true});
+        if(!confirm((payload.active?'儲存後 '+effect.members+' 人有應繳練習費，合計 '+feeMoney(effect.total)+'。':'停用後，還沒繳的練習費會取消。')+'這次會變動 '+effect.changed+' 人'+(effect.paid_changed?'，其中 '+effect.paid_changed+' 人已登記繳款，會保留紀錄並標示待財務處理':'')+'。確定儲存？'))break;
+        await api(path,'PUT',payload);
+        await showFees();message('練習費設定已儲存。');break;
+      }
       case 'fee-amount':
         await api('/admin/fees/'+feeState.current+'/entries/'+encodeURIComponent(id),'PATCH',{amount_override:data.amount_override.trim()===''?null:Number(data.amount_override),version:Number(form.dataset.version)});
         await showFeeEntries(); message('個別金額已儲存。'); break;
@@ -53,6 +60,12 @@ async function feesAdminClick(action, id, button) {
         if(confirm('確定撤銷這筆繳費登記？目前證明也會刪除，隊員可重新登記。')){
           await api(feePaymentPath(feeState.current,id),'DELETE',{version:Number(button.dataset.version)});
           await showFeeEntries();message('已撤銷繳費登記。');
+        }
+        break;
+      case 'fee-reviewed':
+        if(confirm('確定已處理這筆異動？只會移除標示，不會更改金額，也不代表已退款或補繳。')){
+          await api(feePaymentPath(feeState.current,id),'PATCH',{version:Number(button.dataset.version),reviewed:true});
+          await showFeeEntries();message('已標示處理完成。');
         }
         break;
       case 'fee-member-remove':

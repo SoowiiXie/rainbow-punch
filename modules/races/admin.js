@@ -68,6 +68,7 @@ function raceEntryForm() {
 <p>輸入編號、綽號或姓名搜尋，勾選要報名的隊員（含備取）。缺的資料再請隊員用限時連結補齊。</p>
 <label>搜尋隊員<input id="race-member-query" type="search" placeholder="編號、綽號或姓名"></label>
 <div id="race-member-picker">${raceMemberPicker()}</div>
+${session.raceFee?.mode === 'priced' ? `<label>新加入者的收費方案<select name="fee_option_id">${session.raceFee.options.length > 1 ? '<option value="">請選擇</option>' : ''}${session.raceFee.options.map(option => `<option value="${esc(option.id)}">${esc(option.name)}｜NT$ ${option.amount.toLocaleString('en-US')}</option>`).join('')}</select><small>加入名單會為新加入者建立應收；移出名單會取消還沒繳的應收。</small></label>` : ''}
 <div class="admin-actions"><button>儲存報名名單</button></div></form>`;
 }
 
@@ -92,12 +93,13 @@ function raceGroupInput(entry, groups) {
 async function showRaceEntries(raceId = session.raceEntryRaceId) {
   const panel = document.querySelector('#panel');
   const race = session.races.find(item => item.id === raceId);
-  const [{ entries, members, groups }, { links }] = await Promise.all([
+  const [{ entries, members, groups, fee }, { links }] = await Promise.all([
     api('/admin/races/' + raceId + '/entries'), api('/admin/races/' + raceId + '/links')]);
   if (!panel.isConnected || session.tab !== 'races') return;
   session.raceEntryRaceId = raceId;
   session.raceEntries = entries;
   session.raceMembers = members;
+  session.raceFee = fee;
   session.raceLinks = links;
   panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? '賽事')}｜報名名單</h2>${raceEntryForm()}
 ${race?.activity_id ? '<p>這場賽事可由隊員自行報名；在這裡勾選或移出，會同步更新活動報名狀態。</p>' : ''}<p>名單共 ${entries.length} 人（含備取），CSV 匯出全部名單，缺件欄位留白。</p>

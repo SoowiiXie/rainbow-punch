@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/23（第七階段 7-9）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/23（第七階段 7-10）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，各負責人的接手入口見 [2.0 核心開發交接](v2-handoff.md)。
 
@@ -49,7 +49,7 @@ flowchart TB
 
 ## 2. 資料庫
 
-D1（SQLite，外鍵啟用）。目前 migration 到 `0036`；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+D1（SQLite，外鍵啟用）。目前 migration 到 `0037`；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
 
 ### 帳號與隊員
 
@@ -209,7 +209,7 @@ erDiagram
   }
 ```
 
-`paid_at` 代表「已登記」，不代表財務已核對入帳。
+`paid_at` 代表「已登記」，不代表財務已核對入帳。7-10 起活動與賽季可各對應一個收費項目，應收由報名與練習意願自動推導，見 [fees 的「自動應收」](../modules/fees/README.md#自動應收7-100037)。
 
 ### 排船
 
@@ -342,6 +342,8 @@ erDiagram
 | 新隊員註冊 | LINE 登入 → callback 驗證 → 身分暫存 30 分鐘 → `/register` 設帳密與基本資料 → 同一批次建立主檔、帳號、LINE 綁定 | auth/line-login.js、registration.js |
 | 既有隊員認領 | 超管對主檔產生一次性連結（7 天）→ 本人開啟並用 LINE 驗證 → 註冊時連到該主檔，保留編號、繳費、賽事 | modules/members/claims.js |
 | 登入 | LINE 或帳密 → 同一種 session；隊員進 `/home`、幹部進 `/central`；返回頁只接受 `shared/return-path.js` 列出的頁面 | auth/login.js、line-login.js |
+| 報名與應收 | 報名寫入 → 保存方案與金額 → 同一交易推導應收與異動紀錄；已登記繳款者只標記待財務處理 | activities/registrations.js、fees/charges.js |
+| 練習意願與練習費 | 意願或練習日狀態寫入 → 同一交易依暫定公式重算每季一筆應收 | training/self.js、fees/charges.js |
 | 幹部帳號連結主檔 | 超管在「帳號與權限」連結；帳號 ID、角色、密碼、LINE 不變 | auth/accounts.js `manageAccountLinks()` |
 | 權限指派 | 超管設定等級與功能權限；移除權限即登出，改變等級時清空舊權限 | auth/accounts.js、[權限說明](permissions.md) |
 | 忘記密碼 | 重新登入 LINE（核對 `auth_time`）→ 10 分鐘一次性授權 → 新密碼；原 session 全部失效 | auth/password-reset.js |

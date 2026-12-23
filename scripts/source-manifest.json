@@ -27,6 +27,7 @@
     "auth/accounts.js",
     "modules/audit/server.js",
     "shared/manage-router.js",
+    "modules/fees/charges.js",
     "modules/activities/registrations.js",
     "modules/races/roster.js",
     "modules/races/server.js",

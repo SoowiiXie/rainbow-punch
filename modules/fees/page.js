@@ -4,10 +4,13 @@ function feePage() {
 <p id="fee-member"></p>
 <p id="fee-status" role="status" aria-live="polite">正在載入…</p>
 <div id="fee-login" class="admin-actions" hidden><a class="button" href="/home">登入或註冊</a></div>
+<div id="fee-summary" class="fee-summary" hidden></div>
 <div id="fee-items" hidden><div class="admin-form">
 <label>應繳項目<select id="fee-item"><option value="">請選擇</option></select></label>
 <div id="fee-details" hidden><div class="admin-form">
 <div class="fee-amount"><span>應繳金額</span><strong id="fee-amount"></strong></div>
+<p id="fee-source-note" hidden></p>
+<p id="fee-adjusted" role="status" hidden></p>
 <p id="fee-kind-note" hidden>自願報名：完成繳費即完成報名。</p>
 <p id="fee-already-paid" role="status" hidden>✓ 已登記繳費。</p>
 <button id="fee-replace" class="subtle" type="button" hidden>更新繳費資料</button>

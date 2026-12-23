@@ -36,6 +36,8 @@
     if (next.response === null) next.note = '';
     if (next.response === day.response && next.note === day.note) drafts.delete(day.id); else drafts.set(day.id, next);
   }
+  // 練習費由伺服器計算；只反映已送出的意願。
+  const feeText = fee => `<p>「${esc(fee.season)}」練習費：已填參加 ${fee.days} 日，目前應繳 <strong>NT$ ${fee.amount.toLocaleString('en-US')}</strong>（每日 ${fee.daily_rate} 元，本季上限 ${fee.season_cap.toLocaleString('en-US')} 元，暫定規則）。<a href="/fees">我的繳費</a></p>`;
   const chip = response => `<span class="training-chip" data-response="${response ?? 'none'}">${labels[response ?? 'none']}</span>`;
   const choices = (action, response) => ['yes', 'maybe', 'no'].map(value =>
     `<button type="button" data-training="${action}" data-value="${value}" data-response="${value}"${action === 'set' ? ` aria-pressed="${response === value}"` : ''}>${labels[value]}</button>`).join('');
@@ -76,6 +78,7 @@ ${response ? `<label class="training-note">時間限制或備註（選填）<inp
     root.innerHTML = `<section class="admin-card"><h2>#${String(member.serial_no).padStart(3, '0')} ${esc(member.nickname)}</h2>
 ${member.active ? `<p>${open.length ? '目前可填 ' + open.length + ' 日' + (unfilled ? '，其中 <strong>' + unfilled + ' 日未填寫</strong>。' : '，都填好了。') : '目前沒有開放填寫的練習日。'}</p>`
       : '<p><strong>你的隊員狀態目前是停用，</strong>只能查看，不能填寫練習意願。如需參加練習請聯絡幹部。</p>'}
+${(data.fees ?? []).map(feeText).join('')}
 <p><small>填「參加」代表當天任何時段都可以，有限制請寫在備註。實際船次由教練安排後公布。其他隊員看不到你的填寫內容。</small></p>
 ${open.length > 1 ? `<div class="admin-actions"><button type="button" class="subtle" data-training="pick-mode" aria-pressed="${picking}">${picking ? '結束批次填寫' : '批次填寫'}</button></div>
 ${picking ? `<div class="training-batch"><p>勾選日期後，一次設定意願（已選 <span data-picked>${picked.size}</span> 日）：</p><div class="admin-actions"><button type="button" class="subtle" data-training="pick-empty">選取未填寫</button><button type="button" class="subtle" data-training="pick-all">全選</button><button type="button" class="subtle" data-training="pick-none">清除選取</button></div>

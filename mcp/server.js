@@ -371,7 +371,7 @@ async function siteMcpRaceQuery(env, args) {
     const data = await mcpResponse(await raceApi(null, env, 'GET', null, siteMcpActor));
     items = data.races.filter(r => (!race_id || r.id === race_id) &&
       (!needle || [r.id,r.name].some(v => v.toLowerCase().includes(needle))))
-      .map(({ id,name,groups,version }) => ({ id,name,groups,version }));
+      .map(({ id,name,groups,version,fee }) => ({ id,name,groups,version,fee }));
   } else {
     requireValue(race_id, 400, '查詢報名名單須指定 race_id。');
     const data = await mcpResponse(await raceApi(null, env, 'GET', race_id, siteMcpActor, { type:'entries' }));
@@ -390,10 +390,10 @@ async function siteMcpRaceQuery(env, args) {
 }
 
 async function siteMcpRaceManage(env, args) {
-  const { action, race_id, entry_id, member_id, version, name, groups, group_name } = args;
+  const { action, race_id, entry_id, fee_option_id, member_id, version, name, groups, group_name } = args;
   const permitted = {
     create_race:['name','groups'], update_race:['race_id','version','name','groups'],
-    add_member:['race_id','member_id'], remove_member:['race_id','entry_id','version'],
+    add_member:['race_id','member_id','fee_option_id'], remove_member:['race_id','entry_id','version'],
     set_group:['race_id','entry_id','version','group_name'],
   }[action];
   requireValue(Object.keys(args).every(k => k === 'action' || permitted.includes(k)), 400, '此操作包含不適用的參數。');
@@ -409,7 +409,7 @@ async function siteMcpRaceManage(env, args) {
   }
   if (action === 'add_member') {
     requireValue(member_id,400,'必須指定 member_id。');
-    return mcpResponse(await raceApi(request('POST',{ member_id }),env,'POST',race_id,siteMcpActor,{ type:'entries' }));
+    return mcpResponse(await raceApi(request('POST',{ member_id, fee_option_id }),env,'POST',race_id,siteMcpActor,{ type:'entries' }));
   }
   requireValue(entry_id && Number.isInteger(version),400,'須指定 entry_id 及最新 version。');
   const method = action === 'remove_member' ? 'DELETE' : 'PATCH';
@@ -429,8 +429,8 @@ async function siteMcpFeeQuery(env,args) {
   if(section==='items') {
     const data=await query();
     items=data.items.filter(f=>(!fee_id||f.id===fee_id)&&matches(f.id,f.name))
-      .map(({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count})=>
-        ({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count}));
+      .map(({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count,review_count,source})=>
+        ({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count,review_count,source}));
   } else if(section==='methods') {
     items=(await query('methods')).methods.filter(m=>matches(m.id,m.name)).map(({id,name,active,version})=>({id,name,active,version}));
   } else {
@@ -438,9 +438,9 @@ async function siteMcpFeeQuery(env,args) {
     items=data.entries.filter(e=>matches(e.member_id,e.nickname,e.serial_no,'#'+String(e.serial_no).padStart(3,'0'),String(e.serial_no).padStart(3,'0')) &&
       (!status || (status==='paid'?!!e.paid_at:status==='unpaid'?!e.paid_at:!!e.paid_at&&e.paid_amount!==e.amount)) &&
       (!method_id || e.payment_method_id===method_id))
-      .map(({member_id,serial_no,nickname,active,amount,amount_override,version,paid_at,paid_amount,payment_method_id,payment_method_name,has_proof,payment_updated_at})=>
+      .map(({member_id,serial_no,nickname,active,amount,amount_override,version,paid_at,paid_amount,payment_method_id,payment_method_name,has_proof,payment_updated_at,review_reason})=>
         ({member_id,serial_no,nickname,active:Boolean(active),amount,amount_override,version,paid:Boolean(paid_at),paid_amount,
-          payment_method_id,payment_method_name,has_proof:Boolean(has_proof),payment_updated_at}));
+          payment_method_id,payment_method_name,has_proof:Boolean(has_proof),payment_updated_at,review_reason}));
     summary={fee_kind:data.item.fee_kind,member_count:items.length,paid_count:items.filter(e=>e.paid).length,
       paid_total:items.reduce((sum,e)=>sum+(e.paid?e.paid_amount:0),0),
       mismatch_count:items.filter(e=>e.paid&&e.paid_amount!==e.amount).length};

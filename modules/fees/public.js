@@ -11,6 +11,8 @@
   const preview=byId('fee-file-preview'), previewImage=byId('fee-preview-image'), previewLabel=byId('fee-preview-label'), previewName=byId('fee-preview-name');
   let previewUrl=null;
   const params=new URLSearchParams(location.search), presetFee=params.get('fee');
+  const summaryBox=byId('fee-summary'), sourceNote=byId('fee-source-note'), adjusted=byId('fee-adjusted');
+  const money=n=>'NT$ '+Number(n).toLocaleString('zh-TW');
   let items=[], methods=[], registrationEnabled=false, submitting=false, replacing=false;
   function options(select,placeholder,list,value,label){
     select.replaceChildren(new Option(placeholder,''));
@@ -96,6 +98,23 @@
     difference.textContent=delta?'與應繳金額相差 '+(delta>0?'多繳 ':'少繳 ')+'NT$ '+Math.abs(delta).toLocaleString('zh-TW')+'，仍可登記。':'';
   }
   paidAmount.addEventListener('input',showDifference);
+  // 本人全部款項；合計與每項待繳金額由伺服器計算，與隊員首頁、LINE Bot 相同。
+  const stateText=f=>f.review&&!f.due?'已登記繳款，待財務處理':f.paid&&f.due?'已登記，尚差 '+money(f.due):f.paid?'已登記繳費':f.due?'待繳 '+money(f.due):f.fee_kind==='voluntary'?'自願報名':'免繳';
+  function showSummary(summary){
+    summaryBox.hidden=!items.length||Boolean(presetFee);
+    if(summaryBox.hidden) return;
+    const total=document.createElement('div'), list=document.createElement('ul');
+    total.className='fee-amount';
+    total.innerHTML='<span>未繳合計</span><strong></strong>';
+    total.querySelector('strong').textContent=money(summary.total);
+    for(const f of items){
+      const row=document.createElement('li'), button=document.createElement('button'), name=document.createElement('strong'), state=document.createElement('span');
+      button.type='button'; button.className='subtle'; name.textContent=f.name; state.textContent=stateText(f); state.dataset.due=f.due?'1':'0';
+      button.append(name,state); row.append(button); list.append(row);
+      button.addEventListener('click',()=>{if(submitting) return;item.value=f.id;selectItem();details.scrollIntoView({block:'nearest'});});
+    }
+    summaryBox.replaceChildren(total,list);
+  }
   function selectItem({keepPreview=false}={}){
     replacing=false;
     replace.hidden=true;
@@ -106,11 +125,15 @@
     if(!selected) return;
     byId('fee-amount').textContent='NT$ '+Number(selected.amount).toLocaleString('zh-TW');
     paidAmount.value=String(selected.amount);showDifference();
+    sourceNote.hidden=!selected.note;
+    sourceNote.textContent=selected.note?(selected.source==='season'?'計算：':'方案：')+selected.note:'';
+    adjusted.hidden=!selected.adjusted;
+    adjusted.textContent=selected.adjusted?'這筆款項在你登記後有變動。原本的登記與證明已保留'+(selected.due?'，尚差 '+money(selected.due):'')+'，請聯絡財務處理，不用重新上傳。':'';
     byId('fee-kind-note').hidden=selected.fee_kind!=='voluntary';
     byId('fee-already-paid').hidden=!selected.paid;
     byId('fee-already-paid').textContent=selected.fee_kind==='voluntary'?'✓ 已繳費，報名成功。':'✓ 已登記繳費。';
     byId('fee-unpaid').hidden=selected.paid;
-    replace.hidden=!selected.paid;
+    replace.hidden=!selected.paid||selected.adjusted;
     replace.disabled=!registrationEnabled||!methods.length;
     submit.textContent=selected.fee_kind==='voluntary'?'完成繳費及報名':'登記已繳費';
   }
@@ -132,6 +155,7 @@
       options(item,'請選擇應繳項目',items,f=>f.id,f=>f.name+(f.paid?'（已繳費）':''));
       status.textContent=items.length?'':presetFee?'你不在此收費項目的名單內。':'目前沒有啟用中的應繳項目。';
       itemsBox.hidden=!items.length;
+      showSummary(data.summary);
       if(items.length===1){item.value=items[0].id;selectItem();if(presetFee) byId('fee-title').textContent=items[0].name;}
     }catch(error){status.textContent=error.message;}
   }
@@ -159,6 +183,8 @@
       const data=await response.json();
       if(!response.ok) throw new Error(data.error||'登記失敗。');
       selected.paid=true;
+      const latest=await get().catch(()=>null);
+      if(latest){for(const f of latest.items) Object.assign(items.find(i=>i.id===f.id)??{},f);showSummary(latest.summary);}
       selectItem({keepPreview:true});
       // Keep only this local file preview visible after the successful submission.
       // It is never loaded from R2 or from another member's payment record.

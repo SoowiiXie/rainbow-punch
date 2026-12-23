@@ -1,4 +1,21 @@
 async function activitiesAdminSubmit(form, data, id) {
+  if (form.dataset.form === 'activity-fees') {
+    if (!data.mode) { message('請選擇收費方式。', true); return; }
+    const options = data.mode === 'priced' ? [...form.querySelectorAll('[data-fee-option]')].map(row => ({ id: row.dataset.id || undefined, name: row.querySelector('[data-fee-name]').value, amount: row.querySelector('[data-fee-amount]').value === '' ? null : Number(row.querySelector('[data-fee-amount]').value) })) : undefined;
+    await showActivity(null, await api('/admin/activities/' + activityState.detail.activity.id + '/fees', 'PUT', { mode: data.mode, options, version: Number(form.dataset.version) }));
+    message('收費方式已儲存。');
+    return;
+  }
+  if (form.dataset.form === 'activity-charges') {
+    const { activity: item } = activityState.detail;
+    const members = new FormData(form).getAll('member_ids');
+    const option = item.fee.options.find(entry => entry.id === data.fee_option_id);
+    if (!members.length) { message('請勾選要計費的隊員。', true); return; }
+    if (!confirm('為 ' + members.length + ' 位隊員各建立應收 ' + activityMoney(option.amount) + '（' + option.name + '）？')) return;
+    await showActivity(null, await api('/admin/activities/' + item.id + '/charges', 'POST', { member_ids: members, fee_option_id: option.id, version: item.fee.version }));
+    message('已建立 ' + members.length + ' 筆應收。');
+    return;
+  }
   const { notify, auto_notify: automatic, race_id: raceId, ...fields } = data;
   const payload = { ...fields, ...(fields.kind === 'race' && raceId ? { race_id: raceId } : {}), ...(id ? { version: Number(form.dataset.version), notify: Boolean(notify), ...(form.elements.auto_notify ? { auto_notify: Boolean(automatic) } : {}) } : {}) };
   if (payload.race_id && !confirm('連結既有賽事後不能解除，原名單會成為已報名。確定建立？')) return;
@@ -10,6 +27,8 @@ async function activitiesAdminClick(action, id, button) {
   const { activity: item, members } = activityState.detail ?? {};
   const path = '/admin/activities/' + item?.id;
   switch (action) {
+    case 'activity-fee-add': button.closest('form').querySelector('[data-activity-fee-list]').insertAdjacentHTML('beforeend', activityFeeRow()); break;
+    case 'activity-fee-remove': button.closest('[data-fee-option]').remove(); break;
     case 'activity-open': Object.assign(activityState, { query: '', filter: 'joined' }); await showActivity(id); break;
     case 'activity-back': resetActivityView(); await showActivities(); break;
     case 'activity-status': {
@@ -37,8 +56,11 @@ async function activitiesAdminClick(action, id, button) {
     case 'activity-decline': {
       const member = members.find(entry => entry.member_id === id);
       const joining = action === 'activity-join';
-      if (!confirm((joining ? '代為報名「' : '取消報名「') + (member.nickname || member.name) + '」？會通知本人。' + (!joining && item.race_id ? '這位隊員也會移出賽事名單。' : ''))) break;
-      await showActivity(null, await api(path + '/registrations', 'PUT', { member_id: id, status: joining ? 'joined' : 'declined', version: member.version }));
+      const picker = document.querySelector('#activity-join-fee');
+      if (joining && picker && !picker.value) { message('請先在名單上方選擇收費方案。', true); picker.focus(); break; }
+      const option = joining && item.fee?.mode === 'priced' ? item.fee.options.find(entry => entry.id === picker?.value) ?? item.fee.options[0] : null;
+      if (!confirm((joining ? '代為報名「' : '取消報名「') + (member.nickname || member.name) + '」？會通知本人。' + (option ? '會建立應收 ' + activityMoney(option.amount) + '（' + option.name + '）。' : !joining && member.fee_amount ? '未繳的費用會取消，已登記的保留給財務處理。' : '') + (!joining && item.race_id ? '這位隊員也會移出賽事名單。' : ''))) break;
+      await showActivity(null, await api(path + '/registrations', 'PUT', { member_id: id, status: joining ? 'joined' : 'declined', version: member.version, ...(option ? { fee_option_id: option.id } : {}) }));
       message('報名名單已更新。');
       break;
     }

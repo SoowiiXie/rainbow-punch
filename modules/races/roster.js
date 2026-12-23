@@ -1,7 +1,7 @@
 // 賽事名單的唯一寫入入口：後台單筆與批次、移除、站主 MCP、測試賽事、活動管理都呼叫這裡，不要在別處直接寫 race_entries。
 // 已連結活動的賽事改寫報名狀態，再由報名狀態推導名單；未連結的賽事維持原本行為，只增減名單，不產生報名與異動紀錄。
-// add、remove 為隊員 id；entryId 只供固定識別碼的測試資料。condition 為同一交易要再確認的條件。
-async function saveRaceRoster(env, race, { add = [], remove = [], entryId }, account, { condition = '1', bindings = [] } = {}) {
+// add、remove 為隊員 id；feeOptionId 為新加入者的收費方案，只有一個方案時可省略；entryId 只供固定識別碼的測試資料。condition 為同一交易要再確認的條件。
+async function saveRaceRoster(env, race, { add = [], remove = [], entryId, feeOptionId }, account, { condition = '1', bindings = [] } = {}) {
   const db = env.DB;
   const now = timestamp();
   let added;
@@ -9,7 +9,7 @@ async function saveRaceRoster(env, race, { add = [], remove = [], entryId }, acc
   if (race.activity_id) {
     const activity = await activityRow(db, race.activity_id);
     requireValue(activity.status !== 'cancelled', 409, '活動已取消，名單保留供查詢，不能再增減。');
-    const changes = await saveRegistrations(db, account, activity, [...add.map(member_id => ({ member_id, status: 'joined', entry_id: entryId })), ...remove.map(member_id => ({ member_id, status: 'declined' }))],
+    const changes = await saveRegistrations(db, account, activity, [...add.map(member_id => ({ member_id, status: 'joined', entry_id: entryId, fee_option_id: feeOptionId })), ...remove.map(member_id => ({ member_id, status: 'declined' }))],
       { source: account === siteMcpActor ? 'mcp' : 'staff', condition, bindings });
     [added, removed] = ['joined', 'declined'].map(status => changes.filter(item => item.status === status).map(item => item.member_id));
     await notifyRegistrationChanged(env, activity, changes.filter(item => item.status === 'declined'), now);

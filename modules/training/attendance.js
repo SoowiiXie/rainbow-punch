@@ -120,7 +120,7 @@ async function saveAttendance(db, account, dayId, items, { correction = false, v
       dayId, now, now, account.id, payload));
     if (removals.length) writes.push(sql(db, 'DELETE FROM practice_attendance WHERE practice_day_id=? AND member_id IN (SELECT value FROM json_each(?)) AND changes()=?', dayId, JSON.stringify(removals), saves.length || 1));
     // 稽核記前後狀態，不含備註（可能是請假理由）。
-    writes.push(trainingAudit(db, account, finalized ? 'training.attendance_corrected' : 'training.attendance_marked', day.practice_date, { via, changes }, removals.length || saves.length));
+    writes.push(auditDetail(db, account, finalized ? 'training.attendance_corrected' : 'training.attendance_marked', day.practice_date, { via, changes }, removals.length || saves.length));
     if ((await db.batch(writes))[0].meta.changes === 1) return true;
   }
   throw new RequestError(409, '同時有其他人在登記，請重新整理後再試。');
@@ -150,7 +150,7 @@ async function finalizeAttendance(db, account, dayId, body) {
       attendanceRosterKey + '=? AND ' + actorGuard, now, account.id, now, dayId, day.attendance_version, today, day.practice_date, rosterKey, ...actorBindings(account)),
     sql(db, "INSERT INTO practice_attendance (practice_day_id,member_id,expected,status,note,source,created_at,updated_at,updated_by_account_id) SELECT ?,json_extract(e.value,'$.member_id'),json_extract(e.value,'$.expected'),json_extract(e.value,'$.status'),json_extract(e.value,'$.note'),json_extract(e.value,'$.source'),?,?,json_extract(e.value,'$.by') " +
       'FROM json_each(?) e WHERE changes()=1 ON CONFLICT(practice_day_id,member_id) DO UPDATE SET expected=excluded.expected,status=excluded.status,updated_at=excluded.updated_at,updated_by_account_id=excluded.updated_by_account_id,version=practice_attendance.version+1', dayId, now, now, JSON.stringify(rows)),
-    trainingAudit(db, account, 'training.attendance_finalized', day.practice_date, counts, rows.length),
+    auditDetail(db, account, 'training.attendance_finalized', day.practice_date, counts, rows.length),
   ]);
   requireValue(results[0].meta.changes === 1, 409, stale);
 }
