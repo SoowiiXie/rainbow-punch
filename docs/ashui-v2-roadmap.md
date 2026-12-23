@@ -413,7 +413,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 | 是否更換不含隊名的中性網域 | 阿水 | 目前網址含隊名英文，系統通知可能顯示；更換時需同步 LINE Callback／Webhook、`publicSiteOrigin`、MCP 轉接，已安裝的 PWA 與推播須重新設定 |
 | 啟用自動通知 | 阿水 | 7-8.5 已完成，驗收後由後台「自動通知」開啟 |
 | LINE 官方帳號名稱、頭像與圖文選單 | 阿水 | 仍為「歐噴槳」品牌，是否更換未決定 |
-| 通知保留期限 | 待決定 | 目前不自動清除 |
+| 通知保留期限 | 各業務負責人 | 測試通知 7 天（2026/12/23）；其餘不自動清除，需要時見 [notifications](../modules/notifications/README.md#通知保留期限) |
 | 重複隊員主檔 | 超管人工 | 尚無合併工具 |
 | 停用資料表與欄位清理 | 待排入 | `line_bindings`、`notices.audience`、`site_settings.home_theme`、`social_type`、`social_account`、舊賽事欄位表 |
 | 停用隊員的活動限制 | 各模組 | 繳費登記、練習意願與活動報名已限制 |

@@ -251,4 +251,16 @@ assert.equal((await tick('2027-05-11T12:30')).length, 3, '寫入失敗會在下�
 assert.equal((await call('owner', '/api/admin/schedule')).last_run.failed.sources, 1);
 db.prepare('DELETE FROM site_settings WHERE key=?').run('schedule.notifications');
 assert.deepEqual(await tick('2027-05-11T12:45'), []);
-console.log('通過：排程開關與測試模式、開放與截止事件、收件人、批次合併、去重、取消通知、改期、補償範圍、空執行與單一來源失敗。');
+// ---- 通知保留期限：只刪滿 7 天的測試通知，每天台灣時間 04:00 一次，與自動通知是否啟用無關 ----
+db.exec('DELETE FROM notifications');
+const old = '2027-06-02T20:00:00.000Z', recent = '2027-06-02T20:00:00.001Z';
+for (const [key, type, created] of [['push.test:1', 'push.test', old], ['push.test:2', 'push.test', recent], ['schedule.test:practice.opening:s', 'practice.opening', old], ['schedule.test:practice.opening:t', 'practice.opening', recent],
+  ['practice.opening:s', 'practice.opening', old], ['race.enrolled:1', 'race.enrolled', '2026-01-01T00:00:00.000Z']])
+  db.prepare("INSERT INTO notifications(account_id,type,title,event_key,created_at) SELECT id,?,'測試：測試通知',?,? FROM accounts LIMIT 1").run(type, key, created);
+const kept = () => db.prepare('SELECT event_key FROM notifications ORDER BY event_key').all().map(item => item.event_key);
+for (const time of ['2027-06-10T03:45', '2027-06-10T04:15', '2027-06-10T20:00']) { await tick(time); assert.equal(kept().length, 6, time + ' 不執行'); }
+await tick('2027-06-10T04:00');
+assert.deepEqual(kept(), ['practice.opening:s', 'push.test:2', 'race.enrolled:1', 'schedule.test:practice.opening:t'], '正式通知與未滿 7 天的不刪，也不看標題');
+await tick('2027-06-11T04:00');
+assert.deepEqual(kept(), ['practice.opening:s', 'race.enrolled:1']);
+console.log('通過：排程開關與測試模式、開放與截止事件、收件人、批次合併、去重、取消通知、改期、補償範圍、空執行與單一來源失敗，以及測試通知到期刪除。');

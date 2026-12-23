@@ -16,6 +16,7 @@
 - 資料表 `notifications`（0031）：以帳號為對象，`(account_id, event_key)` 唯一。`push_subscriptions`（0032）：一列為一台裝置的一個瀏覽器。
 - schedule.js：共用排程通知與設定 API；admin.js：後台「自動通知」（超管）。見[排程通知](#排程通知)。
 - 同一個 Cron 也執行 members 的 `runRaceDataClears()`（中斷的賽務資料清除與檔案刪除重試），與自動通知是否啟用無關。
+- retention.js：[通知保留期限](#通知保留期限)。
 - 測試 npm run test:notifications、npm run test:push、npm run test:schedule。
 
 ## 新增通知事件
@@ -118,6 +119,18 @@ async function feeScheduledNotices(db, window) {
 - 收件人只放現在仍需要處理的人；停用帳號與停用隊員要排除。
 - 操作當下已立即通知的事，不要讓排程再發一次；幹部取消勾選「通知隊員」時也不可發送。練習與活動用 `auto_notify_from` 欄位記錄（`NULL` 不通知；有值時只通知之後到期的事件），可參考 `modules/training/scheduled.js`、`modules/activities/scheduled.js`。
 - 單一來源拋出錯誤只影響自己，下一次會再試。
+
+## 通知保留期限
+
+預設永久保留。只有 retention.js 的 `notificationRetention` 列出的才會到期刪除，已讀、未讀都一樣，刪除後無法復原。
+
+| 通知 | 保留 | 判斷方式 |
+|---|---|---|
+| 使用者按「傳送測試通知」 | 7 天 | `type` 為 `push.test` |
+| 後台「自動通知」的測試模式 | 7 天 | `event_key` 以 `schedule.test:` 開頭 |
+
+- 沿用每 15 分鐘的 Cron，只在台灣時間 04:00 那一次執行，與自動通知是否啟用無關。
+- 其他業務需要期限時，由負責人決定天數，在清單加一筆並更新上表，例如 `{ days: 90, where: "type='dispatch.published'" }`。條件請用 `type` 或 `event_key`，不要用標題文字。
 
 ## 已接入
 

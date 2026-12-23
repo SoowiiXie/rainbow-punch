@@ -13,6 +13,7 @@
     "modules/notifications/server.js",
     "modules/notifications/recipients.js",
     "modules/notifications/schedule.js",
+    "modules/notifications/retention.js",
     "modules/notifications/push.js",
     "modules/notifications/push-test.js",
     "auth/login.js",
