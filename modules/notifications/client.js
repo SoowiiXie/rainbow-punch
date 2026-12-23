@@ -99,10 +99,10 @@ ${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id
     const more = collapsed ? '<button type="button" class="subtle" data-more>' + (hiddenUnread > 0 ? t('notifications.show_more_with_unread', { count: hiddenUnread }) : t('notifications.show_more')) + '</button>'
       : next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : '';
     // 「全部已讀」包含沒列出與尚未載入的較舊通知。
-    const actions = more + (unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : '');
-    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong></div>
+    const readAll = unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : '';
+    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${readAll}</div>
 ${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${shown.map(row).join('')}</ul>` : status ? '' : '<p>' + t('notifications.no_notifications') + '</p>'}
-${actions ? `<div class="notification-actions">${actions}</div>` : ''}${devicePush.view()}`;
+${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.view()}`;
   }
 
   // 重新讀取最新一頁；已載入的較舊通知收合，需要時再載入。

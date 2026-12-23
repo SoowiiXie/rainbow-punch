@@ -272,7 +272,7 @@ async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)
   return Object.assign(result, { badge, panel, press, toggle: async () => { button.handlers.click(); await settle(); }, rows: () => (panel.innerHTML.match(/<li/g) ?? []).length });
 }
 let view = await openPanel({ total: 10, unread: [0] });
-assert.deepEqual([view.rows(), view.badge.textContent, view.badge.hidden], [10, 1, false]); assert.match(view.panel.innerHTML, /<\/ul>[\s\S]*data-read-all>全部已讀</, '在清單下方'); assert.doesNotMatch(view.panel.innerHTML, /data-more|data-older/);
+assert.deepEqual([view.rows(), view.badge.textContent, view.badge.hidden], [10, 1, false]); assert.match(view.panel.innerHTML, /data-read-all>全部已讀<[\s\S]*<ul>/, '在標題右側'); assert.doesNotMatch(view.panel.innerHTML, /data-more|data-older/);
 view = await openPanel({ total: 12, unread: [] });
 assert.deepEqual([view.rows(), view.badge.hidden], [10, true]); assert.match(view.panel.innerHTML, /data-more>顯示更多</); assert.doesNotMatch(view.panel.innerHTML, /data-read-all/, '沒有未讀就不顯示');
 view = await openPanel({ total: 25, unread: [0, 1, 10, 11, 22], pages: [[...Array(20).keys()], [20, 21, 22, 23, 24]] });
