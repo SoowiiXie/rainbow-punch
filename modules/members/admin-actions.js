@@ -16,7 +16,7 @@ async function membersAdminSubmit(form, data, id, feedback) {
           if (member && can('race')) await editMemberProfile(member);
         } else if (session.tab === 'member-list') await showMemberList();
         else await showMembers();
-        message(id ? '隊員一般資料已更新。' : '隊員已新增，已出現在排船名冊，也可繼續登錄賽務資料。');
+        message(id ? t('members.basic_details_updated') : t('members.member_added_they_now_in_lineup'));
         break;
       }
       case 'member-import': {
@@ -27,11 +27,11 @@ async function membersAdminSubmit(form, data, id, feedback) {
         }));
         const { results } = await api('/admin/dispatch/members/import', 'POST', { items });
         const successful = results.filter(result => result.id).length;
-        const errors = results.filter(result => result.error).map(result => '第 ' + (result.index + 1) + ' 筆：' + result.error);
+        const errors = results.filter(result => result.error).map(result => t('members.row_index_error', { index: result.index + 1, error: result.error }));
         await showMembers();
         const target = document.querySelector('[data-member-import-result]');
         if (target) target.innerHTML = errors.length ? '<ul class="dispatch-warning">' + errors.map(error => '<li>' + esc(error) + '</li>').join('') + '</ul>' : '';
-        message('已更新或新增 ' + successful + ' 位隊員。' + (errors.length ? ' ' + errors.join('；') : ''), successful !== results.length);
+        message(t('members.added_updated_successful_member', { successful }) + (errors.length ? ' ' + errors.join(punct.semicolon) : ''), successful !== results.length);
         break;
       }
       case 'member-profile':
@@ -40,7 +40,7 @@ async function membersAdminSubmit(form, data, id, feedback) {
         await api('/admin/member-profiles/' + encodeURIComponent(id), 'PUT', data);
         if (session.tab === 'member-list') await showMemberList();
         else await showMembers();
-        message('隊員賽務資料已儲存。');
+        message(t('members.race_details_saved'));
         break;
 
   }
@@ -52,17 +52,16 @@ async function membersAdminClick(action, id, button) {
         const created = await api('/admin/races/' + button.dataset.raceId + '/links', 'POST',
           { member_id: button.dataset.memberId, days: 7 });
         const slot = document.querySelector('#member-race-link-result');
-        if (slot) slot.innerHTML = '<label>補件連結（只顯示這一次，請立即複製傳給隊員）' +
-          '<input readonly value="' + esc(created.url) + '"></label>';
-        message(created.registered ? '補件連結已產生，只顯示這一次。隊員須登入自己的帳號才能補件。' : '補件連結已產生，但這位隊員還沒有帳號。請先到「編輯一般資料」產生認領連結給他，完成註冊後才能補件。', !created.registered);
+        if (slot) slot.innerHTML = '<label>' + t('members.info_link_shown_only_once_copy') + '<input readonly value="' + esc(created.url) + '"></label>';
+        message(created.registered ? t('members.info_link_created_shown_only_once') : t('members.info_link_created_but_member_has'), !created.registered);
         break;
       }
       case 'delete-member-attachment':
-        if (confirm('確定要刪除這張共用參賽個人照片？所有賽事都會失去這張照片。')) {
+        if (confirm(t('common.delete_shared_race_photo_every_race'))) {
           await api('/admin/member-profiles/' + encodeURIComponent(button.dataset.memberId) + '/attachments/' + id, 'DELETE');
           await loadMemberAttachments(button.dataset.memberId);
           const status = document.querySelector('[data-member-attachment-status]');
-          if (status) inlineStatus(status, '參賽個人照片已刪除。', 'success');
+          if (status) inlineStatus(status, t('common.race_photo_has_been_deleted'), 'success');
         }
         break;
       case 'new-member':
@@ -74,14 +73,14 @@ async function membersAdminClick(action, id, button) {
       case 'member-line-copy': {
         const name = session.memberProfiles.find(item => item.member_id === id)?.line_name;
         if (!name) break;
-        try { await navigator.clipboard.writeText(name); message('已複製 LINE 名稱：' + name); } catch { prompt('請手動複製 LINE 名稱：', name); }
+        try { await navigator.clipboard.writeText(name); message(t('members.copied_line_name_name', { name })); } catch { prompt(t('members.copy_line_name_yourself'), name); }
         break;
       }
       case 'member-contact-line': {
         const lineId = session.memberProfiles.find(item => item.member_id === id)?.line_contact_id;
         if (!lineId) break;
-        try { await navigator.clipboard.writeText(lineId); } catch { prompt('請手動複製 LINE ID：', lineId); }
-        if (confirm('已複製 LINE ID：' + lineId + '。要開啟 LINE 的加好友畫面，用 ID 搜尋嗎？')) window.open('https://line.me/R/nv/addFriends', '_blank', 'noopener,noreferrer');
+        try { await navigator.clipboard.writeText(lineId); } catch { prompt(t('members.copy_line_id_yourself'), lineId); }
+        if (confirm(t('members.copied_line_id_line_id_open_lines', { line_id: lineId }))) window.open('https://line.me/R/nv/addFriends', '_blank', 'noopener,noreferrer');
         break;
       }
       case 'member-claim': {
@@ -89,25 +88,25 @@ async function membersAdminClick(action, id, button) {
         session.memberProfiles = (await api('/admin/member-profiles')).members;
         editMember(session.memberProfiles.find(item => item.member_id === id));
         const slot = document.querySelector('[data-claim-result]');
-        if (slot) slot.innerHTML = '<label>認領連結（7 天有效，只顯示這一次，請私下傳給本人）<input readonly value="' + esc(created.url) + '"></label>';
-        message('認領連結已產生，先前的連結已失效。');
+        if (slot) slot.innerHTML = '<label>' + t('members.claim_link_valid_for_7_days') + '<input readonly value="' + esc(created.url) + '"></label>';
+        message(t('members.claim_link_created_previous_link_no'));
         break;
       }
       case 'member-claim-revoke':
-        if (!confirm('確定撤銷認領連結？')) break;
+        if (!confirm(t('members.revoke_claim_link'))) break;
         await api('/admin/member-profiles/' + encodeURIComponent(id) + '/claim', 'DELETE');
         session.memberProfiles = (await api('/admin/member-profiles')).members;
         editMember(session.memberProfiles.find(item => item.member_id === id));
-        message('認領連結已撤銷。');
+        message(t('members.claim_link_revoked'));
         break;
       case 'member-line-unbind': {
         const member = session.memberProfiles.find(item => item.member_id === id);
-        if (!member || !confirm('確定解除 #' + formatSerial(member.serial_no) + ' ' + raceMemberName(member) + ' 的舊版 Bot 綁定紀錄？不影響網站帳號的 LINE 登入。')) break;
+        if (!member || !confirm(t('members.remove_old_bot_link_for_format_serial', { format_serial: formatSerial(member.serial_no), race_member_name: raceMemberName(member) }))) break;
         await api('/admin/member-profiles/' + encodeURIComponent(id) + '/line-binding', 'DELETE');
         session.memberProfiles = (await api('/admin/member-profiles')).members;
         document.querySelector('#member-list-results').innerHTML = memberListResults();
         editMember(session.memberProfiles.find(item => item.member_id === id));
-        message('已移除舊版 Bot 綁定紀錄。');
+        message(t('members.old_bot_link_removed'));
         break;
       }
       case 'clear-member':

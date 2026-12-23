@@ -6,9 +6,11 @@ const hashRounds = 100000;
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
 class RequestError extends Error {
-  constructor(status, message) {
-    super(message);
+  // text 可為固定字串或 msg()；message 一律是繁體中文，text 保留給需要依語系顯示的地方。
+  constructor(status, text) {
+    super(String(text));
     this.status = status;
+    this.text = text;
   }
 }
 
@@ -17,7 +19,7 @@ function requireValue(condition, status, message) {
 }
 
 function json(data, status = 200, headers = {}) {
-  return Response.json(data, { status, headers: { ...privateHeaders, ...headers } });
+  return translatable(data, () => Response.json(data, { status, headers: { ...privateHeaders, ...headers } }));
 }
 
 const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');

@@ -62,3 +62,12 @@
 /docs/module-map.md @SoowiiXie
 /docs/module-ownership.md @SoowiiXie
 /wrangler.jsonc @SoowiiXie
+
+# 多語系：各模組文字由功能負責人維護（見 docs/i18n.md）
+/i18n/ @SoowiiXie
+/i18n/fees.json @chunyaocheng
+/i18n/home.json @kyletseng9681-alt
+/i18n/notices.json @kyletseng9681-alt
+/i18n/river.json @kyletseng9681-alt
+/i18n/audit.json @kyletseng9681-alt
+/i18n/export.json @kyletseng9681-alt

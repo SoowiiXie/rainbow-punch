@@ -32,12 +32,12 @@ function memberBoatView(publication, memberId) {
 
 // GET /api/me/boats?from=&to=：本人所在的已公布船次，預設今天起。
 async function memberBoatApi(env, url, method, account) {
-  requireValue(method === 'GET', 405, '此操作不適用。');
+  requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   const memberId = requireMemberId(account);
   const today = taipeiToday(timestamp());
-  const from = url.searchParams.has('from') ? requiredDate(url.searchParams.get('from'), '開始日期') : today;
-  const to = url.searchParams.has('to') ? requiredDate(url.searchParams.get('to'), '結束日期') : dateAdd(from, boatRangeLimit);
-  requireValue(from <= to && to <= dateAdd(from, boatRangeLimit), 400, '日期範圍過大，請縮小範圍。');
+  const from = url.searchParams.has('from') ? requiredDate(url.searchParams.get('from'), msg('common.start_date')) : today;
+  const to = url.searchParams.has('to') ? requiredDate(url.searchParams.get('to'), msg('common.end_date')) : dateAdd(from, boatRangeLimit);
+  requireValue(from <= to && to <= dateAdd(from, boatRangeLimit), 400, msg('common.date_range_too_long_shorten'));
   return json({ today, boats: (await memberPublications(env.DB, memberId, from, to)).map(item => memberBoatView(item, memberId)) });
 }
 

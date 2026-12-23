@@ -6,7 +6,7 @@
   const badge = root.querySelector('[data-unread]');
   const panel = root.querySelector('[data-notification-panel]');
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const when = value => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+  const when = i18nDateTime;
   const localPath = value => /^\/(?![/\\])/.test(value ?? '') ? value : null;
   let items = [];
   let next = null;
@@ -33,7 +33,7 @@
     unread = count;
     badge.hidden = !count;
     badge.textContent = count > 99 ? '99+' : count;
-    button.setAttribute('aria-label', count ? '通知，' + count + ' 則未讀' : '通知');
+    button.setAttribute('aria-label', count ? t('notifications.notifications_count_unread', { count }) : t('common.notifications'));
   }
 
   // 導覽與入口的顯示由 shared/navigation.js 切換。
@@ -68,17 +68,29 @@
     } catch { /* 暫時連不上：保留現有畫面，下次再查 */ }
   }
 
+  // 通知內容是事件發生時以繁體中文存下的文字，不回頭翻譯；介面為其他語言時，依事件類型另外標示這則通知是什麼。
+  const kinds = {
+    'practice.opening': t('notifications.kind_practice_open'), 'practice.signup_opened': t('notifications.kind_practice_open'), 'practice.signup_reopened': t('notifications.kind_practice_open'),
+    'practice.closing': t('notifications.kind_practice_closing'), 'practice.deadline_changed': t('notifications.kind_practice_deadline'), 'practice.changed': t('notifications.kind_practice_changed'),
+    'practice.cancelled': t('notifications.kind_practice_cancelled'), 'practice.restored': t('notifications.kind_practice_restored'),
+    'activity.opening': t('notifications.kind_activity_open'), 'activity.published': t('notifications.kind_activity_open'), 'activity.closing': t('notifications.kind_activity_closing'),
+    'activity.changed': t('notifications.kind_activity_changed'), 'activity.cancelled': t('notifications.kind_activity_cancelled'), 'activity.restored': t('notifications.kind_activity_restored'),
+    'activity.registration_changed': t('notifications.kind_registration_changed'), 'race.enrolled': t('notifications.kind_race_list'), 'fee.registered': t('notifications.kind_payment'),
+    'dispatch.published': t('notifications.kind_boat_published'), 'dispatch.changed': t('notifications.kind_boat_changed'),
+  };
+  const kind = item => i18nLanguage() !== 'zh-TW' && kinds[item.type] ? `<span class="notification-kind">${kinds[item.type]}</span>` : '';
+
   const row = item => {
     const url = localPath(item.target_url);
-    const content = `<strong>${esc(item.title)}</strong>${item.body ? `<span>${esc(item.body)}</span>` : ''}<small>${when(item.created_at)}${item.read_at ? '' : ' · 未讀'}</small>`;
+    const content = `${kind(item)}<strong lang="zh-Hant-TW">${esc(item.title)}</strong>${item.body ? `<span lang="zh-Hant-TW">${esc(item.body)}</span>` : ''}<small>${when(item.created_at)}${item.read_at ? '' : ' ' + t('notifications.unread')}</small>`;
     return `<li${item.read_at ? '' : ' class="unread"'}>${url ? `<a href="${esc(url)}" data-open="${item.id}">${content}</a>` : `<div>${content}</div>`}
-${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id}">標為已讀</button>`}</li>`;
+${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id}">${t('notifications.mark_as_read')}</button>`}</li>`;
   };
 
   function render(status = '') {
-    panel.innerHTML = `<div class="notification-head"><strong>通知</strong>${unread && items.length ? '<button type="button" class="subtle" data-read-all>全部標為已讀</button>' : ''}</div>
-${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${items.map(row).join('')}</ul>` : status ? '' : '<p>目前沒有通知。</p>'}
-${next ? '<button type="button" class="subtle" data-older>載入較舊通知</button>' : ''}${pushStatus ? `<p role="status">${esc(pushStatus)}</p>` : ''}${devicePush.view()}`;
+    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : ''}</div>
+${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${items.map(row).join('')}</ul>` : status ? '' : '<p>' + t('notifications.no_notifications') + '</p>'}
+${next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : ''}${pushStatus ? `<p role="status">${esc(pushStatus)}</p>` : ''}${devicePush.view()}`;
   }
 
   // 重新讀取最新一頁；已載入的較舊通知收合，需要時再載入。
@@ -98,7 +110,7 @@ ${next ? '<button type="button" class="subtle" data-older>載入較舊通知</bu
   async function open() {
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
-    if (!items.length) render('正在載入…');
+    if (!items.length) render(t('common.loading'));
     pushStatus = '';
     try { await load(); } catch (error) { failed(error); return; }
     await showPush();
@@ -112,7 +124,7 @@ ${next ? '<button type="button" class="subtle" data-older>載入較舊通知</bu
 
   function failed(error) {
     if (error.status === 401) refresh();
-    else render('暫時無法連線，請稍後再試。');
+    else render(t('notifications.cant_connect_right_now_try_again'));
   }
 
   async function markRead(body) {
@@ -137,7 +149,7 @@ ${next ? '<button type="button" class="subtle" data-older>載入較舊通知</bu
     target.disabled = true;
     if (target.dataset.push) {
       pushStatus = '';
-      try { await devicePush.run(target.dataset.push); } catch (error) { pushStatus = error.message || '推播設定失敗，站內通知不受影響。'; }
+      try { await devicePush.run(target.dataset.push); } catch (error) { pushStatus = error.message || t('notifications.couldnt_set_up_push_in_app'); }
       await showPush();
       return;
     }

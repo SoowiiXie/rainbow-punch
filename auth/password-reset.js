@@ -33,10 +33,10 @@ async function passwordResetApi(request, env, method) {
   const grant = token && await sql(db, 'SELECT r.token_hash,r.auth_version,a.id,a.username,l.line_name,l.line_picture FROM account_password_resets r JOIN accounts a ON a.id=r.account_id ' +
     'JOIN account_line_logins l ON l.account_id=a.id AND l.line_sub=r.line_sub WHERE ' + valid, await digest(token), Date.now()).first();
   if (method === 'GET') return json({ pending: grant ? { username: grant.username, name: grant.line_name, picture: grant.line_picture } : null });
-  requireValue(method === 'POST', 405, '此操作不適用。');
+  requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
-  requireValue(grant, 401, 'LINE 驗證已逾時或已使用，請重新驗證。');
-  requireValue(Object.keys(body).every(key => key === 'password'), 400, '只能設定新密碼。');
+  requireValue(grant, 401, msg('auth.line_verification_expired_was_already_used'));
+  requireValue(Object.keys(body).every(key => key === 'password'), 400, msg('auth.can_only_set_new_password_here'));
   const hash = await passwordHash(validatePassword(body.password));
   const done = 'EXISTS (SELECT 1 FROM accounts WHERE id=? AND auth_version=?)';
   const results = await db.batch([
@@ -47,7 +47,7 @@ async function passwordResetApi(request, env, method) {
     sql(db, 'DELETE FROM account_password_resets WHERE token_hash=?', grant.token_hash),
     sql(db, 'DELETE FROM sessions WHERE account_id=? AND auth_version<=? AND ' + done, grant.id, grant.auth_version, grant.id, grant.auth_version + 1),
   ]);
-  requireValue(results[0].meta.changes === 1, 409, '帳號狀態已變更，請重新驗證。');
+  requireValue(results[0].meta.changes === 1, 409, msg('auth.account_status_has_changed_verify_again'));
   await background(env, realtimeRecheck(env, grant.id));
   const response = await issueSession(db, { id: grant.id, auth_version: grant.auth_version + 1 });
   response.headers.append('Set-Cookie', resetCookieHeader('', 0));

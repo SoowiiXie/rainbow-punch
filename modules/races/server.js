@@ -7,8 +7,8 @@ function raceGroups(raw) {
   const cleaned = (typeof raw === 'string' ? raw.split(/\r?\n/) : Array.isArray(raw) ? raw : [])
     .map(value => typeof value === 'string' ? value.trim() : '').filter(Boolean);
   requireValue(cleaned.length >= 1 && cleaned.length <= 50 &&
-    cleaned.every(value => value.length <= 80), 400, '船別須有 1–50 個，每項最多 80 字。');
-  requireValue(new Set(cleaned).size === cleaned.length, 400, '船別不可重複。');
+    cleaned.every(value => value.length <= 80), 400, msg('races.there_must_1_50_divisions_each'));
+  requireValue(new Set(cleaned).size === cleaned.length, 400, msg('races.divisions_cant_repeated'));
   return cleaned;
 }
 function readRaceGroups(race) {
@@ -19,9 +19,9 @@ function readRaceGroups(race) {
   return defaultRaceGroups;
 }
 const fixedRaceFields = [
-  ['name','姓名','text'], ['national_id','身分證字號／居留證號碼','text'], ['contact','聯絡電話','text'],
-  ['emergency_name','緊急聯絡人','text'], ['emergency_phone','緊急聯絡人電話','text'],
-  ['birthday','生日','date'], ['group_name','參賽組別','select'],
+  ['name',msg('common.full_name'),'text'], ['national_id',msg('common.national_id_arc_number'),'text'], ['contact',msg('common.phone'),'text'],
+  ['emergency_name',msg('common.emergency_contact'),'text'], ['emergency_phone',msg('common.emergency_contact_phone'),'text'],
+  ['birthday',msg('common.date_birth'),'date'], ['group_name',msg('races.race_division'),'select'],
 ];
 function raceFieldViews(race) {
   return fixedRaceFields.map(([id,label,field_type], index) => ({
@@ -32,7 +32,7 @@ function raceFieldViews(race) {
 }
 async function draftRace(db, id) {
   const race = await sql(db, "SELECT " + raceFields + " FROM race_events WHERE id=? AND status='draft'", id).first();
-  requireValue(race, 404, '找不到賽事草稿。');
+  requireValue(race, 404, msg('races.race_draft_not_found'));
   return race;
 }
 
@@ -43,7 +43,7 @@ async function requireRaceAccess(db, raceId, account) {
   if (!can(account, 'race')) {
     requireValue(await sql(db,
       'SELECT 1 FROM race_officers WHERE race_id=? AND account_id=?', raceId, account.id).first(),
-      403, '你未被指派這場賽事。');
+      403, msg('races.arent_assigned_race'));
   }
   return race;
 }
@@ -64,7 +64,7 @@ async function raceOfficersOf(db, raceIds) {
 async function raceFieldApi(request, db, method, raceId, fieldId, account) {
   const race = await requireRaceAccess(db, raceId, account);
   requireValue(method === 'GET' && !fieldId, can(account, 'race') ? 405 : 403,
-    '賽事欄位已固定，不提供欄位設定。');
+    msg('races.race_fields_fixed_cant_configured'));
   return json({ fields: raceFieldViews(race) });
 }
 
@@ -148,34 +148,34 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
     const ids = Array.isArray(body.member_ids) ? body.member_ids
       : typeof body.member_id === 'string' && body.member_id.trim() ? [body.member_id] : null;
     requireValue(ids && ids.every(id => typeof id === 'string' && id.trim()) &&
-      (body.known_ids === undefined || Array.isArray(body.known_ids)), 400, '請勾選隊員。');
+      (body.known_ids === undefined || Array.isArray(body.known_ids)), 400, msg('races.tick_members'));
     const unique = [...new Set(ids)];
-    requireValue((await sql(db, 'SELECT count(*) AS n FROM dispatch_members WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(unique)).first()).n === unique.length, 400, '找不到這位隊員。');
+    requireValue((await sql(db, 'SELECT count(*) AS n FROM dispatch_members WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(unique)).first()).n === unique.length, 400, msg('common.member_not_found'));
     const current = new Set((await sql(db, 'SELECT member_id FROM race_entries WHERE race_id=?', raceId).all()).results.map(row => row.member_id));
     // 整份勾選另帶 known_ids（開啟畫面時已在名單上的人）：只套用幹部這次真正改動的部分，
     // 不會把畫面開著時自行報名的人移除，也不會把剛取消的人加回來。開放自主報名的賽事一定要帶。
     const bulk = Array.isArray(body.member_ids);
     const known = body.known_ids === undefined ? null : new Set(body.known_ids);
-    requireValue(!bulk || !race.activity_id || known, 409, '這場賽事已開放自主報名，請重新整理頁面後再儲存名單。');
+    requireValue(!bulk || !race.activity_id || known, 409, msg('races.members_can_now_register_for_race'));
     const add = unique.filter(id => !current.has(id) && !(bulk && known?.has(id)));
     const remove = bulk ? [...current].filter(id => !unique.includes(id) && (!known || known.has(id))) : [];
     const { added, removed } = await saveRaceRoster(env, race, { add, remove, feeOptionId: body.fee_option_id }, account);
     const changed = added.length + removed.length;
     return json({ ok: true, enrolled: unique.length, changed }, changed && !bulk ? 201 : 200);
   }
-  if (sub) throw new RequestError(405, '舊補件欄位已停用，請使用隊員主檔或參賽組別。');
+  if (sub) throw new RequestError(405, msg('races.old_info_fields_retired_use_member'));
   if (entryId && method === 'PATCH') {
     const body = await bodyOf(request);
     requireValue(Object.keys(body).every(key => ['group_name','version'].includes(key)) &&
-      Object.hasOwn(body, 'group_name'), 400, '僅可更新參賽組別。');
+      Object.hasOwn(body, 'group_name'), 400, msg('races.only_race_division_can_updated'));
     const prior = await sql(db, 'SELECT id,version,group_name FROM race_entries WHERE id=? AND race_id=?',
       entryId, raceId).first();
-    requireValue(prior, 404, '找不到報名紀錄。');
-    requireValue(body.version === prior.version, 409, '報名紀錄已修改，請重新整理後重試。');
-    requireValue(body.group_name === null || typeof body.group_name === 'string', 400, '船別格式有誤。');
+    requireValue(prior, 404, msg('races.registration_not_found'));
+    requireValue(body.version === prior.version, 409, msg('races.registration_has_been_changed_refresh_try'));
+    requireValue(body.group_name === null || typeof body.group_name === 'string', 400, msg('races.invalid_division'));
     const group = body.group_name?.trim() || null;
     requireValue(group === null || group === prior.group_name || readRaceGroups(race).includes(group),
-      400, '請選擇有效船別。');
+      400, msg('races.choose_valid_division'));
     await commitChange(db, sql(db,
       'UPDATE race_entries SET group_name=?,updated_at=?,version=version+1 ' +
       'WHERE id=? AND race_id=? AND version=? AND ' + actorGuard,
@@ -187,13 +187,13 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
     const body = await bodyOf(request);
     const prior = await sql(db, 'SELECT id,member_id,version FROM race_entries WHERE id=? AND race_id=?',
       entryId, raceId).first();
-    requireValue(prior, 404, '找不到報名紀錄。');
-    requireValue(body.version === prior.version, 409, '報名紀錄已修改，請重新整理後重試。');
+    requireValue(prior, 404, msg('races.registration_not_found'));
+    requireValue(body.version === prior.version, 409, msg('races.registration_has_been_changed_refresh_try'));
     await saveRaceRoster(env, race, { remove: [prior.member_id] }, account,
       { condition: 'EXISTS (SELECT 1 FROM race_entries WHERE id=? AND version=?)', bindings: [entryId, prior.version] });
     return json({ ok: true });
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 
 
@@ -210,13 +210,13 @@ const raceDemoIds = {
 const raceDemoNationalId = 'A100000000';
 async function raceSeedDemoApi(request, env, method, account) {
   const db = env.DB;
-  requireValue(account.role === 'super', 403, '僅超級管理員可建立測試資料。');
-  requireValue(method === 'POST', 405, '此操作不適用。');
+  requireValue(account.role === 'super', 403, msg('races.only_super_admins_can_create_test'));
+  requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   await bodyOf(request);
   if (account !== siteMcpActor) {
     requireValue(await sql(db,
       'SELECT id FROM accounts WHERE id=? AND active=1 AND must_change=0 AND auth_version=?',
-      account.id, account.auth_version).first(), 403, '帳號狀態已變更，請重新登入。');
+      account.id, account.auth_version).first(), 403, msg('common.account_status_has_changed_log_in'));
   }
   const now = timestamp();
   const [race, member, profile, entry] = await Promise.all([
@@ -266,7 +266,7 @@ async function raceSeedDemoApi(request, env, method, account) {
 
 // Super-only assignment sync: account_ids is the full officer set for a race.
 async function raceOfficerApi(request, db, method, raceId, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可指派賽務。');
+  requireValue(account.role === 'super', 403, msg('races.only_super_admins_can_assign_race'));
   await draftRace(db, raceId);
   if (method === 'GET') {
     const officers = await raceOfficersOf(db, [raceId]);
@@ -274,15 +274,15 @@ async function raceOfficerApi(request, db, method, raceId, account) {
       "SELECT id,username,position FROM accounts WHERE role='admin' AND active=1 ORDER BY username").all();
     return json({ officers: officers.get(raceId), accounts: accounts.results });
   }
-  requireValue(method === 'PUT', 405, '此操作不適用。');
+  requireValue(method === 'PUT', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
   requireValue(Array.isArray(body.account_ids) &&
-    body.account_ids.every(id => typeof id === 'string' && id.trim()), 400, '請選擇賽務帳號。');
+    body.account_ids.every(id => typeof id === 'string' && id.trim()), 400, msg('races.choose_race_manager_accounts'));
   const unique = [...new Set(body.account_ids)];
   for (const accountId of unique) {
     requireValue(await sql(db,
       "SELECT id FROM accounts WHERE id=? AND role='admin' AND active=1", accountId).first(),
-      400, '賽務須為啟用中的一般幹部帳號。');
+      400, msg('races.race_managers_must_active_staff_accounts'));
   }
   const current = await sql(db, 'SELECT account_id FROM race_officers WHERE race_id=?', raceId).all();
   const currentIds = new Set(current.results.map(row => row.account_id));
@@ -314,7 +314,7 @@ function csvCell(value) {
 
 // Export the whole selected roster, including blanks and reserve groups.
 async function raceExportApi(request, db, method, raceId, account) {
-  requireValue(method === 'GET', 405, '此操作不適用。');
+  requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   const race = await requireRaceAccess(db, raceId, account);
   const fields = raceFieldViews(race);
   const rows = await sql(db, 'SELECT ' + raceEntryColumns +

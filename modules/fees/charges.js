@@ -17,9 +17,9 @@ const activityFeeView = activity => { const fee = activityFeeOf(activity); retur
 // 報名適用的方案；沒有計費時為 null。只有一個方案時可省略。
 function activityFeeChoice(activity, optionId) {
   const fee = activityFeeOf(activity);
-  if (fee?.mode !== 'priced') { requireValue(!optionId, 409, '收費方式已更新，請重新整理後再操作。'); return null; }
+  if (fee?.mode !== 'priced') { requireValue(!optionId, 409, msg('fees.fee_settings_have_been_updated_refresh')); return null; }
   const option = optionId ? fee.options.find(item => item.id === optionId) : fee.options.length === 1 ? fee.options[0] : null;
-  requireValue(option, optionId ? 409 : 400, optionId ? '這個收費方案已停用，請重新整理後再選擇。' : '這個活動有多種收費方案，請先選擇方案。');
+  requireValue(option, optionId ? 409 : 400, optionId ? msg('fees.fee_option_no_longer_available_refresh') : msg('fees.activity_has_several_fee_options_choose'));
   return option;
 }
 
@@ -65,17 +65,17 @@ const feeRuleRemoval = (db, kind, id, feeId, condition, bindings) => [
 
 // ---- 活動收費方案：由管理該活動的人設定（呼叫端已驗權），不提供任何繳款資料 ----
 async function saveActivityFees(db, activity, body, account) {
-  requireValue(activity.status !== 'cancelled', 409, '活動已取消，不能再修改收費方式。');
-  requireValue(['free', 'priced', 'pending'].includes(body.mode) && Number.isInteger(body.version), 400, '請選擇收費方式。');
+  requireValue(activity.status !== 'cancelled', 409, msg('fees.activity_cancelled_so_its_fee_settings'));
+  requireValue(['free', 'priced', 'pending'].includes(body.mode) && Number.isInteger(body.version), 400, msg('common.choose_how_charge'));
   const prior = activityFeeOf(activity);
   const priced = body.mode === 'priced';
-  requireValue(!priced || Array.isArray(body.options) && body.options.length >= 1 && body.options.length <= 20, 400, '請至少填寫一個收費方案，最多 20 個。');
+  requireValue(!priced || Array.isArray(body.options) && body.options.length >= 1 && body.options.length <= 20, 400, msg('fees.add_at_least_one_fee_option'));
   const known = new Set(prior?.options.map(option => option.id));
   const options = (priced ? body.options : []).map((option, index) => {
-    requireValue(!option?.id || known.has(option.id), 409, '收費方案已更新，請重新整理後再修改。');
-    return { id: option?.id || crypto.randomUUID(), name: requiredText(option?.name, 60, '方案名稱'), amount: feeAmount(option?.amount), sort: index };
+    requireValue(!option?.id || known.has(option.id), 409, msg('fees.fee_options_have_been_updated_refresh'));
+    return { id: option?.id || crypto.randomUUID(), name: requiredText(option?.name, 60, msg('common.option_name')), amount: feeAmount(option?.amount), sort: index };
   });
-  requireValue(new Set(options.map(option => option.name)).size === options.length && new Set(options.map(option => option.id)).size === options.length, 400, '方案名稱不可重複。');
+  requireValue(new Set(options.map(option => option.name)).size === options.length && new Set(options.map(option => option.id)).size === options.length, 400, msg('fees.option_names_cant_repeated'));
   const now = timestamp();
   const feeId = prior?.fee_id ?? (priced ? crypto.randomUUID() : null);
   const current = 'COALESCE((SELECT version FROM fee_activities WHERE activity_id=?),0)=?';
@@ -91,16 +91,16 @@ async function saveActivityFees(db, activity, body, account) {
     sql(db, "INSERT INTO fee_activity_options (id,activity_id,name,amount,sort_order,created_at,updated_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.name'),json_extract(value,'$.amount'),json_extract(value,'$.sort'),?,? FROM json_each(?) WHERE " + saved +
       ' ON CONFLICT(id) DO UPDATE SET name=excluded.name,amount=excluded.amount,sort_order=excluded.sort_order,active=1,updated_at=excluded.updated_at', activity.id, now, now, JSON.stringify(options), ...savedBindings),
   ]);
-  requireValue(results[1].meta.changes === 1, 409, '收費方式已被修改，請重新整理。');
+  requireValue(results[1].meta.changes === 1, 409, msg('fees.fee_settings_have_been_changed_refresh'));
 }
 
 // 對「已報名但沒有計費」的人明確建立應收：費用待定後定案、或先開放報名才設定收費時使用。不會改變已計費的人。
 async function chargeRegistrations(db, activity, body, account) {
-  requireValue(activity.status !== 'cancelled', 409, '活動已取消，不能建立應收。');
-  requireValue(Array.isArray(body.member_ids) && body.member_ids.length >= 1 && body.member_ids.length <= 500 && body.member_ids.every(id => typeof id === 'string') && Number.isInteger(body.version), 400, '請選擇要計費的隊員。');
+  requireValue(activity.status !== 'cancelled', 409, msg('fees.activity_cancelled_so_charges_cant_created'));
+  requireValue(Array.isArray(body.member_ids) && body.member_ids.length >= 1 && body.member_ids.length <= 500 && body.member_ids.every(id => typeof id === 'string') && Number.isInteger(body.version), 400, msg('fees.choose_members_charge'));
   const fee = activityFeeOf(activity);
-  requireValue(fee?.mode === 'priced', 409, '請先設定收費方案。');
-  requireValue(fee.version === body.version, 409, '收費方式已被修改，請重新整理。');
+  requireValue(fee?.mode === 'priced', 409, msg('fees.set_up_fee_options_first'));
+  requireValue(fee.version === body.version, 409, msg('fees.fee_settings_have_been_changed_refresh'));
   const option = activityFeeChoice(activity, body.fee_option_id);
   const members = [...new Set(body.member_ids)];
   const list = JSON.stringify(members);
@@ -111,7 +111,7 @@ async function chargeRegistrations(db, activity, body, account) {
     auditDetail(db, account, 'activity.fees_charged', activity.id, { option: option.name, amount: option.amount, count: members.length }, members.length),
     ...activityFeeSync(db, activity.id, { reason: 'confirmed', account }),
   ]);
-  requireValue(results[0].meta.changes === members.length, 409, '有隊員的報名或計費狀態已變更，沒有建立任何應收。請重新整理。');
+  requireValue(results[0].meta.changes === members.length, 409, msg('fees.someones_registration_charge_status_changed_so'));
 }
 
 // ---- 賽季練習費：/api/admin/fees/seasons（限 finance，由 feeManageApi 驗權） ----
@@ -122,11 +122,11 @@ async function seasonFeeList(db) {
 }
 async function saveSeasonFee(db, seasonId, body, account) {
   const season = await sql(db, 'SELECT s.id,s.name,f.fee_id,COALESCE(f.version,0) AS version FROM seasons s LEFT JOIN fee_seasons f ON f.season_id=s.id WHERE s.id=?', seasonId).first();
-  requireValue(season, 404, '找不到賽季。');
+  requireValue(season, 404, msg('common.season_not_found'));
   const rate = feeAmount(body.daily_rate);
   const cap = feeAmount(body.season_cap);
   const active = feeActive(body.active);
-  requireValue(body.version === season.version, 409, '練習費設定已被修改，請重新整理。');
+  requireValue(body.version === season.version, 409, msg('fees.practice_fee_settings_have_been_changed'));
   const feeId = season.fee_id ?? crypto.randomUUID();
   // 套用前先看影響：與正式計算同一段 SQL，只是代入尚未儲存的設定。
   const { results } = await sql(db, 'SELECT w.member_id,w.amount,COALESCE(e.amount_override,0) AS before,e.paid_at IS NOT NULL AS paid FROM (' + seasonCharges('(SELECT ? AS season_id,? AS fee_id,? AS daily_rate,? AS season_cap,? AS active)') +
@@ -144,12 +144,12 @@ async function saveSeasonFee(db, seasonId, body, account) {
     auditDetail(db, account, 'fee.season_updated', season.id, { daily_rate: rate, season_cap: cap, active: Boolean(active) }),
     ...seasonFeeSync(db, season.id, { reason: 'season_rule', account, now }),
   ]);
-  requireValue(batch[1].meta.changes === 1, 409, '練習費設定已被修改，請重新整理。');
+  requireValue(batch[1].meta.changes === 1, 409, msg('fees.practice_fee_settings_have_been_changed'));
   return effect;
 }
 async function seasonFeeApi(request, db, method, account, seasonId) {
   if (method === 'GET' && !seasonId) return json({ seasons: await seasonFeeList(db) });
-  requireValue(method === 'PUT' && seasonId, 405, '此操作不適用。');
+  requireValue(method === 'PUT' && seasonId, 405, msg('common.action_isnt_available_here'));
   const effect = await saveSeasonFee(db, seasonId, await bodyOf(request), account);
   return json({ effect, seasons: await seasonFeeList(db) });
 }

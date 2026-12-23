@@ -16,15 +16,15 @@ function background(env, promise) {
 
 // GET /ws：驗證網站 session 後交給該帳號的物件。接收身分只取自 session，網址與訊息都不能指定。
 async function realtimeConnect(request, env, url) {
-  requireValue(request.headers.get('Upgrade')?.toLowerCase() === 'websocket', 426, '需要 WebSocket 連線。');
+  requireValue(request.headers.get('Upgrade')?.toLowerCase() === 'websocket', 426, msg('realtime.websocket_connection_required'));
   // WebSocket 不受 CORS 保護，瀏覽器一定會帶 Origin，缺少或不同站都拒絕。
   let originHost = null;
   try { originHost = new URL(request.headers.get('Origin')).host; } catch { /* 視為不同站 */ }
-  requireValue(originHost === url.host, 403, '請從本站連線。');
+  requireValue(originHost === url.host, 403, msg('realtime.connect_from_website'));
   const account = await getSession(env.DB, request);
-  requireValue(account, 401, '請先登入。');
-  requireValue(!account.must_change, 403, '請先修改初始密碼。');
-  requireValue(env.REALTIME, 503, '即時更新目前無法使用。');
+  requireValue(account, 401, msg('common.log_in_first'));
+  requireValue(!account.must_change, 403, msg('common.change_initial_password_first'));
+  requireValue(env.REALTIME, 503, msg('realtime.live_updates_arent_available_right_now'));
   return realtimeStub(env, account.id).fetch('https://realtime.internal/connect', { headers: { Upgrade: 'websocket', 'X-RP-Session': account.token_hash } });
 }
 

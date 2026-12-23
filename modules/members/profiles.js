@@ -1,24 +1,24 @@
 // 幹部端的隊員賽務資料；隊員本人維護在 self.js。
 function optionalProfileText(value, max, label) {
   if (value === undefined || value === null || value === '') return null;
-  requireValue(typeof value === 'string' && value.trim().length <= max, 400, label + '最多 ' + max + ' 字。');
+  requireValue(typeof value === 'string' && value.trim().length <= max, 400, msg('members.label_can_up_max_characters', { label, max }));
   return value.trim() || null;
 }
 
 function validatedMemberProfile(body) {
-  const contact = optionalProfileText(body.contact, 200, '聯絡電話');
-  const emergencyName = optionalProfileText(body.emergency_contact_name, 100, '緊急聯絡人');
-  const emergencyPhone = optionalProfileText(body.emergency_contact_phone, 40, '緊急聯絡人電話');
+  const contact = optionalProfileText(body.contact, 200, msg('common.phone'));
+  const emergencyName = optionalProfileText(body.emergency_contact_name, 100, msg('common.emergency_contact'));
+  const emergencyPhone = optionalProfileText(body.emergency_contact_phone, 40, msg('common.emergency_contact_phone'));
   let birthday = null;
   if (body.birthday !== undefined && body.birthday !== null && body.birthday !== '') {
     requireValue(typeof body.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.birthday) &&
       Number.isFinite(Date.parse(body.birthday)) &&
       new Date(body.birthday + 'T00:00:00Z').toISOString().slice(0, 10) === body.birthday,
-      400, '生日格式有誤。');
-    requireValue(body.birthday <= new Date().toISOString().slice(0, 10), 400, '生日不可為未來日期。');
+      400, msg('members.invalid_date_birth'));
+    requireValue(body.birthday <= new Date().toISOString().slice(0, 10), 400, msg('members.date_birth_cant_in_future'));
     birthday = body.birthday;
   }
-  const notes = optionalProfileText(body.notes, 1200, '賽務備註');
+  const notes = optionalProfileText(body.notes, 1200, msg('members.race_notes'));
   return [contact, emergencyName, emergencyPhone, birthday, notes];
 }
 
@@ -27,27 +27,27 @@ async function memberAttachmentsApi(request, env, method, memberId, account, att
   const db = env.DB;
   requirePermission(account, 'race');
   requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
-    404, '找不到這位隊員。');
+    404, msg('common.member_not_found'));
   if (!attachmentId && method === 'GET') {
     const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM member_race_attachments a ' +
       "WHERE a.member_id=? AND a.status='active'", memberId).all();
     return json({ attachments: rows.results.map(attachmentView) });
   }
-  requireValue(attachmentId, 405, '此操作不適用。');
+  requireValue(attachmentId, 405, msg('common.action_isnt_available_here'));
   const attachment = await raceAttachmentRow(db, attachmentId);
-  requireValue(attachment && attachment.member_id === memberId, 404, '找不到參賽個人照片。');
+  requireValue(attachment && attachment.member_id === memberId, 404, msg('common.race_photo_not_found'));
   if (method === 'GET') return downloadRaceAttachment(env, attachment,
     new URL(request.url).searchParams.get('inline') === '1');
   if (method === 'DELETE') {
     requireSameOrigin(request);
     return json(await deleteRaceAttachment(env, db, attachment, account.username, memberId));
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 
 async function memberRacesApi(request, db, method, memberId, account) {
   requirePermission(account, 'race');
-  requireValue(method === 'GET', 405, '此操作不適用。');
+  requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   const entries = await sql(db, 'SELECT ' + raceEntryColumns + ',r.name AS race_name,r.groups_json ' +
     'FROM race_entries e JOIN race_events r ON r.id=e.race_id ' +
     'JOIN dispatch_members m ON m.id=e.member_id LEFT JOIN member_profiles p ON p.member_id=e.member_id ' +
@@ -65,10 +65,10 @@ async function memberRacesApi(request, db, method, memberId, account) {
 
 // 後台解除隊員的 LINE 綁定（誤綁處理）。僅超級管理員；不回傳也不經手 line_user_id。
 async function memberLineUnbindApi(db, method, memberId, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
-  requireValue(method === 'DELETE', 405, '此操作不適用。');
+  requireValue(account.role === 'super', 403, msg('common.only_super_admins_can_manage_member'));
+  requireValue(method === 'DELETE', 405, msg('common.action_isnt_available_here'));
   await commitChange(db, sql(db, 'DELETE FROM line_bindings WHERE member_id=? AND ' + actorGuard, memberId, ...actorBindings(account)),
-    account, ['line_binding.removed'], memberId, '此隊員目前沒有 LINE 綁定。');
+    account, ['line_binding.removed'], memberId, msg('members.member_has_no_linked_line'));
   return json({ ok: true });
 }
 
@@ -126,7 +126,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
   // 清單只回報證號有無；完整號碼在開啟單一隊員的賽務資料時才讀取。
   if (memberId && method === 'GET') {
     const row = await sql(db, 'SELECT m.id AS member_id,p.national_id FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
-    requireValue(row, 404, '找不到這位隊員。');
+    requireValue(row, 404, msg('common.member_not_found'));
     return json(row);
   }
   if (memberId && method === 'PUT') {
@@ -136,24 +136,24 @@ async function memberProfileApi(request, db, method, memberId, account) {
     const hasNationalId = Object.hasOwn(body, 'national_id');
     const nationalId = nationalIdOf(body.national_id);
     const member = await sql(db, 'SELECT id,name,nickname,version FROM dispatch_members WHERE id=?', memberId).first();
-    requireValue(member, 404, '找不到這位隊員。');
+    requireValue(member, 404, msg('common.member_not_found'));
     // 姓名屬賽務資料，在此編輯；變更時須帶 member_version，與 profile
     // version 一起守衛，兩筆寫入同批完成，任一版本衝突都不寫入。
     let nameChange = null;
     if (body.name !== undefined) {
-      requireValue(typeof body.name === 'string' && body.name.trim().length <= 100, 400, '姓名最多 100 字。');
+      requireValue(typeof body.name === 'string' && body.name.trim().length <= 100, 400, msg('members.names_can_up_100_characters'));
       const name = body.name.trim();
-      requireValue(name || member.nickname, 400, '姓名與暱稱至少填一項。');
+      requireValue(name || member.nickname, 400, msg('members.enter_at_least_name_nickname'));
       if (name !== member.name) {
-        requireValue(body.member_version === member.version, 409, '隊員一般資料已修改，請重新整理後重試。');
+        requireValue(body.member_version === member.version, 409, msg('members.members_basic_details_have_been_changed'));
         nameChange = name;
       }
     }
     const prior = await sql(db, 'SELECT version FROM member_profiles WHERE member_id=?', memberId).first();
     const now = timestamp();
     const actor = actorBindings(account);
-    if (!prior) requireValue(body.version === undefined || body.version === 0, 409, '隊員資料已修改，請重新整理後重試。');
-    else requireValue(body.version === prior.version, 409, '隊員資料已修改，請重新整理後重試。');
+    if (!prior) requireValue(body.version === undefined || body.version === 0, 409, msg('members.member_record_has_been_changed_refresh'));
+    else requireValue(body.version === prior.version, 409, msg('members.member_record_has_been_changed_refresh'));
     const profileWrite = prior
       ? sql(db,
         'UPDATE member_profiles SET contact=?,emergency_contact_name=?,emergency_contact_phone=?,birthday=?,notes=?,national_id=CASE WHEN ? THEN ? ELSE national_id END,updated_at=?,version=version+1 ' +
@@ -182,11 +182,11 @@ async function memberProfileApi(request, db, method, memberId, account) {
       const results = await db.batch([nameWrite, profileWrite,
         auditAfterWrite(db, account, ['member_profile.updated', 'dispatch.member'], memberId)]);
       requireValue(results[0].meta.changes === 1 && results[1].meta.changes === 1,
-        409, '隊員資料已修改，請重新整理後重試。');
+        409, msg('members.member_record_has_been_changed_refresh'));
     }
     return json({ member_id: memberId, version: (prior?.version ?? 0) + 1, created: !prior,
       member_version: member.version + (nameChange === null ? 0 : 1) }, prior ? 200 : 201);
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 

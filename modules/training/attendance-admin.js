@@ -1,13 +1,13 @@
 // 出席管理：由賽季頁的練習日進入。平常只點例外，再按「完成當日出席紀錄」；完成後改用「更正」。每次點選立即儲存。
 const attendanceView = { detail: null, query: '', filter: 'all', editing: null, addQuery: '' };
-const attendanceLabels = { pending: '待確認', present: '已出席', no_show: '未到', excused: '請假', not_expected: '不需出席', extra: '臨時出席' };
+const attendanceLabels = { pending: t('training.confirm'), present: t('training.present'), no_show: t('training.no_show'), excused: t('training.excused'), not_expected: t('training.not_expected'), extra: t('training.walk_in') };
 const attendanceTones = { pending: 'none', present: 'yes', no_show: 'no', excused: 'maybe', not_expected: 'none', extra: 'yes' };
-const attendanceDayTags = { finalized: '出席已完成', open: '出席待完成', upcoming: '尚未到', cancelled: '已取消', draft: '賽季未啟用' };
+const attendanceDayTags = { finalized: t('training.attendance_final'), open: t('training.attendance_not_final'), upcoming: t('training.upcoming'), cancelled: t('common.cancelled'), draft: t('training.season_not_active') };
 const attendanceKind = entry => entry.status === 'present' && !entry.expected ? 'extra' : entry.status;
 const attendanceChip = kind => `<span class="training-chip" data-response="${attendanceTones[kind]}">${attendanceLabels[kind]}</span>`;
 const attendanceName = member => '#' + String(member.serial_no).padStart(3, '0') + ' ' + esc(member.nickname || member.name);
 const attendancePath = (suffix = '') => '/admin/training/days/' + attendanceView.detail.day.id + '/attendance' + suffix;
-const attendanceRoles = { coach: '教練', helm: '舵手', paddler: '槳手' };
+const attendanceRoles = { coach: t('common.coach'), helm: t('common.steerer'), paddler: t('training.paddler') };
 
 async function showAttendance(id) {
   const panel = document.querySelector('#panel');
@@ -23,19 +23,19 @@ function renderAttendance() {
   const { day, boats, counts } = attendanceView.detail;
   const unlinked = boats.flatMap(boat => boat.unlinked.map(person => boat.name + ' ' + attendanceRoles[person.role] + '「' + person.name + '」'));
   const done = day.state === 'finalized';
-  const intro = { open: '名單來自當日已公布的船次，預設都是待確認。只要標記未到、請假、不需出席與臨時參加的人，再按下方完成。', upcoming: '練習日還沒到，可以先登記請假或加入應到名單；當天之後才能完成。',
-    finalized: '這是正式出席紀錄。之後改船、重新公布都不會影響；需要修改請用「更正」。', cancelled: '練習已取消，不列入出席，也不能登記。', draft: '賽季尚未啟用，不能登記出席。' }[day.state];
+  const intro = { open: t('training.list_comes_from_days_published_boats'), upcoming: t('training.practice_day_hasnt_come_yet_can_2'),
+    finalized: t('training.official_attendance_record_later_boat_changes'), cancelled: t('training.practice_cancelled_isnt_counted_attendance_cant'), draft: t('training.season_isnt_active_yet_so_attendance') }[day.state];
   document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="attendance-back">← ${esc(day.season_name)}</button></p>
-<h2>${dateText(day.practice_date)}出席 <span class="admin-tag">${attendanceDayTags[day.state]}</span></h2>${day.venue ? `<p>${esc(day.venue)}</p>` : ''}<p>${intro}</p>
-${done ? `<p><small>${momentText(day.finalized_at)} 由 ${esc(day.finalized_by ?? '已刪除的帳號')} 完成</small></p>` : ''}
-<p>應到 <strong>${counts.expected}</strong> 人　${attendanceSummary(counts)}</p>
-${unlinked.length ? `<div class="dispatch-warning"><p>以下的人沒有對應隊員主檔，不會列入出席。如果是隊員，請在下方手動加入，或到排船確認對應後重新公布：</p><p>${unlinked.map(esc).join('、')}</p></div>` : ''}
-${!done && !boats.length && ['open', 'upcoming'].includes(day.state) ? '<p>當日沒有已公布的船次，可以手動加入參加的隊員，例如陸上訓練。</p>' : ''}
-<div class="admin-actions"><button type="button" class="subtle" data-action="attendance-reload">重新整理名單</button></div></section>
-<section class="admin-card"><h2>${done ? '出席紀錄' : '當日名單'}</h2><div class="admin-form"><label>搜尋編號或暱稱<input id="attendance-query" type="search" value="${esc(attendanceView.query)}" autocomplete="off"></label>
-<label>顯示<select id="attendance-filter">${Object.entries({ all: '全部', exception: '只看例外與臨時', ...attendanceLabels }).map(([key, label]) => `<option value="${key}" ${attendanceView.filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div id="attendance-entries"></div></section>
-${['open', 'upcoming', 'finalized'].includes(day.state) ? `<section class="admin-card"><h2>${done ? '補登隊員' : '加入名單外的隊員'}</h2><p><small>${done ? '補登會記在操作紀錄。' : '臨時參加、沒有排船但有來，或參加陸上訓練的隊員。'}</small></p><div class="admin-form"><label>搜尋編號或暱稱<input id="attendance-add-query" type="search" value="${esc(attendanceView.addQuery)}" autocomplete="off"></label></div><div id="attendance-others"></div></section>` : ''}
-${day.state === 'open' ? `<section class="admin-card attendance-finish"><h2>完成當日出席紀錄</h2><p>完成後，<strong>${counts.pending}</strong> 位待確認的人會記為已出席，其他人依標記儲存。</p><div class="admin-actions"><button type="button" data-action="attendance-finalize">完成當日出席紀錄</button></div></section>` : ''}`;
+<h2>${t('training.attendance_for_practice_date', { practice_date: dateText(day.practice_date) })} <span class="admin-tag">${attendanceDayTags[day.state]}</span></h2>${day.venue ? `<p>${esc(day.venue)}</p>` : ''}<p>${intro}</p>
+${done ? `<p><small>${t('training.finalized_finalized_at_by_finalized_by', { finalized_at: momentText(day.finalized_at), finalized_by: esc(day.finalized_by ?? t('training.deleted_account')) })}</small></p>` : ''}
+<p>${t('training.expected_expected_attendance_summary', { expected: counts.expected, attendance_summary: attendanceSummary(counts) })}</p>
+${unlinked.length ? `<div class="dispatch-warning"><p>${t('training.these_people_arent_matched_member_record')}</p><p>${unlinked.map(esc).join(punct.list)}</p></div>` : ''}
+${!done && !boats.length && ['open', 'upcoming'].includes(day.state) ? '<p>' + t('training.no_boats_were_published_for_day') + '</p>' : ''}
+<div class="admin-actions"><button type="button" class="subtle" data-action="attendance-reload">${t('training.reload_list')}</button></div></section>
+<section class="admin-card"><h2>${done ? t('training.attendance_record') : t('training.todays_list')}</h2><div class="admin-form"><label>${t('common.search_by_number_nickname')}<input id="attendance-query" type="search" value="${esc(attendanceView.query)}" autocomplete="off"></label>
+<label>${t('common.show')}<select id="attendance-filter">${Object.entries({ all: t('common.all'), exception: t('training.exceptions_walk_ins_only'), ...attendanceLabels }).map(([key, label]) => `<option value="${key}" ${attendanceView.filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div id="attendance-entries"></div></section>
+${['open', 'upcoming', 'finalized'].includes(day.state) ? `<section class="admin-card"><h2>${done ? t('training.add_missed_member') : t('training.add_someone_not_on_list')}</h2><p><small>${done ? t('training.late_additions_recorded_in_activity_log') : t('training.for_walk_ins_members_who_came')}</small></p><div class="admin-form"><label>${t('common.search_by_number_nickname')}<input id="attendance-add-query" type="search" value="${esc(attendanceView.addQuery)}" autocomplete="off"></label></div><div id="attendance-others"></div></section>` : ''}
+${day.state === 'open' ? `<section class="admin-card attendance-finish"><h2>${t('common.finalize_days_attendance')}</h2><p>${t('training.after_finalize_pending_still_confirm_will', { pending: counts.pending })}</p><div class="admin-actions"><button type="button" data-action="attendance-finalize">${t('common.finalize_days_attendance')}</button></div></section>` : ''}`;
   renderAttendanceEntries();
   renderAttendanceOthers();
 }
@@ -43,8 +43,8 @@ ${day.state === 'open' ? `<section class="admin-card attendance-finish"><h2>完�
 function attendanceEditor(entry) {
   const done = attendanceView.detail.day.state === 'finalized';
   return `<form class="admin-form" data-form="attendance-edit" data-id="${esc(entry.member_id)}">
-${done ? `<label>更正為<select name="kind">${['present', 'extra', 'no_show', 'excused', 'not_expected'].map(key => `<option value="${key}" ${attendanceKind(entry) === key ? 'selected' : ''}>${{ present: '已出席（應到）', extra: '臨時出席（非應到）' }[key] ?? attendanceLabels[key]}</option>`).join('')}</select></label>` : ''}
-<label>備註（只有訓練幹部看得到）<input name="note" maxlength="200" value="${esc(entry.note)}" autocomplete="off"></label><div class="admin-actions"><button>${done ? '儲存更正' : '儲存備註'}</button><button type="button" class="subtle" data-action="attendance-edit" data-id="">取消</button></div></form>`;
+${done ? `<label>${t('training.correct')}<select name="kind">${['present', 'extra', 'no_show', 'excused', 'not_expected'].map(key => `<option value="${key}" ${attendanceKind(entry) === key ? 'selected' : ''}>${{ present: t('training.present_expected'), extra: t('training.walk_in_not_expected') }[key] ?? attendanceLabels[key]}</option>`).join('')}</select></label>` : ''}
+<label>${t('training.notes_training_staff_only')}<input name="note" maxlength="200" value="${esc(entry.note)}" autocomplete="off"></label><div class="admin-actions"><button>${done ? t('common.save_correction') : t('training.save_note')}</button><button type="button" class="subtle" data-action="attendance-edit" data-id="">${t('common.cancel')}</button></div></form>`;
 }
 
 const attendanceMatch = (member, query) => !query || (String(member.serial_no).padStart(3, '0') + ' ' + member.nickname + ' ' + member.name).toLowerCase().includes(query);
@@ -57,11 +57,11 @@ function renderAttendanceEntries() {
   const query = attendanceView.query.trim().toLowerCase();
   const shown = entries.filter(entry => attendanceMatch(entry, query) && (attendanceView.filter === 'all' || (attendanceView.filter === 'exception' ? !['pending', 'present'].includes(attendanceKind(entry)) : attendanceKind(entry) === attendanceView.filter)));
   const mark = (entry, status, label) => `<button type="button" class="subtle" data-action="attendance-mark" data-id="${esc(entry.member_id)}" data-status="${status}" aria-pressed="${entry.status === status}">${label}</button>`;
-  target.innerHTML = shown.length ? `<p>${shown.length} 人</p><ul class="admin-list attendance-list">${shown.map(entry => `<li><div class="attendance-head"><strong>${attendanceName(entry)}</strong> ${attendanceChip(attendanceKind(entry))}${[!entry.active && '已停用', entry.source === 'manual' && '手動加入', entry.corrected && '曾更正', !entry.on_roster && entry.source === 'roster' && editable && '已不在公布的船次'].filter(Boolean).map(text => `<span class="admin-tag">${text}</span>`).join('')}</div>
-${entry.places.length && editable ? `<p><small>${entry.places.map(place => place.starts + ' ' + esc(place.boat) + ' ' + attendanceRoles[place.role]).join('、')}</small></p>` : ''}${entry.note ? `<p><small>備註：${esc(entry.note)}</small></p>` : ''}
-${attendanceView.editing === entry.member_id ? attendanceEditor(entry) : editable ? `<div class="attendance-marks" role="group" aria-label="${attendanceName(entry)}的出席">${day.state === 'open' ? mark(entry, 'no_show', '未到') : ''}${mark(entry, 'excused', '請假')}${mark(entry, 'not_expected', '不需出席')}${entry.on_roster || ['no_show', 'excused', 'not_expected'].includes(entry.status) ? `<button type="button" class="subtle" data-action="attendance-mark" data-id="${esc(entry.member_id)}" data-status="pending" ${entry.status === 'pending' ? 'disabled' : ''}>恢復</button>` : ''}
-${entry.on_roster ? '' : `<button type="button" class="subtle" data-action="attendance-remove" data-id="${esc(entry.member_id)}">移出名單</button>`}<button type="button" class="subtle" data-action="attendance-edit" data-id="${esc(entry.member_id)}">備註</button></div>`
-    : day.state === 'finalized' ? `<div class="attendance-marks"><button type="button" class="subtle" data-action="attendance-edit" data-id="${esc(entry.member_id)}">更正</button></div>` : ''}</li>`).join('')}</ul>` : `<p>${entries.length ? '沒有符合的隊員。' : '目前沒有名單。'}</p>`;
+  target.innerHTML = shown.length ? `<p>${t('common.count_person', { count: shown.length })}</p><ul class="admin-list attendance-list">${shown.map(entry => `<li><div class="attendance-head"><strong>${attendanceName(entry)}</strong> ${attendanceChip(attendanceKind(entry))}${[!entry.active && t('common.inactive'), entry.source === 'manual' && t('training.added_manually'), entry.corrected && t('training.corrected'), !entry.on_roster && entry.source === 'roster' && editable && t('training.no_longer_in_published_boat')].filter(Boolean).map(text => `<span class="admin-tag">${text}</span>`).join('')}</div>
+${entry.places.length && editable ? `<p><small>${entry.places.map(place => place.starts + ' ' + esc(place.boat) + ' ' + attendanceRoles[place.role]).join(punct.list)}</small></p>` : ''}${entry.note ? `<p><small>${t('common.note_note', { note: esc(entry.note) })}</small></p>` : ''}
+${attendanceView.editing === entry.member_id ? attendanceEditor(entry) : editable ? `<div class="attendance-marks" role="group" aria-label="${t('training.attendance_for_attendance_name', { attendance_name: attendanceName(entry) })}">${day.state === 'open' ? mark(entry, 'no_show', t('training.no_show')) : ''}${mark(entry, 'excused', t('training.excused'))}${mark(entry, 'not_expected', t('training.not_expected'))}${entry.on_roster || ['no_show', 'excused', 'not_expected'].includes(entry.status) ? `<button type="button" class="subtle" data-action="attendance-mark" data-id="${esc(entry.member_id)}" data-status="pending" ${entry.status === 'pending' ? 'disabled' : ''}>${t('training.undo')}</button>` : ''}
+${entry.on_roster ? '' : `<button type="button" class="subtle" data-action="attendance-remove" data-id="${esc(entry.member_id)}">${t('common.remove_from_list')}</button>`}<button type="button" class="subtle" data-action="attendance-edit" data-id="${esc(entry.member_id)}">${t('common.notes')}</button></div>`
+    : day.state === 'finalized' ? `<div class="attendance-marks"><button type="button" class="subtle" data-action="attendance-edit" data-id="${esc(entry.member_id)}">${t('training.correct_2')}</button></div>` : ''}</li>`).join('')}</ul>` : `<p>${entries.length ? t('training.no_matching_members') : t('training.list_empty')}</p>`;
 }
 
 function renderAttendanceOthers() {
@@ -69,11 +69,11 @@ function renderAttendanceOthers() {
   if (!target) return;
   const { day, others } = attendanceView.detail;
   const query = attendanceView.addQuery.trim().toLowerCase();
-  if (!query) { target.innerHTML = '<p><small>輸入後會列出不在名單上的隊員。</small></p>'; return; }
+  if (!query) { target.innerHTML = '<p><small>' + t('training.type_find_members_who_arent_on') + '</small></p>'; return; }
   const shown = others.filter(member => member.active && attendanceMatch(member, query));
   const add = (member, kind, label) => `<button type="button" class="subtle" data-action="attendance-add" data-id="${esc(member.member_id)}" data-kind="${kind}">${label}</button>`;
-  target.innerHTML = shown.length ? `<ul class="admin-list attendance-list">${shown.slice(0, 20).map(member => `<li><strong>${attendanceName(member)}</strong><div class="attendance-marks">${day.state === 'upcoming' ? add(member, 'expected', '列入應到') + add(member, 'excused', '登記請假')
-    : add(member, 'extra', '臨時參加（已到）') + (day.state === 'finalized' ? add(member, 'present', '應到且已出席') + add(member, 'no_show', '應到未到') + add(member, 'excused', '應到但請假') : add(member, 'expected', '列入應到'))}</div></li>`).join('')}</ul>${shown.length > 20 ? '<p><small>結果較多，請輸入更完整的編號或暱稱。</small></p>' : ''}` : '<p>找不到不在名單上的隊員；停用的隊員不能加入。</p>';
+  target.innerHTML = shown.length ? `<ul class="admin-list attendance-list">${shown.slice(0, 20).map(member => `<li><strong>${attendanceName(member)}</strong><div class="attendance-marks">${day.state === 'upcoming' ? add(member, 'expected', t('training.add_as_expected')) + add(member, 'excused', t('training.record_as_excused'))
+    : add(member, 'extra', t('training.walk_in_came')) + (day.state === 'finalized' ? add(member, 'present', t('training.expected_came')) + add(member, 'no_show', t('training.expected_no_show')) + add(member, 'excused', t('training.expected_excused')) : add(member, 'expected', t('training.add_as_expected')))}</div></li>`).join('')}</ul>${shown.length > 20 ? '<p><small>' + t('training.too_many_results_type_fuller_number') + '</small></p>' : ''}` : '<p>' + t('training.no_members_outside_list_were_found') + '</p>';
 }
 
 // kind 為畫面上的分類；extra 是非應到但已出席，expected 是列入應到、待確認。
@@ -92,7 +92,7 @@ async function saveAttendanceItem(id, change, text) {
   }
   attendanceView.editing = null;
   renderAttendance();
-  message('「' + (member.nickname || member.name) + '」' + text);
+  message((member.nickname || member.name) + punct.colon + text);
 }
 
 // 名單很長時頁首的訊息可能在畫面外：失敗時捲回頁首，成功時由該列的標籤直接反映。
@@ -107,32 +107,32 @@ async function attendanceAction(action, id, button) {
   switch (action) {
     case 'attendance-open': Object.assign(attendanceView, { query: '', addQuery: '', filter: 'all' }); trainingState.attendance = id; await showAttendance(id); break;
     case 'attendance-back': trainingState.attendance = null; attendanceView.detail = null; await showTraining(); break;
-    case 'attendance-reload': await showAttendance(detail.day.id); message('已載入最新名單。'); break;
+    case 'attendance-reload': await showAttendance(detail.day.id); message(t('training.latest_list_loaded')); break;
     case 'attendance-mark': {
       const { status } = button.dataset;
       const next = entry.status === status ? 'pending' : status; // 再點一次即取消
-      await saveAttendanceItem(id, { status: next, ...(next === 'pending' ? { note: '' } : {}) }, next === 'pending' ? '已恢復為待確認。' : '已標記為' + attendanceLabels[next] + '。');
+      await saveAttendanceItem(id, { status: next, ...(next === 'pending' ? { note: '' } : {}) }, next === 'pending' ? t('training.set_back_confirm') : t('training.marked_as_attendance_labels', { attendance_labels: attendanceLabels[next] }));
       document.querySelector(`#attendance-entries [data-id="${CSS.escape(id)}"][data-status="${status}"]`)?.focus({ preventScroll: true });
       break;
     }
-    case 'attendance-remove': await saveAttendanceItem(id, { status: null }, '已移出名單。'); break;
+    case 'attendance-remove': await saveAttendanceItem(id, { status: null }, t('common.removed_from_list')); break;
     case 'attendance-add': {
       const { kind } = button.dataset;
       const { state } = detail.day;
-      if (state === 'finalized' && !confirm('當日紀錄已完成。確定補登「' + button.textContent + '」？')) break;
+      if (state === 'finalized' && !confirm(t('training.days_record_already_final_add_text_content', { text_content: button.textContent }))) break;
       attendanceView.addQuery = '';
-      await saveAttendanceItem(id, attendanceStatus(kind), '已加入：' + button.textContent + '。');
+      await saveAttendanceItem(id, attendanceStatus(kind), t('training.added_text_content', { text_content: button.textContent }));
       break;
     }
     case 'attendance-edit': attendanceView.editing = id || null; renderAttendanceEntries(); document.querySelector('form[data-form="attendance-edit"] [name="note"]')?.focus({ preventScroll: true }); break;
     case 'attendance-finalize': {
       const { counts, day } = detail;
-      const lines = ['已出席（應到）' + (counts.pending + counts.present), ...['no_show', 'excused', 'extra', 'not_expected'].filter(key => counts[key]).map(key => attendanceLabels[key] + ' ' + counts[key])];
-      if (!confirm('完成 ' + dateText(day.practice_date) + '的出席紀錄？\n\n' + lines.join('\n') + '\n\n完成後會成為正式紀錄，之後只能逐筆更正。')) break;
+      const lines = [t('training.present_expected_pending', { pending: counts.pending + counts.present }), ...['no_show', 'excused', 'extra', 'not_expected'].filter(key => counts[key]).map(key => attendanceLabels[key] + ' ' + counts[key])];
+      if (!confirm(t('training.finalize_attendance_for_practice_date_lines_beco', { practice_date: dateText(day.practice_date), lines: lines.join('\n') }))) break;
       try { attendanceView.detail = await api(attendancePath('/finalize'), 'POST', { version: day.version, roster_key: detail.roster_key }); }
       catch (error) { if (error.status === 409) await showAttendance(day.id); throw error; }
       renderAttendance();
-      message('當日出席紀錄已完成。');
+      message(t('training.days_attendance_final'));
       break;
     }
   }
@@ -140,9 +140,9 @@ async function attendanceAction(action, id, button) {
 
 async function attendanceAdminSubmit(form, data, id) {
   const entry = attendanceView.detail.entries.find(item => item.member_id === id);
-  if (!data.kind) return saveAttendanceItem(id, { status: entry.status, expected: entry.expected, note: data.note }, '的備註已儲存。');
-  if (!confirm('更正「' + (entry.nickname || entry.name) + '」：' + attendanceLabels[attendanceKind(entry)] + ' → ' + attendanceLabels[data.kind] + '？')) return;
-  await saveAttendanceItem(id, { ...attendanceStatus(data.kind), note: data.note }, '已更正為' + attendanceLabels[data.kind] + '。');
+  if (!data.kind) return saveAttendanceItem(id, { status: entry.status, expected: entry.expected, note: data.note }, t('training.note_saved'));
+  if (!confirm(t('training.correct_nickname_attendance_labels_attendance_la', { nickname: entry.nickname || entry.name, attendance_labels: attendanceLabels[attendanceKind(entry)], attendance_labels2: attendanceLabels[data.kind] }))) return;
+  await saveAttendanceItem(id, { ...attendanceStatus(data.kind), note: data.note }, t('training.corrected_attendance_labels', { attendance_labels: attendanceLabels[data.kind] }));
 }
 
 function attendanceAdminInput(target) {
@@ -156,5 +156,5 @@ function attendanceAdminChange(target) {
 // 賽季頁上方：已到日期但還沒完成的紀錄。
 function attendanceDue(days) {
   const due = days.filter(day => day.attendance_state === 'open');
-  return due.length ? `<section class="admin-card"><h2>待完成的出席紀錄（${due.length}）</h2><p><small>完成前不會列入出席，也不會算成缺席。</small></p><div class="admin-actions">${due.slice(-12).map(day => `<button type="button" data-action="attendance-open" data-id="${day.id}">${dateText(day.practice_date)}</button>`).join('')}</div>${due.length > 12 ? '<p><small>只列最近 12 日，其他請從下方練習日進入。</small></p>' : ''}</section>` : '';
+  return due.length ? `<section class="admin-card"><h2>${t('training.attendance_finalize_count', { count: due.length })}</h2><p><small>${t('training.until_finalized_these_days_arent_counted')}</small></p><div class="admin-actions">${due.slice(-12).map(day => `<button type="button" data-action="attendance-open" data-id="${day.id}">${dateText(day.practice_date)}</button>`).join('')}</div>${due.length > 12 ? '<p><small>' + t('training.only_latest_12_days_listed_open') + '</small></p>' : ''}</section>` : '';
 }

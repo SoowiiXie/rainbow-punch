@@ -118,7 +118,7 @@ async function lineLoginCallback(request, env, url) {
 }
 
 async function lineLoginRoute(request, env, url) {
-  if (request.method !== 'GET') return json({ error: '此操作不適用。' }, 405);
+  if (request.method !== 'GET') return errorResponse(msg('common.action_isnt_available_here'), 405, request);
   return url.pathname === lineLoginCallbackPath ? lineLoginCallback(request, env, url) : lineLoginStart(request, env, url);
 }
 

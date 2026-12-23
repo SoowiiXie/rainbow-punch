@@ -26,8 +26,8 @@ async function manageNotices(db, method, id, account, body) {
   }
   if (id && ['PATCH', 'DELETE'].includes(method)) {
     const prior = await sql(db, 'SELECT ' + noticeFields + ' FROM notices WHERE id = ?', id).first();
-    requireValue(prior, 404, '找不到公告。');
-    if (body.expectedUpdatedAt !== undefined) requireValue(body.expectedUpdatedAt === prior.updated_at, 409, '公告已修改，請重新查詢。');
+    requireValue(prior, 404, msg('notices.notice_not_found'));
+    if (body.expectedUpdatedAt !== undefined) requireValue(body.expectedUpdatedAt === prior.updated_at, 409, msg('notices.notice_has_been_changed_search_again'));
     const key = [id, prior.updated_at, ...actor];
     if (method === 'DELETE') {
       await commitChange(db, sql(db, 'DELETE FROM notices WHERE id = ? AND updated_at = ? AND ' + actorGuard, ...key), account, ['notice.deleted'], id);
@@ -43,6 +43,6 @@ async function manageNotices(db, method, id, account, body) {
     }
     return json({ ok: true });
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 

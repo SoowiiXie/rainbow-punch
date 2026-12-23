@@ -11,10 +11,10 @@ function linkCandidates(name, members) {
 
 // keep：原本就在這些船上的隊員 id；停用隊員只能保留，不能新排。
 function boatData(body, members, keep = new Set()) {
-  const name = requiredText(body.name, 100, '船次名稱');
+  const name = requiredText(body.name, 100, msg('dispatch.boat_name'));
   const rows = Number(body.rows);
-  requireValue(Number.isInteger(rows) && rows >= 1 && rows <= 30, 400, '座位排數須為 1–30。');
-  requireValue(Array.isArray(body.seats) && body.seats.length <= 60, 400, '座位資料格式或數量有誤。');
+  requireValue(Number.isInteger(rows) && rows >= 1 && rows <= 30, 400, msg('dispatch.rows_must_between_1_30'));
+  requireValue(Array.isArray(body.seats) && body.seats.length <= 60, 400, msg('dispatch.invalid_seat_data_number_seats'));
   const positions = new Set();
   const roster = new Set();
   const warnings = [];
@@ -23,50 +23,50 @@ function boatData(body, members, keep = new Set()) {
   const unlinked = [];
   // 回傳 [顯示名稱, 隊員 id 或 null]。已對應且填的是主檔真名時，改以暱稱顯示。
   const identity = (rawName, rawId, slot, label) => {
-    const id = shortText(rawId, label + ' 隊員識別');
+    const id = shortText(rawId, msg('dispatch.label_member_id', { label }));
     const member = memberMap.get(id);
-    requireValue(!id || member, 400, label + ' 指定的隊員主檔不存在。');
+    requireValue(!id || member, 400, msg('dispatch.member_record_chosen_for_label_doesnt', { label }));
     const name = rawName || (member && ['coach', 'helm'].includes(slot) ? member.nickname || member.name : '');
     if (!member) {
       const candidates = name ? linkCandidates(name, members) : [];
       if (name && (candidates.length || !['coach', 'helm'].includes(slot))) unlinked.push({ slot, name, candidates });
       return [name, null];
     }
-    requireValue(member.active || keep.has(id), 400, label + '「' + memberLabel(member) + '」已停用，不能新排入船次。');
-    if (name && !memberAliases(member).includes(normalizeName(name))) warnings.push(label + '「' + name + '」與對應的隊員 ' + memberLabel(member) + ' 名稱不同，請確認。');
+    requireValue(member.active || keep.has(id), 400, msg('dispatch.label_member_label_inactive_cant_newly_seated', { label, member_label: memberLabel(member) }));
+    if (name && !memberAliases(member).includes(normalizeName(name))) warnings.push(msg('dispatch.label_name_doesnt_match_linked_member', { label, name, member: memberLabel(member) }));
     return [name && member.nickname && normalizeName(name) === normalizeName(member.name) ? member.nickname : name, id];
   };
   for (const input of body.seats) {
-    requireValue(input && typeof input === 'object', 400, '座位資料格式有誤。');
+    requireValue(input && typeof input === 'object', 400, msg('dispatch.invalid_seat_data'));
     const row = Number(input.row);
     const side = input.side;
     const key = side + row;
-    requireValue(['L', 'R'].includes(side) && Number.isInteger(row) && row >= 1 && row <= rows, 400, '有座位落在有效排數以外。');
-    requireValue(!positions.has(key), 400, '重複座位 ' + key + '。');
+    requireValue(['L', 'R'].includes(side) && Number.isInteger(row) && row >= 1 && row <= rows, 400, msg('dispatch.some_seats_outside_available_rows'));
+    requireValue(!positions.has(key), 400, msg('dispatch.seat_key_repeated', { key }));
     positions.add(key);
-    const [name, memberId] = identity(shortText(input.name, key + ' 姓名'), input.memberId, key, key);
+    const [name, memberId] = identity(shortText(input.name, msg('dispatch.key_name', { key })), input.memberId, key, key);
     const weight = decimalWeight(input.weight, key);
     const preference = preferenceOf(input.preference, key);
-    const notes = shortText(input.notes, key + ' 備註', 300);
+    const notes = shortText(input.notes, msg('dispatch.key_notes', { key }), 300);
     if (!name) {
-      requireValue(!memberId && weight === null && !preference && !input.other && !notes, 400, key + ' 有資料但缺少隊員名稱。');
+      requireValue(!memberId && weight === null && !preference && !input.other && !notes, 400, msg('dispatch.key_has_data_but_no_member', { key }));
       continue;
     }
     const paddler = memberId ? 'member:' + memberId : 'name:' + normalizeName(name);
-    requireValue(!roster.has(paddler), 400, '同一艘船重複安排「' + name + '」。');
+    requireValue(!roster.has(paddler), 400, msg('dispatch.name_seated_twice_in_same_boat', { name }));
     roster.add(paddler);
     if ((preference === 'L' && side === 'R') || (preference === 'R' && side === 'L') ||
-      (preference === 'L>R' && side === 'R') || (preference === 'R>L' && side === 'L')) warnings.push(key + '「' + name + '」與槳側偏好不同。');
+      (preference === 'L>R' && side === 'R') || (preference === 'R>L' && side === 'L')) warnings.push(msg('dispatch.key_name_isnt_on_their_preferred', { key, name }));
     seats.push({ side, row, name, nameKey: normalizeName(name), memberId, paddler, weight, preference, other: input.other === true, notes });
   }
-  const [coach, coachId] = identity(shortText(body.coach, '教練'), body.coachId, 'coach', '教練');
-  const [helm, helmId] = identity(shortText(body.helm, '舵手'), body.helmId, 'helm', '舵手');
-  requireValue(!helmId || !roster.has('member:' + helmId), 400, '「' + helm + '」同時排在舵手與槳手座位。');
-  if (unlinked.length) warnings.push(unlinked.length + ' 人尚未對應隊員主檔（' + unlinked.slice(0, 5).map(item => item.name).join('、') + (unlinked.length > 5 ? '…' : '') + '），公布後本人看不到這艘船。');
-  return { details: { name, rows, kind: shortText(body.kind, '船型'), training: shortText(body.training, '訓練'),
-    coach, coachId, warmup: shortText(body.warmup, '熱身'), helm, helmId,
-    helmWeight: decimalWeight(body.helmWeight, '舵手'), helmPreference: preferenceOf(body.helmPreference, '舵手'),
-    notes: shortText(body.notes, '船次備註', 1200) }, seats, warnings, unlinked };
+  const [coach, coachId] = identity(shortText(body.coach, msg('common.coach')), body.coachId, 'coach', msg('common.coach'));
+  const [helm, helmId] = identity(shortText(body.helm, msg('common.steerer')), body.helmId, 'helm', msg('common.steerer'));
+  requireValue(!helmId || !roster.has('member:' + helmId), 400, msg('dispatch.helm_both_steerer_paddler', { helm }));
+  if (unlinked.length) warnings.push(msg('dispatch.count_person_isnt_matched_member_record', { count: unlinked.length, names: [...unlinked.slice(0, 5).map(item => item.name), ...(unlinked.length > 5 ? ['…'] : [])] }));
+  return { details: { name, rows, kind: shortText(body.kind, msg('dispatch.boat_type')), training: shortText(body.training, msg('dispatch.training')),
+    coach, coachId, warmup: shortText(body.warmup, msg('dispatch.warm_up')), helm, helmId,
+    helmWeight: decimalWeight(body.helmWeight, msg('common.steerer')), helmPreference: preferenceOf(body.helmPreference, msg('common.steerer')),
+    notes: shortText(body.notes, msg('dispatch.boat_notes'), 1200) }, seats, warnings, unlinked };
 }
 
 // ---- 時段重疊 ----
@@ -92,7 +92,7 @@ const publishedClashSql = `SELECT json_extract(r.value,'$.owner') AS owner,json_
   JOIN dispatch_boats b ON b.id NOT IN (SELECT value FROM json_each(?)) JOIN dispatch_publications p ON p.id=b.snapshot_id AND p.visible=1
   WHERE ${publishedField('practice.date')}=json_extract(r.value,'$.date') AND ${publishedField('practice.starts')}<json_extract(r.value,'$.ends') AND ${publishedField('practice.ends')}>json_extract(r.value,'$.starts')
     AND ${occupantMatch(publishedField('boat.helmId'), "json_each(p.data,'$.boat.seats')")}`;
-const clashText = ({ person, boat, starts, ends }) => '「' + person + '」已在重疊時段的「' + boat + '」（' + starts + '–' + ends + '）';
+const clashText = ({ person, boat, starts, ends }) => msg('dispatch.person_already_in_boat_at_overlapping', { person, boat, time: starts + '–' + ends });
 
 async function setting(db, key) {
   return (await sql(db, 'SELECT value FROM site_settings WHERE key=?', key).first())?.value;

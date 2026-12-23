@@ -13,3 +13,5 @@
 - 新加入名單的隊員會收到站內通知（`notify()`，type `race.enrolled`）；重複儲存與設定組別不通知；移出名單只有已連結活動的賽事會通知本人。
 - MCP race_query / race_manage 不回傳敏感個資或附件。測試 npm run test:races；實際表單由站主驗收。
 - 業務規劃：[賽事規劃](../../docs/race-registration-plan.md)、[上線清單](../../docs/race-registration-launch-checklist.md)。
+
+新賽事預填的船別（公開組、混合組、女子組）會存進資料庫，不隨介面語言翻譯（7-11）。

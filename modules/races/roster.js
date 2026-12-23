@@ -8,7 +8,7 @@ async function saveRaceRoster(env, race, { add = [], remove = [], entryId, feeOp
   let removed;
   if (race.activity_id) {
     const activity = await activityRow(db, race.activity_id);
-    requireValue(activity.status !== 'cancelled', 409, '活動已取消，名單保留供查詢，不能再增減。');
+    requireValue(activity.status !== 'cancelled', 409, msg('common.activity_was_cancelled_list_kept_for'));
     const changes = await saveRegistrations(db, account, activity, [...add.map(member_id => ({ member_id, status: 'joined', entry_id: entryId, fee_option_id: feeOptionId })), ...remove.map(member_id => ({ member_id, status: 'declined' }))],
       { source: account === siteMcpActor ? 'mcp' : 'staff', condition, bindings });
     [added, removed] = ['joined', 'declined'].map(status => changes.filter(item => item.status === status).map(item => item.member_id));
@@ -26,7 +26,7 @@ async function saveRaceRoster(env, race, { add = [], remove = [], entryId, feeOp
         race.id, now, now, now, JSON.stringify(add.map(member => [entryId ?? crypto.randomUUID(), member])), ...guardBindings),
       audited('race_entry.created'),
     ]);
-    requireValue(results[0].meta.changes === remove.length && results[2].meta.changes === add.length, 409, '名單已在其他地方更新，請重新整理後確認。');
+    requireValue(results[0].meta.changes === remove.length && results[2].meta.changes === add.length, 409, msg('races.list_was_updated_somewhere_else_refresh'));
     [added, removed] = [add, remove];
   }
   if (added.length) await notify(env, { members: added, type: 'race.enrolled', title: '你已被加入賽事名單',

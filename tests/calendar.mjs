@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
 
 const RealDate = Date;
@@ -13,8 +14,8 @@ globalThis.Date = class extends RealDate { constructor(...args) { super(...(args
 const utc = local => new RealDate(local + ':00+08:00').toISOString();
 
 const root = new URL('../', import.meta.url);
-const source = readFileSync(new URL('dist/server/index.js', root), 'utf8') + '\nexport { calendarProviders, calendarFile, calendarExport };';
-const { default: worker, calendarProviders, calendarFile, calendarExport } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const source = readFileSync(new URL('dist/server/index.js', root), 'utf8') + '\nexport { calendarProviders, calendarFile, calendarExport, translator };';
+const { default: worker, calendarProviders, calendarFile, calendarExport, translator } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys=ON');
 for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
@@ -157,12 +158,12 @@ assert.doesNotMatch(file.text, /VTIMEZONE/);
 for (const links of view.entries.map(item => item.export).filter(Boolean)) for (const text of [decodeURIComponent(links.google), unfold((await ics(links)).text).join('\n')]) assert.doesNotMatch(text, /彩虹|重擊|rainbow|春酒|集訓|春季賽|暱稱|合成|61\.5|test\.invalid|workers\.dev|備註|帶水/i);
 // 只有開始時間不補結束時間；跨日缺結束時間改為全天並註明；長文字依位元組折行；換行與控制字元不破壞格式。
 const make = fields => ({ key: 'activity:x', source: 'activity', date: '2027-03-01', endDate: '2027-03-01', startsAt: null, endsAt: null, allDay: true, title: 't', location: '', status: 'published', ...fields });
-const lines = fields => unfold(calendarFile(make(fields), '2027-01-01T00:00:00.000Z'));
+const lines = fields => unfold(calendarFile(make(fields), '2027-01-01T00:00:00.000Z', translator('zh-TW')));
 assert.ok(!lines({ allDay: false, startsAt: '10:00' }).some(line => line.startsWith('DTEND')));
 assert.match(lines({ allDay: false, startsAt: '10:00' }).join('\n'), /結束時間未定/);
 assert.match(lines({ allDay: false, startsAt: '10:00', endDate: '2027-03-03' }).join('\n'), /DTSTART;VALUE=DATE:20270301\nDTEND;VALUE=DATE:20270304[\s\S]*開始時間 10:00/);
 assert.match(lines({ allDay: false, startsAt: '22:00', endsAt: '02:00', endDate: '2027-03-02' }).join('\n'), /20270301T220000\nDTEND;TZID=Asia\/Taipei:20270302T020000/);
-const long = calendarFile(make({ location: '很長的地點'.repeat(20) + '\nEND:VEVENT\u0007' }), '2027-01-01T00:00:00.000Z');
+const long = calendarFile(make({ location: '很長的地點'.repeat(20) + '\nEND:VEVENT\u0007' }), '2027-01-01T00:00:00.000Z', translator('zh-TW'));
 assert.ok(long.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
 assert.ok(unfold(long).includes('LOCATION:' + '很長的地點'.repeat(20) + '\\nEND:VEVENT'));
 await fill('one', 5, 'no', 0);
@@ -195,7 +196,8 @@ const script = (await call(null, '/calendar.js', 200)).text;
 assert.match(script, /rel="noopener noreferrer"/);
 // 同一頁載入活動與行事曆兩支腳本不會重複宣告（7-7 首頁會用到）。
 const context = vm.createContext({ document: { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, window: {}, URL, location: { href: 'https://test.invalid/' } });
+vm.runInContext(browserI18n(), context);
 for (const path of ['/activities.js', '/calendar.js']) vm.runInContext((await call(null, path, 200)).text, context);
 assert.equal(typeof context.window.rpCalendar.mount, 'function');
-assert.equal(calendarExport(make({ status: 'cancelled' }), '2027-01-01'), null);
+assert.equal(calendarExport(make({ status: 'cancelled' }), '2027-01-01', translator('zh-TW')), null);
 console.log('通過：行事曆來源合併、本人隔離、四種意願、跨月與同日多事件、賽事不重複、台灣時區、Google 連結與 ICS、船次來源相容。');

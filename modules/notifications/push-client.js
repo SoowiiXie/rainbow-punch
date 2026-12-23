@@ -9,7 +9,7 @@ const devicePush = (() => {
   async function api(path = '', body) {
     const response = await fetch('/api/push' + path, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error ?? '推播設定失敗，請稍後再試。');
+    if (!response.ok) throw new Error(i18nError(data, t('notifications.couldnt_set_up_push_try_again')));
     return data;
   }
   const current = async () => supported ? (await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription()) ?? null : null;
@@ -64,18 +64,18 @@ const devicePush = (() => {
     await (await current())?.unsubscribe();
   }
 
-  const privacy = `<p>通知只會顯示「隊務通知」，不含隊名、姓名或內容。${installed ? '' : '<strong>直接用瀏覽器啟用時，系統可能在通知上顯示本站網址（網址含隊名英文）</strong>；較在意隱私的話，請先加入主畫面，從「隊務」圖示開啟後再啟用。'}</p>`;
-  const others = () => state.devices > (state.enabled ? 1 : 0) ? `<p>你的帳號共有 ${state.devices} 台裝置啟用。<button type="button" class="subtle" data-push="disableAll">全部停用</button></p>` : '';
+  const privacy = `<p>${t('notifications.notification_only_says_team_notice_without')}${installed ? '' : t('notifications.if_enable_directly_in_browser_system')}</p>`;
+  const others = () => state.devices > (state.enabled ? 1 : 0) ? `<p>${t('notifications.push_on_for_devices_device_on', { devices: state.devices })}<button type="button" class="subtle" data-push="disableAll">${t('notifications.turn_off_all')}</button></p>` : '';
   function view() {
-    const section = content => `<section class="notification-push"><strong>這台裝置的背景推播</strong>${content}</section>`;
+    const section = content => `<section class="notification-push"><strong>${t('notifications.push_on_device')}</strong>${content}</section>`;
     if (!supported) return section(apple && !installed
-      ? '<p>iPhone／iPad 請先用 Safari 開啟本站，按「分享」→「加入主畫面」，再從主畫面的「隊務」開啟、登入後啟用（需 iOS 16.4 以上）。</p>'
-      : '<p>這個瀏覽器不支援背景推播。LINE 等 App 內開啟的網頁請改用手機瀏覽器；站內通知不受影響。</p>');
+      ? '<p>' + t('notifications.on_iphone_ipad_open_site_in') + '</p>'
+      : '<p>' + t('notifications.browser_doesnt_support_push_if_opened') + '</p>');
     if (!state) return '';
-    if (!state.key) return section('<p>背景推播尚未開放，站內通知不受影響。</p>');
-    if (Notification.permission === 'denied') return section('<p>已拒絕通知權限。要啟用請先到瀏覽器或手機的通知設定允許本站，再回來重新整理。</p>' + others());
-    return section(state.enabled ? '<p>已啟用。登出後會自動停用。</p><button type="button" class="subtle" data-push="disable">停用這台裝置</button>' + others()
-      : '<p>未啟用。啟用後，關閉網站也能收到提醒。</p>' + privacy + '<button type="button" data-push="enable">啟用這台裝置</button>' + others());
+    if (!state.key) return section('<p>' + t('notifications.push_isnt_available_yet_in_app') + '</p>');
+    if (Notification.permission === 'denied') return section('<p>' + t('notifications.notifications_blocked_allow_them_for_site') + '</p>' + others());
+    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p><button type="button" class="subtle" data-push="disable">' + t('notifications.turn_off_on_device') + '</button>' + others()
+      : '<p>' + t('notifications.off_turn_on_get_reminders_even') + '</p>' + privacy + '<button type="button" data-push="enable">' + t('notifications.turn_on_for_device') + '</button>' + others());
   }
 
   return { sync, forget, load, view, run: action => ({ enable, disable, disableAll })[action]() };

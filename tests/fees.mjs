@@ -87,7 +87,7 @@ async function publicCall(member,query='',method='GET',expected=200){
   return data;
 }
 // 未登入拿不到隊員清單或任何人的繳費資料；登入後指定他人編號也只回本人。
-assert.deepEqual(Object.keys(await publicCall(null,'','GET',401)),['error']);
+assert.deepEqual(Object.keys(await publicCall(null,'','GET',401)),['error','code']);
 await publicCall(null,'?member=1','GET',401);
 assert.deepEqual((await publicCall(1)).items,[{id,name:'合成新隊費',fee_kind:'required',amount:600,paid:false,due:600}]);
 assert.deepEqual(await publicCall(2,'?member=1'),{member:{serial_no:2,nickname:'暱稱m2'},items:[],methods:[],registration_enabled:false,summary:{count:0,total:0}});

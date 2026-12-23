@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
 
 const RealDate = Date;
@@ -154,7 +155,7 @@ assert.equal(row('SELECT count(*) n FROM fee_entries').n, 0);
 assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name LIKE '%stat%' AND name NOT LIKE 'sqlite%'").get().n, 0, '沒有另存統計結果');
 
 // ---- 畫面：— 與 0% 分開；沒有分母者排序在最後 ----
-const page = vm.runInNewContext(readFileSync(new URL('modules/training/stats-view.js', root), 'utf8') + readFileSync(new URL('modules/training/stats-admin.js', root), 'utf8') + '\n({ attendancePercent, sortAttendanceMembers, attendanceStatCards, attendanceBasis });', {});
+const page = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/training/stats-view.js', root), 'utf8') + readFileSync(new URL('modules/training/stats-admin.js', root), 'utf8') + '\n({ attendancePercent, sortAttendanceMembers, attendanceStatCards, attendanceBasis });', {});
 assert.deepEqual([null, 0, 33.3].map(percent => page.attendancePercent({ percent })), ['—', '0%', '33.3%']);
 const list = [[1, null], [2, 0], [3, 80], [4, 80]].map(([serial_no, percent]) => ({ serial_no, season_rate: { percent } }));
 assert.deepEqual(['season_high', 'season_low', 'serial'].map(sort => [...page.sortAttendanceMembers(list, sort)].map(member => member.serial_no).join('')), ['3421', '2341', '1234']);

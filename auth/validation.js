@@ -14,12 +14,12 @@ async function passwordHash(password, salt = random(16), rounds = hashRounds) {
 
 function usernameOf(value) {
   const username = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  requireValue(/^[a-z][a-z0-9_-]{2,31}$/.test(username), 400, '帳號須以英文字母開頭，長度 3–32 字元，可用小寫英數、底線或連字號。');
+  requireValue(/^[a-z][a-z0-9_-]{2,31}$/.test(username), 400, msg('auth.usernames_must_start_with_letter_3'));
   return username;
 }
 
 function validatePassword(value) {
-  requireValue(typeof value === 'string' && value.length >= 4 && value.length <= 128, 400, '密碼長度須為 4–128 字元。');
+  requireValue(typeof value === 'string' && value.length >= 4 && value.length <= 128, 400, msg('auth.passwords_must_4_128_characters'));
   return value;
 }
 

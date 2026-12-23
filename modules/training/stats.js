@@ -43,13 +43,13 @@ async function attendancePeriod(db, params) {
     const current = currentAttendanceSeason(seasons, today);
     return { today, seasons, period: current ? { seasonIds: [current.id], from: null, to: null } : null, is_default: true };
   }
-  requireValue(ids.length <= attendanceStatsLimits.seasons, 400, '一次最多合併 ' + attendanceStatsLimits.seasons + ' 個賽季。');
-  requireValue(ids.every(id => seasons.some(season => season.id === id)), 404, '找不到賽季，請重新整理。');
+  requireValue(ids.length <= attendanceStatsLimits.seasons, 400, msg('training.can_combine_up_seasons_season_at', { seasons: attendanceStatsLimits.seasons }));
+  requireValue(ids.every(id => seasons.some(season => season.id === id)), 404, msg('training.season_not_found_refresh'));
   if (from || to) {
-    requiredDate(from, '開始日期');
-    requiredDate(to, '結束日期');
-    requireValue(from <= to, 400, '結束日期不可早於開始日期。');
-    requireValue(to <= dateAdd(from, attendanceStatsLimits.days), 400, '日期範圍過大，請縮小範圍。');
+    requiredDate(from, msg('common.start_date'));
+    requiredDate(to, msg('common.end_date'));
+    requireValue(from <= to, 400, msg('common.end_date_cant_before_start_date'));
+    requireValue(to <= dateAdd(from, attendanceStatsLimits.days), 400, msg('common.date_range_too_long_shorten'));
   }
   return { today, seasons, period: { seasonIds: ids.length ? ids : null, from: from || null, to: to || null }, is_default: false };
 }
@@ -73,13 +73,13 @@ async function memberSeasonAttendance(db, memberId) {
 // GET /api/admin/training/stats：全隊統計；/stats/members/:id 為單一隊員與歷史。只限 training 與超管。
 async function attendanceStatsApi(env, url, method, account, memberId) {
   requirePermission(account, 'training');
-  requireValue(method === 'GET', 405, '此操作不適用。');
+  requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   const db = env.DB;
   const fields = 'SELECT id AS member_id,serial_no,name,nickname,active FROM dispatch_members';
   const view = member => ({ ...dispatchMemberView(member, account), active: Boolean(member.active) });
   if (memberId) {
     const member = await sql(db, fields + ' WHERE id=?', memberId).first();
-    requireValue(member, 404, '找不到隊員資料。');
+    requireValue(member, 404, msg('common.member_record_not_found'));
     return json({ member: view(member), ...await memberAttendanceStats(db, memberId, url.searchParams) });
   }
   const selection = await attendancePeriod(db, url.searchParams);

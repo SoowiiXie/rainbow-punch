@@ -25,7 +25,7 @@
   | 修改類型 | 推送前驗證 |
   |---|---|
   | 純 Markdown 文件 | 確認連結與路徑正確，不需建置 |
-  | 文案、圖片、CSS | `npm run build`、`npm run validate` |
+  | 文案、圖片、CSS | `npm run build`、`npm run validate`；改到介面文字加上 `npm run test:i18n` |
   | 單一功能程式 | build、validate，加上該功能的測試（見 [模組索引](docs/module-map.md)） |
   | 跨模組、資料庫、權限 | `npm test`（建置、驗證並執行全部測試） |
 
@@ -38,3 +38,4 @@
 - 先查 [功能模組索引](docs/module-map.md)，並讀取對應功能資料夾的 README.md；功能程式在 `modules/`，跨功能相依見索引。
 - 優先在所負責模組修改；各功能自己的測試與規劃文件可同批更新。自己功能所需的最小相依修改（自己功能的 MCP 工具、API 路由、manifest 登記）可同批完成；涉及其他功能、共用函式、既有介面契約或全站權限時先協調，範圍見 [功能負責人與直推規範](docs/module-ownership.md)。新增來源須登記 `scripts/source-manifest.json`，不得直接改 `dist/`。分支與權限仍依前節。
 - 功能行為、資料結構或接手位置變更時，同步更新對應模組說明及必要業務規劃文件。
+- 新增或修改網站介面文字一律走 [多語系機制](docs/i18n.md)：文字寫在 `i18n/<模組>.json`，五個語言（繁中、英、日、泰、韓）一起提交，程式用 `t()` 或 `msg()`，不直接寫中文，也不用翻譯後的文字判斷流程或存檔。`npm run test:i18n` 會檢查缺漏。

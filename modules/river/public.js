@@ -28,7 +28,7 @@ function startRiverStill(media) {
       if (!ok) {
         failed = true;
         canvas.hidden = true;
-        status.textContent = '站內影像暫時無法取得，請使用外部觀看入口。';
+        status.textContent = t('river.image_isnt_available_here_right_now');
       }
     }
     function draw() {
@@ -39,7 +39,7 @@ function startRiverStill(media) {
         canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         canvas.hidden = false;
-        status.textContent = '即時影像 · 約每 60 秒更新';
+        status.textContent = t('river.live_image_updates_about_every_60');
         complete(true);
       } catch {
         // Multipart streams can report dimensions before the first image becomes drawable.
@@ -81,7 +81,7 @@ function watchRiverPlayer(frame) {
     try { message = JSON.parse(event.data); } catch { return; }
     if (message?.event !== 'onError') return;
     frame.hidden = true;
-    status.textContent = '直播暫時無法取得，請使用外部或備援觀看入口。';
+    status.textContent = t('river.live_video_isnt_available_right_now');
     window.removeEventListener('message', receive);
   }
   window.addEventListener('message', receive);
@@ -103,7 +103,7 @@ async function loadRiverPage() {
     } catch {
       const status = list.querySelector('.site-loading');
       status.classList.add('site-loading-failed');
-      status.querySelector('span').textContent = '暫時無法載入河道資訊。';
+      status.querySelector('span').textContent = t('river.couldnt_load_river_cameras');
       return;
     } finally {
       clearTimeout(timeout);

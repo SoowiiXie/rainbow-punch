@@ -5,7 +5,7 @@ const attendanceNoteLimit = 200;
 
 async function attendanceDay(db, id) {
   const day = await sql(db, "SELECT d.*,s.status AS season_status,s.name AS season_name,(SELECT CASE WHEN a.position<>'' THEN a.position ELSE a.username END FROM accounts a WHERE a.id=d.attendance_finalized_by) AS finalized_by_name FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.id=?", id).first();
-  requireValue(day, 404, '找不到練習日。');
+  requireValue(day, 404, msg('training.practice_day_not_found'));
   return day;
 }
 
@@ -16,7 +16,7 @@ function attendanceState(day, today) {
   if (day.season_status === 'draft') return 'draft';
   return day.practice_date > today ? 'upcoming' : 'open';
 }
-const attendanceBlocked = { cancelled: '練習已取消，不能登記出席', draft: '賽季尚未啟用' };
+const attendanceBlocked = { cancelled: msg('training.practice_cancelled_so_attendance_cant_recorded'), draft: msg('training.season_isnt_active_yet') };
 
 // 船次名單的識別：目前有效快照的 id。結案時在同一交易內比對，避免以沒看過的名單結案。
 const attendanceRosterKey = `(SELECT COALESCE(group_concat(id),'') FROM (SELECT p.id FROM ${effectivePublication} WHERE ${publicationDate}=? ORDER BY p.id))`;
@@ -58,21 +58,21 @@ async function attendanceDetail(db, id, account) {
 // 算出一筆登記的結果。status 為 null 代表移出名單；expected 省略時依目前狀態決定。回傳 null 代表刪除儲存的紀錄。
 function attendanceNext(current, item, { finalized, upcoming, member, label }) {
   const { status, expected } = item;
-  requireValue(current || member.active, 409, label + '目前停用，不能加入出席名單。');
+  requireValue(current || member.active, 409, msg('training.label_inactive_cant_added_attendance_list', { label }));
   if (status === null) {
-    requireValue(!finalized, 409, '已完成的紀錄不能移除，請改為「不需出席」。');
-    requireValue(current && !current.on_roster, 409, label + (current ? '在已公布的船次中，請改為「不需出席」。' : '不在名單中。'));
+    requireValue(!finalized, 409, msg('training.finalized_records_cant_removed_mark_as'));
+    requireValue(current && !current.on_roster, 409, label + (current ? msg('training.person_in_published_boat_mark_as') : msg('training.not_on_list')));
     return null;
   }
-  requireValue(!upcoming || !['present', 'no_show'].includes(status), 409, '練習日還沒到，只能預先登記請假、不需出席或加入應到名單。');
+  requireValue(!upcoming || !['present', 'no_show'].includes(status), 409, msg('training.practice_day_hasnt_come_yet_can'));
   const source = current?.source ?? 'manual';
   const note = item.note ?? current?.note ?? '';
   if (status === 'pending') {
-    requireValue(!finalized, 409, '已完成的紀錄不能改回待確認。');
+    requireValue(!finalized, 409, msg('training.finalized_records_cant_go_back_confirm'));
     // 船次名單上的人恢復預設時不需要保留紀錄。
     return current?.on_roster && !note ? null : { expected: true, status, note, source };
   }
-  requireValue(current || status === 'present' || expected === true && status !== 'not_expected', 409, label + '不在當日名單中，請先加入應到名單。');
+  requireValue(current || status === 'present' || expected === true && status !== 'not_expected', 409, msg('training.label_isnt_on_days_list_add', { label }));
   if (status === 'not_expected') return { expected: false, status, note, source };
   if (status !== 'present') return { expected: true, status, note, source };
   return { expected: expected ?? Boolean(current && (current.expected || current.source === 'roster')), status, note, source };
@@ -83,17 +83,17 @@ function attendanceNext(current, item, { finalized, upcoming, member, label }) {
 async function saveAttendance(db, account, dayId, items, { correction = false, via = 'web' } = {}) {
   requirePermission(account, 'training');
   requireValue(Array.isArray(items) && items.length >= 1 && items.length <= 100 && items.every(item => typeof item?.member_id === 'string' && Number.isInteger(item.version) &&
-    (item.status === null || attendanceStatuses.includes(item.status)) && [undefined, true, false].includes(item.expected)) && new Set(items.map(item => item.member_id)).size === items.length, 400, '出席資料格式有誤，請重新整理。');
-  const cleaned = items.map(item => ({ ...item, note: item.note === undefined ? undefined : shortText(item.note, '備註', attendanceNoteLimit) }));
+    (item.status === null || attendanceStatuses.includes(item.status)) && [undefined, true, false].includes(item.expected)) && new Set(items.map(item => item.member_id)).size === items.length, 400, msg('training.invalid_attendance_data_refresh'));
+  const cleaned = items.map(item => ({ ...item, note: item.note === undefined ? undefined : shortText(item.note, msg('common.notes'), attendanceNoteLimit) }));
   // 其他幹部同時登記別人時當日版本會改變，重讀後再試；同一人被改過則由下方的版本檢查擋下。
   for (let attempt = 0; attempt < 4; attempt++) {
     const day = await attendanceDay(db, dayId);
     const now = timestamp();
     const today = taipeiToday(now);
     const state = attendanceState(day, today);
-    requireValue(!attendanceBlocked[state], 409, attendanceBlocked[state] + '。');
+    requireValue(!attendanceBlocked[state], 409, attendanceBlocked[state]);
     const finalized = state === 'finalized';
-    requireValue(finalized === correction, 409, finalized ? '當日出席紀錄已完成，請重新整理後使用「更正」。' : '當日出席紀錄尚未完成，請重新整理。');
+    requireValue(finalized === correction, 409, finalized ? msg('training.days_attendance_already_final_refresh_use') : msg('training.days_attendance_isnt_final_yet_refresh'));
     const { list } = await attendanceList(db, day);
     const members = new Map((await sql(db, 'SELECT id,serial_no,nickname,name,active FROM dispatch_members WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(cleaned.map(item => item.member_id))).all()).results.map(member => [member.id, member]));
     const saves = [];
@@ -101,10 +101,10 @@ async function saveAttendance(db, account, dayId, items, { correction = false, v
     const changes = [];
     for (const item of cleaned) {
       const member = members.get(item.member_id);
-      requireValue(member, 404, '找不到隊員，請重新整理。');
+      requireValue(member, 404, msg('training.member_not_found_refresh'));
       const current = list.get(item.member_id);
       const label = '「' + memberLabel(member) + '」';
-      requireValue((current?.version ?? 0) === item.version, 409, label + '的出席已被其他人更新，請重新整理後再登記。');
+      requireValue((current?.version ?? 0) === item.version, 409, msg('training.someone_else_updated_attendance_for_label', { label }));
       const next = attendanceNext(current, item, { finalized, upcoming: state === 'upcoming', member, label });
       const before = current ? { expected: current.expected, status: current.status } : null;
       if (next && current && ['expected', 'status', 'note'].every(key => next[key] === current[key]) || !next && !item.version) continue; // 沒有改變
@@ -123,24 +123,24 @@ async function saveAttendance(db, account, dayId, items, { correction = false, v
     writes.push(auditDetail(db, account, finalized ? 'training.attendance_corrected' : 'training.attendance_marked', day.practice_date, { via, changes }, removals.length || saves.length));
     if ((await db.batch(writes))[0].meta.changes === 1) return true;
   }
-  throw new RequestError(409, '同時有其他人在登記，請重新整理後再試。');
+  throw new RequestError(409, msg('training.someone_else_recording_at_same_time'));
 }
 
 // 完成當日出席紀錄：未標記例外的應到者轉為已出席，整份名單在同一交易寫入。只能做一次，之後一律走更正。
 async function finalizeAttendance(db, account, dayId, body) {
   requirePermission(account, 'training');
-  requireValue(Number.isInteger(body.version) && typeof body.roster_key === 'string', 400, '出席資料格式有誤，請重新整理。');
+  requireValue(Number.isInteger(body.version) && typeof body.roster_key === 'string', 400, msg('training.invalid_attendance_data_refresh'));
   const day = await attendanceDay(db, dayId);
   const now = timestamp();
   const today = taipeiToday(now);
   const state = attendanceState(day, today);
-  requireValue(state !== 'finalized', 409, '當日出席紀錄已經完成，如需修改請使用「更正」。');
-  requireValue(state !== 'upcoming', 409, '練習日還沒到，不能提前完成出席紀錄。');
-  requireValue(state === 'open', 409, attendanceBlocked[state] + '。');
+  requireValue(state !== 'finalized', 409, msg('training.days_attendance_already_final_change_use'));
+  requireValue(state !== 'upcoming', 409, msg('training.practice_day_hasnt_come_yet_so'));
+  requireValue(state === 'open', 409, attendanceBlocked[state]);
   const { list, rosterKey } = await attendanceList(db, day);
-  const stale = '出席名單或已公布的船次有變動，請重新確認名單後再完成。';
+  const stale = msg('training.attendance_list_published_boats_have_changed');
   requireValue(day.attendance_version === body.version && rosterKey === body.roster_key, 409, stale);
-  requireValue(list.size, 409, '名單是空的。請先加入當日參加的隊員；如果沒有練習，請改為取消練習。');
+  requireValue(list.size, 409, msg('training.list_empty_add_members_who_came'));
   const rows = [...list].map(([member_id, entry]) => ({ member_id, expected: Number(entry.expected), status: entry.status === 'pending' ? 'present' : entry.status, note: entry.note, source: entry.source,
     by: entry.status === 'pending' ? account.id : entry.updated_by_account_id }));
   const counts = attendanceCounts(rows);
@@ -160,12 +160,12 @@ async function attendanceAdminApi(request, env, method, id, finalize, account) {
   requirePermission(account, 'training');
   const db = env.DB;
   if (finalize) {
-    requireValue(method === 'POST', 405, '此操作不適用。');
+    requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
     await finalizeAttendance(db, account, id, await bodyOf(request));
   } else if (method === 'PUT') {
     const body = await bodyOf(request, 100000);
     await saveAttendance(db, account, id, body.items, { correction: body.correction === true });
-  } else requireValue(method === 'GET', 405, '此操作不適用。');
+  } else requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   return json(await attendanceDetail(db, id, account));
 }
 
@@ -200,17 +200,17 @@ async function trainingAttendanceForFinance(db, { changedSince = null, ...range 
 // 「到了」只更正名單上既有的例外：不在名單的人不會因此加入，仍是預設（待確認）的人不需寫入，回傳 pending: true。
 async function markAttendance(db, account, { date, memberId, status, note, via = 'line' }) {
   requirePermission(account, 'training');
-  requireValue(['no_show', 'excused', 'present'].includes(status), 400, '只能登記未到、請假或已到。');
+  requireValue(['no_show', 'excused', 'present'].includes(status), 400, msg('training.can_only_record_no_show_excused'));
   const found = await sql(db, "SELECT d.id FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.practice_date=? AND s.status<>'draft'", date).first();
-  requireValue(found, 404, dateLabel(date) + '沒有練習日。');
+  requireValue(found, 404, msg('training.theres_no_practice_day_on_date', { date: msgDate(date) }));
   const day = await attendanceDay(db, found.id);
   const { list } = await attendanceList(db, day);
   const current = list.get(memberId);
   const result = { practice_day_id: day.id, practice_date: day.practice_date, finalized: Boolean(day.attendance_finalized_at) };
   if (status === 'present') {
     const blocked = attendanceBlocked[attendanceState(day, taipeiToday(timestamp()))];
-    requireValue(!blocked, 409, blocked + '。');
-    requireValue(current, 409, '這位隊員不在當日出席名單中，如為臨時參加請到網站登記。');
+    requireValue(!blocked, 409, blocked);
+    requireValue(current, 409, msg('training.member_isnt_on_days_attendance_list'));
     if (current.status === 'pending') return { ...result, changed: false, pending: true };
   }
   const changed = await saveAttendance(db, account, day.id, [{ member_id: memberId, status, note, version: current?.version ?? 0 }], { correction: Boolean(day.attendance_finalized_at), via });

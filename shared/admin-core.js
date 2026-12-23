@@ -3,39 +3,39 @@
 const app = document.querySelector('#app');
 const flash = document.querySelector('#flash');
 const events = {
-  'account.bootstrap': '初始化超級管理員', 'account.created': '新增帳號',
-  'account.username_changed': '修改登入帳號', 'account.position_changed': '修改職稱', 'account.role_changed': '修改帳號等級', 'account.permissions_changed': '修改功能權限',
-  'account.enabled': '啟用帳號', 'account.disabled': '停用帳號',
-  'account.password_reset': '重設密碼', 'account.password_changed': '修改密碼', 'account.password_reset_line': '以 LINE 驗證設定新密碼',
-  'account.member_linked': '帳號連結隊員主檔', 'account.member_unlinked': '取消帳號與主檔連結',
-  'member.registered': '隊員註冊', 'member.claimed': '隊員認領主檔', 'member.self_updated': '隊員更新本人資料',
-  'member_claim.created': '產生認領連結', 'member_claim.revoked': '撤銷認領連結',
-  'account.line_linked': '綁定 LINE 登入', 'account.line_unlinked': '解除 LINE 登入綁定',
-  'fee.settings_updated': '切換公開繳費登記', 'fee.payment_submitted': '隊員登記繳費', 'fee.payment_updated': '隊員更新繳費', 'fee.payment_manual': '幹部登記繳費', 'fee.payment_corrected': '幹部更正繳費', 'fee.payment_revoked': '撤銷繳費登記', 'fee.reviewed': '登記後異動已處理', 'fee.season_updated': '設定賽季練習費',
-  'fee.created': '新增收費項目', 'fee.updated': '修改收費項目',
-  'fee_method.created': '新增繳款方式', 'fee_method.updated': '修改繳款方式',
-  'fee_entry.added': '加入應繳名單', 'fee_entry.updated': '修改個別應繳金額', 'fee_entry.removed': '移出應繳名單',
-  'race.created': '新增賽事', 'race.updated': '修改賽事草稿',
-  'race_field.created': '新增賽事欄位', 'race_field.updated': '修改賽事欄位', 'race_field.deleted': '刪除賽事欄位',
-  'race_entry.created': '加入報名名單', 'race_entry.updated': '修改報名名單', 'race_entry.removed': '移出報名名單', 'race_entry.group_updated': '更新參賽組別', 'race_entry.processed': '修改報名處理狀態', 'race_field_value.updated': '更新補件值',
-  'member_profile.updated': '更新隊員賽務資料', 'line_binding.removed': '解除隊員 LINE 綁定',
-  'race_link.created': '產生隊員限時連結', 'race_link.revoked': '撤銷隊員限時連結',
-  'race_demo.seeded': '建立測試賽事與隊員', 'race_officers.updated': '指派賽務',
-  'race_export.created': '匯出賽事名單', 'race_attachment.uploaded': '上傳參賽個人照片', 'race_attachment.deleted': '刪除參賽個人照片', 'race_supplements.purged': '清除賽事補件資料', 'member_race_data.purged': '清除隊員賽務資料', 'race.submitted': '標記賽事已送件', 'race.submission_cleared': '取消賽事送件標記',
-  'notice.created': '新增公告', 'notice.updated': '修改公告', 'notice.deleted': '刪除公告',
-  'dispatch.member': '儲存隊員', 'dispatch.practice': '儲存練習場次', 'dispatch.boat': '儲存船次',
-  'dispatch.import': '匯入船次', 'dispatch.publish': '公布船次', 'dispatch.unpublish': '取消公布船次',
-  'dispatch.privacy': '修改排船公開設定', 'dispatch.sheet': '設定試算表來源', 'dispatch.delete': '刪除排船草稿資料',
-  'activity.created': '新增活動', 'activity.updated': '修改活動', 'activity.published': '發布活動', 'activity.cancelled': '取消活動', 'activity.restored': '恢復活動', 'activity.deleted': '刪除活動草稿',
-  'activity.race_linked': '賽事連結活動', 'activity.cover_updated': '更新活動封面', 'activity.registration_updated': '活動報名異動', 'activity.fees_updated': '設定活動收費方式', 'activity.fees_charged': '為已報名者建立應收',
-  'activity_category.created': '新增活動分類', 'activity_category.updated': '修改活動分類', 'notice_category.created': '新增公告分類', 'notice_category.updated': '修改公告分類',
-  'training.season_created': '新增賽季', 'training.season_updated': '修改賽季設定', 'training.season_opened': '啟用賽季', 'training.season_closed': '結束賽季', 'training.season_deleted': '刪除賽季',
-  'training.days_added': '新增練習日', 'training.days_updated': '修改練習日', 'training.day_deleted': '刪除練習日',
-  'training.intention_updated': '隊員更新練習意願', 'training.intention_proxied': '幹部代填練習意願', 'training.exception_granted': '個別開放填寫意願', 'training.exception_revoked': '撤銷個別開放',
-  'training.attendance_marked': '登記出席', 'training.attendance_finalized': '完成當日出席紀錄', 'training.attendance_corrected': '更正出席紀錄',
-  'line.attendance_enabled': '啟用 LINE 群組點名', 'line.attendance_disabled': '停用 LINE 群組點名',
-  'river.seeded': '初始化攝影機來源', 'river.created': '新增攝影機', 'river.updated': '修改攝影機',
-  'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告', 'theme.updated': '更新首頁主題（已停用）', 'schedule.updated': '修改自動通知設定',
+  'account.bootstrap': t('admin.set_up_super_admin'), 'account.created': t('admin.add_account'),
+  'account.username_changed': t('admin.change_username'), 'account.position_changed': t('admin.change_title'), 'account.role_changed': t('admin.change_account_level'), 'account.permissions_changed': t('admin.change_permissions'),
+  'account.enabled': t('common.activate_account'), 'account.disabled': t('admin.deactivate_account'),
+  'account.password_reset': t('common.reset_password'), 'account.password_changed': t('common.change_password'), 'account.password_reset_line': t('admin.set_new_password_via_line'),
+  'account.member_linked': t('admin.link_account_member_record'), 'account.member_unlinked': t('admin.unlink_account_from_member_record'),
+  'member.registered': t('common.member_registration'), 'member.claimed': t('admin.member_claimed_their_record'), 'member.self_updated': t('admin.member_updated_own_details'),
+  'member_claim.created': t('common.create_claim_link'), 'member_claim.revoked': t('common.revoke_claim_link'),
+  'account.line_linked': t('admin.link_line_login'), 'account.line_unlinked': t('admin.unlink_line_login'),
+  'fee.settings_updated': t('admin.switch_member_payment_reporting_on_off'), 'fee.payment_submitted': t('admin.member_reported_payment'), 'fee.payment_updated': t('admin.member_updated_payment'), 'fee.payment_manual': t('admin.staff_recorded_payment'), 'fee.payment_corrected': t('admin.staff_corrected_payment'), 'fee.payment_revoked': t('admin.withdraw_payment_record'), 'fee.reviewed': t('admin.post_payment_change_handled'), 'fee.season_updated': t('admin.set_season_practice_fee'),
+  'fee.created': t('common.add_fee_item'), 'fee.updated': t('admin.edit_fee_item'),
+  'fee_method.created': t('common.add_payment_method'), 'fee_method.updated': t('admin.edit_payment_method'),
+  'fee_entry.added': t('common.add_payment_list'), 'fee_entry.updated': t('admin.change_members_amount_due'), 'fee_entry.removed': t('admin.remove_from_payment_list'),
+  'race.created': t('common.add_race'), 'race.updated': t('admin.edit_race_draft'),
+  'race_field.created': t('admin.add_race_field'), 'race_field.updated': t('admin.edit_race_field'), 'race_field.deleted': t('admin.delete_race_field'),
+  'race_entry.created': t('admin.add_registration_list'), 'race_entry.updated': t('admin.edit_registration_list'), 'race_entry.removed': t('admin.remove_from_registration_list'), 'race_entry.group_updated': t('admin.update_race_division'), 'race_entry.processed': t('admin.change_registration_status'), 'race_field_value.updated': t('admin.update_supplementary_details'),
+  'member_profile.updated': t('admin.update_member_race_details'), 'line_binding.removed': t('admin.unlink_members_line'),
+  'race_link.created': t('admin.create_timed_link_for_member'), 'race_link.revoked': t('admin.revoke_timed_link'),
+  'race_demo.seeded': t('common.create_test_race_members'), 'race_officers.updated': t('admin.assign_race_manager'),
+  'race_export.created': t('admin.export_race_list'), 'race_attachment.uploaded': t('admin.upload_race_photo'), 'race_attachment.deleted': t('common.delete_race_photo'), 'race_supplements.purged': t('admin.clear_race_supplementary_data'), 'member_race_data.purged': t('admin.clear_member_race_details'), 'race.submitted': t('admin.mark_race_as_submitted'), 'race.submission_cleared': t('admin.unmark_race_as_submitted'),
+  'notice.created': t('common.add_notice'), 'notice.updated': t('admin.edit_notice'), 'notice.deleted': t('admin.delete_notice'),
+  'dispatch.member': t('common.save_member'), 'dispatch.practice': t('admin.save_practice_session'), 'dispatch.boat': t('admin.save_boat'),
+  'dispatch.import': t('admin.import_boats'), 'dispatch.publish': t('common.publish_boats'), 'dispatch.unpublish': t('admin.unpublish_boat'),
+  'dispatch.privacy': t('admin.change_lineup_visibility'), 'dispatch.sheet': t('admin.set_spreadsheet_source'), 'dispatch.delete': t('admin.delete_lineup_draft'),
+  'activity.created': t('common.add_activity'), 'activity.updated': t('admin.edit_activity'), 'activity.published': t('admin.publish_activity'), 'activity.cancelled': t('common.cancel_activity'), 'activity.restored': t('admin.restore_activity'), 'activity.deleted': t('admin.delete_activity_draft'),
+  'activity.race_linked': t('admin.link_race_activity'), 'activity.cover_updated': t('admin.update_activity_cover'), 'activity.registration_updated': t('admin.activity_registration_changed'), 'activity.fees_updated': t('admin.set_how_activity_charged'), 'activity.fees_charged': t('admin.create_charges_for_registered_members'),
+  'activity_category.created': t('admin.add_activity_category'), 'activity_category.updated': t('admin.edit_activity_category'), 'notice_category.created': t('admin.add_notice_category'), 'notice_category.updated': t('admin.edit_notice_category'),
+  'training.season_created': t('common.add_season'), 'training.season_updated': t('admin.edit_season_settings'), 'training.season_opened': t('admin.open_season'), 'training.season_closed': t('common.end_season'), 'training.season_deleted': t('common.delete_season'),
+  'training.days_added': t('admin.add_practice_days'), 'training.days_updated': t('admin.edit_practice_days'), 'training.day_deleted': t('admin.delete_practice_day'),
+  'training.intention_updated': t('admin.member_updated_practice_availability'), 'training.intention_proxied': t('admin.staff_entered_practice_availability'), 'training.exception_granted': t('admin.extend_answers_for_one_member'), 'training.exception_revoked': t('admin.withdraw_individual_extension'),
+  'training.attendance_marked': t('common.record_attendance'), 'training.attendance_finalized': t('common.finalize_days_attendance'), 'training.attendance_corrected': t('admin.correct_attendance'),
+  'line.attendance_enabled': t('admin.enable_line_group_check_in'), 'line.attendance_disabled': t('admin.disable_line_group_check_in'),
+  'river.seeded': t('admin.set_up_camera_sources'), 'river.created': t('common.add_camera'), 'river.updated': t('common.edit_camera'),
+  'notice.published': t('admin.publish_notice'), 'notice.hidden': t('admin.hide_notice'), 'theme.updated': t('admin.update_home_page_theme_retired'), 'schedule.updated': t('admin.change_automatic_notification_settings'),
 };
 function initialAdminTab() {
   const params = new URLSearchParams(location.search);
@@ -48,18 +48,17 @@ function initialAdminTab() {
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], noticeCategories: [], accounts: [], accountQuery: '', accountPage: 1, cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
-const roleName = role => role === 'super' ? '超級管理員' : role === 'member' ? '隊員' : '一般幹部';
+const roleName = role => role === 'super' ? t('common.super_admin') : role === 'member' ? t('common.member') : t('common.staff');
 // 與 auth/access.js 的 permissionNames 對應；前端只決定顯示，實際驗權在伺服器。
-const permissionLabels = { dispatch: '排船管理', training: '訓練管理', race: '賽務管理', activity: '活動管理', finance: '財務管理', administration: '行政管理', member_management: '隊員管理' };
+const permissionLabels = { dispatch: t('common.lineup_management'), training: t('common.training_management'), race: t('common.race_management'), activity: t('common.activity_management'), finance: t('common.finance_management'), administration: t('common.administration'), member_management: t('common.member_management') };
 const can = (...codes) => session.account?.role === 'super' || codes.some(code => session.account?.permissions?.includes(code));
 const accountTitle = account => account.position || account.username;
-const accountLabel = account => account.position ? account.position + '（' + account.username + '）' : account.username;
+const accountLabel = account => account.position ? account.position + punct.open + account.username + punct.close : account.username;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 // 台灣日期與時間顯示；localInput 供 datetime-local 欄位使用。
-const weekdayNames = '日一二三四五六';
-const dateText = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '（' + weekdayNames[new Date(date).getUTCDay()] + '）';
+const dateText = i18nDate;
 const localInput = iso => iso ? new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 16) : '';
-const momentText = iso => { const local = localInput(iso); return dateText(local.slice(0, 10)) + ' ' + local.slice(11); };
+const momentText = i18nMoment;
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
 
 class ApiError extends Error {
@@ -73,7 +72,7 @@ async function apiForm(path, formData) {
   const response = await fetch('/api' + path, { method: 'POST', credentials: 'same-origin',
     cache: 'no-store', body: formData });
   const body = await response.json();
-  if (!response.ok) throw new ApiError(response.status, body.error ?? '操作失敗。');
+  if (!response.ok) throw new ApiError(response.status, i18nError(body, t('admin.didnt_work')));
   return body;
 }
 
@@ -85,7 +84,7 @@ async function api(path, method = 'GET', payload) {
   }
   const response = await fetch('/api' + path, config);
   const body = await response.json();
-  if (!response.ok) throw new ApiError(response.status, body.error ?? '操作失敗。');
+  if (!response.ok) throw new ApiError(response.status, i18nError(body, t('admin.didnt_work')));
   // 登入狀態改變時，讓共用頁首的通知鈴鐺重新確認。
   if (method === 'POST' && ['/session', '/logout', '/password'].includes(path)) document.dispatchEvent(new CustomEvent('rp:session', { detail: path }));
   return body;
@@ -130,7 +129,7 @@ function passwordInput(name, label, type = 'new-password') {
 }
 
 function usernameInput(autocomplete = 'off', value = '') {
-  return `<label>登入帳號<input name="username" value="${esc(value)}" autocomplete="${autocomplete}" autocapitalize="none" maxlength="32" required></label>`;
+  return `<label>${t('common.username')}<input name="username" value="${esc(value)}" autocomplete="${autocomplete}" autocapitalize="none" maxlength="32" required></label>`;
 }
 
 function showLogin() {
@@ -159,23 +158,23 @@ function showLogin() {
   resetActivityView();
   const setup = new URLSearchParams(location.search).has('setup');
   // LINE 按鈕一律顯示；未設定時按下後提示改用帳密。
-  app.innerHTML = `<section class="admin-card auth-card login-card"><h2>${setup ? '首次設定' : '幹部登入'}</h2>
-${setup ? '' : `<div class="login-line">${lineLoginLink('login', '使用 LINE 登入')}<p class="line-divider">或用帳號密碼</p></div>`}
+  app.innerHTML = `<section class="admin-card auth-card login-card"><h2>${setup ? t('admin.first_time_setup') : t('admin.staff_login')}</h2>
+${setup ? '' : `<div class="login-line">${lineLoginLink('login', t('admin.log_in_with_line'))}<p class="line-divider">${t('common.use_username_password')}</p></div>`}
 <form data-form="${setup ? 'setup' : 'login'}" class="admin-form">
-${setup ? '<label>一次性設定碼<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
+${setup ? '<label>' + t('admin.one_time_setup_code') + '<input name="code" type="password" autocomplete="off" maxlength="128" required></label>' : ''}
 ${usernameInput(setup ? 'off' : 'username')}
-${passwordInput('password', setup ? '初始密碼（至少 4 字元）' : '密碼', setup ? 'new-password' : 'current-password')}
-<button>${setup ? '建立超級管理員' : '登入'}</button></form>
-${setup ? '' : '<p><a href="/reset-password">忘記密碼？</a></p><p>一般隊員請到<a href="/home">隊員首頁</a>登入或註冊。</p>'}</section>`;
+${passwordInput('password', setup ? t('common.initial_password_at_least_4_characters') : t('common.password'), setup ? 'new-password' : 'current-password')}
+<button>${setup ? t('admin.create_super_admin') : t('common.log_in')}</button></form>
+${setup ? '' : '<p><a href="/reset-password">' + t('common.forgot_password') + '</a></p><p>' + t('admin.members_go_linkmember_home_log_in', { link: '<a href="/home">' }) + '</p>'}</section>`;
 }
 
 function showPassword() {
   const mandatory = session.account.mustChange;
-  document.querySelector('#panel').innerHTML = `<section class="admin-card auth-card"><h2>修改密碼</h2>
-${mandatory ? '<p>請先修改初始或重設密碼，再重新登入。</p>' : ''}
-<form data-form="password" class="admin-form">${passwordInput('current', '目前密碼', 'current-password')}
-${passwordInput('password', '新密碼（至少 4 字元）')}${passwordInput('confirm', '再次輸入新密碼')}
-<div><button>更新密碼</button></div></form><p><a href="/reset-password">忘記目前密碼？用 LINE 驗證設定新密碼</a></p></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings><h2>LINE 登入</h2></section>'}`;
+  document.querySelector('#panel').innerHTML = `<section class="admin-card auth-card"><h2>${t('common.change_password')}</h2>
+${mandatory ? '<p>' + t('common.change_initial_reset_password_then_log') + '</p>' : ''}
+<form data-form="password" class="admin-form">${passwordInput('current', t('common.current_password'), 'current-password')}
+${passwordInput('password', t('common.new_password_at_least_4_characters'))}${passwordInput('confirm', t('admin.enter_new_password_again'))}
+<div><button>${t('common.update_password')}</button></div></form><p><a href="/reset-password">${t('common.forgot_current_password_verify_with_line')}</a></p></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings><h2>' + t('common.line_login') + '</h2></section>'}`;
   if (!mandatory) showLineSettings();
 }
 
@@ -185,20 +184,20 @@ function adminTabs(account) {
   // 每個入口對應一項功能權限；allowed() 不帶權限為超級管理員限定。
   const allowed = (...codes) => account.role === 'super' || codes.some(code => account.permissions?.includes(code));
   const tabs = [
-    [true, ['home', '幹部首頁', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z']],
-    [allowed('administration'), ['notices', '公告管理', 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2']],
-    [allowed('training', 'dispatch'), ['training', '訓練管理', 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13']],
-    [allowed('dispatch'), ['dispatch', '排船管理', 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0']],
-    [allowed('administration'), ['river', '攝影機管理', 'M3 6h12v12H3zM15 10l6-3v10l-6-3']],
-    [allowed('activity', 'race') || account.raceOfficer, ['activities', '活動管理', 'M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Zm10-3v2m0 3v2m0 3v2']],
-    [allowed('race') || account.raceOfficer, ['races', '賽事管理', 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5']],
-    [allowed('finance'), ['fees', '繳費管理', 'M4 6h16v12H4zM4 10h16M8 14h4']],
-    [allowed('member_management'), ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],
-    [allowed('member_management', 'race', 'dispatch'), ['member-list', '隊員清單', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
-    [allowed(), ['accounts', '帳號與權限', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2']],
-    [allowed(), ['schedule', '自動通知', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4.5l3 2M4 3 2 5m18-2 2 2']],
-    [allowed(), ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8']],
-    [allowed(), ['export', '完整資料匯出', 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5']],
+    [true, ['home', t('common.staff_home'), 'M4 11l8-7 8 7v9h-5v-6H9v6H4z']],
+    [allowed('administration'), ['notices', t('admin.notices'), 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2']],
+    [allowed('training', 'dispatch'), ['training', t('common.training_management'), 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13']],
+    [allowed('dispatch'), ['dispatch', t('common.lineup_management'), 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0']],
+    [allowed('administration'), ['river', t('admin.cameras'), 'M3 6h12v12H3zM15 10l6-3v10l-6-3']],
+    [allowed('activity', 'race') || account.raceOfficer, ['activities', t('common.activity_management'), 'M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Zm10-3v2m0 3v2m0 3v2']],
+    [allowed('race') || account.raceOfficer, ['races', t('admin.races'), 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5']],
+    [allowed('finance'), ['fees', t('admin.payments'), 'M4 6h16v12H4zM4 10h16M8 14h4']],
+    [allowed('member_management'), ['members', t('common.member_records'), 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],
+    [allowed('member_management', 'race', 'dispatch'), ['member-list', t('common.member_list'), 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
+    [allowed(), ['accounts', t('common.accounts_permissions'), 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2']],
+    [allowed(), ['schedule', t('common.automatic_notifications'), 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4.5l3 2M4 3 2 5m18-2 2 2']],
+    [allowed(), ['audit', t('common.activity_log'), 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8']],
+    [allowed(), ['export', t('admin.full_data_export'), 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5']],
   ];
   return tabs.filter(([show]) => show).map(([, tab]) => tab);
 }
@@ -228,12 +227,12 @@ function showShell() {
   const { account, tab } = session;
   const tabs = adminTabs(account);
   const toolbar = `<div class="admin-navigation">
-    <div class="admin-navigation-heading"><strong>${account.mustChange ? '修改初始密碼' : tab === 'password' ? '密碼與 LINE 登入' : '管理功能'}</strong>
-    <details class="admin-account"><summary><span>${esc(accountTitle(account))}</span><span class="sr-only">帳號選單</span></summary>
+    <div class="admin-navigation-heading"><strong>${account.mustChange ? t('admin.change_initial_password') : tab === 'password' ? t('admin.password_line_login') : t('admin.management')}</strong>
+    <details class="admin-account"><summary><span>${esc(accountTitle(account))}</span><span class="sr-only">${t('admin.account_menu')}</span></summary>
     <div class="admin-account-menu"><p>${roleName(account.role)}</p>
-    ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>密碼與 LINE 登入</a>`}
-    <button type="button" data-action="logout">登出</button></div></details></div>
-    ${account.mustChange ? '' : `<nav class="admin-sections" aria-label="管理功能">${tabs.map(([key,title,icon]) => {
+    ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>${t('admin.password_line_login')}</a>`}
+    <button type="button" data-action="logout">${t('common.log_out')}</button></div></details></div>
+    ${account.mustChange ? '' : `<nav class="admin-sections" aria-label="${t('admin.management')}">${tabs.map(([key,title,icon]) => {
       return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
       <span>${title}</span></a>`;

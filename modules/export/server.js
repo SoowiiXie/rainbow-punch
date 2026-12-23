@@ -10,7 +10,7 @@ function businessSettings(rows) {
 }
 
 async function collectBusiness(env, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可以下載完整業務資料。');
+  requireValue(account.role === 'super', 403, msg('export.only_super_admins_can_download_full'));
   const db = env.DB;
   await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
   const [notices, cameras, accounts, auditLog, settings, ...dispatch] = (await db.batch([

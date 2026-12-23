@@ -55,14 +55,14 @@ async function pushToAccount(env, accountId) {
 function pushEndpoint(value) {
   let url = null;
   try { url = new URL(value); } catch { /* 格式錯誤 */ }
-  requireValue(typeof value === 'string' && value.length <= 2048 && url?.protocol === 'https:' && !url.port && !url.username && !url.password && pushHosts.test(url.hostname), 400, '不支援的推播服務。');
+  requireValue(typeof value === 'string' && value.length <= 2048 && url?.protocol === 'https:' && !url.port && !url.username && !url.password && pushHosts.test(url.hostname), 400, msg('notifications.unsupported_push_service'));
   return url.href;
 }
 
 async function pushKeys(keys) {
   const valid = /^[A-Za-z0-9_-]{87}$/.test(keys?.p256dh) && /^[A-Za-z0-9_-]{22}$/.test(keys?.auth) &&
     await crypto.subtle.importKey('raw', fromBase64Url(keys.p256dh), { name: 'ECDH', namedCurve: 'P-256' }, false, []).then(() => true, () => false);
-  requireValue(valid, 400, '推播訂閱資料無效。');
+  requireValue(valid, 400, msg('notifications.invalid_push_subscription'));
   return keys;
 }
 
@@ -77,15 +77,15 @@ async function pushApi(request, env, path, method, account) {
   const db = env.DB;
   const devices = async () => (await sql(db, 'SELECT count(*) AS n FROM push_subscriptions WHERE account_id=? AND auth_version=?', account.id, account.auth_version).first()).n;
   if (path === '/api/push') {
-    requireValue(method === 'GET', 405, '此操作不適用。');
+    requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
     return json({ key: (await vapid(env))?.publicKey ?? null, devices: await devices() });
   }
   const action = path.slice('/api/push/'.length);
-  requireValue(['subscribe', 'check', 'unsubscribe'].includes(action), 404, '找不到此功能。');
-  requireValue(method === 'POST', 405, '此操作不適用。');
+  requireValue(['subscribe', 'check', 'unsubscribe'].includes(action), 404, msg('common.feature_wasnt_found'));
+  requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
   const allowed = { subscribe: ['endpoint', 'keys'], check: ['endpoint'], unsubscribe: ['endpoint', 'all'] }[action];
-  requireValue(Object.keys(body).every(key => allowed.includes(key)), 400, '推播資料包含不適用的欄位。');
+  requireValue(Object.keys(body).every(key => allowed.includes(key)), 400, msg('notifications.push_data_includes_fields_dont_apply'));
   if (action === 'unsubscribe') {
     if (body.all === true) await sql(db, 'DELETE FROM push_subscriptions WHERE account_id=?', account.id).run();
     else await sql(db, 'DELETE FROM push_subscriptions WHERE account_id=? AND endpoint=?', account.id, pushEndpoint(body.endpoint)).run();
@@ -101,7 +101,7 @@ async function pushApi(request, env, path, method, account) {
     ]);
     return json({ enabled: updated.meta.changes === 1 });
   }
-  requireValue(await vapid(env), 503, '背景推播尚未設定。');
+  requireValue(await vapid(env), 503, msg('notifications.background_push_isnt_set_up_yet'));
   await rateLimit(db, [['push:' + account.id, 30]]);
   const { p256dh, auth } = await pushKeys(body.keys);
   // endpoint 已屬其他帳號時，金鑰相同才視為同一個瀏覽器換人使用。
@@ -113,6 +113,6 @@ async function pushApi(request, env, path, method, account) {
     // 每個帳號最多 10 台，超過時移除最久沒使用的。
     sql(db, 'DELETE FROM push_subscriptions WHERE account_id=? AND id NOT IN (SELECT id FROM push_subscriptions WHERE account_id=? ORDER BY updated_at DESC,id DESC LIMIT ?)', account.id, account.id, pushDeviceLimit),
   ]);
-  requireValue(saved.meta.changes === 1, 409, '這個推播訂閱已被使用，請重新啟用。');
+  requireValue(saved.meta.changes === 1, 409, msg('notifications.push_subscription_already_in_use_enable'));
   return json({ ok: true, devices: await devices() }, 201);
 }

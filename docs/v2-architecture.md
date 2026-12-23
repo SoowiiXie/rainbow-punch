@@ -1,10 +1,10 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/23（第七階段 7-10）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/23（第七階段 7-11）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
 **接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，各負責人的接手入口見 [2.0 核心開發交接](v2-handoff.md)。
 
-> 第七階段（7-1～7-9）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-11）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -418,6 +418,10 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 ```
 
 可作為登入返回頁或通知連結的頁面，另加進 `shared/return-path.js`。頁面內容請由 API 取得，不要把個人資料寫進伺服器產生的 HTML。後台功能在 `shared/admin-core.js` 的 `adminTabs()` 與 `shared/admin-router.js` 註冊。
+
+### 介面文字與錯誤訊息
+
+介面文字用 `t()`／`msg()`，內容在 `i18n/`；語言記在 Cookie `rp_lang`，由 `/language` 設定。錯誤回應為 `{ error, code, message? }`，`error` 固定是繁體中文。見 [i18n.md](i18n.md)。
 
 ## 5. 開發、部署與維運
 

@@ -5,10 +5,10 @@
   if (!root) return;
   const flash = document.querySelector('[data-training-flash]');
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const labels = { yes: '參加', maybe: '尚未確定', no: '不參加', none: '未填寫' };
-  const reasons = { cancelled: '練習已取消', season_closed: '賽季已結束', closed: '目前關閉填寫', expired: '已截止，如需變更請聯絡幹部' };
-  const dateLabel = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '（' + '日一二三四五六'[new Date(date).getUTCDay()] + '）';
-  const timeLabel = iso => { const local = new Date(Date.parse(iso) + 8 * 3600000).toISOString(); return dateLabel(local.slice(0, 10)) + ' ' + local.slice(11, 16); };
+  const labels = { yes: t('common.going'), maybe: t('common.maybe'), no: t('common.not_going'), none: t('common.no_answer') };
+  const reasons = { cancelled: t('common.practice_cancelled'), season_closed: t('common.season_ended'), closed: t('common.answers_closed_right_now'), expired: t('common.closed_contact_staff_if_need_change') };
+  const dateLabel = i18nDate;
+  const timeLabel = i18nMoment;
   let data = null;
   // 尚未送出的修改：練習日 id → { response, note }；response 為 null 代表清除、回到未填寫。
   let drafts = new Map();
@@ -19,7 +19,7 @@
     const response = await fetch('/api' + path, { credentials: 'same-origin', cache: 'no-store',
       ...(payload ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}) });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(body.error ?? '操作失敗，請稍後再試。'), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(i18nError(body, t('common.didnt_work_try_again_later'))), { status: response.status });
     return body;
   }
   function say(text = '', tone = 'success') {
@@ -37,7 +37,7 @@
     if (next.response === day.response && next.note === day.note) drafts.delete(day.id); else drafts.set(day.id, next);
   }
   // 練習費由伺服器計算；只反映已送出的意願。
-  const feeText = fee => `<p>「${esc(fee.season)}」練習費：已填參加 ${fee.days} 日，目前應繳 <strong>NT$ ${fee.amount.toLocaleString('en-US')}</strong>（每日 ${fee.daily_rate} 元，本季上限 ${fee.season_cap.toLocaleString('en-US')} 元，暫定規則）。<a href="/fees">我的繳費</a></p>`;
+  const feeText = fee => `<p>${t('training.season_practice_fee_answered_going_for', { link: '<a href="/fees">', season: esc(fee.season), days: fee.days, amount: fee.amount.toLocaleString('en-US'), daily_rate: fee.daily_rate, season_cap: fee.season_cap.toLocaleString('en-US') })}</p>`;
   const chip = response => `<span class="training-chip" data-response="${response ?? 'none'}">${labels[response ?? 'none']}</span>`;
   const choices = (action, response) => ['yes', 'maybe', 'no'].map(value =>
     `<button type="button" data-training="${action}" data-value="${value}" data-response="${value}"${action === 'set' ? ` aria-pressed="${response === value}"` : ''}>${labels[value]}</button>`).join('');
@@ -47,21 +47,21 @@
     const editable = day.state === 'open' && data.member.active;
     const changed = drafts.has(day.id);
     return `<article class="training-day" data-day="${esc(day.id)}" data-response="${response ?? 'none'}">
-<div class="training-day-head">${picking && editable ? `<label class="training-pick"><input type="checkbox" data-training-pick ${picked.has(day.id) ? 'checked' : ''}><span class="sr-only">選取 </span><strong>${dateLabel(day.practice_date)}</strong></label>` : `<strong>${dateLabel(day.practice_date)}</strong>`}${chip(response)}${changed ? '<span class="admin-tag">尚未送出</span>' : ''}</div>
-<p><small>${[day.venue && esc(day.venue), day.state === 'open' ? timeLabel(day.closes_at) + ' 截止' + (day.extended ? '（幹部已為你延長）' : '')
-    : day.state === 'not_open' ? timeLabel(day.opens_at) + ' 開放填寫' : reasons[day.state], day.by_staff && !changed && '由幹部代填'].filter(Boolean).join(' · ')}</small></p>
+<div class="training-day-head">${picking && editable ? `<label class="training-pick"><input type="checkbox" data-training-pick ${picked.has(day.id) ? 'checked' : ''}><span class="sr-only">${t('training.select')} </span><strong>${dateLabel(day.practice_date)}</strong></label>` : `<strong>${dateLabel(day.practice_date)}</strong>`}${chip(response)}${changed ? '<span class="admin-tag">' + t('training.not_sent_yet') + '</span>' : ''}</div>
+<p><small>${[day.venue && esc(day.venue), day.state === 'open' ? t('common.closes_closes_at', { closes_at: timeLabel(day.closes_at) }) + (day.extended ? t('common.extended_for_by_staff') : '')
+    : day.state === 'not_open' ? t('training.opens_opens_at_2', { opens_at: timeLabel(day.opens_at) }) : reasons[day.state], day.by_staff && !changed && t('training.entered_by_staff')].filter(Boolean).join(' · ')}</small></p>
 ${day.notes ? `<p><small>${esc(day.notes)}</small></p>` : ''}
-${editable ? `<div class="training-choices" role="group" aria-label="${dateLabel(day.practice_date)}意願">${choices('set', response)}</div>
-${response ? `<label class="training-note">時間限制或備註（選填）<input data-training-note maxlength="200" value="${esc(note)}" placeholder="例如：只能 10 點前" autocomplete="off"></label>
-<button type="button" class="subtle training-clear" data-training="clear">清除，改回未填寫</button>` : ''}` : note ? `<p>備註：${esc(note)}</p>` : ''}</article>`;
+${editable ? `<div class="training-choices" role="group" aria-label="${t('training.answers_for_practice_date', { practice_date: dateLabel(day.practice_date) })}">${choices('set', response)}</div>
+${response ? `<label class="training-note">${t('common.time_limits_notes_optional')}<input data-training-note maxlength="200" value="${esc(note)}" placeholder="${t('common.e_g_only_until_10_00')}" autocomplete="off"></label>
+<button type="button" class="subtle training-clear" data-training="clear">${t('common.clear_my_answer')}</button>` : ''}` : note ? `<p>${t('common.note_note', { note: esc(note) })}</p>` : ''}</article>`;
   }
 
   function barText() {
     const counts = {};
     for (const { response } of drafts.values()) counts[response ?? 'none'] = (counts[response ?? 'none'] ?? 0) + 1;
-    return '將送出 ' + drafts.size + ' 日：' + Object.entries(counts).map(([key, count]) => (key === 'none' ? '清除' : labels[key]) + ' ' + count).join('、');
+    return t('training.about_send_size_day', { size: drafts.size }) + Object.entries(counts).map(([key, count]) => (key === 'none' ? t('training.clear') : labels[key]) + ' ' + count).join(punct.list);
   }
-  const bar = () => `<div><strong data-bar-text>${barText()}</strong></div><div class="admin-actions"><button type="button" data-training="submit">確認送出</button><button type="button" class="subtle" data-training="discard">放棄修改</button></div>`;
+  const bar = () => `<div><strong data-bar-text>${barText()}</strong></div><div class="admin-actions"><button type="button" data-training="submit">${t('training.send')}</button><button type="button" class="subtle" data-training="discard">${t('training.discard_changes')}</button></div>`;
   function renderBar() {
     const target = root.querySelector('.training-bar');
     target.hidden = !drafts.size;
@@ -76,15 +76,15 @@ ${response ? `<label class="training-note">時間限制或備註（選填）<inp
     const months = [...new Set(upcoming.map(day => day.practice_date.slice(0, 7)))];
     const unfilled = open.filter(day => !current(day).response).length;
     root.innerHTML = `<section class="admin-card"><h2>#${String(member.serial_no).padStart(3, '0')} ${esc(member.nickname)}</h2>
-${member.active ? `<p>${open.length ? '目前可填 ' + open.length + ' 日' + (unfilled ? '，其中 <strong>' + unfilled + ' 日未填寫</strong>。' : '，都填好了。') : '目前沒有開放填寫的練習日。'}</p>`
-      : '<p><strong>你的隊員狀態目前是停用，</strong>只能查看，不能填寫練習意願。如需參加練習請聯絡幹部。</p>'}
+${member.active ? `<p>${open.length ? (unfilled ? t('training.can_answer_count_day_unfilled_still', { count: open.length, unfilled }) : t('training.can_answer_count_day_all_done', { count: open.length })) : t('training.no_practice_days_open_for_answers')}</p>`
+      : '<p>' + t('training.member_status_currently_inactive_can_view') + '</p>'}
 ${(data.fees ?? []).map(feeText).join('')}
-<p><small>填「參加」代表當天任何時段都可以，有限制請寫在備註。實際船次由教練安排後公布。其他隊員看不到你的填寫內容。</small></p>
-${open.length > 1 ? `<div class="admin-actions"><button type="button" class="subtle" data-training="pick-mode" aria-pressed="${picking}">${picking ? '結束批次填寫' : '批次填寫'}</button></div>
-${picking ? `<div class="training-batch"><p>勾選日期後，一次設定意願（已選 <span data-picked>${picked.size}</span> 日）：</p><div class="admin-actions"><button type="button" class="subtle" data-training="pick-empty">選取未填寫</button><button type="button" class="subtle" data-training="pick-all">全選</button><button type="button" class="subtle" data-training="pick-none">清除選取</button></div>
-<div class="training-choices" role="group" aria-label="所選日期的意願">${choices('batch')}</div></div>` : ''}` : ''}</section>
-${months.map(month => `<section class="admin-card"><h2>${Number(month.slice(0, 4))} 年 ${Number(month.slice(5))} 月</h2>${upcoming.filter(day => day.practice_date.startsWith(month)).map(dayCard).join('')}</section>`).join('')}
-${past.length ? `<section class="admin-card"><details><summary>已過去的練習日（${past.length}）</summary>${past.map(dayCard).join('')}</details></section>` : ''}
+<p><small>${t('training.going_means_free_at_any_time')}</small></p>
+${open.length > 1 ? `<div class="admin-actions"><button type="button" class="subtle" data-training="pick-mode" aria-pressed="${picking}">${picking ? t('training.finish_answering_in_bulk') : t('training.answer_several_days')}</button></div>
+${picking ? `<div class="training-batch"><p>${t('training.tick_days_then_set_one_answer', { picked: '<span data-picked>' + picked.size + '</span>' })}</p><div class="admin-actions"><button type="button" class="subtle" data-training="pick-empty">${t('training.select_unanswered')}</button><button type="button" class="subtle" data-training="pick-all">${t('training.select_all')}</button><button type="button" class="subtle" data-training="pick-none">${t('training.clear_selection')}</button></div>
+<div class="training-choices" role="group" aria-label="${t('training.answer_for_selected_days')}">${choices('batch')}</div></div>` : ''}` : ''}</section>
+${months.map(month => `<section class="admin-card"><h2>${i18nMonth(month)}</h2>${upcoming.filter(day => day.practice_date.startsWith(month)).map(dayCard).join('')}</section>`).join('')}
+${past.length ? `<section class="admin-card"><details><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${past.map(dayCard).join('')}</details></section>` : ''}
 <div class="training-bar" role="status" aria-live="polite" ${drafts.size ? '' : 'hidden'}>${drafts.size ? bar() : ''}</div>`;
   }
 
@@ -95,7 +95,7 @@ ${past.length ? `<section class="admin-card"><details><summary>已過去的練�
       drafts = new Map();
       picked = new Set();
       picking = false;
-      say('✓ 已儲存 ' + items.length + ' 日的意願。');
+      say(t('training.saved_answers_for_count_day', { count: items.length }));
     } catch (error) {
       if (error.status !== 409) throw error;
       // 狀態已變更：重新載入並保留仍可送出的修改，請本人確認後再送。
@@ -103,15 +103,15 @@ ${past.length ? `<section class="admin-card"><details><summary>已過去的練�
       const kept = drafts;
       drafts = new Map();
       for (const [id, value] of kept) if (dayOf(id)?.state === 'open') draft(dayOf(id), value);
-      say(error.message.replace(/請重新整理.*$/, '') + '已載入最新狀態，請確認後再送出。', 'error');
+      say(t('training.message_latest_status_now_loaded_check', { message: error.message }), 'error');
     }
     render();
     flash.scrollIntoView({ block: 'nearest' });
   }
 
   function signedOut(error) {
-    root.innerHTML = `<section class="admin-card"><p>${error.status === 401 ? '請先登入，再填寫自己的練習意願。' : esc(error.message)}</p>
-<div class="admin-actions"><a class="button dark" href="${error.status === 401 ? '/home?next=/training' : '/home'}">${error.status === 401 ? '登入或註冊' : '前往隊員首頁'}</a></div></section>`;
+    root.innerHTML = `<section class="admin-card"><p>${error.status === 401 ? t('training.log_in_answer_for_practice') : esc(error.message)}</p>
+<div class="admin-actions"><a class="button dark" href="${error.status === 401 ? '/home?next=/training' : '/home'}">${error.status === 401 ? t('common.log_in_sign_up_2') : t('common.go_member_home')}</a></div></section>`;
   }
 
   root.addEventListener('input', event => {
@@ -137,7 +137,7 @@ ${past.length ? `<section class="admin-card"><details><summary>已過去的練�
       try { await submit(); }
       catch (error) {
         if ([401, 403].includes(error.status)) signedOut(error);
-        else { say(error.status ? error.message : '無法連線，內容尚未儲存，請稍後再試。', 'error'); button.disabled = false; }
+        else { say(error.status ? error.message : t('training.cant_connect_so_nothing_was_saved'), 'error'); button.disabled = false; }
       }
       return;
     }
@@ -150,7 +150,7 @@ ${past.length ? `<section class="admin-card"><details><summary>已過去的練�
     if (action === 'pick-all') picked = new Set(open.map(item => item.id));
     if (action === 'pick-none') picked = new Set();
     if (action === 'batch') {
-      if (!picked.size) { say('請先勾選日期。', 'warning'); return; }
+      if (!picked.size) { say(t('training.tick_some_days_first'), 'warning'); return; }
       for (const id of picked) draft(dayOf(id), { response: value });
     }
     render();
@@ -163,7 +163,7 @@ ${past.length ? `<section class="admin-card"><details><summary>已過去的練�
     try { data = await api('/me/training'); render(); }
     catch (error) {
       if (error.status) signedOut(error);
-      else root.innerHTML = '<section class="admin-card"><p>暫時無法載入，請重新整理。</p></section>';
+      else root.innerHTML = '<section class="admin-card"><p>' + t('common.couldnt_load_refresh') + '</p></section>';
     }
   })();
 })();

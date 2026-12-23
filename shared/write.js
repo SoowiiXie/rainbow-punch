@@ -4,7 +4,7 @@ function auditAfterWrite(db, account, actions, target) {
 }
 
 // extra 為同一交易的連帶更新，須自行帶條件，確認主要寫入已成立。
-async function commitChange(db, write, account, actions, target, message = '資料已變更，請重新整理後重試。', extra = []) {
+async function commitChange(db, write, account, actions, target, message = msg('common.data_has_changed_refresh_try_again'), extra = []) {
   const results = await db.batch([write, auditAfterWrite(db, account, actions, target), ...extra]);
   requireValue(results[0].meta.changes === 1, 409, message);
 }

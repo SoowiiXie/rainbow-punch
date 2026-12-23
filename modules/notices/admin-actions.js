@@ -6,7 +6,7 @@ async function noticesAdminSubmit(form, data, id, feedback) {
         data.visible = Boolean(data.visible);
         await api('/admin/notices' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
         await showNotices();
-        message(id ? '公告已更新。' : '公告已新增。');
+        message(id ? t('notices.notice_updated') : t('notices.notice_added'));
         break;
 
   }
@@ -21,10 +21,10 @@ async function noticesAdminClick(action, id, button) {
         editNotice({});
         break;
       case 'delete-notice':
-        if (confirm('確定要刪除這則公告？')) {
+        if (confirm(t('notices.delete_notice'))) {
           await api('/admin/notices/' + id, 'DELETE');
           await showNotices();
-          message('公告已刪除。');
+          message(t('notices.notice_deleted'));
         }
         break;
 

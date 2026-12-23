@@ -24,7 +24,7 @@ async function notify(env, { members, accounts, type, title, body = '', url = nu
 
 // 管理操作的 notify 欄位：未帶即通知，幹部可取消勾選（例如測試時）。
 const notifyWanted = body => {
-  requireValue(body.notify === undefined || typeof body.notify === 'boolean', 400, '請指定是否通知。');
+  requireValue(body.notify === undefined || typeof body.notify === 'boolean', 400, msg('notifications.specify_whether_notify'));
   return body.notify !== false;
 };
 
@@ -44,20 +44,20 @@ async function notificationCountApi(request, env) {
 async function notificationApi(request, env, url, method, account) {
   const db = env.DB;
   if (url.pathname === '/api/notifications') {
-    requireValue(method === 'GET', 405, '此操作不適用。');
+    requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
     const before = url.searchParams.get('before');
-    requireValue(before === null || /^[1-9]\d{0,14}$/.test(before), 400, '頁碼格式有誤。');
+    requireValue(before === null || /^[1-9]\d{0,14}$/.test(before), 400, msg('notifications.invalid_page_number'));
     const { results } = await sql(db, 'SELECT id,type,title,body,target_url,created_at,read_at FROM notifications WHERE account_id=? AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT ?',
       account.id, before && Number(before), before && Number(before), notificationPageSize + 1).all();
     const items = results.slice(0, notificationPageSize);
     return json({ items, next: results.length > items.length ? items.at(-1).id : null, unread: await unreadCount(db, account.id) });
   }
-  requireValue(url.pathname === '/api/notifications/read', 404, '找不到此功能。');
-  requireValue(method === 'POST', 405, '此操作不適用。');
+  requireValue(url.pathname === '/api/notifications/read', 404, msg('common.feature_wasnt_found'));
+  requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
   // { id } 標記單筆；{ through } 標記到這一筆為止，避免把畫面上還沒出現的新通知一起標為已讀。
   const [key] = Object.keys(body);
-  requireValue(Object.keys(body).length === 1 && ['id', 'through'].includes(key) && Number.isSafeInteger(body[key]) && body[key] > 0, 400, '請指定要標為已讀的通知。');
+  requireValue(Object.keys(body).length === 1 && ['id', 'through'].includes(key) && Number.isSafeInteger(body[key]) && body[key] > 0, 400, msg('notifications.choose_notifications_mark_as_read'));
   const { meta } = await sql(db, 'UPDATE notifications SET read_at=? WHERE account_id=? AND read_at IS NULL AND id' + (key === 'id' ? '=?' : '<=?'), timestamp(), account.id, body[key]).run();
   if (meta.changes) await background(env, realtimePublish(env, [account.id], 'notifications.changed'));
   return json({ ok: true, unread: await unreadCount(db, account.id) });

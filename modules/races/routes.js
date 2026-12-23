@@ -4,14 +4,14 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
   if (child.type === 'entries') {
     const entry = await sql(db, 'SELECT id,member_id FROM race_entries WHERE id=? AND race_id=?',
       child.id, raceId).first();
-    requireValue(entry, 404, '找不到報名紀錄。');
+    requireValue(entry, 404, msg('races.registration_not_found'));
     if (method === 'GET') {
       const rows = await sql(db, 'SELECT ' + raceAttachmentColumns + ' FROM member_race_attachments a ' +
         "WHERE a.member_id=? AND a.status='active'", entry.member_id).all();
       return json({ attachments: rows.results.map(attachmentView),
         storage_ready: Boolean(env?.ATTACHMENTS) });
     }
-    requireValue(method === 'POST', 405, '此操作不適用。');
+    requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
     requireAttachmentBucket(env);
     const upload = await validatedAttachmentUpload(request);
     const attachment = await storeRaceAttachment(env, db, raceId, entry, upload, account.username);
@@ -20,14 +20,14 @@ async function raceAttachmentApi(request, env, method, raceId, account, child) {
   const attachment = await raceAttachmentRow(db, child.id);
   requireValue(attachment && await sql(db,
     'SELECT 1 FROM race_entries WHERE race_id=? AND member_id=?', raceId, attachment.member_id).first(),
-    404, '找不到參賽個人照片。');
+    404, msg('common.race_photo_not_found'));
   if (method === 'GET') return downloadRaceAttachment(env, attachment,
     new URL(request.url).searchParams.get('inline') === '1');
   if (method === 'DELETE') {
     requireSameOrigin(request);
     return json(await deleteRaceAttachment(env, db, attachment, account.username, raceId));
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 
 async function raceApi(request, env, method, id, account, child) {
@@ -36,7 +36,7 @@ async function raceApi(request, env, method, id, account, child) {
   if (child?.type === 'export') return raceExportApi(request, db, method, id, account);
   if (['submission','purge-supplements'].includes(child?.type)) {
     await requireRaceAccess(db, id, account);
-    throw new RequestError(405, '此舊功能已停用。');
+    throw new RequestError(405, msg('races.old_feature_retired'));
   }
   if (child?.type === 'fields') {
     return raceFieldApi(request, db, method, id, child.id, account);
@@ -71,8 +71,8 @@ async function raceApi(request, env, method, id, account, child) {
   if (!id && method === 'POST') {
     const body = await bodyOf(request);
     requireValue(Object.keys(body).every(key => ['name','groups'].includes(key)),
-      400, '賽事僅設定名稱及參賽組別。');
-    const name = requiredText(body.name, 120, '賽事名稱');
+      400, msg('races.races_only_have_name_divisions'));
+    const name = requiredText(body.name, 120, msg('races.race_name'));
     const groups = raceGroups(body.groups) ?? defaultRaceGroups;
     const newId = crypto.randomUUID();
     const now = timestamp();
@@ -84,10 +84,10 @@ async function raceApi(request, env, method, id, account, child) {
   if (id && method === 'PATCH') {
     const body = await bodyOf(request);
     requireValue(Object.keys(body).every(key => ['name','groups','version'].includes(key)),
-      400, '賽事僅設定名稱及參賽組別。');
+      400, msg('races.races_only_have_name_divisions'));
     const prior = await draftRace(db, id);
-    requireValue(body.version === prior.version, 409, '賽事草稿已修改，請重新整理後重試。');
-    const name = requiredText(body.name ?? prior.name, 120, '賽事名稱');
+    requireValue(body.version === prior.version, 409, msg('races.race_draft_has_been_changed_refresh'));
+    const name = requiredText(body.name ?? prior.name, 120, msg('races.race_name'));
     const groups = raceGroups(body.groups);
     const now = timestamp();
     // 已連結活動時，賽事名稱與活動名稱是同一個，兩邊一起改。
@@ -99,6 +99,6 @@ async function raceApi(request, env, method, id, account, child) {
       account, ['race.updated'], id, undefined, renamed);
     return json({ ok:true, version:prior.version + 1 });
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 

@@ -23,11 +23,11 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
   }
   if (!linkId && method === 'POST') {
     const body = await bodyOf(request);
-    requireValue(typeof body.member_id === 'string' && body.member_id.trim(), 400, '請選擇隊員。');
+    requireValue(typeof body.member_id === 'string' && body.member_id.trim(), 400, msg('common.select_member'));
     const days = body.days === undefined || body.days === null || body.days === '' ? 7 : Number(body.days);
-    requireValue(Number.isInteger(days) && days >= 1 && days <= 30, 400, '有效天數須為 1–30 的整數。');
+    requireValue(Number.isInteger(days) && days >= 1 && days <= 30, 400, msg('common.valid_days_must_whole_number_from'));
     const member = await sql(db, 'SELECT id,EXISTS (SELECT 1 FROM accounts WHERE member_id=dispatch_members.id) AS registered FROM dispatch_members WHERE id=?', body.member_id).first();
-    requireValue(member, 400, '找不到這位隊員。');
+    requireValue(member, 400, msg('common.member_not_found'));
     const token = base64UrlToken();
     const newId = crypto.randomUUID();
     const now = timestamp();
@@ -44,15 +44,15 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
         ...actorBindings(account), raceId, body.member_id),
       auditAfterWrite(db, account, ['race_link.created'], raceId),
     ]);
-    requireValue(results[1].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');
+    requireValue(results[1].meta.changes === 1, 409, msg('common.data_has_changed_refresh_try_again'));
     return json({ id: newId, member_id: body.member_id, registered: Boolean(member.registered), expires_at: expiresAt,
       url: new URL(request.url).origin + '/race-entry/' + token }, 201);
   }
   if (linkId && method === 'DELETE') {
     await bodyOf(request);
     const prior = await sql(db, 'SELECT id,revoked_at FROM race_links WHERE id=? AND race_id=?', linkId, raceId).first();
-    requireValue(prior, 404, '找不到限時連結。');
-    requireValue(!prior.revoked_at, 409, '這條連結已經撤銷。');
+    requireValue(prior, 404, msg('races.timed_link_not_found'));
+    requireValue(!prior.revoked_at, 409, msg('races.link_has_already_been_revoked'));
     await commitChange(db, sql(db,
       'UPDATE race_links SET revoked_at=?,session_hash=NULL,session_expires_at=NULL ' +
       'WHERE id=? AND race_id=? AND revoked_at IS NULL AND ' + actorGuard,
@@ -60,12 +60,12 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
       account, ['race_link.revoked'], raceId);
     return json({ ok: true });
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 
 // 本人被選入的賽事與尚缺項目；沿用名單的缺件計算，只回傳欄位名稱，不回傳內容。
 // 本人的賽事缺件，與名單的缺件計算相同；組別由幹部設定，證號依 nationalIdRequested。只回傳欄位名稱。
-const ownMissing = (fields, photo) => [...fields.filter(field => field.missing && field.profile_source && (nationalIdRequested || field.field_id !== 'national_id')).map(field => field.label), ...(photo ? [] : ['參賽照片'])];
+const ownMissing = (fields, photo) => [...fields.filter(field => field.missing && field.profile_source && (nationalIdRequested || field.field_id !== 'national_id')).map(field => field.label), ...(photo ? [] : [msg('common.race_photo')])];
 const memberHasPhoto = (db, memberId) => sql(db, "SELECT 1 FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).first();
 async function memberRaceFields(db, memberId) {
   const [row, photo] = await Promise.all([sql(db, 'SELECT ' + raceProfileColumns + ' FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first(), memberHasPhoto(db, memberId)]);
@@ -87,8 +87,8 @@ async function ownRaces(db, memberId) {
 
 async function raceReminder(db, memberId) {
   const races = (await ownRaces(db, memberId)).filter(race => race.missing.length);
-  return races.length ? { key: 'races', title: '賽事資料待補（' + races.length + ' 場）',
-    items: races.map(race => race.race_name + '：尚缺' + race.missing.join('、')), action: { label: '前往補件', url: '/race-entry' } } : null;
+  return races.length ? { key: 'races', title: msg('races.race_details_complete_count_race', { count: races.length }),
+    items: races.map(race => msg('races.race_missing_fields', { race: race.race_name, fields: race.missing })), action: { label: msg('races.add_details'), url: '/race-entry' } } : null;
 }
 
 // 舊補件連結只作為導引：先把 token 移出網址列存成短效 Cookie，登入後才比對。

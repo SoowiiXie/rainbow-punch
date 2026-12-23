@@ -1,18 +1,18 @@
 // 排船板畫面：左邊名單、右邊同場次的各艘船。滑鼠可拖曳；手機與鍵盤先點人再點座位（或先點空位再點人）。
 // 調整只存在畫面上，按「儲存排船」才一次寫入有改動的船；狀態放在 dispatch.board。
-const boardResponses = { yes: '參加', maybe: '未定', no: '不參加', none: '未填寫' };
+const boardResponses = { yes: t('common.going'), maybe: t('common.undecided'), no: t('common.not_going'), none: t('common.no_answer') };
 const boardRoot = () => document.querySelector('[data-board]');
 const boardPractice = () => dispatch.data.practices.find(practice => practice.id === dispatch.board.practiceId);
 const boardMember = id => dispatch.board.members.find(member => member.member_id === id);
 const boardDirty = () => Boolean(dispatch.board?.dirty.size);
-const boardLeave = () => !boardDirty() || confirm('排船調整尚未儲存，要放棄嗎？');
+const boardLeave = () => !boardDirty() || confirm(t('dispatch.lineup_changes_arent_saved_discard_them'));
 const boardChip = response => `<span class="training-chip" data-response="${response}">${boardResponses[response]}</span>`;
 const boardOverlap = (a, b) => a.date === b.date && a.starts < b.ends && a.ends > b.starts;
 
 async function openBoard(practiceId) {
   await refreshDispatchData();
   const practice = dispatch.data.practices.find(item => item.id === practiceId);
-  if (!practice) throw new Error('找不到練習場次，請重新整理。');
+  if (!practice) throw new Error(t('dispatch.practice_session_not_found_refresh'));
   const { day, members } = await dispatchApi('candidates?date=' + practice.date);
   dispatch.board = { practiceId, practiceVersion: practice.version, day, members, boats: dispatch.data.boats.filter(boat => boat.practiceId === practiceId), dirty: new Set(), picked: null, notice: null,
     // 沒有練習日就沒有意願可篩，預設列出全部。
@@ -33,7 +33,7 @@ function boardAssignments() {
   for (const [boats, here] of [[dispatch.board.boats, true], [boardOthers(), false]]) for (const boat of boats) {
     const time = here ? practice : boat.practice;
     for (const person of boardAboard(boat)) add(person.memberId, here, time.starts + '–' + time.ends + ' ' + boat.name + ' ' + boardSlotName(person.slot));
-    add(boat.coachId, false, time.starts + '–' + time.ends + ' ' + boat.name + ' 教練');
+    add(boat.coachId, false, t('dispatch.starts_ends_name_coach', { starts: time.starts, ends: time.ends, name: boat.name }));
   }
   return map;
 }
@@ -43,33 +43,33 @@ function boardCell(boat, slot) {
   const { picked } = dispatch.board;
   const chosen = picked?.boat === boat.id && picked.slot === slot;
   const base = `role="button" tabindex="0" data-boat="${boat.id}" data-slot="${slot}" aria-pressed="${chosen}"`;
-  if (!person) return `<div class="board-seat" data-empty ${base} aria-label="${d(boat.name)} ${boardSlotName(slot)}，空位">${['H', 'C'].includes(slot) ? '未安排' : '空位'}</div>`;
+  if (!person) return `<div class="board-seat" data-empty ${base} aria-label="${t('dispatch.d_board_slot_name_empty', { d: d(boat.name), board_slot_name: boardSlotName(slot) })}">${['H', 'C'].includes(slot) ? t('common.not_assigned_2') : t('dispatch.empty')}</div>`;
   const member = person.memberId && boardMember(person.memberId);
   const response = member ? member.response ?? 'none' : null;
-  const warn = [boardMismatch(slot, person.preference) && '槳側不符', !person.memberId && '未對應', person.other && '他船'].filter(Boolean);
-  const weight = slot === 'C' ? '' : (person.weight == null || person.weight === '' ? '體重未填' : Number(person.weight) + ' kg') + ' · ' + (paddleLabels[person.preference] || '未設定');
+  const warn = [boardMismatch(slot, person.preference) && t('dispatch.wrong_side'), !person.memberId && t('dispatch.not_matched'), person.other && t('dispatch.other_boat')].filter(Boolean);
+  const weight = slot === 'C' ? '' : (person.weight == null || person.weight === '' ? t('dispatch.no_weight') : Number(person.weight) + ' kg') + ' · ' + (paddleLabels[person.preference] || t('common.not_set'));
   return `<div class="board-seat" draggable="true" ${base}><strong>${d(person.name)}</strong>${weight ? `<small>${weight}</small>` : ''}
 ${response && response !== 'yes' ? boardChip(response) : ''}${warn.map(text => `<small class="board-flag">${text}</small>`).join('')}</div>`;
 }
 
 function boardBoat(boat) {
   const { left, right, difference, total, missing, helmMissing } = weightSummary(boat.seats, boat.helmWeight);
-  return `<article class="board-boat"><h3>${d(boat.name)}${dispatch.board.dirty.has(boat.id) ? ' <span class="admin-tag" data-tone="warning">未儲存</span>' : ''}</h3>
-<p class="board-weights">左 <strong>${left}</strong>　右 <strong>${right}</strong>　差 <strong>${difference > 0 ? '+' : ''}${difference}</strong>　${missing || helmMissing ? '已知小計' : '總重'} <strong>${total}</strong> kg${missing ? `<br><small>${missing} 人體重未填，未列入</small>` : ''}</p>
-<div class="board-staff"><span>教練</span>${boardCell(boat, 'C')}<span>舵手</span>${boardCell(boat, 'H')}</div>
-<div class="board-grid"><span>左槳</span><span>排</span><span>右槳</span>${Array.from({ length: boat.rows }, (_, i) => boardCell(boat, 'L' + (i + 1)) + `<span>${i + 1}</span>` + boardCell(boat, 'R' + (i + 1))).join('')}</div></article>`;
+  return `<article class="board-boat"><h3>${d(boat.name)}${dispatch.board.dirty.has(boat.id) ? ' <span class="admin-tag" data-tone="warning">' + t('dispatch.not_saved') + '</span>' : ''}</h3>
+<p class="board-weights">${t('dispatch.left_left_right_right_diff_difference', { left, right, difference: (difference > 0 ? '+' : '') + difference, total_label: missing || helmMissing ? t('dispatch.known') : t('dispatch.total'), total })}${missing ? `<br><small>${t('dispatch.missing_person_has_no_weight_arent', { missing })}</small>` : ''}</p>
+<div class="board-staff"><span>${t('common.coach')}</span>${boardCell(boat, 'C')}<span>${t('common.steerer')}</span>${boardCell(boat, 'H')}</div>
+<div class="board-grid"><span>${t('common.left')}</span><span>${t('dispatch.row')}</span><span>${t('common.right')}</span>${Array.from({ length: boat.rows }, (_, i) => boardCell(boat, 'L' + (i + 1)) + `<span>${i + 1}</span>` + boardCell(boat, 'R' + (i + 1))).join('')}</div></article>`;
 }
 
 function boardList() {
   const { members, filter, picked } = dispatch.board;
   const assignments = boardAssignments();
   const list = boardFilter(members, assignments, filter);
-  return `<p class="board-count">${list.length} 人</p><ul>${list.map(member => {
+  return `<p class="board-count">${t('common.count_person', { count: list.length })}</p><ul>${list.map(member => {
     const assigned = assignments.get(member.member_id);
     return `<li><div class="board-member" role="button" tabindex="0" draggable="${member.active}" data-member="${d(member.member_id)}" aria-pressed="${picked?.member === member.member_id}"${assigned?.here ? ' data-seated' : ''}>
-<strong>#${String(member.serial_no ?? '').padStart(3, '0')} ${d(member.nickname || member.name)}</strong> ${boardChip(member.response ?? 'none')}${member.active ? '' : ' <span class="admin-tag">已停用</span>'}
-<small>${member.weight == null ? '體重未填' : member.weight + ' kg'} · ${paddleLabels[member.preference] || '未設定'}${member.note ? ' · 備註：' + d(member.note) : ''}</small>${assigned ? `<small class="board-assigned">${assigned.texts.map(d).join('<br>')}</small>` : ''}</div></li>`;
-  }).join('') || '<li>沒有符合條件的隊員。</li>'}</ul>`;
+<strong>#${String(member.serial_no ?? '').padStart(3, '0')} ${d(member.nickname || member.name)}</strong> ${boardChip(member.response ?? 'none')}${member.active ? '' : ' <span class="admin-tag">' + t('common.inactive') + '</span>'}
+<small>${member.weight == null ? t('dispatch.no_weight') : member.weight + ' kg'} · ${paddleLabels[member.preference] || t('common.not_set')}${member.note ? ' ' + t('dispatch.note_d', { d: d(member.note) }) : ''}</small>${assigned ? `<small class="board-assigned">${assigned.texts.map(d).join('<br>')}</small>` : ''}</div></li>`;
+  }).join('') || '<li>' + t('common.no_matching_members') + '</li>'}</ul>`;
 }
 
 // 尚未對應主檔的人：列出同名建議，逐筆或一次確認；沒有建議的可能是臨時參與者，保留文字即可。
@@ -81,40 +81,40 @@ function boardLinks() {
   const list = boardUnlinked();
   if (!list.length) return '';
   const ready = list.filter(item => item.options.length === 1);
-  return `<details class="board-links" open><summary>${list.length} 人尚未對應隊員主檔</summary><p>沒有對應的人看不到自己的船次。姓名相同不一定是同一人，請核對後確認；外聘教練與臨時參與者可以不對應。</p>
-<ul>${list.map(({ boat, slot, person, options }) => `<li>${d(boat.name)} ${boardSlotName(slot)}「${d(person.name)}」${options.length ? options.map(item => `<button type="button" class="subtle" data-d="board-link" data-boat="${boat.id}" data-slot="${slot}" data-id="${d(item.id)}">是 ${d(item.label)}</button>`).join('') : '<small>沒有同名的隊員</small>'}</li>`).join('')}</ul>
-${ready.length > 1 ? `<button type="button" class="subtle" data-d="board-link-all">以上 ${ready.length} 筆唯一相符的建議都正確，全部確認</button>` : ''}</details>`;
+  return `<details class="board-links" open><summary>${t('dispatch.count_person_isnt_matched_member_record_2', { count: list.length })}</summary><p>${t('dispatch.people_who_arent_matched_cant_see')}</p>
+<ul>${list.map(({ boat, slot, person, options }) => `<li>${d(boat.name)} ${boardSlotName(slot)}「${d(person.name)}」${options.length ? options.map(item => `<button type="button" class="subtle" data-d="board-link" data-boat="${boat.id}" data-slot="${slot}" data-id="${d(item.id)}">${t('dispatch.d', { d: d(item.label) })}</button>`).join('') : '<small>' + t('dispatch.no_member_has_name') + '</small>'}</li>`).join('')}</ul>
+${ready.length > 1 ? `<button type="button" class="subtle" data-d="board-link-all">${t('dispatch.all_count_unique_suggestions_above_right', { count: ready.length })}</button>` : ''}</details>`;
 }
 
 function boardAlerts() {
   const { boats, day } = dispatch.board;
   const names = response => boats.flatMap(boat => boardAboard(boat)).filter(person => person.memberId && boardMember(person.memberId)?.response === response).map(person => d(person.name ?? person.label));
-  const list = [day?.status === 'cancelled' && '當日練習已取消，船次不能公布，已公布的船會對隊員顯示已取消。', !day && '訓練管理沒有這一天的練習日，因此沒有練習意願可參考。',
-    names('no').length && '已排入但意願為不參加：' + names('no').join('、'), names('maybe').length && '已排入但意願未定：' + names('maybe').join('、')].filter(Boolean);
+  const list = [day?.status === 'cancelled' && t('dispatch.days_practice_cancelled_so_boats_cant'), !day && t('dispatch.training_management_has_no_practice_on'),
+    names('no').length && t('dispatch.seated_but_answered_not_going_names', { names: names('no').join(punct.list) }), names('maybe').length && t('dispatch.seated_but_answered_maybe_names', { names: names('maybe').join(punct.list) })].filter(Boolean);
   return list.length ? '<ul class="dispatch-warning">' + list.map(text => '<li>' + text + '</li>').join('') + '</ul>' : '';
 }
 
 function boardBar() {
   const { picked, boats } = dispatch.board;
-  if (!picked) return '<p>拖曳隊員到座位；手機可先點隊員，再點座位。</p>';
+  if (!picked) return '<p>' + t('dispatch.drag_members_seats_on_phone_tap') + '</p>';
   const person = picked.member ? boardMemberPerson(boardMember(picked.member)) : boardPerson(boats.find(boat => boat.id === picked.boat), picked.slot);
-  return `<p>${person ? '已選「' + d(person.name) + '」，請點要放的座位' + (picked.slot ? '；點有人的座位會互換。' : '。') : '已選空位 ' + boardSlotName(picked.slot) + '，請點要排入的隊員。'}</p>
-<div class="admin-actions">${person && picked.slot ? '<button type="button" class="subtle" data-d="board-remove">移出船次</button>' : ''}<button type="button" class="subtle" data-d="board-unpick">取消選取</button></div>`;
+  return `<p>${person ? (picked.slot ? t('dispatch.name_selected_tap_seat_tapping_occupied', { name: d(person.name) }) : t('dispatch.name_selected_tap_seat', { name: d(person.name) })) : t('dispatch.empty_seat_board_slot_name_selected_tap_member', { board_slot_name: boardSlotName(picked.slot) })}</p>
+<div class="admin-actions">${person && picked.slot ? '<button type="button" class="subtle" data-d="board-remove">' + t('dispatch.remove_from_boat') + '</button>' : ''}<button type="button" class="subtle" data-d="board-unpick">${t('dispatch.cancel_selection')}</button></div>`;
 }
 
 function boardMarkup() {
   const practice = boardPractice();
   const { filter, boats } = dispatch.board;
   const choose = (name, label, options) => `<label>${label}<select name="board-${name}">${options.map(([value, text]) => option(value, text, filter[name] === value)).join('')}</select></label>`;
-  return `<section class="admin-card board" data-board><div class="section-head"><h2>排船：${d(practiceCaption(practice))}</h2></div>
+  return `<section class="admin-card board" data-board><div class="section-head"><h2>${t('dispatch.lineup_d', { d: d(practiceCaption(practice)) })}</h2></div>
 <div data-board-status data-inline-status role="status"></div><div data-board-alerts></div><div data-board-links></div>
-<div class="admin-actions"><button type="button" data-d="board-save">儲存排船</button><button type="button" class="subtle" data-d="board-publish">公布…</button><button type="button" class="subtle" data-d="board-refresh">帶入最新體重與槳側</button>
-<button type="button" class="subtle" data-d="board-reload">重新載入</button><button type="button" class="subtle" data-d="board-close">關閉</button></div>
-${boats.length ? '' : '<p>這個場次還沒有船次，請先關閉，再用「手動建立船次」或匯入建立。</p>'}
-<div class="board-layout"><div class="board-members"><h3>隊員名單</h3><div class="board-filters"><label class="board-search">搜尋<input type="search" name="board-query" value="${d(filter.query)}" placeholder="暱稱或編號" autocomplete="off"></label>
-${choose('response', '當日意願', [['', '全部'], ['yes', '參加'], ['maybe', '尚未確定'], ['no', '不參加'], ['none', '未填寫']])}${choose('seated', '本場次座位', [['', '全部'], ['no', '尚未排入'], ['yes', '已排入']])}
-${choose('side', '槳側', [['', '全部'], ['left', '左槳／左>右'], ['right', '右槳／左<右'], ['both', '均可'], ['unset', '未設定']])}${choose('sort', '排序', [['serial', '編號'], ['weight', '體重重到輕']])}
-<label>體重下限<input name="board-min" inputmode="decimal" value="${d(filter.min)}" placeholder="kg"></label><label>體重上限<input name="board-max" inputmode="decimal" value="${d(filter.max)}" placeholder="kg"></label></div><div class="board-list" data-board-list data-drop-out></div></div>
+<div class="admin-actions"><button type="button" data-d="board-save">${t('dispatch.save_lineup')}</button><button type="button" class="subtle" data-d="board-publish">${t('dispatch.publish')}</button><button type="button" class="subtle" data-d="board-refresh">${t('dispatch.use_latest_weights_sides')}</button>
+<button type="button" class="subtle" data-d="board-reload">${t('dispatch.reload')}</button><button type="button" class="subtle" data-d="board-close">${t('common.close')}</button></div>
+${boats.length ? '' : '<p>' + t('dispatch.session_has_no_boats_yet_close') + '</p>'}
+<div class="board-layout"><div class="board-members"><h3>${t('dispatch.members')}</h3><div class="board-filters"><label class="board-search">${t('dispatch.search')}<input type="search" name="board-query" value="${d(filter.query)}" placeholder="${t('dispatch.nickname_number')}" autocomplete="off"></label>
+${choose('response', t('dispatch.answer_for_day'), [['', t('common.all')], ['yes', t('common.going')], ['maybe', t('common.maybe')], ['no', t('common.not_going')], ['none', t('common.no_answer')]])}${choose('seated', t('dispatch.seat_in_session'), [['', t('common.all')], ['no', t('dispatch.not_seated')], ['yes', t('dispatch.seated')]])}
+${choose('side', t('dispatch.side'), [['', t('common.all')], ['left', t('dispatch.left_left_right')], ['right', t('dispatch.right_right_left')], ['both', t('common.either')], ['unset', t('common.not_set')]])}${choose('sort', t('common.order'), [['serial', t('common.no')], ['weight', t('dispatch.heaviest_first')]])}
+<label>${t('dispatch.min_weight')}<input name="board-min" inputmode="decimal" value="${d(filter.min)}" placeholder="kg"></label><label>${t('dispatch.max_weight')}<input name="board-max" inputmode="decimal" value="${d(filter.max)}" placeholder="kg"></label></div><div class="board-list" data-board-list data-drop-out></div></div>
 <div class="board-boats" data-board-boats></div></div><div class="board-bar" data-board-bar aria-live="polite"></div></section>`;
 }
 
@@ -180,7 +180,7 @@ async function saveBoard() {
   const { results } = await dispatchApi('boats', { items });
   await openBoard(board.practiceId);
   const published = dispatch.board.boats.some(boat => boat.snapshotId && boat.changed);
-  dispatch.board.notice = { text: '已儲存 ' + results.length + ' 艘船的草稿。' + (published ? '隊員看到的仍是先前公布的內容，確認後請再公布。' : '尚未通知隊員。'), tone: 'success' };
+  dispatch.board.notice = { text: t('dispatch.saved_drafts_for_count_boat', { count: results.length }) + (published ? t('dispatch.members_still_see_earlier_published_version') : t('dispatch.members_havent_been_notified_yet')), tone: 'success' };
   drawBoard();
 }
 
@@ -197,7 +197,7 @@ async function boardAction(action, button) {
     const fresh = await dispatchApi('candidates?date=' + boardPractice().date);
     Object.assign(board, { members: fresh.members, day: fresh.day });
     const boats = boardRefresh(board.boats, board.members).map((boat, index) => JSON.stringify(boat) === JSON.stringify(board.boats[index]) ? board.boats[index] : boat);
-    boardApply(boats, { text: boats.some((boat, index) => boat !== board.boats[index]) ? '已帶入主檔最新的體重與槳側，請儲存。' : '體重與槳側已是最新，意願也已更新。', tone: 'neutral' });
+    boardApply(boats, { text: boats.some((boat, index) => boat !== board.boats[index]) ? t('dispatch.latest_weights_sides_loaded_save') : t('dispatch.weights_sides_already_up_date_answers'), tone: 'neutral' });
     drawBoard();
   } else if (action === 'board-link' || action === 'board-link-all') {
     const wanted = action === 'board-link' ? [{ boat: button.dataset.boat, slot: button.dataset.slot, id: button.dataset.id }]
@@ -205,17 +205,17 @@ async function boardAction(action, button) {
     const boats = board.boats.map(boat => wanted.filter(item => item.boat === boat.id).reduce((next, { slot, id }) => boardSet(next, slot, { ...boardPerson(next, slot), memberId: id }), boat));
     const error = boardConflict(boats, boardOthers().filter(boat => boardOverlap(boat.practice, boardPractice())));
     if (error) board.notice = { text: error, tone: 'warning' };
-    else boardApply(boats, { text: '已對應 ' + wanted.length + ' 人，請儲存。', tone: 'neutral' });
+    else boardApply(boats, { text: t('dispatch.matched_count_person_save', { count: wanted.length }), tone: 'neutral' });
     drawBoard();
   } else if (action === 'board-save') {
     try { await saveBoard(); }
     catch (error) {
       if (error.status === 401) throw error;
-      board.notice = { text: (error.status ? error.message : '無法連線，調整尚未儲存，請稍後再試。') + (error.status === 409 ? '按「重新載入」可取得最新內容。' : ''), tone: 'error' };
+      board.notice = { text: (error.status ? error.message : t('dispatch.cant_connect_so_changes_arent_saved')) + (error.status === 409 ? t('dispatch.press_reload_get_latest_version') : ''), tone: 'error' };
       drawBoard();
     }
   } else if (action === 'board-publish') {
-    if (boardDirty()) { board.notice = { text: '請先儲存排船，再公布。', tone: 'warning' }; drawBoard(); }
+    if (boardDirty()) { board.notice = { text: t('dispatch.save_lineup_before_publishing'), tone: 'warning' }; drawBoard(); }
     else {
       const boats = board.boats.map(boat => boat.id);
       dispatch.board = null;

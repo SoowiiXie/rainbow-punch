@@ -50,47 +50,53 @@ function navItem(href, label, icon, current, attributes = '') {
 // 頁首「隊員專區」涵蓋的頁面，含登入與註冊。
 const memberSection = ['/home', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
 
+// 語言連結：各語言用自己的名稱，交給 /language 記住後回到原頁；navigation.js 會補上目前的查詢參數。
+const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}">${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${code === t.language.code ? ' aria-current="true"' : ''}>${name}</a>`).join('')}</div>`;
+const languageIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg>';
+// 訪客與幹部後台的語言選單；隊員登入後改放在個人選單內。
+const languageMenu = (path, viewer, t) => `<details class="language-menu" data-menu${path === '/central' ? '' : viewerAttribute(viewer, 'guest', true)}><summary aria-label="${t('common.language')}">${languageIcon}</summary><div class="account-panel">${languageLinks(path, t)}</div></details>`;
+
 // 個人選單：所有隊員功能、公開首頁與登出。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
-function accountMenu(path, viewer) {
+function accountMenu(path, viewer, t) {
   const link = (href, label, current) => `<a href="${href}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
-  return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="個人選單"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
-<div class="account-panel">${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, nav, url === path)).join('')}
-${link('/official', '公開首頁', ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>登出</button><p data-account-status role="status"></p></div></details>`;
+  return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
+<div class="account-panel">${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
+${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button>${languageLinks(path, t)}<p data-account-status role="status"></p></div></details>`;
 }
 
-function shell(title, body, path, script = '', viewer = 'guest') {
+function shell(title, body, path, script, viewer, t) {
   const shareTitle = path === '/' ? '彩虹重擊 Rainbow Punch' : title;
-  const description = '彩虹重擊 Rainbow Punch 龍舟隊。一起划槳，一起前進。查看最新公告、活動與隊務服務。';
-  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+  const description = t('common.rainbow_punch_dragon_boat_team_paddle');
+  return `<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${description}">
 <meta property="og:type" content="website"><meta property="og:title" content="${shareTitle}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${publicSiteOrigin + path}">
 <meta property="og:image" content="${publicSiteOrigin}/team-logo.png">
 <meta name="theme-color" content="${path === '/central' ? '#171743' : '#102C49'}"><link rel="icon" type="image/png" href="/brand/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icon-180.png"><meta name="apple-mobile-web-app-title" content="隊務">
-<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
+${i18nScripts(t.language.code, path === '/central')}<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">${t('common.skip_main_content')}</a>
 <header class="top" data-level="${viewer}"><div class="wrap top-inner">
-<a class="brand" href="/official" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
-<nav aria-label="網站導覽">${navItem('/official', '首頁', navIcons.home, ['/', '/official'].includes(path), viewerAttribute(viewer, 'guest', true))}
+<a class="brand" href="/official" aria-label="${t('common.rainbow_punch_home')}">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
+<nav aria-label="${t('common.site_navigation')}">${navItem('/official', t('common.home'), navIcons.home, ['/', '/official'].includes(path), viewerAttribute(viewer, 'guest', true))}
 ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, viewer: minimum, bar, nav, guestNav }) => {
-  const label = guestNav ? `<span${viewerAttribute(viewer, 'guest', true)}>${guestNav}</span><span${viewerAttribute(viewer, 'member')}>${nav}</span>` : nav;
+  const label = guestNav ? `<span${viewerAttribute(viewer, 'guest', true)}>${t(guestNav)}</span><span${viewerAttribute(viewer, 'member')}>${t(nav)}</span>` : t(nav);
   // 登入後的頁首只有「隊員專區」與「幹部後台」；隊員的各功能頁都算在隊員專區之下。
   const current = url === '/home' ? memberSection.includes(path) : url === path;
   return navItem(url, label, navIcons[url], current, viewerAttribute(viewer, minimum, !bar));
 }).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a>
 <a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}LINE Bot</a></nav>
-<div class="notifications" data-notifications hidden><button type="button" aria-label="通知" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
-<div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="通知清單" hidden></div></div>
-${accountMenu(path, viewer)}</div></header>
-${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">
+<div class="notifications" data-notifications hidden><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
+<div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="${t('common.notification_list')}" hidden></div></div>
+${languageMenu(path, viewer, t)}${accountMenu(path, viewer, t)}</div></header>
+${body}${siteLoading(t('common.changing_page'), true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>
 <div class="footer-links">
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Instagram</a>
 <a href="https://github.com/SoowiiXie/rainbow-punch" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1.01 1.74 2.64 1.24 3.27.94.1-.73.39-1.23.71-1.51-2.5-.29-5.12-1.25-5.12-5.56 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.09 1.15a10.7 10.7 0 0 1 5.62 0c2.14-1.45 3.08-1.15 3.08-1.15.62 1.55.23 2.69.12 2.98.72.79 1.16 1.79 1.16 3.02 0 4.32-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08v3.11c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg>GitHub</a>
 </div>
-<div class="footer-links footer-credits" aria-label="開發協作">
+<div class="footer-links footer-credits" aria-label="${t('common.development_credits')}">
 <span class="footer-made-with"><svg viewBox="2.4 2.6 20.4 17.6" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="答答狗哥哥"><title>答答狗哥哥</title><path d="M7.5 4.5h8.6c1.6 0 2.7 1.2 2.7 3v3.4"/><path d="M6.2 15.2c.8 1.4 2 2.5 3.6 3.2 2.8 1.4 7 1.6 10 .5l1.8-.7c.5-.2.7-.7.5-1.2l-.4-1c1-.4 1.6-1.3 1.5-2.4-.1-1.6-1.2-2.9-2.9-3.3"/><path d="M16.2 11.1c1.4 0 2.8.3 4.1.7"/><path d="M16.4 16.2h5.4"/><path d="M7.8 4.8C5.2 6.2 3.4 9.2 3.2 12.2c-.2 2.7 1.2 4.6 3.4 4.8 1.8.2 3-1.1 3.4-3.1.5-3-.4-6.8-2.2-9.1Z"/><path d="M3.2 12c2.2.6 4.6.6 6.8-.2-.2 2.6-1.4 4.8-3.4 5.2-2 .4-3.6-1.5-3.6-4Z" fill="currentColor" stroke="none"/><circle cx="12.6" cy="8.8" r="1" fill="currentColor" stroke="none"/><ellipse cx="20.6" cy="11.7" rx="1.45" ry="1.2" transform="rotate(20 20.6 11.7)" fill="currentColor" stroke="none"/><path d="M14.8 4.2c.8-.8 2-1.1 3-.8-.7.3-1.1.8-1.3 1.4"/></svg>
 <span>Made with</span></span>
 <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>ChatGPT</a>

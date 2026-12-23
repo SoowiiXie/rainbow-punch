@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import worker from '../dist/server/index.js';
 
 const conditions = await readFile(new URL('../modules/river/conditions.js', import.meta.url), 'utf8');
@@ -24,7 +25,7 @@ const document = { hidden:false, querySelectorAll:()=>panels, addEventListener:(
 let sequence = 0;
 let now = 0;
 let result;
-runInNewContext(source + '\nstartRiverWeather(document);', {
+runInNewContext(browserI18n() + source + '\nstartRiverWeather(document);', {
   document, window:{ addEventListener:(event,cb)=>{events[event]=cb} },
   URL, URLSearchParams, AbortController,
   Date:class extends Date { static now(){ return now; } },
@@ -110,7 +111,7 @@ console.log('Verified camera routing, batching and units, midnight precipitation
 const forecastSource = conditions + await readFile(new URL('../modules/river/forecast.js', import.meta.url), 'utf8');
 async function forecast(body, args, ok = true) {
   let asked;
-  const run = runInNewContext(forecastSource + '\nriverDayForecast;', { URL, URLSearchParams, AbortSignal, fetch: async (url, options) => { asked = { url, options }; return { ok, json: async () => body }; } });
+  const run = runInNewContext(browserI18n() + forecastSource + '\nriverDayForecast;', { URL, URLSearchParams, AbortSignal, fetch: async (url, options) => { asked = { url, options }; return { ok, json: async () => body }; } });
   return [await run({ latitude: 25.0915, longitude: 121.511 }, '2027-01-09', ...args).then(value => value && { ...value }), asked];
 }
 const hours = Array.from({ length: 24 }, (_, hour) => '2027-01-09T' + String(hour).padStart(2, '0') + ':00');

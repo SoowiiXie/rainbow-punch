@@ -1,5 +1,5 @@
 // 本人練習意願：讀取、填寫與待辦提醒。隊員識別一律取自 session；其他人的意願、備註與未填名單不經過這裡。
-const trainingClosedReasons = { cancelled: '練習已取消', season_closed: '賽季未開放', closed: '幹部已關閉填寫', not_open: '尚未開放填寫', expired: '已截止' };
+const trainingClosedReasons = { cancelled: msg('common.practice_cancelled'), season_closed: msg('training.season_not_open'), closed: msg('training.answers_closed_by_staff'), not_open: msg('training.not_open_yet'), expired: msg('training.closed') };
 
 // 由幹部代填：最後修改者不是本人。
 const trainingByStaff = '(i.updated_by_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts u WHERE u.id=i.updated_by_account_id AND u.member_id=i.member_id)) AS by_staff';
@@ -19,14 +19,14 @@ async function memberTrainingDays(db, memberId, from, to, now = timestamp()) {
 }
 
 function trainingIntentionItems(items) {
-  requireValue(Array.isArray(items) && items.length >= 1 && items.length <= 100, 400, '每次可送出 1–100 日。');
+  requireValue(Array.isArray(items) && items.length >= 1 && items.length <= 100, 400, msg('training.can_submit_1_100_days_at'));
   const cleaned = items.map(item => {
     const { day_id: id, response = null, version } = item && typeof item === 'object' ? item : {};
-    requireValue(typeof id === 'string' && id.length <= 60 && Number.isInteger(version) && version >= 0, 400, '資料格式有誤，請重新整理。');
-    requireValue([null, 'yes', 'no', 'maybe'].includes(response), 400, '請選擇參加、不參加或尚未確定。');
-    return { id, response, version, note: response ? shortText(item.note, '備註', 200) : '' };
+    requireValue(typeof id === 'string' && id.length <= 60 && Number.isInteger(version) && version >= 0, 400, msg('training.invalid_data_refresh'));
+    requireValue([null, 'yes', 'no', 'maybe'].includes(response), 400, msg('training.choose_going_not_going_maybe'));
+    return { id, response, version, note: response ? shortText(item.note, msg('common.notes'), 200) : '' };
   });
-  requireValue(new Set(cleaned.map(item => item.id)).size === cleaned.length, 400, '同一天不可重複。');
+  requireValue(new Set(cleaned.map(item => item.id)).size === cleaned.length, 400, msg('training.same_day_cant_appear_twice'));
   return cleaned;
 }
 
@@ -42,17 +42,17 @@ async function saveTrainingIntentions(db, account, memberId, rawItems, staff = f
       'LEFT JOIN practice_intentions i ON i.practice_day_id=d.id AND i.member_id=? LEFT JOIN practice_intention_exceptions x ON x.practice_day_id=d.id AND x.member_id=? ' +
       "WHERE d.id IN (SELECT json_extract(value,'$.id') FROM json_each(?))", memberId, memberId, payload).all(),
   ]);
-  requireValue(member, 404, '找不到隊員資料。');
-  requireValue(member.active, 403, staff ? '這位隊員目前停用，不能新增或修改練習意願。' : '你的隊員狀態目前是停用，不能填寫練習意願。如需參加練習請聯絡幹部。');
+  requireValue(member, 404, msg('common.member_record_not_found'));
+  requireValue(member.active, 403, staff ? msg('training.member_inactive_so_their_practice_availability') : msg('training.member_status_currently_inactive_so_cant'));
   const days = new Map(current.results.map(day => [day.id, day]));
   for (const item of items) {
     const day = days.get(item.id);
-    requireValue(day && (staff || day.season_status !== 'draft'), 404, '找不到練習日，請重新整理。');
+    requireValue(day && (staff || day.season_status !== 'draft'), 404, msg('training.practice_day_not_found_refresh'));
     const state = trainingDayState(day, now, day.expires_at);
-    const blocked = staff ? (day.status === 'cancelled' ? '練習已取消' : day.season_status === 'draft' ? '賽季尚未啟用' : null) : state === 'open' ? null : trainingClosedReasons[state];
-    requireValue(!blocked, 409, dateLabel(day.practice_date) + blocked + '，沒有儲存任何變更。請重新整理。');
-    requireValue(day.intention_version === item.version, 409, dateLabel(day.practice_date) + '的意願已在其他地方更新，請重新整理後再修改。');
-    requireValue(item.response || day.response, 400, dateLabel(day.practice_date) + '本來就未填寫。');
+    const blocked = staff ? (day.status === 'cancelled' ? trainingClosedReasons.cancelled : day.season_status === 'draft' ? msg('training.season_not_started') : null) : state === 'open' ? null : trainingClosedReasons[state];
+    requireValue(!blocked, 409, msg('training.date_reason_nothing_was_saved_refresh', { date: msgDate(day.practice_date), reason: blocked }));
+    requireValue(day.intention_version === item.version, 409, msg('training.answer_for_date_was_updated_somewhere', { date: msgDate(day.practice_date) }));
+    requireValue(item.response || day.response, 400, msg('training.date_had_no_answer_clear', { date: msgDate(day.practice_date) }));
   }
   const allowed = staff ? "(d.status='scheduled' AND s.status<>'draft')" : trainingOpenSql;
   const guard = `NOT EXISTS (SELECT 1 FROM json_each(?) r LEFT JOIN practice_days d ON d.id=json_extract(r.value,'$.id') LEFT JOIN seasons s ON s.id=d.season_id
@@ -76,7 +76,7 @@ async function saveTrainingIntentions(db, account, memberId, rawItems, staff = f
   // 練習費依寫入後的意願重新計算；沒有設定計費的賽季不會有作用。
   for (const seasonId of new Set(current.results.map(day => day.season_id))) writes.push(...seasonFeeSync(db, seasonId, { reason: 'intention', account, now }, memberId));
   const results = await db.batch(writes);
-  requireValue(results[0].meta.changes === (filled || cleared), 409, '資料或開放狀態已變更，沒有儲存任何變更。請重新整理。');
+  requireValue(results[0].meta.changes === (filled || cleared), 409, msg('training.data_answer_period_has_changed_nothing'));
 }
 
 // /api/me/training：本人的練習日與意願。
@@ -89,27 +89,27 @@ async function trainingSelfApi(request, env, url, method, account) {
     today, days: await memberTrainingDays(db, memberId, from, to), fees: await memberSeasonFees(db, memberId, today, to) });
   const defaults = [today.slice(0, 8) + '01', dateAdd(today, trainingRangeLimit)];
   if (url.pathname === '/api/me/training') {
-    requireValue(method === 'GET', 405, '此操作不適用。');
-    const from = requiredDate(url.searchParams.get('from') ?? defaults[0], '開始日期');
-    const to = requiredDate(url.searchParams.get('to') ?? defaults[1], '結束日期');
-    requireValue(from <= to && to <= dateAdd(from, trainingRangeLimit + 31), 400, '日期範圍過大。');
+    requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
+    const from = requiredDate(url.searchParams.get('from') ?? defaults[0], msg('common.start_date'));
+    const to = requiredDate(url.searchParams.get('to') ?? defaults[1], msg('common.end_date'));
+    requireValue(from <= to && to <= dateAdd(from, trainingRangeLimit + 31), 400, msg('training.date_range_too_long'));
     return view(from, to);
   }
   if (url.pathname === '/api/me/training/stats') {
-    requireValue(method === 'GET', 405, '此操作不適用。');
+    requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
     return json(await memberAttendanceStats(db, memberId, url.searchParams));
   }
   if (url.pathname === '/api/me/training/attendance') {
-    requireValue(method === 'GET', 405, '此操作不適用。');
-    const to = requiredDate(url.searchParams.get('to') ?? today, '結束日期');
-    const from = requiredDate(url.searchParams.get('from') ?? dateAdd(to, -trainingRangeLimit), '開始日期');
-    requireValue(from <= to && to <= dateAdd(from, trainingRangeLimit), 400, '日期範圍過大。');
+    requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
+    const to = requiredDate(url.searchParams.get('to') ?? today, msg('common.end_date'));
+    const from = requiredDate(url.searchParams.get('from') ?? dateAdd(to, -trainingRangeLimit), msg('common.start_date'));
+    requireValue(from <= to && to <= dateAdd(from, trainingRangeLimit), 400, msg('training.date_range_too_long'));
     return json({ today, days: await memberAttendance(db, memberId, from, to) });
   }
-  requireValue(url.pathname === '/api/me/training/intentions', 404, '找不到此功能。');
-  requireValue(method === 'PUT', 405, '此操作不適用。');
+  requireValue(url.pathname === '/api/me/training/intentions', 404, msg('common.feature_wasnt_found'));
+  requireValue(method === 'PUT', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request, 100000);
-  requireValue(Object.keys(body).every(key => key === 'items'), 400, '包含不可填寫的欄位。');
+  requireValue(Object.keys(body).every(key => key === 'items'), 400, msg('training.some_these_fields_cant_filled_in'));
   await saveTrainingIntentions(db, account, memberId, body.items);
   return view(...defaults);
 }
@@ -122,7 +122,7 @@ async function trainingReminder(db, memberId) {
     ' AND NOT EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=d.id AND i.member_id=m.id) ORDER BY d.practice_date', memberId, ...trainingOpenBindings(memberId, now)).all();
   if (!results.length) return null;
   const deadline = day => day.expires_at > now && (day.registration_mode === 'closed' || day.closes_at < day.expires_at) ? day.expires_at : day.closes_at;
-  const items = results.slice(0, 5).map(day => dateLabel(day.practice_date) + '：' + momentLabel(deadline(day)) + ' 截止');
-  return { key: 'training', title: '練習意願待填（' + results.length + ' 日）', items: results.length > 5 ? [...items, '另有 ' + (results.length - 5) + ' 日'] : items,
-    action: { label: '前往填寫', url: '/training' } };
+  const items = results.slice(0, 5).map(day => msg('training.date_closes_deadline', { date: msgDate(day.practice_date), deadline: msgMoment(deadline(day)) }));
+  return { key: 'training', title: msg('training.practice_availability_answer_count_day', { count: results.length }), items: results.length > 5 ? [...items, msg('training.count_more', { count: results.length - 5 })] : items,
+    action: { label: msg('training.answer_now'), url: '/training' } };
 }

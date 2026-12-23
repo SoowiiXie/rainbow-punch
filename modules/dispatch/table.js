@@ -1,5 +1,5 @@
 // Shared by the Worker and browser. No browser APIs are used until clipboard parsing is requested.
-const paddleLabels = { '': '未設定', L: '左槳', R: '右槳', both: '均可', 'L>R': '左>右', 'R>L': '左<右' };
+const paddleLabels = { '': msg('common.not_set'), L: msg('common.left'), R: msg('common.right'), both: msg('common.either'), 'L>R': msg('common.left_right'), 'R>L': msg('common.right_left') };
 const dispatchText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 function paddlePreference(value) {
@@ -35,7 +35,7 @@ function tsvMatrix(raw) {
       }
     } else field += c;
   }
-  if (quoted) throw new Error('純文字表格的引號未閉合。');
+  if (quoted) throw new Error(msg('dispatch.quotation_mark_in_pasted_table_isnt'));
   return rows;
 }
 
@@ -189,9 +189,9 @@ function parseBoatHeader(matrix, anchor, year, boundary, title, warnings) {
         result.date = candidate;
         if (!match[1]) result.dateBasis = titleYear ? 'worksheet' : 'selected-year';
         const dayLabel = header[3].match(/\(\s*(?:星期|週)?([日一二三四五六天])\s*\)/);
-        if (dayLabel && '日一二三四五六'[new Date(candidate).getUTCDay()] !== dayLabel[1].replace('天', '日')) warnings.push('原表星期與所選年份不符，請確認日期。');
+        if (dayLabel && '日一二三四五六'[new Date(candidate).getUTCDay()] !== dayLabel[1].replace('天', '日')) warnings.push(msg('dispatch.weekday_in_table_doesnt_match_chosen'));
       }
-    } else warnings.push('原表只有 ' + month + '/' + day + '，請選年份或手動填日期。');
+    } else warnings.push(msg('dispatch.table_only_has_date_choose_year', { date: month + '/' + day }));
     dateRow = y;
     break;
   }
@@ -209,8 +209,8 @@ function parseBoatHeader(matrix, anchor, year, boundary, title, warnings) {
     if (warmup?.[1]) result.warmup = warmup[1].trim();
     if (!result.venue && /^(場地|地點)/.test(line)) result.venue = line.replace(/^(場地|地點)\s*[:：]?\s*/, '');
   }
-  const missing = [['name', '船名'], ['date', '日期'], ['venue', '地點'], ['starts', '開始時間'], ['ends', '結束時間']].filter(([key]) => !result[key]).map(([, label]) => label);
-  if (missing.length) warnings.push('請補充 ' + missing.join('、') + '。');
+  const missing = [['name', msg('dispatch.boat_name_2')], ['date', msg('common.date')], ['venue', msg('common.location')], ['starts', msg('common.start_time')], ['ends', msg('common.end_time')]].filter(([key]) => !result[key]).map(([, label]) => label);
+  if (missing.length) warnings.push(msg('dispatch.add_fields', { fields: missing }));
   return result;
 }
 
@@ -267,39 +267,39 @@ function readBoatGrid(matrix, anchor, limit, warnings) {
       const row = written ?? physical;
       maxRow = Math.max(maxRow, row);
       if (!isSeatName(name)) continue;
-      if (written !== null && written !== physical) warnings.push(side + row + '「' + name + '」的原表排數與第 ' + physical + ' 個座位列不同。');
-      if (written === null) warnings.push(side + row + '「' + name + '」原表缺少排數，請確認。');
-      if (row < 1 || row > 30) warnings.push(side + row + ' 的排數超出 1–30，請修正。');
+      if (written !== null && written !== physical) warnings.push(msg('dispatch.seat_name_row_number_in_table', { seat: side + row, name, physical }));
+      if (written === null) warnings.push(msg('dispatch.seat_name_has_no_row_number', { seat: side + row, name }));
+      if (row < 1 || row > 30) warnings.push(msg('dispatch.seat_row_number_must_1_30', { seat: side + row }));
       const weight = asLayout(read(w)).replace(/\s*(?:公斤|kg)$/i, '');
-      if (weight && !/^\d+(?:\.\d{1,3})?$/.test(weight)) warnings.push(side + row + '「' + name + '」體重格式有誤。');
+      if (weight && !/^\d+(?:\.\d{1,3})?$/.test(weight)) warnings.push(msg('dispatch.seat_name_has_invalid_weight', { seat: side + row, name }));
       const prefText = read(p);
       const preference = paddlePreference(prefText.replace(/他船/g, ''));
       const other = columns.some(i => distinguishedColor(matrix[y]?.[anchor.x + i]?.color)) ||
         prefText.includes('他船') || read(4) === '他船';
-      if (preference === null) warnings.push(side + row + '「' + name + '」偏好「' + prefText + '」未辨識。');
+      if (preference === null) warnings.push(msg('dispatch.seat_name_side_preference_wasnt_recognized', { seat: side + row, name, preference: prefText }));
       seats.push({ side, row, name, weight, preference: preference ?? '', other, notes: '' });
     }
   }
   const dedupe = new Set();
   for (const seat of seats) {
     const key = seat.side + seat.row;
-    if (dedupe.has(key)) warnings.push('重複座位 ' + key + '，請在預覽修正。');
+    if (dedupe.has(key)) warnings.push(msg('dispatch.seat_key_repeated_fix_in_preview', { key }));
     dedupe.add(key);
   }
   const weights = weightSummary(seats, helm.helmWeight);
   const fields = Object.entries(sourceStats);
-  if (fields.length && weights.missing) warnings.push('有槳手體重未知，原表加總無法完整核對。');
-  if (Object.hasOwn(sourceStats, 'total') && weights.helmMissing) warnings.push('舵手體重未知，無法核對原表總重。');
+  if (fields.length && weights.missing) warnings.push(msg('dispatch.some_paddlers_weights_unknown_so_tables'));
+  if (Object.hasOwn(sourceStats, 'total') && weights.helmMissing) warnings.push(msg('dispatch.steerers_weight_unknown_so_tables_total'));
   if (!weights.missing && fields.some(([key, value]) => (key !== 'total' || !weights.helmMissing) &&
-    Math.abs(weights[key] - value) > 0.051)) warnings.push('原表重量統計與重算不符，以當次實際座位為準。');
+    Math.abs(weights[key] - value) > 0.051)) warnings.push(msg('dispatch.weights_in_table_dont_match_recalculated'));
   return { seats, sourceStats, rows: Math.min(30, Math.max(10, maxRow)), ...helm, last };
 }
 
 function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
-  if (matrix.length > 300 || matrix.some(row => row.length > 120)) throw new Error('表格最多 300 列、120 欄，請縮小範圍。');
+  if (matrix.length > 300 || matrix.some(row => row.length > 120)) throw new Error(msg('dispatch.tables_can_have_up_300_rows'));
   const width = Math.max(0, ...matrix.map(row => row.length));
   const anchors = boatAnchors(matrix, width);
-  if (!anchors.length) throw new Error('找不到排船表格。請選取一艘船的完整區塊，或連同左右排數貼上座位資料。');
+  if (!anchors.length) throw new Error(msg('dispatch.no_lineup_table_was_found_select'));
   const previous = [];
   return anchors.map((anchor, i) => {
     const warnings = [];
@@ -308,7 +308,7 @@ function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
     const boundary = previous.filter(sameColumn).at(-1)?.last ?? -1;
     const header = parseBoatHeader(matrix, anchor, year, boundary, title, warnings);
     const layout = readBoatGrid(matrix, anchor, next?.y ?? matrix.length, warnings);
-    if (!layout.seats.length) warnings.push('這個區塊未辨識出隊員，請確認座位範圍或手動補列。');
+    if (!layout.seats.length) warnings.push(msg('dispatch.no_members_were_recognized_in_block'));
     previous.push({ x: anchor.x, last: layout.last });
     const { date, venue, starts, ends, dateBasis, ...details } = header;
     return { ...details, ...layout, practice: { date, venue, starts, ends }, ...(dateBasis ? { dateBasis } : {}), warnings };
@@ -317,23 +317,23 @@ function parseDispatchMatrix(matrix, { year = '', title = '' } = {}) {
 
 function dragonMarkup(boat) {
   const seats = new Map((boat.seats ?? []).map(seat => [seat.side + seat.row, seat]));
-  const head = '<svg viewBox="0 0 128 80" role="img" aria-label="龍頭"><path d="M32 77 30 54 12 55 27 36 14 13 44 28 64 7 84 28 114 13 101 36 116 55 98 54 96 77Z" fill="#125543" stroke="#f6b76f" stroke-width="4"/><path d="M46 60 64 71 82 60M37 45h14m26 0h14" fill="none" stroke="#ffe7a8" stroke-width="5" stroke-linecap="round"/><path d="M54 55h20" stroke="#ff8055" stroke-width="4"/></svg>';
-  const tail = '<svg viewBox="0 0 100 54" role="img" aria-label="船尾"><path d="M15 3Q21 28 50 48 79 28 85 3Z" fill="#125543" stroke="#f6b76f" stroke-width="3"/></svg>';
+  const head = '<svg viewBox="0 0 128 80" role="img" aria-label="' + msg('dispatch.dragon_head') + '"><path d="M32 77 30 54 12 55 27 36 14 13 44 28 64 7 84 28 114 13 101 36 116 55 98 54 96 77Z" fill="#125543" stroke="#f6b76f" stroke-width="4"/><path d="M46 60 64 71 82 60M37 45h14m26 0h14" fill="none" stroke="#ffe7a8" stroke-width="5" stroke-linecap="round"/><path d="M54 55h20" stroke="#ff8055" stroke-width="4"/></svg>';
+  const tail = '<svg viewBox="0 0 100 54" role="img" aria-label="' + msg('dispatch.stern') + '"><path d="M15 3Q21 28 50 48 79 28 85 3Z" fill="#125543" stroke="#f6b76f" stroke-width="3"/></svg>';
   const info = (weight, preference) => dispatchText(validDisplayWeight(weight) ? Number(weight) + ' kg' : '—') +
-    ' · ' + dispatchText(paddleLabels[preference] === '未設定' ? '—' : paddleLabels[preference] || '—');
+    ' · ' + dispatchText(preference && paddleLabels[preference] || '—');
   const seatCell = (side, row) => {
     const seat = seats.get(side + row);
-    if (!seat) return '<div><span class="boat-empty">' + (boat.seats ? '空位' : '—') + '</span></div>';
+    if (!seat) return '<div><span class="boat-empty">' + (boat.seats ? msg('dispatch.empty') : '—') + '</span></div>';
     return `<div${seat.other ? ' class="dragon-other"' : ''}><strong>${dispatchText(seat.name)}</strong>
-      <small>${info(seat.weight, seat.preference)}${seat.other ? ' · 他船' : ''}</small></div>`;
+      <small>${info(seat.weight, seat.preference)}${seat.other ? ' · ' + msg('dispatch.other_boat') : ''}</small></div>`;
   };
   const helm = boat.seats
-    ? '<div class="dragon-helm">舵手 ' + dispatchText(boat.helm || '—') + '<small>' + info(boat.helmWeight, boat.helmPreference) + '</small></div>'
+    ? '<div class="dragon-helm">' + msg('common.steerer') + ' ' + dispatchText(boat.helm || '—') + '<small>' + info(boat.helmWeight, boat.helmPreference) + '</small></div>'
     : '';
-  return '<div class="dragon"><div class="dragon-head">' + head + '</div><div class="dragon-hull"><div class="dragon-row dragon-labels"><span>左槳</span><span>排</span><span>右槳</span></div>' +
+  return '<div class="dragon"><div class="dragon-head">' + head + '</div><div class="dragon-hull"><div class="dragon-row dragon-labels"><span>' + msg('common.left') + '</span><span>' + msg('dispatch.row') + '</span><span>' + msg('common.right') + '</span></div>' +
     Array.from({ length: boat.rows }, (_, i) => '<div class="dragon-row">' + seatCell('L', i + 1) + '<span>' + (i + 1) + '</span>' +
       seatCell('R', i + 1) + '</div>').join('') + helm + '</div><div class="dragon-tail">' + tail + '</div>' +
-    ([...seats.values()].some(seat => seat.other) ? '<p class="dragon-legend"><span aria-hidden="true"></span>他船</p>' : '') + '</div>';
+    ([...seats.values()].some(seat => seat.other) ? '<p class="dragon-legend"><span aria-hidden="true"></span>' + msg('dispatch.other_boat') + '</p>' : '') + '</div>';
 }
 
 function validDisplayWeight(value) {
@@ -357,12 +357,12 @@ function weightSummary(seats, helmWeight) {
 function weightsMarkup(weights) {
   const partial = weights.missing || weights.helmMissing;
   const details = [];
-  if (weights.missing) details.push('有 ' + weights.missing + ' 筆槳手體重未知，左右數值按已知體重計算。');
-  if (weights.helmMissing) details.push('舵手體重未知，小計未包含舵手。');
+  if (weights.missing) details.push(msg('dispatch.count_paddlers_weight_unknown_left_right', { count: weights.missing }));
+  if (weights.helmMissing) details.push(msg('dispatch.steerers_weight_unknown_isnt_included_in'));
   const signed = weights.difference > 0 ? '+' + weights.difference : weights.difference;
-  const metrics = [['左重', weights.left], ['右重', weights.right], ['左右差', signed],
-    [partial ? '已知重量小計' : '總重', weights.total]];
-  return '<div class="weight-summary" aria-label="重量統計">' + metrics.map(([name, amount]) =>
+  const metrics = [[msg('dispatch.left'), weights.left], [msg('dispatch.right'), weights.right], [msg('dispatch.difference'), signed],
+    [partial ? msg('dispatch.known_subtotal') : msg('dispatch.total'), weights.total]];
+  return '<div class="weight-summary" aria-label="' + msg('dispatch.weight_summary') + '">' + metrics.map(([name, amount]) =>
     '<div><span>' + name + '</span><strong>' + amount + ' kg</strong></div>').join('') +
     '</div>' + (details.length ? '<p class="dispatch-warning">' + details.join('') + '</p>' : '');
 }

@@ -17,7 +17,7 @@ document.addEventListener('rp:viewer', ({ detail }) => {
   document.addEventListener('rp:account', ({ detail: name }) => {
     menu.querySelector('[data-account-name]').textContent = name;
     menu.querySelector('[data-account-initial]').textContent = [...name][0] ?? '';
-    menu.querySelector('summary').setAttribute('aria-label', name + '的個人選單');
+    menu.querySelector('summary').setAttribute('aria-label', t('common.names_menu', { name }));
   });
   document.addEventListener('click', event => { if (menu.open && !event.composedPath().includes(menu)) menu.open = false; });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
@@ -30,8 +30,19 @@ document.addEventListener('rp:viewer', ({ detail }) => {
       // 先讓通知與本機推播訂閱收尾，再回到登入頁。
       document.dispatchEvent(new CustomEvent('rp:session', { detail: '/logout' }));
       setTimeout(() => location.assign('/home'), 300);
-    } catch { status.textContent = '登出失敗，請稍後再試。'; button.disabled = false; }
+    } catch { status.textContent = t('common.couldnt_log_out_try_again_later'); button.disabled = false; }
   });
+})();
+
+// 語言選單：點外面或按 Esc 收合；切換後回到目前的頁面與查詢參數。
+(() => {
+  const menu = document.querySelector('.language-menu');
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-language]');
+    if (link) link.href = '/language?' + new URLSearchParams({ to: new URL(link.href).searchParams.get('to'), next: location.pathname + location.search });
+    if (menu?.open && !event.composedPath().includes(menu)) menu.open = false;
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary').focus(); } });
 })();
 
 (() => {

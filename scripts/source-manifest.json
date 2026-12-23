@@ -1,5 +1,7 @@
 {
   "server": [
+    "shared/i18n-core.js",
+    "shared/i18n.js",
     "shared/runtime.js",
     "auth/validation.js",
     "shared/text.js",

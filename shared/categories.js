@@ -5,14 +5,14 @@ const categoryList = async (db, table) => (await sql(db, 'SELECT id,name,active,
 
 async function categoryApi(db, method, id, body, account, { table, event, rename }) {
   if (!id && method === 'GET') return json({ categories: await categoryList(db, table) });
-  requireValue(method === (id ? 'PATCH' : 'POST'), 405, '此操作不適用。');
+  requireValue(method === (id ? 'PATCH' : 'POST'), 405, msg('common.action_isnt_available_here'));
   const prior = id && await sql(db, 'SELECT * FROM ' + table + ' WHERE id=?', id).first();
-  requireValue(!id || prior, 404, '找不到分類。');
+  requireValue(!id || prior, 404, msg('common.category_not_found'));
   const next = { name: '', active: true, sort_order: 0, ...(prior ? { ...prior, active: Boolean(prior.active) } : {}), ...body };
-  const name = requiredText(next.name, 40, '分類名稱');
-  requireValue(typeof next.active === 'boolean', 400, '請指定是否啟用。');
-  requireValue(Number.isInteger(next.sort_order) && next.sort_order >= 0 && next.sort_order <= 9999, 400, '排序須為 0–9999 的整數。');
-  requireValue(!await sql(db, 'SELECT 1 FROM ' + table + ' WHERE name=? AND id<>?', name, id ?? '').first(), 409, '已有相同名稱的分類。');
+  const name = requiredText(next.name, 40, msg('common.category_name'));
+  requireValue(typeof next.active === 'boolean', 400, msg('common.specify_whether_active'));
+  requireValue(Number.isInteger(next.sort_order) && next.sort_order >= 0 && next.sort_order <= 9999, 400, msg('common.order_must_whole_number_from_0'));
+  requireValue(!await sql(db, 'SELECT 1 FROM ' + table + ' WHERE name=? AND id<>?', name, id ?? '').first(), 409, msg('common.category_with_name_already_exists'));
   const now = timestamp();
   const newId = id ?? crypto.randomUUID();
   const write = prior
@@ -21,6 +21,6 @@ async function categoryApi(db, method, id, body, account, { table, event, rename
   // 改名的連帶更新只在分類本身確實改成新名稱後才執行。
   const renamed = prior && name !== prior.name && rename ? rename(db, prior.name, name, newId, (body.version ?? 0) + 1) : [];
   const results = await db.batch([write, auditAfterWrite(db, account, [event + (prior ? '.updated' : '.created')], name), ...renamed]);
-  requireValue(results[0].meta.changes === 1, 409, '分類已修改，請重新整理後重試。');
+  requireValue(results[0].meta.changes === 1, 409, msg('common.category_has_been_changed_refresh_try'));
   return json({ id: newId, categories: await categoryList(db, table) }, prior ? 200 : 201);
 }

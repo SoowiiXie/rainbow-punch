@@ -38,16 +38,16 @@ async function registrationApi(request, db, method) {
     return json({ pending: { name: pending.line_name, picture: pending.line_picture }, claim_invalid: Boolean(pending.claim_id && !claim),
       claim: claim && { serial_no: claim.serial_no, nickname: claim.nickname, weight: claim.weight, preference: claim.preference, member_version: claim.member_version } });
   }
-  requireValue(method === 'POST', 405, '此操作不適用。');
+  requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
-  requireValue(pending, 401, 'LINE 驗證已逾時或註冊已完成，請重新使用 LINE 登入。');
-  requireValue(!pending.claim_id || claim, 409, '認領連結已失效，請聯絡幹部重新產生。');
+  requireValue(pending, 401, msg('auth.line_verification_expired_registration_already_d'));
+  requireValue(!pending.claim_id || claim, 409, msg('auth.claim_link_no_longer_valid_ask'));
   const { username: rawUsername, password, member_version, ...personal } = body;
-  requireValue(Object.keys(personal).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, '註冊資料包含不可指定的欄位。');
-  for (const key of ['nickname', 'weight', 'preference']) requireValue(Object.hasOwn(personal, key), 400, '請填寫暱稱、大約體重與槳側偏好。');
+  requireValue(Object.keys(personal).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('auth.registration_includes_fields_cant_set'));
+  for (const key of ['nickname', 'weight', 'preference']) requireValue(Object.hasOwn(personal, key), 400, msg('auth.enter_nickname_approximate_weight_paddling_side'));
   const { member, profile } = selfValues(personal);
   if (claim) {
-    requireValue(member_version === claim.member_version, 409, '隊員資料已更新，請重新整理後再送出。');
+    requireValue(member_version === claim.member_version, 409, msg('auth.member_record_has_been_updated_refresh'));
     // 認領時未填的選填欄位保留既有資料。
     for (const values of [member, profile]) for (const key of Object.keys(values)) if (values[key] === null || values[key] === '') delete values[key];
     if (Object.hasOwn(personal, 'preference')) member.preference = personal.preference;
@@ -57,8 +57,8 @@ async function registrationApi(request, db, method) {
   // 以同一次 LINE 驗證為單位限流；不用 IP，避免隊員大會同一網路多人註冊時被擋。
   await rateLimit(db, [['register:' + pending.token_hash, 20]]);
   const conflict = async () => {
-    requireValue(!await sql(db, 'SELECT 1 FROM account_line_logins WHERE line_sub=?', pending.line_sub).first(), 409, '這個 LINE 已經註冊過，請直接用 LINE 登入。');
-    requireValue(!await sql(db, 'SELECT 1 FROM accounts WHERE username=?', username).first(), 409, '這個登入帳號已被使用，請換一個。');
+    requireValue(!await sql(db, 'SELECT 1 FROM account_line_logins WHERE line_sub=?', pending.line_sub).first(), 409, msg('auth.line_account_already_registered_just_log'));
+    requireValue(!await sql(db, 'SELECT 1 FROM accounts WHERE username=?', username).first(), 409, msg('auth.username_taken_choose_another'));
   };
   await conflict();
 
@@ -98,7 +98,7 @@ async function registrationApi(request, db, method) {
   catch (error) { await conflict(); throw error; }
   if (results[1].meta.changes !== 1) {
     await conflict();
-    throw new RequestError(409, '資料已變更或註冊已完成，請重新整理後再試。');
+    throw new RequestError(409, msg('auth.data_has_changed_registration_already_done'));
   }
   const response = await issueSession(db, await sql(db, 'SELECT * FROM accounts WHERE id=?', accountId).first());
   response.headers.append('Set-Cookie', registerCookieHeader('', 0));

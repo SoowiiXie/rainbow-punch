@@ -1,6 +1,6 @@
 // 自動通知設定（超管）：停用、測試、正式啟用。實際規則在 modules/notifications/schedule.js。
-const scheduleLabels = { off: '停用', test: '測試：只通知我自己', on: '正式啟用：通知符合資格的隊員' };
-const scheduleTypes = { 'practice.opening': '練習意願開放', 'practice.closing': '練習意願即將截止', 'activity.opening': '活動／賽事開放報名', 'activity.closing': '活動／賽事即將截止' };
+const scheduleLabels = { off: t('common.inactive_2'), test: t('notifications.test_only_notify_me'), on: t('notifications.on_notify_eligible_members') };
+const scheduleTypes = { 'practice.opening': t('notifications.practice_answers_opening'), 'practice.closing': t('notifications.practice_answers_closing_soon'), 'activity.opening': t('notifications.activity_race_registration_opening'), 'activity.closing': t('notifications.activity_race_registration_closing_soon') };
 
 async function showSchedule(updated) {
   const panel = document.querySelector('#panel');
@@ -8,17 +8,17 @@ async function showSchedule(updated) {
   if (!panel.isConnected || session.tab !== 'schedule') return;
   const { mode, since, version, last_run: run } = state;
   const sent = run?.sent;
-  panel.innerHTML = `<section class="admin-card"><h2>自動通知</h2>
-<p>每 ${state.every_minutes} 分鐘檢查一次：練習意願與活動報名到達預設開放時間時通知，截止前 ${state.reminder_hours} 小時提醒還沒回覆的人。</p>
-<form class="admin-form" data-form="schedule" data-version="${version}"><label>模式<select name="mode">${Object.entries(scheduleLabels).map(([key, label]) => `<option value="${key}" ${key === mode ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-<p><small>「測試」不會通知其他人，內容會寫出正式啟用時的人數。切換模式後，只處理之後才到期的事件，不補發過去的通知。個別練習日或活動若取消勾選「通知隊員」，不論哪個模式都不會自動通知。</small></p>
-<div><button>儲存設定</button></div></form></section>
-<section class="admin-card"><h2>執行狀況</h2>${mode === 'off' ? '<p>目前停用，不會檢查任何事件。</p>' : `<p>目前模式從 ${momentText(since)} 開始。</p>`}
-${run ? `<p>最近一次紀錄：${momentText(run.checked_at)}（沒有事件時約每小時記一次）</p><p>最近一次發送：${sent ? momentText(sent.at) + '，' + sent.items.map(item => esc(scheduleTypes[item.type] ?? item.type) + ' ' + item.count + ' 則').join('、') : '還沒有發送過'}</p>${run.failed ? `<p class="dispatch-warning">${momentText(run.failed.at)} 有 ${run.failed.sources} 個來源讀取失敗，下一次會再試。</p>` : ''}` : '<p>還沒有執行紀錄。啟用後約 15 分鐘內會出現。</p>'}</section>`;
+  panel.innerHTML = `<section class="admin-card"><h2>${t('common.automatic_notifications')}</h2>
+<p>${t('notifications.checks_every_every_minutes_minute_notifies_when', { every_minutes: state.every_minutes, reminder_hours: state.reminder_hours })}</p>
+<form class="admin-form" data-form="schedule" data-version="${version}"><label>${t('notifications.mode')}<select name="mode">${Object.entries(scheduleLabels).map(([key, label]) => `<option value="${key}" ${key === mode ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+<p><small>${t('notifications.test_notifies_no_one_else_message')}</small></p>
+<div><button>${t('common.save_settings')}</button></div></form></section>
+<section class="admin-card"><h2>${t('notifications.status')}</h2>${mode === 'off' ? '<p>' + t('notifications.off_right_now_so_nothing_being') + '</p>' : `<p>${t('notifications.current_mode_started_since', { since: momentText(since) })}</p>`}
+${run ? `<p>${t('notifications.last_record_checked_at_recorded_about_once', { checked_at: momentText(run.checked_at) })}</p><p>${t('notifications.last_sent')}${sent ? momentText(sent.at) + punct.comma + sent.items.map(item => t('notifications.schedule_types_count', { schedule_types: esc(scheduleTypes[item.type] ?? item.type), count: item.count })).join(punct.list) : t('notifications.nothing_sent_yet')}</p>${run.failed ? `<p class="dispatch-warning">${t('notifications.at_sources_source_couldnt_read_will', { at: momentText(run.failed.at), sources: run.failed.sources })}</p>` : ''}` : '<p>' + t('notifications.no_runs_recorded_yet_first_appears') + '</p>'}</section>`;
 }
 
 async function scheduleAdminSubmit(form, data) {
-  if (data.mode === 'on' && !confirm('正式啟用後，會自動通知符合資格的隊員（站內通知與已啟用的推播）。確定？')) return;
+  if (data.mode === 'on' && !confirm(t('notifications.once_on_eligible_members_notified_automatically'))) return;
   await showSchedule(await api('/admin/schedule', 'PUT', { mode: data.mode, version: Number(form.dataset.version) }));
-  message('自動通知已設為「' + scheduleLabels[data.mode].split('：')[0] + '」。');
+  message({ off: t('notifications.automatic_notifications_off'), test: t('notifications.automatic_notifications_in_test_mode'), on: t('notifications.automatic_notifications_on') }[data.mode]);
 }

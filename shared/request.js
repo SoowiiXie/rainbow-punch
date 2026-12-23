@@ -17,18 +17,17 @@ function requireSameOrigin(request) {
     ? originHost === new URL(request.url).host
     : (!secFetchSite || secFetchSite === 'same-origin' || secFetchSite === 'same-site'));
   const clean = value => String(value ?? '無').replace(/[^\x20-\x7e]/g, '').slice(0, 120);
-  requireValue(allowed, 403, '請從本站操作。（origin: ' + clean(origin) +
-    '；sec-fetch-site: ' + clean(secFetchSite) + '）');
+  requireValue(allowed, 403, msg('common.do_from_website_origin_clean_sec', { clean: clean(origin), clean2: clean(secFetchSite) }));
 }
 
 async function bodyOf(request, maxLength = 16000) {
   requireSameOrigin(request);
-  requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', 415, '需要 JSON 請求。');
+  requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', 415, msg('common.json_request_required'));
   const raw = await request.text();
-  requireValue(raw.length <= maxLength, 413, '內容過長。');
+  requireValue(raw.length <= maxLength, 413, msg('common.content_too_long'));
   let body;
-  try { body = JSON.parse(raw); } catch { throw new RequestError(400, 'JSON 格式有誤。'); }
-  requireValue(body && typeof body === 'object' && !Array.isArray(body), 400, '資料格式有誤。');
+  try { body = JSON.parse(raw); } catch { throw new RequestError(400, msg('common.invalid_json_format')); }
+  requireValue(body && typeof body === 'object' && !Array.isArray(body), 400, msg('common.invalid_data_format'));
   return body;
 }
 

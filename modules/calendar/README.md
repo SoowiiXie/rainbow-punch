@@ -65,3 +65,5 @@ void window.rpCalendar?.mount(root.querySelector('[data-home-calendar]'));   // 
 - 已取消、已結束、本人選「不參加」的練習不提供。
 - ICS 使用 `TZID=Asia/Taipei`、固定 UID、CRLF、75 位元組折行。重複下載同一事件時，多數行事曆會更新原事件；各程式行為不同，仍以實機為準。
 - 伺服器以 `inline` 回傳 ICS，讓 iPhone 直接顯示加入畫面，其他裝置會下載。主畫面 App 與 LINE 內建瀏覽器的行為待實機確認。
+
+匯出到外部行事曆的標題與說明依介面語言產生（7-11），仍只寫「練習」或「活動」的中性名稱。

@@ -2,7 +2,7 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段（7-1～7-9）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-11）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
@@ -26,6 +26,7 @@
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md) | /mcp、/_sites/mcp | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/site.mjs、tests/beta-data.mjs |
+| 多語系介面 | [i18n](i18n.md) | 全站、/language、/i18n/* | tests/i18n.mjs |
 | 跨模組整合與負載 | [驗收清單](v2-acceptance-checklist.md) | — | tests/integration.mjs、tests/load.mjs |
 | 資料表 ER 圖 | [ER 圖](v2-er-diagram.md)（由 `scripts/schema/er-diagram.mjs` 產生） | 指令列 | npm run test:schema |
 | 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs |
@@ -58,6 +59,7 @@
 | LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴各模組的共用函式：7-8 起另使用 home `nextPractice()`、training `memberTrainingDays()`／`memberSeasonAttendance()`／`markAttendance()`、activities `memberActivities()`、calendar `calendarEntries()`；群組點名設定在 `site_settings` 的 `line.attendance_group:*` | 登入、訓練 | test:line、test:line-training、test:line-login |
 | 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；名單只能用 `saveRaceRoster()` 寫入；`ownRaces()`／`raceReminder()` 供隊員首頁與 LINE Bot；`raceLinkOf()` 供註冊流程 | 活動、隊員、MCP、首頁提醒、登入、LINE | test:races、test:activities、test:portal、test:line |
 | 公告 notices | `notices`、`notice_categories`、`visibleNotices(db, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:site、test:line |
+| 多語系 `i18n/`、`shared/i18n*.js` | `t()`、`msg()`、`msgDate()`、`translator()`、`punct`、`i18nDate()` 等；`errorResponse()`（錯誤的 `error`、`code`、`message`）；`i18n/common.json` | 全部模組、LINE 與 MCP 的錯誤文字（須維持繁體中文） | test:i18n，改共用函式時 `npm test` |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`）；`homeSummary()` 使用 fees `feeSummary()`、activities `memberActivities()` 與 `rpActivityCards`、training `memberTrainingDays()`、dispatch `memberPublications()`、notices `visibleNotices()`、river `riverForecastPlace()`，以及三個前端元件 | 訓練、繳費、賽事、LINE Bot「我的提醒」 | test:home、test:portal、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations`、`riverWeatherConditions`、`riverForecastPlace()`、`riverDayForecast()` | LINE（天氣）、隊員首頁、MCP、匯出 | test:river、test:river-weather、test:line、test:home |
 | 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練、活動、排船呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`scheduledNotices`（排程來源，目前有訓練與活動）、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push、test:schedule、test:load |

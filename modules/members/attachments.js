@@ -14,7 +14,7 @@ const raceAttachmentColumns = 'a.id,a.member_id,a.object_key,a.filename,a.conten
 function requireAttachmentBucket(env) {
   requireValue(env?.ATTACHMENTS && typeof env.ATTACHMENTS.put === 'function' &&
     typeof env.ATTACHMENTS.get === 'function' && typeof env.ATTACHMENTS.delete === 'function',
-    503, '參賽個人照片儲存尚未開通：請先建立私人 R2 bucket 並綁定 ATTACHMENTS 後重新部署（見上線清單）。');
+    503, msg('members.race_photo_storage_isnt_set_up'));
   return env.ATTACHMENTS;
 }
 
@@ -31,23 +31,23 @@ function attachmentView(row) {
 }
 
 // 參賽照片與活動封面共用；label、types 決定提示文字與接受的格式。
-async function validatedAttachmentUpload(request, { label = '參賽個人照片', types = raceAttachmentTypes } = {}) {
+async function validatedAttachmentUpload(request, { label = msg('members.race_photo'), types = raceAttachmentTypes } = {}) {
   requireSameOrigin(request);
   requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'multipart/form-data',
-    415, '需要 multipart 上傳。');
+    415, msg('members.multipart_upload_required'));
   let form;
-  try { form = await request.formData(); } catch { throw new RequestError(400, '上傳格式有誤。'); }
+  try { form = await request.formData(); } catch { throw new RequestError(400, msg('common.invalid_upload_format')); }
   const file = form.get('file');
   requireValue(file && typeof file.arrayBuffer === 'function' && typeof file.size === 'number',
-    400, '請選擇' + label + '檔案。');
+    400, msg('members.choose_file_label', { label }));
   const type = Object.hasOwn(types, file.type) && types[file.type];
-  requireValue(type, 400, label + (types === raceAttachmentTypes ? '只接受 JPG、PNG 或 PDF。' : '只接受 JPG 或 PNG。'));
-  requireValue(file.size >= 1 && file.size <= raceAttachmentMaxSize, 413, label + '大小須在 5MB 以內。');
+  requireValue(type, 400, types === raceAttachmentTypes ? msg('members.label_only_jpg_png_pdf_files', { label }) : msg('members.label_only_jpg_png_files_accepted', { label }));
+  requireValue(file.size >= 1 && file.size <= raceAttachmentMaxSize, 413, msg('members.label_must_5_mb_smaller', { label }));
   const bytes = new Uint8Array(await file.arrayBuffer());
   requireValue(bytes.length === file.size && bytes.length <= raceAttachmentMaxSize,
-    413, label + '大小須在 5MB 以內。');
+    413, msg('members.label_must_5_mb_smaller', { label }));
   requireValue(type.magic.every((byte, index) => bytes[index] === byte),
-    400, label + '內容與檔案類型不符。');
+    400, msg('members.label_content_doesnt_match_file_type', { label }));
   // Uploads are always the member's shared photo; no field assignment.
   const rawName = typeof file.name === 'string' ? file.name.split(/[\\/]/).pop() : '';
   const filename = rawName.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 200) ||
@@ -98,9 +98,9 @@ async function raceAttachmentRow(db, attachmentId) {
 
 async function downloadRaceAttachment(env, attachment, inline = false) {
   const bucket = requireAttachmentBucket(env);
-  requireValue(attachment.status === 'active', 404, '找不到參賽個人照片。');
+  requireValue(attachment.status === 'active', 404, msg('common.race_photo_not_found'));
   const object = await bucket.get(attachment.object_key);
-  requireValue(object, 404, '找不到參賽個人照片檔案。');
+  requireValue(object, 404, msg('members.race_photo_file_not_found'));
   return new Response(object.body, { headers: { ...privateHeaders,
     'Content-Type': attachment.content_type, 'Content-Length': String(attachment.size),
     'Content-Security-Policy': 'sandbox',
@@ -115,14 +115,14 @@ async function downloadRaceAttachment(env, attachment, inline = false) {
 // and the orphan is reported for manual cleanup.
 async function deleteRaceAttachment(env, db, attachment, actor, auditTarget) {
   const bucket = requireAttachmentBucket(env);
-  requireValue(attachment.status === 'active', 404, '找不到參賽個人照片。');
+  requireValue(attachment.status === 'active', 404, msg('common.race_photo_not_found'));
   const now = timestamp();
   const results = await db.batch([
     sql(db, "UPDATE member_race_attachments SET status='deleted',deleted_at=?,updated_at=? " +
       "WHERE id=? AND status='active'", now, now, attachment.id),
     attachmentAudit(db, actor, 'race_attachment.deleted', auditTarget, attachment),
   ]);
-  requireValue(results[0].meta.changes === 1, 409, '參賽個人照片已刪除。');
+  requireValue(results[0].meta.changes === 1, 409, msg('common.race_photo_has_been_deleted'));
   let objectDeleted = true;
   try { await bucket.delete(attachment.object_key); } catch { objectDeleted = false; }
   return { ok: true, object_deleted: objectDeleted };

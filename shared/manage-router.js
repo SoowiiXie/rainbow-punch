@@ -7,9 +7,9 @@ async function manage(request, db, path, method, account) {
   if (links) return manageAccountLinks(request, db, method, links[1], links[2], account);
   const accounts = path.match(/^\/api\/admin\/accounts(?:\/([a-f0-9-]{36})(\/reset)?)?$/);
   if (accounts || path === '/api/admin/audit') {
-    requireValue(account.role === 'super', 403, '僅超級管理員可以使用。');
+    requireValue(account.role === 'super', 403, msg('common.only_super_admins_can_use'));
     if (accounts) return manageAccounts(db, method, accounts[1], accounts[2], account, method === 'GET' ? undefined : await bodyOf(request));
     return auditPageApi(request, db, method);
   }
-  throw new RequestError(404, '找不到此功能。');
+  throw new RequestError(404, msg('common.feature_wasnt_found'));
 }

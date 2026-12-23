@@ -63,15 +63,15 @@ async function recordScheduleRun(db, last, now, sent, failed) {
 
 // GET／PUT /api/admin/schedule：只限超管。每次切換都重設 since，停用期間到期的事件不會在重新啟用後補發。
 async function scheduleApi(request, db, method, account) {
-  requireValue(account.role === 'super', 403, '只有超級管理員可以設定自動通知。');
+  requireValue(account.role === 'super', 403, msg('notifications.only_super_admins_can_set_automatic'));
   if (method !== 'GET') {
-    requireValue(method === 'PUT', 405, '此操作不適用。');
+    requireValue(method === 'PUT', 405, msg('common.action_isnt_available_here'));
     const body = await bodyOf(request);
-    requireValue(scheduleModes.includes(body.mode) && Number.isInteger(body.version), 400, '請選擇自動通知的模式。');
+    requireValue(scheduleModes.includes(body.mode) && Number.isInteger(body.version), 400, msg('notifications.choose_mode_for_automatic_notifications'));
     const next = { mode: body.mode, since: timestamp(), test_account: body.mode === 'test' ? account.id : null, version: body.version + 1 };
     await commitChange(db, sql(db, "INSERT INTO site_settings(key,value) SELECT ?,? WHERE (?=0 OR EXISTS (SELECT 1 FROM site_settings WHERE key=?)) AND " + actorGuard +
       " ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE json_extract(site_settings.value,'$.version')=?", scheduleKey, JSON.stringify(next), body.version, scheduleKey, ...actorBindings(account), body.version),
-    account, ['schedule.updated'], { off: '停用', test: '測試', on: '正式啟用' }[body.mode], '設定已更新，請重新整理。');
+    account, ['schedule.updated'], { off: '停用', test: '測試', on: '正式啟用' }[body.mode], msg('notifications.settings_have_been_updated_refresh'));
   }
   const { setting: { mode, since, version }, lastRun } = await scheduleState(db);
   return json({ mode, since, version, last_run: lastRun, every_minutes: scheduleEveryMinutes, reminder_hours: reminderLeadHours });

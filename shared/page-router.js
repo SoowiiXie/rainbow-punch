@@ -1,7 +1,7 @@
-function central() {
-  return `<main id="main" class="section wrap admin-page"><p class="kicker">幹部管理後台</p><h1>隊務管理</h1>
-<div id="flash" role="status" aria-live="polite"></div><div id="app">${siteLoading('正在載入管理介面…')}</div>
-<noscript>請啟用 JavaScript 使用管理後台。</noscript></main>`;
+function central(t) {
+  return `<main id="main" class="section wrap admin-page"><p class="kicker">${t('common.staff_console_2')}</p><h1>${t('common.team_management')}</h1>
+<div id="flash" role="status" aria-live="polite"></div><div id="app">${siteLoading(t('common.loading_console'))}</div>
+<noscript>${t('common.enable_javascript_use_staff_console')}</noscript></main>`;
 }
 
 async function page(url, env, request) {
@@ -21,6 +21,7 @@ async function page(url, env, request) {
     });
   }
   if (path === '/manifest.webmanifest') return new Response(JSON.stringify(webManifest), { headers: { ...privateHeaders, 'Content-Type': 'application/manifest+json; charset=utf-8' } });
+  if (path.startsWith('/i18n/')) return i18nAsset(path);
   const assets = { '/site.css': styles, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
     '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/sw.js': serviceWorkerScript, '/fees.js': feeScript, '/training.js': trainingScript, '/activities.js': activityScript, '/calendar.js': calendarScript, '/boats.js': boatScript, '/attendance.js': attendanceScript, '/home.js': homeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
@@ -31,66 +32,67 @@ async function page(url, env, request) {
   // LINE 導回等跨站導覽不帶登入 Cookie，這時先以訪客呈現，再由前端更新。
   const account = await getSession(db, request);
   const viewer = viewerOf(account);
+  const t = translator(requestLanguage(request));
   let content;
   let title;
-  let script;
+  let script = '';
   let status = 200;
   // 較舊的 Safari 不把 'self' 視為包含 wss:，須明確列出本站的 WebSocket。
   let connect = "'self' " + url.origin.replace(/^http/, 'ws');
   let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
   if (['/', '/official'].includes(path)) {
-    content = officialHome(await visibleNotices(db, account), viewer);
+    content = officialHome(await visibleNotices(db, account), viewer, t);
     title = '彩虹重擊 Rainbow Punch';
   } else if (path === '/central') {
-    content = central();
-    title = '隊務管理';
+    content = central(t);
+    title = t('common.team_management');
     csp += "; img-src 'self' https://*.line-scdn.net";
     script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
   } else if (path === '/river') {
-    content = riverPage(cameras, url.origin);
-    title = '河道監控';
+    content = riverPage(cameras, url.origin, t);
+    title = t('common.river_cams');
     connect += ' https://api.open-meteo.com';
     script = '<script src="/river.js" defer></script>';
     csp += "; img-src 'self' https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
   } else if (Object.hasOwn(memberViews, path)) {
-    requireValue(request.method === 'GET', 405, '此操作不適用。');
-    content = memberPage(path);
-    title = memberViews[path][1];
+    requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
+    content = memberPage(path, t);
+    title = t(memberViews[path][1]);
     // 首頁另外載入摘要畫面與船次、月曆、出席率元件；members.js 放最後，執行時其他都已就緒。
     if (path === '/home') connect += ' https://api.open-meteo.com';
     script = (path === '/home' ? ['home', 'boats', 'calendar', 'attendance'] : []).map(name => `<script src="/${name}.js" defer></script>`).join('') + '<script src="/members.js" defer></script>';
     csp += "; img-src 'self' https://*.line-scdn.net";
   } else if (path === '/fees') {
     csp += "; img-src 'self' blob:";
-    title = '隊員繳費';
-    content = feePage();
+    title = t('common.member_payments');
+    content = feePage(t);
     script = '<script src="/fees.js" defer></script>';
   } else if (path === '/activities') {
-    title = '活動';
-    content = activitiesPage();
+    title = t('common.activity');
+    content = activitiesPage(t);
     script = '<script src="/activities.js" defer></script>';
   } else if (path === '/attendance') {
-    title = '我的出席';
-    content = attendancePage();
+    title = t('common.my_attendance');
+    content = attendancePage(t);
     script = '<script src="/attendance.js" defer></script>';
   } else if (path === '/calendar') {
-    title = '行事曆';
-    content = calendarPage();
+    title = t('common.calendar');
+    content = calendarPage(t);
     script = '<script src="/calendar.js" defer></script>';
   } else if (path === '/training') {
-    title = '練習意願';
-    content = trainingPage();
+    title = t('common.practice_availability');
+    content = trainingPage(t);
     script = '<script src="/training.js" defer></script>';
   } else if (path === '/dispatch') {
-    content = dispatchPage(viewer);
+    content = dispatchPage(viewer, t);
     script = '<script src="/boats.js" defer></script>';
-    title = '排船系統';
+    title = t('common.boat_lineups');
   } else {
     status = 404;
-    title = '找不到頁面';
-    content = '<main id="main" class="section wrap placeholder-page"><h1>找不到頁面</h1><a class="button dark" href="/official">回首頁</a></main>';
+    title = t('common.page_not_found');
+    content = '<main id="main" class="section wrap placeholder-page"><h1>' + t('common.page_not_found') + '</h1><a class="button dark" href="/official">' + t('common.go_home_page') + '</a></main>';
   }
-  return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, script, viewer), { status, headers: {
+  return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, script, viewer, t), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': csp + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',

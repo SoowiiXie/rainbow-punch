@@ -33,17 +33,17 @@ function startRiverWeather(container) {
     const end = new Date(start + 3600000).toISOString().slice(0, 16);
     const index = hourly?.time?.indexOf(end) ?? -1;
     return {
-      label: '降雨機率（預報 ' + time.slice(11, 13) + ':00–' + end.slice(11, 16) + '）',
+      label: t('river.chance_rain_forecast_time_00_end', { time: time.slice(11, 13), end: end.slice(11, 16) }),
       probability: index < 0 ? undefined : hourly.precipitation_probability?.[index],
     };
   }
 
   function showStatus(state, failed) {
     const status = state.panel.querySelector('[data-weather-status]');
-    const date = state.time ? state.time.replace('T', ' ') + '（台灣時間）' : '';
+    const date = state.time ? t('river.time_taiwan_time', { time: state.time.replace('T', ' ') }) : '';
     status.textContent = date
-      ? '模型資料時間：' + date + (failed ? ' · 更新失敗，顯示上次資料' : '')
-      : '氣象資訊暫時無法取得';
+      ? t('river.model_data_time_date', { date }) + (failed ? ' ' + t('river.update_failed_showing_last_data') : '')
+      : t('river.weather_isnt_available_right_now');
   }
 
   function render(state, forecast) {

@@ -5,7 +5,7 @@ async function api(request, env, url) {
   if (path === '/api/notices' && method === 'GET') return json({ notices: await visibleNotices(db, await getSession(db, request)) });
   if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
   if (path === '/api/river/cards' && method === 'GET') return json({
-    html: riverCameraContent(await cameraList(env, true), url.origin),
+    html: riverCameraContent(await cameraList(env, true), url.origin, translator(requestLanguage(request))),
   });
   if (method === 'POST' && path === '/api/session') return login(db, request, await bodyOf(request));
   if (method === 'POST' && path === '/api/setup') return setup(db, env, request, await bodyOf(request));
@@ -14,7 +14,7 @@ async function api(request, env, url) {
   if (path === '/api/notifications/count' && method === 'GET') return notificationCountApi(request, env);
   if (path === '/api/register') return registrationApi(request, db, method);
   const account = await getSession(db, request);
-  requireValue(account, 401, '請先登入。');
+  requireValue(account, 401, msg('common.log_in_first'));
   if (path === '/api/session' && method === 'GET') return json({ account: accountView(account) });
   if (path === '/api/logout' && method === 'POST') {
     await bodyOf(request);
@@ -24,7 +24,7 @@ async function api(request, env, url) {
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
   if (path === '/api/password' && method === 'POST') return changePassword(env, account, await bodyOf(request));
-  requireValue(!account.must_change, 403, '請先修改初始密碼。');
+  requireValue(!account.must_change, 403, msg('common.change_initial_password_first'));
   if (/^\/api\/(?:me\/)?activities(?:\/|$)/.test(path)) return activityApi(request, env, path, method, account);
   if (path === '/api/me/boats') return memberBoatApi(env, url, method, account);
   if (path === '/api/me/calendar' || path.startsWith('/api/me/calendar/')) return calendarApi(request, env, url, method, account);
@@ -42,8 +42,8 @@ async function api(request, env, url) {
   if (path === '/api/admin/schedule') return scheduleApi(request, db, method, account);
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
   if (profilePurge) {
-    requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');
-    throw new RequestError(405, '清除賽務資料已停用，請使用停用隊員功能。');
+    requireValue(account.role === 'super', 403, msg('common.only_super_admins_can_manage_member'));
+    throw new RequestError(405, msg('common.clearing_race_details_disabled_deactivate_member'));
   }
   const profileLine = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/line-binding$/);
   if (profileLine) return memberLineUnbindApi(db, method, decodeURIComponent(profileLine[1]), account);
@@ -132,17 +132,18 @@ export default {
       if (url.pathname === realtimePath) return await realtimeConnect(request, env, url);
       if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
       if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
+      if (url.pathname === '/language') return switchLanguage(request, url);
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
       if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);
       if (url.pathname === '/claim' || url.pathname.startsWith('/claim/')) return await claimPage(request, env, url);
       const raceLink = url.pathname.startsWith('/race-entry/') && raceLinkRedirect(request, url);
       if (raceLink) return raceLink;
-      if (url.pathname.startsWith('/api/')) return await api(request, env, url);
+      if (url.pathname.startsWith('/api/')) return localized(await api(request, env, url), requestLanguage(request));
       return await page(url, env, request);
     } catch (error) {
-      if (error instanceof RequestError) return json({ error: error.message }, error.status);
+      if (error instanceof RequestError) return errorResponse(error.text, error.status, request);
       console.error(error.name, error.message);
-      return json({ error: '暫時無法完成操作，請稍後再試。' }, 500);
+      return errorResponse(msg('common.something_went_wrong_try_again_later'), 500, request);
     }
   },
 };

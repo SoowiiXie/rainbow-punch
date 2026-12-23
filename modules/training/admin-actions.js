@@ -10,7 +10,7 @@ async function trainingAdminSubmit(form, data, id) {
       trainingState.season = id ? await api(trainingSeasonPath(), 'PATCH', { ...payload, version: Number(form.dataset.version) }) : await api('/admin/training/seasons', 'POST', payload);
       trainingState.plan = null;
       renderTrainingSeason();
-      message(id ? '賽季設定已儲存；已建立的練習日沒有變動。' : '草稿已建立，請接著加入練習日期。');
+      message(id ? t('training.season_settings_saved_existing_practice_days') : t('training.draft_created_next_add_practice_dates'));
       break;
     }
     case 'training-plan':
@@ -23,7 +23,7 @@ async function trainingAdminSubmit(form, data, id) {
       trainingState.season = await api(trainingSeasonPath('/days'), 'POST', { version: trainingState.plan.version, dates, venue: data.venue, notify: Boolean(data.notify) });
       trainingState.plan = null;
       renderTrainingSeason();
-      message('已建立 ' + dates.length + ' 個練習日。' + (trainingState.season.season.status === 'draft' ? '確認後請按「啟用並開放填寫」。' : ''));
+      message(t('training.created_count_practice_day', { count: dates.length }) + (trainingState.season.season.status === 'draft' ? t('training.once_checked_press_activate_open_for') : ''));
       break;
     }
     case 'training-change': {
@@ -31,17 +31,17 @@ async function trainingAdminSubmit(form, data, id) {
       const change = { rule: { deadline: 'rule' }, deadline: { deadline: data.moment }, 'opens-now': { opens: 'now', mode: 'auto' }, opens: { opens: data.moment, mode: 'auto' }, close: { mode: 'closed' }, auto: { mode: 'auto' },
         cancel: { status: 'cancelled' }, restore: { status: 'scheduled' }, venue: { venue: data.text }, notes: { notes: data.text }, 'remind-on': { auto_notify: true }, 'remind-off': { auto_notify: false } }[data.kind];
       const { changes, skipped } = await api(trainingSeasonPath('/days'), 'PATCH', { items, change, preview: true });
-      const skip = skipped.length ? '\n\n略過 ' + skipped.length + ' 日：' + skipped.map(day => dateText(day.date) + trainingSkips[day.reason]).join('、') : '';
-      if (!changes.length) { message('沒有可變更的日期。' + skip.trim(), true, statusIn(form)); break; }
+      const skip = skipped.length ? '\n\n' + t('training.skipped_count_day_skipped', { count: skipped.length, skipped: skipped.map(day => dateText(day.date) + trainingSkips[day.reason]).join(punct.list) }) : '';
+      if (!changes.length) { message(t('training.no_dates_can_changed_trim', { trim: skip.trim() }), true, statusIn(form)); break; }
       const timing = ['rule', 'deadline'].includes(data.kind);
       const done = changes.filter(day => day.finalized);
       const affects = done.length && ['cancel', 'restore'].includes(data.kind);
-      if (!confirm((affects ? '注意：' + done.map(day => dateText(day.date)).join('、') + '已完成出席紀錄，' + (data.kind === 'cancel' ? '取消後不再列入出席統計（紀錄會保留）。' : '恢復後會重新列入出席統計。') + '\n\n' : '') + '「' + trainingChanges[data.kind] + '」將變更 ' + changes.length + ' 日：\n' + changes.map(day => dateText(day.date) + (timing ? ' ' + momentText(day.before) + ' → ' + momentText(day.after) : '') + (day.state === 'expired' ? '（變更後為已截止）' : '')).join('\n') + skip + (data.notify && !data.kind.startsWith('remind') ? '\n\n會通知相關隊員。' : ''))) break;
+      if (!confirm((affects ? (data.kind === 'cancel' ? t('training.note_attendance_for_dates_final_after', { dates: done.map(day => dateText(day.date)) }) : t('training.note_attendance_for_dates_final_after_2', { dates: done.map(day => dateText(day.date)) })) + '\n\n' : '') + t('training.training_changes_will_change_count_day_changessk', { training_changes: trainingChanges[data.kind], count: changes.length, changes: changes.map(day => dateText(day.date) + (timing ? ' ' + momentText(day.before) + ' → ' + momentText(day.after) : '') + (day.state === 'expired' ? t('training.will_closed_after_change') : '')).join('\n'), skip }) + (data.notify && !data.kind.startsWith('remind') ? '\n\n' + t('training.members_concerned_will_notified') : ''))) break;
       const result = await api(trainingSeasonPath('/days'), 'PATCH', { items, change, notify: Boolean(data.notify), ...(affects ? { confirm_finalized: true } : {}) });
       trainingState.season = result;
       trainingState.picked = new Set();
       renderTrainingSeason();
-      message('已變更 ' + result.changed + ' 日。');
+      message(t('training.changed_changed_day', { changed: result.changed }));
       break;
     }
     case 'training-intention': {
@@ -49,13 +49,13 @@ async function trainingAdminSubmit(form, data, id) {
       const detail = await api('/admin/training/days/' + trainingState.day.day.id + '/intentions', 'PUT', { member_id: id, response: data.response || null, note: data.note, version: member.version });
       trainingState.editing = null;
       await showTrainingDay(null, detail);
-      message('已代填「' + (member.nickname || member.name) + '」的意願。');
+      message(t('training.entered_answer_for_nickname', { nickname: member.nickname || member.name }));
       break;
     }
     case 'training-exception':
       trainingState.editing = null;
       await showTrainingDay(null, await api('/admin/training/days/' + trainingState.day.day.id + '/exceptions', 'PUT', { member_id: id, expires_at: data.expires_at }));
-      message('已限時開放，並通知本人。');
+      message(t('training.extended_member_was_notified'));
       break;
   }
 }
@@ -67,19 +67,19 @@ async function trainingAdminClick(action, id, button) {
     case 'training-back': resetTrainingView(); await showTraining(); break;
     case 'training-status': {
       const notify = Boolean(button.closest('section').querySelector('input[name="notify"]')?.checked);
-      const text = id === 'closed' ? '結束後隊員不能再填寫，紀錄會保留。確定結束？' : '啟用後，全體啟用中的隊員都能看到並填寫這個賽季的練習日。' + (notify ? '會發送站內通知給全體已註冊隊員。' : '不會發送通知。') + '確定？';
+      const text = id === 'closed' ? t('training.once_ended_members_cant_answer_any') : t('training.once_active_every_active_member_can') + (notify ? t('training.all_registered_members_will_get_in') : t('common.no_notification_will_sent')) + t('training.activate_now');
       if (!confirm(text)) break;
       trainingState.season = await api(trainingSeasonPath('/status'), 'POST', { status: id, version: season.version, notify });
       renderTrainingSeason();
-      message(id === 'closed' ? '賽季已結束。' : '賽季已啟用。');
+      message(id === 'closed' ? t('training.season_ended') : t('training.season_now_active'));
       break;
     }
     case 'training-season-delete':
-      if (!confirm('確定刪除「' + season.name + '」？')) break;
+      if (!confirm(t('training.delete_name', { name: season.name }))) break;
       await api(trainingSeasonPath(), 'DELETE', { version: season.version });
       resetTrainingView();
       await showTraining();
-      message('賽季已刪除。');
+      message(t('training.season_deleted'));
       break;
     case 'training-pick':
       trainingState.picked = new Set(id === 'future' ? trainingState.season.days.filter(day => day.practice_date >= trainingState.season.today).map(day => day.id) : []);
@@ -89,17 +89,17 @@ async function trainingAdminClick(action, id, button) {
     case 'training-day': Object.assign(trainingState, { filter: 'all', query: '', editing: null }); await showTrainingDay(id); break;
     case 'training-day-back': trainingState.day = null; await showTraining(); break;
     case 'training-day-delete':
-      if (!confirm('確定刪除這個練習日？')) break;
+      if (!confirm(t('training.delete_practice_day_2'))) break;
       await api('/admin/training/days/' + trainingState.day.day.id, 'DELETE', { version: trainingState.day.day.version });
       trainingState.day = null;
       await showTraining();
-      message('練習日已刪除。');
+      message(t('training.practice_day_deleted'));
       break;
     case 'training-edit': trainingState.editing = id; renderTrainingMembers(); break;
     case 'training-exception-revoke':
       trainingState.editing = null;
       await showTrainingDay(null, await api('/admin/training/days/' + trainingState.day.day.id + '/exceptions', 'DELETE', { member_id: id }));
-      message('已撤銷個別開放。');
+      message(t('training.extension_withdrawn'));
       break;
   }
 }

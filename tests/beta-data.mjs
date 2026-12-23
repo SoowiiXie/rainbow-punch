@@ -153,7 +153,7 @@ const guest = await links(null);
 assert.deepEqual([guest.nav, guest.cards], [['/official', '/home', '/river'], ['/home', '/river']], '訪客不列出隊內功能');
 // 登入後頁首只留隊員專區與幹部後台，其餘功能收進個人選單。
 const memberLinks = ['/home'];
-const menu = html => [...html.match(/<div class="account-panel">([\s\S]*?)<\/div><\/details>/)[1].matchAll(/<a href="([^"?]+)/g)].map(match => match[1]);
+const menu = html => [...html.match(/data-account-menu[\s\S]*?<div class="account-panel">([\s\S]*?)<div class="language-links"/)[1].matchAll(/<a href="([^"?]+)/g)].map(match => match[1]);
 const member = await links(as.one);
 assert.deepEqual([member.nav, member.cards], [memberLinks, ['/home', '/fees', '/dispatch', '/river']]);
 for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');

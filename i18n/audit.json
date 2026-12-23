@@ -1,0 +1,6 @@
+{
+  "audit.back_latest": ["回到最新", "Back to latest", "最新に戻る", "กลับไปล่าสุด", "최신으로"],
+  "audit.invalid_activity_log_page": ["操作紀錄分頁有誤。", "Invalid activity log page.", "操作履歴のページ指定が正しくありません。", "หมายเลขหน้าประวัติไม่ถูกต้อง", "작업 기록 페이지가 올바르지 않습니다."],
+  "audit.no_activity_recorded_yet": ["目前沒有操作紀錄。", "No activity recorded yet.", "操作履歴はありません。", "ขณะนี้ไม่มีประวัติการทำงาน", "작업 기록이 없습니다."],
+  "audit.older_entries": ["較早紀錄", "Older entries", "以前の履歴", "ประวัติก่อนหน้า", "이전 기록"]
+}

@@ -1,14 +1,14 @@
 // 練習意願頁的外框；內容由 client.js 登入後向 API 取得，HTML 不含個人資料。
-function trainingPage() {
-  return `<main id="main" class="section wrap member-page training-page"><p><a href="/home">回隊員首頁</a></p><h1>練習意願</h1><p><a href="/calendar">用月曆查看</a>　<a href="/attendance">我的出席</a></p>
+function trainingPage(t) {
+  return `<main id="main" class="section wrap member-page training-page"><p><a href="/home">${t('common.back_member_home')}</a></p><h1>${t('common.practice_availability')}</h1><p><a href="/calendar">${t('training.view_as_calendar')}</a>　<a href="/attendance">${t('common.my_attendance')}</a></p>
 <div data-training-flash role="status" aria-live="polite"></div>
-<div id="training-app">${siteLoading('正在載入…')}</div>
-<noscript>請啟用 JavaScript。</noscript></main>`;
+<div id="training-app">${siteLoading(t('common.loading'))}</div>
+<noscript>${t('common.enable_javascript')}</noscript></main>`;
 }
 
 // 本人出席統計的外框；內容由可重用元件 stats-client.js 登入後取得。
-function attendancePage() {
-  return `<main id="main" class="section wrap member-page attendance-page"><p><a href="/home">回隊員首頁</a>　<a href="/training">練習意願</a></p><h1>我的出席</h1>
-<div data-my-attendance>${siteLoading('正在載入…')}</div>
-<noscript>請啟用 JavaScript。</noscript></main>`;
+function attendancePage(t) {
+  return `<main id="main" class="section wrap member-page attendance-page"><p><a href="/home">${t('common.back_member_home')}</a>　<a href="/training">${t('common.practice_availability')}</a></p><h1>${t('common.my_attendance')}</h1>
+<div data-my-attendance>${siteLoading(t('common.loading'))}</div>
+<noscript>${t('common.enable_javascript')}</noscript></main>`;
 }

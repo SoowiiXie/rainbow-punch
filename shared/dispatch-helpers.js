@@ -7,19 +7,19 @@ const localDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipe
 
 function shortText(value, label, limit = 100) {
   if (value === undefined || value === null) return '';
-  requireValue(typeof value === 'string' && value.length <= limit, 400, label + '格式不符或超過 ' + limit + ' 字。');
+  requireValue(typeof value === 'string' && value.length <= limit, 400, msg('common.label_invalid_longer_than_limit_characters', { label, limit }));
   return value.trim();
 }
 
 function decimalWeight(value, label) {
   if (value === '' || value == null) return null;
   requireValue((typeof value === 'string' || typeof value === 'number') && /^\d+(?:\.\d{1,3})?$/.test(String(value)) &&
-    Number(value) > 0 && Number(value) <= 500, 400, label + '的體重須介於 0 與 500 公斤（不含 0，最多三位小數）。');
+    Number(value) > 0 && Number(value) <= 500, 400, msg('common.weight_for_label_must_above_0', { label }));
   return Number(value);
 }
 
 function preferenceOf(value, label) {
-  requireValue(preferences.includes(value ?? ''), 400, label + '的槳側偏好無效。');
+  requireValue(preferences.includes(value ?? ''), 400, msg('common.invalid_paddling_side_for_label', { label }));
   return value ?? '';
 }
 

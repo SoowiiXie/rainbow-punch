@@ -15,7 +15,7 @@ async function refresh() {
 
 async function handleError(error, target) {
   if (error.status === 401 && session.account) showLogin();
-  message(error instanceof ApiError ? error.message : '無法連線。請稍後再試。', true, target);
+  message(error instanceof ApiError ? error.message : t('admin.cant_connect_try_again_later'), true, target);
 }
 
 app.addEventListener('submit', async event => {
@@ -142,17 +142,17 @@ app.addEventListener('change', async event => {
     const formData = new FormData(form);
     const controls = [...form.querySelectorAll('input, select')];
     controls.forEach(control => { control.disabled = true; });
-    setRaceEntryStatus(entryId, 'attachment', '參賽個人照片上傳中…', 'neutral');
+    setRaceEntryStatus(entryId, 'attachment', t('admin.uploading_race_photo'), 'neutral');
     try {
       await apiForm('/admin/races/' + session.raceEntryRaceId + '/entries/' + entryId + '/attachments',
         formData);
       await showRaceEntries();
-      setRaceEntryStatus(entryId, 'attachment', '✓ 參賽個人照片已上傳。');
+      setRaceEntryStatus(entryId, 'attachment', t('admin.race_photo_uploaded'));
     } catch (error) {
       if (error.status === 401) showLogin();
       else {
         setRaceEntryStatus(entryId, 'attachment',
-          error instanceof ApiError ? error.message : '參賽個人照片上傳失敗，請稍後再試。', 'error');
+          error instanceof ApiError ? error.message : t('admin.couldnt_upload_race_photo_try_again'), 'error');
         event.target.value = '';
       }
     } finally {

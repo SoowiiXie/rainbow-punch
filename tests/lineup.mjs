@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
 
 const RealDate = Date;
@@ -289,7 +290,7 @@ assert.equal((await mine('outsider'))[0].name, 'MCP船');
 await call('dispatch', admin + 'export').then(data => assert.equal(data.namesPublic, undefined));
 
 // ---- 排船板的資料操作 ----
-const board = vm.runInNewContext(readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardFind, boardFilter, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
+const board = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardFind, boardFilter, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
 const plain = value => JSON.parse(JSON.stringify(value));
 const members = [1, 2, 3, 4, 5, 9].map(n => ({ member_id: 'm' + n, serial_no: n, nickname: names[n], name: '', weight: n === 5 ? null : 60 + n, preference: ['', 'L', 'R', 'both', 'L>R', 'R>L'][n] ?? '', active: n !== 9, response: { 1: 'yes', 2: 'no', 3: 'maybe' }[n] ?? null }));
 const boatOf = (id, seats = []) => ({ id, name: id, rows: 3, coach: '', coachId: null, helm: '', helmId: null, helmWeight: null, helmPreference: '', seats });

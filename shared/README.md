@@ -10,3 +10,4 @@
 - navigation.js、site.css：全站導覽及樣式；dispatch-helpers.js：排船與隊員共用驗證。
 - scripts/source-manifest.json 決定組裝順序，同一 bundle 共用作用域，不直接在 dist 改程式。公開 URL 不變。
 - 共用改動影響多項功能，至少 npm run build && npm run validate，並依影響範圍執行既有測試。
+- i18n.js、i18n-core.js、i18n-client.js：多語系；用法與維護見 [docs/i18n.md](../docs/i18n.md)。語系選單在 layout.js 的 `languageMenu()`、`languageLinks()`。

@@ -168,3 +168,7 @@ Secret `VAPID_PRIVATE_KEY`：P-256 私鑰的 JWK（JSON），公鑰由它導出�
 
 - 不得寫入 GitHub、文件或紀錄。Cloudflare 無法讀回，也不需要備份：遺失就重新產生一把。
 - 更換後舊訂閱全部失效：請同時清空 `push_subscriptions`，使用者需重新啟用。
+
+## 語言（7-11）
+
+`notify()` 存入的標題與內文固定是繁體中文，不回頭翻譯。介面為其他語言時，client.js 依 `type` 另外顯示事件名稱；新增通知類型時，在 `kinds` 與 `i18n/notifications.json` 各補一筆。推播只顯示中性文字，不受語言影響。

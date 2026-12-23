@@ -1,0 +1,7 @@
+[
+  { "code": "zh-TW", "name": "繁體中文", "html": "zh-Hant-TW", "locale": "zh-TW", "wide": true },
+  { "code": "en", "name": "English", "html": "en", "locale": "en-US", "wide": false },
+  { "code": "ja", "name": "日本語", "html": "ja", "locale": "ja-JP", "wide": true },
+  { "code": "th", "name": "ไทย", "html": "th", "locale": "th-TH-u-ca-gregory-nu-latn", "wide": false },
+  { "code": "ko", "name": "한국어", "html": "ko", "locale": "ko-KR", "wide": false }
+]

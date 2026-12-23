@@ -6,16 +6,16 @@ const selfProfileKeys = ['contact', 'birthday', 'emergency_contact_name', 'emerg
 function selfValues(body) {
   const has = key => Object.hasOwn(body, key);
   const member = memberContacts(body);
-  if (has('nickname')) member.nickname = requiredText(body.nickname, 100, '暱稱');
+  if (has('nickname')) member.nickname = requiredText(body.nickname, 100, msg('members.nickname'));
   if (has('weight')) {
-    member.weight = decimalWeight(body.weight, '你');
-    requireValue(member.weight !== null, 400, '請填寫大約體重，日後可隨時修改。');
+    member.weight = decimalWeight(body.weight, msg('members.you'));
+    requireValue(member.weight !== null, 400, msg('members.enter_approximate_weight_can_change_any'));
   }
   if (has('preference')) {
-    requireValue(typeof body.preference === 'string', 400, '請選擇槳側偏好，還不確定可選「尚未確定」。');
-    member.preference = preferenceOf(body.preference, '你');
+    requireValue(typeof body.preference === 'string', 400, msg('members.choose_paddling_side_if_not_sure'));
+    member.preference = preferenceOf(body.preference, msg('members.you'));
   }
-  if (has('name')) member.name = shortText(body.name, '真實姓名');
+  if (has('name')) member.name = shortText(body.name, msg('members.legal_name'));
   const [contact, emergency_contact_name, emergency_contact_phone, birthday] = validatedMemberProfile({ ...body, notes: undefined });
   const all = { contact, birthday, emergency_contact_name, emergency_contact_phone, national_id: nationalIdOf(body.national_id) };
   return { member, profile: Object.fromEntries(selfProfileKeys.filter(has).map(key => [key, all[key]])) };
@@ -41,11 +41,11 @@ async function selfView(db, account) {
 async function writeSelf(db, account, body, source) {
   const memberId = requireMemberId(account);
   const { member_version, profile_version, ...changes } = body;
-  requireValue(Object.keys(changes).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, '包含不可自行修改的欄位。');
+  requireValue(Object.keys(changes).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('members.some_these_fields_cant_changed_by'));
   const { member, profile } = selfValues(changes);
   const columns = Object.keys(member);
-  requireValue(columns.length || Object.keys(profile).length, 400, '沒有要變更的資料。');
-  requireValue(Number.isInteger(member_version) && Number.isInteger(profile_version), 400, '缺少資料版本，請重新整理。');
+  requireValue(columns.length || Object.keys(profile).length, 400, msg('members.theres_nothing_change'));
+  requireValue(Number.isInteger(member_version) && Number.isInteger(profile_version), 400, msg('members.data_version_missing_refresh'));
   const now = timestamp();
   const guard = 'EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=?) AND COALESCE((SELECT version FROM member_profiles WHERE member_id=?),0)=? ' +
     'AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND member_id=?) AND ' + actorGuard;
@@ -60,30 +60,30 @@ async function writeSelf(db, account, body, source) {
   writes.push(sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,'member.self_updated',?,? WHERE changes()=1",
     account.username, now, memberId, JSON.stringify({ fields: Object.keys(changes), ...(source ? { source } : {}) })));
   const results = await db.batch(writes);
-  requireValue(results[0].meta.changes === 1, 409, '資料已在其他地方更新，請重新整理後再修改。');
+  requireValue(results[0].meta.changes === 1, 409, msg('members.details_were_updated_somewhere_else_refresh'));
   return selfView(db, account);
 }
 
 async function selfApi(request, env, path, method, account) {
   const db = env.DB;
   if (path === '/api/me/home') {
-    requireValue(method === 'GET', 405, '此操作不適用。');
+    requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
     return json(await homeSummary(env, account));
   }
   if (path === '/api/me') {
     if (method === 'GET') return json(await selfView(db, account));
-    requireValue(method === 'PATCH', 405, '此操作不適用。');
+    requireValue(method === 'PATCH', 405, msg('common.action_isnt_available_here'));
     return json(await writeSelf(db, account, await bodyOf(request)));
   }
   if (path === '/api/me/reminders' || path === '/api/me/races') {
-    requireValue(method === 'GET', 405, '此操作不適用。');
+    requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
     return path === '/api/me/races' ? ownRacesApi(request, db, account) : json(await selfReminders(db, account));
   }
   const match = path.match(/^\/api\/me\/photo(?:\/([a-f0-9-]{36}))?$/);
-  requireValue(match, 404, '找不到此功能。');
+  requireValue(match, 404, msg('common.feature_wasnt_found'));
   const memberId = requireMemberId(account);
   if (!match[1]) {
-    requireValue(method === 'POST', 405, '此操作不適用。');
+    requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
     requireAttachmentBucket(env);
     await rateLimit(db, [['member-photo:' + account.id, 30]]);
     await storeRaceAttachment(env, db, memberId, { member_id: memberId }, await validatedAttachmentUpload(request), account.username);
@@ -91,9 +91,9 @@ async function selfApi(request, env, path, method, account) {
   }
   const attachment = await raceAttachmentRow(db, match[1]);
   // 他人照片與不存在的照片回應相同。
-  requireValue(attachment && attachment.member_id === memberId, 404, '找不到參賽個人照片。');
+  requireValue(attachment && attachment.member_id === memberId, 404, msg('common.race_photo_not_found'));
   if (method === 'GET') return downloadRaceAttachment(env, attachment, new URL(request.url).searchParams.get('inline') === '1');
-  requireValue(method === 'DELETE', 405, '此操作不適用。');
+  requireValue(method === 'DELETE', 405, msg('common.action_isnt_available_here'));
   requireSameOrigin(request);
   await deleteRaceAttachment(env, db, attachment, account.username, memberId);
   return json(await selfView(db, account));

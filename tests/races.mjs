@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import worker from '../dist/server/index.js';
 
 const directory = mkdtempSync(join(tmpdir(), 'rp-races-'));
@@ -608,6 +609,7 @@ try {
       ...config, headers: { Cookie: cookies[superActor] },
     }), env) };
   const context = vm.createContext(stub);
+  vm.runInContext(browserI18n(), context);
   vm.runInContext(source.slice(0, source.indexOf("app.addEventListener('submit'")), context);
   assert.equal(vm.runInContext("initialAdminTab()", context), 'races');
   // Member creation from the members page reuses the dispatch roster API.
@@ -652,8 +654,8 @@ try {
   assert.match(panel.innerHTML, /<button class="danger" type="button" data-action="remove-race-entry"/);
   assert.match(source, /form\.dataset\.form === 'race-attachment-upload'/);
   assert.match(source, /form\.dataset\.form === 'race-entry-group'/);
-  assert.match(source, /✓ 參賽個人照片已上傳/);
-  assert.match(source, /參賽組別已儲存/);
+  assert.match(source, /admin\.race_photo_uploaded/);
+  assert.match(source, /races\.race_division_saved/);
   assert.ok(source.indexOf('const formData = new FormData(form)') <
     source.indexOf('controls.forEach(control => { control.disabled = true; })'),
     'admin captures FormData before disabling upload controls');
@@ -785,7 +787,7 @@ try {
   const dispatchSource = await request('/dispatch.js', 200);
   assert.doesNotMatch(dispatchSource, /membersTab|memberEditor|data-d="new-member"|data-d="edit-member"|member-import/);
   assert.doesNotMatch(dispatchSource, /\['members', '隊員主檔'\]/);
-  assert.match(dispatchSource, /對應隊員主檔/);
+  assert.match(dispatchSource, /dispatch\.matching_member_record/);
   assert.match(panel.innerHTML, /合成新隊員/);
   assert.doesNotMatch(panel.innerHTML, /synthetic-contact-111|demo-contact/);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, contact:'<聯絡>' })", context), /&lt;聯絡&gt;/);

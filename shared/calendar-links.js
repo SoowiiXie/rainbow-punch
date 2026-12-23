@@ -4,6 +4,6 @@
 function calendarLinks(links) {
   if (!links) return '';
   const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  return `<details class="calendar-export"><summary>加入自己的行事曆</summary><div class="admin-actions"><a class="button subtle" href="${esc(links.google)}" target="_blank" rel="noopener noreferrer">Google 日曆</a><a class="button subtle" href="${esc(links.ics)}">下載 ICS（iPhone、Outlook 等）</a></div>
-<p><small>這是<strong>單次加入</strong>：之後網站上的日期、時間或取消，不會自動更新你行事曆裡的事件，請以網站與通知為準。加入的標題只寫「練習」或「活動」，並附上時間與地點，不含隊名與名單。在 LINE 裡打不開時，請改用瀏覽器開啟本站。</small></p></details>`;
+  return `<details class="calendar-export"><summary>${t('common.add_my_own_calendar')}</summary><div class="admin-actions"><a class="button subtle" href="${esc(links.google)}" target="_blank" rel="noopener noreferrer">${t('common.google_calendar')}</a><a class="button subtle" href="${esc(links.ics)}">${t('common.download_ics_iphone_outlook_etc')}</a></div>
+<p><small>${t('common.one_time_copy_later_changes_date')}</small></p></details>`;
 }

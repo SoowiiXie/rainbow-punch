@@ -16,15 +16,15 @@ function claimToken(request) {
 const claimCookieHeader = (value, maxAge) => claimCookie + '=' + value + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Lax';
 
 async function memberClaimApi(request, db, method, memberId, account) {
-  requireValue(account.role === 'super', 403, '僅超級管理員可管理認領連結。');
+  requireValue(account.role === 'super', 403, msg('members.only_super_admins_can_manage_claim'));
   const member = await sql(db, 'SELECT m.id,a.id AS account_id FROM dispatch_members m LEFT JOIN accounts a ON a.member_id=m.id WHERE m.id=?', memberId).first();
-  requireValue(member, 404, '找不到這位隊員。');
+  requireValue(member, 404, msg('common.member_not_found'));
   const actor = actorBindings(account);
   if (method === 'POST') {
     const body = await bodyOf(request);
     const days = body.days === undefined ? 7 : body.days;
-    requireValue(Number.isInteger(days) && days >= 1 && days <= 30, 400, '有效天數須為 1–30 的整數。');
-    requireValue(!member.account_id, 409, '這位隊員已有登入帳號，不能再認領。');
+    requireValue(Number.isInteger(days) && days >= 1 && days <= 30, 400, msg('common.valid_days_must_whole_number_from'));
+    requireValue(!member.account_id, 409, msg('members.member_already_has_login_account_so'));
     const token = base64UrlToken();
     const now = timestamp();
     const id = crypto.randomUUID();
@@ -36,27 +36,28 @@ async function memberClaimApi(request, db, method, memberId, account) {
         ' AND NOT EXISTS (SELECT 1 FROM accounts WHERE member_id=?)', id, await digest(token), memberId, expiresAt, account.username, now, ...actor, memberId),
       auditAfterWrite(db, account, ['member_claim.created'], memberId),
     ]);
-    requireValue(results[1].meta.changes === 1, 409, '資料已變更，請重新整理後重試。');
+    requireValue(results[1].meta.changes === 1, 409, msg('common.data_has_changed_refresh_try_again'));
     return json({ id, expires_at: expiresAt, url: new URL(request.url).origin + '/claim/' + token }, 201);
   }
   if (method === 'DELETE') {
     await bodyOf(request);
     await commitChange(db, sql(db, 'UPDATE member_claim_links SET revoked_at=? WHERE member_id=? AND revoked_at IS NULL AND used_at IS NULL AND ' + actorGuard,
-      timestamp(), memberId, ...actor), account, ['member_claim.revoked'], memberId, '目前沒有可撤銷的認領連結。');
+      timestamp(), memberId, ...actor), account, ['member_claim.revoked'], memberId, msg('members.theres_no_claim_link_revoke'));
     return json({ ok: true });
   }
-  throw new RequestError(405, '此操作不適用。');
+  throw new RequestError(405, msg('common.action_isnt_available_here'));
 }
 
 // /claim/<token>：驗證後把 token 換成短效 Cookie 並移出網址列；開啟或被預覽都不會消耗認領資格。
 async function claimPage(request, env, url) {
   const db = env.DB;
-  const respond = (content, status = 200) => new Response(shell('認領隊員資料｜彩虹重擊 Rainbow Punch', content, '/members', 'official'), { status, headers: {
+  const t = translator(requestLanguage(request));
+  const respond = (content, status = 200) => new Response(shell(t('members.claim_member_record') + '｜彩虹重擊 Rainbow Punch', content, '/claim', '', 'guest', t), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'" } });
-  const invalid = () => respond(`<main id="main" class="section wrap"><section class="admin-card auth-card"><h1>認領連結無效</h1>
-<p>連結可能已過期、已使用或已撤銷。請重新開啟幹部傳給你的連結；若仍無法使用，請聯絡幹部重新產生。</p></section></main>`, 404);
-  requireValue(request.method === 'GET', 405, '此操作不適用。');
+  const invalid = () => respond(`<main id="main" class="section wrap"><section class="admin-card auth-card"><h1>${t('members.claim_link_isnt_valid')}</h1>
+<p>${t('members.link_may_have_expired_been_used')}</p></section></main>`, 404);
+  requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
   if (url.pathname !== '/claim') {
     const token = url.pathname.slice('/claim/'.length);
     if (!/^[A-Za-z0-9_-]{43}$/.test(token) || !await openClaim(db, 'token_hash', await digest(token))) return invalid();
@@ -66,9 +67,9 @@ async function claimPage(request, env, url) {
   const token = claimToken(request);
   const claim = token && await openClaim(db, 'token_hash', await digest(token));
   if (!claim) return invalid();
-  return respond(`<main id="main" class="section wrap"><section class="admin-card auth-card"><p class="kicker">認領隊員資料</p>
-<h1>#${formatSerial(claim.serial_no)} ${escapeHtml(claim.nickname || '隊員')}</h1>
-<p>請確認這是你的隊員資料。用自己的 LINE 驗證並設定帳號密碼後，就會連結到這份資料，原有的繳費、賽事與排船紀錄都會保留。</p>
-<p>如果不是你，請不要繼續，並通知幹部。</p>
-<div class="admin-actions"><a class="button line-button" href="/line/login?next=/home">這是我，使用 LINE 繼續</a></div></section></main>`);
+  return respond(`<main id="main" class="section wrap"><section class="admin-card auth-card"><p class="kicker">${t('members.claim_member_record')}</p>
+<h1>#${formatSerial(claim.serial_no)} ${escapeHtml(claim.nickname || t('common.member'))}</h1>
+<p>${t('members.check_record_verify_with_own_line')}</p>
+<p>${t('members.if_isnt_stop_here_tell_staff')}</p>
+<div class="admin-actions"><a class="button line-button" href="/line/login?next=/home">${t('members.me_continue_with_line')}</a></div></section></main>`);
 }

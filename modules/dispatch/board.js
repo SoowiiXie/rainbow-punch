@@ -2,7 +2,7 @@
 // 位置代號：'L1'、'R3' 為座位，'H' 為舵手，'C' 為教練。boats 只含同一場次的船；所有函式回傳新物件，不改動傳入內容。
 const boardKey = name => String(name ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const boardSamePerson = (a, b) => a.memberId && b.memberId ? a.memberId === b.memberId : Boolean(a.name && b.name) && boardKey(a.name) === boardKey(b.name);
-const boardSlotName = slot => slot === 'H' ? '舵手' : slot === 'C' ? '教練' : (slot[0] === 'L' ? '左 ' : '右 ') + slot.slice(1);
+const boardSlotName = slot => slot === 'H' ? t('common.steerer') : slot === 'C' ? t('common.coach') : (slot[0] === 'L' ? t('dispatch.left_2') + ' ' : t('dispatch.right_2') + ' ') + slot.slice(1);
 const boardMismatch = (slot, preference) => slot[0] === 'L' ? ['R', 'R>L'].includes(preference) : slot[0] === 'R' && ['L', 'L>R'].includes(preference);
 
 function boardPerson(boat, slot) {
@@ -28,9 +28,9 @@ function boardConflict(boats, others = []) {
   for (const [index, person] of placed.entries()) {
     const label = person.name ?? person.label;
     const twin = placed.slice(index + 1).find(item => boardSamePerson(person, item));
-    if (twin) return '「' + label + '」已在「' + person.boat.name + '」' + boardSlotName(person.slot) + '，同一時段不能重複安排。';
+    if (twin) return t('dispatch.label_already_in_name_board_slot_name_cant', { label, name: person.boat.name, board_slot_name: boardSlotName(person.slot) });
     const other = others.find(boat => boardAboard(boat).some(item => boardSamePerson(person, item)));
-    if (other) return '「' + label + '」已在重疊時段的「' + other.name + '」，不能同時安排。';
+    if (other) return t('dispatch.label_already_in_name_at_overlapping', { label, name: other.name });
   }
   return null;
 }
@@ -51,11 +51,11 @@ function boardMove({ boats, members, others = [] }, source, target) {
   if (from.slot && target && from.boat === target.boat && from.slot === target.slot) return { boats };
   const master = id => members.find(member => member.member_id === id);
   const person = from.slot ? boardPerson(at(from), from.slot) : boardMemberPerson(master(from.member));
-  if (!person) return { error: '這個座位沒有人。' };
-  if (!from.slot && !master(from.member).active) return { error: '「' + person.name + '」已停用，不能新排入船次。' };
+  if (!person) return { error: t('dispatch.theres_no_one_in_seat') };
+  if (!from.slot && !master(from.member).active) return { error: t('dispatch.name_inactive_cant_newly_seated', { name: person.name }) };
   const existing = target && boardPerson(at(target), target.slot);
-  if (existing && !from.slot) return { error: boardSlotName(target.slot) + ' 已有「' + existing.name + '」，請先移出或選擇空位。' };
-  if (target && /^[LR]/.test(target.slot) && Number(target.slot.slice(1)) > at(target).rows) return { error: '這艘船沒有這個座位。' };
+  if (existing && !from.slot) return { error: t('dispatch.board_slot_name_already_has_name_move_them', { board_slot_name: boardSlotName(target.slot), name: existing.name }) };
+  if (target && /^[LR]/.test(target.slot) && Number(target.slot.slice(1)) > at(target).rows) return { error: t('dispatch.boat_doesnt_have_seat') };
   // 教練沒有體重欄位，改當槳手或舵手時由主檔帶入。
   const arriving = (moved, origin) => moved && origin === 'C' && moved.memberId ? { ...boardMemberPerson(master(moved.memberId) ?? {}), name: moved.name, memberId: moved.memberId } : moved;
   let next = boats;

@@ -4,7 +4,7 @@ const activityFrom = ' FROM activities a LEFT JOIN activity_categories c ON c.id
 
 async function activityRow(db, id) {
   const activity = await sql(db, 'SELECT ' + activityColumns + activityFrom + 'WHERE a.id=?', id).first();
-  requireValue(activity, 404, '找不到活動。');
+  requireValue(activity, 404, msg('activities.activity_not_found'));
   return activity;
 }
 
@@ -61,7 +61,7 @@ async function saveRegistrations(db, account, activity, wanted, { source, condit
   }
   writes.push(...activityFeeSync(db, activity.id, { reason: 'registration', account, now }));
   const results = await db.batch(writes);
-  requireValue(results[0].meta.changes === changes.length, 409, '報名資料已在其他地方更新，沒有儲存任何變更。請重新整理後重試。');
+  requireValue(results[0].meta.changes === changes.length, 409, msg('activities.registration_was_updated_somewhere_else_nothing'));
   return changes.map(({ member_id, status }) => ({ member_id, status }));
 }
 
@@ -69,27 +69,27 @@ async function saveRegistrations(db, account, activity, wanted, { source, condit
 // 收費活動另帶所選方案 fee_option_id 與畫面上看到的金額 fee_amount，金額已變更時拒絕，避免以沒看過的價格成立應收。
 async function registerSelf(db, account, activityId, body) {
   const memberId = requireMemberId(account);
-  requireValue(Object.keys(body).every(key => ['status', 'version', 'fee_option_id', 'fee_amount'].includes(key)) && ['joined', 'declined'].includes(body.status) && Number.isInteger(body.version), 400, '請選擇參加或不參加。');
+  requireValue(Object.keys(body).every(key => ['status', 'version', 'fee_option_id', 'fee_amount'].includes(key)) && ['joined', 'declined'].includes(body.status) && Number.isInteger(body.version), 400, msg('activities.choose_going_not_going'));
   const activity = await activityRow(db, activityId);
-  requireValue(activity.status !== 'draft', 404, '找不到活動。');
+  requireValue(activity.status !== 'draft', 404, msg('activities.activity_not_found'));
   const mine = await sql(db, 'SELECT status,version,fee_option_id FROM activity_registrations WHERE activity_id=? AND member_id=?', activityId, memberId).first();
   if (mine?.status === body.status) { // 重複送出相同選擇，不產生新的異動。
-    requireValue(body.status !== 'joined' || !body.fee_option_id || body.fee_option_id === mine.fee_option_id, 409, '你已經報名；要更換收費方案，請先取消報名再重新報名。');
+    requireValue(body.status !== 'joined' || !body.fee_option_id || body.fee_option_id === mine.fee_option_id, 409, msg('activities.already_registered_change_fee_option_cancel'));
     return;
   }
-  requireValue(body.version === (mine?.version ?? 0), 409, '你的報名已在其他地方更新，請重新整理後再操作。');
+  requireValue(body.version === (mine?.version ?? 0), 409, msg('activities.registration_was_updated_somewhere_else_refresh'));
   const window = activityWindow(activity, mine?.status ?? null, timestamp());
   const joining = body.status === 'joined';
-  requireValue(joining ? window.can_join : window.can_decline, 409, { cancelled: '活動已取消。', not_open: '尚未開放報名。', closed: mine ? '已超過修改期限，如需變更請聯絡幹部。' : '報名已截止。' }[window.state] ?? '已超過修改期限，如需變更請聯絡幹部。');
+  requireValue(joining ? window.can_join : window.can_decline, 409, { cancelled: msg('activities.activity_was_cancelled'), not_open: msg('activities.registration_isnt_open_yet'), closed: mine ? msg('activities.deadline_for_changes_has_passed_contact') : msg('activities.registration_has_closed') }[window.state] ?? msg('activities.deadline_for_changes_has_passed_contact'));
   if (joining) {
-    requireValue((await currentMember(db, account)).active, 403, '你的隊員狀態目前是停用，不能報名。如需參加請聯絡幹部。');
+    requireValue((await currentMember(db, account)).active, 403, msg('activities.member_status_currently_inactive_so_cant'));
     const missing = activity.race_id ? await memberRaceMissing(db, memberId) : [];
-    requireValue(!missing.length, 400, '報名賽事前請先補齊：' + missing.join('、') + '。');
+    requireValue(!missing.length, 400, msg('activities.before_registering_for_race_complete_missing', { missing: missing }));
   }
   if (joining) {
     const fee = activityFeeOf(activity);
-    requireValue(fee?.mode !== 'priced' || body.fee_option_id, fee?.options.length > 1 && body.fee_amount === undefined ? 400 : 409, '請選擇收費方案後再報名；如果畫面沒有顯示費用，請重新整理。');
-    requireValue((activityFeeChoice(activity, body.fee_option_id)?.amount ?? null) === (body.fee_amount ?? null), 409, '費用剛有變更，請重新整理並確認金額後再報名。');
+    requireValue(fee?.mode !== 'priced' || body.fee_option_id, fee?.options.length > 1 && body.fee_amount === undefined ? 400 : 409, msg('activities.choose_fee_option_before_registering_if'));
+    requireValue((activityFeeChoice(activity, body.fee_option_id)?.amount ?? null) === (body.fee_amount ?? null), 409, msg('activities.fee_has_just_changed_refresh_check'));
   }
   await saveRegistrations(db, account, activity, [{ member_id: memberId, status: body.status, fee_option_id: body.fee_option_id }], { source: 'member',
     condition: 'EXISTS (SELECT 1 FROM accounts o JOIN dispatch_members m ON m.id=o.member_id WHERE o.id=? AND o.member_id=?' + (joining ? ' AND m.active=1)' : ')'), bindings: [account.id, memberId] });

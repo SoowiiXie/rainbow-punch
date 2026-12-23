@@ -1,13 +1,13 @@
-// Open-Meteo 天氣代碼的圖示與說明；河道監控頁、隊員首頁與 LINE Bot 共用。
+// Open-Meteo 天氣代碼的圖示與說明；河道監控頁、隊員首頁與 LINE Bot 共用（LINE 維持繁體中文）。
 const riverWeatherConditions = {
-  0: ['☀️', '晴朗'], 1: ['🌤️', '大致晴朗'], 2: ['⛅', '局部多雲'], 3: ['☁️', '陰天'],
-  45: ['🌫️', '霧'], 48: ['🌫️', '霧淞'],
-  51: ['🌦️', '小毛毛雨'], 53: ['🌦️', '中等毛毛雨'], 55: ['🌧️', '濃密毛毛雨'],
-  56: ['🌧️', '小凍毛毛雨'], 57: ['🌧️', '濃密凍毛毛雨'],
-  61: ['🌧️', '小雨'], 63: ['🌧️', '中雨'], 65: ['🌧️', '大雨'],
-  66: ['🌧️', '小凍雨'], 67: ['🌧️', '大凍雨'],
-  71: ['🌨️', '小雪'], 73: ['🌨️', '中雪'], 75: ['🌨️', '大雪'], 77: ['🌨️', '雪粒'],
-  80: ['🌦️', '小陣雨'], 81: ['🌧️', '中等陣雨'], 82: ['🌧️', '強陣雨'],
-  85: ['🌨️', '小陣雪'], 86: ['🌨️', '大陣雪'],
-  95: ['⛈️', '雷雨'], 96: ['⛈️', '雷雨伴小冰雹'], 99: ['⛈️', '雷雨伴大冰雹'],
+  0: ['☀️', msg('river.clear')], 1: ['🌤️', msg('river.mostly_clear')], 2: ['⛅', msg('river.partly_cloudy')], 3: ['☁️', msg('river.overcast')],
+  45: ['🌫️', msg('river.fog')], 48: ['🌫️', msg('river.freezing_fog')],
+  51: ['🌦️', msg('river.light_drizzle')], 53: ['🌦️', msg('river.drizzle')], 55: ['🌧️', msg('river.heavy_drizzle')],
+  56: ['🌧️', msg('river.light_freezing_drizzle')], 57: ['🌧️', msg('river.heavy_freezing_drizzle')],
+  61: ['🌧️', msg('river.light_rain')], 63: ['🌧️', msg('river.rain')], 65: ['🌧️', msg('river.heavy_rain')],
+  66: ['🌧️', msg('river.light_freezing_rain')], 67: ['🌧️', msg('river.heavy_freezing_rain')],
+  71: ['🌨️', msg('river.light_snow')], 73: ['🌨️', msg('river.snow')], 75: ['🌨️', msg('river.heavy_snow')], 77: ['🌨️', msg('river.snow_grains')],
+  80: ['🌦️', msg('river.light_showers')], 81: ['🌧️', msg('river.showers')], 82: ['🌧️', msg('river.heavy_showers')],
+  85: ['🌨️', msg('river.light_snow_showers')], 86: ['🌨️', msg('river.heavy_snow_showers')],
+  95: ['⛈️', msg('river.thunderstorm')], 96: ['⛈️', msg('river.thunderstorm_with_light_hail')], 99: ['⛈️', msg('river.thunderstorm_with_heavy_hail')],
 };

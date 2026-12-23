@@ -4,7 +4,7 @@ async function riverAdminSubmit(form, data, id, feedback) {
       case 'camera':
         await api('/admin/river', 'POST', { ...data, id: id || undefined, version: Number(form.dataset.version), active: Boolean(data.active) });
         await showCameras();
-        message('攝影機已儲存，公開頁面會讀取新設定。');
+        message(t('river.camera_saved_public_page_will_use'));
         break;
 
   }

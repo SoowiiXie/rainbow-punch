@@ -1,0 +1,5 @@
+{
+  "realtime.connect_from_website": ["請從本站連線。", "Please connect from this website.", "このサイトから接続してください。", "กรุณาเชื่อมต่อจากเว็บไซต์นี้", "이 사이트에서 연결해 주세요."],
+  "realtime.live_updates_arent_available_right_now": ["即時更新目前無法使用。", "Live updates aren't available right now.", "現在、リアルタイム更新は利用できません。", "ขณะนี้ใช้การอัปเดตแบบเรียลไทม์ไม่ได้", "현재 실시간 업데이트를 사용할 수 없습니다."],
+  "realtime.websocket_connection_required": ["需要 WebSocket 連線。", "A WebSocket connection is required.", "WebSocket 接続が必要です。", "ต้องเชื่อมต่อผ่าน WebSocket", "WebSocket 연결이 필요합니다."]
+}

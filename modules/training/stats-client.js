@@ -6,22 +6,22 @@ window.rpAttendance = (() => {
   async function load(query = '') {
     const response = await fetch('/api/me/training/stats' + (query ? '?' + query : ''), { credentials: 'same-origin', cache: 'no-store' });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(body.error ?? '出席統計暫時無法載入，請稍後再試。'), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(i18nError(body, t('training.attendance_statistics_arent_available_right_now'))), { status: response.status });
     return body;
   }
 
   function compactMarkup({ seasons, period, days, stats }) {
     const season = seasons.find(item => item.id === period?.season_ids[0]);
-    if (!stats) return '<div class="attendance-compact"><p>目前沒有進行中的賽季。</p><a href="/attendance">查看出席紀錄</a></div>';
-    return `<div class="attendance-compact"><h3>${attendanceEsc(season.name)}・賽季出席率</h3><strong>${attendancePercent(stats.season_rate)}</strong><p>${stats.season_rate.days ? `出席 ${stats.present} 日／已確認的練習 ${days.held} 日` : '還沒有已確認的練習日'}${days.pending ? `<br>另有 ${days.pending} 日尚未確認` : ''}</p><p><small>暫定口徑，只供訓練參考。</small></p><a href="/attendance">查看完整紀錄與算法</a></div>`;
+    if (!stats) return '<div class="attendance-compact"><p>' + t('training.no_season_running_right_now') + '</p><a href="/attendance">' + t('training.view_attendance') + '</a></div>';
+    return `<div class="attendance-compact"><h3>${t('training.attendance_esc_season_attendance', { attendance_esc: attendanceEsc(season.name) })}</h3><strong>${attendancePercent(stats.season_rate)}</strong><p>${stats.season_rate.days ? `${t('training.came_present_held_confirmed_day', { present: stats.present, held: days.held })}` : t('training.no_confirmed_practice_days_yet')}${days.pending ? `<br>${t('training.pending_more_not_confirmed_yet', { pending: days.pending })}` : ''}</p><p><small>${t('training.provisional_calculation_for_training_reference_o')}</small></p><a href="/attendance">${t('training.see_full_record_how_its_calculated')}</a></div>`;
   }
 
   function markup(data) {
     const { stats, days, history } = data;
     return `<section class="admin-card">${attendancePeriodForm(data)}<div data-attendance-status role="status"></div></section>
-${stats ? `<section class="admin-card" aria-live="polite">${attendanceStatCards(data)}${days.pending ? `<p><small>有 ${days.pending} 日練習還沒由幹部確認，確認後數字會改變。</small></p>` : ''}${attendanceBasis()}</section>
-<section class="admin-card"><h2>歷史紀錄</h2><p><small>由幹部在練習後確認。「尚未確認」不算出席也不算缺席；內容有誤請聯絡幹部更正。</small></p>${attendanceHistory(history)}</section>`
-      : `<section class="admin-card"><p>${data.seasons.length ? '目前沒有進行中的賽季，請在上方選擇其他賽季或日期。' : '還沒有任何賽季，賽季開始後會顯示你的出席統計。'}</p>${attendanceBasis()}</section>`}`;
+${stats ? `<section class="admin-card" aria-live="polite">${attendanceStatCards(data)}${days.pending ? `<p><small>${t('training.pending_practice_day_hasnt_been_confirmed', { pending: days.pending })}</small></p>` : ''}${attendanceBasis()}</section>
+<section class="admin-card"><h2>${t('training.history')}</h2><p><small>${t('training.staff_confirm_attendance_after_practice_not')}</small></p>${attendanceHistory(history)}</section>`
+      : `<section class="admin-card"><p>${data.seasons.length ? t('training.no_season_running_choose_another_season') : t('training.there_no_seasons_yet_attendance_will')}</p>${attendanceBasis()}</section>`}`;
   }
 
   function mount(root, { compact = false } = {}) {
@@ -37,10 +37,10 @@ ${stats ? `<section class="admin-card" aria-live="polite">${attendanceStatCards(
       } catch (error) {
         if (ticket !== request) return;
         const status = root.querySelector('[data-attendance-status]');
-        const text = error.status ? error.message : '無法連線，請稍後再試。';
+        const text = error.status ? error.message : t('common.cant_connect_try_again_later');
         if (status && ![401, 403].includes(error.status)) { status.dataset.inlineStatus = ''; status.dataset.tone = 'error'; status.textContent = text; return; }
         const signIn = error.status === 401;
-        root.innerHTML = compact ? `<p>${attendanceEsc(text)}</p>` : `<section class="admin-card"><p>${signIn ? '請先登入，再查看自己的出席統計。' : attendanceEsc(text)}</p><div class="admin-actions"><a class="button dark" href="${signIn ? '/home?next=/attendance' : '/home'}">${signIn ? '登入或註冊' : '前往隊員首頁'}</a></div></section>`;
+        root.innerHTML = compact ? `<p>${attendanceEsc(text)}</p>` : `<section class="admin-card"><p>${signIn ? t('training.log_in_see_attendance') : attendanceEsc(text)}</p><div class="admin-actions"><a class="button dark" href="${signIn ? '/home?next=/attendance' : '/home'}">${signIn ? t('common.log_in_sign_up_2') : t('common.go_member_home')}</a></div></section>`;
       }
     }
     function submit(form) {

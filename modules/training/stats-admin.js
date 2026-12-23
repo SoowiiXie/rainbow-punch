@@ -1,6 +1,6 @@
 // 後台出席統計：全隊列表與單一隊員歷史。只有 training 與超管會看到入口。
 const attendanceStatsView = { query: '', data: null, search: '', sort: 'serial', active: true, member: null };
-const attendanceSorts = { serial: '編號', season_high: '賽季出席率高到低', season_low: '賽季出席率低到高', expected_high: '應到出席率高到低', expected_low: '應到出席率低到高', present: '出席日數多到少', no_show: '未到日數多到少', excused: '請假日數多到少' };
+const attendanceSorts = { serial: t('common.no'), season_high: t('training.season_attendance_high_low'), season_low: t('training.season_attendance_low_high'), expected_high: t('training.expected_attendance_high_low'), expected_low: t('training.expected_attendance_low_high'), present: t('training.most_days_attended'), no_show: t('training.most_no_shows'), excused: t('training.most_excused_days') };
 
 // 沒有分母（—）的人一律排在最後，不當成 0%。
 function sortAttendanceMembers(members, sort) {
@@ -24,13 +24,13 @@ async function showAttendanceStats(query = attendanceStatsView.query, member = a
 
 function renderAttendanceStats() {
   const { data, member } = attendanceStatsView;
-  const empty = `<section class="admin-card"><p>${data.seasons.length ? '目前沒有進行中的賽季，請在上方選擇其他賽季或日期。' : '還沒有已啟用的賽季。'}</p></section>`;
-  const pending = data.days?.pending ? `<p class="dispatch-warning">期間內有 ${data.days.pending} 日已到但尚未完成出席紀錄，沒有列入計算。</p>` : '';
-  document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="attendance-stats-back">← ${member ? '全隊統計' : '賽季與練習日'}</button></p><h2>${member ? attendanceName(data.member) + '的出席' : '出席統計'}</h2>${attendancePeriodForm(data)}<div data-attendance-status data-inline-status role="status"></div></section>
-${!data.period ? empty : member ? `<section class="admin-card">${attendanceStatCards(data)}${pending}${attendanceBasis()}</section><section class="admin-card"><h2>歷史紀錄</h2>${attendanceHistory(data.history)}</section>`
-    : `<section class="admin-card"><p>已確認的練習 <strong>${data.days.held}</strong> 日${data.days.cancelled ? '　已取消 ' + data.days.cancelled + ' 日（不計）' : ''}</p>${pending}${attendanceBasis()}
-<div class="admin-form"><label>搜尋編號或暱稱<input id="attendance-stats-query" type="search" value="${esc(attendanceStatsView.search)}" autocomplete="off"></label><label>排序<select id="attendance-stats-sort">${Object.entries(attendanceSorts).map(([key, label]) => `<option value="${key}" ${attendanceStatsView.sort === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-<label class="check"><input type="checkbox" id="attendance-stats-active" ${attendanceStatsView.active ? 'checked' : ''}>只列啟用中的隊員</label></div><div id="attendance-stats-list"></div></section>`}`;
+  const empty = `<section class="admin-card"><p>${data.seasons.length ? t('training.no_season_running_choose_another_season') : t('training.no_season_has_been_opened_yet')}</p></section>`;
+  const pending = data.days?.pending ? `<p class="dispatch-warning">${t('training.pending_past_day_has_no_finalized', { pending: data.days.pending })}</p>` : '';
+  document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="attendance-stats-back">← ${member ? t('training.team_statistics') : t('training.seasons_practice_days')}</button></p><h2>${member ? t('training.attendance_for_attendance_name', { attendance_name: attendanceName(data.member) }) : t('training.attendance_statistics')}</h2>${attendancePeriodForm(data)}<div data-attendance-status data-inline-status role="status"></div></section>
+${!data.period ? empty : member ? `<section class="admin-card">${attendanceStatCards(data)}${pending}${attendanceBasis()}</section><section class="admin-card"><h2>${t('training.history')}</h2>${attendanceHistory(data.history)}</section>`
+    : `<section class="admin-card"><p>${t('training.held_confirmed_practice_days', { held: data.days.held })}${data.days.cancelled ? '　' + t('training.cancelled_cancelled_not_counted', { cancelled: data.days.cancelled }) : ''}</p>${pending}${attendanceBasis()}
+<div class="admin-form"><label>${t('common.search_by_number_nickname')}<input id="attendance-stats-query" type="search" value="${esc(attendanceStatsView.search)}" autocomplete="off"></label><label>${t('common.order')}<select id="attendance-stats-sort">${Object.entries(attendanceSorts).map(([key, label]) => `<option value="${key}" ${attendanceStatsView.sort === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+<label class="check"><input type="checkbox" id="attendance-stats-active" ${attendanceStatsView.active ? 'checked' : ''}>${t('training.active_members_only')}</label></div><div id="attendance-stats-list"></div></section>`}`;
   renderAttendanceStatsList();
 }
 
@@ -40,9 +40,9 @@ function renderAttendanceStatsList() {
   const { data, search, sort, active } = attendanceStatsView;
   const query = search.trim().toLowerCase();
   const members = sortAttendanceMembers(data.members.filter(member => (!active || member.active) && attendanceMatch(member, query)), sort);
-  const rate = (label, value) => `<span class="attendance-cell"><small>${label}</small><strong>${attendancePercent(value)}</strong><small>${value.count}／${value.days} 日</small></span>`;
-  target.innerHTML = `<p>${members.length} 人</p><ul class="attendance-table">${members.map(member => `<li><button type="button" class="subtle" data-action="attendance-stats-member" data-id="${esc(member.member_id)}">${attendanceName(member)}</button>${member.active ? '' : '<span class="admin-tag">已停用</span>'}
-${rate('賽季', member.season_rate)}${rate('應到', member.expected_rate)}<span class="attendance-cell attendance-notes"><small>未到 ${member.no_show}・請假 ${member.excused}${member.extra ? '・臨時 ' + member.extra : ''}</small></span></li>`).join('')}</ul>`;
+  const rate = (label, value) => `<span class="attendance-cell"><small>${label}</small><strong>${attendancePercent(value)}</strong><small>${t('training.count_days_day', { count: value.count, days: value.days })}</small></span>`;
+  target.innerHTML = `<p>${t('common.count_person', { count: members.length })}</p><ul class="attendance-table">${members.map(member => `<li><button type="button" class="subtle" data-action="attendance-stats-member" data-id="${esc(member.member_id)}">${attendanceName(member)}</button>${member.active ? '' : '<span class="admin-tag">' + t('common.inactive') + '</span>'}
+${rate(t('training.season'), member.season_rate)}${rate(t('training.expected_2'), member.expected_rate)}<span class="attendance-cell attendance-notes"><small>${t('training.no_show_no_show_excused_excused', { no_show: member.no_show, excused: member.excused })}${member.extra ? t('training.walk_in_extra', { extra: member.extra }) : ''}</small></span></li>`).join('')}</ul>`;
 }
 
 async function attendanceStatsClick(action, id) {

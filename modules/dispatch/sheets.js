@@ -1,23 +1,23 @@
 function validatedSheetSource(body) {
-  const value = requiredText(body.source, 300, 'Google Sheets 網址或 ID');
+  const value = requiredText(body.source, 300, msg('dispatch.google_sheets_address_id'));
   let id = value;
   if (value.startsWith('https://')) {
     let url;
-    try { url = new URL(value); } catch { throw new RequestError(400, 'Google Sheets 網址無效。'); }
+    try { url = new URL(value); } catch { throw new RequestError(400, msg('dispatch.invalid_google_sheets_address')); }
     id = url.hostname === 'docs.google.com' && url.pathname.match(/^\/spreadsheets\/d\/([\w-]+)/)?.[1];
   }
-  requireValue(id && /^[\w-]{12,120}$/.test(id), 400, '請輸入私人 Google Sheets 網址或有效 ID。');
+  requireValue(id && /^[\w-]{12,120}$/.test(id), 400, msg('dispatch.enter_private_google_sheets_address_valid'));
   const separated = body.sheetName !== undefined || body.cells !== undefined;
-  const sheetName = separated ? requiredText(body.sheetName, 90, '工作表名稱') : '';
-  const cells = separated ? requiredText(body.cells, 30, '讀取範圍').replace(/\s+/g, '').toUpperCase() : '';
-  requireValue(!separated || /^[A-Z]{1,3}[1-9]\d*:[A-Z]{1,3}[1-9]\d*$/.test(cells), 400, '請填寫起訖儲存格，例如 A1:AM120。');
-  const range = separated ? "'" + sheetName.replace(/'/g, "''") + "'!" + cells : requiredText(body.range, 150, '工作表範圍');
+  const sheetName = separated ? requiredText(body.sheetName, 90, msg('dispatch.sheet_name')) : '';
+  const cells = separated ? requiredText(body.cells, 30, msg('dispatch.range_read')).replace(/\s+/g, '').toUpperCase() : '';
+  requireValue(!separated || /^[A-Z]{1,3}[1-9]\d*:[A-Z]{1,3}[1-9]\d*$/.test(cells), 400, msg('dispatch.enter_first_last_cell_e_g'));
+  const range = separated ? "'" + sheetName.replace(/'/g, "''") + "'!" + cells : requiredText(body.range, 150, msg('dispatch.sheet_range'));
   const bounds = range.match(/^(?:(?:'(?:[^']|'')+'|[^!']+)!)?([A-Z]{1,3})([1-9]\d*):([A-Z]{1,3})([1-9]\d*)$/i);
   const column = text => [...text.toUpperCase()].reduce((number, c) => number * 26 + c.charCodeAt(0) - 64, 0);
   requireValue(bounds && Number(bounds[4]) >= Number(bounds[2]) && Number(bounds[4]) - Number(bounds[2]) < 300 &&
     column(bounds[3]) >= column(bounds[1]) && column(bounds[3]) - column(bounds[1]) < 120, 400,
-  '請使用有限 A1 範圍，例如 排船!A1:AM120，每次最多 300 列、120 欄。');
-  const label = shortText(body.label, '來源名稱', 60);
+  msg('dispatch.use_limited_a1_range_such_as'));
+  const label = shortText(body.label, msg('common.source_name'), 60);
   return { id, range, ...(label ? { label } : {}) };
 }
 
@@ -32,12 +32,12 @@ function googleServiceAccount(secret) {
     credentials = JSON.parse(cleaned);
     if (typeof credentials === 'string') credentials = JSON.parse(credentials);
   } catch {
-    throw new RequestError(424, 'Cloudflare 的 Google Sheets 機密不是有效的服務帳戶 JSON。');
+    throw new RequestError(424, msg('dispatch.google_sheets_secret_in_cloudflare_isnt'));
   }
   requireValue(credentials?.type === 'service_account' &&
     typeof credentials.client_email === 'string' && credentials.client_email.endsWith('.gserviceaccount.com') &&
     typeof credentials.private_key === 'string', 424,
-    'Google Sheets 機密缺少服務帳戶類型、帳戶信箱或私鑰。');
+    msg('dispatch.google_sheets_secret_missing_account_type'));
   return credentials;
 }
 
@@ -45,14 +45,14 @@ async function sheetToken(secret) {
   const credentials = googleServiceAccount(secret);
   const pem = credentials.private_key.replace(/\\n/g, '\n').trim();
   requireValue(pem.startsWith('-----BEGIN PRIVATE KEY-----') && pem.endsWith('-----END PRIVATE KEY-----'), 424,
-    'Google Sheets 機密的私鑰欄位缺少完整的 PKCS#8 標記。');
+    msg('dispatch.private_key_in_google_sheets_secret'));
   let key;
   try {
     const encoded = pem.replace(/-----[^-]+-----|\s/g, '');
     const keyBytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
     key = await crypto.subtle.importKey('pkcs8', keyBytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   } catch {
-    throw new RequestError(424, 'Google Sheets 機密的私鑰無法載入。請確認 JSON 內容未被截斷。');
+    throw new RequestError(424, msg('dispatch.private_key_in_google_sheets_secret_2'));
   }
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: 'RS256', typ: 'JWT', kid: credentials.private_key_id };
@@ -62,16 +62,16 @@ async function sheetToken(secret) {
   try {
     signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, encoder.encode(assertion));
   } catch {
-    throw new RequestError(424, 'Cloudflare 無法用目前的 Google Sheets 私鑰建立簽章。');
+    throw new RequestError(424, msg('dispatch.cloudflare_couldnt_sign_with_current_google'));
   }
   const payload = new URLSearchParams({
     grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
     assertion: assertion + '.' + base64url(new Uint8Array(signature)),
   });
   const response = await googleFetch(googleTokenUrl, { method: 'POST', body: payload });
-  if (!response.ok) throw new RequestError(424, 'Google Sheets 授權失敗，請檢查服務帳戶金鑰。');
+  if (!response.ok) throw new RequestError(424, msg('dispatch.google_sheets_authorization_failed_check_service'));
   const token = (await response.json().catch(() => ({}))).access_token;
-  requireValue(typeof token === 'string', 424, 'Google Sheets 授權失敗，未取得讀取憑證。');
+  requireValue(typeof token === 'string', 424, msg('dispatch.google_sheets_authorization_failed_no_access'));
   return token;
 }
 
@@ -79,7 +79,7 @@ async function googleFetch(url, options) {
   try {
     return await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(12000) });
   } catch {
-    throw new RequestError(502, 'Google Sheets 連線失敗，可稍後再試或改用複製貼上。');
+    throw new RequestError(502, msg('dispatch.couldnt_connect_google_sheets_try_again'));
   }
 }
 
@@ -110,13 +110,13 @@ async function sheetSources(db) {
 async function sheetStorageKey(db, key, source) {
   if (key === 'new') {
     const sources = await sheetSources(db);
-    requireValue(sources.filter(item => item.key !== sheetDefaultKey).length < 8, 400, '最多可加 8 個其他來源。');
-    requireValue(source.label, 400, '請填寫其他來源的顯示名稱。');
+    requireValue(sources.filter(item => item.key !== sheetDefaultKey).length < 8, 400, msg('dispatch.can_add_up_8_other_sources'));
+    requireValue(source.label, 400, msg('dispatch.enter_display_name_for_other_source'));
     return sheetAlternatePrefix + crypto.randomUUID();
   }
   if (!key || key === sheetDefaultKey) return sheetDefaultKey;
-  requireValue(typeof key === 'string' && key.startsWith(sheetAlternatePrefix) && await setting(db, key), 404, '找不到此試算表來源。');
-  requireValue(source.label, 400, '請填寫其他來源的顯示名稱。');
+  requireValue(typeof key === 'string' && key.startsWith(sheetAlternatePrefix) && await setting(db, key), 404, msg('dispatch.spreadsheet_source_not_found'));
+  requireValue(source.label, 400, msg('dispatch.enter_display_name_for_other_source'));
   return key;
 }
 
@@ -125,9 +125,9 @@ async function readDispatchSheet(db, env, key, unsaved) {
   if (!source) {
     const sources = await sheetSources(db);
     source = key ? sources.find(item => item.key === key) : sources[0];
-    requireValue(!key || source, 404, '找不到選取的試算表來源，請重新選擇。');
+    requireValue(!key || source, 404, msg('dispatch.selected_spreadsheet_source_wasnt_found_choose'));
   }
-  requireValue(source && env.GOOGLE_SHEETS_SERVICE_ACCOUNT, 424, 'Google Sheets 連線尚未設定。可先使用複製貼上。');
+  requireValue(source && env.GOOGLE_SHEETS_SERVICE_ACCOUNT, 424, msg('dispatch.google_sheets_isnt_connected_yet_can'));
   return fetchDispatchSheet(env, source);
 }
 
@@ -137,12 +137,12 @@ async function fetchDispatchSheet(env, { id, range }) {
   url.searchParams.set('ranges', range);
   url.searchParams.set('fields', 'sheets(properties(title),merges,data(startRow,startColumn,rowData(values(formattedValue,userEnteredFormat(backgroundColor,backgroundColorStyle),effectiveFormat(backgroundColor,backgroundColorStyle)))))');
   const response = await googleFetch(url, { headers: { Authorization: 'Bearer ' + bearer } });
-  if ([401, 403].includes(response.status)) throw new RequestError(424, 'Google Sheets 無讀取權限，請確認 Sheets API 已啟用且服務帳戶是該檔案的檢視者。');
-  if (response.status === 404) throw new RequestError(424, '找不到試算表，或帳戶無讀取權限。請確認網址及檢視分享。');
-  if (response.status === 400) throw new RequestError(424, 'Google Sheets 無法讀取指定範圍，請核對工作表分頁名稱與起訖儲存格。');
-  requireValue(response.ok, 502, 'Google Sheets 暫時無法讀取，可稍後再試或改用貼上。');
+  if ([401, 403].includes(response.status)) throw new RequestError(424, msg('dispatch.no_permission_read_google_sheets_check'));
+  if (response.status === 404) throw new RequestError(424, msg('dispatch.spreadsheet_wasnt_found_account_cant_read'));
+  if (response.status === 400) throw new RequestError(424, msg('dispatch.google_sheets_couldnt_read_range_check'));
+  requireValue(response.ok, 502, msg('dispatch.google_sheets_cant_read_right_now'));
   const data = await response.json().catch(() => ({}));
   const matrices = sheetMatrices(data);
-  requireValue(matrices.some(matrix => matrix.cells.length), 422, 'Google Sheets 回傳的範圍沒有表格資料。');
+  requireValue(matrices.some(matrix => matrix.cells.length), 422, msg('dispatch.range_returned_by_google_sheets_has'));
   return { matrices };
 }

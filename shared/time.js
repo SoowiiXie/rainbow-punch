@@ -7,13 +7,13 @@ const dateLabel = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8))
 const momentLabel = iso => { const local = new Date(Date.parse(iso) + 8 * 3600000).toISOString(); return dateLabel(local.slice(0, 10)) + local.slice(11, 16); };
 
 function requiredDate(value, label) {
-  requireValue(typeof value === 'string' && dateOk(value), 400, '請確認' + label + '。');
+  requireValue(typeof value === 'string' && dateOk(value), 400, msg('common.check_label', { label }));
   return value;
 }
 
 // 介面送出的台灣時間 YYYY-MM-DDTHH:mm（datetime-local）。
 function taipeiMoment(value, label) {
   const [date, time, ...rest] = typeof value === 'string' ? value.split('T') : [];
-  requireValue(!rest.length && time && dateOk(date) && timeOk(time), 400, '請確認' + label + '的日期與時間。');
+  requireValue(!rest.length && time && dateOk(date) && timeOk(time), 400, msg('common.check_date_time_label', { label }));
   return taipeiTime(date, time);
 }

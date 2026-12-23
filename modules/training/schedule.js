@@ -11,12 +11,12 @@ const trainingDayEnd = date => taipeiTime(date, '23:59');
 // 只接受兩種規則：練習日前 N 天，或練習日之前最近的星期幾。
 function trainingRule(value) {
   const { mode, days, weekday, time } = value && typeof value === 'object' ? value : {};
-  requireValue(typeof time === 'string' && timeOk(time), 400, '請填寫截止時間。');
+  requireValue(typeof time === 'string' && timeOk(time), 400, msg('training.enter_closing_time'));
   if (mode === 'days_before') {
-    requireValue(Number.isInteger(days) && days >= 0 && days <= 60, 400, '截止日須為練習日前 0–60 天。');
+    requireValue(Number.isInteger(days) && days >= 0 && days <= 60, 400, msg('training.closing_day_must_0_60_days'));
     return { mode, days, time };
   }
-  requireValue(mode === 'weekly' && Number.isInteger(weekday) && weekday >= 0 && weekday <= 6, 400, '請選擇截止規則。');
+  requireValue(mode === 'weekly' && Number.isInteger(weekday) && weekday >= 0 && weekday <= 6, 400, msg('training.choose_closing_rule'));
   return { mode, weekday, time };
 }
 
@@ -29,10 +29,10 @@ function trainingDeadline(rule, date) {
 
 // 依星期幾產生期間內的日期；排除補班日與手動排除的日期，再加入手動指定的日期。
 function trainingCandidates(season, { weekdays = [6, 0], skip = [], add = [] }) {
-  requireValue(Array.isArray(weekdays) && weekdays.every(day => Number.isInteger(day) && day >= 0 && day <= 6), 400, '請選擇星期。');
-  requireValue([skip, add].every(list => Array.isArray(list) && list.length <= trainingRangeLimit), 400, '日期清單格式有誤。');
-  for (const date of [...skip, ...add]) requiredDate(date, '日期清單');
-  requireValue(add.every(date => date >= season.start_date && date <= season.end_date), 400, '指定的日期須在賽季期間內。');
+  requireValue(Array.isArray(weekdays) && weekdays.every(day => Number.isInteger(day) && day >= 0 && day <= 6), 400, msg('training.choose_weekday'));
+  requireValue([skip, add].every(list => Array.isArray(list) && list.length <= trainingRangeLimit), 400, msg('training.invalid_date_list'));
+  for (const date of [...skip, ...add]) requiredDate(date, msg('training.date_list'));
+  requireValue(add.every(date => date >= season.start_date && date <= season.end_date), 400, msg('training.dates_must_fall_within_season'));
   const dates = new Set(add);
   for (let date = season.start_date; date <= season.end_date; date = dateAdd(date, 1)) {
     const makeup = trainingMakeupWorkdays[date.slice(0, 4)]?.includes(date);

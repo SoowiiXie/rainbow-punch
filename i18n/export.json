@@ -1,0 +1,6 @@
+{
+  "export.download_full_json": ["下載完整 JSON", "Download full JSON", "完全な JSON をダウンロード", "ดาวน์โหลด JSON ทั้งหมด", "전체 JSON 내려받기"],
+  "export.download_json_with_notices_cameras_lineups": ["下載 JSON，包含公告、攝影機、排船與歷史快照、職位帳號基本資料、操作紀錄及網站業務設定。", "Download JSON with notices, cameras, lineups and past snapshots, basic staff account details, the activity log and site settings.", "お知らせ・カメラ・配艇と過去のスナップショット・アカウントの基本情報・操作履歴・サイトの業務設定を含む JSON をダウンロードします。", "ดาวน์โหลด JSON ที่มีประกาศ กล้อง การจัดเรือและ snapshot ย้อนหลัง ข้อมูลพื้นฐานของบัญชี ประวัติการทำงาน และการตั้งค่าเว็บไซต์", "공지, 카메라, 배 편성과 이전 스냅샷, 계정 기본 정보, 작업 기록, 사이트 업무 설정이 담긴 JSON을 내려받습니다."],
+  "export.export_all_data": ["完整業務資料匯出", "Export all data", "全業務データの出力", "ส่งออกข้อมูลทั้งหมด", "전체 업무 데이터 내보내기"],
+  "export.only_super_admins_can_download_full": ["僅超級管理員可以下載完整業務資料。", "Only super admins can download the full data.", "全業務データをダウンロードできるのはスーパー管理者だけです。", "เฉพาะผู้ดูแลระบบสูงสุดเท่านั้นที่ดาวน์โหลดข้อมูลทั้งหมดได้", "최고 관리자만 전체 데이터를 내려받을 수 있습니다."]
+}
