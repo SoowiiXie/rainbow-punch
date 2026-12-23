@@ -33,6 +33,14 @@ export const testAccounts = [
   [13, 'admin', '教練（訓練＋排船）', ['training', 'dispatch']],
   [14, 'admin', '活動幹部', ['activity']],
 ];
+// 公測前給幹部看的展示帳號：沿用已註冊、有船次、待繳款項與完整賽務資料的合成隊員，只改帳號名稱、密碼與權限。
+// 帳號名稱與密碼由環境變數提供，不寫在 Repository。
+export const demoAccounts = [
+  [18, 'super', '隊長', []],
+  [21, 'admin', '訓練及賽務', ['training', 'dispatch', 'race']],
+  [16, 'admin', '財務', ['finance']],
+  [23, 'admin', '行政及活動', ['administration', 'activity']],
+];
 const isStaff = '(i BETWEEN 3 AND 10 OR i IN (13,14))';
 
 export function passwordHashOf(password) {
@@ -143,6 +151,24 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
   ].join('\n') + '\n';
 }
 
+// 展示帳號：可重複執行，每次重設密碼、權限並登出既有登入。只動合成區段的帳號；名稱已被其他帳號使用時該筆不變。
+export function demoStaffSql({ usernames, passwords, now = new Date().toISOString() }) {
+  const valid = (list, check) => Array.isArray(list) && list.length === demoAccounts.length && list.every(check);
+  if (!valid(usernames, name => /^[a-z][a-z0-9_-]{2,31}$/.test(name)) || new Set(usernames).size !== usernames.length) throw new Error('請以 SYNTHETIC_DEMO_USERS 提供 4 個不同的帳號名稱（逗號分隔，依序為隊長、訓練及賽務、財務、行政及活動）。');
+  if (!valid(passwords, value => value.length >= 8 && value.length <= 128)) throw new Error('請以 SYNTHETIC_DEMO_PASSWORDS 提供對應的 4 組密碼（逗號分隔，8 字元以上）。');
+  return demoAccounts.flatMap(([n, role, title, codes], index) => {
+    const id = quote(syntheticId('account', n)), name = quote(usernames[index]), t = quote(now);
+    const ready = `EXISTS (SELECT 1 FROM accounts WHERE id=${id} AND username=${name})`;
+    return [
+      `UPDATE accounts SET username=${name},position=${quote('【模擬】展示：' + title)},role='${role}',active=1,must_change=0,password_hash=${quote(passwordHashOf(passwords[index]))},auth_version=auth_version+1,version=version+1,updated_at=${t} WHERE id=${id} AND member_id=${quote(syntheticId('member', n))} AND NOT EXISTS (SELECT 1 FROM accounts o WHERE o.username=${name} AND o.id<>${id});`,
+      `INSERT INTO audit_log (actor,occurred_at,action,target,detail) SELECT 'synthetic',${t},'account.permissions_changed',${name},${quote(JSON.stringify({ role, after: codes }))} WHERE changes()=1;`,
+      `DELETE FROM account_roles WHERE account_id=${id} AND ${ready};`,
+      ...(codes.length ? [`INSERT INTO account_roles (account_id,role_code) SELECT ${id},value FROM json_each(${quote(JSON.stringify(codes))}) WHERE ${ready};`] : []),
+      `DELETE FROM sessions WHERE account_id=${id} AND ${ready};`,
+    ];
+  }).join('\n') + '\n';
+}
+
 // 被真實帳號認領或連結的合成隊員不清除，避免動到真實帳號；preview 會列出，須先人工處理。
 const claimed = `(SELECT member_id FROM accounts WHERE member_id ${glob('member')} AND id NOT ${glob('account')})`;
 const removable = column => `${column} ${glob('member')} AND ${column} NOT IN ${claimed}`;
@@ -153,7 +179,7 @@ const unusedActivity = `NOT EXISTS (SELECT 1 FROM activity_registrations g WHERE
 // 掛有非合成資料的合成賽事、收費項目、場次與練習日（及其賽季）會保留。帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派）由外鍵 CASCADE 清除。
 export function cleanupSql() {
   return [
-    `DELETE FROM login_limits WHERE scope GLOB '*:${batch}02-*' OR scope GLOB 'account:syn-member-*';`,
+    `DELETE FROM login_limits WHERE scope GLOB '*:${batch}02-*' OR scope IN (SELECT 'account:'||username FROM accounts WHERE id ${glob('account')});`,
     `DELETE FROM fee_entry_changes WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     `DELETE FROM fee_entries WHERE (fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')});`,
     // 活動報名：合成活動的合成隊員，以及要移除的合成隊員在其他活動的紀錄；先刪異動、再刪報名。真實隊員報名過的合成活動會保留。
@@ -203,7 +229,7 @@ export function previewSql() {
     count('需注意：真實隊員在合成收費（項目保留）', `fee_entries WHERE fee_id ${glob('fee')} AND member_id NOT ${glob('member')}`),
     count('需注意：其他船次在合成場次（場次保留）', `dispatch_boats WHERE practice_id ${glob('practice')} AND id NOT ${glob('boat')}`),
     count('需注意：合成隊員排入其他船次（座位文字保留）', `dispatch_boats WHERE id NOT ${glob('boat')} AND instr(seats||details,'${batch}01-')>0`),
-    count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by GLOB 'syn-member-*' AND id NOT ${glob('notice')}`),
+    count('需注意：測試幹部新增的公告（保留）', `notices WHERE created_by IN (SELECT username FROM accounts WHERE id ${glob('account')}) AND id NOT ${glob('notice')}`),
     count('賽季', `seasons WHERE id ${glob('season')}`), count('練習日', `practice_days WHERE id ${glob('day')}`), count('練習意願', `practice_intentions WHERE member_id ${glob('member')}`), count('出席紀錄', `practice_attendance WHERE member_id ${glob('member')}`),
     count('活動', `activities WHERE id ${glob('activity')}`), count('活動分類', `activity_categories WHERE id ${glob('category')}`), count('活動報名', `activity_registrations WHERE member_id ${glob('member')}`), count('收費活動設定', `fee_activities WHERE activity_id ${glob('activity')}`), count('練習費設定', `fee_seasons WHERE season_id ${glob('season')}`), count('應收異動', `fee_entry_changes WHERE member_id ${glob('member')}`),
     count('需注意：真實隊員報名合成活動（活動保留）', `activity_registrations WHERE activity_id ${glob('activity')} AND member_id NOT ${glob('member')}`),
@@ -225,8 +251,8 @@ function main([command, ...rest]) {
   const has = name => rest.includes(name);
   const option = (name, fallback) => has(name) ? Number(rest[rest.indexOf(name) + 1]) : fallback;
   const target = ['--local', '--remote'].find(has);
-  const make = { seed: () => seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD, staffPassword: process.env.SYNTHETIC_STAFF_PASSWORD }), cleanup: cleanupSql, 'disable-staff': disableStaffSql, preview: previewSql }[command];
-  if (!make) throw new Error('用法：members.mjs preview|seed|disable-staff|cleanup [--local|--remote] [--apply] [--registered 80] [--unregistered 20]');
+  const make = { seed: () => seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD, staffPassword: process.env.SYNTHETIC_STAFF_PASSWORD }), 'demo-staff': () => demoStaffSql({ usernames: process.env.SYNTHETIC_DEMO_USERS?.split(','), passwords: process.env.SYNTHETIC_DEMO_PASSWORDS?.split(',') }), cleanup: cleanupSql, 'disable-staff': disableStaffSql, preview: previewSql }[command];
+  if (!make) throw new Error('用法：members.mjs preview|seed|demo-staff|disable-staff|cleanup [--local|--remote] [--apply] [--registered 80] [--unregistered 20]');
   if (!target) { process.stdout.write(make()); return; }
   const query = sql => JSON.parse(wrangler(['d1', 'execute', 'DB', target, '--json', '--command', sql]))[0].results;
   const show = title => { console.log('\n' + title); for (const [label, value] of Object.entries(query(previewSql())[0])) console.log('  ' + label + '：' + value); };

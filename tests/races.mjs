@@ -328,7 +328,8 @@ try {
   assert.ok(!('notice_version' in mineProfile) && !('notice_confirmed_at' in mineProfile));
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member-2').version, 0);
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
-    await request(profilesPath, status, actor);
+    // 有效幹部可看基本清單，但不能讀寫賽務資料。
+    await request(profilesPath, actor === 'synthetic-admin' ? 200 : status, actor);
     await request(profilesPath + '/synthetic-member', status, actor, 'PUT', { ...profileBody, version: 2 });
   }
   await request(profilesPath + '/synthetic-member', 403, superActor, 'PUT', { ...profileBody, version: 2 }, 'https://other.invalid');
@@ -641,8 +642,8 @@ try {
   assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && m.has_profile && m.notes === '合成備註'));
   assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
-  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[], raceOfficer:true }).map(([key]) => key).join()", context), 'home,activities,races');
-  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[] }).map(([key]) => key).join()", context), 'home');
+  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[], raceOfficer:true }).map(([key]) => key).join()", context), 'home,activities,races,member-list');
+  assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[] }).map(([key]) => key).join()", context), 'home,member-list');
   assert.match(vm.runInContext("raceForm({ name:'<測試>', interest_deadline:'2027-03-01T18:30' })", context), /&lt;測試&gt;/);
   vm.runInContext("session.account = { role:'super' }; session.tab = 'races'", context);
   await vm.runInContext('showRaces()', context);
@@ -698,9 +699,9 @@ try {
   assert.match(panel.innerHTML, /data-form="member-import"/);
   assert.match(panel.innerHTML, /匯入隊員/);
   assert.match(panel.innerHTML, /姓名或暱稱只有一筆相符時，允許更新該隊員/);
-  // Member list is its own super-only tab with search, status filter and pagination.
+  // Member list is a tab for every staff account with search, status filter and pagination.
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='member-list')", context), true);
-  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='member-list')", context), false);
+  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='member-list')", context), true, '所有幹部都能看基本清單');
   assert.equal(vm.runInContext(`filterMembers([
     { name:'合成甲', nickname:'甲', active:true }, { name:'合成乙', nickname:'', active:false },
     { name:'其他', nickname:'甲乙', active:true }], '甲', 'all').length`, context), 2);

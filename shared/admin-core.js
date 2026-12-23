@@ -213,7 +213,7 @@ function adminTabs(account) {
     [allowed('race') || account.raceOfficer, ['races', t('admin.races'), 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5']],
     [allowed('finance'), ['fees', t('admin.payments'), 'M4 6h16v12H4zM4 10h16M8 14h4']],
     [allowed('member_management'), ['members', t('common.member_records'), 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],
-    [allowed('member_management', 'race', 'dispatch'), ['member-list', t('common.member_list'), 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
+    [true, ['member-list', t('common.member_list'), 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
     [allowed(), ['accounts', t('common.accounts_permissions'), 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2']],
     [allowed(), ['schedule', t('common.automatic_notifications'), 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4.5l3 2M4 3 2 5m18-2 2 2']],
     [allowed(), ['audit', t('common.activity_log'), 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8']],

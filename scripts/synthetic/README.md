@@ -11,6 +11,7 @@ export SYNTHETIC_STAFF_PASSWORD='幹部測試密碼'
 node scripts/synthetic/members.mjs preview --local        # 查看目前數量與需注意事項
 node scripts/synthetic/members.mjs seed --local           # 預覽，不寫入
 node scripts/synthetic/members.mjs seed --local --apply   # 寫入
+node scripts/synthetic/members.mjs demo-staff --local --apply      # 設定四個幹部展示帳號，見下方
 node scripts/synthetic/members.mjs disable-staff --local --apply   # 只停用合成幹部，保留其他資料
 node scripts/synthetic/members.mjs cleanup --local --apply
 ```
@@ -55,7 +56,29 @@ node scripts/synthetic/members.mjs cleanup --local --apply
 | syn-member-013 | 教練（訓練＋排船）。**2026/12/22 建立的正式站批次是一般隊員**，重跑工具不會改變既有帳號的等級；清除後重建才會成為幹部 |
 | syn-member-014 | 活動管理。正式站情況同 013 |
 
-沒有合成超級管理員。密碼不寫在這裡，請向阿水取得；遺失時由超管在「帳號與權限」重設個別帳號，或清除後以新密碼重建。
+`seed` 不會建立合成超級管理員；只有下方的展示帳號「隊長」是。密碼不寫在這裡，請向阿水取得；遺失時由超管在「帳號與權限」重設個別帳號，或清除後以新密碼重建。
+
+## 幹部展示帳號（`demo-staff`）
+
+公測前提供幹部試用。**沿用既有的四位合成隊員**（已有船次、待繳款項、賽事與完整賽務資料，LINE 身分是假的 `SYNTHETIC-UNNN`），只改帳號名稱、密碼、職稱與權限，不新增隊員或帳號，也不發送通知。
+
+| 合成編號 | 職稱 | 等級 | 功能權限 |
+|---|---|---|---|
+| 018 | 【模擬】展示：隊長 | super | 全部 |
+| 021 | 【模擬】展示：訓練及賽務 | admin | training、dispatch、race |
+| 016 | 【模擬】展示：財務 | admin | finance |
+| 023 | 【模擬】展示：行政及活動 | admin | administration、activity |
+
+```sh
+export SYNTHETIC_DEMO_USERS='名稱1,名稱2,名稱3,名稱4'        # 依上表順序
+export SYNTHETIC_DEMO_PASSWORDS='密碼1,密碼2,密碼3,密碼4'    # 8 字元以上，不含逗號
+```
+
+- 正式站已於 2026/12/23 設定。**帳號名稱與密碼都不寫在 Repository**，請向阿水取得。
+- 可重複執行：每次重設密碼與權限、重新啟用，並登出既有登入。名稱已被其他帳號使用時，該筆不變更。
+- 識別碼在合成保留區段，因此 `disable-staff` 會一起停用（含展示超管），`cleanup` 會一起清除。
+
+> **展示超管看得到正式站的全部資料，包含真實帳號與隊員，也能修改權限。** 展示結束或導入真實資料前，務必執行 `disable-staff`，或由阿水在「帳號與權限」停用。
 
 ## 識別與安全
 
@@ -74,6 +97,6 @@ node scripts/synthetic/members.mjs cleanup --local --apply
 - 合成隊員被排入其他船次時的座位文字；測試幹部自行新增的公告、賽事、收費項目、場次、賽季與練習日（合成隊員在其中的意願與出席會清除）。
 - 操作紀錄 `audit_log` 一律保留。流水號不重編，清除後會有空號（正式站的合成隊員為 3–102 號，之後新增的隊員從 103 號起）。
 
-**導入真實資料前必須清除**：003–010（重建後另含 013、014）具有真實的功能權限，知道密碼就能看到對應的真實資料。清除方式見上；只想先關閉權限時執行 `disable-staff`：停用全部合成幹部、登出並移除其推播，其餘資料不變；重跑 `seed` 不會重新啟用，需要時由超管在「帳號與權限」逐一啟用。
+**導入真實資料前必須清除**：003–010（重建後另含 013、014）與四個展示帳號具有真實的功能權限，知道密碼就能看到對應的真實資料。清除方式見上；只想先關閉權限時執行 `disable-staff`：停用全部合成幹部、登出並移除其推播，其餘資料不變；重跑 `seed` 不會重新啟用，需要時由超管在「帳號與權限」逐一啟用。
 
 測試：`npm run test:beta-data`（建立、重跑、角色矩陣、清除與真實資料不變）。

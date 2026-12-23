@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { seedSql, cleanupSql, previewSql, disableStaffSql, objectsSql, syntheticId, syntheticNationalId, passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { seedSql, cleanupSql, demoStaffSql, demoAccounts, previewSql, disableStaffSql, objectsSql, syntheticId, syntheticNationalId, passwordHashOf } from '../scripts/synthetic/members.mjs';
 
 // 固定時鐘，與合成資料的建立時間一致；否則練習日與活動過期後測試會自己失敗。
 const RealDate = Date;
@@ -92,7 +92,7 @@ await login('syn-member-004', 'member-password', 401);
 const races = id => '/api/admin/races/' + syntheticId('race', id) + '/entries';
 const matrix = {
   '/api/admin/dispatch/state': ['dispatch', 'multi', 'coach'], '/api/admin/training/seasons': ['dispatch', 'multi', 'coach'], '/api/admin/activities': ['activity', 'race', 'multi', 'officer'], '/api/admin/fees': ['finance', 'multi'], '/api/admin/notices': ['administration'],
-  '/api/admin/member-profiles': ['dispatch', 'race', 'member_management', 'multi', 'coach'], [races(1)]: ['race', 'multi'], [races(2)]: ['race', 'multi', 'officer'],
+  '/api/admin/member-profiles': ['plain', 'dispatch', 'race', 'finance', 'administration', 'member_management', 'multi', 'officer', 'activity', 'coach'], [races(1)]: ['race', 'multi'], [races(2)]: ['race', 'multi', 'officer'],
   '/api/admin/accounts': [], '/api/admin/audit': [], '/api/admin/export': [],
 };
 for (const [path, allowed] of Object.entries(matrix)) for (const [name, cookie] of Object.entries(as)) {
@@ -220,10 +220,41 @@ db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at)
 db.prepare("INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES (?,'https://fcm.googleapis.com/x',?,?,0,'x','t','t')").run(syntheticId('account', 1), 'p'.repeat(87), 'a'.repeat(22));
 db.prepare("UPDATE activities SET cover_key='activity-covers/synthetic',cover_type='image/png',cover_size=1 WHERE id=?").run(syntheticId('activity', 1));
 assert.deepEqual(db.prepare(objectsSql).all().map(item => Object.values(item)[0]).sort(), ['activity-covers/synthetic', 'fee-proofs/synthetic', 'race-attachments/synthetic'], '先列出要刪的 R2 檔案');
+// ---- 展示帳號：四種權限、本人資料、可重複執行，並納入停用與清除 ----
+const demo = { usernames: ['show-one', 'show-two', 'show-three', 'show-four'], passwords: ['show-password-1', 'show-password-2', 'show-password-3', 'show-password-4'] };
+{
+  const real = () => JSON.stringify([db.prepare("SELECT * FROM accounts WHERE id NOT GLOB 'ffff2026-*'").all(), db.prepare("SELECT * FROM account_line_logins").all(), db.prepare('SELECT count(*) n FROM notifications').get()]);
+  const untouched = real();
+  assert.throws(() => demoStaffSql({}), /SYNTHETIC_DEMO_USERS/);
+  assert.throws(() => demoStaffSql({ ...demo, passwords: ['short', 'short', 'short', 'short'] }), /SYNTHETIC_DEMO_PASSWORDS/);
+  db.exec(demoStaffSql({ ...demo, usernames: ['real-owner', ...demo.usernames.slice(1)] }));
+  assert.equal(row('SELECT role FROM accounts WHERE id=?', syntheticId('account', demoAccounts[0][0])).role, 'member', '名稱已被真實帳號使用時不變更');
+  const total = row('SELECT count(*) n FROM accounts').n;
+  db.exec(demoStaffSql(demo)); db.exec(demoStaffSql(demo));
+  assert.deepEqual([row('SELECT count(*) n FROM accounts').n, real()], [total, untouched], '沿用既有合成帳號，不新增、不動真實帳號與 LINE、不發通知');
+  const [captain, training, finance, activity] = await Promise.all(demo.usernames.map((name, index) => login(name, demo.passwords[index])));
+  const access = { '/api/admin/accounts': [1, 0, 0, 0], '/api/admin/export': [1, 0, 0, 0], '/api/admin/audit': [1, 0, 0, 0], '/api/admin/schedule': [1, 0, 0, 0], '/api/admin/fees': [1, 0, 1, 0], '/api/admin/fees/seasons': [1, 0, 1, 0],
+    '/api/admin/training/seasons': [1, 1, 0, 0], '/api/admin/training/stats': [1, 1, 0, 0], '/api/admin/dispatch/state': [1, 1, 0, 0], [races(1)]: [1, 1, 0, 0], ['/api/admin/member-profiles/' + syntheticId('member', 1)]: [1, 1, 0, 0],
+    '/api/admin/activities': [1, 1, 0, 1], '/api/admin/notices': [1, 0, 0, 1], '/api/admin/river': [1, 0, 0, 1], '/api/admin/member-profiles': [1, 1, 1, 1] };
+  for (const [path, allowed] of Object.entries(access)) for (const [index, cookie] of [captain, training, finance, activity].entries()) assert.equal((await call(cookie, path)).status, allowed[index] ? 200 : 403, demo.usernames[index] + ' ' + path);
+  for (const [index, cookie] of [captain, training, finance, activity].entries()) {
+    const { account } = await data(cookie, '/api/session');
+    assert.deepEqual([account.mustChange, account.memberId, account.position.startsWith('【模擬】展示：')], [false, syntheticId('member', demoAccounts[index][0]), true]);
+    const own = await data(cookie, '/api/me/home', { status: 200 });
+    assert.ok(own.member.nickname.startsWith('模擬') && own.next_practice.state === 'published' && own.fees.total > 0, '首頁有船次與待繳金額');
+    assert.ok((await data(cookie, '/api/me/calendar?from=2026-12-22&to=2027-01-31', { status: 200 })).entries.length > 0);
+    assert.equal((await data(cookie, '/api/line-login')).linked.name.startsWith('模擬 LINE'), true);
+    // 沒有隊員管理權限者不能新增、匯入或停用；改寫入內容前就拒絕。
+    for (const [path, body] of [['member', { nickname: '展示新增', weight: 60, preference: 'L' }], ['members/import', { items: [{ nickname: '展示匯入' }] }], ['member', { id: syntheticId('member', 5), version: 1, active: false }]]) {
+      if (index) await call(cookie, '/api/admin/dispatch/' + path, { body, status: 403 });
+    }
+  }
+}
 // ---- 急用停用合成幹部：立即登出、不能再登入，隊員與真實帳號不受影響 ----
 db.exec(disableStaffSql());
 for (const name of ['plain', 'finance', 'coach', 'activity', 'officer']) await call(as[name], '/api/admin/fees', { status: 401 });
 await login('syn-member-006', 'staff-password', 401);
+for (const [index, name] of demo.usernames.entries()) await login(name, demo.passwords[index], 401);
 await call(as.one, '/api/me', { status: 200 }); await call(as.owner, '/api/admin/accounts', { status: 200 });
 seed();
 assert.equal(row("SELECT count(*) n FROM accounts WHERE id GLOB 'ffff2026-*' AND role<>'member' AND active=1").n, 0, '重跑不會重新啟用');

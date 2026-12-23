@@ -84,24 +84,26 @@ async function memberLineUnbindApi(db, method, memberId, account) {
   return json({ ok: true });
 }
 
-// 清單欄位依權限給：排船只有暱稱、體重、槳側；隊員管理加姓名、社群與註冊狀態；賽務加賽務資料。
+// 基本清單給所有有效幹部（2026/12/23 定案）：編號、姓名、暱稱、啟用狀態，只供查看。
+// 其他欄位依權限加上：排船為體重、槳側；隊員管理再加社群與註冊狀態；賽務再加賽務資料。
 // 登入帳號名稱、LINE 身分與認領連結僅超級管理員。
 const memberListFields = {
-  base: ['member_id', 'serial_no', 'nickname', 'weight', 'preference', 'active', 'member_version', 'member_updated_at'],
-  member_management: ['name', 'line_contact_id', 'instagram_account', 'registered'],
-  race: ['name', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'nationality', 'sex', 'has_national_id', 'has_address', 'notes', 'version', 'created_at', 'updated_at',
+  base: ['member_id', 'serial_no', 'name', 'nickname', 'active'],
+  dispatch: ['weight', 'preference', 'member_version', 'member_updated_at'],
+  member_management: ['weight', 'preference', 'member_version', 'member_updated_at', 'line_contact_id', 'instagram_account', 'registered'],
+  race: ['weight', 'preference', 'member_version', 'member_updated_at', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'nationality', 'sex', 'has_national_id', 'has_address', 'notes', 'version', 'created_at', 'updated_at',
     'has_profile', 'latest_image_attachment_id', 'has_attachment'],
 };
 function memberListView(row, account) {
   if (account.role === 'super') return row;
-  const fields = [...memberListFields.base, ...['member_management', 'race'].filter(code => can(account, code)).flatMap(code => memberListFields[code])];
-  return { ...Object.fromEntries(fields.map(key => [key, row[key]])), ...(fields.includes('name') || row.nickname ? {} : { name: row.name }) };
+  const fields = [...memberListFields.base, ...['dispatch', 'member_management', 'race'].filter(code => can(account, code)).flatMap(code => memberListFields[code])];
+  return Object.fromEntries(fields.map(key => [key, row[key]]));
 }
 
 async function memberProfileApi(request, db, method, memberId, account) {
   if (memberId || method !== 'GET') requirePermission(account, 'race');
   else {
-    requirePermission(account, 'member_management', 'race', 'dispatch');
+    requireStaff(account);
     const rows = await sql(db,
       'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.line_contact_id,m.instagram_account,' +
       'm.updated_at AS member_updated_at,m.version AS member_version,' +

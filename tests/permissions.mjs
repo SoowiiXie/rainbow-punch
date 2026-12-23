@@ -92,7 +92,7 @@ const matrix = [
   [fee + '/export', ['finance']], [fee + '/entries/m1/proof', ['finance']],
   [race + '/entries', ['race', 'officer']], [race + '/export', ['race', 'officer']], [race + '/links', ['race', 'officer']], [race + '/fields', ['race', 'officer']],
   [race + '/attachments/' + uuid(90), ['race', 'officer']], ['/api/admin/races/' + uuid(71) + '/entries', ['race']], ['/api/admin/races/' + uuid(71) + '/export', ['race']],
-  [race + '/officers', []], ['/api/admin/member-profiles', ['member_management', 'race', 'dispatch']], ['/api/admin/member-profiles/m1', ['race']],
+  [race + '/officers', []], ['/api/admin/member-profiles', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1', ['race']],
   ['/api/admin/member-profiles/m1/attachments', ['race']], ['/api/admin/member-profiles/m1/attachments/' + uuid(90), ['race']], ['/api/admin/member-profiles/m1/races', ['race']],
   ['/api/admin/accounts', []], ['/api/admin/audit', []], ['/api/admin/export', []],
 ];
@@ -128,7 +128,14 @@ for (const name of ['race', 'officer', 'member_management', 'plain', 'finance'])
 // ---- 敏感資料範圍 ----
 const members = async name => (await call(name, '/api/admin/member-profiles', { status: 200 })).text;
 for (const name of ['dispatch', 'member_management']) assert.doesNotMatch(await members(name), new RegExp([secret.national, secret.phone, secret.note, '1990-01-01', 'has_national_id', uuid(90), 'user-', '合成 LINE'].join('|')), name);
-assert.doesNotMatch(await members('dispatch'), new RegExp(secret.real + '|' + secret.contact));
+assert.doesNotMatch(await members('dispatch'), new RegExp(secret.contact));
+// 所有有效幹部都能看基本清單，但只有四項；體重、槳側與其他資料仍依功能權限。
+for (const name of ['plain', 'officer', 'finance', 'administration', 'training', 'activity']) {
+  const list = JSON.parse(await members(name)).members;
+  assert.equal(list.length, row('SELECT count(*) n FROM dispatch_members').n, name);
+  for (const member of list) assert.deepEqual(Object.keys(member).sort(), ['active', 'member_id', 'name', 'nickname', 'serial_no'], name);
+}
+assert.deepEqual(Object.keys(JSON.parse(await members('dispatch')).members[0]).sort(), ['active', 'member_id', 'member_updated_at', 'member_version', 'name', 'nickname', 'preference', 'serial_no', 'weight']);
 assert.match(await members('member_management'), new RegExp(secret.contact));
 assert.doesNotMatch(await members('race'), new RegExp(secret.national + '|' + secret.contact), '清單不含證號與社群');
 assert.equal((await call('race', '/api/admin/member-profiles/m1')).data.national_id, secret.national);
@@ -149,7 +156,7 @@ await saveMember('dispatch', { id: 'm2', version: version('m2'), weight: 71 }, 2
 assert.deepEqual({ ...row("SELECT name,nickname,weight,active,line_contact_id FROM dispatch_members WHERE id='m2'") }, { name: secret.real + 2, nickname: '暱稱2', weight: 71, active: 1, line_contact_id: secret.contact + 2 });
 for (const extra of [{ active: false }, { name: 'x' }, { line_contact_id: 'x' }, { notes: 'x' }]) await saveMember('dispatch', { id: 'm2', version: version('m2'), weight: 72, ...extra }, 403);
 await saveMember('dispatch', { nickname: '新增' }, 403);
-for (const name of ['race', 'finance', 'administration', 'plain', 'member']) await saveMember(name, { id: 'm2', version: version('m2'), weight: 1 }, 403);
+for (const name of ['race', 'finance', 'administration', 'activity', 'training', 'officer', 'plain', 'member']) await saveMember(name, { id: 'm2', version: version('m2'), weight: 1 }, 403);
 await saveMember('member_management', { id: 'm2', version: version('m2'), name: secret.real + 2, nickname: '暱稱2', weight: 72, active: false }, 200);
 await saveMember('member_management', { id: 'm2', version: version('m2'), nickname: '暱稱2', notes: 'x' }, 403);
 assert.equal(row("SELECT notes FROM member_profiles WHERE member_id='m2'").notes, secret.note);
