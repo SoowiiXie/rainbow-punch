@@ -55,14 +55,17 @@ The code is [MIT licensed](LICENSE); the team crest and artwork are not.
 
 ```mermaid
 flowchart LR
-  Web["隊員與幹部（網站／PWA）"] <-->|HTTPS、WebSocket| Worker["Cloudflare Worker"]
-  LINE["LINE Login／Messaging API"] <--> Worker
-  GPT["ChatGPT Sites（私人 MCP 轉接）"] --> Worker
-  Cron["Cron Trigger"] --> Worker
-  Worker --> D1[("D1")]
-  Worker --> R2[("R2 私人儲存")]
-  Worker --> DO["Durable Objects"] --> Push["Web Push"]
-  Worker --> AI["Workers AI（Gemma）"]
+  Web["隊員與幹部"] <--->|HTTPS、WebSocket| Worker
+  LINE["LINE"] <---> Worker
+  GPT["ChatGPT Sites"] --->|MCP| Worker
+  subgraph CF["Cloudflare"]
+    Cron["Cron Trigger"] --> Worker["Worker"]
+    Worker --> D1[("D1")]
+    Worker --> R2[("R2")]
+    Worker --> AI["Workers AI"]
+    Worker --> DO["Durable Objects"]
+  end
+  DO --> Push["Web Push"]
 ```
 
 - **單一 Worker、無框架**：Cloudflare Workers、D1（SQLite）、私人 R2；依功能分資料夾，一次部署。
