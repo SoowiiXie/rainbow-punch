@@ -2,8 +2,6 @@
 
 const app = document.querySelector('#app');
 const flash = document.querySelector('#flash');
-const campaignAdmin = document.body.dataset.theme === 'campaign';
-const audienceOptions = [['shared','共用公告'],['official','僅正式版'],['campaign','僅競選版']];
 const events = {
   'account.bootstrap': '初始化超級管理員', 'account.created': '新增帳號',
   'account.username_changed': '修改登入帳號', 'account.position_changed': '修改職稱', 'account.role_changed': '修改帳號等級', 'account.permissions_changed': '修改功能權限',
@@ -37,7 +35,7 @@ const events = {
   'training.attendance_marked': '登記出席', 'training.attendance_finalized': '完成當日出席紀錄', 'training.attendance_corrected': '更正出席紀錄',
   'line.attendance_enabled': '啟用 LINE 群組點名', 'line.attendance_disabled': '停用 LINE 群組點名',
   'river.seeded': '初始化攝影機來源', 'river.created': '新增攝影機', 'river.updated': '修改攝影機',
-  'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告', 'theme.updated': '更新首頁主題', 'schedule.updated': '修改自動通知設定',
+  'notice.published': '開啟公告發布', 'notice.hidden': '隱藏公告', 'theme.updated': '更新首頁主題（已停用）', 'schedule.updated': '修改自動通知設定',
 };
 function initialAdminTab() {
   const params = new URLSearchParams(location.search);
@@ -46,7 +44,7 @@ function initialAdminTab() {
   if (params.get('tab') === 'members') return 'members';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['home','training','activities','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','theme','schedule','password'].includes(tab) ? tab : 'home';
+  return ['home','training','activities','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','schedule','password'].includes(tab) ? tab : 'home';
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], noticeCategories: [], accounts: [], accountQuery: '', accountPage: 1, cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
@@ -197,7 +195,6 @@ function adminTabs(account) {
     [allowed('finance'), ['fees', '繳費管理', 'M4 6h16v12H4zM4 10h16M8 14h4']],
     [allowed('member_management'), ['members', '隊員資料', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],
     [allowed('member_management', 'race', 'dispatch'), ['member-list', '隊員清單', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
-    [allowed('administration'), ['theme', '首頁主題', 'M3 11l9-8 9 8M6 10v10h12V10m-8 10v-5h4v5']],
     [allowed(), ['accounts', '帳號與權限', 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2']],
     [allowed(), ['schedule', '自動通知', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4.5l3 2M4 3 2 5m18-2 2 2']],
     [allowed(), ['audit', '操作紀錄', 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8']],

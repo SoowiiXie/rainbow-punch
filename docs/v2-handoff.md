@@ -1,0 +1,129 @@
+# 彩虹重擊 2.0｜核心開發交接
+
+更新：2026/12/23（7-9）。給接手的功能負責人、工程師與 AI，不需要先前的聊天紀錄。2.0 尚未正式上線：核心程式已完成並部署，**實機驗收、真實資料導入與下列未定案事項仍待處理**。
+
+## 從哪裡開始
+
+1. [AGENTS.md](../AGENTS.md)：提交格式、分支、驗證分級。
+2. [系統架構](v2-architecture.md)：整體架構、核心流程、共用服務用法、部署與回復。
+3. 下方自己的段落 → 對應模組的 README。
+4. 需要時再查：[模組索引與相依](module-map.md)、[ER 圖](v2-er-diagram.md)、[權限](permissions.md)、[驗收清單](v2-acceptance-checklist.md)、[備份還原](backup-restore.md)、[進度](ashui-v2-roadmap.md)。
+
+開發：同步 `main` → 改 `modules/<自己的模組>/` → `npm test` → 推 `main`（自動部署）。不改 `dist/`；新檔案登記 `scripts/source-manifest.json`；新資料表的 migration 交站主編號提交。
+
+## 各階段 commit
+
+| 階段 | 內容 | commit | migration |
+|---|---|---|---|
+| 1～2 | 帳號架構、LINE 註冊與認領 | 見 [roadmap](ashui-v2-roadmap.md) | 0028、0029 |
+| 3～6 | 隊員存取、功能權限、通知／推播、合成資料 | 見 [roadmap](ashui-v2-roadmap.md) | 0030～0032 |
+| 7-1 | 賽季與練習意願 | `cd41e8f` | 0033 |
+| 7-2 | 活動、賽事自主報名、公告分類 | `08273ce` | 0034 |
+| 7-3 | 個人行事曆 | `4a38665` | — |
+| 7-4 | 拖曳排船、同船公布 | `7ce84fe` | — |
+| 7-5 | 當日出席 | `1f3b1a4` | 0035 |
+| 7-6 | 出席率統計 | `f61713a` | — |
+| 7-7 | 隊員首頁與導覽 | `0b91df7` | — |
+| 7-8 | LINE Bot 訓練查詢與群組點名 | `5102f87` | — |
+| 7-8.5 | 共用排程通知 | `80dab7a` | 0036 |
+| 7-9 | 整合測試、移除競選主題、交接 | `git log --grep 7-9` | — |
+
+## 負責人交接
+
+「可直接修改」指自己推 `main` 即可；「先協調」指先找右欄的人或阿水。共用規則見 [功能分工](module-ownership.md)。
+
+### 陳龍：訓練、排船、出席、行事曆（以及賽事）
+
+GitHub 帳號與 Write 權限尚未加入，加入前由阿水代管。
+
+| 範圍 | 開發入口 | 資料表 | 隊員 API | 後台 API |
+|---|---|---|---|---|
+| 賽季、練習日、意願 | [training](../modules/training/README.md) | `seasons`、`practice_days`、`practice_intentions`、`practice_intention_exceptions` | `/api/me/training`、`/api/me/training/intentions` | `/api/admin/training/*` |
+| 出席、出席率 | 同上（attendance.js、stats.js） | `practice_attendance`、`practice_days.attendance_*` | `/api/me/training/attendance`、`/stats` | `/api/admin/training/days/:id/attendance` |
+| 排船與公布 | [dispatch](../modules/dispatch/README.md) | `dispatch_practices`、`dispatch_boats`、`dispatch_publications` | `/api/me/boats` | `/api/admin/dispatch/*` |
+| 個人行事曆 | [calendar](../modules/calendar/README.md) | 無（即時彙整） | `/api/me/calendar` | — |
+| 賽事名單與補件 | [races](../modules/races/README.md) | `race_*` | `/api/me/races` | `/api/admin/races/*` |
+
+- **共用函式**：`practiceCandidates()`（排船候選）、`practiceBoatRoster()`（應到名單）、`markAttendance()`（網站與 LINE 點名共用寫入）、`memberSeasonAttendance()`、`memberTrainingDays()`、`memberPublications()`、`calendarProviders`、`saveRaceRoster()`（名單唯一寫入入口）。
+- **可直接修改**：上列模組的畫面、文字、篩選、後台操作與測試；行事曆的顯示方式。
+- **先協調**：`trainingAttendanceForFinance()` 的欄位（Tom）；出席率公式與請假是否扣除（隊長）；同船可見範圍、`training`／`dispatch` 權限（阿水）；LINE 點名指令（阿水）；活動與賽事名單的連動（子賢、阿水）。
+- **未完成**：賽季流程表、特殊計次課程、固定船隊、比賽排船與參賽資格、中途入隊與請假扣除。沒有定案前不要寫成規則。
+
+### Tom：繳費、財務、會計
+
+| 範圍 | 開發入口 | 資料表 | API |
+|---|---|---|---|
+| 隊員繳費與對帳 | [fees](../modules/fees/README.md) | `fee_items`、`fee_entries`、`fee_methods` | `/api/fees`、`/api/admin/fees/*` |
+| 活動報名異動（讀取） | [activities「給財務」](../modules/activities/README.md) | `activity_registration_changes`（遞增 id 可當游標） | 伺服器函式 `activityRegistrationChanges()`、`activityRegistrationState()` |
+| 出席計費（讀取） | [training](../modules/training/README.md) | `practice_attendance` | 伺服器函式 `trainingAttendanceForFinance()`，只回已完成的日期 |
+
+- **共用函式**：`feeOwed()`（唯一的待繳判斷）、`feeSummary()`（首頁）、`feeReminder()`（待辦）、`memberFees()`（網站與 LINE）。
+- **可直接修改**：`modules/fees/` 全部；新增 `treasury`、`finance`、`accounting` 模組；繳費截止提醒接 [排程通知](../modules/notifications/README.md#接入新的來源)。
+- **先協調**：改 `feeOwed()` 會同時影響首頁、LINE 與 MCP；欠費時限制報名或填意願要改 activities／training（子賢、陳龍、阿水）；新資料表（阿水）；MCP `fee_*` 參數（阿水、GPT）。
+- **未完成**：費額、應收產生、退款、折抵、欠費限制、入帳確認、按次計費。目前活動報名**不會**產生任何應繳紀錄，出席也不會計費。未完成的當日出席不可作為計費依據。
+
+### 子賢：公告、活動、行政、首頁、招募、前端設計
+
+| 範圍 | 開發入口 | 資料表 | API |
+|---|---|---|---|
+| 公告與分類 | [notices](../modules/notices/README.md) | `notices`、`notice_categories` | `/api/notices`、`/api/admin/notices` |
+| 一般活動 | [activities](../modules/activities/README.md) | `activities`、`activity_categories`、`activity_registrations`、`activity_registration_changes` | `/api/activities`、`/api/me/activities/:id/registration`、`/api/admin/activities/*` |
+| 公開首頁、隊員首頁 | [home](../modules/home/README.md)（含「修改首頁介面」對照表） | 無 | `/api/me/home`、`/api/me/reminders` |
+| 河道與天氣、操作紀錄、匯出 | [river](../modules/river/README.md)、[audit](../modules/audit/README.md)、[export](../modules/export/README.md) | `river_cameras`、`audit_log` | `/api/river`、`/api/admin/river`、`/api/admin/audit`、`/api/admin/export` |
+| 樣式與導覽 | [shared](../shared/README.md) | — | — |
+
+- **共用函式**：`visibleNotices(db, account)`（所有前台讀公告都用它）、`officialHome()`、`rpActivityCards`、`rpBoats`／`rpCalendar`／`rpAttendance` 的 `mount()`、`routes`（導覽與首頁卡片）。
+- **可直接修改**：`shared/site.css`、`shared/layout.js` 的頁首與頁尾文字、首頁區塊順序與版面、活動卡片、公告畫面、`web/brand/`；套用新設計不需要動 API。
+- **先協調**：`shared/page-shell.js` 的函式與 `viewer` 身分、`shared/navigation.js` 的登入切換、`escapeHtml`／`esc` 等共用函式（阿水）；月曆、船次、出席率元件（陳龍）；活動報名狀態與賽事連動（陳龍、Tom）。
+- **必須保留**：隊徽、AI 協作署名、主畫面 App 的中性名稱與圖示。
+- **未完成**：Figma／正式視覺、多語系、招募、排房、會議紀錄；公告發布時是否通知。
+
+### 阿水：帳號、隊員、權限、LINE、通知與共用架構
+
+| 範圍 | 開發入口 | 資料表 | API |
+|---|---|---|---|
+| 登入、註冊、認領、權限 | [auth](../auth/README.md)、[權限](permissions.md) | `accounts`、`account_roles`、`sessions`、`account_line_logins`、`line_registrations`、`account_password_resets`、`login_limits` | `/api/session`、`/api/register`、`/api/admin/accounts/*` |
+| 隊員主檔 | [members](../modules/members/README.md) | `dispatch_members`、`member_profiles`、`member_race_attachments`、`member_claim_links` | `/api/me`、`/api/admin/member-profiles/*` |
+| LINE Bot | [line](../modules/line/README.md) | `site_settings` 的 `line.attendance_group:*` | `/line/webhook` |
+| 通知、排程、推播、WebSocket | [notifications](../modules/notifications/README.md)、[realtime](../modules/realtime/README.md) | `notifications`、`push_subscriptions` | `/api/notifications`、`/api/push`、`/api/admin/schedule`、`/ws` |
+| 共用、MCP、部署、備份 | [shared](../shared/README.md)、[mcp](../mcp/README.md)、[備份](backup-restore.md) | `site_settings`、`audit_log` | `/_sites/mcp` |
+
+- **共用函式**：`requireMemberId()`、`requirePermission()`、`can()`、`commitChange()`、`notify()`、`realtimePublish()`、`scheduledNotices`、`reminderProviders`、`safeReturnPath()`。
+- 其他人要新增權限代碼、資料表、排程來源以外的共用介面時由阿水協調；修改 `notify()`、session 或 `auth/access.js` 後一律跑 `npm test`。
+- **未完成**：真實 LINE Login／Web Push／群組驗收、個資告知、證號保留期限、正式網域、重複主檔合併。
+
+### 同時會改到的檔案
+
+`shared/admin-core.js`、`shared/admin-router.js`、`shared/page-shell.js`、`shared/site.css`、`scripts/source-manifest.json`。小批提交、推送前先同步 `main`，不要整檔重排格式。
+
+## Sites／MCP／外掛待同步（GPT）
+
+Worker 端都已完成；Sites 轉接站與 ChatGPT 外掛仍是舊 schema。以 `mcp/schema.js` 為準更新，舊參數相容，**未同步前既有功能仍可用**。
+
+| 項目 | 內容 |
+|---|---|
+| 工具數 | 13 → 12，移除 `theme_manage`；同步前呼叫會得到錯誤，不影響其他工具 |
+| `content_manage` 公告 | 新增 `viewer_scope`（public／member／staff，新增預設 member）；`category` 改為文字，由伺服器核對啟用中的分類；`audience` 停用（仍接受但忽略），請從說明與 schema 移除 |
+| `dispatch_manage`、`dispatch_import` | 船次可帶 `coachId`、`helmId`；回傳 `unlinked`（姓名未對應者與候選）；姓名不再自動對應；`visible=true` 為公布給同船隊員並通知 |
+| `site_query`、`site_export` | 設定不再含首頁主題與 `dispatch.namesPublic` |
+| 權限說明 | MCP 只限站主，不適用一般幹部權限；訓練、活動、出席沒有 MCP 工具，是否新增由站主決定 |
+| 外掛／Skill 文字 | 移除「競選頁、首頁主題」說明，補上公告可見範圍 |
+| 驗證 | 同步後由站主實際查詢一次、新增一則【模擬】隊內公告再刪除（[驗收清單](v2-acceptance-checklist.md) 第 49 項） |
+
+## 公測前必須處理
+
+依序處理，負責人為阿水，除非另註。
+
+1. **真實帳號與裝置驗收**：LINE 註冊、認領、LINE Login、忘記密碼、Web Push、手機版面，見 [驗收清單](v2-acceptance-checklist.md) 的「待驗」。
+2. **指派真實幹部權限**：教練與舵手長 `training` + `dispatch`；目前沒有任何真人具 `training`、`activity`。
+3. **自動通知**：以「測試」模式驗收後再決定是否正式啟用；目前停用。
+4. **正式資料完整備份**執行一次（第 50 項）。
+
+導入真實資料前（預計 2027/1/17）另須完成：
+
+5. **合成資料與特權帳號**：003～010 具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
+6. **個資告知與證號保留期限**定案（阿水、幹部），之後將 `modules/members/privacy.js` 改為 `true` 才向隊員收證號。
+
+## 可延後
+
+正式 UI／Figma／多語系；行事曆是否顯示未報名的活動；賽季流程表與特殊計次；比賽排船與參賽資格；收費、退款與欠費限制（Tom）；正式網域（更換會影響 LINE Callback／Webhook、MCP 轉接、已安裝的 App 與推播）；LINE 官方帳號名稱、頭像與圖文選單是否更換；通知保留期限；重複主檔合併工具；停用欄位與資料表清理（`line_bindings`、`notices.audience`、`site_settings.home_theme`、`social_type`／`social_account`、舊賽事欄位表）。這些都還沒有決定，**不要自行寫成規則**。

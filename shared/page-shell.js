@@ -1,5 +1,4 @@
 const instagram = 'https://www.instagram.com/rainbowpunch.tw/';
-const stickers = 'https://store.line.me/stickershop/product/30598133/zh-Hant';
 // 共用導覽與首頁功能卡片。bar 為登入後留在頁首的主要入口，其餘收進個人選單；訪客看得到 guest 的入口。
 // viewer 為最低身分：guest 所有人、member 登入後、staff 幹部。
 // 只決定顯示哪些入口，不是權限控制；頁面與 API 一律自行驗權。沒有 title 的只出現在導覽。
@@ -14,11 +13,11 @@ const routes = [
   { url: '/fees', viewer: 'member', nav: '我的繳費', title: '隊員繳費',
     description: '隊費、活動及賽事費用登記' },
   { url: '/race-entry', viewer: 'member', nav: '我的賽事' },
-  { url: '/dispatch', viewer: 'member', nav: '我的船次', campaignNav: '智慧交通局', title: '排船系統',
+  { url: '/dispatch', viewer: 'member', nav: '我的船次', title: '排船系統',
     description: '查看自己已公布的船次與座位' },
-  { url: '/river', viewer: 'guest', nav: '河道監控', campaignNav: '智慧河道監控中心', title: '河道即時影像',
+  { url: '/river', viewer: 'guest', nav: '河道監控', title: '河道即時影像',
     description: '在出發前查看河道狀況' },
-  { url: '/central', viewer: 'staff', bar: true, nav: '幹部後台', campaignNav: '中央黨部', title: '隊務管理',
+  { url: '/central', viewer: 'staff', bar: true, nav: '幹部後台', title: '隊務管理',
     description: '幹部登入後管理公告與隊務' },
 ];
 const viewerLevels = ['guest', 'member', 'staff'];
@@ -36,13 +35,6 @@ const webManifest = {
     { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 };
-
-function themedUrl(path, theme, query = '') {
-  const params = new URLSearchParams(query);
-  if (theme === 'campaign') params.set('theme', 'campaign');
-  const encoded = params.toString();
-  return path + (encoded ? '?' + encoded : '');
-}
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);

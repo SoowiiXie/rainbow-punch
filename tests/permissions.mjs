@@ -86,7 +86,7 @@ assert.equal((await call('plain', '/central')).status, 200);
 const fee = '/api/admin/fees/' + uuid(80);
 const race = '/api/admin/races/' + uuid(70);
 const matrix = [
-  ['/api/admin/notices', ['administration']], ['/api/admin/river', ['administration']], ['/api/admin/theme', ['administration']],
+  ['/api/admin/notices', ['administration']], ['/api/admin/river', ['administration']],
   ['/api/admin/dispatch/state', ['dispatch']], ['/api/admin/dispatch/export', ['dispatch']], ['/api/admin/training/seasons', ['training', 'dispatch']], ['/api/admin/activities', ['activity', 'race', 'officer']], ['/api/admin/activities/categories', ['activity', 'race', 'officer']], ['/api/admin/notices/categories', ['administration']],
   ['/api/admin/fees', ['finance']], ['/api/admin/fees/methods', ['finance']], ['/api/admin/fees/settings', ['finance']], [fee + '/entries', ['finance']],
   [fee + '/export', ['finance']], [fee + '/entries/m1/proof', ['finance']],
@@ -107,7 +107,6 @@ for (const [path, allowed] of matrix) {
 const image = () => { const form = new FormData(); form.append('file', new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])], 'x.png', { type: 'image/png' })); return form; };
 const writes = [
   ['/api/admin/notices', 'POST', { title: 'x', body: 'x', category: '其他', publish_date: '2026-12-22', visible: false, pinned: false }, 'administration'],
-  ['/api/admin/theme', 'PATCH', { version: 1, campaign_enabled: true }, 'administration'],
   ['/api/admin/fees', 'POST', { name: '新項目', default_amount: 1, active: true }, 'finance'],
   ['/api/admin/races', 'POST', { name: '新賽事' }, 'race'],
   ['/api/admin/activities', 'POST', { kind: 'general', title: '合成活動' }, 'activity'], ['/api/admin/activities', 'POST', { kind: 'race', title: '合成賽事活動' }, 'race'],
@@ -226,7 +225,7 @@ for (const path of ['/fees', '/dispatch', '/members', '/api/dispatch']) assert.d
 // ---- 站主 MCP 不受影響，也不回傳證號 ----
 const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()).result;
-for (const [name, args] of [['site_query', { section: 'members' }], ['account_query', {}], ['fee_query', { section: 'items' }], ['race_query', { section: 'entries', race_id: uuid(70) }], ['theme_manage', { action: 'get' }], ['site_export', { action: 'download' }],
+for (const [name, args] of [['site_query', { section: 'members' }], ['account_query', {}], ['fee_query', { section: 'items' }], ['race_query', { section: 'entries', race_id: uuid(70) }], ['site_export', { action: 'download' }],
   ['member_manage', { items: [{ nickname: 'MCP 隊員' }] }]]) {
   const result = await mcp(name, args);
   assert.ok(!result.isError, name + JSON.stringify(result).slice(0, 200));

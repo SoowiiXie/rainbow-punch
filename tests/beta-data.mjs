@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { seedSql, cleanupSql, previewSql, objectsSql, syntheticId, syntheticNationalId, passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { seedSql, cleanupSql, previewSql, disableStaffSql, objectsSql, syntheticId, syntheticNationalId, passwordHashOf } from '../scripts/synthetic/members.mjs';
 
+// 固定時鐘，與合成資料的建立時間一致；否則練習日與活動過期後測試會自己失敗。
+const RealDate = Date;
+let clock = RealDate.parse('2026-12-22T10:00:00.000Z');
+globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [clock++])); } static now() { return clock++; } };
 const root = new URL('../', import.meta.url);
 const { default: worker } = await import('data:text/javascript;base64,' + readFileSync(new URL('dist/server/index.js', root)).toString('base64'));
 const db = new DatabaseSync(':memory:');
@@ -49,7 +53,7 @@ const original = snapshot();
 const seed = () => db.exec(seedSql({ password: 'member-password', staffPassword: 'staff-password', now: '2026-12-22T10:00:00.000Z' }));
 seed();
 const created = preview();
-assert.deepEqual(created.slice(0, 10), [100, 80, 3, 3, 2, 3, 3, 83, 85, 80]);
+assert.deepEqual(created.slice(0, 10), [100, 80, 3, 3, 4, 5, 3, 83, 85, 80]);
 seed();
 assert.deepEqual(preview(), created, '重跑不重複新增');
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
@@ -94,7 +98,7 @@ const matrix = {
 for (const [path, allowed] of Object.entries(matrix)) for (const [name, cookie] of Object.entries(as)) {
   assert.equal((await call(cookie, path)).status, allowed.includes(name) || name === 'owner' ? 200 : 403, name + ' ' + path);
 }
-for (const name of ['one', 'two', 'paused']) for (const path of ['/api/admin/theme', '/api/admin/river', '/api/admin/races']) await call(as[name], path, { status: 403 });
+for (const name of ['one', 'two', 'paused']) for (const path of ['/api/admin/schedule', '/api/admin/river', '/api/admin/races']) await call(as[name], path, { status: 403 });
 // 後台可用合成帳號的識別碼操作（路由只接受 UUID 格式）。
 await call(as.owner, '/api/admin/accounts/' + syntheticId('account', 3), { method: 'PATCH', body: { position: '【模擬】改職稱' }, status: 200 });
 
@@ -169,11 +173,21 @@ assert.doesNotMatch(await bot('公告', { ...user(3), type: 'group', groupId: 'G
 
 // ---- 練習意願：四種狀態齊全，本人只看得到自己的 ----
 const practiceDays = (await data(as.two, '/api/me/training', { status: 200 })).days;
-assert.equal(practiceDays.length, 8);
+assert.equal(practiceDays.filter(day => day.practice_date > '2026-12-22').length, 8);
 assert.ok(practiceDays.every(day => day.response === null && !Object.hasOwn(day, 'counts')));
 assert.ok((await data(as.one, '/api/me/training')).days.every(day => day.response === 'yes'));
 const season = await data(as.coach, '/api/admin/training/seasons/' + syntheticId('season', 1), { status: 200 });
 for (const { counts } of season.days) assert.ok(Object.values(counts).every(n => n > 0) && Object.values(counts).reduce((a, b) => a + b) === 101, '99 名啟用的合成隊員加 2 名既有隊員');
+
+// ---- 出席：第 9 日已完成、第 10 日待登記；統計、教練身分與本人頁一致 ----
+const summary = await data(as.one, '/api/me/training/stats', { status: 200 });
+assert.deepEqual([summary.seasons[0].name, summary.days, summary.stats.season_rate.percent], ['【模擬】公測賽季', { held: 1, pending: 1, cancelled: 0 }, 100]);
+const finished = db.prepare('SELECT status,count(*) n FROM practice_attendance WHERE practice_day_id=? GROUP BY status ORDER BY status').all(syntheticId('day', 9)).map(item => item.status + item.n);
+assert.deepEqual(finished, ['excused1', 'no_show2', 'present20']);
+assert.equal(row('SELECT count(*) n FROM practice_attendance WHERE practice_day_id=?', syntheticId('day', 10)).n, 0);
+as.crew = await login('syn-member-041', 'member-password');
+assert.deepEqual((await data(as.crew, '/api/me/boats')).boats.map(item => [item.name, item.roles]), [['模擬甲船', ['coach']]], '教練身分只看得到自己帶的船');
+assert.equal(row("SELECT count(*) n FROM practice_days WHERE auto_notify_from IS NOT NULL").n + row("SELECT count(*) n FROM activities WHERE auto_notify_from IS NOT NULL").n, 0, '合成資料不會觸發自動通知');
 
 // ---- 活動：各狀態齊全，賽事名單與報名一致 ----
 const activities = (await data(as.two, '/api/activities', { status: 200 })).activities;
@@ -194,6 +208,14 @@ db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at)
 db.prepare("INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES (?,'https://fcm.googleapis.com/x',?,?,0,'x','t','t')").run(syntheticId('account', 1), 'p'.repeat(87), 'a'.repeat(22));
 db.prepare("UPDATE activities SET cover_key='activity-covers/synthetic',cover_type='image/png',cover_size=1 WHERE id=?").run(syntheticId('activity', 1));
 assert.deepEqual(db.prepare(objectsSql).all().map(item => Object.values(item)[0]).sort(), ['activity-covers/synthetic', 'fee-proofs/synthetic', 'race-attachments/synthetic'], '先列出要刪的 R2 檔案');
+// ---- 急用停用合成幹部：立即登出、不能再登入，隊員與真實帳號不受影響 ----
+db.exec(disableStaffSql());
+for (const name of ['plain', 'finance', 'coach', 'activity', 'officer']) await call(as[name], '/api/admin/fees', { status: 401 });
+await login('syn-member-006', 'staff-password', 401);
+await call(as.one, '/api/me', { status: 200 }); await call(as.owner, '/api/admin/accounts', { status: 200 });
+seed();
+assert.equal(row("SELECT count(*) n FROM accounts WHERE id GLOB 'ffff2026-*' AND role<>'member' AND active=1").n, 0, '重跑不會重新啟用');
+
 // 真實帳號認領了合成隊員、真實隊員被加進合成賽事：保留並列出。
 db.prepare("UPDATE accounts SET member_id=? WHERE id=?").run(m(90), uuid(1));
 db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'real-2','t','t')").run(uuid(73), syntheticId('race', 1));
@@ -204,7 +226,7 @@ db.exec(cleanupSql());
 assert.deepEqual([row('SELECT count(*) n FROM practice_days').n, row('SELECT count(*) n FROM practice_intentions').n, row('SELECT count(*) n FROM seasons').n, db.prepare('SELECT member_id FROM practice_attendance').all().map(item => item.member_id).join()], [2, 1, 1, 'real-1'], '真實隊員填過意願或有出席紀錄的合成練習日保留');
 let left = preview();
 assert.deepEqual([left[0], left[1], left[2]], [1, 0, 1], '只留下與真實資料相連的一名隊員與一場賽事');
-assert.deepEqual(left.slice(14, 16), [1, 1]);
+assert.deepEqual(left.slice(15, 17), [1, 1]);
 assert.equal(row('SELECT count(*) n FROM race_entries WHERE id=?', uuid(73)).n, 1);
 assert.ok(row("SELECT 1 FROM account_line_logins WHERE line_sub='U-real'"));
 // 人工處理後再次清除，回到原狀。

@@ -43,9 +43,16 @@ async function realtimeRecheck(env, accountId) {
   if (env.REALTIME) await realtimeSend(env, [accountId], '');
 }
 
-async function realtimeSend(env, accountIds, message, push = false) {
-  const results = await Promise.allSettled([...new Set(accountIds)].map(id =>
-    realtimeStub(env, id).fetch('https://realtime.internal/publish', { method: 'POST', headers: { 'X-RP-Account': id, ...(push ? { 'X-RP-Push': '1' } : {}) }, body: message })));
+// 免費方案的 Worker 每次只有 10ms CPU，逐一呼叫上百個物件會超過而漏送；人數多時只呼叫一次轉送物件，
+// 由它逐一送出（Durable Object 每次請求有 30 秒 CPU）。轉送物件不屬於任何帳號，也不保存資料。
+const realtimeDirectLimit = 20;
+async function realtimeSend(env, accountIds, message, push = false, direct = false) {
+  const ids = [...new Set(accountIds)];
+  const headers = push ? { 'X-RP-Push': '1' } : {};
+  const requests = direct || ids.length <= realtimeDirectLimit
+    ? ids.map(id => realtimeStub(env, id).fetch('https://realtime.internal/publish', { method: 'POST', headers: { 'X-RP-Account': id, ...headers }, body: message }))
+    : [realtimeStub(env, 'relay').fetch('https://realtime.internal/relay', { method: 'POST', headers, body: JSON.stringify({ accounts: ids, message }) })];
+  const results = await Promise.allSettled(requests);
   const failed = results.filter(result => result.status === 'rejected' || !result.value.ok).length;
   if (failed) console.error('Realtime publish failed', failed);
 }
@@ -63,7 +70,13 @@ class AccountRealtime {
   // 只能經由 Worker 內的綁定呼叫，外部無法直接連到這裡。
   async fetch(request) {
     const account = request.headers.get('X-RP-Account');
-    if (new URL(request.url).pathname === '/publish') {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/relay') {
+      const { accounts, message } = await request.json();
+      await realtimeSend(this.env, accounts, message, request.headers.has('X-RP-Push'), true);
+      return new Response(null, { status: 204 });
+    }
+    if (pathname === '/publish') {
       // 兩種送達方式互不影響；推播是這次請求內的一次性連線，完成後物件照常休眠。
       const results = await Promise.allSettled([this.deliver(account, await request.text()),
         ...(request.headers.has('X-RP-Push') ? [pushToAccount(this.env, account)] : [])]);

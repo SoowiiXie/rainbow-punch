@@ -1,10 +1,10 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/23（第七階段 7-3）。給沒有參與前六階段的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/23（第七階段 7-9）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
-**接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，第七階段見 [訓練與排船交接](v2-stage7-handoff.md)。
+**接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，各負責人的接手入口見 [2.0 核心開發交接](v2-handoff.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-8.5 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-9）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
@@ -20,7 +20,9 @@ flowchart TB
     DO["Durable Object AccountRealtime<br/>每個帳號一個"]
     D1[("D1 rainbow-punch")]
     R2[("R2 私人附件")]
+    Cron["Cron Trigger<br/>每 15 分鐘"]
   end
+  Cron -->|scheduled| W
   Web -->|HTTPS，session Cookie| W
   Web <-->|WSS /ws| DO
   W -->|驗證 session 後轉交| DO
@@ -47,7 +49,7 @@ flowchart TB
 
 ## 2. 資料庫
 
-D1（SQLite，外鍵啟用）。目前 migration 到 `0034`；`0015`、`0016` 不存在。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+D1（SQLite，外鍵啟用）。目前 migration 到 `0036`；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
 
 ### 帳號與隊員
 
@@ -329,7 +331,9 @@ erDiagram
 
 與 `dispatch_practices` 以日期對應，沒有外鍵。規則見 [training](../modules/training/README.md)。
 
-排船細節見 [第七階段交接](v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
+排船細節見 [第七階段技術現況](v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
+
+**沒有外鍵、靠程式維持的對應**：練習日與排船場次以日期對應；座位、教練、舵手的隊員 id 在 JSON 內；公告以名稱對應分類；`dispatch_boats.snapshot_id` 指向發布快照；R2 物件以 `*_key` 欄位記錄。刪除前的檢查寫在各模組。
 
 ## 3. 核心流程
 
@@ -355,7 +359,7 @@ sequenceDiagram
   M->>D: 業務資料寫入成功
   M->>N: 收件人、文字、連結、key
   N->>D: 新增 notifications（重複 key 略過）
-  N-->>O: 只對新增的帳號送信號（背景執行）
+  N-->>O: 只對新增的帳號送信號（背景執行，超過 20 人經轉送物件）
   O->>D: 重新驗證各連線的 session
   O-->>P: WebSocket「notifications.changed」
   O-->>P: Web Push（固定中性文字）
@@ -430,7 +434,7 @@ npx wrangler@4 dev                         # http://localhost:8787，本機 D1�
 ### Migration 與部署
 
 1. `drizzle/` 編號由站主或站主授權的 AI 統一處理（最大號加一）。`accounts` 不可用「重建資料表」的方式修改，會觸發 CASCADE 刪除登入與權限。
-2. 新增資料表時，在 `scripts/backup/test-backup.mjs` 補一列合成資料，並執行該演練。
+2. 新增資料表時，在 `scripts/backup/test-backup.mjs` 補一列合成資料並執行該演練；在 `scripts/schema/er-diagram.mjs` 的 `groups` 加上資料表後重新產生 ER 圖（`npm test` 會檢查）。
 3. 推送 `main` 後，GitHub Actions 執行 `npm test`（只通知，不阻擋）；Cloudflare Workers Builds 同時建置、套用 migration 並 `wrangler deploy`。只有 `main` 會部署。
 4. 沒有強制 PR。功能負責人可直推自己的模組，見 [功能分工](module-ownership.md)。
 
@@ -466,6 +470,18 @@ npx wrangler@4 dev                         # http://localhost:8787，本機 D1�
 ### 公測合成資料
 
 用法、測試帳號與清除方式見 [scripts/synthetic](../scripts/synthetic/README.md)。**導入真實資料（預計 2027/1/17）前必須清除**，因為合成幹部帳號具有真實的功能權限。
+
+### 免費方案上限
+
+| 項目 | 上限 | 目前情況 |
+|---|---|---|
+| Worker CPU | 每次 HTTP 或 Cron 10ms | 停用狀態的 Cron 正式站約 3.7ms；全隊通知由轉送物件扇出，見 [notifications](../modules/notifications/README.md#百人規模與免費方案) |
+| 子請求 | 每次對外 50、Cloudflare 服務 1,000 | 排程單次約 10 多個；推播由各帳號物件分別送出 |
+| Cron Trigger | 每帳號 5 個 | 使用 1 個 |
+| Worker、Durable Object 請求 | 各每日 100,000 次 | 百人規模預估為數個百分點 |
+| D1 | 每日讀 500 萬列、寫 10 萬列，帳號合計 5GB；超過當日上限時查詢會失敗到 UTC 午夜 | 遠低於上限；避免無條件掃描大表 |
+
+數值以 [Cloudflare 官方文件](https://developers.cloudflare.com/workers/platform/limits/)為準（2026/12 查詢）。
 
 ## 6. 分工
 

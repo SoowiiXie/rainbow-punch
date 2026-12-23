@@ -5,6 +5,7 @@
 全站共用一條 `/ws`，各模組不要另建 WebSocket。只傳「某類資料更新了」的信號，資料一律由前端再向已驗權的 API 取得。
 
 - server.js：`/ws` 驗證、`realtimePublish()`、`realtimeRecheck()` 與 Durable Object `AccountRealtime`。client.js：連線、重連與事件分派。
+- 收件帳號超過 20 個時（`realtimeDirectLimit`），Worker 只呼叫一次名為 `relay` 的轉送物件，由它逐一送出，避免超過免費方案每次 10ms 的 CPU。
 - 綁定 `REALTIME` 在 wrangler.jsonc。沒有綁定或服務異常時，網站與通知照常以 HTTP 運作。
 - 測試 npm run test:notifications（假 Durable Object）；改動連線行為時，另用 `npx wrangler dev` 在本機確認。
 
@@ -42,7 +43,7 @@ document.addEventListener('rp:realtime', ({ detail }) => {
 
 以 [Durable Objects 免費方案](https://developers.cloudflare.com/durable-objects/platform/pricing/)（2026/12 查詢）為準：每日 100,000 次請求、13,000 GB-s，只能用 SQLite 型物件（目前採用）。
 
-- 每次開頁建立連線算 1 次請求，每則通知對每位收件帳號算 1 次；送往瀏覽器的訊息不計費，休眠中不計時間。
+- 每次開頁建立連線算 1 次請求，每則通知對每位收件帳號算 1 次（超過 20 人另加 1 次轉送）；送往瀏覽器的訊息不計費，休眠中不計時間。
 - 已啟用推播者，每則通知另對每台裝置送出 1 個對外請求，由該帳號的物件執行，計入同一次請求的時間。
 - 估算：100 人每天各開 30 頁約 3,000 次連線，加上通知仍約為額度的數個百分點。
 - 每次開頁另有 1 次 `/api/notifications/count`，登入者再加 1 次連上後的補查，計入 Workers 每日 100,000 次請求。

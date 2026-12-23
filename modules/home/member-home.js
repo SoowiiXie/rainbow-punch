@@ -8,12 +8,11 @@
 window.rpHome = (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const dateLabel = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '（' + '日一二三四五六'[new Date(date).getUTCDay()] + '）';
-  const theme = document.body.dataset.theme === 'campaign' ? '?theme=campaign' : '';
   const noticeLimit = 4;
   const scopes = { member: '隊內', staff: '幹部', public: '公開' };
 
   async function load() {
-    const response = await fetch('/api/me/home' + theme, { credentials: 'same-origin', cache: 'no-store' });
+    const response = await fetch('/api/me/home', { credentials: 'same-origin', cache: 'no-store' });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(body.error ?? '暫時無法載入，請重新整理。'), { status: response.status });
     return body;
@@ -28,7 +27,7 @@ window.rpHome = (() => {
       unfilled: () => `<span>還沒有確定參加的練習，有 ${next.count} 日可以填寫意願</span><a href="/training">填寫意願</a>`,
       none: () => '<span>目前沒有安排中的練習</span>',
     }[next.state]();
-    return `<p class="home-next"><span class="home-label">下一次練習</span>${line}</p><p class="home-weather"><span data-home-weather></span><a href="/river${theme}">河道監控</a></p>`;
+    return `<p class="home-next"><span class="home-label">下一次練習</span>${line}</p><p class="home-weather"><span data-home-weather></span><a href="/river">河道監控</a></p>`;
   }
   // 沿用河道監控的氣象來源；沒有對應地點或預報時只留河道監控入口。同一次練習不重複查詢。
   let forecast = null;
@@ -79,7 +78,7 @@ ${items.length > 2 ? '<div class="home-slide"><button type="button" class="subtl
   }
 
   const features = member => `<h2>所有功能</h2><div class="admin-actions">${[...(member ? [['/training', '練習意願'], ['/activities', '活動'], ['/dispatch', '我的船次'], ['/calendar', '行事曆'], ['/attendance', '我的出席'], ['/fees', '我的繳費'], ['/race-entry', '我的賽事與補件']] : [['/activities', '活動']]), ['/members', member ? '個人資料與帳號' : '帳號設定'], ['/river', '河道監控與天氣']]
-    .map(([url, label]) => `<a class="button subtle" href="${url}${theme}">${label}</a>`).join('')}</div>`;
+    .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
 
   async function mount(root) {
     const data = await load();

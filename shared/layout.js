@@ -32,8 +32,8 @@ const navIcons = {
 };
 
 const bellIcon = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10Zm4 9.5a2.2 2.2 0 0 0 4 0"/></svg>';
-const teamMark = '<img class="brand-mark" src="/campaign/rainbow-punch-logo.png" width="171" height="168" alt="">';
-const loadingBoatSrc = '/campaign/loading-dragon-boat.svg?v=2';
+const teamMark = '<img class="brand-mark" src="/brand/rainbow-punch-logo.png" width="171" height="168" alt="">';
+const loadingBoatSrc = '/brand/loading-dragon-boat.svg?v=2';
 
 function siteLoading(message, navigation = false) {
   return `<div class="site-loading${navigation ? ' site-loading-navigation' : ''}" role="status"${navigation ? ' id="site-navigation-loading" hidden' : ''}>
@@ -51,45 +51,38 @@ function navItem(href, label, icon, current, attributes = '') {
 const memberSection = ['/home', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
 
 // 個人選單：所有隊員功能、公開首頁與登出。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
-function accountMenu(path, theme, viewer, homeHref) {
+function accountMenu(path, viewer) {
   const link = (href, label, current) => `<a href="${href}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="個人選單"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
-<div class="account-panel">${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav, campaignNav }) => link(themedUrl(url, theme), theme === 'campaign' ? campaignNav ?? nav : nav, url === path)).join('')}
-${link(homeHref, '公開首頁', path === '/' || path === homeHref)}<button type="button" class="subtle" data-account-logout>登出</button><p data-account-status role="status"></p></div></details>`;
+<div class="account-panel">${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, nav, url === path)).join('')}
+${link('/official', '公開首頁', ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>登出</button><p data-account-status role="status"></p></div></details>`;
 }
 
-function shell(title, body, path, theme, script = '', viewer = 'guest') {
-  const campaign = theme === 'campaign';
-  const homeHref = campaign ? '/campaign' : '/official';
-  const campaignShare = campaign && path !== '/';
+function shell(title, body, path, script = '', viewer = 'guest') {
   const shareTitle = path === '/' ? '彩虹重擊 Rainbow Punch' : title;
-  const description = campaignShare ? '槳晚安競選總部，彩虹重擊的個人趣味創作。' :
-    '彩虹重擊 Rainbow Punch 龍舟隊。一起划槳，一起前進。查看最新公告、活動與隊務服務。';
-  const ogImage = campaignShare ? '/campaign/rainbow-encore-logo.png' : '/team-logo.png';
-  const shareTheme = campaignShare && path !== '/campaign' ? 'campaign' : 'official';
-  const shareUrl = publicSiteOrigin + themedUrl(path, shareTheme);
+  const description = '彩虹重擊 Rainbow Punch 龍舟隊。一起划槳，一起前進。查看最新公告、活動與隊務服務。';
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${description}">
 <meta property="og:type" content="website"><meta property="og:title" content="${shareTitle}">
-<meta property="og:description" content="${description}"><meta property="og:url" content="${shareUrl}">
-<meta property="og:image" content="${publicSiteOrigin}${ogImage}">
-<meta name="theme-color" content="${path === '/central' ? '#171743' : campaign ? '#0879C9' : '#102C49'}"><link rel="icon" type="image/png" href="/campaign/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
+<meta property="og:description" content="${description}"><meta property="og:url" content="${publicSiteOrigin + path}">
+<meta property="og:image" content="${publicSiteOrigin}/team-logo.png">
+<meta name="theme-color" content="${path === '/central' ? '#171743' : '#102C49'}"><link rel="icon" type="image/png" href="/brand/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icon-180.png"><meta name="apple-mobile-web-app-title" content="隊務">
-<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body data-theme="${theme}"${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
+<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">跳至主要內容</a>
 <header class="top" data-level="${viewer}"><div class="wrap top-inner">
-<a class="brand" href="${homeHref}" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
-<nav aria-label="網站導覽">${navItem(homeHref, campaign ? '競選總部' : '首頁', navIcons.home, path === '/' || path === homeHref, viewerAttribute(viewer, 'guest', true))}
-${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, viewer: minimum, bar, nav, guestNav, campaignNav }) => {
-  const label = guestNav ? `<span${viewerAttribute(viewer, 'guest', true)}>${guestNav}</span><span${viewerAttribute(viewer, 'member')}>${nav}</span>` : campaign ? campaignNav ?? nav : nav;
+<a class="brand" href="/official" aria-label="彩虹重擊首頁">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
+<nav aria-label="網站導覽">${navItem('/official', '首頁', navIcons.home, ['/', '/official'].includes(path), viewerAttribute(viewer, 'guest', true))}
+${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, viewer: minimum, bar, nav, guestNav }) => {
+  const label = guestNav ? `<span${viewerAttribute(viewer, 'guest', true)}>${guestNav}</span><span${viewerAttribute(viewer, 'member')}>${nav}</span>` : nav;
   // 登入後的頁首只有「隊員專區」與「幹部後台」；隊員的各功能頁都算在隊員專區之下。
   const current = url === '/home' ? memberSection.includes(path) : url === path;
-  return navItem(themedUrl(url, theme), label, navIcons[url], current, viewerAttribute(viewer, minimum, !bar));
+  return navItem(url, label, navIcons[url], current, viewerAttribute(viewer, minimum, !bar));
 }).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a>
 <a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}LINE Bot</a></nav>
 <div class="notifications" data-notifications hidden><button type="button" aria-label="通知" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="通知清單" hidden></div></div>
-${accountMenu(path, theme, viewer, homeHref)}</div></header>
+${accountMenu(path, viewer)}</div></header>
 ${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>
@@ -109,7 +102,6 @@ ${body}${siteLoading('正在切換頁面…', true)}<footer><div class="wrap foo
 <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 1C12 7.075 16.925 12 23 12C16.925 12 12 16.925 12 23C12 16.925 7.075 12 1 12C7.075 12 12 7.075 12 1Z"/></svg>Gemini</a>
 <a href="https://developers.line.biz/en/services/messaging-api/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>LINE</a>
 </div></div>
-${campaign ? '<p>本頁為個人創作的非官方趣味頁面，與彩虹重擊龍舟隊的正式立場及真實政治選舉無關。</p>' : ''}
 </div></footer></body></html>`;
 }
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import worker from '../dist/server/index.js';
 
@@ -74,8 +74,8 @@ assert.equal(timers.size,0);
 
 const names=['dajia','pb113','pb048','unknown'];
 const cameras=names.map(id=>({id,name:id,location:'合成碼頭',mode:'link',watch_url:'https://example.invalid/watch'}));
-const DB={prepare(){return {bind(){return this},first(){return {value:JSON.stringify({default_home_theme:'official',campaign_enabled:true})}},all(){return {results:cameras}}}}};
-for (const path of ['/river','/river?theme=campaign']){
+const DB={prepare(){return {bind(){return this},first(){return null},all(){return {results:cameras}}}}};
+for (const path of ['/river']){
   const response=await worker.fetch(new Request('https://test.example'+path),{DB});
   assert.equal(response.status,200);
   assert.match(response.headers.get('Content-Security-Policy'), /connect-src 'self' wss:\/\/test\.example https:\/\/api.open-meteo.com/);
@@ -93,7 +93,6 @@ for (const path of ['/river','/river?theme=campaign']){
     assert.match(card,/外部觀看/);
   }
   assert.match(html,/Open-Meteo（CC BY 4.0）/);
-  if(process.argv.includes('--preview') && path==='/river') await writeFile('../rainbow-campaign-v9-preview/dist/home.html',html);
 }
 const pageWithoutCameraRead = await worker.fetch(new Request('https://test.example/river'), { DB: {
   prepare(query) {
@@ -105,7 +104,7 @@ assert.equal(pageWithoutCameraRead.status, 200);
 assert.match(await pageWithoutCameraRead.text(), /data-river-loading/);
 const fallback=await worker.fetch(new Request('https://test.example/river?view=full'),{DB});
 assert.match(await fallback.text(),/data-weather-lat=/);
-console.log('Verified camera routing, batching and units, midnight precipitation, visible-only scheduling, stale fallback and matching CSP in both themes.');
+console.log('Verified camera routing, batching and units, midnight precipitation, visible-only scheduling, stale fallback and matching CSP.');
 
 // 隊員首頁使用的單日預報：有時段只看該時段，沒有時段看全天；只查一個地點。
 const forecastSource = conditions + await readFile(new URL('../modules/river/forecast.js', import.meta.url), 'utf8');

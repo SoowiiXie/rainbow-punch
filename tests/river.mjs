@@ -119,7 +119,6 @@ assert.equal(data.publications[0].data.boat.seats[0].weight, 65);
 assert.deepEqual(Object.keys(data.accounts[0]).sort(), ['active','created_at','id','position','role','updated_at','username','version']);
 assert.ok(data.auditLog.some(log => log.action === 'river.updated'));
 assert.deepEqual(data.settings, {
-  default_home_theme:'official', campaign_enabled:false, theme_version:1, theme_updated_at:null,
   'dispatch.sheet':{id:'demo-sheet',range:'合成表!A1:B2'},
 });
 assert.doesNotMatch(JSON.stringify(data), /password_hash|token_hash|must_change|SYNTHETIC_|pbkdf2/);
@@ -138,7 +137,7 @@ const toolRequest = (name, args) => ({ jsonrpc:'2.0', id:1, method:'tools/call',
 await call('/mcp', 401, toolRequest('site_query', { section:'overview' }));
 await call('/mcp', 403, toolRequest('site_query', { section:'overview' }), null, null, 'other@example.invalid');
 const listed = await call('/mcp', 200, { jsonrpc:'2.0', id:1, method:'tools/list' });
-assert.equal(listed.result.result.tools.length, 13);
+assert.equal(listed.result.result.tools.length, 12);
 for (const name of ['race_query', 'race_manage', 'fee_query', 'fee_manage']) assert.ok(listed.result.result.tools.some(tool => tool.name === name));
 async function mcp(name, args, errorStatus) {
   const { result: rpc } = await call('/mcp', 200, toolRequest(name, args), null, null, env.RP_MCP_OWNER_EMAIL);

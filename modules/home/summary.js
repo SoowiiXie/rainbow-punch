@@ -39,12 +39,11 @@ async function nextPracticeWithPlace(env, memberId, now) {
 }
 
 // GET /api/me/home：登入即可使用；沒有連結隊員主檔的帳號只有公告與活動。單一來源失敗時該欄為 null，其他照常。
-async function homeSummary(env, account, wantedTheme) {
+async function homeSummary(env, account) {
   const db = env.DB;
   const memberId = account.member_id ?? null;
   const now = timestamp();
-  const theme = wantedTheme === 'campaign' && (await readThemes(db)).campaign_enabled ? 'campaign' : 'official';
-  const sources = { notices: visibleNotices(db, theme, account), activities: memberActivities(db, memberId, now), ...(memberId ? { fees: feeSummary(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
+  const sources = { notices: visibleNotices(db, account), activities: memberActivities(db, memberId, now), ...(memberId ? { fees: feeSummary(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
   const [personal, ...results] = await Promise.allSettled([selfReminders(db, account), ...Object.values(sources)]);
   if (personal.reason) throw personal.reason;
   const values = Object.fromEntries(Object.keys(sources).map((key, index) => [key, results[index].value ?? null]));

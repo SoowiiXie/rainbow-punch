@@ -154,13 +154,12 @@ function riverCameraContent(cameras, origin) {
   '<p class="empty">目前沒有啟用的攝影機來源。</p>') + weatherCredit;
 }
 
-function riverPage(cameras, origin, theme) {
-  const full = themedUrl('/river', theme, 'view=full');
+function riverPage(cameras, origin) {
   return `<main id="main"><div class="dispatch-hero"><div class="wrap"><p class="kicker">彩虹重擊龍舟隊</p>
-  <h1>${theme === 'campaign' ? '智慧河道監控中心' : '河道監控'}</h1><p>河道影像僅供環境參考，不代表練習安全判定。</p></div></div>
+  <h1>河道監控</h1><p>河道影像僅供環境參考，不代表練習安全判定。</p></div></div>
   <div class="wrap dispatch-content river-list"${cameras ? '' : ' data-river-loading aria-busy="true"'}>
   ${cameras ? riverCameraContent(cameras, origin) :
-    siteLoading('正在載入河道資訊…') + `<p class="river-list-fallback"><a href="${escapeHtml(full)}">直接開啟攝影機清單</a></p>`}
+    siteLoading('正在載入河道資訊…') + `<p class="river-list-fallback"><a href="/river?view=full">直接開啟攝影機清單</a></p>`}
   </div></main>`;
 }
 

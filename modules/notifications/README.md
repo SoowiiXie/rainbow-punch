@@ -74,6 +74,23 @@ await notify(env, {
 | 單次上限 | 一次最多新增約 300 則，其餘下一次處理，避免超過免費方案的單次限制 |
 | 執行摘要 | `schedule.last_run`：時間、類型、筆數，沒有收件人；空執行最多每小時寫一次。每次執行的紀錄在 Cloudflare 的 Cron 記錄 |
 
+### 百人規模與免費方案
+
+`npm run test:load` 以 150 人、每人 3 台裝置、同時到期的 3 個事件（450 人次）執行，推播為模擬：
+
+| 項目 | 結果 | 免費方案上限 |
+|---|---|---|
+| 排程單次的 D1 查詢 | 9～10 次，不隨人數增加 | 每次 1,000 個 Cloudflare 服務子請求 |
+| 排程直接呼叫的 Durable Object | 每個事件 1 次（由轉送物件送出） | 同上 |
+| 轉送物件喚醒的帳號物件 | 每個事件等於收件人數，單次執行合計約 300 | 同上，各物件自己計算 |
+| 每個帳號物件的推播 | 最多 10 台裝置 | 每次 50 個對外請求 |
+| 分批 | 第一次 300 則、15 分鐘後 150 則，沒有重複 | — |
+
+- 7-9 前由 Worker 逐一呼叫物件：本機 workerd 量測 300 人次約 30～37ms，超過免費方案每次 10ms CPU，可能只寫入通知而漏送部分推播。改為轉送後不再隨人數增加，本機約 10～13ms（含模擬器本身的開銷，空執行約 3.5ms）。
+- **本機數字不等於正式環境**。啟用自動通知或第一次發布給全隊後，請到 Cloudflare 的 Worker Metrics 看 CPU 與 `exceededCpu`；若仍偶爾超過，先調低 `scheduleRecipientLimit`。
+- 單一事件不拆批：收件人超過 300 時仍會一次處理完該事件。隊伍約 100 人，尚有餘裕。
+- 每日用量：全隊 100 人、一天 10 則通知約 1,000 次 Durable Object 請求，遠低於每日 100,000 次。
+
 ### 接入新的來源
 
 1. 在自己的模組寫一個函式，回傳**這次到期**的事件：
@@ -110,13 +127,13 @@ async function feeScheduledNotices(db, window) {
 | `activity.*` | 活動發布、異動、取消、恢復，幹部代為報名或取消 | modules/activities/ |
 | `practice.opening`、`practice.closing` | 排程：到達預設開放時間；截止前 24 小時提醒未填寫與尚未確定者。同一時間開放、同一天截止的日期各合併一則 | modules/training/scheduled.js |
 | `activity.opening`、`activity.closing` | 排程：到達報名開放時間；截止前 24 小時提醒未回覆者。賽事與活動共用，只發一次 | modules/activities/scheduled.js |
+| `dispatch.published`、`dispatch.changed` | 船次公布、異動或取消公布，只通知該船已對應的隊員 | modules/dispatch/published.js |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
 
 待各模組接入（觸發條件由負責人決定）：
 
 | 模組 | 預計事件 |
 |---|---|
-| 排船（已接入） | `dispatch.published` 船次已公布、`dispatch.changed` 船次異動或取消公布 |
 | 出席 | 出席紀錄及相關提醒 |
 | 賽事 | 缺件、比賽異動（加入名單已完成） |
 | 財務 | 入帳確認、適當催繳（繳費登記已完成；依時間觸發的接[排程通知](#排程通知)） |
@@ -136,7 +153,7 @@ async function feeScheduledNotices(db, window) {
 - 登出即移除該裝置；同一瀏覽器換帳號登入時，舊帳號的訂閱會移除，新帳號須自己啟用。登入逾時不影響推播。
 - 帳號停用、改密碼、權限移除後立即停止推播；同一人在該裝置重新登入即恢復。推播服務回覆 404／410 時自動刪除該筆。
 - 只接受 Chrome／Edge／Firefox／Safari 的推播服務網址，避免伺服器被指使連線到任意網址。不自動重試；裝置離線時只保留最新一則，最多一天。
-- 由各帳號的 Durable Object 傳送，因此全隊通知不會撞到單次請求的 CPU 與對外連線上限。
+- 由各帳號的 Durable Object 傳送，人數多時再由轉送物件逐一喚醒，因此全隊通知不會撞到單次請求的 CPU 與對外連線上限。
 - Service Worker 沒有 `fetch` 事件、不使用 Cache，不會快取頁面、程式或私人資料。日後不要加入離線快取。
 
 ### PWA

@@ -1,15 +1,14 @@
 # 彩虹重擊 2.0｜第七階段資料庫及跨模組契約
 
-2026/12/22，GPT／阿水規劃。7-1（`drizzle/0033`）、7-2（`drizzle/0034`）已實作，其餘仍是待逐階段實作的設計。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
+2026/12/22，GPT／阿水規劃。7-1～7-8.5 已全部實作（`drizzle/0033`～`0036`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
 
-## A. ER Diagram（新表與既有表的關聯）
+## A. 關聯摘要（第七階段新表與既有表）
 
 ```mermaid
 erDiagram
   seasons ||--o{ practice_days : "包含"
   practice_days ||--o{ practice_intentions : "每人每日"
   practice_days ||--o{ practice_intention_exceptions : "個別重開"
-  practice_days |o--o{ dispatch_practices : "日內時段／舊資料可空"
   dispatch_practices ||--o{ dispatch_boats : "既有船次"
   dispatch_boats |o--o{ dispatch_publications : "發布快照"
   practice_days ||--o{ practice_attendance : "每人每日"
@@ -24,10 +23,9 @@ erDiagram
   race_events ||--o{ race_entries : "既有賽事名單"
   dispatch_members ||--o{ race_entries : "現有參賽關聯"
   race_events ||--o{ race_officers : "既有單場賽務"
-  notice_categories |o--o{ notices : "公告分類"
 ```
 
-座位仍在 dispatch_boats.seats 及發布快照 JSON（memberId 沒有 SQL 外鍵）；不為第一版另建 seat 資料表。calendar 是查詢整合，沒有獨立持久化表。帳號、角色、主檔、繳費、通知、推播不重建。
+練習日與排船場次以日期對應、公告以名稱對應分類，兩者都沒有外鍵，因此不在圖中。座位仍在 dispatch_boats.seats 及發布快照 JSON（memberId 沒有 SQL 外鍵）；不為第一版另建 seat 資料表。calendar 是查詢整合，沒有獨立持久化表。帳號、角色、主檔、繳費、通知、推播不重建。
 
 ## B. Schema 規劃
 

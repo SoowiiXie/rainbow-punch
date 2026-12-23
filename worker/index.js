@@ -2,11 +2,7 @@ async function api(request, env, url) {
   const db = env.DB;
   const path = url.pathname;
   const method = request.method;
-  if (path === '/api/notices' && method === 'GET') {
-    const requested = url.searchParams.get('theme');
-    const theme = requested === 'campaign' && (await readThemes(db)).campaign_enabled ? 'campaign' : 'official';
-    return json({ notices: await visibleNotices(db, theme, await getSession(db, request)) });
-  }
+  if (path === '/api/notices' && method === 'GET') return json({ notices: await visibleNotices(db, await getSession(db, request)) });
   if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
   if (path === '/api/river/cards' && method === 'GET') return json({
     html: riverCameraContent(await cameraList(env, true), url.origin),
@@ -44,12 +40,6 @@ async function api(request, env, url) {
     return lineLoginUnlink(db, account);
   }
   if (path === '/api/admin/schedule') return scheduleApi(request, db, method, account);
-  if (path === '/api/admin/theme') {
-    requirePermission(account, 'administration');
-    if (method === 'GET') return json(themeView(await readThemes(db)));
-    if (method === 'PATCH') return json(await writeThemes(db, await bodyOf(request), account));
-    throw new RequestError(405, '此操作不適用。');
-  }
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
   if (profilePurge) {
     requireValue(account.role === 'super', 403, '僅超級管理員可管理隊員資料。');

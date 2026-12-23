@@ -90,7 +90,6 @@ const post = (fields, status = 201) => owner.json('/api/admin/notices', status, 
 await post({ title: '未指定' });
 await post({ title: '公開', viewer_scope: 'public' });
 await post({ title: '幹部', viewer_scope: 'staff', pinned: true });
-await post({ title: '競選隊內', viewer_scope: 'member', audience: 'campaign' });
 await post({ title: '未來隊內', publish_date: '2999-01-01' });
 await post({ title: '停用隊內', visible: false });
 await post({ title: '錯誤', viewer_scope: 'everyone' }, 400);
@@ -100,13 +99,10 @@ assert.deepEqual(await titles(visitor), ['公開', '既有公告']);
 assert.deepEqual((await titles(member)).sort(), ['公開', '既有公告', '未指定'].sort());
 assert.deepEqual((await titles(plain)).slice(0, 1), ['幹部'], '置頂在前；沒有功能權限的幹部也看得到');
 assert.equal((await titles(plain)).length, 4);
-db.prepare("INSERT INTO site_settings(key,value) VALUES ('home_theme',?)").run(JSON.stringify({ default_home_theme: 'official', campaign_enabled: true, version: 1, updated_at: null }));
-assert.ok(!(await titles(visitor, '/api/notices?theme=campaign')).includes('競選隊內'));
-assert.ok(!(await titles(member)).includes('競選隊內'), '主題與可見範圍各自判斷');
-for (const path of ['/', '/official', '/campaign']) {
+for (const path of ['/', '/official']) {
   const html = await (await visitor.raw(path)).text();
   assert.match(html, /公開/);
-  assert.doesNotMatch(html, /未指定|幹部公告|隊內公告|競選隊內|未來隊內|停用隊內/, path);
+  assert.doesNotMatch(html, /未指定|幹部公告|隊內公告|未來隊內|停用隊內/, path);
 }
 assert.doesNotMatch(await (await member.raw('/official')).text(), /幹部公告/);
 assert.match(await (await plain.raw('/official')).text(), /幹部公告/);

@@ -84,7 +84,7 @@ assert.deepEqual([me.role, me.memberId], ['member', syntheticId('member', 1)]);
 
 // member 打任何後台 API 都是 403，且不能自行解除 LINE。
 const id = '00000000-0000-4000-8000-000000000000';
-for (const path of ['theme', 'accounts', 'audit', 'notices', 'river', 'export', 'races', 'races/' + id, 'races/' + id + '/entries',
+for (const path of ['schedule', 'accounts', 'audit', 'notices', 'river', 'export', 'races', 'races/' + id, 'races/' + id + '/entries',
   'races/' + id + '/fields', 'races/' + id + '/officers', 'races/' + id + '/export', 'races/seed-demo', 'member-profiles',
   'member-profiles/real', 'member-profiles/real/races', 'member-profiles/real/attachments', 'member-profiles/real/line-binding',
   'fees', 'fees/settings', 'fees/' + id + '/export', 'fees/' + id + '/entries/real/proof', 'dispatch/state', 'dispatch/members']) {

@@ -18,8 +18,8 @@ for (const [binding, paths] of Object.entries(manifest.assets)) {
   appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(script) + ';\n');
 }
 const imageTypes = { png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp' };
-// web/campaign 為主題美術；web/app 為加入主畫面與系統通知用的中性圖示。
-for (const [binding, folder] of [['campaignAssets', '/web/campaign/'], ['appAssets', '/web/app/']]) {
+// web/brand 為隊徽與載入圖示；web/app 為加入主畫面與系統通知用的中性圖示。
+for (const [binding, folder] of [['brandAssets', '/web/brand/'], ['appAssets', '/web/app/']]) {
   const images = Object.fromEntries(readdirSync(root + folder).map(name => {
     const type = imageTypes[name.split('.').pop()];
     if (!type) throw new Error('Unsupported image asset: ' + folder + name);

@@ -2,15 +2,15 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段進度（2026/12/23）：7-1～7-8.5 已完成，本文件已更新；7-9 整合與交接待執行。同船公布與出席的規格見 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)、[開發計畫](v2-stage7-development-plan.md)。training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-9）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
 | 功能 | 接手文件 | 網站／介面 | 測試 |
 |---|---|---|---|
-| 首頁與主題 | [home](../modules/home/README.md) | /、/official、/campaign、/home | tests/home.mjs、tests/themes.mjs、tests/portal.mjs |
-| 公告 | [notices](../modules/notices/README.md) | 首頁、/home、/central | tests/portal.mjs、tests/themes.mjs、tests/river.mjs |
-| 賽季、練習日與意願 | [training](../modules/training/README.md) | /training、/central | tests/training.mjs |
+| 首頁 | [home](../modules/home/README.md) | /、/official、/home | tests/home.mjs、tests/site.mjs、tests/portal.mjs |
+| 公告 | [notices](../modules/notices/README.md) | 首頁、/home、/central | tests/portal.mjs、tests/site.mjs、tests/river.mjs |
+| 賽季、練習意願、出席與出席率 | [training](../modules/training/README.md) | /training、/attendance、/central | tests/training.mjs、tests/attendance.mjs、tests/attendance-stats.mjs |
 | 個人行事曆 | [calendar](../modules/calendar/README.md) | /calendar | tests/calendar.mjs |
 | 活動與報名 | [activities](../modules/activities/README.md) | /activities、/central | tests/activities.mjs |
 | 排船 | [dispatch](../modules/dispatch/README.md) | /dispatch、/central | tests/dispatch.mjs、tests/lineup.mjs |
@@ -18,14 +18,16 @@
 | 賽事及補件 | [races](../modules/races/README.md) | /central、/race-entry | tests/races.mjs、tests/portal.mjs |
 | 財務／隊員繳費 | [fees](../modules/fees/README.md) | /fees、/central | tests/fees.mjs |
 | 河道及天氣 | [river](../modules/river/README.md) | /river、/central | tests/river.mjs、tests/river-weather.mjs |
-| LINE Bot | [line](../modules/line/README.md) | /line/webhook | tests/line.mjs |
-| 登入、帳號與權限 | [auth](../auth/README.md) | /central、/api/session、/line/login、/reset-password | tests/portal.mjs、tests/permissions.mjs、tests/accounts.mjs、tests/line-login.mjs、tests/river.mjs、tests/themes.mjs |
+| LINE Bot | [line](../modules/line/README.md) | /line/webhook | tests/line.mjs、tests/line-training.mjs |
+| 登入、帳號與權限 | [auth](../auth/README.md) | /central、/api/session、/line/login、/reset-password | tests/portal.mjs、tests/permissions.mjs、tests/accounts.mjs、tests/line-login.mjs、tests/river.mjs、tests/site.mjs |
 | 站內通知、排程通知、背景推播與 PWA | [notifications](../modules/notifications/README.md) | 全站頁首鈴鐺、/api/notifications、/api/push、/sw.js、/manifest.webmanifest、/central（自動通知） | tests/notifications.mjs、tests/push.mjs、tests/schedule.mjs |
 | 即時事件 WebSocket | [realtime](../modules/realtime/README.md) | /ws | tests/notifications.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/river.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md) | /mcp、/_sites/mcp | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
-| 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/themes.mjs、tests/beta-data.mjs |
+| 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/site.mjs、tests/beta-data.mjs |
+| 跨模組整合與負載 | [驗收清單](v2-acceptance-checklist.md) | — | tests/integration.mjs、tests/load.mjs |
+| 資料表 ER 圖 | [ER 圖](v2-er-diagram.md)（由 `scripts/schema/er-diagram.mjs` 產生） | 指令列 | npm run test:schema |
 | 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs |
 
 ## 架構與分工
@@ -38,7 +40,7 @@
 - `scripts/source-manifest.json` 定義後端與前端組裝順序。維持現有串接式建置，並非各檔獨立 ES module；同一 bundle 的共用函式／常數不可重複命名。新增 JS 檔須放入相應 manifest 清單；不要直接修改生成的 dist。
 - `scripts/backup/` 為站主私人完整備份與還原工具（不進建置結果），見 [備份與還原](backup-restore.md)。展示版建置在分支 `demo/sites-port`，不併入 main。
 - `web/app/` 為加入主畫面與系統通知用的中性圖示，不得放入隊名、彩虹或吉祥物。
-- `web/campaign/` 保留既有美術素材及授權範圍；只能放 PNG、SVG、WebP，建置會掃描整個資料夾，放入 README.md 等其他格式會使建置失敗，素材說明見 [campaign-assets.md](campaign-assets.md)。`shared/site.css` 為全站共用 CSS。公開靜態資源 URL 如 /admin.js、/fees.js、/site.css 不變。
+- `web/brand/` 為隊徽與載入圖示，不在 MIT 授權範圍；只能放 PNG、SVG、WebP，建置會掃描整個資料夾，放入 README.md 等其他格式會使建置失敗，素材說明見 [brand-assets.md](brand-assets.md)。`shared/site.css` 為全站共用 CSS。公開靜態資源 URL 如 /admin.js、/fees.js、/site.css 不變。
 - `drizzle/` 仍集中保存依序執行的 DDL；不得將已部署 migration 移入模組或改號。新增 migration 由站主統一處理，見 [功能負責人與直推規範](module-ownership.md)。資料表與 R2 跨功能關聯見各模組說明。
 
 ## 跨模組相依
@@ -55,10 +57,10 @@
 | 個人行事曆 calendar | `calendarProviders`（新增來源）、`calendarExport()`（活動詳情使用）、前端 `window.rpCalendar.mount()`；沒有資料表。使用 training 的 `memberTrainingDays()` 與意願 API、activities 的 `memberActivityEvents()` | 活動、排船、隊員首頁 | test:calendar、test:activities |
 | LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴各模組的共用函式：7-8 起另使用 home `nextPractice()`、training `memberTrainingDays()`／`memberSeasonAttendance()`／`markAttendance()`、activities `memberActivities()`、calendar `calendarEntries()`；群組點名設定在 `site_settings` 的 `line.attendance_group:*` | 登入、訓練 | test:line、test:line-training、test:line-login |
 | 賽事 races | `race_events`、`race_entries`、`race_officers`、`race_links`；名單只能用 `saveRaceRoster()` 寫入；`ownRaces()`／`raceReminder()` 供隊員首頁與 LINE Bot；`raceLinkOf()` 供註冊流程 | 活動、隊員、MCP、首頁提醒、登入、LINE | test:races、test:activities、test:portal、test:line |
-| 公告 notices | `notices`、`notice_categories`、`visibleNotices(db, theme, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:themes、test:line |
+| 公告 notices | `notices`、`notice_categories`、`visibleNotices(db, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:site、test:line |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`）；`homeSummary()` 使用 fees `feeSummary()`、activities `memberActivities()` 與 `rpActivityCards`、training `memberTrainingDays()`、dispatch `memberPublications()`、notices `visibleNotices()`、river `riverForecastPlace()`，以及三個前端元件 | 訓練、繳費、賽事、LINE Bot「我的提醒」 | test:home、test:portal、test:line |
 | 河道 river | `river_cameras`、`cameraList()`、`riverWeatherLocations`、`riverWeatherConditions`、`riverForecastPlace()`、`riverDayForecast()` | LINE（天氣）、隊員首頁、MCP、匯出 | test:river、test:river-weather、test:line、test:home |
-| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練、活動呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`scheduledNotices`（排程來源，目前有訓練與活動）、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push |
+| 站內通知 notifications | `notify(env, …)`（目前由賽事、繳費、訓練、活動、排船呼叫）、`permissionAccounts()`、`staffAccounts()`、`activeMemberAccounts()`、`scheduledNotices`（排程來源，目前有訓練與活動）、`pushToAccount()`（由 realtime 呼叫）、`pushRemoveSession()`（登出）、`notifications` 與 `push_subscriptions` 資料表 | 賽事、繳費、即時事件、登出、全站頁首 | test:notifications、test:push、test:schedule、test:load |
 | 即時事件 realtime | `realtimePublish()`、`realtimeRecheck()`、`background()`；前端事件 `rp:realtime`、`rp:session`；wrangler.jsonc 的 `REALTIME` 綁定 | 通知、登入（登出、改密碼、帳號管理）、日後排船與公告 | test:notifications |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
 | 共用介面 shared | `shared/time.js`（台灣日期時間）、`shared/categories.js` 與 `category-admin.js`（公告、活動分類）、`shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |

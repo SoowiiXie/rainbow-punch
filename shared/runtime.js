@@ -1,3 +1,4 @@
+const publicSiteOrigin = 'https://rainbow-punch.e64009117.workers.dev'; // 換網域時一併更新，見 docs/v2-architecture.md
 const encoder = new TextEncoder();
 const cookieName = '__Host-rp_session';
 const sessionLifetime = 12 * 60 * 60 * 1000;

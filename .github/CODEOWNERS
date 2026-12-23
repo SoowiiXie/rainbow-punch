@@ -35,18 +35,18 @@
 /modules/recruitment/ @kyletseng9681-alt
 /modules/rooms/ @kyletseng9681-alt
 /modules/meetings/ @kyletseng9681-alt
-/web/campaign/ @kyletseng9681-alt
+/web/brand/ @kyletseng9681-alt
 # 視覺、樣式、文案由子賢直接修改；共用函式、路由與介面契約變更先協調（見 docs/module-ownership.md）
 /shared/layout.js @kyletseng9681-alt
 /shared/site.css @kyletseng9681-alt
 /shared/page-shell.js @kyletseng9681-alt
 /shared/navigation.js @kyletseng9681-alt
-/tests/themes.mjs @kyletseng9681-alt
+/tests/site.mjs @kyletseng9681-alt
 /tests/river.mjs @kyletseng9681-alt
 /tests/river-weather.mjs @kyletseng9681-alt
 /docs/race-registration-meeting-proposal.md @kyletseng9681-alt
 /docs/meetings/ @kyletseng9681-alt
-/docs/campaign-assets.md @kyletseng9681-alt
+/docs/brand-assets.md @kyletseng9681-alt
 /docs/images/ @kyletseng9681-alt
 # 排船預覽圖屬排船功能，後面的規則優先，故放在 docs/images/ 之後
 /docs/images/dispatch-preview.jpg @SoowiiXie

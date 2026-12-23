@@ -52,7 +52,7 @@ const lineNoticeLimit = 4;
 async function lineNotices(env, event) {
   const found = await lineAccount(env, event);
   const account = found?.active ? found : null;
-  const notices = await visibleNotices(env.DB, 'official', account);
+  const notices = await visibleNotices(env.DB, account);
   if (!notices.length) return [{ type: 'text', text: '目前沒有有效公告。' }];
   const shown = notices.slice(0, lineNoticeLimit).map(n => {
     const text = '【' + ({ member: '隊內・', staff: '幹部・' }[n.viewer_scope] ?? '') + n.category + '】' + n.title + '\n' + n.publish_date + (n.pinned ? '（置頂）' : '') + '\n' + n.body +

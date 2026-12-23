@@ -19,7 +19,7 @@
 | 3 | 封存 Rainbow Punch 1.0，建立獨立 ChatGPT Sites 展示版 | 備份與 Tag：阿水／Claude；Sites：GPT | **已完成**：1.0 封存與展示版發布（2026/12/22）；實機項目由阿水自行驗收 |
 | 4 | 2.0 帳號、外部登入身分、隊員主檔與角色關聯重新設計 | GPT 規劃／Claude 開發 | **第一階段完成**（2026/12/22，見下方） |
 | 5 | 全隊員登入／首次註冊及基本資料填寫 | GPT 規劃／Claude 開發 | **第二階段程式完成**（2026/12/22，見下方）；待阿水實機驗收 |
-| 6 | 各功能逐步導入登入與個人資料存取權限 | GPT 規劃／Claude 開發，各功能負責人協作 | **第三～六階段程式完成**（2026/12/22，見下方）；訓練與排船為第七階段 |
+| 6 | 各功能逐步導入登入與個人資料存取權限 | GPT 規劃／Claude 開發，各功能負責人協作 | **第三～六階段程式完成**（2026/12/22）；**第七階段 7-1～7-9 程式完成**（2026/12/23，見下方） |
 | 7 | 參考隊員開發版，整合新版介面及新增需求 | 阿水與資訊組協作 | 待取得原始碼、討論 |
 | 8 | 2.0 整合驗收與正式上線 | 阿水與資訊組 | 公測資料與[驗收清單](v2-acceptance-checklist.md)已備妥，待實機驗收 |
 
@@ -63,7 +63,7 @@
 - LINE Login 與原有 LINE Bot 隊員綁定是不同功能；保留既有登入方式與隊員資料，會員制度重構放在 2.0。
 - LINE Login 完成後、開始會員資料結構與介面大幅重構之前，選定實際 commit，建立 Git Tag／Release，保存原始碼、授權、文件與可重建資訊。
 - 依上方第 3 項分工，1.0 展示版已發布：https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/ 。使用獨立 D1 與合成資料，附件存於 D1，未沿用正式 R2 或服務憑證；展示版不承諾與 2.0 同步維護。
-- 原有正式站繼續使用 https://rainbow-punch.e64009117.workers.dev/ ，沿用本 Repository 與 main 部署。現有競選頁成果不變。展示版網址、Tag、Release、Sites 版本於完成後補記；展示版以保存成果為主，不承諾與 2.0 同步維護。
+- 原有正式站繼續使用 https://rainbow-punch.e64009117.workers.dev/ ，沿用本 Repository 與 main 部署。（1.0 時的）競選頁成果保存在展示站與 `v1.0.0`；2.0 已於 7-9 移除。展示版網址、Tag、Release、Sites 版本於完成後補記；展示版以保存成果為主，不承諾與 2.0 同步維護。
 
 - **展示版畫面不得因缺少設定而消失**（2026/12/22 阿水指定）：沒有憑證、外部服務或附件儲存時，按鈕、欄位、卡片與圖片位置仍須顯示；操作時提示「展示版未啟用」或原因，圖片以合成或佔位圖呈現。封存時須逐頁檢查 LINE Login／Bot、Google Sheets 匯入、照片與附件、天氣與河道影像、MCP。
 
@@ -191,7 +191,7 @@
 
 Migration 為 `drizzle/0030`。
 
-- **公告可見範圍** `notices.viewer_scope`：公開／隊內／幹部，與主題 `audience` 各自獨立。既有公告移轉為公開，新增預設隊內。由伺服器依登入身分篩選；LINE Bot 一律只給公開公告。隊員可自行註冊，隊內公告不等同已核對名冊，勿放欠費、證號或聯絡資料。目前網站沒有跑馬燈，日後新增時由 `visibleNotices()` 取得資料。
+- **公告可見範圍** `notices.viewer_scope`：公開／隊內／幹部。既有公告移轉為公開，新增預設隊內。由伺服器依登入身分篩選；LINE Bot 一律只給公開公告。隊員可自行註冊，隊內公告不等同已核對名冊，勿放欠費、證號或聯絡資料。目前網站沒有跑馬燈，日後新增時由 `visibleNotices()` 取得資料。
 - **隊員首頁** `/home`：一般隊員登入後的預設頁；幹部登入仍進後台，可從後台首頁切換。導覽與首頁卡片的「我的資料」改為「隊員首頁」。返回網址只接受 `shared/return-path.js` 列出的站內頁面。
 - **個人提醒** `/api/me/reminders`：待繳款項、賽事缺件，直接讀業務資料即時產生；新增種類見 [home](../modules/home/README.md)。
 - **賽事補件** `/race-entry`：登入後的「我的賽事」，沿用本人資料 API。舊連結只負責導引，過期、撤銷或帳號不符都不會取得資料。
@@ -331,11 +331,23 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 - **接入**：其他模組寫一個來源函式即可，見 [notifications](../modules/notifications/README.md#排程通知)。
 - **吉祥物**：正式頁面移除競選時期的六個吉祥物與貼圖入口，保留隊徽與 AI 協作署名。
 
+## 第七階段 7-9：整合、移除競選主題與交接（Claude，2026/12/23）
+
+沒有新增 migration。核心開發到此告一段落，接手入口為 [2.0 核心開發交接](v2-handoff.md)。
+
+- **整合**：同一批隊員由賽季走到統計，比對網站、行事曆、LINE 與通知一致；停用、移除權限、改綁後各入口同時失效。
+- **資源**：150 人負載測試發現全隊通知可能超過免費方案 CPU，已改為由 Durable Object 轉送。
+- **移除**：`/campaign`、首頁切換、後台設定與未使用素材；隊徽與 AI 協作署名保留，歷史資料未刪。
+- **文件**：自動產生的 [ER 圖](v2-er-diagram.md)、四位負責人的交接、Sites 待同步清單、公測前必辦與可延後事項。
+- **正式站**：自動通知維持停用；合成資料未清除、未重建；沒有發送任何測試通知。
+
 ## 後續與未完成事項
+
+完整清單見 [交接文件](v2-handoff.md#公測前必須處理)，下表記錄負責人與狀態。
 
 | 項目 | 負責 | 說明 |
 |---|---|---|
-| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **7-1 練習意願、7-2 活動與賽事報名、7-3 個人行事曆、7-4 拖曳排船與同船公布、7-5 當日出席、7-6 出席率統計、7-7 隊員首頁、7-8 LINE Bot、7-8.5 共用排程通知完成（2026/12/23），待實機驗收；下一個為 7-9 整合與交接**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
+| 第七階段：訓練、意願、活動／賽事、行事曆、排船與出席 | GPT／阿水規劃，Claude 開發 | **7-1 練習意願、7-2 活動與賽事報名、7-3 個人行事曆、7-4 拖曳排船與同船公布、7-5 當日出席、7-6 出席率統計、7-7 隊員首頁、7-8 LINE Bot、7-8.5 共用排程通知、7-9 整合與交接完成（2026/12/23），待實機驗收**，見 [需求](v2-stage7-requirements.md)、[資料庫](v2-stage7-database.md)、[逐階段計畫](v2-stage7-development-plan.md) |
 | 個資告知內容與證號保留期限 | 阿水／幹部 | 1/17 前確認；定案後將 `modules/members/privacy.js` 改為 `true` |
 | 清除公測合成資料 | 阿水／Claude | 1/17 導入真實資料前 |
 | 裝置與真實 LINE 操作驗收 | 阿水 | [驗收清單](v2-acceptance-checklist.md) |
@@ -343,19 +355,19 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 | 付費活動的費額、應收、退款 | Tom | 報名契約已備妥，見 [activities](../modules/activities/README.md)「給財務」 |
 | 行政與首頁新功能、招募 | 子賢 | 未定案 |
 | 其他隊員設計的新網站介面 | 阿水與資訊組 | 待取得 Figma 或原始碼 |
-| ChatGPT Sites 轉接站同步公告 `viewer_scope` 與 `category` | GPT | 程式端已完成，見 [mcp](../mcp/README.md) |
+| ChatGPT Sites 轉接站與外掛同步 MCP schema | GPT | 程式端已完成，項目見 [待同步清單](v2-handoff.md#sitesmcp外掛待同步gpt) |
 | 是否更換不含隊名的中性網域 | 阿水 | 目前網址含隊名英文，系統通知可能顯示；更換時需同步 LINE Callback／Webhook、`publicSiteOrigin`、MCP 轉接，已安裝的 PWA 與推播須重新設定 |
 | 啟用自動通知 | 阿水 | 7-8.5 已完成，驗收後由後台「自動通知」開啟 |
-| 競選主題頁 `/campaign` 是否關閉 | 阿水 | 目前仍開放，內容含原競選角色；後台「首頁主題」可關閉 |
+| LINE 官方帳號名稱、頭像與圖文選單 | 阿水 | 仍為「歐噴槳」品牌，是否更換未決定 |
 | 活動與賽事是否一律顯示在行事曆 | 阿水、隊長 | 目前只顯示本人已報名的 |
 | 通知保留期限 | 待決定 | 目前不自動清除 |
 | 重複隊員主檔 | 超管人工 | 尚無合併工具 |
-| 停用資料表與欄位清理 | 待排入 | `line_bindings`、`social_type`、`social_account`、舊賽事欄位表 |
+| 停用資料表與欄位清理 | 待排入 | `line_bindings`、`notices.audience`、`site_settings.home_theme`、`social_type`、`social_account`、舊賽事欄位表 |
 | 停用隊員的活動限制 | 各模組 | 繳費登記、練習意願與活動報名已限制 |
 
 ## 接手入口
 
-先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、負責模組的 README。第七階段另讀 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1～7-3 已完成，7-4～7-9 尚未實作；依阿水當次指示只做指定子階段，優先 12/29 前完成核心工程，1/10 公測、1/17 幹部發表。
+先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、[2.0 核心開發交接](v2-handoff.md)、負責模組的 README。第七階段的規則來源另見 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1～7-9 已完成；後續依阿水當次指示進行，1/10 公測、1/17 幹部發表。
 
 
 ## 第 3 項完成交接（GPT，2026/12/22）

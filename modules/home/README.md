@@ -1,11 +1,10 @@
-# 首頁與主題
+# 首頁
 
-- server.js：正式／競選首頁內容；services.js：隊務服務卡片（功能名稱與圖示）、LINE Bot 入口。
-- themes.js：首頁主題設定 API、版本與開關；admin.js / admin-actions.js：後台設定。
-- 入口 /、/official、/campaign；共用導覽、卡片文字、連結配置在 shared/page-shell.js、shared/layout.js；樣式 shared/site.css，素材 web/campaign/。修改頁尾也在 shared/layout.js。
-- 資料：site_settings、公告由 modules/notices/public.js 提供。開關競選頁不可改變公告可見範圍。
-- 2.0 起正式頁面不再使用競選時期的六個吉祥物（7-8.5）。`/campaign` 競選主題頁保持原樣，由「首頁主題」的開關決定是否開放；`web/campaign/` 的素材保留，隊徽與載入圖示仍在使用。
-- MCP theme_manage；測試 node tests/themes.mjs。
+- public.js：公開首頁 `officialHome()` 與隊務服務卡片 `serviceSection()`（功能名稱與圖示）、LINE Bot 入口。
+- 入口 /、/official、/home；共用導覽、卡片文字、連結配置在 shared/page-shell.js、shared/layout.js；樣式 shared/site.css，素材 web/brand/（[說明](../../docs/brand-assets.md)）。修改頁尾也在 shared/layout.js。
+- 公告由 modules/notices/public.js 提供，依登入身分篩選。
+- 競選主題（`/campaign`、首頁切換、後台「首頁主題」、MCP `theme_manage`）已於 7-9 移除，`/campaign` 回 404。資料庫的 `site_settings.home_theme` 與 `notices.audience` 只保留歷史資料，程式不再依它切換畫面。
+- 測試 npm run test:site、npm run test:portal。
 
 ## 隊員首頁 `/home`
 
@@ -42,7 +41,7 @@
 | 船次、月曆、出席率的內容 | `modules/dispatch/member-boats.js`、`modules/calendar/component.js`、`modules/training/stats-client.js`；獨立頁面也使用，改動兩邊都要看 |
 
 1. 同步 `main`，修改上列檔案；不要改 `dist/`。
-2. `npm run build && npm run validate && npm run test:home && npm run test:themes`。改到頁首再跑 `npm run test:beta-data`。
+2. `npm run build && npm run validate && npm run test:home && npm run test:site`。改到頁首再跑 `npm run test:beta-data`。
 3. 用手機寬度（約 390px）與桌面各看一次，不固定高度；確認沒有橫向捲動。
 4. 顯示使用者輸入的文字一律經過 `esc()`。需要新資料欄位時，請負責該資料的模組提供，不要在畫面計算費用或權限。
 

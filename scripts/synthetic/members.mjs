@@ -64,9 +64,12 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
   const accounts = "(SELECT id,CAST(substr(id,-12) AS INTEGER) AS i FROM accounts WHERE id " + glob('account') + ')';
   const roles = testAccounts.flatMap(([i, , , codes]) => codes.map(code => `(${i},'${code}')`)).join(',');
   const seats = (from, to) => `(SELECT json_group_array(json_object('side',CASE (i-${from})%2 WHEN 0 THEN 'L' ELSE 'R' END,'row',(i-${from})/2+1,'name',nickname,'nameKey',nickname,'memberId',id,'paddler','member:'||id,'weight',weight,'preference',preference,'other',json('false'),'notes','')) FROM (SELECT * FROM ${members} WHERE i BETWEEN ${from} AND ${to} ORDER BY i))`;
-  const boatDetails = name => quote(JSON.stringify({ name, rows: 10, kind: '標準龍舟', training: '耐力', coach: '模擬教練', warmup: '模擬熱身', helm: '模擬舵手', helmWeight: 70, helmPreference: 'both', notes: '' }));
+  // 甲船與已結案的歷史船由 041 任教練、042 任舵手（對應隊員 ID）；其餘只有姓名，用來測試未對應的情況。
+  const nicknameOf = i => '模擬' + '小阿大老胖甜酷快萌圓'[i % 10] + '海風浪槳豆糖虎熊魚星'[Math.floor(i / 10) % 10];
+  const crew = linked => linked && registered + unregistered >= 42 ? { coach: nicknameOf(41), coachId: syntheticId('member', 41), helm: nicknameOf(42), helmId: syntheticId('member', 42) } : { coach: '模擬教練', helm: '模擬舵手' };
+  const boatDetails = (name, linked) => quote(JSON.stringify({ name, rows: 10, kind: '標準龍舟', training: '耐力', ...crew(linked), warmup: '模擬熱身', helmWeight: 70, helmPreference: 'both', notes: '' }));
   const practice = (n, date) => `INSERT INTO dispatch_practices (id,date,venue,venue_key,starts,ends,notes) SELECT ${quote(syntheticId('practice', n))},${quote(date)},'【模擬】碼頭','【模擬】碼頭','09:00','10:30','合成測試資料' WHERE 1 ON CONFLICT(id) DO NOTHING;`;
-  const boat = (n, practiceNo, name, from, to) => `INSERT INTO dispatch_boats (id,practice_id,name_key,details,seats) SELECT ${quote(syntheticId('boat', n))},${quote(syntheticId('practice', practiceNo))},${quote(name)},${boatDetails(name)},${seats(from, to)} WHERE 1 ON CONFLICT(id) DO NOTHING;`;
+  const boat = (n, practiceNo, name, from, to, linked = false) => `INSERT INTO dispatch_boats (id,practice_id,name_key,details,seats) SELECT ${quote(syntheticId('boat', n))},${quote(syntheticId('practice', practiceNo))},${quote(name)},${boatDetails(name, linked)},${seats(from, to)} WHERE 1 ON CONFLICT(id) DO NOTHING;`;
   const publish = (n, boatNo) => [
     `INSERT INTO dispatch_publications (id,boat_id,created_at,visible,data) SELECT ${quote(syntheticId('publication', n))},b.id,${t},1,json_object('boat',json_patch(json_patch(b.details,json_object('id',b.id,'practiceId',b.practice_id,'version',b.version)),json_object('seats',json(b.seats))),'practice',json_object('id',p.id,'date',p.date,'venue',p.venue,'starts',p.starts,'ends',p.ends,'notes',p.notes)) FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id=${quote(syntheticId('boat', boatNo))} AND b.snapshot_id IS NULL ON CONFLICT(id) DO NOTHING;`,
     `UPDATE dispatch_boats SET snapshot_id=${quote(syntheticId('publication', n))},version=version+1 WHERE id=${quote(syntheticId('boat', boatNo))} AND snapshot_id IS NULL AND version=1;`];
@@ -75,8 +78,10 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
   const enroll = (raceNo, where) => `INSERT INTO race_entries (id,race_id,member_id,interest_status,group_name,created_at,updated_at) SELECT ${idSql('entry', raceNo * 1000 + '+i')},${quote(syntheticId('race', raceNo))},id,'interested',CASE i%4 WHEN 0 THEN NULL WHEN 1 THEN '公開組' WHEN 2 THEN '混合組' ELSE '女子組' END,${t},${t} FROM ${members} WHERE ${where} ON CONFLICT DO NOTHING;`;
   const fee = (n, name, amount, kind, active) => `(${quote(syntheticId('fee', n))},${quote('【模擬】' + name)},${amount},'${kind}',${active},${t},${t})`;
   const charge = (feeNo, amount, limit, paid) => `INSERT INTO fee_entries (fee_id,member_id,amount_override,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,payment_note) SELECT ${quote(syntheticId('fee', feeNo))},id,CASE WHEN i%10=0 THEN ${amount / 2} END,${t},${t},CASE WHEN ${paid} THEN ${t} END,CASE WHEN ${paid} THEN ${amount}-CASE WHEN i%9=4 THEN 100 ELSE 0 END END,CASE WHEN ${paid} THEN (SELECT id FROM fee_methods WHERE id='other') END,CASE WHEN ${paid} THEN '其他' END,CASE WHEN ${paid} THEN '合成登記，沒有證明檔' END FROM ${members} WHERE i<=${limit} ON CONFLICT DO NOTHING;`;
-  // 賽季由建立日起約 60 天，取最近 8 個週六日；截止為同一週的週三 23:59。日期已被其他賽季使用時略過。
-  const weekends = Array.from({ length: 60 }, (_, index) => day(index + 1)).filter(date => [0, 6].includes(new Date(date).getUTCDay())).slice(0, 8);
+  // 賽季由建立日前三週到之後 60 天：未來最近 8 個週六日（1–8）與過去最近 2 個（9 已完成出席、10 尚未完成）；截止為同一週的週三 23:59。日期已被其他賽季使用時略過。
+  const isWeekend = date => [0, 6].includes(new Date(date).getUTCDay());
+  const weekends = Array.from({ length: 60 }, (_, index) => day(index + 1)).filter(isWeekend).slice(0, 8);
+  const [recent, finished] = Array.from({ length: 14 }, (_, index) => day(-index - 1)).filter(isWeekend);
   const deadline = date => new Date(Date.parse(date + 'T23:59:00+08:00') - (new Date(date).getUTCDay() === 6 ? 3 : 4) * 86400000).toISOString();
   const practiceDay = (date, index) => `INSERT INTO practice_days (id,season_id,practice_date,venue,closes_at,created_at,updated_at) SELECT ${quote(syntheticId('day', index + 1))},${quote(syntheticId('season', 1))},${quote(date)},'【模擬】碼頭',${quote(deadline(date))},${t},${t} WHERE 1 ON CONFLICT DO NOTHING;`;
   // 001 全部填參加、002 全部未填、012 停用不填；其餘四種狀態都有，未註冊者大多未填。
@@ -94,9 +99,9 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
     `INSERT INTO member_profiles (member_id,contact,emergency_contact_name,emergency_contact_phone,birthday,national_id,notes,created_at,updated_at) SELECT id,'0000-000-'||printf('%03d',i),'【模擬】聯絡人'||printf('%03d',i),CASE WHEN i%5<>2 THEN '0000-111-'||printf('%03d',i) END,(1975+i%28)||'-0'||(1+i%9)||'-15',CASE WHEN i%5<>2 AND i<1000 THEN 'A20000'||printf('%03d',i)||((11-(17+i/100*3+i/10%10*2+i%10)%10)%10) END,'合成測試資料',${t},${t} FROM ${members} WHERE i%5>0 ON CONFLICT(member_id) DO NOTHING;`,
     ...(registered ? [
       `INSERT INTO accounts (id,username,position,role,member_id,active,password_hash,must_change,created_at,updated_at) SELECT ${idSql('account', 'i')},'syn-member-'||printf('%03d',i),${position},CASE WHEN ${isStaff} THEN 'admin' ELSE 'member' END,id,CASE i WHEN 11 THEN 0 ELSE 1 END,CASE WHEN ${isStaff} THEN ${quote(staffHash)} ELSE ${quote(memberHash)} END,0,${t},${t} FROM ${members} WHERE i<=${registered} ON CONFLICT(id) DO NOTHING;`,
-      `INSERT INTO account_line_logins (account_id,line_sub,line_name,line_picture,linked_at) SELECT id,'SYNTHETIC-U'||printf('%03d',i),'模擬 LINE '||printf('%03d',i),CASE WHEN i%3>0 THEN '/campaign/dragon-boat-icon.svg' END,${t} FROM ${accounts} WHERE i<=${registered} ON CONFLICT DO NOTHING;`,
+      `INSERT INTO account_line_logins (account_id,line_sub,line_name,line_picture,linked_at) SELECT id,'SYNTHETIC-U'||printf('%03d',i),'模擬 LINE '||printf('%03d',i),CASE WHEN i%3>0 THEN '/brand/dragon-boat-icon.svg' END,${t} FROM ${accounts} WHERE i<=${registered} ON CONFLICT DO NOTHING;`,
       `WITH r(i,code) AS (VALUES ${roles}) INSERT INTO account_roles (account_id,role_code) SELECT a.id,r.code FROM r JOIN ${accounts} a ON a.i=r.i JOIN accounts staff ON staff.id=a.id AND staff.role='admin' WHERE 1 ON CONFLICT DO NOTHING;`,
-      `INSERT INTO notifications (account_id,type,title,body,target_url,event_key,created_at,read_at) ${numbers(25)} SELECT a.id,'synthetic.sample','【模擬】通知 '||n.i,'合成測試資料。','/home','synthetic:'||n.i,${t},CASE WHEN n.i%3=1 THEN ${t} END FROM n JOIN ${accounts} a ON a.i=2 OR (a.i=1 AND n.i<=3) WHERE 1 ON CONFLICT DO NOTHING;`,
+      `INSERT INTO notifications (account_id,type,title,body,target_url,event_key,created_at,read_at) ${numbers(25)} SELECT a.id,CASE a.i*100+n.i WHEN 101 THEN 'practice.signup_opened' WHEN 102 THEN 'dispatch.published' WHEN 103 THEN 'activity.published' ELSE 'synthetic.sample' END,'【模擬】通知 '||n.i,'合成測試資料。',CASE a.i*100+n.i WHEN 101 THEN '/training' WHEN 102 THEN '/dispatch' WHEN 103 THEN '/activities' ELSE '/home' END,'synthetic:'||n.i,${t},CASE WHEN n.i%3=1 THEN ${t} END FROM n JOIN ${accounts} a ON a.i=2 OR (a.i=1 AND n.i<=3) WHERE 1 ON CONFLICT DO NOTHING;`,
     ] : []),
     `INSERT INTO notices (id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) SELECT * FROM (VALUES ${notice(1, 'public', '公開公告（系統公測）', '這是系統公測用的測試公告，不是正式消息。')},${notice(2, 'member', '隊內公告（系統公測）', '登入的隊員與幹部看得到。', 1)},${notice(3, 'staff', '幹部公告（系統公測）', '只有幹部看得到。')}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
     `INSERT INTO race_events (id,name,created_at,updated_at) SELECT * FROM (VALUES ${race(1, '春季邀請賽')},${race(2, '端午龍舟賽')}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
@@ -105,11 +110,14 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
     `INSERT INTO race_officers (race_id,account_id,assigned_by,created_at) SELECT ${quote(syntheticId('race', 2))},id,'synthetic',${t} FROM ${accounts} WHERE i=10 ON CONFLICT DO NOTHING;`,
     `INSERT INTO fee_items (id,name,default_amount,fee_kind,active,created_at,updated_at) SELECT * FROM (VALUES ${fee(1, '年度隊費', 1200, 'required', 1)},${fee(2, '聚餐自願報名', 600, 'voluntary', 1)},${fee(3, '已停用項目', 300, 'required', 0)}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
     charge(1, 1200, 60, 'i%3=1'), charge(2, 600, 20, 'i%4=1'), charge(3, 300, 5, '0'),
-    practice(1, day(4)), practice(2, day(11)),
-    boat(1, 1, '模擬甲船', 1, 20), boat(2, 1, '模擬乙船', 21, 38), boat(3, 2, '模擬草稿船', 1, 16),
-    ...publish(1, 1), ...publish(2, 2),
-    `INSERT INTO seasons (id,name,start_date,end_date,status,deadline_rule_json,notes,created_at,updated_at) SELECT ${quote(syntheticId('season', 1))},'【模擬】公測賽季',${quote(day(0))},${quote(day(60))},'active','{"mode":"weekly","weekday":3,"time":"23:59"}','合成測試資料',${t},${t} WHERE 1 ON CONFLICT(id) DO NOTHING;`,
-    ...weekends.map(practiceDay),
+    practice(1, weekends[0]), practice(2, weekends[2]), practice(3, finished), practice(4, recent),
+    boat(1, 1, '模擬甲船', 1, 20, true), boat(2, 1, '模擬乙船', 21, 38), boat(3, 2, '模擬草稿船', 1, 16), boat(4, 3, '模擬歷史船', 1, 20, true), boat(5, 4, '模擬待登記船', 1, 20),
+    ...publish(1, 1), ...publish(2, 2), ...publish(4, 4), ...publish(5, 5),
+    `INSERT INTO seasons (id,name,start_date,end_date,status,deadline_rule_json,notes,created_at,updated_at) SELECT ${quote(syntheticId('season', 1))},'【模擬】公測賽季',${quote(day(-21))},${quote(day(60))},'active','{"mode":"weekly","weekday":3,"time":"23:59"}','合成測試資料',${t},${t} WHERE 1 ON CONFLICT(id) DO NOTHING;`,
+    ...weekends.map(practiceDay), practiceDay(finished, 8), practiceDay(recent, 9),
+    // 出席：第 9 日已完成（應到 1–20 與教練、舵手，含未到、請假與 1 名臨時出席）；第 10 日留給測試登記。只在還沒有人登記過時寫入。
+    `INSERT INTO practice_attendance (practice_day_id,member_id,expected,status,source,created_at,updated_at,updated_by_account_id) SELECT d.id,m.id,CASE m.i WHEN 30 THEN 0 ELSE 1 END,CASE WHEN m.i IN (7,14) THEN 'no_show' WHEN m.i=9 THEN 'excused' ELSE 'present' END,CASE m.i WHEN 30 THEN 'manual' ELSE 'roster' END,${t},${t},(SELECT id FROM accounts WHERE id=${quote(syntheticId('account', 13))}) FROM practice_days d JOIN ${members} m ON m.i<=20 OR m.i IN (30,41,42) WHERE d.id=${quote(syntheticId('day', 9))} AND d.attendance_version=0 ON CONFLICT DO NOTHING;`,
+    `UPDATE practice_days SET attendance_finalized_at=${t},attendance_finalized_by=(SELECT id FROM accounts WHERE id=${quote(syntheticId('account', 13))}),attendance_version=1 WHERE id=${quote(syntheticId('day', 9))} AND attendance_version=0;`,
     `INSERT INTO practice_intentions (practice_day_id,member_id,response,note,responded_at,updated_at,updated_by_account_id) SELECT id,member_id,response,CASE WHEN i%11=3 AND response='yes' THEN '【模擬】只能到十點' ELSE '' END,${t},${t},account_id FROM (SELECT d.id,m.id AS member_id,m.i,${answer} AS response,(SELECT a.id FROM accounts a WHERE a.member_id=m.id) AS account_id FROM ${members} m JOIN (SELECT id,CAST(substr(id,-12) AS INTEGER) AS n FROM practice_days WHERE id ${glob('day')}) d) WHERE response IS NOT NULL ON CONFLICT DO NOTHING;`,
     `INSERT INTO activity_categories (id,name,sort_order,created_at,updated_at) SELECT * FROM (VALUES (${quote(syntheticId('category', 1))},'【模擬】聯誼',90,${t},${t}),(${quote(syntheticId('category', 2))},'【模擬】比賽',91,${t},${t})) WHERE 1 ON CONFLICT DO NOTHING;`,
     `INSERT INTO activities (id,kind,category_id,title,description,venue,start_date,start_time,end_time,status,registration_closes_at,cancelled_at,created_at,updated_at) SELECT * FROM (VALUES ${activity(1, 'general', '新春聚餐', 20, 'published', 15)},${activity(2, 'race', '自主報名賽事', 45, 'published', 30)},${activity(3, 'general', '草稿活動', 30, 'draft', 25)},${activity(4, 'general', '已取消活動', 10, 'cancelled', 5)}) WHERE 1 ON CONFLICT(id) DO NOTHING;`,
@@ -155,6 +163,9 @@ export function cleanupSql() {
   ].join('\n') + '\n';
 }
 
+// 急用：立即停用所有合成幹部並登出。資料保留，之後仍可 cleanup；重跑 seed 不會重新啟用。
+export const disableStaffSql = () => `DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nDELETE FROM push_subscriptions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nUPDATE accounts SET active=0,auth_version=auth_version+1,version=version+1 WHERE id ${glob('account')} AND role<>'member' AND active=1;\n`;
+
 // 清除前要先從 R2 刪除的檔案（測試時上傳的照片、繳款證明與活動封面）。
 export const objectsSql = `SELECT object_key FROM member_race_attachments WHERE status='active' AND ${removable('member_id')} UNION ALL SELECT proof_key FROM fee_entries WHERE proof_key IS NOT NULL AND ((fee_id ${glob('fee')} AND member_id ${glob('member')}) OR (${removable('member_id')})) UNION ALL SELECT cover_key FROM activities WHERE cover_key IS NOT NULL AND id ${glob('activity')} AND ${unusedActivity};`;
 
@@ -168,6 +179,7 @@ export function previewSql() {
     count('LINE身分', `account_line_logins WHERE account_id ${glob('account')}`), count('通知', `notifications WHERE account_id ${glob('account')}`),
     count('推播訂閱', `push_subscriptions WHERE account_id ${glob('account')}`), count('登入中', `sessions WHERE account_id ${glob('account')}`),
     count('R2檔案', `(${objectsSql.slice(0, -1)})`),
+    count('啟用中的合成幹部', `accounts WHERE id ${glob('account')} AND role<>'member' AND active=1`),
     count('需注意：真實帳號連結的合成隊員（保留）', `accounts WHERE member_id ${glob('member')} AND id NOT ${glob('account')}`),
     count('需注意：真實隊員在合成賽事（賽事保留）', `race_entries WHERE race_id ${glob('race')} AND member_id NOT ${glob('member')}`),
     count('需注意：真實隊員在合成收費（項目保留）', `fee_entries WHERE fee_id ${glob('fee')} AND member_id NOT ${glob('member')}`),
@@ -195,8 +207,8 @@ function main([command, ...rest]) {
   const has = name => rest.includes(name);
   const option = (name, fallback) => has(name) ? Number(rest[rest.indexOf(name) + 1]) : fallback;
   const target = ['--local', '--remote'].find(has);
-  const make = { seed: () => seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD, staffPassword: process.env.SYNTHETIC_STAFF_PASSWORD }), cleanup: cleanupSql, preview: previewSql }[command];
-  if (!make) throw new Error('用法：members.mjs preview|seed|cleanup [--local|--remote] [--apply] [--registered 80] [--unregistered 20]');
+  const make = { seed: () => seedSql({ registered: option('--registered', 80), unregistered: option('--unregistered', 20), password: process.env.SYNTHETIC_PASSWORD, staffPassword: process.env.SYNTHETIC_STAFF_PASSWORD }), cleanup: cleanupSql, 'disable-staff': disableStaffSql, preview: previewSql }[command];
+  if (!make) throw new Error('用法：members.mjs preview|seed|disable-staff|cleanup [--local|--remote] [--apply] [--registered 80] [--unregistered 20]');
   if (!target) { process.stdout.write(make()); return; }
   const query = sql => JSON.parse(wrangler(['d1', 'execute', 'DB', target, '--json', '--command', sql]))[0].results;
   const show = title => { console.log('\n' + title); for (const [label, value] of Object.entries(query(previewSql())[0])) console.log('  ' + label + '：' + value); };

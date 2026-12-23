@@ -30,7 +30,7 @@ async function showCameras() {
   session.cameras = cameras;
   panel.innerHTML = `<section class="admin-card" id="camera-editor">${cameraForm()}</section>
   <section class="admin-card"><div class="section-head"><h2>現有攝影機</h2>
-  <a href="/river${campaignAdmin ? '?theme=campaign' : ''}">查看公開河道頁面</a></div>
+  <a href="/river">查看公開河道頁面</a></div>
   ${session.cameras.length ? '<ul class="admin-list">' + session.cameras.map(camera =>
     `<li><strong>${esc(camera.location)} · ${esc(camera.name)}</strong>
     <p>${camera.active ? '啟用' : '停用'} · ${esc(cameraModeLabels[camera.mode])} · 排序 ${camera.sort_order}</p>

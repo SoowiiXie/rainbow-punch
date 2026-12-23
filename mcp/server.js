@@ -83,9 +83,6 @@ function mcpRequireVersion(record) {
 
 async function callSiteTool(name, args, env) {
   switch (name) {
-    case 'theme_manage': return args.action === 'update'
-      ? writeThemes(env.DB, args, siteMcpActor)
-      : themeView(await readThemes(env.DB));
     case 'site_query': return siteMcpQuery(env, args);
     case 'content_manage': return siteMcpContent(env, args);
     case 'member_manage':
@@ -170,12 +167,13 @@ async function siteMcpQuery(env, args) {
 
 async function siteMcpContent(env, args) {
   const { kind, action, id, version, expectedUpdatedAt } = args;
-  const fields = args.fields ?? {};
+  // audience 是已移除的競選主題欄位；Sites 轉接站同步前仍可能帶入，一律忽略。
+  const { audience, ...fields } = args.fields ?? {};
   const db = env.DB;
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，修改或刪除須提供 id。');
   if (kind === 'notice') {
     requireValue(action === 'create' || expectedUpdatedAt, 400, '修改或刪除前請查詢公告 updated_at。');
-    const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','audience','viewer_scope'];
+    const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','viewer_scope'];
     requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符。');
     return mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
       id, siteMcpActor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt }));
