@@ -144,7 +144,7 @@ async function feeScheduledNotices(db, window) {
 ## API（須登入，收件人一律取自 session）
 
 - `GET /api/notifications/count`：`{ signed_in, unread, realtime }`；未登入回 200 與 `signed_in: false`。
-- `GET /api/notifications?before=<id>`：由新到舊每頁 20 筆，`next` 為下一頁的 `before`。面板每次打開先列 3 則（`previewCount`），按「顯示更多」展開這 20 筆，再往前才載入下一頁；按鈕上的未讀數含尚未載入的，與看得到的未讀相加等於鈴鐺數字。「全部已讀」在清單下方，有未讀才顯示，範圍包含沒列出的。
+- `GET /api/notifications?before=<id>`：由新到舊每頁 20 筆，`next` 為下一頁的 `before`。面板每次打開先列 10 則（`previewCount`），按「顯示更多」展開這 20 筆，再往前才載入下一頁；按鈕上的未讀數含尚未載入的，與看得到的未讀相加等於鈴鐺數字。「全部已讀」在清單下方，有未讀才顯示，範圍包含沒列出的。
 - `POST /api/notifications/read`：`{ id }` 單筆，或 `{ through }` 將該筆以前全部標為已讀。
 - `GET /api/push`、`POST /api/push/subscribe`、`check`、`unsubscribe`：這台裝置的推播訂閱，只處理本人的裝置。
 - `POST /api/push/test`：傳測試通知給自己，內容固定為 `{}`；回 202 `{ ok, delay }`、409 沒有啟用推播的裝置、429 一分鐘內已測試過。

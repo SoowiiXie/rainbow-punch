@@ -254,7 +254,7 @@ assert.equal((await list(two)).items.length, twoBefore + 1);
 for (const path of ['/publish', '/connect']) assert.equal((await call(null, path, { method: 'POST', body: {} })).status, 404);
 assert.ok(!JSON.stringify([...objects.values()].map(({ sockets }) => sockets.map(socket => socket.attachment))).includes('__Host'), '連線不保存 Cookie');
 
-// ---- 通知面板：先列 3 則，未讀數與鈴鐺一致 ----
+// ---- 通知面板：先列 10 則，未讀數與鈴鐺一致 ----
 async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)).keys()]] }) {
   const element = () => { const handlers = {}; return { hidden: true, innerHTML: '', textContent: '', attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(name, handler) { handlers[name] = handler; }, querySelectorAll: () => [], handlers }; };
   const button = element(), badge = element(), panel = element();
@@ -271,15 +271,15 @@ async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)
   const press = async name => { const target = { dataset: {}, hasAttribute: attribute => attribute === name, closest: selector => selector === 'button' ? target : null }; await panel.handlers.click({ target }); await settle(); };
   return Object.assign(result, { badge, panel, press, toggle: async () => { button.handlers.click(); await settle(); }, rows: () => (panel.innerHTML.match(/<li/g) ?? []).length });
 }
-let view = await openPanel({ total: 3, unread: [0] });
-assert.deepEqual([view.rows(), view.badge.textContent, view.badge.hidden], [3, 1, false]); assert.match(view.panel.innerHTML, /<\/ul>[\s\S]*data-read-all>全部已讀</, '在清單下方'); assert.doesNotMatch(view.panel.innerHTML, /data-more|data-older/);
-view = await openPanel({ total: 5, unread: [] });
-assert.deepEqual([view.rows(), view.badge.hidden], [3, true]); assert.match(view.panel.innerHTML, /data-more>顯示更多</); assert.doesNotMatch(view.panel.innerHTML, /data-read-all/, '沒有未讀就不顯示');
-view = await openPanel({ total: 25, unread: [0, 1, 3, 4, 22], pages: [[...Array(20).keys()], [20, 21, 22, 23, 24]] });
-assert.deepEqual([view.rows(), view.badge.textContent], [3, 5]);
+let view = await openPanel({ total: 10, unread: [0] });
+assert.deepEqual([view.rows(), view.badge.textContent, view.badge.hidden], [10, 1, false]); assert.match(view.panel.innerHTML, /<\/ul>[\s\S]*data-read-all>全部已讀</, '在清單下方'); assert.doesNotMatch(view.panel.innerHTML, /data-more|data-older/);
+view = await openPanel({ total: 12, unread: [] });
+assert.deepEqual([view.rows(), view.badge.hidden], [10, true]); assert.match(view.panel.innerHTML, /data-more>顯示更多</); assert.doesNotMatch(view.panel.innerHTML, /data-read-all/, '沒有未讀就不顯示');
+view = await openPanel({ total: 25, unread: [0, 1, 10, 11, 22], pages: [[...Array(20).keys()], [20, 21, 22, 23, 24]] });
+assert.deepEqual([view.rows(), view.badge.textContent], [10, 5]);
 assert.match(view.panel.innerHTML, /還有 3 則未讀/, '看得到 2 則＋其餘 3 則＝鈴鐺的 5 則，含尚未載入的'); assert.doesNotMatch(view.panel.innerHTML, /data-older/);
 await view.press('data-more'); assert.equal(view.rows(), 20); assert.match(view.panel.innerHTML, /data-older/); assert.doesNotMatch(view.panel.innerHTML, /data-more/);
 await view.press('data-older'); assert.equal(view.rows(), 25);
-await view.toggle(); await view.toggle(); assert.equal(view.rows(), 3, '重新打開恢復為 3 則');
-await view.press('data-read-all'); assert.deepEqual([view.badge.hidden, view.rows(), view.marked], [true, 3, { through: 25 }], '一次標記全部，含沒列出的'); assert.doesNotMatch(view.panel.innerHTML, /data-read-all|還有/);
-console.log('通過：站內通知、防重複、本人隔離、已讀同步、分頁、即時連線、失效身分與服務異常，以及面板先列 3 則與未讀數一致。');
+await view.toggle(); await view.toggle(); assert.equal(view.rows(), 10, '重新打開恢復為 10 則');
+await view.press('data-read-all'); assert.deepEqual([view.badge.hidden, view.rows(), view.marked], [true, 10, { through: 25 }], '一次標記全部，含沒列出的'); assert.doesNotMatch(view.panel.innerHTML, /data-read-all|還有/);
+console.log('通過：站內通知、防重複、本人隔離、已讀同步、分頁、即時連線、失效身分與服務異常，以及面板先列 10 則與未讀數一致。');

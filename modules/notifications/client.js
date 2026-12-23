@@ -12,7 +12,7 @@
   let next = null;
   let unread = 0;
   // 每次打開先列最新幾則，避免把下方的推播設定擠掉；按「顯示更多」才展開其餘。
-  const previewCount = 3;
+  const previewCount = 10;
   let expanded = false;
   let checkedAt = 0;
   let listStatus = '';
