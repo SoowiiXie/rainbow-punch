@@ -24,6 +24,7 @@
   }
 
   const { when, cover, tags, card, money } = window.rpActivityCards;
+  const shown = window.rpTranslation;
 
   function renderList() {
     const past = item => item.start_date && (item.end_date ?? item.start_date) < page.today;
@@ -64,8 +65,8 @@ ${ended.length ? `<details class="member-optional"><summary>${t('activities.past
 
   function renderDetail() {
     const item = page.activity;
-    root.innerHTML = `<article class="admin-card activity-detail">${cover(item)}<h2>${esc(item.title)}</h2>${tags(item)}
-<p><strong>${when(item)}</strong>${item.venue ? '<br>' + esc(item.venue) : ''}</p>${item.description ? `<p class="notice-body">${esc(item.description)}</p>` : ''}</article>
+    root.innerHTML = `<article class="admin-card activity-detail">${cover(item)}<h2>${esc(shown.title(item))}</h2>${tags(item)}
+<p><strong>${when(item)}</strong>${item.venue ? '<br>' + esc(item.venue) : ''}</p>${shown.body(item, 'description') ? `<p class="notice-body">${esc(shown.body(item, 'description'))}</p>` : ''}${shown.note(item, 'description')}</article>
 <section class="admin-card"><h2>${t('activities.my_registration')}</h2>${registration(item)}</section><p><a href="/activities">${t('activities.all_activities')}</a></p>`;
   }
 
@@ -77,7 +78,7 @@ ${ended.length ? `<details class="member-optional"><summary>${t('activities.past
     const options = next === 'joined' && item.fee?.mode === 'priced' ? item.fee.options : [];
     const chosen = options.length > 1 ? options.find(option => option.id === root.querySelector('[name="activity-fee"]:checked')?.value) : options[0];
     if (options.length && !chosen) { say(t('activities.choose_fee_option_first'), 'warning'); root.querySelector('[name="activity-fee"]').focus(); return; }
-    const text = next === 'joined' ? (chosen ? t('activities.register_for_title_completes_registration_adds', { title: item.title, amount: money(chosen.amount), name: chosen.name }) : t('activities.register_for_title_completes_registration', { title: item.title })) : item.my_status === 'joined' ? t('activities.cancel_registration_for_title', { title: item.title }) + (item.kind === 'race' ? t('activities.if_register_again_race_staff_will') + t('activities.cancel_may_clear_race_data') : '') + (item.my_fee?.amount ? t('activities.unpaid_fees_cancelled_if_already_reported') : '') : t('activities.answer_not_going_for_title', { title: item.title });
+    const text = next === 'joined' ? (chosen ? t('activities.register_for_title_completes_registration_adds', { title: shown.title(item), amount: money(chosen.amount), name: chosen.name }) : t('activities.register_for_title_completes_registration', { title: shown.title(item) })) : item.my_status === 'joined' ? t('activities.cancel_registration_for_title', { title: shown.title(item) }) + (item.kind === 'race' ? t('activities.if_register_again_race_staff_will') + t('activities.cancel_may_clear_race_data') : '') + (item.my_fee?.amount ? t('activities.unpaid_fees_cancelled_if_already_reported') : '') : t('activities.answer_not_going_for_title', { title: shown.title(item) });
     if (!confirm(text)) return;
     root.querySelectorAll('button').forEach(other => { other.disabled = true; });
     try {

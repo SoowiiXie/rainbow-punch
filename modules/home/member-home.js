@@ -68,9 +68,11 @@ ${incomplete ? '<p>' + t('home.some_reminders_couldnt_loaded_refresh_later') + '
 ${items.length > 2 ? '<div class="home-slide"><button type="button" class="subtle" data-home-slide="-1" aria-label="' + t('home.previous_activities') + '">‹</button><button type="button" class="subtle" data-home-slide="1" aria-label="' + t('home.more_activities') + '">›</button></div>' : ''}` : '<p>' + t('common.no_activities_right_now') + '</p>');
   }
   function notice(item, index) {
-    const summary = item.body.replace(/\s+/g, ' ');
-    return `<details class="home-notice"${index >= noticeLimit ? ' hidden' : ''}><summary><small>${esc([...(item.pinned ? [t('common.pinned')] : []), item.category, item.publish_date, scopes[item.viewer_scope] ?? t('home.public')].join(' · '))}</small><strong>${esc(item.title)}</strong><span>${esc(summary.length > 42 ? summary.slice(0, 42) + '…' : summary)}</span></summary>
-<p class="notice-body">${esc(item.body)}</p>${item.link_url ? `<a class="button dark" href="${esc(item.link_url)}" target="_blank" rel="noopener noreferrer">${esc(item.link_label)}</a>` : ''}</details>`;
+    const { title, body, note } = window.rpTranslation;
+    const text = body(item, 'body');
+    const summary = text.replace(/\s+/g, ' ');
+    return `<details class="home-notice"${index >= noticeLimit ? ' hidden' : ''}><summary><small>${esc([...(item.pinned ? [t('common.pinned')] : []), item.category, item.publish_date, scopes[item.viewer_scope] ?? t('home.public')].join(' · '))}</small><strong>${esc(title(item))}</strong><span>${esc(summary.length > 42 ? summary.slice(0, 42) + '…' : summary)}</span></summary>
+<p class="notice-body">${esc(text)}</p>${note(item, 'body')}${item.link_url ? `<a class="button dark" href="${esc(item.link_url)}" target="_blank" rel="noopener noreferrer">${esc(item.link_label)}</a>` : ''}</details>`;
   }
   function notices(list) {
     if (!list) return head(t('common.team_notice')) + '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>';

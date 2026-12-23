@@ -42,7 +42,7 @@
   `<option value="${esc(value || 'unset')}"${chosen && member.preference === value ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`;
   // needed(欄位)：註冊時必填；之後編輯時，只有原本有值的不能清空，不強迫既有隊員補填。
   const need = on => on ? 'required' : '';
-  const contactFields = (member, needed = key => Boolean(member[key])) => `${input('line_contact_id', 'LINE ID', member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off" ' + need(needed('line_contact_id')))}
+  const contactFields = (member, needed = key => Boolean(member[key])) => `${input('line_contact_id', 'LINE ID' + optional, member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
 <p><small>${t('members.id_used_for_friend_search_not')}<br>${t('members.how_to_set_line_id')}</small></p>
 ${input('contact', t('members.mobile_number'), member.contact, 'type="tel" maxlength="200" autocomplete="tel" ' + need(needed('contact')))}
 ${input('instagram_account', t('members.instagram_account') + optional, member.instagram_account, 'maxlength="100" autocapitalize="none" autocomplete="off"')}

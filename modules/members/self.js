@@ -16,8 +16,7 @@ function selfValues(body) {
     member.preference = preferenceOf(body.preference, msg('members.you'));
   }
   if (has('name')) member.name = shortText(body.name, msg('members.legal_name'));
-  // 註冊必填的聯絡方式之後也不能清成空白；既有隊員沒填過的，不送就不檢查。
-  requireValue(member.line_contact_id !== null, 400, msg('members.line_id_required'));
+  // 註冊必填的聯絡電話之後也不能清成空白；既有隊員沒填過的，不送就不檢查。LINE ID 選填，可以留空。
   const all = validatedMemberProfile({ ...body, notes: undefined });
   requireValue(!has('contact') || all.contact, 400, msg('members.phone_required'));
   return { member, profile: Object.fromEntries(selfProfileKeys.filter(has).map(key => [key, all[key]])) };
@@ -78,7 +77,7 @@ async function selfApi(request, env, path, method, account) {
   const db = env.DB;
   if (path === '/api/me/home') {
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
-    return json(await homeSummary(env, account));
+    return json(await homeSummary(env, account, requestLanguage(request)));
   }
   if (path === '/api/me') {
     if (method === 'GET') return json(await selfView(db, account));

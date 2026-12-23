@@ -95,7 +95,7 @@ const owner = browser(); await owner.login('owner', 'owner-pass');
 const staff = browser(); await staff.login('staff', 'staff-pass');
 
 // ---- 首次註冊 ----
-const required = { line_contact_id: 'synthetic-id', contact: '0900000000', name: '合成姓名', nationality: 'TW', sex: 'female', birthday: '1995-05-05' };
+const required = { contact: '0900000000', name: '合成姓名', nationality: 'TW', sex: 'female', birthday: '1995-05-05' };
 const basic = { nickname: '新隊員', weight: '62', preference: '', ...required };
 const a = browser();
 assert.equal((await a.json('/api/register', 200)).pending, null);
@@ -114,7 +114,7 @@ await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nic
 for (const key of Object.keys(required)) {
   assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, [key]: ' ' })).code, 'auth.registration_missing_fields', key + ' 註冊必填');
 }
-assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', weight: '62', preference: '' })).error, '註冊還缺少：LINE ID、聯絡電話、證件姓名、國籍、生理性別、生日。');
+assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', weight: '62', preference: '' })).error, '註冊還缺少：聯絡電話、證件姓名、國籍、生理性別、生日。');
 for (const bad of [{ nationality: 'XX' }, { nationality: '台灣' }, { sex: 'x' }]) await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, ...bad });
 await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, weight: '' });
 assert.match((await a.json('/api/register', 409, { username: 'OWNER', password: 'abcd', ...basic })).error, /已被使用/);
@@ -129,6 +129,7 @@ assert.deepEqual(totals(), before);
 await a.json('/api/register', 200, { username: ' Member-A ', password: 'AbCd', ...basic });
 let view = await a.json('/api/me', 200);
 assert.equal(view.account.username, 'member-a', '帳號統一小寫');
+assert.equal(view.member.line_contact_id, null, 'LINE ID 選填，留空可以註冊');
 assert.deepEqual([view.member.serial_no, view.member.name, view.member.preference, view.member.national_id, view.member.address, view.member.emergency_contact_name, view.member.nationality], [4, '合成姓名', '', null, null, null, 'TW'], '選填全部留空仍可註冊');
 const memberA = row("SELECT * FROM accounts WHERE username='member-a'");
 assert.deepEqual([memberA.role, memberA.must_change, memberA.active], ['member', 0, 1]);
@@ -166,6 +167,9 @@ view = (await b2.json('/api/me', 200)).member;
 assert.deepEqual([view.weight, view.contact, view.line_contact_id, view.instagram_account, view.national_id, view.emergency_contact_name],
   [63.5, '0922000000', 'synthetic-b', 'synthetic.b', syntheticNationalId(7), '合成聯絡人'], '只改有送出的欄位');
 await patch(b2, 200, { instagram_account: '' });
+await patch(b2, 200, { line_contact_id: '' });
+assert.equal((await b2.json('/api/me', 200)).member.line_contact_id, null, 'LINE ID 可以留空');
+await patch(b2, 200, { line_contact_id: 'synthetic-b' });
 await patch(b2, 200, { nickname: '乙員改', national_id: 'AC00000001' });
 view = (await b2.json('/api/me', 200)).member;
 assert.deepEqual([view.instagram_account, view.line_contact_id, view.nickname, view.national_id], [null, 'synthetic-b', '乙員改', 'AC00000001'], '舊式居留證');

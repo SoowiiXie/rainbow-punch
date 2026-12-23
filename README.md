@@ -131,9 +131,9 @@ npm run test:river-weather
   - `0019`、`0020`：隊員共用照片與每場組別，保留歷史資料。
   - `0021`–`0023`：收費項目、隊員應繳名單、繳款方式、繳費登記、證明及銀行轉帳末五碼。
   - `0024`、`0025`：舊版 LINE Bot 綁定（`line_bindings`，已停用）。
-  - `0026`、`0027`：LINE 登入綁定；`0028`、`0029`：2.0 帳號與隊員主檔關聯、註冊與認領；`0030`：公告可見範圍與密碼重設；`0031`、`0032`：站內通知與推播訂閱；`0033`：賽季、練習日與練習意願；`0034`：活動、報名與異動紀錄、賽事連結活動、活動與公告分類；`0035`：當日出席與結案；`0036`：自動通知欄位；`0037`：活動收費方案、賽季練習費與應收異動；`0038`：國籍、性別、地址、證件附件種類、賽務資料保留選擇與檔案刪除佇列。完整關聯見 [ER 圖](docs/v2-er-diagram.md)。
+  - `0026`、`0027`：LINE 登入綁定；`0028`、`0029`：2.0 帳號與隊員主檔關聯、註冊與認領；`0030`：公告可見範圍與密碼重設；`0031`、`0032`：站內通知與推播訂閱；`0033`：賽季、練習日與練習意願；`0034`：活動、報名與異動紀錄、賽事連結活動、活動與公告分類；`0035`：當日出席與結案；`0036`：自動通知欄位；`0037`：活動收費方案、賽季練習費與應收異動；`0038`：國籍、性別、地址、證件附件種類、賽務資料保留選擇與檔案刪除佇列；`0039`：公告與活動的翻譯。完整關聯見 [ER 圖](docs/v2-er-diagram.md)。
 - **正式部署**：Cloudflare Workers Builds 會從 GitHub 的 `main` 自動建置部署；正式分支建置時先套用待執行的 D1 migration，失敗即停止部署；本機及非 main 建置不執行遠端 migration。Observability logs 設定已寫入 `wrangler.jsonc`，網站運行於 Cloudflare Workers、正式業務資料存於 D1、賽務照片與繳款證明存於 R2 private bucket；ChatGPT Sites 僅負責既有私人 MCP 的身分驗證與轉接。
-- **自行部署**：建立自己的 Worker、D1 與 private R2 bucket，在 `wrangler.jsonc` 設定 Worker 名稱、`DB` 與 `ATTACHMENTS` 綁定；若需 Google Sheets 直讀，再設定唯讀服務帳戶機密。 即時通知需要 Durable Object 綁定 `REALTIME`（免費方案可用），不設定時通知仍可使用，只是不會即時更新。背景推播另需 Secret `VAPID_PRIVATE_KEY`（見 [通知說明](modules/notifications/README.md)）。
+- **自行部署**：建立自己的 Worker、D1 與 private R2 bucket，在 `wrangler.jsonc` 設定 Worker 名稱、`DB` 與 `ATTACHMENTS` 綁定；`AI` 綁定供公告與活動翻譯使用，不需要時可移除；若需 Google Sheets 直讀，再設定唯讀服務帳戶機密。 即時通知需要 Durable Object 綁定 `REALTIME`（免費方案可用），不設定時通知仍可使用，只是不會即時更新。背景推播另需 Secret `VAPID_PRIVATE_KEY`（見 [通知說明](modules/notifications/README.md)）。
 
 ## 授權
 

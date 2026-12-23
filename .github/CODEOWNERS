@@ -23,6 +23,9 @@
 # 站主：隊員、登入、LINE Bot
 /modules/members/ @SoowiiXie
 /modules/line/ @SoowiiXie
+/modules/translation/ @SoowiiXie
+/modules/translation/admin.js @kyletseng9681-alt
+/modules/translation/display.js @kyletseng9681-alt
 /auth/ @SoowiiXie
 /tests/line.mjs @SoowiiXie
 /docs/line-bot-plan.md @SoowiiXie

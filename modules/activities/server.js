@@ -27,6 +27,9 @@ async function memberActivityDetail(db, id, memberId, t) {
   return { ...view, race: await memberRaceState(db, memberId, activity.race_id) };
 }
 
+// 詳情附上目前語言的譯文。
+const translatedActivity = async (db, id, memberId, t) => (await withTranslations(db, 'activity', [await memberActivityDetail(db, id, memberId, t)], t.language.code))[0];
+
 async function activityCover(env, activity) {
   requireValue(activity.cover_key, 404, msg('activities.activity_has_no_cover'));
   const object = await requireAttachmentBucket(env).get(activity.cover_key);
@@ -42,7 +45,7 @@ async function activityApi(request, env, path, method, account) {
   const t = translator(requestLanguage(request));
   if (path === '/api/activities') {
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
-    return json({ today: taipeiToday(timestamp()), can_register: Boolean(memberId), activities: await memberActivities(db, memberId) });
+    return json({ today: taipeiToday(timestamp()), can_register: Boolean(memberId), activities: await withTranslations(db, 'activity', await memberActivities(db, memberId), t.language.code) });
   }
   const match = path.match(/^\/api\/(me\/)?activities\/([a-f0-9-]{36})(?:\/(cover|registration))?$/);
   requireValue(match && Boolean(match[1]) === (match[3] === 'registration'), 404, msg('common.feature_wasnt_found'));
@@ -51,7 +54,7 @@ async function activityApi(request, env, path, method, account) {
     requireValue(method === 'PUT', 405, msg('common.action_isnt_available_here'));
     await registerSelf(db, account, id, await bodyOf(request));
     await settleRaceData(env);
-    return json({ activity: await memberActivityDetail(db, id, memberId, t) });
+    return json({ activity: await translatedActivity(db, id, memberId, t) });
   }
   requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   if (sub === 'cover') {
@@ -59,7 +62,7 @@ async function activityApi(request, env, path, method, account) {
     if (activity.status === 'draft') await requireActivityAccess(db, account, activity);
     return activityCover(env, activity);
   }
-  return json({ today: taipeiToday(timestamp()), can_register: Boolean(memberId), activity: await memberActivityDetail(db, id, memberId, t) });
+  return json({ today: taipeiToday(timestamp()), can_register: Boolean(memberId), activity: await translatedActivity(db, id, memberId, t) });
 }
 
 // ---- 幹部管理 ----

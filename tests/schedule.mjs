@@ -95,7 +95,7 @@ const change = async (target, dates, body) => { const detail = await call('coach
 assert.equal(db.prepare("SELECT title FROM notifications WHERE type='practice.signup_opened' LIMIT 1").get().title, '練習意願即將開放填寫');
 const before = total();
 assert.deepEqual(await tick('2027-01-06T20:00'), [], '停用時不發送');
-assert.deepEqual([queries, writes], [2, 0], '停用時只讀一次設定，另一次確認沒有待清除的賽務資料');
+assert.deepEqual([queries, writes], [2, 0], '停用時只讀一次設定，另一次確認沒有待清除的賽務資料；沒有 AI 綁定時不查翻譯');
 
 // ---- 到達開放時間：合併為一則、只通知啟用中的隊員、不重複、不補發啟用前的事件 ----
 assert.equal((await setMode('on')).mode, 'on');

@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0038_race_personal_data.sql`，共 46 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0039_content_translations.sql`，共 47 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -21,6 +21,9 @@ erDiagram
   fee_activity_options |o--o{ activity_registrations : fee_option_id
   dispatch_members ||--o{ activity_registrations : member_id
   accounts |o--o{ activity_registrations : updated_by_account_id
+  activities |o--o{ content_translations : activity_id
+  notices |o--o{ content_translations : notice_id
+  accounts |o--o{ content_translations : requested_by
   dispatch_practices ||--o{ dispatch_boats : practice_id
   dispatch_boats |o--o{ dispatch_publications : boat_id
   activities ||--o| fee_activities : activity_id
@@ -69,7 +72,7 @@ erDiagram
   accounts ||--o{ sessions : account_id
 ```
 
-沒有外鍵的資料表：`audit_log`、`login_limits`、`notice_categories`、`notices`、`river_cameras`、`site_settings`。
+沒有外鍵的資料表：`audit_log`、`login_limits`、`notice_categories`、`river_cameras`、`site_settings`。
 
 ## 1. 帳號、登入與權限
 
@@ -689,7 +692,39 @@ erDiagram
 | `notice_categories` | — | 唯一（name） |
 | `notices` | — | — |
 
-## 9. 通知、設定、河道與稽核
+## 9. 內容翻譯
+
+負責人：阿水（機制）、子賢（操作介面）。
+
+```mermaid
+erDiagram
+  content_translations {
+    integer id PK
+    text notice_id FK "可空"
+    text activity_id FK "可空"
+    text language
+    text source_title
+    text source_body
+    text title "可空"
+    text body "可空"
+    text origin
+    integer needs_review
+    text status
+    text error "可空"
+    integer attempts
+    text next_attempt_at "可空"
+    text requested_by FK "可空"
+    integer version
+    text created_at
+    text updated_at
+  }
+```
+
+| 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
+| --- | --- | --- |
+| `content_translations` | activity_id → activities.id（CASCADE）<br>notice_id → notices.id（CASCADE）<br>requested_by → accounts.id（SET NULL） | 索引（next_attempt_at），部分索引<br>唯一（notice_id, language）<br>唯一（activity_id, language） |
+
+## 10. 通知、設定、河道與稽核
 
 負責人：阿水。
 

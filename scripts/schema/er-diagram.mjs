@@ -14,6 +14,7 @@ const groups = [
   ['賽事報名與補件', '陳龍', ['race_events', 'race_officers', 'race_entries', 'race_attachments', 'race_links', 'race_fields', 'race_field_values']],
   ['繳費、收費方案與應收異動', 'Tom', ['fee_items', 'fee_entries', 'fee_methods', 'fee_activities', 'fee_activity_options', 'fee_seasons', 'fee_entry_changes']],
   ['公告', '子賢', ['notice_categories', 'notices']],
+  ['內容翻譯', '阿水（機制）、子賢（操作介面）', ['content_translations']],
   ['通知、設定、河道與稽核', '阿水', ['notifications', 'push_subscriptions', 'site_settings', 'river_cameras', 'audit_log']],
 ];
 

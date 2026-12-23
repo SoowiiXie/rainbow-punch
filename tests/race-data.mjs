@@ -88,7 +88,7 @@ const active = member => all("SELECT kind FROM member_race_attachments WHERE mem
 const raceFields = member => Object.values(row('SELECT m.name,p.nationality,p.sex,p.birthday,p.national_id,p.address FROM dispatch_members m JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', member));
 
 // ---- 本人資料：新欄位、驗證與附件種類 ----
-for (const bad of [{ nationality: 'ZZ' }, { nationality: '日本' }, { sex: 'other' }, { address: 'x'.repeat(301) }, { line_contact_id: '' }, { contact: ' ' }, { race_data_retention: 'all' }, { race_data_clear_due_at: 't' }]) await patch('one', { nickname: '不應寫入', ...bad }, 400);
+for (const bad of [{ nationality: 'ZZ' }, { nationality: '日本' }, { sex: 'other' }, { address: 'x'.repeat(301) }, { contact: ' ' }, { race_data_retention: 'all' }, { race_data_clear_due_at: 't' }]) await patch('one', { nickname: '不應寫入', ...bad }, 400);
 assert.equal((await me('one')).nickname, '隊員1');
 const identity = { name: secret.name, nationality: 'JP', sex: 'male', birthday: '1990-02-03', national_id: secret.national, address: secret.address };
 await patch('one', { ...identity, contact: secret.phone, emergency_contact_name: secret.emergency, emergency_contact_phone: '0911' });

@@ -11,6 +11,7 @@ function noticeForm(notice = {}) {
 <div class="form-grid"><label class="check"><input name="pinned" type="checkbox" ${notice.pinned ? 'checked' : ''}>${t('common.pinned')}</label>
 <label class="check"><input name="visible" type="checkbox" ${notice.visible ? 'checked' : ''}>${t('notices.show_notice')}</label></div>
 <small>${t('notices.active_notices_shown_chosen_audience_from')}</small>
+${translationCheckbox()}
 <div class="admin-actions"><button>${notice.id ? t('common.save_changes') : t('common.add_notice')}</button>
 ${notice.id ? '<button type="button" class="subtle" data-action="clear-notice">' + t('common.cancel_editing') + '</button>' : ''}</div></form>`;
 }
@@ -30,8 +31,9 @@ async function showNotices() {
 
 function editNotice(notice) {
   const editor = document.querySelector('#editor');
-  editor.innerHTML = `<h2>${notice.id ? t('notices.edit_notice') : t('common.add_notice')}</h2>${noticeForm(notice)}`;
+  editor.innerHTML = `<h2>${notice.id ? t('notices.edit_notice') : t('common.add_notice')}</h2>${noticeForm(notice)}${notice.id ? translationCard('notice', notice.id) : ''}`;
   editor.querySelector('input').focus();
+  if (notice.id) void loadTranslations('notice', notice.id).catch(handleError);
 }
 
 

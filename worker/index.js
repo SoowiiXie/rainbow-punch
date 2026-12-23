@@ -2,7 +2,7 @@ async function api(request, env, url) {
   const db = env.DB;
   const path = url.pathname;
   const method = request.method;
-  if (path === '/api/notices' && method === 'GET') return json({ notices: await visibleNotices(db, await getSession(db, request)) });
+  if (path === '/api/notices' && method === 'GET') return json({ notices: await withTranslations(db, 'notice', await visibleNotices(db, await getSession(db, request)), requestLanguage(request)) });
   if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
   if (path === '/api/river/cards' && method === 'GET') return json({
     html: riverCameraContent(await cameraList(env, true), url.origin, translator(requestLanguage(request))),
@@ -39,6 +39,7 @@ async function api(request, env, url) {
     await bodyOf(request);
     return lineLoginUnlink(db, account);
   }
+  if (path.startsWith('/api/admin/translations/')) return translationApi(request, env, path, method, account);
   if (path === '/api/admin/schedule') return scheduleApi(request, db, method, account);
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
   if (profilePurge) {
@@ -121,10 +122,10 @@ async function relayMcp(request, env) {
 }
 
 export default {
-  // Cron Trigger（wrangler.jsonc）：共用排程通知（預設停用），以及中斷的賽務資料清除與 R2 刪除重試。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
+  // Cron Trigger（wrangler.jsonc）：共用排程通知（預設停用），以及中斷的賽務資料清除、R2 刪除與內容翻譯的重試。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
   async scheduled(event, bindings, ctx) {
     const env = ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings;
-    const results = await Promise.allSettled([runScheduledNotices(env), runRaceDataClears(env)]);
+    const results = await Promise.allSettled([runScheduledNotices(env), runRaceDataClears(env), runTranslations(env)]);
     for (const { reason } of results) if (reason) throw reason;
   },
   async fetch(request, bindings, ctx) {

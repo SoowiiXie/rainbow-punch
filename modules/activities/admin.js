@@ -20,6 +20,7 @@ ${field('registration_opens_at', t('activities.registration_opens_blank_as_soon_
 ${field('registration_closes_at', t('activities.registration_closes_required_before_publishing'), 'datetime-local', localInput(item?.registration_closes_at))}
 ${field('modification_closes_at', t('activities.deadline_cancel_register_again_blank_same'), 'datetime-local', localInput(item?.modification_closes_at))}
 ${item?.status === 'published' ? activityNotifyBox.replace(t('activities.notify_members'), t('activities.notify_registered_members_when_date_time')) + '<label class="check"><input type="checkbox" name="auto_notify" ' + (item.auto_notify_from ? 'checked' : '') + '>' + t('activities.automatic_notifications_when_registration_opens') + '</label>' : ''}
+${translationCheckbox()}
 <div class="admin-actions"><button>${item ? t('common.save_changes') : t('activities.create_draft')}</button></div></form>`;
 }
 
@@ -70,10 +71,12 @@ ${item.race_id ? '<p><small>' + t('activities.handle_missing_details_divisions_p
 <div class="admin-form"><label>${item.cover_url ? t('activities.replace_cover') : t('activities.upload_cover')}${t('activities.jpg_png_up_5_mb_landscape')}<input type="file" data-activity-cover accept="image/jpeg,image/png"></label></div>
 ${item.cover_url ? '<div class="admin-actions"><button type="button" class="danger" data-action="activity-cover-delete">' + t('activities.remove_cover') + '</button></div>' : ''}</section>
 ${item.status === 'cancelled' ? '' : `<section class="admin-card"><details class="member-optional" ${item.status === 'draft' ? 'open' : ''}><summary>${t('activities.edit_details')}</summary>${activityForm(item, categories)}</details></section>`}
+<section class="admin-card">${translationCard('activity', item.id)}</section>
 ${activityFeeCard(item, members)}
 <section class="admin-card"><h2>${t('common.registration_list')}</h2><div class="admin-form">${item.status !== 'cancelled' && item.fee?.mode === 'priced' && item.fee.options.length > 1 ? `<label>${t('activities.fee_option_when_registering_for_someone')}<select id="activity-join-fee"><option value="">${t('common.select')}</option>${item.fee.options.map(option => `<option value="${esc(option.id)}">${esc(option.name)}${punct.pipe}${activityMoney(option.amount)}</option>`).join('')}</select></label>` : ''}<label>${t('common.show')}<select id="activity-filter">${Object.entries({ joined: t('common.registered'), declined: t('common.not_going'), none: t('activities.no_answer'), all: t('common.all') }).map(([key, label]) => `<option value="${key}" ${activityState.filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
 <label>${t('common.search_by_number_nickname')}<input id="activity-query" type="search" value="${esc(activityState.query)}"></label></div><div id="activity-members"></div></section>`;
   renderActivityMembers();
+  void loadTranslations('activity', item.id).catch(() => {});
 }
 
 function renderActivityMembers() {

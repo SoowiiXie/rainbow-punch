@@ -16,6 +16,7 @@
 | 排船 | [dispatch](../modules/dispatch/README.md) | /dispatch、/central | tests/dispatch.mjs、tests/lineup.mjs |
 | 隊員主檔及照片 | [members](../modules/members/README.md) | /members、/register、/claim、/central | tests/members.mjs、tests/race-data.mjs、tests/races.mjs、tests/dispatch.mjs |
 | 賽事及補件 | [races](../modules/races/README.md) | /central、/race-entry | tests/races.mjs、tests/race-data.mjs、tests/portal.mjs |
+| 內容翻譯 | [translation](../modules/translation/README.md) | /central（公告、活動）、/official、/home、/activities | tests/translation.mjs |
 | 財務／隊員繳費 | [fees](../modules/fees/README.md) | /fees、/central | tests/fees.mjs、tests/billing.mjs |
 | 河道及天氣 | [river](../modules/river/README.md) | /river、/central | tests/river.mjs、tests/river-weather.mjs |
 | LINE Bot | [line](../modules/line/README.md) | /line/webhook | tests/line.mjs、tests/line-training.mjs |
@@ -58,6 +59,7 @@
 | 個人行事曆 calendar | `calendarProviders`（新增來源）、`calendarExport()`（活動詳情使用）、前端 `window.rpCalendar.mount()`；沒有資料表。使用 training 的 `memberTrainingDays()` 與意願 API、activities 的 `memberActivityEvents()` | 活動、排船、隊員首頁 | test:calendar、test:activities |
 | LINE Bot line | `lineAvatarUrl()`（LINE Login 使用）；`line_bindings` 為停用的舊紀錄，僅隊員後台可檢視與移除。Bot 依賴各模組的共用函式：7-8 起另使用 home `nextPractice()`、training `memberTrainingDays()`／`memberSeasonAttendance()`／`markAttendance()`、activities `memberActivities()`、calendar `calendarEntries()`；群組點名設定在 `site_settings` 的 `line.attendance_group:*` | 登入、訓練 | test:line、test:line-training、test:line-login |
 | 賽事 races | `requireRaceReady()`、`raceReadyMembers`（參賽必要資料，activities 報名時使用）、`hasPendingRace()`（待送件，members 清除時使用）；`race_events`、`race_entries`、`race_officers`、`race_links`；名單只能用 `saveRaceRoster()` 寫入；`ownRaces()`／`raceReminder()` 供隊員首頁與 LINE Bot；`raceLinkOf()` 供註冊流程 | 活動、隊員、MCP、首頁提醒、登入、LINE | test:races、test:activities、test:portal、test:line |
+| 內容翻譯 translation | `withTranslations()`（公告、活動、首頁的網站讀取）、`translationCard()`／`generateTranslations()`（後台）、`window.rpTranslation`（前台）、`runTranslations()`（排程）；使用 activities 的 `activityRow()`、`requireActivityAccess()`；wrangler.jsonc 的 `AI` 綁定 | 公告、活動、隊員首頁、公開首頁 | test:translation |
 | 公告 notices | `notices`、`notice_categories`、`visibleNotices(db, account)`（`modules/notices/public.js`；省略 account 即只回公開公告） | 首頁、隊員首頁、LINE、MCP、匯出 | test:portal、test:river、test:site、test:line |
 | 多語系 `i18n/`、`shared/i18n*.js` | `t()`、`msg()`、`msgDate()`、`translator()`、`punct`、`i18nDate()` 等；`errorResponse()`（錯誤的 `error`、`code`、`message`）；`i18n/common.json` | 全部模組、LINE 與 MCP 的錯誤文字（須維持繁體中文） | test:i18n，改共用函式時 `npm test` |
 | 隊員首頁 home | `selfReminders()`、`reminderProviders`（`modules/home/reminders.js`）；`homeSummary()` 使用 fees `feeSummary()`、activities `memberActivities()` 與 `rpActivityCards`、training `memberTrainingDays()`、dispatch `memberPublications()`、notices `visibleNotices()`、river `riverForecastPlace()`，以及三個前端元件 | 訓練、繳費、賽事、LINE Bot「我的提醒」 | test:home、test:portal、test:line |

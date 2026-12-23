@@ -30,11 +30,11 @@ async function pendingRegistration(db, request) {
   return sql(db, 'SELECT * FROM line_registrations WHERE token_hash=? AND expires_at>?', await digest(token), Date.now()).first();
 }
 
-// 註冊必填；認領既有主檔時，主檔已有的內容可以留空沿用。證號、地址、照片與緊急聯絡人選填。
-const registerRequired = { line_contact_id: 'LINE ID', contact: msg('common.phone'), name: msg('members.legal_name'), nationality: msg('common.nationality'), sex: msg('common.sex'), birthday: msg('common.date_birth') };
+// 註冊必填；認領既有主檔時，主檔已有的內容可以留空沿用。LINE ID（2026/12/23 隊長確認）、證號、地址、照片與緊急聯絡人選填。
+const registerRequired = { contact: msg('common.phone'), name: msg('members.legal_name'), nationality: msg('common.nationality'), sex: msg('common.sex'), birthday: msg('common.date_birth') };
 async function claimedFields(db, memberId) {
   const row = await sql(db, 'SELECT m.line_contact_id,m.name,p.contact,p.nationality,p.sex,p.birthday FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
-  return Object.keys(registerRequired).filter(key => row[key]);
+  return ['line_contact_id', ...Object.keys(registerRequired)].filter(key => row[key]);
 }
 
 async function registrationApi(request, db, method) {

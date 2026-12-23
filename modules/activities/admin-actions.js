@@ -16,11 +16,12 @@ async function activitiesAdminSubmit(form, data, id) {
     message(t('activities.created_count_charge', { count: members.length }));
     return;
   }
-  const { notify, auto_notify: automatic, race_id: raceId, ...fields } = data;
+  const { notify, auto_notify: automatic, race_id: raceId, translate, ...fields } = data;
   const payload = { ...fields, ...(fields.kind === 'race' && raceId ? { race_id: raceId } : {}), ...(id ? { version: Number(form.dataset.version), notify: Boolean(notify), ...(form.elements.auto_notify ? { auto_notify: Boolean(automatic) } : {}) } : {}) };
   if (payload.race_id && !confirm(t('activities.once_linked_existing_race_cant_undone'))) return;
   await showActivity(null, await api('/admin/activities' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', payload));
-  message(id ? t('activities.activity_updated') : t('activities.draft_created_check_then_press_publish'));
+  message((id ? t('activities.activity_updated') : t('activities.draft_created_check_then_press_publish')) + (translate ? t('translation.translating_now') : ''));
+  if (translate) void generateTranslations('activity', activityState.detail.activity.id);
 }
 
 async function activitiesAdminClick(action, id, button) {

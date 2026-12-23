@@ -27,7 +27,7 @@ async function nextPractice(db, memberId, now) {
 function homeActivities(activities, today) {
   const items = activities.filter(item => !(item.start_date && (item.end_date ?? item.start_date) < today) && (item.state !== 'cancelled' || item.my_status === 'joined'))
     .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
-  return { items: items.slice(0, homeActivityLimit).map(({ description, ...item }) => item), total: items.length };
+  return { items: items.slice(0, homeActivityLimit).map(({ description, translation, ...item }) => translation ? { ...item, translation: { title: translation.title, origin: translation.origin } } : item), total: items.length };
 }
 
 // 下一次練習的天氣地點；預報本身由畫面向 Open-Meteo 取得。日期超出預報範圍或地點對不上時為 null。
@@ -39,11 +39,11 @@ async function nextPracticeWithPlace(env, memberId, now) {
 }
 
 // GET /api/me/home：登入即可使用；沒有連結隊員主檔的帳號只有公告與活動。單一來源失敗時該欄為 null，其他照常。
-async function homeSummary(env, account) {
+async function homeSummary(env, account, language) {
   const db = env.DB;
   const memberId = account.member_id ?? null;
   const now = timestamp();
-  const sources = { notices: visibleNotices(db, account), activities: memberActivities(db, memberId, now), ...(memberId ? { fees: feeSummary(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
+  const sources = { notices: visibleNotices(db, account).then(rows => withTranslations(db, 'notice', rows, language)), activities: memberActivities(db, memberId, now).then(rows => withTranslations(db, 'activity', rows, language)), ...(memberId ? { fees: feeSummary(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
   const [personal, ...results] = await Promise.allSettled([selfReminders(db, account), ...Object.values(sources)]);
   if (personal.reason) throw personal.reason;
   const values = Object.fromEntries(Object.keys(sources).map((key, index) => [key, results[index].value ?? null]));

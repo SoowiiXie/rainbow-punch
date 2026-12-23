@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜第七階段資料庫及跨模組契約
 
-2026/12/22，GPT／阿水規劃。7-1～7-11.5 已全部實作（`drizzle/0033`～`0038`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
+2026/12/22，GPT／阿水規劃。7-1～7-12 已全部實作（`drizzle/0033`～`0039`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
 
 ## A. 關聯摘要（第七階段新表與既有表）
 
@@ -107,6 +107,9 @@ erDiagram
 
 ### 7-11.5 賽務個資（已實作，`drizzle/0038_race_personal_data.sql`）
 `member_profiles` 加 `nationality`、`sex`、`address` 與四個保留／清除欄位；`member_race_attachments` 加 `kind`，唯一條件改為每人每種一份；新表 `race_file_deletions` 記錄等待刪除的 R2 物件。送件狀態沿用 0007 就有、一直沒使用的 `race_entries.processing_status`／`confirmed_at`，沒有新增資料表。既有資料全部保留原值。規則見 [members](../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)、[races](../modules/races/README.md#報名前檢查與送件7-115)。
+
+### 7-12 內容翻譯（已實作，`drizzle/0039_content_translations.sql`）
+新表 `content_translations`：每則公告或活動、每個語言一列，外鍵隨內容刪除。保存送翻時的原文並與目前內容比對，因此公告與活動主檔完全沒有改動，新增語言也不必改表。規則見 [translation](../modules/translation/README.md)。
 
 ### 7-6 統計暫定口徑（不作強制政策）
 

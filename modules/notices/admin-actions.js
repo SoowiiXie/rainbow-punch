@@ -4,9 +4,13 @@ async function noticesAdminSubmit(form, data, id, feedback) {
       case 'notice':
         data.pinned = Boolean(data.pinned);
         data.visible = Boolean(data.visible);
-        await api('/admin/notices' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
-        await showNotices();
-        message(id ? t('notices.notice_updated') : t('notices.notice_added'));
+        {
+          const { translate, ...fields } = data;
+          const saved = await api('/admin/notices' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', fields);
+          await showNotices();
+          message((id ? t('notices.notice_updated') : t('notices.notice_added')) + (translate ? t('translation.translating_now') : ''));
+          if (translate) void generateTranslations('notice', id || saved.id);
+        }
         break;
 
   }

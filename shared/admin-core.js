@@ -35,7 +35,7 @@ const events = {
   'training.attendance_marked': t('common.record_attendance'), 'training.attendance_finalized': t('common.finalize_days_attendance'), 'training.attendance_corrected': t('admin.correct_attendance'),
   'line.attendance_enabled': t('admin.enable_line_group_check_in'), 'line.attendance_disabled': t('admin.disable_line_group_check_in'),
   'river.seeded': t('admin.set_up_camera_sources'), 'river.created': t('common.add_camera'), 'river.updated': t('common.edit_camera'),
-  'notice.published': t('admin.publish_notice'), 'notice.hidden': t('admin.hide_notice'), 'theme.updated': t('admin.update_home_page_theme_retired'), 'schedule.updated': t('admin.change_automatic_notification_settings'),
+  'notice.published': t('admin.publish_notice'), 'notice.hidden': t('admin.hide_notice'), 'theme.updated': t('admin.update_home_page_theme_retired'), 'translation.requested': t('admin.generate_translations'), 'translation.edited': t('admin.edit_translation'), 'translation.removed': t('admin.remove_translation'), 'schedule.updated': t('admin.change_automatic_notification_settings'),
 };
 function initialAdminTab() {
   const params = new URLSearchParams(location.search);

@@ -141,3 +141,7 @@ const events = await memberActivityEvents(db, memberId, '2027-03-01', '2027-03-3
 - 一般活動的版面在 client.js，卡片在 cards.js，樣式在 `shared/site.css` 的「活動卡片與封面」區塊；沒有封面時顯示日期底色版面。封面只用自有或已授權的圖片。
 - 7-7 首頁圖卡直接用 `GET /api/activities`，由前端取前六筆；這裡沒有限制活動數量。
 - 新欄位或新規則若會影響報名狀態，請改 registrations.js，不要另開寫入路徑。
+
+## 翻譯（7-12）
+
+活動名稱與說明可由幹部產生四種語言的翻譯，見 [translation](../translation/README.md)。`title`、`description` 永遠是原文，畫面顯示用 `window.rpTranslation`；確認視窗以外的識別、報名、費用與日期都不使用譯文。分類、地點、方案名稱、行事曆與通知維持原文。權限與活動管理相同。

@@ -8,3 +8,7 @@
 - 資料 notices（0000、0004、0030）。`viewer_scope`：public 公開、member 隊內、staff 幹部，決定誰看得到，新增預設 member；`audience` 是已移除的競選主題欄位：新公告一律 `shared`，舊的 `campaign` 公告不再顯示，不要再使用。`visible` 為啟用開關，另有置頂與發布日期。
 - LINE Bot 群組只給公開公告，私人聊天依網站帳號身分；站主 MCP 可管理全部。隊員可自行註冊，隊內公告勿放個資或欠費名單。
 - API /api/notices、/api/admin/notices、/api/admin/notices/categories；MCP content_manage、site_query。測試 tests/portal.mjs、tests/site.mjs、tests/river.mjs。
+
+## 翻譯（7-12）
+
+公告表單的「儲存後產生翻譯」與編輯畫面的「翻譯」區塊由 [translation](../translation/README.md) 提供，本模組只呼叫。`visibleNotices()` 永遠回傳原文；網站畫面另以 `withTranslations()` 附上目前語言的譯文，可見範圍不變。LINE 與 MCP 不附譯文。改標題或內文後舊譯文自動失效，只改置頂、分類或日期不受影響。

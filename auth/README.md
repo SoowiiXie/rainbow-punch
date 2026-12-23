@@ -46,4 +46,4 @@
 
 ## 註冊必填欄位（7-11.5）
 
-`registerRequired` 定義註冊必填：LINE ID、聯絡電話、證件姓名、國籍、生理性別、生日（另有暱稱、體重、槳側）。缺少時一次列出（`auth.registration_missing_fields`）。認領時 `GET /api/register` 的 `claim.on_file` 只回報主檔已有的欄位名稱。規則與 LINE ID 必填的已知問題見 [members](../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)。
+`registerRequired` 定義註冊必填：聯絡電話、證件姓名、國籍、生理性別、生日（另有暱稱、體重、槳側）。缺少時一次列出（`auth.registration_missing_fields`）。認領時 `GET /api/register` 的 `claim.on_file` 只回報主檔已有的欄位名稱。LINE ID 自 2026/12/23 起為選填，與 LINE Login 綁定無關。規則見 [members](../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)。

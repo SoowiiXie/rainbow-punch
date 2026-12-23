@@ -154,7 +154,7 @@ assert.equal((await call('one', '/api/notifications/count')).name, '暱稱1');
 assert.equal((await call('owner', '/api/notifications/count')).name, 'user-owner');
 
 // ---- 畫面：以最小 DOM 檢查各區塊與元件掛載 ----
-const source = browserI18n() + ['modules/activities/cards.js', 'modules/river/conditions.js', 'modules/river/forecast.js', 'modules/home/member-home.js'].map(path => readFileSync(new URL(path, root), 'utf8')).join('\n');
+const source = browserI18n() + ['modules/translation/display.js', 'modules/activities/cards.js', 'modules/river/conditions.js', 'modules/river/forecast.js', 'modules/home/member-home.js'].map(path => readFileSync(new URL(path, root), 'utf8')).join('\n');
 let weatherCalls = 0;
 let weatherFails = false;
 async function render(data) {
