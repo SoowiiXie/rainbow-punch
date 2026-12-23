@@ -38,7 +38,7 @@ async function nextPracticeWithPlace(env, memberId, now) {
   return { ...next, forecast_place: place };
 }
 
-// GET /api/me/home：登入即可使用；沒有連結隊員主檔的帳號只有公告與活動。單一來源失敗時該欄為 null，其他照常。
+// GET /api/me/home：登入即可使用；沒有連結隊員主檔的帳號沒有個人摘要，但首頁區塊與入口相同，由各元件顯示空狀態；行事曆仍列出公開的練習日。單一來源失敗時該欄為 null，其他照常。
 async function homeSummary(env, account, language) {
   const db = env.DB;
   const memberId = account.member_id ?? null;

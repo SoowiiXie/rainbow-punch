@@ -182,7 +182,11 @@ assert.match(html, /待確認賽事<\/span><strong>1</); assert.match(html, /NT\
 assert.equal((html.match(/class="activity-card"/g) ?? []).length, 6);
 assert.match(html, /查看全部（8）/); assert.match(html, /<img class="activity-cover"/); assert.match(html, /activity-cover-empty/);
 ({ html, mounted } = await render(await home('unlinked')));
-assert.deepEqual(mounted, []); assert.match(html, /還沒有連結隊員資料/); assert.doesNotMatch(html, /未繳費用|NT\$|本季出席率/);
+// 沒有連結主檔（含舊的超管帳號）：區塊與入口都在，只是沒有本人資料。
+assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar', 'null'], ['attendance', '{"compact":true}']]);
+for (const text of ['還沒有連結隊員資料', '本週船次', '個人行事曆', '本季出席率', '練習意願', '查看練習日']) assert.match(html, new RegExp(text));
+for (const url of ['training', 'activities', 'dispatch', 'calendar', 'attendance', 'fees', 'race-entry', 'members']) assert.match(html, new RegExp('href="/' + url + '"'));
+assert.doesNotMatch(html, /未繳費用|暱稱\d/);
 ({ html } = await render({ ...await home('one'), activities: { items: [], total: 0 }, notices: Array.from({ length: 6 }, (_, n) => ({ title: '<b>標題' + n + '</b>', body: '字'.repeat(80), category: '其他', publish_date: '2027-01-01', viewer_scope: 'member' })), fees: null, pending_races: null }));
 assert.match(html, /目前沒有活動/); assert.match(html, /查看全部公告（6）/); assert.equal((html.match(/class="home-notice" hidden/g) ?? []).length, 2); assert.doesNotMatch(html, /<b>標題/);
 assert.match(html, /未繳費用<\/span><strong>—</, '讀取失敗不顯示 0 元');

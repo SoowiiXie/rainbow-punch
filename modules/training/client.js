@@ -75,9 +75,9 @@ ${response ? `<label class="training-note">${t('common.time_limits_notes_optiona
     const open = member.active ? upcoming.filter(day => day.state === 'open') : [];
     const months = [...new Set(upcoming.map(day => day.practice_date.slice(0, 7)))];
     const unfilled = open.filter(day => !current(day).response).length;
-    root.innerHTML = `<section class="admin-card"><h2>#${String(member.serial_no).padStart(3, '0')} ${esc(member.nickname)}</h2>
+    root.innerHTML = `<section class="admin-card"><h2>${member.linked ? '#' + String(member.serial_no).padStart(3, '0') + ' ' : ''}${esc(member.nickname)}</h2>
 ${member.active ? `<p>${open.length ? (unfilled ? t('training.can_answer_count_day_unfilled_still', { count: open.length, unfilled }) : t('training.can_answer_count_day_all_done', { count: open.length })) : t('training.no_practice_days_open_for_answers')}</p>`
-      : '<p>' + t('training.member_status_currently_inactive_can_view') + '</p>'}
+      : '<p>' + (member.linked ? t('training.member_status_currently_inactive_can_view') : t('common.link_member_record_first')) + '</p>'}
 ${(data.fees ?? []).map(feeText).join('')}
 <p><small>${t('training.going_means_free_at_any_time')}</small></p>
 ${open.length > 1 ? `<div class="admin-actions"><button type="button" class="subtle" data-training="pick-mode" aria-pressed="${picking}">${picking ? t('training.finish_answering_in_bulk') : t('training.answer_several_days')}</button></div>

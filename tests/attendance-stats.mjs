@@ -125,7 +125,8 @@ assert.deepEqual([before, view.days.held, view.days.pending, view.stats.no_show]
 // ---- 幹部統計與權限 ----
 const stats = '/api/admin/training/stats';
 for (const actor of ['a1', 'dispatch', 'finance', 'plain']) for (const path of [stats, stats + '/members/m1']) await call(actor, path, 403);
-for (const path of [stats, '/api/me/training/stats']) { await call(null, path, 401); await call('coach', path, path === stats ? 405 : 403, path === stats ? 'POST' : 'GET', path === stats ? {} : undefined); }
+for (const path of [stats, '/api/me/training/stats']) { await call(null, path, 401); if (path === stats) await call('coach', path, 405, 'POST', {}); }
+assert.deepEqual(await mine('coach').then(({ linked, days, stats: own, history }) => [linked, days, own, history]), [false, null, null, []], '沒有連結主檔不會看到任何人的統計');
 await call('a1', '/api/me/training/stats', 405, 'PUT', {});
 assert.deepEqual((await mine('a2', 'member_id=m1')).stats, (await mine('a2')).stats, '不接受指定其他隊員');
 let team = await call('coach', stats);

@@ -79,19 +79,19 @@ ${items.length > 2 ? '<div class="home-slide"><button type="button" class="subtl
     return head(t('common.team_notice')) + (list.length ? list.map(notice).join('') + (list.length > noticeLimit ? `<button type="button" class="subtle" data-home-notices>${t('home.see_all_notices_count', { count: list.length })}</button>` : '') : '<p>' + t('home.no_notices_right_now') + '</p>');
   }
 
-  const features = member => `<h2>${t('home.all_features')}</h2><div class="admin-actions">${[...(member ? [['/training', t('common.practice_availability')], ['/activities', t('common.activity')], ['/dispatch', t('common.my_boats')], ['/calendar', t('common.calendar')], ['/attendance', t('common.my_attendance')], ['/fees', t('common.my_payments')], ['/race-entry', t('home.my_races_missing_info')]] : [['/activities', t('common.activity')]]), ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')]]
+  const features = member => `<h2>${t('home.all_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/activities', t('common.activity')], ['/dispatch', t('common.my_boats')], ['/calendar', t('common.calendar')], ['/attendance', t('common.my_attendance')], ['/fees', t('common.my_payments')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')]]
     .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
 
   async function mount(root) {
     const data = await load();
     const { member } = data;
+    // 沒有連結隊員主檔的帳號也顯示同樣的區塊，由各元件顯示空狀態；本人資料與寫入仍由伺服器限制。
     root.closest('main')?.classList.add('home-ready');
     // 手機依 data-order 由上而下；桌面分成左右兩欄。
     const card = (name, content) => `<section class="admin-card home-${name}">${content}</section>`;
     root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('activity', activities(data.activities))}
-${member ? card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>' : ''}</div>
-<div class="home-side">${member ? card('reminders', reminders(data)) : ''}${card('notices', notices(data.notices))}${member ? card('attendance', head(t('home.seasons_attendance')) + '<div data-home-attendance></div>') : ''}${card('features', features(member))}</div></div>`;
-    if (!member) return;
+${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>'}</div>
+<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('notices', notices(data.notices))}${card('attendance', head(t('home.seasons_attendance')) + '<div data-home-attendance></div>')}${card('features', features(member))}</div></div>`;
     void weather(root, data.next_practice);
     // 元件各自載入，單一元件失敗不影響其他區塊。
     void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false });

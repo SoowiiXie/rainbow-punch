@@ -88,7 +88,7 @@ ${intention.notes ? `<p class="notice-body">${esc(intention.notes)}</p>` : ''}<p
 ${editable ? `<div class="training-choices" role="group" aria-label="${t('calendar.change_my_answer')}">${['yes', 'maybe', 'no'].map(value => `<button type="button" data-calendar-response="${value}" data-response="${value}" aria-pressed="${current.response === value}">${responses[value]}</button>`).join('')}</div>
 ${current.response ? `<label class="training-note">${t('common.time_limits_notes_optional')}<input data-calendar-note maxlength="200" value="${esc(current.note)}" placeholder="${t('common.e_g_only_until_10_00')}" autocomplete="off"></label>` : ''}
 <div class="admin-actions"><button type="button" data-calendar-save ${changed ? '' : 'disabled'}>${t('calendar.save_answer')}</button>${intention.response ? '<button type="button" class="subtle" data-calendar-clear>' + t('common.clear_my_answer') + '</button>' : ''}</div>`
-        : (intention.note ? `<p>${t('common.note_note', { note: esc(intention.note) })}</p>` : '') + (data.member.active || intention.state !== 'open' ? '' : '<p>' + t('calendar.member_status_currently_inactive_so_cant') + '</p>')}`;
+        : (intention.note ? `<p>${t('common.note_note', { note: esc(intention.note) })}</p>` : '') + (!data.member.linked ? '<p>' + t('common.link_member_record_first') + '</p>' : data.member.active || intention.state !== 'open' ? '' : '<p>' + t('calendar.member_status_currently_inactive_so_cant') + '</p>')}`;
     }
 
     function detail(entry) {

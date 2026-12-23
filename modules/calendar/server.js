@@ -9,14 +9,15 @@ const calendarRangeLimit = 100;
 
 // 練習日：意願與可否修改沿用 memberTrainingDays()，修改走 7-1 的 /api/me/training/intentions。
 async function trainingCalendar(db, memberId, from, to) {
+  // 沒有連結隊員主檔的帳號（memberId 為 null）只看得到公開的練習日，不能填寫。
   return (await memberTrainingDays(db, memberId, from, to)).map(day => ({ key: 'practice:' + day.id, source: 'practice', date: day.practice_date, endDate: day.practice_date, startsAt: null, endsAt: null, allDay: true, timePending: true,
-    title: msg('calendar.practice'), location: day.venue, status: day.status, canEdit: day.state === 'open', detailUrl: '/training',
+    title: msg('calendar.practice'), location: day.venue, status: day.status, canEdit: Boolean(memberId) && day.state === 'open', detailUrl: '/training',
     intention: { day_id: day.id, response: day.response, note: day.note, version: day.version, by_staff: day.by_staff, state: day.state, opens_at: day.opens_at, closes_at: day.closes_at, extended: day.extended, notes: day.notes, season: day.season_name } }));
 }
 
 async function calendarEntries(db, memberId, from, to, t = translator(defaultLanguage.code)) {
   // 單一來源讀取失敗不影響其他來源，但要告知畫面並不完整。
-  const results = await Promise.allSettled(calendarProviders.map(provider => provider(db, memberId, from, to)));
+  const results = await Promise.allSettled((memberId ? calendarProviders : [trainingCalendar]).map(provider => provider(db, memberId, from, to)));
   for (const { reason } of results) if (reason) console.error('Calendar source failed', reason.name, reason.message);
   const entries = results.flatMap(result => result.value ?? []);
   // 有已公布的船次時，當天練習的時段以船次為準，練習本身只留意願，不再標示待公布，也不重複匯出。
@@ -30,7 +31,7 @@ async function calendarEntries(db, memberId, from, to, t = translator(defaultLan
 async function calendarApi(request, env, url, method, account) {
   const db = env.DB;
   requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
-  const memberId = requireMemberId(account);
+  const memberId = account.member_id ?? null;
   const t = translator(requestLanguage(request));
   if (url.pathname === '/api/me/calendar/event.ics') {
     const date = requiredDate(url.searchParams.get('date'), msg('common.date'));
@@ -44,6 +45,6 @@ async function calendarApi(request, env, url, method, account) {
   const from = requiredDate(url.searchParams.get('from'), msg('common.start_date'));
   const to = requiredDate(url.searchParams.get('to'), msg('common.end_date'));
   requireValue(from <= to && to <= dateAdd(from, calendarRangeLimit), 400, msg('common.date_range_too_long_shorten'));
-  const member = await currentMember(db, account);
-  return json({ today: taipeiToday(timestamp()), member: { active: Boolean(member.active) }, ...await calendarEntries(db, memberId, from, to, t) });
+  const member = memberId ? { active: Boolean((await currentMember(db, account)).active), linked: true } : { active: false, linked: false };
+  return json({ today: taipeiToday(timestamp()), member, ...await calendarEntries(db, memberId, from, to, t) });
 }

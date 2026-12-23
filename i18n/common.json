@@ -124,6 +124,7 @@
   "common.line_login": ["LINE 登入", "LINE Login", "LINE ログイン", "เข้าสู่ระบบด้วย LINE", "LINE 로그인"],
   "common.lineup_management": ["排船管理", "Lineup management", "配艇管理", "จัดการการจัดเรือ", "배 편성 관리"],
   "common.link_line": ["綁定 LINE", "Link LINE", "LINE を連携", "เชื่อมต่อ LINE", "LINE 연결"],
+  "common.link_member_record_first": ["這個帳號還沒有連結隊員資料，連結後才會顯示本人內容並可填寫。請聯絡超級管理員。", "This account isn't linked to a member record yet. Once linked, you'll see your own details and can answer here. Contact a super admin.", "このアカウントはまだメンバー情報と紐づいていません。紐づけると本人の内容が表示され、回答できます。スーパー管理者に連絡してください。", "บัญชีนี้ยังไม่ได้เชื่อมข้อมูลสมาชิก เมื่อเชื่อมแล้วจึงจะเห็นข้อมูลของตนเองและตอบได้ กรุณาติดต่อผู้ดูแลระบบสูงสุด", "이 계정은 아직 팀원 정보와 연결되지 않았습니다. 연결하면 본인 내용이 표시되고 응답할 수 있습니다. 최고 관리자에게 문의해 주세요."],
   "common.linked": ["已綁定", "Linked", "連携済み", "เชื่อมต่อแล้ว", "연결됨"],
   "common.live_river_cameras": ["河道即時影像", "Live river cameras", "河川ライブカメラ", "ภาพแม่น้ำแบบเรียลไทม์", "하천 실시간 영상"],
   "common.loading": ["正在載入…", "Loading…", "読み込み中…", "กำลังโหลด…", "불러오는 중…"],

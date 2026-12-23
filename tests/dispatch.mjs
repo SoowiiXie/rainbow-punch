@@ -181,7 +181,7 @@ assert.ok(result.results[0].snapshotId);
 await query('/api/dispatch?date=2026-10-12', 401);
 await query('/api/dispatch', 404, undefined, 'staff');
 await query('/api/me/boats', 401);
-await query('/api/me/boats', 403, undefined, 'staff');
+assert.deepEqual((await query('/api/me/boats', 200, undefined, 'staff')).boats, [], '船上有未對應的座位，也不會被當成未連結帳號的船次');
 for (const actor of [undefined, 'staff', 'super']) assert.doesNotMatch(await query('/dispatch?date=2026-10-12', 200, undefined, actor), /合成|測試甲船|百齡|PRIVATE|77\.5|305\.5/);
 const snapshotOf = async () => { const { publications, boats } = await query(admin + 'export', 200, undefined, 'staff'); return publications.find(item => item.id === boats.find(boat => boat.id === id).snapshotId).data; };
 // 座位圖改以共用元件驗證（幹部後台使用同一份）。

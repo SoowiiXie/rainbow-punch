@@ -11,10 +11,12 @@ window.rpBoats = (() => {
   const role = value => value === 'coach' ? t('common.coach') : value === 'helm' ? t('common.steerer') : value[0] === 'L' ? t('dispatch.left_row_row', { row: value.slice(1) }) : t('dispatch.right_row_row', { row: value.slice(1) });
   const kg = value => value == null ? t('dispatch.no_weight') : value + ' kg';
 
+  let linked = true; // 帳號是否已連結隊員主檔；所有元件都是同一個登入者
   async function load(from, to) {
     const response = await fetch('/api/me/boats?from=' + from + '&to=' + to, { credentials: 'same-origin', cache: 'no-store' });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(i18nError(body, t('dispatch.couldnt_load_boats_try_again_later'))), { status: response.status });
+    linked = body.linked !== false;
     return body.boats;
   }
 
@@ -72,7 +74,7 @@ ${boat.kind || boat.training ? `<p>${[boat.kind, boat.training].filter(Boolean).
       const missing = wanted && !boats.some(boat => boat.date === wanted);
       const tabs = boats.length > 1 ? `<div class="boat-tabs" role="group" aria-label="${t('dispatch.choose_boat')}">${boats.map((boat, index) => `<button type="button" class="subtle" data-boats-open="${index}" aria-pressed="${index === selected}"><strong>${dateLabel(boat.date)} ${boat.starts}</strong><span>${esc(boat.name)}${boat.status === 'cancelled' ? t('common.cancelled_2') : ''}</span></button>`).join('')}</div>` : '';
       root.innerHTML = `${missing ? `<p>${t('dispatch.no_published_boats_for_on_wanted', { wanted: dateLabel(wanted) })}</p>` : ''}${tabs}
-${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected])}</article>` : `<section class="admin-card"><p>${past ? t('dispatch.no_boats_for_in_last_100') : days < 30 ? t('dispatch.no_published_boats_for_in_next', { days }) : t('dispatch.no_published_boats_for_right_now')}</p></section>`}
+${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected])}</article>` : `<section class="admin-card"><p>${past ? t('dispatch.no_boats_for_in_last_100') : days < 30 ? t('dispatch.no_published_boats_for_in_next', { days }) : t('dispatch.no_published_boats_for_right_now')}</p>${linked ? '' : '<p>' + t('common.link_member_record_first') + '</p>'}</section>`}
 ${history ? `<div class="admin-actions"><button type="button" class="subtle" data-boats-past>${past ? t('dispatch.back_upcoming_boats') : t('dispatch.see_past_boats')}</button></div>` : ''}`;
     }
 

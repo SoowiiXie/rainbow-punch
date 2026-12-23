@@ -56,6 +56,7 @@
   "home.unpaid": ["未繳費用", "Unpaid", "未払い", "ยังไม่ได้ชำระ", "미납"],
   "home.upcoming_activities": ["近期活動", "Upcoming activities", "近日のイベント", "กิจกรรมเร็ว ๆ นี้", "다가오는 활동"],
   "home.upcoming_activities_swipe_left_right": ["近期活動，可左右滑動", "Upcoming activities, swipe left or right", "近日のイベント（左右にスワイプ）", "กิจกรรมเร็ว ๆ นี้ เลื่อนซ้ายขวาได้", "다가오는 활동, 좌우로 넘길 수 있음"],
+  "home.view_practice_days": ["查看練習日", "View practice days", "練習日を見る", "ดูวันซ้อม", "훈련일 보기"],
   "home.view_seats": ["查看座位", "View seats", "座席を見る", "ดูที่นั่ง", "좌석 보기"],
   "home.weather_forecast_isnt_available_right_now": ["天氣預報暫時無法取得", "The weather forecast isn't available right now", "天気予報を取得できません", "ขณะนี้ไม่สามารถดูพยากรณ์อากาศได้", "현재 일기예보를 가져올 수 없습니다"],
   "home.weeks_boats": ["本週船次", "This week's boats", "今週の乗艇", "เรือสัปดาห์นี้", "이번 주 배"]

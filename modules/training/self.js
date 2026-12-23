@@ -82,11 +82,12 @@ async function saveTrainingIntentions(db, account, memberId, rawItems, staff = f
 // /api/me/training：本人的練習日與意願。
 async function trainingSelfApi(request, env, url, method, account) {
   const db = env.DB;
-  const memberId = requireMemberId(account);
+  const memberId = account.member_id ?? null;
   const now = timestamp();
   const today = taipeiToday(now);
-  const view = async (from, to) => json({ member: await currentMember(db, account).then(({ serial_no, nickname, name, active }) => ({ serial_no, nickname: nickname || name, active: Boolean(active) })),
-    today, days: await memberTrainingDays(db, memberId, from, to), fees: await memberSeasonFees(db, memberId, today, to) });
+  // 沒有連結隊員主檔：可以看公開的練習日，沒有本人意願、費用與出席，也不能填寫。
+  const view = async (from, to) => json({ member: memberId ? await currentMember(db, account).then(({ serial_no, nickname, name, active }) => ({ serial_no, nickname: nickname || name, active: Boolean(active), linked: true })) : { serial_no: null, nickname: account.username, active: false, linked: false },
+    today, days: await memberTrainingDays(db, memberId, from, to), fees: memberId ? await memberSeasonFees(db, memberId, today, to) : [] });
   const defaults = [today.slice(0, 8) + '01', dateAdd(today, trainingRangeLimit)];
   if (url.pathname === '/api/me/training') {
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
@@ -104,13 +105,13 @@ async function trainingSelfApi(request, env, url, method, account) {
     const to = requiredDate(url.searchParams.get('to') ?? today, msg('common.end_date'));
     const from = requiredDate(url.searchParams.get('from') ?? dateAdd(to, -trainingRangeLimit), msg('common.start_date'));
     requireValue(from <= to && to <= dateAdd(from, trainingRangeLimit), 400, msg('training.date_range_too_long'));
-    return json({ today, days: await memberAttendance(db, memberId, from, to) });
+    return json({ today, days: await memberAttendance(db, requireMemberId(account), from, to) });
   }
   requireValue(url.pathname === '/api/me/training/intentions', 404, msg('common.feature_wasnt_found'));
   requireValue(method === 'PUT', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request, 100000);
   requireValue(Object.keys(body).every(key => key === 'items'), 400, msg('training.some_these_fields_cant_filled_in'));
-  await saveTrainingIntentions(db, account, memberId, body.items);
+  await saveTrainingIntentions(db, account, requireMemberId(account), body.items);
   return view(...defaults);
 }
 

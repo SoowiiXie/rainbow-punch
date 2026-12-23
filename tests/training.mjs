@@ -126,7 +126,7 @@ assert.equal(count('notifications'), 3, '重送不重複通知');
 
 // ---- 本人填寫 ----
 let mine = await call('one', '/api/me/training', 200);
-assert.deepEqual(mine.member, { serial_no: 1, nickname: '暱稱1', active: true });
+assert.deepEqual(mine.member, { serial_no: 1, nickname: '暱稱1', active: true, linked: true });
 assert.deepEqual(mine.days.map(day => [day.practice_date, day.state, day.response, day.version]).slice(0, 2), [['2027-01-02', 'expired', null, 0], ['2027-01-09', 'open', null, 0]]);
 let reminder = (await call('one', '/api/me/reminders', 200)).reminders[0];
 assert.deepEqual([reminder.key, reminder.title, reminder.items[0], reminder.action.url], ['training', '練習意願待填（5 日）', '1/9（六）：1/6（三）23:59 截止', '/training']);
@@ -167,7 +167,11 @@ for (const query of ['?member_id=m1', '?member=1']) assert.ok((await call('two',
 await fill('paused', 403, [item('2027-01-09', 'yes')]);
 assert.equal((await call('paused', '/api/me/training', 200)).member.active, false, '停用隊員仍可查看');
 assert.deepEqual((await call('paused', '/api/me/reminders', 200)).reminders, []);
-await call('plain', '/api/me/training', 403);
+const visitor = await call('plain', '/api/me/training', 200);
+assert.deepEqual([visitor.member, visitor.fees], [{ serial_no: null, nickname: 'user-plain', active: false, linked: false }, []], '沒有連結主檔只能看公開的練習日');
+assert.ok(visitor.days.length && visitor.days.every(day => day.response === null && day.note === '' && !day.by_staff));
+await call('plain', '/api/me/training/attendance', 403);
+await fill('plain', 403, [item('2027-01-09', 'yes')]);
 await call(null, '/api/me/training', 401);
 await call(null, '/api/me/training/intentions', 401, 'PUT', { items: [] });
 await call('one', '/api/me/training?from=2020-01-01&to=2027-01-01', 400);

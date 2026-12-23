@@ -33,12 +33,14 @@ function memberBoatView(publication, memberId) {
 // GET /api/me/boats?from=&to=：本人所在的已公布船次，預設今天起。
 async function memberBoatApi(env, url, method, account) {
   requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
-  const memberId = requireMemberId(account);
+  const memberId = account.member_id;
   const today = taipeiToday(timestamp());
   const from = url.searchParams.has('from') ? requiredDate(url.searchParams.get('from'), msg('common.start_date')) : today;
   const to = url.searchParams.has('to') ? requiredDate(url.searchParams.get('to'), msg('common.end_date')) : dateAdd(from, boatRangeLimit);
   requireValue(from <= to && to <= dateAdd(from, boatRangeLimit), 400, msg('common.date_range_too_long_shorten'));
-  return json({ today, boats: (await memberPublications(env.DB, memberId, from, to)).map(item => memberBoatView(item, memberId)) });
+  // 沒有連結隊員主檔就沒有本人船次；不可拿空的編號去比對，否則會對到尚未對應隊員的座位。
+  if (!memberId) return json({ today, linked: false, boats: [] });
+  return json({ today, linked: true, boats: (await memberPublications(env.DB, memberId, from, to)).map(item => memberBoatView(item, memberId)) });
 }
 
 // 行事曆來源：每艘船一筆。

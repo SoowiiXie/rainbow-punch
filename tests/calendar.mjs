@@ -75,9 +75,15 @@ const reply = (name, id, status, version, code = 200) => call(name, '/api/me/act
 
 // ---- 權限與範圍 ----
 await call(null, january, 401);
-await call('plain', january, 403);
 for (const path of ['/api/me/calendar', range('2027-01-01', '2026-01-01'), range('2027-01-01', '2027-12-31'), range('2027-02-30', '2027-03-01')]) await call('one', path, 400);
 await call('one', '/api/me/calendar/nope', 404);
+
+// 沒有連結隊員主檔：公開的練習日都看得到、不能填寫，沒有任何人的意願、船次、活動與賽事；內容與隊員看到的日期相同。
+const visitor = await calendar('plain');
+assert.deepEqual(visitor.member, { active: false, linked: false });
+assert.ok(visitor.entries.length > 0 && visitor.entries.every(entry => entry.source === 'practice' && !entry.canEdit && entry.intention.response === null && entry.intention.note === '' && !entry.intention.by_staff));
+assert.deepEqual(visitor.entries.map(entry => entry.date), (await calendar('one')).entries.filter(entry => entry.source === 'practice').map(entry => entry.date));
+await call('plain', '/api/me/training/intentions', 403, 'PUT', { items: [{ day_id: visitor.entries[0].intention.day_id, response: 'yes', version: 0 }] });
 
 // ---- 合併：草稿、未報名、沒有日期與未連結舊賽事都不出現 ----
 let view = await calendar('one');

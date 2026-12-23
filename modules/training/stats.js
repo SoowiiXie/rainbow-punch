@@ -59,9 +59,9 @@ const attendancePeriodView = ({ today, seasons, period, is_default }) => ({ toda
 async function memberAttendanceStats(db, memberId, params) {
   const selection = await attendancePeriod(db, params);
   const { period } = selection;
-  if (!period) return { ...attendancePeriodView(selection), days: null, stats: null, history: [] };
+  if (!period || !memberId) return { ...attendancePeriodView(selection), linked: Boolean(memberId), days: null, stats: null, history: [] };
   const [statistics, history] = await Promise.all([attendanceStatistics(db, { ...period, memberId }), memberAttendance(db, memberId, period.from, period.to, period.seasonIds)]);
-  return { ...attendancePeriodView(selection), days: statistics.days, stats: statistics.of(memberId), history };
+  return { ...attendancePeriodView(selection), linked: true, days: statistics.days, stats: statistics.of(memberId), history };
 }
 
 // 隊員首頁（7-7）使用：進行中賽季的本人摘要；沒有進行中的賽季時回傳 null。

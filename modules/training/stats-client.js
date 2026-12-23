@@ -10,8 +10,9 @@ window.rpAttendance = (() => {
     return body;
   }
 
-  function compactMarkup({ seasons, period, days, stats }) {
+  function compactMarkup({ seasons, period, days, stats, linked }) {
     const season = seasons.find(item => item.id === period?.season_ids[0]);
+    if (!linked) return '<div class="attendance-compact"><strong>—</strong><p>' + t('common.link_member_record_first') + '</p><a href="/attendance">' + t('training.view_attendance') + '</a></div>';
     if (!stats) return '<div class="attendance-compact"><p>' + t('training.no_season_running_right_now') + '</p><a href="/attendance">' + t('training.view_attendance') + '</a></div>';
     return `<div class="attendance-compact"><h3>${t('training.attendance_esc_season_attendance', { attendance_esc: attendanceEsc(season.name) })}</h3><strong>${attendancePercent(stats.season_rate)}</strong><p>${stats.season_rate.days ? `${t('training.came_present_held_confirmed_day', { present: stats.present, held: days.held })}` : t('training.no_confirmed_practice_days_yet')}${days.pending ? `<br>${t('training.pending_more_not_confirmed_yet', { pending: days.pending })}` : ''}</p><p><small>${t('training.provisional_calculation_for_training_reference_o')}</small></p><a href="/attendance">${t('training.see_full_record_how_its_calculated')}</a></div>`;
   }
@@ -21,7 +22,7 @@ window.rpAttendance = (() => {
     return `<section class="admin-card">${attendancePeriodForm(data)}<div data-attendance-status role="status"></div></section>
 ${stats ? `<section class="admin-card" aria-live="polite">${attendanceStatCards(data)}${days.pending ? `<p><small>${t('training.pending_practice_day_hasnt_been_confirmed', { pending: days.pending })}</small></p>` : ''}${attendanceBasis()}</section>
 <section class="admin-card"><h2>${t('training.history')}</h2><p><small>${t('training.staff_confirm_attendance_after_practice_not')}</small></p>${attendanceHistory(history)}</section>`
-      : `<section class="admin-card"><p>${data.seasons.length ? t('training.no_season_running_choose_another_season') : t('training.there_no_seasons_yet_attendance_will')}</p>${attendanceBasis()}</section>`}`;
+      : `<section class="admin-card"><p>${!data.linked ? t('common.link_member_record_first') : data.seasons.length ? t('training.no_season_running_choose_another_season') : t('training.there_no_seasons_yet_attendance_will')}</p>${attendanceBasis()}</section>`}`;
   }
 
   function mount(root, { compact = false } = {}) {

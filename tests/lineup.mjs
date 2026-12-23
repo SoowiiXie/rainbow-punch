@@ -101,7 +101,8 @@ await post('practice', { ...cPractice, ends: '12:10' });
 
 // ---- 匿名、無關隊員與無權幹部；草稿不公開也不通知 ----
 await call(null, '/api/me/boats', 401);
-await call('plain', '/api/me/boats', 403);
+// 沒有連結主檔：空清單。船上有「尚未對應隊員」的座位（memberId 為 null）時也不可誤認為本人。
+assert.deepEqual(await call('plain', '/api/me/boats', 200).then(({ linked, boats }) => ({ linked, boats })), { linked: false, boats: [] });
 for (const actor of ['a1', 'plain', 'race', 'training']) for (const path of ['state', 'export', 'candidates?date=2027-01-09']) await call(actor, admin + path, 403);
 for (const actor of ['a1', 'race', 'training']) for (const action of ['boats', 'publish', 'boat', 'practice']) await post(action, { items: [] }, 403, actor);
 assert.deepEqual(await mine('a1'), []);
@@ -119,6 +120,9 @@ assert.deepEqual((await mine('helm')).map(boat => boat.roles), [['helm']]);
 assert.deepEqual((await mine('coach')).map(boat => boat.roles), [['coach']]);
 assert.deepEqual(await mine('outsider'), [], '與船上同名但不是同一人');
 assert.deepEqual(await mine('a3'), [], '別船尚未公布');
+db.exec("BEGIN; UPDATE dispatch_publications SET data=json_set(data,'$.boat.seats[1].memberId',null)");
+assert.deepEqual((await call('plain', '/api/me/boats', 200)).boats, [], '已公布的船有未對應座位時，沒有主檔的帳號也看不到');
+db.exec('ROLLBACK');
 await call('coach', admin + 'state', 403); // 教練身分不給後台權限
 await call('a1', '/api/me/boats?member_id=m3&from=2027-01-09', 200);
 await call('a1', '/api/me/boats?from=2027-01-01&to=2027-12-31', 400);
