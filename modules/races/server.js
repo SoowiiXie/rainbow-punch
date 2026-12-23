@@ -73,8 +73,8 @@ const canSeeRaceItem = (account, id) => can(account, 'race') || id === 'national
 const raceSubmitted = entry => entry.processing_status === 'confirmed';
 
 // 名單畫面只需判斷缺件，證號與地址遮罩顯示；完整內容限賽事 CSV 與單一隊員的賽務資料頁。
-function maskedFieldState(entry, race) {
-  const state = entryFieldState(entry, race);
+function maskedFieldState(entry, race, views) {
+  const state = entryFieldState(entry, race, views);
   return { ...state, fields: state.fields.map(field => field.field_id === 'national_id' ? { ...field, value: maskNationalId(field.value) } : field.field_id === 'address' && field.value ? { ...field, value: '•••••' } : field) };
 }
 
@@ -106,8 +106,8 @@ function profileSourceValue(entry, source) {
 }
 
 // Only one race-specific value; profile fields always read the member master.
-function entryFieldState(entry, race) {
-  const states = raceFieldViews(race).map(field => {
+function entryFieldState(entry, race, views = raceFieldViews(race)) {
+  const states = views.map(field => {
     const value = field.profile_source ? profileSourceValue(entry, field.profile_source) : entry.group_name;
     return { field_id: field.id, label:field.label, field_type:field.field_type, required:field.required,
       options:field.options, profile_source:field.profile_source, value:value ?? null,
@@ -134,20 +134,29 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
     const members = await sql(db,
       'SELECT id,serial_no,name,nickname,active,id IN ' + raceReadyMembers + ' AS ready FROM dispatch_members ORDER BY active DESC, nickname, name, id').all();
     const enrolled = new Set(rows.results.map(row => row.member_id));
+    const views = raceFieldViews(race);
+    const filesOf = new Map();
+    for (const item of attachments.results) if (canSeeRaceItem(account, item.kind)) filesOf.set(item.member_id, [...(filesOf.get(item.member_id) ?? []), item]);
+    // 名單可達數百人：每人只附欄位的值與缺漏，欄位定義（型別、選項）只在下方 fields 給一次。
+    const fieldState = row => {
+      const { fields, missing } = maskedFieldState(row, race, views);
+      return { fields: fields.map(field => ({ field_id: field.field_id, label: field.label, value: field.value, source: field.source, missing: field.missing })), missing };
+    };
     return json({
       // submitted 為已向主辦單位送件；clears_data 表示確認送件後會依本人選擇立即清除其賽務資料。
-      entries: rows.results.map(({ profile_national_id, profile_address, processing_status, confirmed_at, clears_data, ...row }) => ({ ...row, member_active: Boolean(row.member_active),
-        submitted: processing_status === 'confirmed', submitted_at: confirmed_at, clears_data: processing_status === 'pending' && Boolean(clears_data),
+      entries: rows.results.map(row => ({ id: row.id, race_id: row.race_id, member_id: row.member_id, group_name: row.group_name, previous_group: row.previous_group, version: row.version, created_at: row.created_at, updated_at: row.updated_at,
+        member_name: row.member_name, member_nickname: row.member_nickname, member_active: Boolean(row.member_active), member_weight: row.member_weight, member_preference: row.member_preference, member_version: row.member_version, profile_version: row.profile_version,
+        submitted: row.processing_status === 'confirmed', submitted_at: row.confirmed_at, clears_data: row.processing_status === 'pending' && Boolean(row.clears_data),
         profile: { contact: row.profile_contact,
           emergency_contact_name: row.profile_emergency_name,
           emergency_contact_phone: row.profile_emergency_phone,
           birthday: row.profile_birthday, updated_at: row.profile_updated_at },
-        attachments: attachments.results.filter(item => item.member_id === row.member_id && canSeeRaceItem(account, item.kind)),
-        ...maskedFieldState({ ...row, profile_national_id, profile_address: canSeeRaceItem(account, 'address') ? profile_address : null }, race) })),
+        attachments: filesOf.get(row.member_id) ?? [],
+        ...fieldState(canSeeRaceItem(account, 'address') ? row : { ...row, profile_address: null }) })),
       // 單一賽事的賽務可選人，但未入選者只提供暱稱。
       members: members.results.map(row => ({ ...row, name: can(account, 'race') || enrolled.has(row.id) || !row.nickname ? row.name : '', active: Boolean(row.active), ready: Boolean(row.ready),
         enrolled: enrolled.has(row.id) })),
-      fields: raceFieldViews(race), groups: readRaceGroups(race), fee: race.activity_id ? activityFeeView(await activityRow(db, race.activity_id)) : null });
+      fields: views, groups: readRaceGroups(race), fee: race.activity_id ? activityFeeView(await activityRow(db, race.activity_id)) : null });
   }
   if (!entryId && method === 'POST') {
     const body = await bodyOf(request);
@@ -286,26 +295,23 @@ async function raceOfficerApi(request, db, method, raceId, account) {
   requireValue(Array.isArray(body.account_ids) &&
     body.account_ids.every(id => typeof id === 'string' && id.trim()), 400, msg('races.choose_race_manager_accounts'));
   const unique = [...new Set(body.account_ids)];
-  for (const accountId of unique) {
-    requireValue(await sql(db,
-      "SELECT id FROM accounts WHERE id=? AND role='admin' AND active=1", accountId).first(),
-      400, msg('races.race_managers_must_active_staff_accounts'));
-  }
+  const eligible = "SELECT id FROM accounts WHERE role='admin' AND active=1 AND id IN (SELECT value FROM json_each(?))";
+  requireValue((await sql(db, eligible, JSON.stringify(unique)).all()).results.length === unique.length, 400, msg('races.race_managers_must_active_staff_accounts'));
   const current = await sql(db, 'SELECT account_id FROM race_officers WHERE race_id=?', raceId).all();
   const currentIds = new Set(current.results.map(row => row.account_id));
   const now = timestamp();
-  const writes = [];
-  for (const accountId of unique) {
-    if (!currentIds.has(accountId)) writes.push(sql(db,
-      'INSERT INTO race_officers (race_id,account_id,assigned_by,created_at) VALUES (?,?,?,?)',
-      raceId, accountId, account.username, now));
-  }
-  for (const accountId of currentIds) {
-    if (!unique.includes(accountId)) writes.push(sql(db,
-      'DELETE FROM race_officers WHERE race_id=? AND account_id=?', raceId, accountId));
-  }
+  // 寫入當下重新確認操作者仍是有效的超管、被指派者仍是啟用中的幹部。
+  const actor = actorBindings(account);
+  const writes = [
+    ...unique.filter(id => !currentIds.has(id)).map(id => sql(db,
+      'INSERT OR IGNORE INTO race_officers (race_id,account_id,assigned_by,created_at) SELECT ?,id,?,? FROM (' + eligible + ') WHERE ' + actorGuard,
+      raceId, account.username, now, JSON.stringify([id]), ...actor)),
+    ...[...currentIds].filter(id => !unique.includes(id)).map(id => sql(db,
+      'DELETE FROM race_officers WHERE race_id=? AND account_id=? AND ' + actorGuard, raceId, id, ...actor)),
+  ];
   if (writes.length) {
-    await db.batch([...writes, auditAfterWrite(db, account, ['race_officers.updated'], raceId)]);
+    const written = await db.batch([...writes, auditAfterWrite(db, account, ['race_officers.updated'], raceId)]);
+    requireValue(written.slice(0, -1).every(result => result.meta.changes === 1), 409, msg('common.data_has_changed_refresh_try_again'));
   }
   const officers = await raceOfficersOf(db, [raceId]);
   return json({ ok: true, officers: officers.get(raceId), changed: writes.length });

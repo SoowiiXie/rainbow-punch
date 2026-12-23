@@ -25,6 +25,7 @@
   "common.answers_closed_right_now": ["目前關閉填寫", "Answers are closed right now", "現在は受付を停止しています", "ขณะนี้ปิดรับคำตอบ", "현재 응답을 받지 않습니다"],
   "common.automatic_notifications": ["自動通知", "Automatic notifications", "自動通知", "การแจ้งเตือนอัตโนมัติ", "자동 알림"],
   "common.back_member_home": ["回隊員首頁", "Back to member home", "メンバーホームに戻る", "กลับหน้าหลักสมาชิก", "팀원 홈으로"],
+  "common.batch_not_processed_send_again": ["一次處理的筆數已達上限，這筆還沒處理，請再送一次。", "The per-request limit was reached. This entry hasn't been processed yet; please send it again.", "一度に処理できる件数の上限に達しました。この項目は未処理です。もう一度送信してください。", "ถึงขีดจำกัดจำนวนรายการต่อครั้งแล้ว รายการนี้ยังไม่ได้ดำเนินการ กรุณาส่งอีกครั้ง", "한 번에 처리할 수 있는 건수에 도달했습니다. 이 항목은 아직 처리되지 않았으니 다시 보내 주세요."],
   "common.boat_lineups": ["排船系統", "Boat lineups", "配艇", "ผังการจัดเรือ", "배 편성"],
   "common.calendar": ["行事曆", "Calendar", "カレンダー", "ปฏิทิน", "일정"],
   "common.cancel": ["取消", "Cancel", "キャンセル", "ยกเลิก", "취소"],

@@ -1,10 +1,5 @@
 // 新賽事預填的船別會存進資料庫，不隨介面語言改變。
 const defaultRaceDivisions = ['公開組', '混合組', '女子組'];
-const raceDeadlines = [
-  ['interest_deadline', t('races.team_registration_deadline')],
-  ['supplement_deadline', t('races.team_details_deadline')],
-  ['official_deadline', t('races.official_submission_deadline')],
-];
 
 function raceForm(race = {}) {
   return `<form class="admin-form" data-form="race" data-id="${esc(race.id)}" data-version="${esc(race.version)}">
@@ -115,7 +110,7 @@ ${race?.activity_id ? '<p>' + t('races.members_can_register_for_race_themselves'
 <label class="check"><input type="checkbox" data-submission="${esc(entry.id)}">${entry.submitted ? t('races.submitted_at', { time: i18nDateTime(entry.submitted_at) }) : t('races.not_submitted')}</label>
 <p>${entry.submitted ? '' : entry.missing.length ? t('races.incomplete_missing_missing', { missing: esc(entry.missing.join(punct.list)) }) : t('races.all_required_fields_complete')}${entry.submitted || entry.attachments?.some(item => item.kind === 'athlete') ? '' : ' ' + t('races.no_race_photo')}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
 <p>${t('races.saved_details')}${[[t('common.phone'), entry.profile.contact], [t('common.emergency_contact'), entry.profile.emergency_contact_name], [t('common.emergency_contact_phone'), entry.profile.emergency_contact_phone], [t('common.date_birth'), entry.profile.birthday]].map(([label, value]) => label + ' ' + (value ? t('races.yes') : t('common.not_filled_in'))).join(' · ')}</p>
-${entry.fields.filter(field => field.profile_source).map(field => `<p>${esc(field.label)}${punct.colon}${esc(raceFieldText(field))}</p>`).join('')}
+${entry.fields.filter(field => field.field_id !== 'group_name').map(field => `<p>${esc(field.label)}${punct.colon}${esc(raceFieldText(field))}</p>`).join('')}
 <form class="admin-form" data-form="race-entry-group" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}"><label>${t('races.race_division_chosen_by_staff_race_group_input', { race_group_input: raceGroupInput(entry, groups ?? []) })}${!entry.group_name && entry.previous_group ? `<small>${t('races.registered_again_previous_division_previous_grou', { previous_group: esc(entry.previous_group) })}</small>` : ''}</label></form>
 <p>${t('races.race_photo')}${entry.attachments?.length ? '' : t('races.none')}</p>
 ${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(item => `<li><strong>${{ id_front: t('common.id_front'), id_back: t('common.id_back') }[item.kind] ?? t('members.race_photo')}</strong> ${esc(item.filename)}

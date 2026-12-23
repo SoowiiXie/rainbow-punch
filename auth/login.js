@@ -39,6 +39,8 @@ async function setup(db, env, request, body) {
 
 async function changePassword(env, account, body) {
   const db = env.DB;
+  // 登入狀態被他人取得時，避免用這裡反覆猜測目前的密碼。
+  await rateLimit(db, [['password:' + account.id, 10]]);
   const [, rounds, salt] = account.password_hash.split('$');
   requireValue(typeof body.current === 'string' && body.current.length <= 128 &&
     fixedEqual(await passwordHash(body.current, salt, Number(rounds)), account.password_hash), 403, msg('auth.current_password_wrong'));

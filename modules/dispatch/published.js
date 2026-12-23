@@ -108,8 +108,8 @@ async function notifyBoatChanges(env, changes) {
     groups.set(message, [...(groups.get(message) ?? []), id]);
   }
   const operation = crypto.randomUUID();
-  for (const [message, members] of groups) {
+  await notifyMany(env, [...groups].map(([message, members]) => {
     const [changed, body, date] = JSON.parse(message);
-    await notify(env, { members, type: changed ? 'dispatch.changed' : 'dispatch.published', title: changed ? '船次異動' : '船次已公布', body, url: '/dispatch?date=' + date, key: 'dispatch:' + operation });
-  }
+    return { members, type: changed ? 'dispatch.changed' : 'dispatch.published', title: changed ? '船次異動' : '船次已公布', body, url: '/dispatch?date=' + date, key: 'dispatch:' + operation };
+  }));
 }

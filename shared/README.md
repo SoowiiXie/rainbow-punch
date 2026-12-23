@@ -4,6 +4,7 @@
 - time.js：台灣日期與 UTC 時間換算、顯示文字（伺服器）；categories.js、category-admin.js：公告與活動共用的自訂分類 API 與畫面。
 - calendar-links.js：加入外部行事曆的按鈕（行事曆與活動共用）。
 - actor.js、write.js：actorGuard / actorBindings、稽核與樂觀鎖寫入；manage-router.js：公告、帳號與稽核 API 的共用入口。
+- query-budget.js：逐筆處理的批次用 `meteredDb()` 計算 D1 查詢數，接近免費方案每次請求 50 個的上限就停止，未處理的以 `unprocessed` 回報；後台由 `apiBatch()`（admin-core.js）自動續送，MCP 由呼叫端把未處理的再送一次。
 - page-shell.js：`routes` 導覽設定、PWA manifest 與 escapeHtml；layout.js：導航、頁尾、通用 HTML shell；page-router.js：頁面及資源 URL 分派。
 - admin-core.js：後台共用登入畫面、session、通知、API helper、導覽；admin-router.js：各功能畫面與 submit/click 分派、共用 input/change 事件及初始化。新增管理功能應將業務操作寫在模組 admin-actions.js，再於共用路由註冊。
 - 導覽依登入身分顯示：`routes` 每筆的 `viewer` 為最低身分（guest／member／staff），頁首、個人選單與首頁卡片共用。登入後頁首只顯示有 `bar: true` 的入口（隊員專區、幹部後台），其餘在頭像的個人選單（`accountMenu()`）；`viewerAttribute()` 產生 `data-viewer` 與 `hidden`，頁面內登入或登出時由 navigation.js 依 `rp:viewer` 切換；個人選單的開合與登出也在此檔。只影響顯示，**不是權限控制**。

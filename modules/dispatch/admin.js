@@ -483,7 +483,7 @@ async function saveImportedBoats(root, publish) {
   dispatch.saving = true;
   inlineStatus(feedback, publish ? t('dispatch.saving_publishing') : t('dispatch.saving'));
   try {
-    const { results } = await dispatchApi('import', { items:payload });
+    const results = await apiBatch('/admin/dispatch/import', payload);
     // Preserve any unsubmitted edits made while the request was in flight.
     if (root.isConnected && dispatch.tab === 'import') stashDispatchImport(root);
     let saved = 0;

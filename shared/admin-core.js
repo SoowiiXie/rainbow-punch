@@ -90,6 +90,26 @@ async function api(path, method = 'GET', payload) {
   return body;
 }
 
+// 批次寫入：伺服器每次能處理的筆數有限，未處理（unprocessed）的自動續送，結果的 index 仍對應原本的順序。
+async function apiBatch(path, items) {
+  const done = [];
+  let queue = items.map((item, index) => ({ item, index }));
+  while (queue.length) {
+    const sent = queue.slice(0, 80);
+    let results;
+    try { ({ results } = await api(path, 'POST', { items: sent.map(entry => entry.item) })); }
+    catch (error) {
+      if (!done.length) throw error;
+      return [...done, ...queue.map(({ index }) => ({ index, error: error.message }))]; // 前面已儲存的仍要顯示
+    }
+    const left = new Set(results.filter(result => result.unprocessed).map(result => result.index));
+    if (left.size === sent.length) return [...done, ...queue.map(({ index }) => ({ index, error: results[0].error }))];
+    done.push(...results.filter(result => !result.unprocessed).map(result => ({ ...result, index: sent[result.index].index })));
+    queue = [...sent.filter((entry, index) => left.has(index)), ...queue.slice(sent.length)];
+  }
+  return done;
+}
+
 function inlineStatus(target, text = '', kind = 'neutral') {
   if (!target) return;
   target.textContent = text;

@@ -6,20 +6,29 @@ const notificationPageSize = 20;
 // 收件人：members 為隊員主檔 id（沒有帳號或帳號停用者略過），或 accounts 為帳號 id（見 recipients.js）。
 // key 為事件識別，同一帳號相同 key 只會通知一次。url 只接受 shared/return-path.js 列出的站內頁面。
 // title、body 不得放證號、聯絡方式、附件、LINE user ID 或繳費明細。回傳實際新增的筆數。
-async function notify(env, { members, accounts, type, title, body = '', url = null, key }) {
+const notify = (env, item) => notifyMany(env, [item]);
+
+// 同一次操作有多則不同內容時一起寫入（例如一次公布多艘船），查詢與推播次數不隨則數增加。
+async function notifyMany(env, items) {
+  if (!items.length) return 0;
   try {
-    const target = url === null ? null : safeReturnPath(url);
-    if (url !== null && !target) console.error('Notification url not allowed', type);
-    const { results } = await sql(env.DB, 'INSERT INTO notifications (account_id,type,title,body,target_url,event_key,created_at) ' +
-      'SELECT a.id,?,?,?,?,?,? FROM accounts a WHERE a.active=1 AND ' + (members ? 'a.member_id' : 'a.id') + ' IN (SELECT value FROM json_each(?)) ' +
-      'ON CONFLICT(account_id,event_key) DO NOTHING RETURNING account_id',
-      type, title.slice(0, 120), body.slice(0, 300), target, key, timestamp(), JSON.stringify(members ?? accounts)).all();
-    if (results.length) await background(env, realtimePublish(env, results.map(row => row.account_id), 'notifications.changed', { push: true }));
-    return results.length;
+    const written = await env.DB.batch(items.map(item => notificationInsert(env.DB, item)));
+    const accounts = written.flatMap(({ results }) => results.map(row => row.account_id));
+    if (accounts.length) await background(env, realtimePublish(env, accounts, 'notifications.changed', { push: true }));
+    return accounts.length;
   } catch (error) {
-    console.error('Notification failed', type, error?.name, error?.message);
+    console.error('Notification failed', items[0].type, error?.name, error?.message);
     return 0;
   }
+}
+
+function notificationInsert(db, { members, accounts, type, title, body = '', url = null, key }) {
+  const target = url === null ? null : safeReturnPath(url);
+  if (url !== null && !target) console.error('Notification url not allowed', type);
+  return sql(db, 'INSERT INTO notifications (account_id,type,title,body,target_url,event_key,created_at) ' +
+    'SELECT a.id,?,?,?,?,?,? FROM accounts a WHERE a.active=1 AND ' + (members ? 'a.member_id' : 'a.id') + ' IN (SELECT value FROM json_each(?)) ' +
+    'ON CONFLICT(account_id,event_key) DO NOTHING RETURNING account_id',
+    type, title.slice(0, 120), body.slice(0, 300), target, key, timestamp(), JSON.stringify(members ?? accounts));
 }
 
 // 管理操作的 notify 欄位：未帶即通知，幹部可取消勾選（例如測試時）。

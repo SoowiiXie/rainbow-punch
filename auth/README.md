@@ -12,7 +12,7 @@
 
 - 一人一帳號：`accounts.member_id`（可空、唯一，外鍵 `dispatch_members.id`，RESTRICT）。既有帳號未對應主檔仍可使用。
 - 基礎角色 `accounts.role`：super／admin／member。`account_roles(account_id, role_code)` 記一般幹部的功能權限，見 [帳號等級與功能權限](../docs/permissions.md)；`position` 為選填職稱，只供顯示。
-- access.js：`isStaff`／`requireStaff`（幹部）、`requireMemberId`／`currentMember`（本人隊員身分）、`requireOwnMember`（本人資料）。
+- access.js：`isStaff`／`requireStaff`（幹部）、`requireMemberId`／`currentMember`（本人隊員身分）；本人功能一律用這個編號查詢，不接受前端指定。
 - `/api` 權限：登入、session、登出、改密碼之後由 `requireStaff` 統一擋下 member（含自行解除 LINE 綁定）。隊員本人 API（`/api/me`）在閘門之前，以 session 帳號的 member_id 為準。
 - member 登入後使用 /home；進入 /central 會自動轉過去。超管可在「帳號與權限」調整等級；改為 member 前須已連結主檔。
 - 測試 `npm run test:accounts`；合成資料見 [scripts/synthetic](../scripts/synthetic/README.md)。

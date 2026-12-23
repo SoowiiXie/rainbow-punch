@@ -1,5 +1,4 @@
 const preferences = ['', 'L', 'R', 'both', 'L>R', 'R>L'];
-const locationOptions = ['三腳渡', '百齡碼頭', '大佳'];
 const normalizeName = value => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const timeOk = time => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
 const dateOk = date => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;

@@ -34,11 +34,6 @@ function requireMemberId(account) {
   return account.member_id;
 }
 
-// 本人資料判斷：只比對本人，幹部代查須另走各功能既有的權限檢查。
-function requireOwnMember(account, memberId) {
-  requireValue(requireMemberId(account) === memberId, 403, msg('auth.can_only_access_own_details'));
-}
-
 async function currentMember(db, account) {
   const member = await sql(db, 'SELECT id,serial_no,name,nickname,active FROM dispatch_members WHERE id=?', requireMemberId(account)).first();
   requireValue(member, 404, msg('common.member_record_not_found'));

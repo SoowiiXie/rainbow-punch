@@ -39,7 +39,7 @@ async function page(url, env, request) {
   let status = 200;
   // 較舊的 Safari 不把 'self' 視為包含 wss:，須明確列出本站的 WebSocket。
   let connect = "'self' " + url.origin.replace(/^http/, 'ws');
-  let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
+  let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
   if (['/', '/official'].includes(path)) {
     content = officialHome(await withTranslations(db, 'notice', await visibleNotices(db, account), t.language.code), viewer, t);
     title = '彩虹重擊 Rainbow Punch';

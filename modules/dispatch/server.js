@@ -138,6 +138,7 @@ async function publishBoats(env, items, account) {
     }
   };
   let group = [];
+  const removals = [];
   for (const [index, item] of items.entries()) await attempt(index, async () => {
     const row = rows.get(item.id);
     requireValue(row, 404, msg('dispatch.boat_not_found'));
@@ -146,9 +147,7 @@ async function publishBoats(env, items, account) {
     const wanted = notifyWanted(item);
     const before = row.public_visible ? readPublication(row.public_data) : null;
     if (item.unpublish === true) {
-      await commitChange(db, sql(db, 'UPDATE dispatch_boats SET snapshot_id=NULL,version=version+1 WHERE id=? AND version=? AND snapshot_id IS NOT NULL AND ' + actorGuard,
-        row.id, row.version, ...actorBindings(account)), account, ['dispatch.unpublish'], row.id);
-      if (before && wanted) changes.push({ before, after: null });
+      removals.push({ index, row, before: wanted ? before : null });
       return;
     }
     requireValue(item.visible === undefined || typeof item.visible === 'boolean', 400, msg('dispatch.invalid_publish_setting'));
@@ -158,6 +157,16 @@ async function publishBoats(env, items, account) {
     const same = row.snapshot_id && Boolean(row.public_visible) === visible && publicationContent(readPublication(row.public_data)) === publicationContent(after);
     group.push({ index, row, label, before, after, visible, wanted, same, occupants: visible ? boatOccupants(after.boat, after.practice).map(person => ({ ...person, owner: row.id })) : [] });
   });
+  // 取消公布每筆獨立成立，但同一次送出，查詢次數不隨船數增加。
+  if (removals.length) {
+    const written = await db.batch(removals.flatMap(({ row }) => [
+      sql(db, 'UPDATE dispatch_boats SET snapshot_id=NULL,version=version+1 WHERE id=? AND version=? AND snapshot_id IS NOT NULL AND ' + actorGuard, row.id, row.version, ...actorBindings(account)),
+      auditAfterWrite(db, account, ['dispatch.unpublish'], row.id)]));
+    for (const [position, { index, before }] of removals.entries()) {
+      if (written[position * 2].meta.changes !== 1) Object.assign(results[index], { status: 409, error: msg('common.data_has_changed_refresh_try_again') });
+      else if (before) changes.push({ before, after: null });
+    }
+  }
   // 有人還在其他已公布的重疊船次時不能公布，否則他會同時看到兩艘。剔除有問題的船後重新檢查，直到穩定。
   for (let checked = false; !checked && group.length;) {
     checked = true;
@@ -319,19 +328,22 @@ async function dispatchWrite(env, action, body, account) {
     return json({ ok: true });
   }
   if (action === 'boat' || action === 'boats' || action === 'import' || action === 'members/import') {
-    const members = (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results;
+    const metered = meteredDb(db);
+    const members = (await sql(metered, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results;
     if (action === 'boat') return json(await saveBoat(db, body, account, members));
     if (action === 'boats') return json({ results: await saveBoats(db, body.items, account, members) });
     requireValue(Array.isArray(body.items) && body.items.length >= 1 && body.items.length <= 80, 400, msg('dispatch.can_save_1_80_entries_at'));
     const results = [];
     for (const [index, item] of body.items.entries()) {
+      // 每艘船最多 6 個查詢、每位隊員 3 個。
+      if (!metered.hasRoom(action === 'import' ? 6 : 3)) { results.push(unprocessed(index)); continue; }
       try {
         requireValue(item && typeof item === 'object', 400, msg('dispatch.invalid_data_format'));
         if (action === 'import') {
           if (account === siteMcpActor && item.update === true) {
             requireValue(item.id && Number.isInteger(item.version), 409, msg('dispatch.updating_by_import_needs_boats_id'));
           }
-          results.push({ index, ...await saveBoat(db, item, account, members, true) });
+          results.push({ index, ...await saveBoat(metered, item, account, members, true) });
         }
         else {
           const data = item.id ? null : memberData(item);
@@ -347,7 +359,7 @@ async function dispatchWrite(env, action, body, account) {
           requireValue(!item.id || prior, 404, msg('dispatch.specified_member_record_wasnt_found'));
           const next = { ...prior, ...item, id: prior?.id, version: item.version ?? prior?.version };
           if (item.notes === undefined) delete next.notes;
-          const id = await memberWrite(db, next, account);
+          const id = await memberWrite(metered, next, account);
           if (prior) Object.assign(prior, memberData(next), { version: prior.version + 1 });
           else members.push({ ...data, id, version: 1 });
           results.push({ index, id });

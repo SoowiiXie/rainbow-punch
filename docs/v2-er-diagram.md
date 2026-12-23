@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0039_content_translations.sql`，共 47 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0040_query_indexes.sql`，共 47 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -148,7 +148,7 @@ erDiagram
 | --- | --- | --- |
 | `accounts` | member_id → dispatch_members.id（RESTRICT） | 唯一（member_id）<br>唯一（username） |
 | `account_roles` | account_id → accounts.id（CASCADE） | — |
-| `sessions` | account_id → accounts.id（CASCADE） | — |
+| `sessions` | account_id → accounts.id（CASCADE） | 索引（account_id） |
 | `account_password_resets` | account_id → accounts.id（CASCADE） | — |
 | `login_limits` | — | — |
 | `account_line_logins` | account_id → accounts.id（CASCADE） | 唯一（line_sub） |
@@ -646,7 +646,7 @@ erDiagram
 | 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
 | --- | --- | --- |
 | `fee_items` | — | — |
-| `fee_entries` | fee_id → fee_items.id（RESTRICT）<br>member_id → dispatch_members.id（RESTRICT）<br>payment_method_id → fee_methods.id（NO ACTION） | — |
+| `fee_entries` | fee_id → fee_items.id（RESTRICT）<br>member_id → dispatch_members.id（RESTRICT）<br>payment_method_id → fee_methods.id（NO ACTION） | 索引（member_id, fee_id） |
 | `fee_methods` | — | 唯一（name） |
 | `fee_activities` | activity_id → activities.id（RESTRICT）<br>fee_id → fee_items.id（RESTRICT） | 唯一（fee_id） |
 | `fee_activity_options` | activity_id → fee_activities.activity_id（RESTRICT） | 索引（activity_id, sort_order） |

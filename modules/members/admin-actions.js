@@ -25,7 +25,7 @@ async function membersAdminSubmit(form, data, id, feedback) {
         const items = dataRows.filter(row => row[0] || row[1]).map(([name, nickname, weight, preference, notes]) => ({
           name, nickname, weight, preference: preference === undefined ? undefined : (paddlePreference(preference) ?? 'unrecognized'), notes, update: Boolean(data.update),
         }));
-        const { results } = await api('/admin/dispatch/members/import', 'POST', { items });
+        const results = await apiBatch('/admin/dispatch/members/import', items);
         const successful = results.filter(result => result.id).length;
         const errors = results.filter(result => result.error).map(result => t('members.row_index_error', { index: result.index + 1, error: result.error }));
         await showMembers();

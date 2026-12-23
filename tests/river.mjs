@@ -76,6 +76,7 @@ assert.match(page, /data-river-image=/);
 assert.match(page, /youtube.com\/embed\/abcdefghijk\?enablejsapi=1/);
 assert.doesNotMatch(page, /autoplay=1/);
 assert.match(headers.get('Content-Security-Policy'), /frame-src https:\/\/www.youtube.com/);
+assert.match(headers.get('Content-Security-Policy'), /frame-ancestors 'none'/, '不能被其他網站嵌入');
 const fragment = (await call('/api/river/cards', 200)).result.html;
 assert.match(fragment, /合成直播/);
 assert.match(fragment, /data-river-image=/);

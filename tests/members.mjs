@@ -294,7 +294,9 @@ await owner.json('/api/admin/dispatch/delete', 409, { type: 'member', id: bId, v
 
 // ---- 解除 LINE 與重新綁定 ----
 await staff.json('/api/admin/accounts/' + memberA.id + '/line', 403, {}, 'DELETE');
+db.prepare("INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES (?,'https://fcm.googleapis.com/send/lost',?,?,0,'s','t','t')").run(memberA.id, 'k'.repeat(87), 'k'.repeat(22));
 await owner.json('/api/admin/accounts/' + memberA.id + '/line', 200, {}, 'DELETE');
+assert.equal(row('SELECT count(*) n FROM push_subscriptions WHERE account_id=?', memberA.id).n, 0, '遺失的手機不再收到推播');
 await owner.json('/api/admin/accounts/' + memberA.id + '/line', 409, {}, 'DELETE');
 await a.json('/api/me', 401);
 await a.login('member-a', 'AbCd');

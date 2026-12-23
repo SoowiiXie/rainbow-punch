@@ -127,6 +127,7 @@ async function manageAccountLinks(request, db, method, id, kind, account) {
       auditAfterWrite(db, account, ['account.line_unlinked'], prior.username),
       // 換手機或遺失 LINE 時，原裝置的登入一併失效；解除自己的綁定不影響目前登入。
       sql(db, 'DELETE FROM sessions WHERE account_id=? AND account_id<>? AND ' + actorGuard, id, account.id, ...actor),
+      sql(db, 'DELETE FROM push_subscriptions WHERE account_id=? AND account_id<>? AND ' + actorGuard, id, account.id, ...actor),
     ]);
     requireValue(results[0].meta.changes === 1, 409, msg('auth.account_has_no_linked_line'));
     return json({ ok: true });

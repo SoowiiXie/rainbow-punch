@@ -24,6 +24,7 @@
     "auth/account-fields.js",
     "modules/notices/validation.js",
     "shared/write.js",
+    "shared/query-budget.js",
     "shared/categories.js",
     "modules/notices/server.js",
     "auth/accounts.js",

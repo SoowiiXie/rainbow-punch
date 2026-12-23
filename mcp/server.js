@@ -203,13 +203,15 @@ function applySeatChanges(existing, changes) {
   return [...seats.values()];
 }
 
-async function siteMcpDispatch(env, items) {
-  const db = env.DB;
+async function siteMcpDispatch(bindings, items) {
+  const db = meteredDb(bindings.DB);
+  const env = { ...bindings, DB: db };
   const results = [];
   // 連續的公布與取消公布視為同一批，跨船調整才能一起生效。
   const publishing = item => ['publish', 'unpublish'].includes(item.action);
   for (const [index, item] of items.entries()) {
     if (publishing(item) && index && publishing(items[index - 1])) continue;
+    if (!db.hasRoom(10)) { results.push(...items.slice(index).map((_, offset) => unprocessed(index + offset))); break; }
     try {
       const { action, id, version, target, fields = {}, seatChanges } = item;
       mcpRequireVersion(item);
@@ -257,8 +259,9 @@ async function siteMcpDispatch(env, items) {
   return { results };
 }
 
-async function siteMcpImport(env, args) {
-  const db = env.DB;
+async function siteMcpImport(bindings, args) {
+  const db = meteredDb(bindings.DB);
+  const env = { ...bindings, DB: db };
   let items = args.items;
   const mode = args.mode ?? 'preview';
   requireValue(!args.sheet || (args.source === 'sheets' && mode === 'preview'), 400, '直接指定試算表只支援唯讀預覽。');
@@ -284,18 +287,22 @@ async function siteMcpImport(env, args) {
   }
   requireValue(Array.isArray(items) && items.length > 0 && items.length <= 40, 400, '一批可匯入 1–40 艘船。');
   const members = (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results;
+  // 場次與同名船次一次讀完，查詢次數不隨船數增加。
+  const entries = items.filter(item => item && typeof item === 'object');
+  const practices = (await sql(db, 'SELECT * FROM dispatch_practices WHERE id IN (SELECT value FROM json_each(?)) OR date IN (SELECT value FROM json_each(?))',
+    JSON.stringify(entries.map(item => item.practiceId).filter(Boolean)), JSON.stringify(entries.map(item => item.practice?.date).filter(Boolean))).all()).results;
+  const boats = practices.length ? (await sql(db, 'SELECT id,version,practice_id,name_key FROM dispatch_boats WHERE practice_id IN (SELECT value FROM json_each(?))', JSON.stringify(practices.map(row => row.id))).all()).results : [];
   const preview = [];
   for (const [index, item] of items.entries()) {
     try {
       mcpRequireVersion(item);
       const { details, seats, warnings, unlinked } = boatData(item, members, new Set(members.map(member => member.id)));
-      const source = item.practiceId ? await sql(db, 'SELECT * FROM dispatch_practices WHERE id=?', item.practiceId).first() : null;
+      const source = item.practiceId ? practices.find(row => row.id === item.practiceId) : null;
       const practice = source ?? (item.practice ? practiceData(item.practice) : null);
       requireValue(practice, 400, '請提供日期、地點、開始與結束時間或既有場次 id。');
-      const existingPractice = source ?? await matchingPractice(db, practice);
-      const duplicate = existingPractice ? await sql(db, 'SELECT id,version FROM dispatch_boats WHERE practice_id=? AND name_key=?',
-        existingPractice.id, normalizeName(details.name)).first() : null;
-      const ambiguity = duplicate && duplicate.id !== item.id ? { message:'同一場次已有同名船次，更新須指明此 id 與 version。', ...duplicate } : undefined;
+      const existingPractice = source ?? practices.find(row => row.date === practice.date && row.venue_key === practice.venueKey && row.starts === practice.starts && row.ends === practice.ends);
+      const duplicate = existingPractice && boats.find(row => row.practice_id === existingPractice.id && row.name_key === normalizeName(details.name));
+      const ambiguity = duplicate && duplicate.id !== item.id ? { message:'同一場次已有同名船次，更新須指明此 id 與 version。', id:duplicate.id, version:duplicate.version } : undefined;
       preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, helm:details.helm, helmWeight:details.helmWeight, helmPreference:details.helmPreference, unlinked, warnings:[...(item.tableWarnings ?? []), ...warnings],
         weights:weightSummary(seats, details.helmWeight), ...(ambiguity ? { duplicate:ambiguity } : {}) });
     } catch (error) {
@@ -307,6 +314,7 @@ async function siteMcpImport(env, args) {
   const writes = [];
   for (const before of preview) {
     if (before.error || before.duplicate) continue;
+    if (!db.hasRoom(mode === 'publish' ? 16 : 6)) { writes.push(unprocessed(before.index)); continue; }
     try {
       const item = items[before.index];
       const saved = await saveBoat(db, item, siteMcpActor, members, true);

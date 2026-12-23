@@ -232,4 +232,8 @@ for (const [name, args] of [['site_query', { section: 'members' }], ['account_qu
   assert.ok(!JSON.stringify(result).includes(secret.national), name);
 }
 assert.ok(!JSON.stringify(db.prepare('SELECT * FROM audit_log').all()).includes(secret.national));
+// 登入狀態外洩時，不能用修改密碼反覆猜測目前的密碼。
+await login('finance');
+for (let attempt = 0; attempt < 10; attempt++) await call('finance', '/api/password', { body: { current: 'wrong-' + attempt, password: 'next-pass' }, status: 403 });
+await call('finance', '/api/password', { body: { current: 'synthetic-pass', password: 'next-pass' }, status: 429 });
 console.log('通過：帳號等級、功能權限矩陣、敏感資料範圍、多重權限、即時撤銷、卸任不恢復、超管保留、舊公開介面與站主 MCP。');

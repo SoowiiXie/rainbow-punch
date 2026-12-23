@@ -54,7 +54,7 @@ async function claimPage(request, env, url) {
   const t = translator(requestLanguage(request));
   const respond = (content, status = 200) => new Response(shell(t('members.claim_member_record') + '｜彩虹重擊 Rainbow Punch', content, '/claim', '', 'guest', t), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'" } });
+    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'" } });
   const invalid = () => respond(`<main id="main" class="section wrap"><section class="admin-card auth-card"><h1>${t('members.claim_link_isnt_valid')}</h1>
 <p>${t('members.link_may_have_expired_been_used')}</p></section></main>`, 404);
   requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
