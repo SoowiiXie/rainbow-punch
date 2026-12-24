@@ -55,3 +55,14 @@
 ## 個資告知與註冊限制（RC1，0041）
 
 `modules/members/privacy-notice.js`：版本 `privacyVersion`、`registrationAllowed(env, claim)`、`GET/POST /api/me/privacy`。`RP_PRIVACY_NOTICE` 與版本相同才開放註冊，`RP_REGISTRATION=invite` 時只接受有效的認領連結。不開放時 callback 直接導回，不寫 `line_registrations`。註冊必須送出相同的 `privacy_version`，與帳號在同一批次寫入 `privacy_acknowledgements`。改告知文字一定要換版本，流程見 [草案文件](../docs/privacy-notice-draft.md)。測試 `npm run test:members`。
+
+## 右上角的本人照片（0044）
+
+avatar.js。本人在「我的資料」選擇：LINE 照片（預設）、選手證照片、名字第一個字；存在 `accounts.avatar`。**只有本人看得到**，名單、排船與其他人的畫面都不使用。
+
+- 只存選擇，不複製照片，所以賽後自動清除、手動清除與刪除照片都不受影響。
+- 選手證照片沒上傳、是 PDF 或已刪除：改用 LINE 照片；選擇保留，重新上傳就恢復。證件正反面不能選。
+- 沒綁定 LINE、LINE 沒放照片、不是 LINE 圖床網址：顯示第一個字。
+- 舊網址失效、連不到或太慢：由 `shared/navigation.js` 維持第一個字，載入成功才換上；其他畫面的 LINE 頭像失效時隱藏，不留破圖。
+- 選手證照片原檔可達 5 MB，瀏覽器只在該分頁的 sessionStorage 留一張小縮圖；改選、刪除、換照片或登出就移除。
+- API：`GET`／`PUT /api/me/avatar { choice }`；`GET /api/notifications/count` 的 `picture` 為目前要顯示的網址，沒有就不帶。測試在 `tests/race-data.mjs`。

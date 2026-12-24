@@ -43,8 +43,8 @@ const unreadCount = async (db, accountId) => (await sql(db, 'SELECT count(*) AS 
 async function notificationCountApi(request, env) {
   const account = await getSession(env.DB, request);
   if (!account || account.must_change) return json({ signed_in: false });
-  const member = account.member_id && await sql(env.DB, 'SELECT nickname,name FROM dispatch_members WHERE id=?', account.member_id).first();
-  return json({ signed_in: true, viewer: viewerOf(account), name: member?.nickname || member?.name || account.username, unread: await unreadCount(env.DB, account.id), realtime: Boolean(env.REALTIME),
+  const { name, picture } = await accountHeader(env.DB, account);
+  return json({ signed_in: true, viewer: viewerOf(account), name, ...(picture ? { picture } : {}), unread: await unreadCount(env.DB, account.id), realtime: Boolean(env.REALTIME),
     // 這次登入的代號，前端用來判斷是否需要重新確認裝置訂閱；不能用來登入。
     session: account.token_hash.slice(0, 16) });
 }

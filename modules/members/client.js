@@ -168,6 +168,23 @@ ${optionalBlock(t('common.race_photo'), `<p><small>${t('members.after_registerin
 <label>${photo ? t('members.replace_photo') : t('members.upload_photo')}${t('members.jpg_png_pdf_up_5_mb')}<input type="file" data-member-photo="${kind}" ${fileTypes}></label>`;
   }
 
+  // ---- 右上角的照片：只有本人看得到 ----
+  const avatarNames = { line: t('members.avatar_line'), race: t('members.avatar_race'), initial: t('members.avatar_initial') };
+  const avatarContent = ({ choice, line, race, picture: url }) => {
+    const ready = { line, race, initial: true };
+    const missing = { line: t('members.avatar_no_line'), race: t('members.avatar_no_race') };
+    return `<fieldset><legend>${t('members.avatar_choose')}</legend>${Object.entries(avatarNames).map(([key, label]) => `<label class="check avatar-option"><input type="radio" name="avatar" value="${key}" data-avatar ${key === choice ? 'checked' : ''} ${ready[key] || key === choice ? '' : 'disabled'}><span>${label}${ready[key] ? '' : `<br><small>${missing[key]}</small>`}</span></label>`).join('')}</fieldset>
+${ready[choice] ? '' : `<p><small>${t('members.avatar_fallback', { shown: url ? avatarNames.line : avatarNames.initial })}</small></p>`}`;
+  };
+  // 照片上傳、刪除或清除後也會呼叫，頁首立即跟著換。
+  async function refreshAvatar(data) {
+    const view = data ?? await api('/me/avatar');
+    const target = root.querySelector('[data-avatar-options]');
+    if (target) target.innerHTML = avatarContent(view);
+    document.dispatchEvent(new CustomEvent('rp:picture', { detail: view.picture }));
+  }
+  const avatarCard = () => `<section class="admin-card"><h2>${t('members.avatar_title')}</h2><p><small>${t('members.avatar_only_you')}</small></p><div data-avatar-options></div><p data-status="avatar" role="status"></p></section>`;
+
   // 未登入顯示登入卡、須改密碼顯示修改表單，並回傳 null；否則回傳帳號。
   async function signedIn() {
     let account;
@@ -279,7 +296,9 @@ ${photoCard()}${retentionCard()}`
 ${passwordCard(false)}
 <section class="admin-card"><h2>${t('common.line_login')}</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">${t('common.linked')}${line.linked.name ? punct.colon + esc(line.linked.name) : ''}</span></div><p>${isStaff(account) ? t('members.unlink_change_line_go_password_line') : t('members.unlink_change_line_contact_staff')}</p>`
       : '<p>' + t('members.once_linked_can_log_in_with') + '</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&amp;next=/members">' + t('common.link_line') + '</a></div>'}</section>
+${avatarCard()}
 ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(privacy)}</section>` : ''}${accountCard(account)}`;
+    void refreshAvatar().catch(() => {});
   }
 
   // 只送出有變更的欄位；不同區塊各自儲存，不影響其他區塊尚未儲存的內容。
@@ -332,6 +351,19 @@ ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(priv
       for (const field of event.target.closest('form').querySelectorAll('input[name="password"],input[name="current"]')) field.type = event.target.checked ? 'text' : 'password';
       return;
     }
+    if (event.target.matches('[data-avatar]')) {
+      const status = root.querySelector('[data-status="avatar"]');
+      const { value } = event.target;
+      try {
+        await refreshAvatar(await api('/me/avatar', 'PUT', { choice: value }));
+        root.querySelector(`[data-avatar][value="${value}"]`)?.focus({ preventScroll: true });
+        say(status, t('members.saved'));
+      } catch (error) {
+        await refreshAvatar().catch(() => {}); // 照片可能剛被刪除：恢復成實際狀態
+        say(status, error.status ? error.message : t('common.cant_connect_try_again_later'), 'error');
+      }
+      return;
+    }
     if (!event.target.matches('[data-member-photo]') || !event.target.files.length) return;
     const kind = event.target.dataset.memberPhoto;
     const status = root.querySelector(`[data-status="${kind}"]`);
@@ -341,6 +373,7 @@ ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(priv
       const { member } = await upload(kind, event.target.files[0]);
       me = { ...me, member: { ...me.member, photo: member.photo, id_front: member.id_front, id_back: member.id_back, race_data: member.race_data } };
       say(status, t('members.photo_uploaded'));
+      void refreshAvatar().catch(() => {});
       await refreshRaces().catch(() => {});
     } catch (error) { say(status, error.status ? error.message : t('members.upload_failed_try_again_later'), 'error'); }
     drawFile(kind);
@@ -371,6 +404,7 @@ ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(priv
         me = { ...me, member: { ...me.member, photo: member.photo, id_front: member.id_front, id_back: member.id_back, race_data: member.race_data } };
         drawFile(kind);
         say(status, member.race_data.files_left ? t('members.cleared_but_files_left') : t('members.photo_deleted'), member.race_data.files_left ? 'warning' : 'success');
+        void refreshAvatar().catch(() => {});
         await refreshRaces().catch(() => {});
       }
     } catch (error) { say(button.dataset.memberAction === 'logout' ? flash : status, error.message, 'error'); }

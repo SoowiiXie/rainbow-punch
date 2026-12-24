@@ -87,6 +87,39 @@ const clear = async (name, scope, status = 200) => call(name, '/api/me/race-data
 const active = member => all("SELECT kind FROM member_race_attachments WHERE member_id=? AND status='active' ORDER BY kind", member).map(item => item.kind);
 const raceFields = member => Object.values(row('SELECT m.name,p.nationality,p.sex,p.birthday,p.national_id,p.address FROM dispatch_members m JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', member));
 
+// ---- 右上角的本人照片：可選選手證照片；照片刪除、清除、換成 PDF 後立即改用 LINE 照片或第一個字 ----
+{
+  const line = 'https://profile.line-scdn.net/abc';
+  const shown = async (name = 'two') => (await call(name, '/api/notifications/count')).picture ?? null;
+  const view = (name = 'two') => call(name, '/api/me/avatar');
+  const choose = (choice, status = 200, name = 'two') => call(name, '/api/me/avatar', status, { choice }, 'PUT');
+  const linePicture = value => db.prepare("UPDATE account_line_logins SET line_picture=? WHERE line_sub='U-two'").run(value);
+  assert.deepEqual(await view(), { choice: 'line', line: false, race: false, picture: null }, 'LINE 沒放照片：第一個字');
+  await call(null, '/api/me/avatar', 401);
+  for (const bad of ['x', null, 1]) await choose(bad, 400);
+  await choose('race', 409); // 沒有照片不能選
+  for (const bad of ['/brand/dragon-boat-icon.svg', 'https://evil.invalid/a.png', 'http://profile.line-scdn.net/a']) { linePicture(bad); assert.equal(await shown(), null, bad); }
+  linePicture(line); assert.equal(await shown(), line, '預設顯示 LINE 照片');
+  await upload('two', 'id_front'); assert.equal((await view()).race, false, '證件照不能拿來顯示');
+  await upload('two'); const photo = (await me('two')).photo.id;
+  assert.equal(await shown(), line, '上傳選手證照片不會自己換');
+  assert.deepEqual(await choose('race'), { choice: 'race', line: true, race: true, picture: '/api/me/photo/' + photo + '?inline=1' });
+  await call('one', '/api/me/photo/' + photo + '?inline=1', 404); // 別人打不開
+  assert.equal(await shown('one'), null, '只影響本人');
+  await call('two', '/api/me/photo/' + photo, 200, undefined, 'DELETE');
+  assert.deepEqual(await view(), { choice: 'race', line: true, race: false, picture: line }, '自己刪除：改用 LINE 照片，保留選擇');
+  await upload('two'); assert.match(await shown(), /^\/api\/me\/photo\//, '重新上傳就恢復');
+  await clear('two', 'files'); assert.equal(await shown(), line, '全部清除檔案後');
+  linePicture(null); assert.equal(await shown(), null, '兩種都沒有：第一個字');
+  await upload('two'); db.exec("UPDATE member_race_attachments SET content_type='application/pdf' WHERE member_id='m2' AND kind='athlete' AND status='active'");
+  assert.equal(await shown(), null, 'PDF 不能當照片');
+  linePicture(line); assert.deepEqual(await choose('initial'), { choice: 'initial', line: true, race: false, picture: null }, '關閉照片');
+  assert.equal(await shown(), null);
+  await choose('line'); await clear('two', 'files'); await cron(); linePicture(null);
+  files.clear(); db.exec("DELETE FROM race_file_deletions WHERE member_id='m2'; DELETE FROM member_race_attachments WHERE member_id='m2'; DELETE FROM login_limits");
+  files.set('old-key', 1);
+}
+
 // ---- 本人資料：新欄位、驗證與附件種類 ----
 for (const bad of [{ nationality: 'ZZ' }, { nationality: '日本' }, { sex: 'other' }, { address: 'x'.repeat(301) }, { contact: ' ' }, { race_data_retention: 'all' }, { race_data_clear_due_at: 't' }]) await patch('one', { nickname: '不應寫入', ...bad }, 400);
 assert.equal((await me('one')).nickname, '隊員1');

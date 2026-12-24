@@ -18,6 +18,7 @@
     "modules/notifications/push-test.js",
     "auth/login.js",
     "auth/line-login.js",
+    "auth/avatar.js",
     "auth/registration.js",
     "modules/members/privacy-notice.js",
     "auth/password-reset.js",

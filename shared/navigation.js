@@ -14,9 +14,47 @@ document.addEventListener('rp:viewer', ({ detail }) => {
 (() => {
   const menu = document.querySelector('[data-account-menu]');
   if (!menu) return;
+  // 照片（auth/avatar.js）：先顯示暱稱第一個字，載入成功才換上。沒有照片、網址失效、連不到或太慢，都維持第一個字。
+  const avatar = menu.querySelector('[data-account-initial]');
+  const thumbKey = 'rp-avatar';
+  const thumb = { // 選手證照片原檔可達 5 MB：這個分頁只留一張縮圖，照片換掉、刪除、改選或登出就丟掉
+    get(url) { try { const saved = JSON.parse(sessionStorage.getItem(thumbKey)); if (saved?.url === url) return saved.data; sessionStorage.removeItem(thumbKey); } catch { /* 不能用時每次重新載入 */ } return null; },
+    save(url, image) {
+      try {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 108, height: 108 });
+        const side = Math.min(image.naturalWidth, image.naturalHeight);
+        canvas.getContext('2d').drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 108, 108);
+        sessionStorage.setItem(thumbKey, JSON.stringify({ url, data: canvas.toDataURL('image/jpeg', 0.85) }));
+      } catch { /* 同上 */ }
+    },
+  };
+  let initial = '';
+  let wanted = null;
+  let shown = false;
+  document.addEventListener('rp:picture', ({ detail: url }) => {
+    if (url === wanted) return; // 每次查未讀都會收到；同一張不重新下載，失敗的也不一直重試
+    wanted = url;
+    shown = false;
+    avatar.textContent = initial;
+    const own = Boolean(url?.startsWith('/'));
+    const small = thumb.get(own ? url : null);
+    if (!url) return;
+    const image = new Image();
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.onload = () => {
+      if (wanted !== url) return;
+      if (own && !small) thumb.save(url, image);
+      shown = true;
+      avatar.replaceChildren(image);
+    };
+    image.src = small ?? url;
+  });
+  document.addEventListener('rp:viewer', ({ detail }) => { if (detail === 'guest') document.dispatchEvent(new CustomEvent('rp:picture', { detail: null })); });
   document.addEventListener('rp:account', ({ detail: name }) => {
     menu.querySelector('[data-account-name]').textContent = name;
-    menu.querySelector('[data-account-initial]').textContent = [...name][0] ?? '';
+    initial = [...name][0] ?? '';
+    if (!shown) avatar.textContent = initial;
     menu.querySelector('summary').setAttribute('aria-label', t('common.names_menu', { name }));
   });
   document.addEventListener('click', event => { if (menu.open && !event.composedPath().includes(menu)) menu.open = false; });
@@ -33,6 +71,11 @@ document.addEventListener('rp:viewer', ({ detail }) => {
     } catch { status.textContent = t('common.couldnt_log_out_try_again_later'); button.disabled = false; }
   });
 })();
+
+// 其他畫面的 LINE 頭像（帳號、隊員資料）：對方換過照片後舊網址會失效，直接隱藏，不留破圖。error 不會冒泡，所以用 capture。
+document.addEventListener('error', ({ target }) => {
+  if (target.matches?.('img.member-thumb') && target.src.includes('.line-scdn.net/')) target.hidden = true;
+}, true);
 
 // 語言選單：點外面或按 Esc 收合；切換後回到目前的頁面與查詢參數。
 (() => {

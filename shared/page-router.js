@@ -40,20 +40,21 @@ async function page(url, env, request) {
   // 較舊的 Safari 不把 'self' 視為包含 wss:，須明確列出本站的 WebSocket。
   let connect = "'self' " + url.origin.replace(/^http/, 'ws');
   let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
+  let imageSources = "'self' data: https://*.line-scdn.net"; // 頁首的本人照片；data: 為選手證照片的縮圖
   if (['/', '/official'].includes(path)) {
     content = officialHome(viewer, t);
     title = '彩虹重擊 Rainbow Punch';
   } else if (path === '/central') {
     content = central(t);
     title = t('common.team_management');
-    csp += "; img-src 'self' https://*.line-scdn.net";
     script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
   } else if (path === '/river') {
     content = riverPage(cameras, url.origin, viewer, t);
     title = t('common.river_cams');
     connect += ' https://api.open-meteo.com';
     script = '<script src="/river.js" defer></script>';
-    csp += "; img-src 'self' https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
+    imageSources = "'self' https:";
+    csp += "; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
   } else if (Object.hasOwn(memberViews, path)) {
     requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
     content = memberPage(path, t);
@@ -61,9 +62,8 @@ async function page(url, env, request) {
     // 首頁另外載入摘要畫面與船次、月曆、出席率元件；members.js 放最後，執行時其他都已就緒。
     if (path === '/home') connect += ' https://api.open-meteo.com';
     script = (path === '/home' ? ['home', 'boats', 'calendar', 'attendance'] : []).map(name => `<script src="/${name}.js" defer></script>`).join('') + '<script src="/members.js" defer></script>';
-    csp += "; img-src 'self' https://*.line-scdn.net";
   } else if (path === '/fees') {
-    csp += "; img-src 'self' blob:";
+    imageSources += ' blob:';
     title = t('common.member_payments');
     content = feePage(t);
     script = '<script src="/fees.js" defer></script>';
@@ -94,7 +94,7 @@ async function page(url, env, request) {
   }
   return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, script, viewer, t), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': csp + '; connect-src ' + connect,
+    'Content-Security-Policy': csp + '; img-src ' + imageSources + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   } });
 }
