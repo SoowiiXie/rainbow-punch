@@ -95,8 +95,13 @@ for (const actor of ['a1', 'dispatch', 'finance', 'plain', 'members']) {
 await call(null, path(1), 401);
 await call('owner', path(1));
 
-// ---- 應到名單：依隊員 id 去重；角色正確；沒有 id 的人只提示；意願不影響 ----
+// ---- 應到名單：填參加或在船次上；依隊員 id 去重；角色正確；沒有 id 的人只提示 ----
 let view = await detail(1);
+assert.deepEqual([entryOf(view, 'm5').status, entryOf(view, 'm5').expected, entryOf(view, 'm5').on_roster, entryOf(view, 'm5').places], ['pending', true, true, []], '填參加、沒有船位（例如鼓手）也預設有到');
+await mark(1, 'm5', { status: null }, { status: 409 }); // 填參加的人不能移出，改標未到或不需出席
+db.prepare("UPDATE practice_intentions SET response='no' WHERE member_id='m5'").run();
+await call('coach', path(1) + '/finalize', 409, 'POST', { version: view.day.version, roster_key: view.roster_key }); // 名單因意願改變，須重新確認
+view = await detail(1);
 assert.deepEqual(view.entries.map(entry => entry.member_id), ['m1', 'm2', 'm3', 'm4', 'm6', 'm7']);
 assert.ok(view.entries.every(entry => entry.expected && entry.status === 'pending' && entry.version === 0));
 assert.deepEqual(entryOf(view, 'm1').places.map(place => [place.boat, place.role]), [['甲船', 'paddler'], ['乙船', 'paddler']], '二刷只有一人');
@@ -270,7 +275,9 @@ assert.deepEqual([(await call('coach2', path(1))).day.finalized_by, row('SELECT 
 for (const [expected, status] of [[0, 'no_show'], [0, 'pending'], [1, 'not_expected']]) assert.throws(() => db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,source,created_at,updated_at) VALUES (?,'m5',?,?,'manual','t','t')").run(uuid(105), expected, status), /CHECK/);
 
 // ---- 隔天中午自動完成：預設有到，教練只標例外 ----
-addDay(7, '2027-01-17'); addDay(8, '2027-01-18', { status: 'cancelled' }); addDay(9, '2027-01-19'); addDay(10, '2027-01-01'); addDay(11, '2027-01-15');
+addDay(7, '2027-01-17'); addDay(8, '2027-01-18', { status: 'cancelled' }); addDay(9, '2027-01-19'); addDay(10, '2027-01-01'); addDay(11, '2027-01-15'); addDay(12, '2027-01-14');
+db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES (?,'m5','yes','t','t'),(?,'m4','no','t','t'),(?,'m10','yes','t','t')").run(uuid(112), uuid(112), uuid(112)); // 陸訓：沒有船次；m10 已停用
+
 for (const [id, date] of [['庚船', '2027-01-01'], ['丁船', '2027-01-17'], ['戊船', '2027-01-18'], ['己船', '2027-01-19']]) boat(id, date, '07:00', [seat('L', 1, 1), seat('R', 1, 2), seat('L', 2, 3)]);
 const coach2SignIn = async () => { await call(null, '/api/session', 200, 'POST', { username: 'user-coach2', password: 'synthetic-pass' }); cookies.coach2 = cookies.last; }; // 時鐘跳日後 session 已到期
 const cron = () => worker.scheduled({}, env, { waitUntil: () => {} });
@@ -291,7 +298,8 @@ assert.deepEqual([view.day.state, view.day.auto_finalized, view.day.finalized_by
 assert.deepEqual(view.entries.map(entry => [entry.member_id, entry.status, entry.note, entry.corrected]), [['m1', 'present', '', false], ['m2', 'no_show', '睡過頭', false], ['m3', 'present', '', false]]);
 const auto = row("SELECT actor,target,detail FROM audit_log WHERE action='training.attendance_finalized' ORDER BY id DESC");
 assert.deepEqual([auto.actor, auto.target, JSON.parse(auto.detail).auto, JSON.parse(auto.detail).present], ['system', '2027-01-17', true, 2]);
-assert.deepEqual([finalizedOf(10), finalizedOf(11), finalizedOf(6)], [0, 0, 0], '超過 14 天、沒有船次、草稿賽季都不自動完成');
+assert.deepEqual([finalizedOf(10), finalizedOf(11), finalizedOf(6)], [0, 0, 0], '超過 14 天、沒有名單、草稿賽季都不自動完成');
+assert.deepEqual((await call('coach2', path(12))).entries.map(entry => [entry.member_id, entry.status]), [['m5', 'present']], '沒有船次時，填參加的人照樣自動算有到');
 const closedDay = JSON.stringify(row('SELECT * FROM practice_days WHERE id=?', uuid(107)));
 at('2027-01-19T12:15'); await cron();
 assert.equal(JSON.stringify(row('SELECT * FROM practice_days WHERE id=?', uuid(107))), closedDay, '只完成一次');

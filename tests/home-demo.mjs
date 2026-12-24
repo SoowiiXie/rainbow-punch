@@ -96,6 +96,7 @@ for (const [index, item] of [...view.activities.items].sort((a, b) => a.start_da
 }
 const stats = await data(me, '/api/me/training/stats');
 assert.deepEqual([stats.days, stats.stats.season_rate, stats.stats.excused], [{ held: 6, pending: 0, cancelled: 0 }, { count: 5, days: 6, percent: 83.3 }, 1], '出席率 5/6');
+assert.deepEqual(stats.live, { count: 8, days: 10, percent: 80, present: 5, planned: 3 }, '即時出席率：已出席 5 日＋會到 3 日，不參加 1 日');
 const { boats: [boat, ...more] } = await data(me, '/api/me/boats');
 assert.deepEqual([more.length, boat.name, boat.roles, boat.coach, boat.helm, boat.seats.length, boat.weights.missing], [0, '模擬甲船', ['L1'], '模擬阿豆', '模擬大豆', 20, 0]);
 assert.ok(boat.helm_weight > 0 && boat.seats.every(seat => seat.weight > 0));
@@ -118,6 +119,9 @@ assert.equal((await data(captain, '/api/me/home')).pending_races, 2);
 // ---- 展示操作 ----
 const fill = async (date, response) => { const entry = (await calendar()).find(item => item.source === 'practice' && item.date === date); await data(me, '/api/me/training/intentions', { items: [{ day_id: entry.intention.day_id, response, version: entry.intention.version }] }, 'PUT'); return (await home()).fees.total; };
 assert.deepEqual([await fill('2027-01-17', 'yes'), await fill('2027-01-23', 'yes'), await fill('2027-01-24', 'yes'), await fill('2027-01-24', null), await fill('2027-01-23', null)], [800, 1000, 1000, 1000, 800], '每次 200，封頂 1,000');
+// 即時出席率：填寫的回應直接帶新的數字。
+const live = async (date, response) => { const entry = (await calendar()).find(item => item.source === 'practice' && item.date === date); const { attendance } = await data(me, '/api/me/training/intentions', { items: [{ day_id: entry.intention.day_id, response, version: entry.intention.version }] }, 'PUT'); return [attendance.count, attendance.days, attendance.percent]; };
+assert.deepEqual([await live('2027-01-17', 'yes'), await live('2027-01-23', 'yes'), await live('2027-01-24', 'yes'), await live('2027-01-24', 'no'), await live('2027-01-24', null), await live('2027-01-23', null)], [[9, 11, 81.8], [10, 12, 83.3], [11, 13, 84.6], [10, 13, 76.9], [10, 12, 83.3], [9, 11, 81.8]], '手卡的即時出席率');
 const trip = titled('兩天一夜隊遊');
 const join = async (activity, status, option) => { const { activity: current } = await data(me, '/api/activities/' + activity.id); await data(me, '/api/me/activities/' + activity.id + '/registration', { status, version: current.my_version, ...(option ? { fee_option_id: option.id, fee_amount: option.amount } : {}) }, 'PUT'); view = await home(); entries = await calendar(); return [view.fees.total, view.pending_races, entries.some(item => item.key === 'activity:' + activity.id)]; };
 assert.deepEqual(await join(trip, 'joined', trip.fee.options.find(item => item.amount === 2400)), [3200, 2, true], '四人房 2,400 並進入行事曆');

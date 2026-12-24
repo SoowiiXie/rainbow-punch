@@ -192,7 +192,7 @@ assert.match(answer, /已報名 1 項/); assert.match(answer, /春酒/); assert.
 answer = await say('我的行事曆', dm('member'));
 for (const text of ['1\/9（六） 09:00　甲船', '船次・大佳', '1\/16（六）　練習', '參加・時間待公布', '春酒']) assert.ok(answer.includes(text.replace('\\', '')), text);
 answer = await say('我的出席', dm('member'));
-assert.match(answer, /合成賽季/); assert.match(answer, /賽季出席率　0%（0／1 日）/); assert.match(answer, /未到 1 日/); assert.match(answer, /只供訓練參考/);
+assert.match(answer, /合成賽季/); assert.match(answer, /只看已完成的練習　0%（0／1 日）/); assert.match(answer, /本季出席率　50%（1／2 日）/); assert.match(answer, /已出席 0 日＋會到 1 日/); assert.match(answer, /未到 1 日/); assert.match(answer, /只供訓練參考/);
 assert.match(await say('改暱稱 春天到了', dm('member')), /已更新暱稱。.*#001 春天到了/, '改暱稱不會被當成點名');
 assert.match(await say('我的排船', dm('member')), /甲船[\s\S]*左槳第 1 排/);
 db.exec("UPDATE seasons SET status='closed'");

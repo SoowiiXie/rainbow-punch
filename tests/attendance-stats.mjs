@@ -164,4 +164,34 @@ const cards = page.attendanceStatCards({ stats: attendanceStats([], 0), days: { 
 assert.match(cards, /—/); assert.doesNotMatch(cards, /0%/);
 assert.match(page.attendanceBasis(), /暫定口徑/);
 assert.doesNotMatch(await call(null, '/attendance'), /暱稱|合成/);
-console.log('通過：兩種出席率、單季多季與自訂期間、零分母、更正補登、取消與恢復、待確認、權限隔離、首頁摘要、財務相容與排序。');
+
+// ---- 即時出席率：填參加或在船次上先算有到，教練改了才扣；有沒有船位、練習前後都一樣 ----
+const live = async (name = 'a1') => { const { live: value } = await mine(name, 'from=2027-03-20&to=2027-04-30'); return [value.count, value.days, value.percent, value.present, value.planned]; };
+assert.deepEqual(await live(), [0, 0, null, 0, 0]);
+const answer = (id, response, member = 'm1') => db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES (?,?,?,'t','t') ON CONFLICT(practice_day_id,member_id) DO UPDATE SET response=excluded.response").run(id, member, response);
+const later = ['2027-03-20', '2027-03-21', '2027-03-27', '2027-03-28', '2027-04-03'].map(date => day(B, date, {}, { finalized: false }));
+answer(later[0], 'maybe'); assert.deepEqual(await live(), [0, 0, null, 0, 0], '沒填與尚未確定不計');
+answer(later[0], 'yes'); answer(later[1], 'yes'); assert.deepEqual(await live(), [2, 2, 100, 0, 2]);
+answer(later[2], 'no'); assert.deepEqual(await live(), [2, 3, 66.7, 0, 2], '不參加只算分母');
+assert.deepEqual(await live('a2'), [0, 0, null, 0, 0], '別人的意願不影響我');
+// 同一天兩艘船只算一次；沒填但排上船也算。
+for (const [id, starts] of [['b1', '08:00'], ['b2', '10:00']]) {
+  db.prepare("INSERT INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) VALUES (?,'2027-03-28','碼頭','碼頭',?,'12:00','')").run('p' + id, starts);
+  db.prepare("INSERT INTO dispatch_boats(id,practice_id,name_key,details,seats) VALUES (?,?,?,'{}','[]')").run(id, 'p' + id, id);
+  db.prepare("INSERT INTO dispatch_publications VALUES (?,?,'t',1,?)").run('s' + id, id, JSON.stringify({ boat: { id, name: id, seats: [{ side: 'L', row: 1, name: '暱稱1', memberId: 'm1' }] }, practice: { id: 'p' + id, date: '2027-03-28', starts, ends: '12:00' } }));
+  db.prepare('UPDATE dispatch_boats SET snapshot_id=? WHERE id=?').run('s' + id, id);
+}
+assert.deepEqual(await live(), [3, 4, 75, 0, 3]);
+const mark = (id, status, expected = 1) => db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,note,source,created_at,updated_at) VALUES (?,'m1',?,?,'請假理由','roster','t','t') ON CONFLICT(practice_day_id,member_id) DO UPDATE SET expected=excluded.expected,status=excluded.status").run(id, expected, status);
+mark(later[0], 'no_show'); assert.deepEqual(await live(), [2, 4, 50, 0, 2], '教練標未到立刻扣');
+mark(later[0], 'excused'); assert.deepEqual(await live(), [2, 4, 50, 0, 2], '請假同樣算分母');
+mark(later[0], 'present'); assert.deepEqual(await live(), [3, 4, 75, 0, 3], '更正為到了');
+mark(later[0], 'not_expected', 0); assert.deepEqual(await live(), [2, 3, 66.7, 0, 2], '不需出席不計');
+db.prepare("UPDATE practice_days SET status='cancelled' WHERE id=?").run(later[1]); assert.deepEqual(await live(), [1, 2, 50, 0, 1], '取消的練習不計');
+db.prepare("UPDATE practice_days SET attendance_finalized_at='2027-03-29T04:00:00.000Z' WHERE id IN (?,?)").run(later[3], later[4]);
+db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,note,source,created_at,updated_at) VALUES (?,'m1',1,'present','','roster','t','t')").run(later[3]);
+assert.deepEqual(await live(), [1, 3, 33.3, 1, 0], '完成後照正式紀錄，沒有紀錄的日子算分母');
+assert.doesNotMatch(JSON.stringify(await mine('a1', 'from=2027-03-20&to=2027-04-30')), /請假理由/);
+assert.equal(await mine('coach').then(value => value.live), null, '沒有連結主檔');
+
+console.log('通過：即時出席率、兩種出席率、單季多季與自訂期間、零分母、更正補登、取消與恢復、待確認、權限隔離、首頁摘要、財務相容與排序。');

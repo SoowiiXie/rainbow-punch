@@ -1,6 +1,7 @@
 // 出席率統計：每次由 attendanceRecords() 即時計算，不另存結果，所以更正、補登、取消與恢復會立即反映。
 // 暫定口徑（2026/12/23，正式政策未定）：只供訓練參考，不用於參賽資格。新隊員起算日與請假扣除尚未定案，這裡不做任何推定。
 //   賽季出席率 = 本人實際出席日數 ÷ 期間內已完成確認且未取消的練習日數；臨時出席計入分子。
+//   即時出席率 live（阿水，2026/12/24）：隊員看到的數字，見 memberLiveAttendance()。上下兩項只看已完成的日子，供後台統計。
 //   應到出席率 = 應到且實際出席日數 ÷ 應到日數；臨時出席都不計，請假留在分母並另外列出。
 const attendanceStatsLimits = { seasons: 12, days: 800 };
 
@@ -27,6 +28,31 @@ async function attendanceStatistics(db, period) {
   const held = countable.size;
   return { days: { held, pending: days.filter(day => !day.finalized && !day.cancelled && day.practice_date <= today).length, cancelled: days.filter(day => day.cancelled && day.practice_date <= today).length },
     of: memberId => attendanceStats(byMember.get(memberId) ?? [], held), members: new Set(byMember.keys()) };
+}
+
+// 即時出席率：按「參加」就先算會到，練習前後同一套規則，不必等結案；教練標未到、請假才扣。只讀取，不把意願寫成出席紀錄。
+//   已完成的日子：照正式紀錄。沒有紀錄或「不需出席」只算分母，與賽季出席率相同。
+//   未完成的日子：先看教練的登記（未到、請假算分母；不需出席不計）；沒有登記時，填參加或在已公布船次上算有到，填不參加只算分母，其他不計。
+// present 為已完成日子的出席日數，planned 為未完成而先算有到的日數；count＝兩者相加。
+async function memberLiveAttendance(db, memberId, { seasonIds = null, from = null, to = null }) {
+  const seasons = seasonIds && JSON.stringify(seasonIds);
+  const range = [from, from, to, to];
+  const [days, boats] = await db.batch([
+    sql(db, "SELECT d.practice_date,d.attendance_finalized_at IS NOT NULL AS finalized,t.status,i.response FROM practice_days d JOIN seasons s ON s.id=d.season_id LEFT JOIN practice_attendance t ON t.practice_day_id=d.id AND t.member_id=? LEFT JOIN practice_intentions i ON i.practice_day_id=d.id AND i.member_id=? " +
+      "WHERE d.status='scheduled' AND s.status<>'draft' AND (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?) AND (? IS NULL OR d.season_id IN (SELECT value FROM json_each(?)))", memberId, memberId, ...range, seasons, seasons),
+    sql(db, `SELECT DISTINCT ${publicationDate} AS date FROM ${effectivePublication} WHERE EXISTS (SELECT 1 FROM practice_days d WHERE d.practice_date=${publicationDate} AND d.attendance_finalized_at IS NULL AND d.status='scheduled') AND ${publicationHasMember}`, memberId, memberId, memberId),
+  ]);
+  const assigned = new Set(boats.results.map(row => row.date));
+  let present = 0, planned = 0, total = 0;
+  for (const { practice_date: date, finalized, status, response } of days.results) {
+    if (finalized) { total++; if (status === 'present') present++; continue; }
+    if (status === 'not_expected') continue;
+    const absent = ['no_show', 'excused'].includes(status);
+    const coming = !absent && (status || response === 'yes' || assigned.has(date));
+    if (coming) planned++;
+    if (coming || absent || response === 'no') total++;
+  }
+  return { ...attendanceRate(present + planned, total), present, planned };
 }
 
 // 進行中的賽季：已啟用且今天在期間內；有重疊時取較晚開始的。沒有就回傳 undefined，由畫面請使用者自行選擇期間。
@@ -59,15 +85,21 @@ const attendancePeriodView = ({ today, seasons, period, is_default }) => ({ toda
 async function memberAttendanceStats(db, memberId, params) {
   const selection = await attendancePeriod(db, params);
   const { period } = selection;
-  if (!period || !memberId) return { ...attendancePeriodView(selection), linked: Boolean(memberId), days: null, stats: null, history: [] };
-  const [statistics, history] = await Promise.all([attendanceStatistics(db, { ...period, memberId }), memberAttendance(db, memberId, period.from, period.to, period.seasonIds)]);
-  return { ...attendancePeriodView(selection), linked: true, days: statistics.days, stats: statistics.of(memberId), history };
+  if (!period || !memberId) return { ...attendancePeriodView(selection), linked: Boolean(memberId), days: null, stats: null, live: null, history: [] };
+  const [statistics, live, history] = await Promise.all([attendanceStatistics(db, { ...period, memberId }), memberLiveAttendance(db, memberId, period), memberAttendance(db, memberId, period.from, period.to, period.seasonIds)]);
+  return { ...attendancePeriodView(selection), linked: true, days: statistics.days, stats: statistics.of(memberId), live, history };
 }
 
 // 隊員首頁（7-7）使用：進行中賽季的本人摘要；沒有進行中的賽季時回傳 null。
 async function memberSeasonAttendance(db, memberId) {
-  const { seasons, period, days, stats } = await memberAttendanceStats(db, memberId, new URLSearchParams());
-  return period && { season: seasons.find(season => season.id === period.season_ids[0]), days, ...stats, provisional: true };
+  const { seasons, period, days, stats, live } = await memberAttendanceStats(db, memberId, new URLSearchParams());
+  return period && { season: seasons.find(season => season.id === period.season_ids[0]), days, ...stats, live, provisional: true };
+}
+
+// 只要目前賽季的即時出席率：填寫意願的回應使用，畫面可立即更新。沒有進行中的賽季回傳 null。
+async function currentLiveAttendance(db, memberId) {
+  const { period } = await attendancePeriod(db, new URLSearchParams());
+  return period && memberLiveAttendance(db, memberId, period);
 }
 
 // GET /api/admin/training/stats：全隊統計；/stats/members/:id 為單一隊員與歷史。只限 training 與超管。

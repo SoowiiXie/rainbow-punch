@@ -117,7 +117,7 @@ assert.match(await say('小海到了', 'coach', group), /已更正/);
 const stats = async name => (await call(name, '/api/me/training/stats')).stats;
 for (const name of ['one', 'two', 'three', 'coach']) {
   assert.deepEqual([(await stats(name)).present, (await stats(name)).season_rate.percent], [1, 100], name);
-  assert.match(await say('我的出席', name), /賽季出席率　100%（1／1 日）/);
+  assert.match(await say('我的出席', name), /只看已完成的練習　100%（1／1 日）/);
 }
 assert.deepEqual([(await stats('shore')).present, (await stats('shore')).season_rate.percent, (await stats('shore')).expected_rate.percent], [0, 0, null]);
 assert.equal(db.prepare("SELECT count(*) n FROM audit_log WHERE action='training.attendance_corrected' AND target='2027-01-09'").get().n, 1);

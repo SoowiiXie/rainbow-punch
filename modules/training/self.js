@@ -87,7 +87,9 @@ async function trainingSelfApi(request, env, url, method, account) {
   const today = taipeiToday(now);
   // 沒有連結隊員主檔：可以看公開的練習日，沒有本人意願、費用與出席，也不能填寫。
   const view = async (from, to, more = {}) => json({ ...more, member: memberId ? await currentMember(db, account).then(({ serial_no, nickname, name, active }) => ({ serial_no, nickname: nickname || name, active: Boolean(active), linked: true })) : { serial_no: null, nickname: account.username, active: false, linked: false },
-    today, days: await memberTrainingDays(db, memberId, from, to), fees: memberId ? await memberSeasonFees(db, memberId, today, to) : [] });
+    today, days: await memberTrainingDays(db, memberId, from, to), fees: memberId ? await memberSeasonFees(db, memberId, today, to) : [],
+    // 即時出席率；讀取失敗不影響填寫。
+    attendance: memberId ? await currentLiveAttendance(db, memberId).catch(() => null) : null });
   const defaults = [today.slice(0, 8) + '01', dateAdd(today, trainingRangeLimit)];
   if (url.pathname === '/api/me/training') {
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));

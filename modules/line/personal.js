@@ -45,7 +45,7 @@ const lineAttendanceSummary = (env, event) => lineSelf(env, event, '我的出席
   const buttons = [['查看完整紀錄', '/attendance']];
   if (!summary) return lineCard('我的出席', '目前沒有進行中的賽季', [], buttons);
   const rate = ({ percent, count, days }) => (percent === null ? '—' : percent + '%') + '（' + count + '／' + days + ' 日）';
-  return lineCard('我的出席', summary.season.name, [{ text: '賽季出席率　' + rate(summary.season_rate), note: '實際出席 ÷ 已確認的練習日' }, { text: '應到出席率　' + rate(summary.expected_rate), note: '應到且出席 ÷ 應到' },
+  return lineCard('我的出席', summary.season.name, [{ text: '本季出席率　' + rate(summary.live), note: '已出席 ' + summary.live.present + ' 日＋會到 ' + summary.live.planned + ' 日；教練登記未到或請假會扣掉' }, { text: '只看已完成的練習　' + rate(summary.season_rate), note: '實際出席 ÷ 已確認的練習日' },
     '未到 ' + summary.no_show + ' 日・請假 ' + summary.excused + ' 日・臨時出席 ' + summary.extra + ' 日' + (summary.days.pending ? '・尚未確認 ' + summary.days.pending + ' 日' : ''), '暫定算法，只供訓練參考。'], buttons);
 });
 
