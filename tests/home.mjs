@@ -171,7 +171,7 @@ async function render(data) {
   return { html: node.innerHTML, mounted, weather: weather.innerHTML || weather.textContent };
 }
 let { html, mounted, weather } = await render(await home('one'));
-assert.match(weather, /小雨 15–18 °C<\/strong>・降雨 70%・陣風 30 km\/h[\s\S]*百齡全天預報/); assert.match(html, /<a href="\/river">河道監控<\/a>/);
+assert.match(weather, /小雨 15–18 °C<\/strong><small>降雨 70% · <a href="https:\/\/open-meteo\.com\/"/, '天氣旁一定要有來源連結'); assert.match(html, /class="home-live" href="\/river" aria-label="現場（河道監控）"/);
 assert.doesNotMatch(html, /iframe|river-weather|camera/, '首頁不嵌入攝影機');
 weatherFails = true; assert.equal((await render(await home('one'))).weather, '天氣預報暫時無法取得'); weatherFails = false;
 weatherCalls = 0; assert.equal((await render({ ...await home('one'), next_practice: { state: 'pending', date: '2027-01-16', venue: '其他', forecast_place: null } })).weather, ''); assert.equal(weatherCalls, 0, '沒有對應地點就不查詢');

@@ -26,7 +26,7 @@ window.rpHome = (() => {
       unfilled: () => `<span>${t('home.havent_confirmed_any_practice_yet_count', { count: next.count })}</span><a href="/training">${t('home.answer_now')}</a>`,
       none: () => '<span>' + t('home.no_practices_planned_right_now') + '</span>',
     }[next.state]();
-    return `<p class="home-next"><span class="home-label">${t('home.next_practice')}</span>${line}</p><p class="home-weather"><span data-home-weather></span><a href="/river">${t('common.river_cams')}</a></p>`;
+    return `<p class="home-next"><span class="home-label">${t('home.next_practice')}</span>${line}</p><div class="home-weather"><div data-home-weather></div><a class="home-live" href="/river" aria-label="${t('home.live_view') + punct.open + t('common.river_cams') + punct.close}">${icons.live}${t('home.live_view')}</a></div>`;
   }
   // 沿用河道監控的氣象來源；沒有對應地點或預報時只留河道監控入口。同一次練習不重複查詢。
   let forecast = null;
@@ -39,14 +39,15 @@ window.rpHome = (() => {
     target.textContent = t('home.loading_weather');
     try {
       const day = await forecast.result;
-      target.innerHTML = day ? `<strong>${day.icon} ${esc(day.description)} ${day.temperature}</strong>${day.rain === null ? '' : `${t('home.rain_rain', { rain: day.rain })}`}${day.gust === null ? '' : `${t('home.gusts_gust_km_h', { gust: day.gust })}`}<small>${next.starts ? t('home.forecast_for_name_during_practice_whether', { name: esc(place.name) }) : t('home.all_day_forecast_for_name_whether', { name: esc(place.name) })}${t('home.data')}<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>` : '';
+      // 氣象授權要求在顯示處附來源連結，不能拿掉；陣風、授權條款與「以現場判斷為準」的說明都在河道監控頁。
+      target.innerHTML = day ? `<strong>${day.icon} ${esc(day.description)} ${day.temperature}</strong><small>${day.rain === null ? '' : t('home.rain_rain', { rain: day.rain }) + ' · '}<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>` : '';
     } catch {
       forecast = null;
       target.textContent = t('home.weather_forecast_isnt_available_right_now');
     }
   }
   const icon = paths => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
-  const icons = { races: icon('<path d="M5 21V4m0 1c4.5-2.6 8 2.2 14 0v9c-6 2.2-9.5-2.6-14 0"/>'), fees: icon('<path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6a2 2 0 0 1 0-4h11v4"/><path d="M20 12h-4a2 2 0 0 0 0 4h4"/>') };
+  const icons = { races: icon('<path d="M5 21V4m0 1c4.5-2.6 8 2.2 14 0v9c-6 2.2-9.5-2.6-14 0"/>'), live: icon('<rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="m15.5 11 5.5-3v8l-5.5-3"/>'), fees: icon('<path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6a2 2 0 0 1 0-4h11v4"/><path d="M20 12h-4a2 2 0 0 0 0 4h4"/>') };
   const stat = (url, mark, label, value, note) => `<a class="home-stat" href="${url}"><span>${mark}${label}</span><strong>${value}</strong><small>${note}</small></a>`;
   function hero({ member, account, next_practice: next, pending_races: races, fees }) {
     const name = member?.nickname ?? account.username;
