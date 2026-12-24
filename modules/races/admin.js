@@ -101,10 +101,9 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
   session.raceMembers = members;
   session.raceFee = fee;
   session.raceLinks = links;
-  panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><h2>${esc(race?.name ?? t('common.race'))}${t('races.registration_list')}</h2>${raceEntryForm()}
+  panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><p><button class="subtle" type="button" data-action="back-races">← ${t('races.back_race_list')}</button></p><h2>${esc(race?.name ?? t('common.race'))}${t('races.registration_list')}</h2>${raceEntryForm()}
 ${race?.activity_id ? '<p>' + t('races.members_can_register_for_race_themselves') + '</p>' : ''}<p>${t('races.count_person_on_list_including_reserves', { count: entries.length })}</p>
-<a class="button subtle" href="/api/admin/races/${esc(raceId)}/export" download>${t('races.export_list_csv')}</a>
-<div class="admin-actions"><button class="subtle" type="button" data-action="back-races">${t('races.back_race_list')}</button></div></section>
+<a class="button subtle" href="/api/admin/races/${esc(raceId)}/export" download>${t('races.export_list_csv')}</a></section>
 <section class="admin-card"><h2>${t('races.members_missing_details')}</h2>${entries.length ? `<p>${t('races.submission_explained')}</p>
 <div class="admin-actions"><button class="subtle" type="button" data-action="select-unsubmitted">${t('races.select_all_unsubmitted')}</button><button type="button" data-action="mark-submitted">${t('races.mark_submitted')}</button><button class="subtle" type="button" data-action="unmark-submitted">${t('races.unmark_submitted')}</button></div><ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>

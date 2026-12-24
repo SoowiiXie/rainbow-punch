@@ -3,7 +3,7 @@ const activityState = { list: null, detail: null, query: '', filter: 'joined', o
 const resetActivityView = () => Object.assign(activityState, { list: null, detail: null, query: '', filter: 'joined', order: null });
 const activityStatuses = { draft: t('common.draft'), published: t('common.published'), cancelled: t('common.cancelled') };
 const activityNotifyBox = '<label class="check"><input type="checkbox" name="notify" checked>' + t('common.notify_members_in_app_enabled_push') + '</label>';
-const activityWhenText = item => item.collect ? '' : !item.start_date ? t('activities.date_announced') : dateText(item.start_date) + (item.start_time ? ' ' + item.start_time : '') + (item.end_date && item.end_date !== item.start_date ? ' – ' + dateText(item.end_date) : '') + (item.end_time ? '–' + item.end_time : '');
+const activityWhenText = item => item.collect ? '' : !item.start_date ? t('activities.date_announced') : dateText(item.start_date) + (item.start_time ? ' ' + item.start_time : '') + (item.end_date && item.end_date !== item.start_date ? ' – ' + dateText(item.end_date) + (item.end_time ? ' ' + item.end_time : '') : item.end_time ? '–' + item.end_time : '');
 
 function activityForm(item, categories, races = []) {
   const field = (name, label, type, value, extra = '') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;

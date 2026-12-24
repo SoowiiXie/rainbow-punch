@@ -23,7 +23,8 @@ document.addEventListener('rp:viewer', ({ detail }) => {
       try {
         const canvas = Object.assign(document.createElement('canvas'), { width: 108, height: 108 });
         const side = Math.min(image.naturalWidth, image.naturalHeight);
-        canvas.getContext('2d').drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 108, 108);
+        // 直式照片偏上裁切，避免切到頭；比例與 site.css 的 object-position 相同，換頁時位置才不會跳
+        canvas.getContext('2d').drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) * 0.2, side, side, 0, 0, 108, 108);
         sessionStorage.setItem(thumbKey, JSON.stringify({ url, data: canvas.toDataURL('image/jpeg', 0.85) }));
       } catch { /* 同上 */ }
     },
@@ -31,11 +32,14 @@ document.addEventListener('rp:viewer', ({ detail }) => {
   let initial = '';
   let wanted = null;
   let shown = false;
+  // 「我的資料」裡的預覽跟著右上角一起換。
+  const mirror = () => { for (const preview of document.querySelectorAll('[data-avatar-preview]')) preview.replaceChildren(...[...avatar.childNodes].map(node => node.cloneNode(true))); };
   document.addEventListener('rp:picture', ({ detail: url }) => {
-    if (url === wanted) return; // 每次查未讀都會收到；同一張不重新下載，失敗的也不一直重試
+    if (url === wanted) return mirror(); // 每次查未讀都會收到；同一張不重新下載，失敗的也不一直重試
     wanted = url;
     shown = false;
     avatar.textContent = initial;
+    mirror();
     const own = Boolean(url?.startsWith('/'));
     const small = thumb.get(own ? url : null);
     if (!url) return;
@@ -47,6 +51,7 @@ document.addEventListener('rp:viewer', ({ detail }) => {
       if (own && !small) thumb.save(url, image);
       shown = true;
       avatar.replaceChildren(image);
+      mirror();
     };
     image.src = small ?? url;
   });
@@ -55,6 +60,7 @@ document.addEventListener('rp:viewer', ({ detail }) => {
     menu.querySelector('[data-account-name]').textContent = name;
     initial = [...name][0] ?? '';
     if (!shown) avatar.textContent = initial;
+    mirror();
     menu.querySelector('summary').setAttribute('aria-label', t('common.names_menu', { name }));
   });
   document.addEventListener('click', event => { if (menu.open && !event.composedPath().includes(menu)) menu.open = false; });

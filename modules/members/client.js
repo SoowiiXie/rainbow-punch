@@ -173,7 +173,7 @@ ${optionalBlock(t('common.race_photo'), `<p><small>${t('members.after_registerin
   const avatarContent = ({ choice, line, race, picture: url }) => {
     const ready = { line, race, initial: true };
     const missing = { line: t('members.avatar_no_line'), race: t('members.avatar_no_race') };
-    return `<fieldset><legend>${t('members.avatar_choose')}</legend>${Object.entries(avatarNames).map(([key, label]) => `<label class="check avatar-option"><input type="radio" name="avatar" value="${key}" data-avatar ${key === choice ? 'checked' : ''} ${ready[key] || key === choice ? '' : 'disabled'}><span>${label}${ready[key] ? '' : `<br><small>${missing[key]}</small>`}</span></label>`).join('')}</fieldset>
+    return `<fieldset class="activity-fees"><legend>${t('members.avatar_choose')}</legend>${Object.entries(avatarNames).map(([key, label]) => `<label class="check avatar-option"><input type="radio" name="avatar" value="${key}" data-avatar ${key === choice ? 'checked' : ''} ${ready[key] || key === choice ? '' : 'disabled'}><span>${label}${ready[key] ? '' : `<br><small>${missing[key]}</small>`}</span></label>`).join('')}</fieldset>
 ${ready[choice] ? '' : `<p><small>${t('members.avatar_fallback', { shown: url ? avatarNames.line : avatarNames.initial })}</small></p>`}`;
   };
   // 照片上傳、刪除或清除後也會呼叫，頁首立即跟著換。
@@ -183,7 +183,7 @@ ${ready[choice] ? '' : `<p><small>${t('members.avatar_fallback', { shown: url ? 
     if (target) target.innerHTML = avatarContent(view);
     document.dispatchEvent(new CustomEvent('rp:picture', { detail: view.picture }));
   }
-  const avatarCard = () => `<section class="admin-card"><h2>${t('members.avatar_title')}</h2><p><small>${t('members.avatar_only_you')}</small></p><div data-avatar-options></div><p data-status="avatar" role="status"></p></section>`;
+  const avatarCard = () => `<section class="admin-card"><h2>${t('members.avatar_title')}</h2><p><small>${t('members.avatar_only_you')}</small></p><p class="avatar-now"><span class="account-avatar" data-avatar-preview aria-hidden="true"></span>${t('members.avatar_now')}</p><div data-avatar-options></div><p data-status="avatar" role="status"></p></section>`;
 
   // 未登入顯示登入卡、須改密碼顯示修改表單，並回傳 null；否則回傳帳號。
   async function signedIn() {
@@ -289,14 +289,14 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
 ${member.active ? '' : inactiveNote}
 ${editForm('basic', `<div class="member-fields">${basicFields(member, true)}</div>`, t('members.save_basic_details'))}
 <p><small>${t('members.last_updated')}<span data-updated="member">${when(member.member_updated_at)}</span></small></p></section>
+${avatarCard()}
 <section class="admin-card">${contactForm(member)}</section>
 <section class="admin-card">${raceForm(member)}</section>
 ${photoCard()}${retentionCard()}`
-      : noMemberCard(account)}
+      : noMemberCard(account) + avatarCard()}
 ${passwordCard(false)}
 <section class="admin-card"><h2>${t('common.line_login')}</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">${t('common.linked')}${line.linked.name ? punct.colon + esc(line.linked.name) : ''}</span></div><p>${isStaff(account) ? t('members.unlink_change_line_go_password_line') : t('members.unlink_change_line_contact_staff')}</p>`
       : '<p>' + t('members.once_linked_can_log_in_with') + '</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&amp;next=/members">' + t('common.link_line') + '</a></div>'}</section>
-${avatarCard()}
 ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(privacy)}</section>` : ''}${accountCard(account)}`;
     void refreshAvatar().catch(() => {});
   }

@@ -58,7 +58,9 @@ const languageMenu = (path, viewer, t) => `<details class="language-menu" data-m
 
 // 個人選單：所有隊員功能、公開首頁與登出。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
 function accountMenu(path, viewer, t) {
-  const link = (href, label, current) => `<a href="${href}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
+  // 手機下方固定選單已有的頁面，在手機的個人選單不重複列，登出才不用捲動（site.css）。
+  const inBar = memberBarItems.map(([url]) => url);
+  const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${label}</a>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${languageLinks(path, t)}${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
 <a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">LINE Bot</a>${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;

@@ -65,4 +65,5 @@ avatar.js。本人在「我的資料」選擇：LINE 照片（預設）、選手
 - 沒綁定 LINE、LINE 沒放照片、不是 LINE 圖床網址：顯示第一個字。
 - 舊網址失效、連不到或太慢：由 `shared/navigation.js` 維持第一個字，載入成功才換上；其他畫面的 LINE 頭像失效時隱藏，不留破圖。
 - 選手證照片原檔可達 5 MB，瀏覽器只在該分頁的 sessionStorage 留一張小縮圖；改選、刪除、換照片或登出就移除。
+- 呈現：直式照片偏上裁切（縮圖與 `site.css` 用同一比例）、外圈細白邊、約 0.15 秒淡入（尊重減少動態）。「我的資料」的「目前的樣子」（`data-avatar-preview`）由 navigation.js 跟著頁首更新。
 - API：`GET`／`PUT /api/me/avatar { choice }`；`GET /api/notifications/count` 的 `picture` 為目前要顯示的網址，沒有就不帶。測試在 `tests/race-data.mjs`。

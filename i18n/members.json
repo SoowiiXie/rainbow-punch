@@ -18,6 +18,7 @@
   "members.avatar_line": ["LINE 照片", "LINE photo", "LINE の写真", "รูป LINE", "LINE 사진"],
   "members.avatar_no_line": ["還沒綁定 LINE，或 LINE 沒有放照片", "LINE isn't linked, or your LINE profile has no photo", "LINE が未連携か、LINE に写真がありません", "ยังไม่ได้เชื่อม LINE หรือไม่มีรูปใน LINE", "LINE이 연결되지 않았거나 LINE에 사진이 없습니다"],
   "members.avatar_no_race": ["還沒有上傳、已刪除，或檔案是 PDF", "Not uploaded, deleted, or a PDF file", "未アップロード、削除済み、または PDF ファイルです", "ยังไม่ได้อัปโหลด ถูกลบแล้ว หรือเป็นไฟล์ PDF", "업로드하지 않았거나 삭제되었거나 PDF 파일입니다"],
+  "members.avatar_now": ["目前的樣子", "How it looks now", "現在の表示", "ลักษณะปัจจุบัน", "현재 모습"],
   "members.avatar_only_you": ["只有你自己看得到，其他隊員看不到。", "Only you can see it. Other members can't.", "見えるのは自分だけです。ほかのメンバーには見えません。", "เห็นเฉพาะคุณเท่านั้น สมาชิกคนอื่นไม่เห็น", "나만 볼 수 있으며 다른 팀원에게는 보이지 않습니다."],
   "members.avatar_race": ["選手證照片", "Athlete card photo", "選手証の写真", "รูปบัตรนักกีฬา", "선수증 사진"],
   "members.avatar_title": ["右上角的照片", "Photo in the top-right corner", "右上の写真", "รูปที่มุมขวาบน", "오른쪽 위 사진"],
