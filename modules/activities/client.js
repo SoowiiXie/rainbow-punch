@@ -27,9 +27,8 @@
   const shown = window.rpTranslation;
 
   function renderList() {
-    const past = item => item.start_date && (item.end_date ?? item.start_date) < page.today;
-    const upcoming = page.activities.filter(item => !past(item)).sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
-    const ended = page.activities.filter(past);
+    const upcoming = page.activities.filter(item => !item.ended).sort((a, b) => (a.list_date ?? '9999').localeCompare(b.list_date ?? '9999'));
+    const ended = page.activities.filter(item => item.ended);
     const list = items => `<ul class="activity-list">${items.map(card).join('')}</ul>`;
     root.innerHTML = `${upcoming.length ? list(upcoming) : '<section class="admin-card"><p>' + t('common.no_activities_right_now') + '</p></section>'}
 ${ended.length ? `<details class="member-optional"><summary>${t('activities.past_activities_count', { count: ended.length })}</summary>${list(ended)}</details>` : ''}`;
@@ -81,17 +80,71 @@ ${ended.length ? `<details class="member-optional"><summary>${t('activities.past
     return `${current}${feeSection(item)}${photo}${race}${item.can_join && !missing.length ? `<p data-activity-effect>${effect(item)}</p>` : ''}${buttons ? `<div class="admin-actions">${buttons}</div>` : item.state === 'closed' ? '<p>' + t('activities.its_too_late_change_contact_staff') + '</p>' : ''}<p><small>${limits}</small></p>${calendarLinks(item.export)}`;
   }
 
+  // ---- 採買 ----
+  // 選擇畫面在 order-form.js；draft 是還沒送出的選擇，價格或品項變動後重新載入時保留。
+  let picker = null;
+  let editing = false;
+  let draft = null;
+  const picking = item => page.can_register && item.state !== 'cancelled' && (item.can_join || editing && item.can_decline);
+  function order(item) {
+    if (!page.can_register) return `<h2>${t('activities.order_my')}</h2><p>${t('activities.account_isnt_linked_member_record_so')}</p>`;
+    const mine = item.my_order.length ? globalThis.rpOrderForm.table(item.my_order) : '';
+    if (item.state === 'cancelled') return `<h2>${t('activities.order_my')}</h2><p><strong>${t('activities.order_was_cancelled')}</strong></p>${mine}`;
+    const until = timeLabel(item.modification_closes_at ?? item.registration_closes_at);
+    if (picking(item)) {
+      const repriced = editing && item.my_order.some(line => item.fee.items.some(entry => entry.id === line.item_id && entry.amount !== line.unit_price));
+      return `<h2>${t('activities.order_pick_items')}</h2><p>${t('activities.order_pick_hint')}</p>${repriced ? `<p class="order-note">${t('activities.order_prices_changed', { before: money(item.my_fee?.amount ?? 0) })}</p>` : ''}<div data-order-form></div>${editing ? `<div class="admin-actions"><button type="button" class="subtle" data-order="keep">${t('activities.order_keep')}</button></div>` : ''}<p><small>${editing ? t('activities.order_editable_until', { at: until }) : t('activities.order_closes_at', { at: timeLabel(item.registration_closes_at) })}</small></p>`;
+    }
+    if (item.my_status !== 'joined') return `<h2>${t('activities.order_my')}</h2><p>${item.state === 'not_open' ? t('activities.order_opens_at', { at: timeLabel(item.registration_opens_at) }) : t('activities.order_has_closed')}</p>`;
+    return `<h2>${t('activities.order_my')}</h2>${mine}${item.can_decline ? `<div class="admin-actions"><button type="button" data-order="edit">${t('activities.order_edit')}</button><button type="button" class="subtle" data-order="declined">${t('activities.order_cancel')}</button></div><p><small>${t('activities.order_editable_until', { at: until })}</small></p>` : `<p>${t('activities.order_contact_staff')}</p>`}`;
+  }
+  function mountOrder(item) {
+    const target = root.querySelector('[data-order-form]');
+    picker = target && globalThis.rpOrderForm.mount(target, { items: item.fee?.items ?? [], saved: item.my_order, start: draft ?? item.my_order, note: t('activities.order_submit_note'), submit: `<button type="button" class="order-submit" data-order="joined">${t('activities.confirm_submit')}</button>` });
+  }
+  async function orderClick(button) {
+    const item = page.activity;
+    const action = button.dataset.order;
+    if (action === 'edit' || action === 'keep') {
+      editing = action === 'edit'; draft = null; say(); renderDetail();
+      root.querySelector('[data-order-form] button,[data-order]')?.focus();
+      return;
+    }
+    const joining = action === 'joined';
+    const wasEditing = editing;
+    if (joining && !picker.lines().length) { say(t('activities.order_choose_at_least_one'), 'warning'); flash.scrollIntoView({ block: 'nearest' }); return; }
+    if (!joining && !confirm(t('activities.order_cancel_title', { title: shown.title(item) }) + (item.my_fee?.amount ? t('activities.unpaid_fees_cancelled_if_already_reported') : ''))) return;
+    draft = joining ? picker.lines() : null;
+    let owed = null;
+    root.querySelectorAll('button').forEach(other => { other.disabled = true; });
+    try {
+      const result = await api('/me/activities/' + item.id + '/registration', { status: action, version: item.my_version, ...(joining ? picker.payload() : {}) });
+      page.activity = result.activity; draft = null; editing = false;
+      if (joining) owed = result.owed;
+      say(!joining ? t('activities.order_cancelled') : wasEditing ? t('activities.order_updated') : t('activities.order_done'));
+    } catch (error) {
+      say(error.status ? error.message : t('activities.cant_connect_so_nothing_was_sent'), 'error');
+      if (error.status) page = await api('/activities/' + item.id).catch(() => page);
+      if (page.activity.my_status !== 'joined') editing = false;
+    }
+    renderDetail(owed);
+    flash.scrollIntoView({ block: 'nearest' });
+  }
+
   function renderDetail(owed = null) {
     const item = page.activity;
-    root.innerHTML = `${owed?.total ? `<div class="sheet-owed"><p>${t('calendar.still_owe_please_pay', { amount: money(owed.total) })}</p><a class="button subtle" href="/fees">${t('fees.go_payments')}</a></div>` : ''}<article class="admin-card activity-detail">${cover(item)}<h2>${esc(shown.title(item))}</h2>${tags(item)}
+    root.innerHTML = `${owed?.total ? `<div class="sheet-owed"><p>${t('calendar.still_owe_please_pay', { amount: money(owed.total) })}</p><a class="button subtle" href="/fees">${t('fees.go_payments')}</a></div>` : ''}<article class="admin-card activity-detail">${item.collect && !item.cover_url ? '' : cover(item)}<h2>${esc(shown.title(item))}</h2>${tags(item)}
 <p><strong>${when(item)}</strong>${item.venue ? '<br>' + esc(item.venue) : ''}</p>${shown.body(item, 'description') ? `<p class="notice-body">${esc(shown.body(item, 'description'))}</p>` : ''}${shown.note(item, 'description')}</article>
-<section class="admin-card"><h2>${t('activities.my_registration')}</h2>${registration(item)}</section><p><a href="/activities">${t('activities.all_activities')}</a></p>`;
+<section class="admin-card">${item.collect ? order(item) : `<h2>${t('activities.my_registration')}</h2>${registration(item)}`}</section><p><a href="/activities">${t('activities.all_activities')}</a></p>`;
+    if (item.collect) mountOrder(item);
   }
 
   root.addEventListener('change', event => {
     if (event.target.name === 'activity-fee') root.querySelector('[data-activity-effect]').innerHTML = effect(page.activity);
   });
   root.addEventListener('click', async event => {
+    const ordering = event.target.closest('button[data-order]');
+    if (ordering) return orderClick(ordering);
     const button = event.target.closest('button[data-activity]');
     if (!button) return;
     const { activity: next } = button.dataset;

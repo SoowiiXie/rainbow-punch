@@ -405,7 +405,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 | 欠費名單與催繳規則 | Tom、隊長 | 未定案 |
 | 正式費率、個別收費資格、退款、折抵、分次繳款與欠費限制 | Tom | 基礎應收已於 7-10 完成（暫定規則），見 [fees](../modules/fees/README.md#自動應收7-100037) |
 | 行政與首頁新功能、招募 | 子賢 | 未定案 |
-| 裝備採購與團購（多選商品與數量） | 子賢、Tom | 待開發，見 [需求](equipment-purchase-requirements.md) |
+| 裝備採購與團購（多選商品與數量） | 子賢、Tom | 第一版完成（0043），規則待確認，見 [需求](equipment-purchase-requirements.md) |
 | 定期備份頻率、保留期限與 R2 完整備份 | 阿水 | 建議已寫入 [備份還原](backup-restore.md#定期備份規劃尚未啟用)，未啟用 |
 | 幹部密碼最短長度 | 阿水 | 目前 4 個字元，建議幹部 8 個以上 |
 | 其他隊員設計的新網站介面 | 阿水與資訊組 | 待取得 Figma 或原始碼 |

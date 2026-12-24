@@ -68,8 +68,8 @@ flowchart LR
 |---|---|
 | `GET /api/activities`、`/api/activities/:id` | 登入即可；只含本人狀態，不含他人與人數 |
 | `GET /api/activities/:id/cover` | 登入即可；草稿限管理者 |
-| `PUT /api/me/activities/:id/registration` `{ status, version, fee_option_id?, fee_amount? }` | 本人；未回覆的 version 為 0 |
-| `/api/admin/activities`、`/:id`、`/:id/status`、`/:id/cover`、`/:id/registrations`、`/:id/fees`、`/:id/charges`、`/categories` | 見上方權限 |
+| `PUT /api/me/activities/:id/registration` `{ status, version, fee_option_id?, fee_amount?, lines? }` | 本人；未回覆的 version 為 0 |
+| `/api/admin/activities`、`/:id`、`/:id/status`、`/:id/cover`、`/:id/registrations`、`/:id/fees`、`/:id/charges`、`/:id/orders`、`/categories` | 見上方權限 |
 
 ## 費用（7-10）
 
@@ -77,6 +77,19 @@ flowchart LR
 - 後台「活動管理 → 費用」：免費、收費（一個以上方案）、費用待定。一般活動需 `activity`，賽事需 `race` 或該場賽務。
 - 本人報名多帶 `fee_option_id` 與畫面上的 `fee_amount`，方案停用或金額已變回 409。幹部代報、賽事名單與 MCP 帶 `fee_option_id`；只有一個方案時可省略。
 - 活動資料附 `fee: { mode, version, options }`（未設定為 null）與本人的 `my_fee: { name, amount }`。卡片上的費用文字在 cards.js。
+
+## 採買登記（0043）
+
+活動管理的第三種類型「採買」：只有截止時間，沒有活動日期、時間與地點，不進行事曆。一張登記表可以複選商品、尺寸與數量，沒有購物車、庫存、到貨與線上付款。
+
+- `activities.collect`：NULL 為一般活動或賽事，`order` 為採買，`dues`（指定應繳）只預留、程式不開放。`kind` 仍是 `general`，權限與一般活動相同（`activity`）；**判斷類型時先看 `collect` 再看 `kind`**。不改 `kind` 的 CHECK，是因為重建 `activities` 會連帶刪除譯文。
+- 畫面：隊員選擇與後台代為登記共用 `order-form.js`（`rpOrderForm`）；隊員頁在 client.js 的「採買」區塊，後台商品設定與統計在 admin.js。
+- 寫入仍只有 `saveRegistrations()`。採買帶 `lines: [{ item_id, size_id, quantity }]` 與畫面合計 `fee_amount`；伺服器用 [fees/orders.js](../fees/orders.js) 的 `orderChoice()` 重新計價，合計不同、停售、品項已變更都回 409。
+- 明細存 `activity_order_lines`（送出當下的品名、尺寸、單價、數量），只留目前報名版本；歷史在 `activity_registration_changes.items_json`。
+- 改數量是 joined → joined，異動的 `change_type` 為 `items`，**不是重新報名**。明細與單價都沒變視為重複送出，不留紀錄。
+- 首頁與活動頁用 `list_date`（採買為截止日）排序、`ended` 判斷結束。
+- 幹部代為登記不受期限限制，會通知本人。站主 MCP 只能處理賽事名單，不能登記採買；沒有明細的寫入會被 `saveRegistrations()` 拒絕。
+- 統計、每人明細與是否已登記繳費：`GET /api/admin/activities/:id`（`orders`、`members[].lines`、`members[].paid`）；CSV：`GET /api/admin/activities/:id/orders`。不含繳款方式、末五碼與證明。
 
 ## 給財務（Tom）
 
@@ -102,6 +115,7 @@ for (;;) {
 const { activity, registrations } = await activityRegistrationState(db, activityId); // activity.status === 'cancelled'、cancelled_at
 ```
 
+- **採買改數量不在這裡**：預設只回傳報名狀態的變化。要看改數量時帶 `orderChanges: true`，另附 `change_type`、`items_json`；`change_type` 為 `items` 的不可當成重新報名。
 - **避免重複**：`id` 永不重複、內容永不改變；（activity_id, member_id, registration_version）也唯一。財務表以 `id` 或這三欄建唯一鍵，重跑就不會重複入帳。
 - 處理異動與記錄 `after` 請放在同一個 D1 交易。
 - `activity_title`、`activity_status`、`activity_version` 是讀取當下的值，不是異動當時的值。活動恢復舉行時 `cancelled_at` 會清空、`activity_version` 增加。

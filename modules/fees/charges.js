@@ -6,13 +6,13 @@
 
 // 活動查詢附帶的收費設定；沒有設定時為 NULL。只含啟用中的方案。
 const activityFeeColumn = "(SELECT json_object('mode',f.mode,'version',f.version,'fee_id',f.fee_id,'options',(SELECT json_group_array(json_object('id',o.id,'name',o.name,'amount',o.amount)) " +
-  'FROM (SELECT * FROM fee_activity_options WHERE activity_id=f.activity_id AND active=1 ORDER BY sort_order) o)) FROM fee_activities f WHERE f.activity_id=a.id) AS fee_json';
+  "FROM (SELECT * FROM fee_activity_options WHERE activity_id=f.activity_id AND active=1 ORDER BY sort_order) o),'items'," + orderItemsColumn + ') FROM fee_activities f WHERE f.activity_id=a.id) AS fee_json';
 function activityFeeOf({ fee_json }) {
   const fee = fee_json ? JSON.parse(fee_json) : null;
-  return fee && { ...fee, options: typeof fee.options === 'string' ? JSON.parse(fee.options) : fee.options };
+  return fee && { ...fee, options: typeof fee.options === 'string' ? JSON.parse(fee.options) : fee.options, items: fee.items.map(item => ({ ...item, sold_out: Boolean(item.sold_out), sizes: item.sizes.map(size => ({ ...size, sold_out: Boolean(size.sold_out) })) })) };
 }
-// 給隊員與活動幹部看的內容；不含收費項目編號。
-const activityFeeView = activity => { const fee = activityFeeOf(activity); return fee && { mode: fee.mode, version: fee.version, options: fee.options }; };
+// 給隊員與活動幹部看的內容；不含收費項目編號。採買另附商品與尺寸。
+const activityFeeView = activity => { const fee = activityFeeOf(activity); return fee && { mode: fee.mode, version: fee.version, options: fee.options, ...(activity.collect ? { items: fee.items } : {}) }; };
 
 // 報名適用的方案；沒有計費時為 null。只有一個方案時可省略。
 function activityFeeChoice(activity, optionId) {
@@ -61,7 +61,8 @@ const feeNameSync = (db, kind, id) => kind === 'activity'
   : sql(db, "UPDATE fee_items SET name=(SELECT name||' 練習費' FROM seasons WHERE id=?) WHERE id=(SELECT fee_id FROM fee_seasons WHERE season_id=?)", id, id);
 // 刪除活動草稿或空的賽季前，先移除收費設定；condition 為與刪除相同的條件。有應收或異動紀錄的收費項目會留下。
 const feeRuleRemoval = (db, kind, id, feeId, condition, bindings) => [
-  ...(kind === 'activity' ? [sql(db, 'DELETE FROM fee_activity_options WHERE activity_id=? AND ' + condition, id, ...bindings)] : []),
+  ...(kind === 'activity' ? [sql(db, 'DELETE FROM fee_activity_options WHERE activity_id=? AND ' + condition, id, ...bindings), sql(db, 'DELETE FROM fee_activity_item_sizes WHERE item_id IN (SELECT id FROM fee_activity_items WHERE activity_id=?) AND ' + condition, id, ...bindings),
+    sql(db, 'DELETE FROM fee_activity_items WHERE activity_id=? AND ' + condition, id, ...bindings)] : []),
   sql(db, 'DELETE FROM ' + (kind === 'activity' ? 'fee_activities WHERE activity_id' : 'fee_seasons WHERE season_id') + '=? AND ' + condition, id, ...bindings),
   sql(db, 'DELETE FROM fee_items WHERE id=? AND NOT EXISTS (SELECT 1 FROM fee_activities WHERE fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_seasons WHERE fee_id=fee_items.id) ' +
     'AND NOT EXISTS (SELECT 1 FROM fee_entries WHERE fee_id=fee_items.id) AND NOT EXISTS (SELECT 1 FROM fee_entry_changes WHERE fee_id=fee_items.id)', feeId),
@@ -69,6 +70,7 @@ const feeRuleRemoval = (db, kind, id, feeId, condition, bindings) => [
 
 // ---- 活動收費方案：由管理該活動的人設定（呼叫端已驗權），不提供任何繳款資料 ----
 async function saveActivityFees(db, activity, body, account) {
+  if (activity.collect) return saveOrderItems(db, activity, body, account);
   requireValue(activity.status !== 'cancelled', 409, msg('fees.activity_cancelled_so_its_fee_settings'));
   requireValue(['free', 'priced', 'pending'].includes(body.mode) && Number.isInteger(body.version), 400, msg('common.choose_how_charge'));
   const prior = activityFeeOf(activity);

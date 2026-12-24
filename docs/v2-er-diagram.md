@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0042_notice_end_date.sql`，共 48 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0043_activity_orders.sql`，共 51 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -14,6 +14,10 @@ erDiagram
   accounts ||--o{ account_roles : account_id
   dispatch_members |o--o| accounts : member_id
   activity_categories |o--o{ activities : category_id
+  activity_registrations ||--o{ activity_order_lines : activity_id
+  fee_activity_items ||--o{ activity_order_lines : item_id
+  activity_registrations ||--o{ activity_order_lines : member_id
+  fee_activity_item_sizes |o--o{ activity_order_lines : size_id
   activity_registrations ||--o{ activity_registration_changes : activity_id
   accounts |o--o{ activity_registration_changes : actor_account_id
   activity_registrations ||--o{ activity_registration_changes : member_id
@@ -28,6 +32,8 @@ erDiagram
   dispatch_boats |o--o{ dispatch_publications : boat_id
   activities ||--o| fee_activities : activity_id
   fee_items |o--o| fee_activities : fee_id
+  fee_activity_items ||--o{ fee_activity_item_sizes : item_id
+  fee_activities ||--o{ fee_activity_items : activity_id
   fee_activities ||--o{ fee_activity_options : activity_id
   fee_items ||--o{ fee_entries : fee_id
   dispatch_members ||--o{ fee_entries : member_id
@@ -412,6 +418,7 @@ erDiagram
     text created_at
     text updated_at
     text auto_notify_from "可空"
+    text collect "可空"
   }
   activity_registrations {
     text activity_id PK, FK
@@ -438,11 +445,27 @@ erDiagram
     text actor_account_id FK "可空"
     text fee_option_name "可空"
     integer fee_amount "可空"
+    text change_type
+    text items_json "可空"
+  }
+  activity_order_lines {
+    text activity_id PK, FK
+    text member_id PK, FK
+    integer registration_version PK
+    integer line_no PK
+    text item_id FK
+    text size_id FK "可空"
+    text item_name
+    text size_name "可空"
+    integer unit_price
+    integer quantity
   }
   activity_categories |o--o{ activities : category_id
   activities ||--o{ activity_registrations : activity_id
   activity_registrations ||--o{ activity_registration_changes : activity_id
   activity_registrations ||--o{ activity_registration_changes : member_id
+  activity_registrations ||--o{ activity_order_lines : activity_id
+  activity_registrations ||--o{ activity_order_lines : member_id
 ```
 
 | 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
@@ -451,6 +474,7 @@ erDiagram
 | `activities` | category_id → activity_categories.id（RESTRICT） | 索引（status, start_date）<br>唯一（cover_key） |
 | `activity_registrations` | activity_id → activities.id（RESTRICT）<br>fee_option_id → fee_activity_options.id（RESTRICT）<br>member_id → dispatch_members.id（RESTRICT）<br>updated_by_account_id → accounts.id（SET NULL） | 索引（member_id, activity_id） |
 | `activity_registration_changes` | activity_id → activity_registrations.activity_id（RESTRICT）<br>actor_account_id → accounts.id（SET NULL）<br>member_id → activity_registrations.member_id（RESTRICT） | 唯一（activity_id, member_id, registration_version） |
+| `activity_order_lines` | activity_id → activity_registrations.activity_id（RESTRICT）<br>item_id → fee_activity_items.id（RESTRICT）<br>member_id → activity_registrations.member_id（RESTRICT）<br>size_id → fee_activity_item_sizes.id（RESTRICT） | 索引（item_id） |
 
 ## 6. 賽事報名與補件
 
@@ -622,6 +646,26 @@ erDiagram
     text created_at
     text updated_at
   }
+  fee_activity_items {
+    text id PK
+    text activity_id FK
+    text name
+    integer amount
+    integer max_per_member "可空"
+    text status
+    integer sort_order
+    text created_at
+    text updated_at
+  }
+  fee_activity_item_sizes {
+    text id PK
+    text item_id FK
+    text name
+    text status
+    integer sort_order
+    text created_at
+    text updated_at
+  }
   fee_seasons {
     text season_id PK, FK
     text fee_id FK, UK
@@ -648,6 +692,8 @@ erDiagram
   fee_methods |o--o{ fee_entries : payment_method_id
   fee_items |o--o| fee_activities : fee_id
   fee_activities ||--o{ fee_activity_options : activity_id
+  fee_activities ||--o{ fee_activity_items : activity_id
+  fee_activity_items ||--o{ fee_activity_item_sizes : item_id
   fee_items ||--o| fee_seasons : fee_id
   fee_items ||--o{ fee_entry_changes : fee_id
 ```
@@ -659,6 +705,8 @@ erDiagram
 | `fee_methods` | — | 唯一（name） |
 | `fee_activities` | activity_id → activities.id（RESTRICT）<br>fee_id → fee_items.id（RESTRICT） | 唯一（fee_id） |
 | `fee_activity_options` | activity_id → fee_activities.activity_id（RESTRICT） | 索引（activity_id, sort_order） |
+| `fee_activity_items` | activity_id → fee_activities.activity_id（RESTRICT） | 索引（activity_id, sort_order） |
+| `fee_activity_item_sizes` | item_id → fee_activity_items.id（RESTRICT） | 索引（item_id, sort_order） |
 | `fee_seasons` | fee_id → fee_items.id（RESTRICT）<br>season_id → seasons.id（RESTRICT） | 唯一（fee_id） |
 | `fee_entry_changes` | actor_account_id → accounts.id（SET NULL）<br>fee_id → fee_items.id（RESTRICT）<br>member_id → dispatch_members.id（RESTRICT） | 索引（fee_id, member_id, id）<br>索引（member_id） |
 

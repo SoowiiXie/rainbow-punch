@@ -58,6 +58,7 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 | 7-13 | 資安與效能審查、併發測試、正式 D1 備份、分工與文件 | `9d1de7e`、`git log --grep 7-13` | 0040（只有索引） |
 | RC1 | 歷史網址、個資告知與註冊限制、展示計費隔離、首頁區塊 | `0ee0825` 起，見 [紀錄](v2-rc1.md) | 0041 |
 | 修正 | 公告到期自動下架與歷史公告（子賢 12/23 回報） | 見 [公告](../modules/notices/README.md) | 0042 |
+| 採買 | 新人裝備採買：複選商品、尺寸、數量，統計與 CSV | 見 [activities](../modules/activities/README.md#採買登記0043) | 0043 |
 
 7-13 的發現、量測與已知上限見 [審查報告](v2-stage7-13-review.md)；12/25 展示見 [Demo 流程](v2-demo-flow.md)。
 
@@ -100,7 +101,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 - **先協調**：改 `feeDue()` 會同時影響首頁、LINE 與 MCP；欠費時限制報名或填意願要改 activities／training（子賢、陳龍、阿水）；新資料表（阿水）；MCP `fee_*` 參數（阿水、GPT）。
 - **7-10 已完成的基礎**：活動報名與練習意願自動建立應收，公式為 `min(參加意願日數 × 每日費率, 賽季上限)`。這是**暫定展示規則**，可以整套替換。
 - **未完成**：正式費率、個別收費資格、退款、折抵、取消費、分次繳款、欠費限制、入帳確認、實際出席計費。未完成的當日出席不可作為計費依據。
-- **裝備採購與團購**：多選商品與數量的需求已記錄，由子賢協同 Tom 決定應收、取消與退款，見 [需求](equipment-purchase-requirements.md)。
+- **裝備採購與團購**：第一版「採買」已完成（0043），由子賢協同 Tom 決定應收、取消與退款，見 [需求](equipment-purchase-requirements.md)。
 - **設計提醒**：不同賽季的隊員可能適用不同方案，建議用「隊員 × 賽季 × 收費方案」的關聯資料，不要寫進 `dispatch_members`，也不要和幹部權限混用。欠費限制須先與陳龍、子賢協調。
 
 ### 子賢：公告、活動、行政、首頁、招募、前端設計
@@ -116,7 +117,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 - **共用函式**：`visibleNotices(db, account)`（所有前台讀公告都用它）、`officialHome()`、`rpActivityCards`、`rpBoats`／`rpCalendar`／`rpAttendance` 的 `mount()`、`routes`（導覽與首頁卡片）。
 - **可直接修改**：`shared/site.css`、`shared/layout.js` 的頁首與頁尾文字、首頁區塊順序與版面、活動卡片、公告畫面、`web/brand/`；套用新設計不需要動 API。
 - **先協調**：`shared/page-shell.js` 的函式與 `viewer` 身分、`shared/navigation.js` 的登入切換、`escapeHtml`／`esc` 等共用函式（阿水）；收費方案與應收（Tom）；月曆、船次、出席率元件（陳龍）；活動報名狀態與賽事連動（陳龍、Tom）。
-- **裝備採購與團購**（待開發）：沿用活動與財務架構，見 [需求](equipment-purchase-requirements.md)。
+- **裝備採購與團購**：第一版已完成，暫定規則待確認，見 [需求](equipment-purchase-requirements.md)。
 - **必須保留**：隊徽、AI 協作署名、主畫面 App 的中性名稱與圖示。
 - **內容翻譯**（7-12）：公告與活動的翻譯勾選、修正與隊員端顯示由子賢維護，見 [translation](../modules/translation/README.md)；模型、額度與資料表找阿水。
 - **未完成**：Figma／正式視覺、招募、排房、會議紀錄；公告發布時是否通知。

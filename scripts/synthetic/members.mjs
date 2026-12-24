@@ -184,7 +184,7 @@ export function cleanupSql() {
   return [
     `DELETE FROM login_limits WHERE scope GLOB '*:${batch}02-*' OR scope IN (SELECT 'account:'||username FROM accounts WHERE id ${glob('account')});`,
     ...clearItems(itemPatterns()),
-    ...['fee_entry_changes', 'fee_entries', 'activity_registration_changes', 'activity_registrations', 'practice_attendance', 'practice_intentions', 'member_race_attachments'].map(table => `DELETE FROM ${table} WHERE ${removable('member_id')};`),
+    ...['fee_entry_changes', 'fee_entries', 'activity_order_lines', 'activity_registration_changes', 'activity_registrations', 'practice_attendance', 'practice_intentions', 'member_race_attachments'].map(table => `DELETE FROM ${table} WHERE ${removable('member_id')};`),
     `DELETE FROM dispatch_publications WHERE id ${glob('publication')} OR boat_id ${glob('boat')};`,
     `DELETE FROM dispatch_boats WHERE id ${glob('boat')};`,
     `DELETE FROM dispatch_practices WHERE id ${glob('practice')} AND NOT EXISTS (SELECT 1 FROM dispatch_boats b WHERE b.practice_id=dispatch_practices.id);`,

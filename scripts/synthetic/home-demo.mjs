@@ -106,7 +106,9 @@ export function clearItems({ fee, activity, race, category, season, day }) {
   return [
     ...['fee_entry_changes', 'fee_entries'].map(table => `DELETE FROM ${table} WHERE fee_id IN ${fees};`),
     `UPDATE fee_items SET name='synthetic:clear:'||id WHERE id IN ${fees};`, // 規則移除後就認不出現場新增的收費項目，先標記
-    ...['activity_registration_changes', 'activity_registrations', 'fee_activity_options', 'fee_activities'].map(table => `DELETE FROM ${table} WHERE activity_id ${like(activity)};`),
+    `DELETE FROM activity_order_lines WHERE activity_id ${like(activity)};`,
+    `DELETE FROM fee_activity_item_sizes WHERE item_id IN (SELECT id FROM fee_activity_items WHERE activity_id ${like(activity)});`,
+    ...['activity_registration_changes', 'activity_registrations', 'fee_activity_options', 'fee_activity_items', 'fee_activities'].map(table => `DELETE FROM ${table} WHERE activity_id ${like(activity)};`),
     `DELETE FROM race_entries WHERE race_id ${like(race)};`,
     `DELETE FROM race_events WHERE id ${like(race)};`,
     `UPDATE race_events SET activity_id=NULL WHERE activity_id ${like(activity)};`,

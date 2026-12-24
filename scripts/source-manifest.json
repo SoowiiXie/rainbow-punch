@@ -41,6 +41,7 @@
     "modules/translation/glossary.js",
     "modules/translation/provider.js",
     "modules/translation/server.js",
+    "modules/fees/orders.js",
     "modules/fees/charges.js",
     "modules/activities/registrations.js",
     "modules/races/roster.js",
@@ -115,6 +116,7 @@
       "modules/training/attendance-admin.js",
       "modules/training/stats-view.js",
       "modules/training/stats-admin.js",
+      "modules/activities/order-form.js",
       "modules/activities/admin.js",
       "modules/members/admin.js",
       "auth/line-messages.js",
@@ -174,6 +176,7 @@
       "modules/members/nationality.js",
       "modules/translation/display.js",
       "modules/activities/cards.js",
+      "modules/activities/order-form.js",
       "modules/activities/client.js"
     ],
     "attendanceScript": [

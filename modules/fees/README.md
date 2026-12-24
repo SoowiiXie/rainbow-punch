@@ -4,6 +4,10 @@
 - page.js：本人繳費表單 HTML；public.js：前台選項、預覽、上傳、送出；admin.js / admin-actions.js：收費設定、後台名單、篩選、金額排序及證明調閱。
 - /fees、/api/fees、/api/admin/fees/*；D1 fee_items、fee_entries、fee_methods，繳費資料及附件欄位見 drizzle/0021–0023。私人 R2 證明沿用原 bucket，隊員公開端不可回讀舊附件。
 - charges.js：活動收費方案、賽季練習費與自動應收，見下方「自動應收」。
+- orders.js：採買的商品、尺寸、計價、統計與 CSV。合計寫入 `activity_registrations.fee_amount`，應收與待繳沿用自動應收，沒有另一套計算；規則見 [activities](../activities/README.md#採買登記0043)。
+  - `fee_activity_items`、`fee_activity_item_sizes`：停售仍看得到但不能增加；移除改為 `removed`，還有人登記的不能移除。
+  - 改價不影響已送出的人；本人修改時整張登記改用新價格，並先看到新合計。
+  - 每人上限是同一商品所有尺寸合計。已登記繳費後改數量，沿用「標記待財務處理」，不自動退款。
 - 指定應繳／自願報名、個別金額、實際繳款金額與轉帳末五碼；公開送出必須證明且同項目同隊員重新上傳取代。已登記不等於實收對帳完成；後台需要 finance 權限。
 - `/api/fees` 須登入，隊員取自帳號的 member_id，不提供隊員清單、不接受編號；停用隊員只能查看。收費連結只帶項目（`/fees?fee=`），未登入時登入後會回到同一項目。
 - `memberFees()`：本人項目查詢，網站、首頁提醒與 LINE Bot 共用；`feeDue()` 是唯一的待繳金額計算，`feeOwed()` 為是否待繳。

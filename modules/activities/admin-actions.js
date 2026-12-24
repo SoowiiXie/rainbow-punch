@@ -6,6 +6,11 @@ async function activitiesAdminSubmit(form, data, id) {
     message(t('activities.fee_settings_saved'));
     return;
   }
+  if (form.dataset.form === 'activity-items') {
+    await showActivity(null, await api('/admin/activities/' + activityState.detail.activity.id + '/fees', 'PUT', { items: readOrderItems(form), version: Number(form.dataset.version) }));
+    message(t('activities.order_items_saved'));
+    return;
+  }
   if (form.dataset.form === 'activity-charges') {
     const { activity: item } = activityState.detail;
     const members = new FormData(form).getAll('member_ids');
@@ -17,6 +22,11 @@ async function activitiesAdminSubmit(form, data, id) {
     return;
   }
   const { notify, auto_notify: automatic, race_id: raceId, translate, ...fields } = data;
+  // 採買是一般活動的一種，只有截止時間。
+  if (fields.kind === 'order' || activityState.detail?.activity.collect && id) {
+    for (const key of ['start_date', 'start_time', 'end_date', 'end_time', 'venue']) delete fields[key];
+    if (fields.kind) Object.assign(fields, { kind: 'general', collect: 'order' });
+  }
   const payload = { ...fields, ...(fields.kind === 'race' && raceId ? { race_id: raceId } : {}), ...(id ? { version: Number(form.dataset.version), notify: Boolean(notify), ...(form.elements.auto_notify ? { auto_notify: Boolean(automatic) } : {}) } : {}) };
   if (payload.race_id && !confirm(t('activities.once_linked_existing_race_cant_undone'))) return;
   await showActivity(null, await api('/admin/activities' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', payload));
@@ -30,12 +40,12 @@ async function activitiesAdminClick(action, id, button) {
   switch (action) {
     case 'activity-fee-add': button.closest('form').querySelector('[data-activity-fee-list]').insertAdjacentHTML('beforeend', activityFeeRow()); break;
     case 'activity-fee-remove': button.closest('[data-fee-option]').remove(); break;
-    case 'activity-open': Object.assign(activityState, { query: '', filter: 'joined' }); await showActivity(id); break;
+    case 'activity-open': Object.assign(activityState, { query: '', filter: 'joined', order: null }); await showActivity(id); break;
     case 'activity-back': resetActivityView(); await showActivities(); break;
     case 'activity-status': {
       const notify = Boolean(button.closest('section').querySelector('input[name="notify"]')?.checked);
       const audience = item.status === 'draft' ? t('activities.all_registered_members') : t('activities.members_who_registered_for');
-      const text = { draft: t('activities.everyone_on_team_will_see_once'), published: t('activities.once_cancelled_no_one_can_register'), cancelled: t('activities.after_restoring_registration_follows_original_de') }[item.status];
+      const text = { draft: item.collect ? t('activities.order_publish_note') : t('activities.everyone_on_team_will_see_once'), published: item.collect ? t('activities.order_cancel_note') : t('activities.once_cancelled_no_one_can_register'), cancelled: t('activities.after_restoring_registration_follows_original_de') }[item.status];
       if (!confirm((text + (notify ? t('activities.will_notify_audience', { audience }) : t('common.no_notification_will_sent'))) + t('activities.continue'))) break;
       await showActivity(null, await api(path + '/status', 'POST', { status: id, version: item.version, notify }));
       message(id === 'cancelled' ? t('activities.activity_was_cancelled') : t('activities.activity_published'));
@@ -53,6 +63,38 @@ async function activitiesAdminClick(action, id, button) {
       await showActivity(null, await api(path + '/cover', 'DELETE'));
       message(t('activities.cover_removed'));
       break;
+    case 'order-item-add': button.closest('form').querySelector('[data-order-items]').insertAdjacentHTML('beforeend', orderItemRow()); button.closest('form').querySelector('[data-order-edit]:last-child input').focus(); break;
+    case 'order-item-remove': button.closest('[data-order-edit]').remove(); break;
+    case 'order-size-add': addOrderSizes(button.closest('[data-order-edit]')); break;
+    case 'order-size-remove': button.closest('li').remove(); break;
+    case 'order-everyone':
+      Object.assign(activityState, { filter: 'joined', query: '', order: null });
+      document.querySelector('#activity-filter').value = 'joined';
+      document.querySelector('#activity-query').value = '';
+      renderActivityMembers();
+      document.querySelector('#activity-list').scrollIntoView({ block: 'start' });
+      break;
+    case 'order-open':
+    case 'order-close':
+      activityState.order = action === 'order-open' ? id : null;
+      renderActivityMembers();
+      document.querySelector('[data-order-member]')?.scrollIntoView({ block: 'start' });
+      break;
+    case 'order-save': {
+      if (!orderPicker.lines().length) { message(t('activities.order_choose_at_least_one'), true); break; }
+      const saved = await api(path + '/registrations', 'PUT', { member_id: id, status: 'joined', version: members.find(entry => entry.member_id === id).version, ...orderPicker.payload() });
+      activityState.order = null;
+      await showActivity(null, saved);
+      message(t('activities.order_list_updated'));
+      break;
+    }
+    case 'order-decline': {
+      const member = members.find(entry => entry.member_id === id);
+      if (!confirm(t('activities.order_cancel_for_them', { name: member.nickname || member.name }) + (member.fee_amount ? t('activities.unpaid_charges_cancelled_reported_payments_left') : ''))) break;
+      await showActivity(null, await api(path + '/registrations', 'PUT', { member_id: id, status: 'declined', version: member.version }));
+      message(t('activities.order_list_updated'));
+      break;
+    }
     case 'activity-join':
     case 'activity-decline': {
       const member = members.find(entry => entry.member_id === id);

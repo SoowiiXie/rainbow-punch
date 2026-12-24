@@ -2,10 +2,11 @@
 
 // 報名異動，依 id 由舊到新。after 為上次處理到的 id；同一個 id 內容永不改變，可安全重複讀取。
 // source 為 link 的是既有賽事名單匯入，不是新的報名。
-async function activityRegistrationChanges(db, { after = 0, limit = 200, activityId = null } = {}) {
+// 預設只回傳報名狀態的變化；採買改數量（前後都是 joined）要帶 orderChanges 才會列出，並多附 change_type 與 items_json，不可當成重新報名。
+async function activityRegistrationChanges(db, { after = 0, limit = 200, activityId = null, orderChanges = false } = {}) {
   const { results } = await sql(db, 'SELECT h.id,h.activity_id,a.kind AS activity_kind,a.title AS activity_title,a.status AS activity_status,a.version AS activity_version,a.cancelled_at AS activity_cancelled_at,' +
-    'h.member_id,h.registration_version,h.previous_status,h.next_status,h.fee_option_name,h.fee_amount,h.changed_at,h.source FROM activity_registration_changes h JOIN activities a ON a.id=h.activity_id ' +
-    'WHERE h.id>? AND (? IS NULL OR h.activity_id=?) ORDER BY h.id LIMIT ?', after, activityId, activityId, limit).all();
+    'h.member_id,h.registration_version,h.previous_status,h.next_status,h.fee_option_name,h.fee_amount,h.changed_at,h.source' + (orderChanges ? ',h.change_type,h.items_json' : '') + ' FROM activity_registration_changes h JOIN activities a ON a.id=h.activity_id ' +
+    'WHERE h.id>? AND ' + (orderChanges ? '' : "h.change_type='status' AND ") + '(? IS NULL OR h.activity_id=?) ORDER BY h.id LIMIT ?', after, activityId, activityId, limit).all();
   return results;
 }
 

@@ -3,9 +3,13 @@ const activityCoverUrl = activity => activity.cover_key ? '/api/activities/' + a
 
 // 給登入者看的內容；不含其他人的報名、人數與內部識別。
 function activityView(activity, mine, now) {
-  const { id, kind, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at } = activity;
-  return { id, kind, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at, fee: activityFeeView(activity), my_fee: mine?.status === 'joined' && mine.fee_amount !== null ? { name: mine.fee_option_name, amount: mine.fee_amount } : null,
+  const { id, kind, collect, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at } = activity;
+  const last = activity.end_date ?? start_date;
+  const closes = [registration_closes_at, activity.modification_closes_at].filter(Boolean).sort().at(-1);
+  return { id, kind, collect, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at, fee: activityFeeView(activity), my_fee: mine?.status === 'joined' && mine.fee_amount !== null ? { name: mine.fee_option_name, amount: mine.fee_amount } : null,
     modification_closes_at: activity.modification_closes_at ?? registration_closes_at, cover_url: activityCoverUrl(activity),
+    // 採買沒有活動日期：以截止時間排序，過了就算結束。
+    list_date: start_date ?? (collect && registration_closes_at ? taipeiToday(registration_closes_at) : null), ended: collect ? Boolean(closes && closes <= now) : Boolean(last && last < taipeiToday(now)),
     my_status: mine?.status ?? null, my_version: mine?.version ?? 0, ...activityWindow(activity, mine?.status ?? null, now) };
 }
 
@@ -22,6 +26,7 @@ async function memberActivityDetail(db, id, memberId, t) {
   const mine = memberId && await sql(db, 'SELECT status,version,fee_option_name,fee_amount FROM activity_registrations WHERE activity_id=? AND member_id=?', id, memberId).first();
   const now = timestamp();
   const view = { ...activityView(activity, mine, now), export: mine?.status === 'joined' && activity.start_date ? calendarExport(activityEvent(activity, now), taipeiToday(now), t) : null };
+  if (activity.collect) return { ...view, my_order: mine?.status === 'joined' ? (await orderLines(db, id, [memberId])).get(memberId) ?? [] : [] };
   if (!activity.race_id || !memberId) return view;
   // 賽事另附本人資料是否齊全：只有欄位名稱，不含內容。missing 會擋住報名。
   return { ...view, race: await memberRaceState(db, memberId, activity.race_id) };
@@ -74,7 +79,9 @@ async function requireActivityAccess(db, account, activity) {
 }
 const canManageActivities = account => can(account, 'activity', 'race') || account.role === 'admin' && Boolean(account.race_officer);
 
-async function activityData(db, body, prior) {
+async function activityData(db, body, prior, collect = prior?.collect) {
+  // 採買與繳費只有截止時間，不填活動日期、時間與地點。
+  requireValue(!collect || !['start_date', 'start_time', 'end_date', 'end_time', 'venue'].some(key => body[key]), 400, msg('activities.order_has_no_date'));
   const optionalDate = (value, label) => value ? requiredDate(value, label) : null;
   const optionalTime = (value, label) => { requireValue(!value || typeof value === 'string' && timeOk(value), 400, msg('common.check_label', { label })); return value || null; };
   const optionalMoment = (value, label) => value ? taipeiMoment(value, label) : null;
@@ -99,9 +106,9 @@ async function activityData(db, body, prior) {
 
 // 新增活動。賽事可同時建立新的賽事，或連結既有賽事：原名單成為「已參加」，保留編號、組別、賽務指派與照片，來源記為 link，不通知也不視為新報名。
 async function createActivity(db, body, account) {
-  requireValue(['general', 'race'].includes(body.kind), 400, msg('activities.choose_activity_type'));
+  requireValue(['general', 'race'].includes(body.kind) && [undefined, null, 'order'].includes(body.collect) && (!body.collect || body.kind === 'general'), 400, msg('activities.choose_activity_type'));
   requirePermission(account, body.kind === 'race' ? 'race' : 'activity');
-  const data = await activityData(db, body);
+  const data = { ...await activityData(db, body, undefined, body.collect), collect: body.collect ?? null };
   const now = timestamp();
   const id = crypto.randomUUID();
   const columns = Object.keys(data);
@@ -128,7 +135,7 @@ async function createActivity(db, body, account) {
 async function updateActivity(env, activity, body, account) {
   const db = env.DB;
   requireValue(activity.status !== 'cancelled', 409, msg('activities.activity_cancelled_restore_before_editing'));
-  requireValue(body.kind === undefined || body.kind === activity.kind, 400, msg('activities.activity_type_cant_changed_after_its'));
+  requireValue((body.kind === undefined || body.kind === activity.kind) && (body.collect === undefined || body.collect === activity.collect), 400, msg('activities.activity_type_cant_changed_after_its'));
   const data = await activityData(db, body, activity);
   const now = timestamp();
   // 自動通知：表單有獨立的勾選；沒帶時，改了報名時間又選擇不通知即關閉。改過報名時間或重新開啟時，只通知之後才到期的事件。
@@ -145,13 +152,14 @@ async function updateActivity(env, activity, body, account) {
     body: '「' + data.title + '」' + activityWhen(data) + '。', url: '/activities?id=' + activity.id, key: 'activity.changed:' + activity.id + ':' + activity.version });
 }
 const joinedMembers = async (db, id) => (await sql(db, "SELECT member_id FROM activity_registrations WHERE activity_id=? AND status='joined'", id).all()).results.map(row => row.member_id);
-const activityWhen = ({ start_date, start_time, venue }) => (start_date ? ' ' + dateLabel(start_date) + (start_time ?? '') : ' 日期待公布') + (venue ? '，' + venue : '');
+const activityWhen = ({ collect, start_date, start_time, venue }) => collect ? '' : (start_date ? ' ' + dateLabel(start_date) + (start_time ?? '') : ' 日期待公布') + (venue ? '，' + venue : '');
 
 async function changeActivityStatus(env, activity, body, account) {
   const db = env.DB;
   const wanted = notifyWanted(body);
   requireValue({ draft: ['published'], published: ['cancelled'], cancelled: ['published'] }[activity.status].includes(body.status), 409, msg('activities.activity_status_has_changed_refresh'));
   requireValue(activity.registration_closes_at, 400, msg('activities.set_when_registration_closes_before_publishing'));
+  requireValue(!activity.collect || activityFeeOf(activity)?.items.length, 400, msg('activities.order_add_items_first'));
   const now = timestamp();
   const cancelled = body.status === 'cancelled';
   await commitChange(db, sql(db, 'UPDATE activities SET status=?,cancelled_at=?,auto_notify_from=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, cancelled ? now : null, wanted && !cancelled ? now : null, now, activity.id, body.version ?? 0, ...actorBindings(account)),
@@ -163,11 +171,11 @@ async function changeActivityStatus(env, activity, body, account) {
   if (!wanted) return;
   const common = { url: '/activities?id=' + activity.id, key: 'activity.' + body.status + ':' + activity.id + ':' + activity.version };
   const where = '「' + activity.title + '」' + activityWhen(activity) + '。';
-  if (activity.status !== 'draft') await notify(env, { ...common, members: await joinedMembers(db, activity.id), type: cancelled ? 'activity.cancelled' : 'activity.restored', title: cancelled ? '活動取消' : '活動恢復舉行', body: where });
+  if (activity.status !== 'draft') await notify(env, { ...common, members: await joinedMembers(db, activity.id), type: cancelled ? 'activity.cancelled' : 'activity.restored', title: activity.collect ? cancelled ? '採買取消' : '採買恢復登記' : cancelled ? '活動取消' : '活動恢復舉行', body: where });
   else {
     const { state } = activityWindow({ ...activity, status: 'published' }, null, now);
-    if (state !== 'closed') await notify(env, { ...common, accounts: await activeMemberAccounts(db), type: 'activity.published', title: state === 'open' ? '新活動開放報名' : '新活動即將開放報名',
-      body: where + (state === 'open' ? momentLabel(activity.registration_closes_at) + ' 報名截止。' : momentLabel(activity.registration_opens_at) + ' 開始報名。') });
+    if (state !== 'closed') await notify(env, { ...common, accounts: await activeMemberAccounts(db), type: 'activity.published', title: activity.collect ? state === 'open' ? '採買開放登記' : '採買即將開放登記' : state === 'open' ? '新活動開放報名' : '新活動即將開放報名',
+      body: where + (state === 'open' ? momentLabel(activity.registration_closes_at) + (activity.collect ? ' 登記截止。' : ' 報名截止。') : momentLabel(activity.registration_opens_at) + (activity.collect ? ' 開始登記。' : ' 開始報名。')) });
   }
 }
 
@@ -221,14 +229,19 @@ async function staffRegistration(env, activity, body, account) {
   requireValue(body.version === member.version, 409, msg('activities.members_registration_was_updated_refresh_before'));
   requireValue(member.active || body.status === 'declined', 403, msg('activities.inactive_members_cant_join_new_activities'));
   if (activity.race_id) return saveRaceRoster(env, await draftRace(db, activity.race_id), { [body.status === 'joined' ? 'add' : 'remove']: [body.member_id], feeOptionId: body.fee_option_id }, account);
-  const changes = await saveRegistrations(db, account, activity, [{ member_id: body.member_id, status: body.status, fee_option_id: body.fee_option_id }], { source: 'staff' });
+  const changes = await saveRegistrations(db, account, activity, [{ member_id: body.member_id, status: body.status, fee_option_id: body.fee_option_id, lines: body.lines, fee_amount: body.fee_amount }], { source: 'staff' });
   await notifyRegistrationChanged(env, activity, changes, timestamp());
 }
 
 const activityAdminView = activity => ({ ...activity, fee_json: undefined, fee: activityFeeView(activity), cover_key: undefined, cover_url: activityCoverUrl(activity) });
 async function activityAdminDetail(db, id, account) {
   const activity = await activityRow(db, id);
-  return { activity: activityAdminView(activity), categories: await categoryList(db, 'activity_categories'), members: await activityRoster(db, activity, account) };
+  const members = await activityRoster(db, activity, account);
+  const detail = { activity: activityAdminView(activity), categories: await categoryList(db, 'activity_categories'), members };
+  if (!activity.collect) return detail;
+  // 採買：統計、每個人的明細，以及這筆是否已登記繳費（不含方式、末五碼與證明）。
+  const report = await orderReport(db, activity);
+  return { ...detail, orders: report.summary, members: members.map(member => ({ ...member, lines: report.lines.get(member.member_id) ?? [], paid: Boolean(report.entries.get(member.member_id)?.paid) })) };
 }
 
 // /api/admin/activities*
@@ -240,7 +253,7 @@ async function activityAdminApi(request, env, path, method, account) {
     if (method !== 'GET') requirePermission(account, 'activity');
     return categoryApi(db, method, category[1], method === 'GET' ? undefined : await bodyOf(request), account, { table: 'activity_categories', event: 'activity_category' });
   }
-  const match = path.match(/^\/api\/admin\/activities(?:\/([a-f0-9-]{36})(?:\/(status|cover|registrations|fees|charges))?)?$/);
+  const match = path.match(/^\/api\/admin\/activities(?:\/([a-f0-9-]{36})(?:\/(status|cover|registrations|fees|charges|orders))?)?$/);
   requireValue(match, 404, msg('common.feature_wasnt_found'));
   const [, id, sub] = match;
   if (!id) {
@@ -256,7 +269,11 @@ async function activityAdminApi(request, env, path, method, account) {
   const activity = await activityRow(db, id);
   await requireActivityAccess(db, account, activity);
   if (!sub && method === 'GET') return json(await activityAdminDetail(db, id, account));
-  requireValue({ undefined: ['PATCH', 'DELETE'], status: ['POST'], cover: ['POST', 'DELETE'], registrations: ['PUT'], fees: ['PUT'], charges: ['POST'] }[sub].includes(method), 405, msg('common.action_isnt_available_here'));
+  requireValue({ undefined: ['PATCH', 'DELETE'], status: ['POST'], cover: ['POST', 'DELETE'], registrations: ['PUT'], fees: ['PUT'], charges: ['POST'], orders: ['GET'] }[sub].includes(method), 405, msg('common.action_isnt_available_here'));
+  if (sub === 'orders') {
+    requireValue(activity.collect, 404, msg('common.feature_wasnt_found'));
+    return orderCsv(db, activity, (await activityAdminDetail(db, id, account)).members, account);
+  }
   if (sub === 'cover') await changeActivityCover(request, env, method, activity, account);
   else {
     const body = await bodyOf(request);

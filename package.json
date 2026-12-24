@@ -11,6 +11,7 @@
     "test:race-data": "node tests/race-data.mjs",
     "test:fees": "node tests/fees.mjs",
     "test:billing": "node tests/billing.mjs",
+    "test:orders": "node tests/orders.mjs",
     "test:line": "node tests/line.mjs",
     "test:line-login": "node tests/line-login.mjs",
     "test:translation": "node tests/translation.mjs",
@@ -38,6 +39,6 @@
     "test:load": "node tests/load.mjs",
     "test:scale": "node tests/scale.mjs",
     "test:river-weather": "node tests/river-weather.mjs",
-    "test": "npm run build && npm run validate && npm run test:i18n && npm run test:dispatch && npm run test:river && npm run test:races && npm run test:race-data && npm run test:fees && npm run test:billing && npm run test:line && npm run test:line-login && npm run test:site && npm run test:translation && npm run test:river-weather && npm run test:accounts && npm run test:members && npm run test:permissions && npm run test:portal && npm run test:training && npm run test:activities && npm run test:calendar && npm run test:lineup && npm run test:attendance && npm run test:attendance-stats && npm run test:home && npm run test:line-training && npm run test:notifications && npm run test:push && npm run test:schedule && npm run test:beta-data && npm run test:home-demo && npm run test:integration && npm run test:load && npm run test:scale && npm run test:schema"
+    "test": "npm run build && npm run validate && npm run test:i18n && npm run test:dispatch && npm run test:river && npm run test:races && npm run test:race-data && npm run test:fees && npm run test:billing && npm run test:orders && npm run test:line && npm run test:line-login && npm run test:site && npm run test:translation && npm run test:river-weather && npm run test:accounts && npm run test:members && npm run test:permissions && npm run test:portal && npm run test:training && npm run test:activities && npm run test:calendar && npm run test:lineup && npm run test:attendance && npm run test:attendance-stats && npm run test:home && npm run test:line-training && npm run test:notifications && npm run test:push && npm run test:schedule && npm run test:beta-data && npm run test:home-demo && npm run test:integration && npm run test:load && npm run test:scale && npm run test:schema"
   }
 }

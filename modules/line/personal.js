@@ -29,12 +29,11 @@ const linePractices = (env, event) => lineSelf(env, event, '我的練習', '/tra
 
 const lineActivities = (env, event) => lineSelf(env, event, '我的活動', '/activities', async account => {
   const now = timestamp();
-  const today = taipeiToday(now);
-  const upcoming = (await memberActivities(env.DB, account.member_id, now)).filter(item => !(item.start_date && (item.end_date ?? item.start_date) < today))
-    .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
+  const upcoming = (await memberActivities(env.DB, account.member_id, now)).filter(item => !item.ended)
+    .sort((a, b) => (a.list_date ?? '9999').localeCompare(b.list_date ?? '9999'));
   const joined = upcoming.filter(item => item.my_status === 'joined');
   const open = upcoming.filter(item => item.state === 'open' && !item.my_status);
-  const when = item => !item.start_date ? '日期待公布' : dateLabel(item.start_date) + (item.start_time ? ' ' + item.start_time : '') + (item.end_date && item.end_date !== item.start_date ? '–' + dateLabel(item.end_date) : '');
+  const when = item => item.collect ? '採買・' + momentLabel(item.registration_closes_at) + ' 截止' : !item.start_date ? '日期待公布' : dateLabel(item.start_date) + (item.start_time ? ' ' + item.start_time : '') + (item.end_date && item.end_date !== item.start_date ? '–' + dateLabel(item.end_date) : '');
   return lineCard('我的活動', joined.length ? '已報名 ' + joined.length + ' 項' : '目前沒有已報名的活動', [
     ...joined.slice(0, lineListLimit).map(item => ({ text: item.title, note: (item.state === 'cancelled' ? '已取消・' : '') + (item.kind === 'race' ? '賽事・' : '') + when(item) + (item.venue ? '・' + item.venue : '') })), ...lineMore(joined),
     ...(open.length ? ['報名中、還沒回覆：' + open.slice(0, 3).map(item => item.title).join('、') + (open.length > 3 ? ' 等 ' + open.length + ' 項' : '')] : [])],
