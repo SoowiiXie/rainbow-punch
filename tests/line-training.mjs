@@ -196,5 +196,5 @@ assert.match(answer, /合成賽季/); assert.match(answer, /只看已完成的�
 assert.match(await say('改暱稱 春天到了', dm('member')), /已更新暱稱。.*#001 春天到了/, '改暱稱不會被當成點名');
 assert.match(await say('我的排船', dm('member')), /甲船[\s\S]*左槳第 1 排/);
 db.exec("UPDATE seasons SET status='closed'");
-assert.match(await say('我的出席', dm('member')), /目前沒有進行中的賽季/);
+assert.match(await say('我的出席', dm('member')), /目前還沒有開始新的一季/);
 console.log('通過：LINE 私訊本人查詢與隔離、群組啟用停用、操作者權限、隊員辨識、台灣日期、例外與更正、重複與重送、群組回覆不含個資。');

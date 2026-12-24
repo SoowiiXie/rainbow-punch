@@ -230,7 +230,7 @@
   "common.saved": ["已儲存。", "Saved.", "保存しました。", "บันทึกแล้ว", "저장했습니다."],
   "common.search_by_number_nickname": ["搜尋編號或暱稱", "Search by number or nickname", "番号またはニックネームで検索", "ค้นหาด้วยหมายเลขหรือชื่อเล่น", "번호 또는 닉네임 검색"],
   "common.search_members": ["搜尋隊員", "Search members", "メンバーを検索", "ค้นหาสมาชิก", "팀원 검색"],
-  "common.season_ended": ["賽季已結束", "Season ended", "シーズン終了", "ฤดูกาลสิ้นสุดแล้ว", "시즌 종료"],
+  "common.season_ended": ["這一季已結束", "This season has ended", "このシーズンは終了しました", "ฤดูกาลนี้สิ้นสุดแล้ว", "이번 시즌 종료"],
   "common.season_not_found": ["找不到賽季。", "Season not found.", "シーズンが見つかりません。", "ไม่พบฤดูกาล", "시즌을 찾을 수 없습니다."],
   "common.select": ["請選擇", "Please select", "選択してください", "กรุณาเลือก", "선택해 주세요"],
   "common.select_member": ["請選擇隊員。", "Please select a member.", "メンバーを選択してください。", "กรุณาเลือกสมาชิก", "팀원을 선택해 주세요."],
