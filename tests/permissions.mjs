@@ -103,6 +103,15 @@ for (const [path, allowed] of matrix) {
   }
   await call(null, path, { status: 401 });
 }
+// 幹部首頁「今天要處理」：只回傳自己有權限的項目，且只有件數與日期。
+for (const name of Object.keys(people)) {
+  if (name === 'member') { await call(name, '/api/admin/today', { status: 403 }); continue; }
+  const { items } = (await call(name, '/api/admin/today', { status: 200 })).data;
+  const all = ['owner', 'second'].includes(name);
+  assert.deepEqual(items.map(item => item.key), [['attendance', 'training'], ['boats', 'dispatch'], ['fees', 'finance']].filter(([, code]) => all || name === code).map(([key]) => key), name);
+  assert.ok(items.every(item => Object.keys(item).join() === 'key,count,date'));
+}
+await call(null, '/api/admin/today', { status: 401 });
 // 寫入：依序為權限不足者與預期可用者。
 const image = () => { const form = new FormData(); form.append('file', new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])], 'x.png', { type: 'image/png' })); return form; };
 const writes = [

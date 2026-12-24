@@ -260,6 +260,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .member-fields{display:grid;gap:.8rem}.member-fields p{margin:0}.member-fields label{display:grid;gap:.3rem;min-width:0}.member-fields label.check{display:flex;align-items:center;gap:.5rem}
 .member-fields input:not([type="checkbox"]),.member-fields select{width:100%;min-height:44px;padding:.55rem;font:inherit;border:1px solid #938599;border-radius:.3rem;background:white;color:inherit}
 .privacy-notice{max-height:60vh;overflow:auto;padding:0 1rem;margin:.6rem 0 1rem;border:1px solid var(--line,#cfd8e3);border-radius:12px}.privacy-notice h3{margin:1rem 0 .2rem;font-size:1rem}.privacy-notice p{margin:.2rem 0}
+.staff-today [data-staff-today]{display:grid;gap:.5rem}.staff-today p{margin:0}@media(min-width:601px){.staff-tabs{display:none}}
 .admin-add>summary{display:inline-flex;align-items:center;min-height:44px;padding:.45rem 1rem;border-radius:.3rem;background:var(--navy);color:#fff;font-weight:700;cursor:pointer;list-style:none}.admin-add>summary::-webkit-details-marker{display:none}.admin-add[open]>summary{margin-bottom:1rem;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1px #938599}
 .admin-list .danger{border:1px solid #a8342e;background:#fff;color:#97291f}.admin-list .admin-actions>.danger{margin-inline-start:auto}
 .member-optional summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:700}

@@ -24,7 +24,7 @@
 - summary.js：`GET /api/me/home`，登入即可，只含本人資料。單一來源失敗時該欄為 `null`，其他照常。沒有連結隊員主檔的帳號沒有個人摘要，但首頁區塊與入口相同，由各元件顯示空狀態；行事曆仍列出公開的練習日。
 - 在月曆改意願後，元件送出 `rp:intention`，首頁重新取一次摘要；沒有定時輪詢。
 - reminders.js：`GET /api/me/reminders`。每種提醒是一個 `(db, memberId) => 提醒或 null` 函式，寫在負責的模組並加入 `reminderProviders`，格式見檔案註解；不另存資料。只放本人資料，不得含證號或聯絡內容。單一來源失敗時其他照常顯示，並標示 `incomplete`。
-- staff.js 為幹部後台首頁。
+- staff.js 為幹部後台首頁。「今天要處理」來自 `GET /api/admin/today`（summary.js 的 `staffToday()`）：還沒完成點名的練習、還沒公布的船、繳款後金額有變的筆數。只有件數與日期，依功能權限回傳，不含姓名與金額；功能清單在電腦版已由上方選單列出，只在手機顯示。
 - 測試 npm run test:home、npm run test:portal。
 
 ## 修改首頁介面（子賢）

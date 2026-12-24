@@ -55,3 +55,17 @@ async function homeSummary(env, account, language) {
     pending_races: memberId && activities ? activities.filter(item => item.kind === 'race' && item.state === 'open' && !item.my_status).length : null,
     activities: activities && homeActivities(activities) };
 }
+
+// GET /api/admin/today：幹部首頁的「今天要處理」。只回傳件數與最早日期，各項只給有該功能權限的人，沒有權限的項目不出現；不含隊員姓名與金額。
+async function staffToday(db, account) {
+  const today = taipeiToday(timestamp());
+  const checks = [
+    // 與 attendanceState() 的 open 相同：練習已到、賽季不是草稿、還沒完成出席紀錄。
+    ['attendance', 'training', "SELECT count(*) AS count,min(d.practice_date) AS date FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.status='scheduled' AND d.attendance_finalized_at IS NULL AND s.status<>'draft' AND d.practice_date<=?", today],
+    // 今天起、練習沒取消，而隊員還看不到的船。
+    ['boats', 'dispatch', "SELECT count(*) AS count,min(q.date) AS date FROM dispatch_practices q JOIN dispatch_boats b ON b.practice_id=q.id LEFT JOIN dispatch_publications p ON p.id=b.snapshot_id AND p.visible=1 WHERE p.id IS NULL AND q.date>=? AND NOT EXISTS (SELECT 1 FROM practice_days d WHERE d.practice_date=q.date AND d.status='cancelled')", today],
+    ['fees', 'finance', 'SELECT count(*) AS count,NULL AS date FROM fee_entries WHERE review_reason IS NOT NULL'],
+  ].filter(([, code]) => can(account, code));
+  const rows = checks.length ? await db.batch(checks.map(([, , query, ...bindings]) => sql(db, query, ...bindings))) : [];
+  return { items: checks.map(([key], index) => ({ key, ...rows[index].results[0] })) };
+}

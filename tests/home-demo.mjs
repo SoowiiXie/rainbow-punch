@@ -144,6 +144,18 @@ if (!existing) {
   db.exec(resetSql); assert.deepEqual([(await home()).fees.total, await report()], [600, [12, 23, 22600]], '還原 001');
 }
 for (const path of ['/api/admin/training/seasons', '/api/admin/dispatch/state', '/api/admin/activities', '/api/admin/fees', '/api/admin/notices', '/api/admin/member-profiles', '/api/admin/training/stats']) await call(captain, path);
+// 幹部首頁「今天要處理」：件數與最早日期。
+if (!existing) {
+  const todo = async () => (await data(captain, '/api/admin/today')).items.map(item => [item.key, item.count, item.date]);
+  assert.deepEqual(await todo(), [['attendance', 0, null], ['boats', 1, '2027-01-02'], ['fees', 0, null]]);
+  const finalized = db.prepare("SELECT id,attendance_finalized_at AS at FROM practice_days WHERE practice_date IN ('2026-12-13','2026-12-20')").all();
+  db.exec("UPDATE practice_days SET attendance_finalized_at=NULL WHERE practice_date IN ('2026-12-13','2026-12-20')");
+  const reviewed = get('SELECT fee_id,member_id FROM fee_entries WHERE paid_at IS NOT NULL LIMIT 1');
+  db.prepare("UPDATE fee_entries SET review_reason='amount_changed' WHERE fee_id=? AND member_id=?").run(reviewed.fee_id, reviewed.member_id);
+  assert.deepEqual(await todo(), [['attendance', 2, '2026-12-13'], ['boats', 1, '2027-01-02'], ['fees', 1, null]], '還沒到的練習不算');
+  for (const day of finalized) db.prepare('UPDATE practice_days SET attendance_finalized_at=? WHERE id=?').run(day.at, day.id);
+  db.prepare('UPDATE fee_entries SET review_reason=NULL WHERE fee_id=? AND member_id=?').run(reviewed.fee_id, reviewed.member_id);
+}
 const translated = get("SELECT count(*) n FROM content_translations WHERE status='done' AND title IS NOT NULL").n;
 if (translated) for (const language of ['en', 'ja', 'th', 'ko']) assert.ok((await data(me, '/api/me/home', undefined, 'GET', language)).notices.some(item => item.translation), language);
 assert.deepEqual(pushed, []);
