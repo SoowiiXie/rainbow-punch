@@ -200,18 +200,39 @@ ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(de
       dialog?.querySelector(`[data-calendar-response="${response}"]`)?.focus({ preventScroll: true });
       dialog?.scrollTo({ top: 0 });
     }
+    // 換月份：按鈕與左右滑共用。位移小於頁面邊距，不會讓畫面變寬。
+    function turn(next) {
+      const from = next > month ? 14 : -14;
+      const moved = next !== month;
+      month = next;
+      selected = month === today.slice(0, 7) ? today : month + '-01';
+      data = data && { ...data, entries: [] };
+      render();
+      if (moved && !matchMedia('(prefers-reduced-motion: reduce)').matches) view.animate?.([{ opacity: 0.35, transform: `translateX(${from}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+      return load();
+    }
+    // 在月曆上往左滑是下個月、往右滑是上個月。明顯橫向才算，不影響上下捲動與點日期；螢幕最邊緣留給手機的返回手勢。
+    let swipe = null;
+    root.addEventListener('touchstart', event => {
+      const [{ clientX: x, clientY: y }] = event.touches;
+      swipe = event.touches.length === 1 && !dialog?.open && event.target.closest('.calendar-head,.calendar-grid') && x > 20 && x < innerWidth - 20 ? { x, y } : null;
+    }, { passive: true });
+    root.addEventListener('touchcancel', () => { swipe = null; });
+    root.addEventListener('touchend', event => {
+      if (!swipe || event.touches.length) return;
+      const x = event.changedTouches[0].clientX - swipe.x, y = event.changedTouches[0].clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(x) >= 48 && Math.abs(x) > Math.abs(y) * 2) void turn(nextMonth(x < 0 ? 1 : -1));
+    });
     root.addEventListener('click', async event => {
       if (event.target === dialog) { if (leave()) dialog.close(); return; } // 點視窗外面
       const button = event.target.closest('button');
       if (!button || !root.contains(button)) return;
       const { calendarDay, calendarStep, calendarToday, calendarResponse, calendarSave, calendarClear, calendarClose, calendarNext } = button.dataset;
       if (calendarStep || calendarToday !== undefined) {
-        month = calendarStep ? nextMonth(Number(calendarStep)) : today.slice(0, 7);
-        selected = month === today.slice(0, 7) ? today : month + '-01';
-        data = data && { ...data, entries: [] };
-        render();
+        const loading = turn(calendarStep ? nextMonth(Number(calendarStep)) : today.slice(0, 7));
         root.querySelector(calendarStep ? `[data-calendar-step="${calendarStep}"]` : '[data-calendar-today]').focus({ preventScroll: true });
-        await load();
+        await loading;
       } else if (calendarDay) {
         open(calendarDay);
         if (!calendarDay.startsWith(month)) { month = calendarDay.slice(0, 7); await load(); }
