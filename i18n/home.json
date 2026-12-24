@@ -46,6 +46,7 @@
   "home.rain_rain": ["降雨 {rain}%", "Rain {rain}%", "降水確率 {rain}%", "ฝน {rain}%", "강수확률 {rain}%"],
   "home.river_cams_weather": ["河道監控與天氣", "River cams & weather", "河川カメラと天気", "กล้องดูแม่น้ำและสภาพอากาศ", "하천 카메라와 날씨"],
   "home.seasons_attendance": ["本季出席率", "This season's attendance", "今シーズンの出席率", "อัตราเข้าซ้อมฤดูกาลนี้", "이번 시즌 출석률"],
+  "home.see_notices": ["看公告", "See notices", "お知らせを見る", "ดูประกาศ", "공지 보기"],
   "home.sign_me_up": ["我要報名", "Sign me up", "申し込む", "สมัครเข้าร่วม", "신청하기"],
   "home.some_reminders_couldnt_loaded_refresh_later": ["部分提醒暫時無法載入，請稍後重新整理。", "Some reminders couldn't be loaded. Please refresh later.", "一部のリマインダーを読み込めませんでした。あとで再読み込みしてください。", "โหลดการเตือนบางรายการไม่ได้ กรุณารีเฟรชภายหลัง", "일부 알림을 불러오지 못했습니다. 잠시 후 새로고침해 주세요."],
   "home.staff": ["幹部", "Staff", "運営", "ทีมงาน", "운영진"],

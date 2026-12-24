@@ -1,5 +1,8 @@
 # 首頁
 
+- **進站畫面**（`officialHome()` 的 `.landing`）：手機佔滿第一個畫面，入口在下方，寬螢幕在右下。背景 `web/brand/landing.svg` 是自製示意圖；換成船隊照片時改 `shared/site.css` 的 `.landing` 兩處檔名，深色漸層要保留，字才看得清楚。沒登入只有一個主要入口，「幹部後台」登入後才出現；登入後不需要每次選身分。
+- **隊員固定選單**（`shared/layout.js` 的 `memberBar()`）：首頁、行事曆、活動、船次、繳費。手機在下方，寬螢幕在頁首下；後台沒有。貼在畫面底部的元件要用 `var(--bar,0px)` 避開。
+- **配色**（`shared/site.css` 最上方）：前後台共用深藍；前台暖白配黃，後台淡紫灰配紫。狀態色兩邊相同。
 - public.js：公開首頁 `officialHome()` 與隊務服務卡片 `serviceSection()`（功能名稱與圖示）、LINE Bot 入口。
 - 入口 /、/official、/home；共用導覽、卡片文字、連結配置在 shared/page-shell.js、shared/layout.js；樣式 shared/site.css，素材 web/brand/（[說明](../../docs/brand-assets.md)）。修改頁尾也在 shared/layout.js。
 - 公告由 modules/notices/public.js 提供，依登入身分篩選。
