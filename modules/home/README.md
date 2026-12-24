@@ -41,7 +41,7 @@
 | 活動與繳費圖卡、公告列 | `member-home.js` 的 `events()`、`activityCard()`、`dueCard()`、`notices()`；site.css「活動與繳費圖卡」 |
 | 摘要的背景照片 | `web/brand/home-hero.svg` 是暫代插畫。把船隊照片（WebP）放進 `web/brand/`，再改 site.css `.home-hero` 的檔名；深色漸層要保留。放在這裡的圖片不用登入就能開啟，照片須先取得入鏡者同意 |
 | 活動頁的卡片 | `modules/activities/cards.js`、site.css「活動卡片與封面」 |
-| 頁首、個人選單、頁尾 | `shared/layout.js`；樣式在 site.css「登入後的頁首」段落 |
+| 頁首、個人選單、頁尾（只在進站畫面） | `shared/layout.js`；樣式在 site.css「登入後的頁首」段落 |
 | 頁首要直接顯示哪些入口 | `shared/page-shell.js` 的 `routes`：有 `bar: true` 的在頁首，其餘在個人選單 |
 | 船次、月曆、出席率的內容 | `modules/dispatch/member-boats.js`、`modules/calendar/component.js`、`modules/training/stats-client.js`；獨立頁面也使用，改動兩邊都要看 |
 
@@ -50,4 +50,4 @@
 3. 用手機寬度（約 390px）與桌面各看一次，不固定高度；確認沒有橫向捲動。
 4. 顯示使用者輸入的文字一律經過 `esc()`。需要新資料欄位時，請負責該資料的模組提供，不要在畫面計算費用或權限。
 
-請保留 Logo、AI 協作署名，以及主畫面 App 的中性名稱與圖示。
+請保留 Logo、AI 協作署名（進站畫面的頁尾），以及主畫面 App 的中性名稱與圖示。

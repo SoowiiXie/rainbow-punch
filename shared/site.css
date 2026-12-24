@@ -415,7 +415,7 @@ ul.home-news{display:flex;gap:.6rem;margin:0;padding:0;overflow-x:auto;scroll-sn
 .member-bar a{position:relative;display:flex;align-items:center;gap:.45rem;min-height:48px;padding:0 1rem;color:var(--muted);font-weight:700;text-decoration:none}.member-bar .nav-icon{flex:none;width:1.45rem;height:1.45rem}
 .member-bar a,.member-bar a[aria-current] span{text-decoration:none!important}.member-bar a:hover{color:var(--navy);background:#f1f6fa}.member-bar a[aria-current]{color:var(--navy);font-weight:800}.member-bar a[aria-current]::after{content:"";position:absolute;inset:auto .8rem 0;height:4px;border-radius:4px 4px 0 0;background:#ffda25}
 @media(max-width:760px){
-  body:has(.member-bar:not([hidden])){--bar:calc(3.75rem + env(safe-area-inset-bottom));border-bottom:var(--bar) solid var(--deep)}
+  body:has(.member-bar:not([hidden])){--bar:calc(3.75rem + env(safe-area-inset-bottom));padding-bottom:var(--bar)}body:has(>footer):has(.member-bar:not([hidden])){padding-bottom:0;border-bottom:var(--bar) solid var(--deep)}
   body:has(.member-bar:not([hidden])) .account-panel [data-in-bar]{display:none}
   .member-bar{position:fixed;z-index:6;inset:auto 0 0;padding-bottom:env(safe-area-inset-bottom);border-top:1px solid #cdd9e2;border-bottom:0;box-shadow:0 -.25rem 1rem #0d1c2e14}
   .member-bar .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;width:100%;max-width:34rem;margin-inline:auto;padding:0}
@@ -440,7 +440,8 @@ input[type=file]{min-height:44px;max-width:100%}input[type=file]::file-selector-
 .top .brand{min-height:44px}.pre-wrap{white-space:pre-wrap}.live-card .attendance-period+[data-attendance-status]+p{margin-top:1rem}
 @media(min-width:760px){.activity-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .admin-card>div.admin-list+div.admin-list{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
-/* 內容比螢幕短時，頁尾下方接同一個深色 */
+/* 內容比螢幕短時：進站畫面在頁尾下方接同一個深色，其他頁面底色鋪滿 */
+body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){min-height:0}
 :root{background:var(--deep)}body.central-page{background:var(--paper)}
 /* 一百人的勾選名單在框內捲動，儲存按鈕不會被推到最下面 */
 #race-member-picker,#fee-member-picker{max-height:24rem;overflow-y:auto;overscroll-behavior:contain;padding:.3rem .7rem;border:1px solid var(--line);border-radius:.4rem}#race-member-picker small{margin-inline-start:auto;white-space:nowrap}

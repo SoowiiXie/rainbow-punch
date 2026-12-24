@@ -148,7 +148,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 - **可直接修改**：`shared/site.css`、`shared/layout.js` 的頁首與頁尾文字、首頁區塊順序與版面、活動卡片、公告畫面、`web/brand/`；套用新設計不需要動 API。
 - **先協調**：`shared/page-shell.js` 的函式與 `viewer` 身分、`shared/navigation.js` 的登入切換、`escapeHtml`／`esc` 等共用函式（阿水）；收費方案與應收（Tom）；月曆、船次、出席率元件（陳龍）；活動報名狀態與賽事連動（陳龍、Tom）。
 - **裝備採購與團購**：第一版已完成，暫定規則待確認，見 [需求](equipment-purchase-requirements.md)。
-- **必須保留**：隊徽、AI 協作署名、主畫面 App 的中性名稱與圖示。
+- **必須保留**：隊徽、AI 協作署名（頁尾，12/24 起只在進站畫面）、主畫面 App 的中性名稱與圖示。
 - **內容翻譯**（7-12）：公告與活動的翻譯勾選、修正與隊員端顯示由子賢維護，見 [translation](../modules/translation/README.md)；模型、額度與資料表找阿水。
 - **未完成**：Figma／正式視覺、招募、排房、會議紀錄。
 
