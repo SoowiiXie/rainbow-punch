@@ -469,7 +469,7 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 |---|---|---|
 | `AI` | Workers AI 綁定（內容翻譯）；不設定時其他功能照常 | wrangler.jsonc |
 | `DB`、`ATTACHMENTS`、`REALTIME` | D1、R2、Durable Object 綁定 | wrangler.jsonc |
-| `triggers.crons` | 共用排程通知、賽務資料清除與內容翻譯的重試，每 15 分鐘 | wrangler.jsonc |
+| `triggers.crons` | 共用排程通知、賽務資料清除與內容翻譯的重試、練習隔天中午自動完成出席，每 15 分鐘 | wrangler.jsonc |
 | `LINE_LOGIN_CHANNEL_ID` | LINE Login（非機密） | wrangler.jsonc |
 | `LINE_LOGIN_CHANNEL_SECRET` | LINE Login | Secret |
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | LINE Bot | Secret |

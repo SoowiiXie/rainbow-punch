@@ -123,10 +123,10 @@ async function relayMcp(request, env) {
 }
 
 export default {
-  // Cron Trigger（wrangler.jsonc）：共用排程通知（預設停用），以及中斷的賽務資料清除、R2 刪除與內容翻譯的重試、到期通知的每日清除。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
+  // Cron Trigger（wrangler.jsonc）：共用排程通知（預設停用），以及中斷的賽務資料清除、R2 刪除與內容翻譯的重試、到期通知的每日清除、練習隔天中午自動完成出席。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
   async scheduled(event, bindings, ctx) {
     const env = ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings;
-    const results = await Promise.allSettled([runScheduledNotices(env), runRaceDataClears(env), runTranslations(env), clearExpiredNotifications(env)]);
+    const results = await Promise.allSettled([runScheduledNotices(env), runRaceDataClears(env), runTranslations(env), clearExpiredNotifications(env), autoFinalizeAttendance(env)]);
     for (const { reason } of results) if (reason) throw reason;
   },
   async fetch(request, bindings, ctx) {

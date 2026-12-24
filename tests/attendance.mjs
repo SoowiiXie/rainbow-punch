@@ -268,4 +268,41 @@ assert.equal(row("SELECT count(*) n FROM notifications WHERE type NOT LIKE 'prac
 db.exec("DELETE FROM accounts WHERE username='user-coach'");
 assert.deepEqual([(await call('coach2', path(1))).day.finalized_by, row('SELECT count(*) n FROM practice_attendance WHERE practice_day_id=?', uuid(101)).n], [null, 10]);
 for (const [expected, status] of [[0, 'no_show'], [0, 'pending'], [1, 'not_expected']]) assert.throws(() => db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,source,created_at,updated_at) VALUES (?,'m5',?,?,'manual','t','t')").run(uuid(105), expected, status), /CHECK/);
-console.log('通過：應到名單去重與角色、例外與臨時出席、改船更新、結案原子性、更正與稽核、取消與未來限制、停用保留、本人隔離、權限、財務與 LINE Bot 契約。');
+
+// ---- 隔天中午自動完成：預設有到，教練只標例外 ----
+addDay(7, '2027-01-17'); addDay(8, '2027-01-18', { status: 'cancelled' }); addDay(9, '2027-01-19'); addDay(10, '2027-01-01'); addDay(11, '2027-01-15');
+for (const [id, date] of [['庚船', '2027-01-01'], ['丁船', '2027-01-17'], ['戊船', '2027-01-18'], ['己船', '2027-01-19']]) boat(id, date, '07:00', [seat('L', 1, 1), seat('R', 1, 2), seat('L', 2, 3)]);
+const coach2SignIn = async () => { await call(null, '/api/session', 200, 'POST', { username: 'user-coach2', password: 'synthetic-pass' }); cookies.coach2 = cookies.last; }; // 時鐘跳日後 session 已到期
+const cron = () => worker.scheduled({}, env, { waitUntil: () => {} });
+const finalizedOf = n => row('SELECT attendance_finalized_at IS NOT NULL AS done FROM practice_days WHERE id=?', uuid(100 + n)).done;
+const notices = row('SELECT count(*) n FROM notifications').n;
+at('2027-01-17T09:00');
+db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,note,source,created_at,updated_at) VALUES (?,'m2',1,'no_show','睡過頭','roster','t','t')").run(uuid(107));
+at('2027-01-18T11:40'); await cron();
+assert.equal(finalizedOf(7), 0, '隔天中午前不完成');
+at('2027-01-18T12:00');
+beforeBatch = () => db.prepare('UPDATE practice_days SET attendance_version=attendance_version+1 WHERE id=?').run(uuid(107));
+await cron();
+assert.deepEqual([finalizedOf(7), row('SELECT count(*) n FROM practice_attendance WHERE practice_day_id=?', uuid(107)).n], [0, 1], '同時有人登記時不寫入');
+at('2027-01-18T12:15'); await cron();
+await coach2SignIn();
+view = await call('coach2', path(7));
+assert.deepEqual([view.day.state, view.day.auto_finalized, view.day.finalized_by], ['finalized', true, null]);
+assert.deepEqual(view.entries.map(entry => [entry.member_id, entry.status, entry.note, entry.corrected]), [['m1', 'present', '', false], ['m2', 'no_show', '睡過頭', false], ['m3', 'present', '', false]]);
+const auto = row("SELECT actor,target,detail FROM audit_log WHERE action='training.attendance_finalized' ORDER BY id DESC");
+assert.deepEqual([auto.actor, auto.target, JSON.parse(auto.detail).auto, JSON.parse(auto.detail).present], ['system', '2027-01-17', true, 2]);
+assert.deepEqual([finalizedOf(10), finalizedOf(11), finalizedOf(6)], [0, 0, 0], '超過 14 天、沒有船次、草稿賽季都不自動完成');
+const closedDay = JSON.stringify(row('SELECT * FROM practice_days WHERE id=?', uuid(107)));
+at('2027-01-19T12:15'); await cron();
+assert.equal(JSON.stringify(row('SELECT * FROM practice_days WHERE id=?', uuid(107))), closedDay, '只完成一次');
+assert.deepEqual([finalizedOf(8), finalizedOf(9)], [0, 0], '已取消與當天的練習不完成');
+// 自動完成後照常更正，幹部仍可提早自己完成。
+await coach2SignIn();
+await call('coach2', path(7), 200, 'PUT', { correction: true, items: [{ member_id: 'm2', status: 'present', version: view.entries[1].version }] });
+assert.equal((await call('coach2', path(7))).entries[1].corrected, true);
+view = await call('coach2', path(9));
+await call('coach2', path(9) + '/finalize', 200, 'POST', { version: view.day.version, roster_key: view.roster_key });
+view = await call('coach2', path(9));
+assert.deepEqual([view.day.auto_finalized, view.day.finalized_by], [false, 'user-coach2']);
+assert.equal(row('SELECT count(*) n FROM notifications').n, notices, '自動完成不發通知');
+console.log('通過：應到名單去重與角色、例外與臨時出席、改船更新、結案原子性、更正與稽核、取消與未來限制、停用保留、本人隔離、權限、財務與 LINE Bot 契約、隔天中午自動完成。');

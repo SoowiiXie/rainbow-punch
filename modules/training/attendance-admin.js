@@ -1,4 +1,4 @@
-// 出席管理：由賽季頁的練習日進入。平常只點例外，再按「完成當日出席紀錄」；完成後改用「更正」。每次點選立即儲存。
+// 出席管理：由賽季頁的練習日進入。平常只點例外，再按「完成當日出席紀錄」，或等隔天中午自動完成；完成後改用「更正」。每次點選立即儲存。
 const attendanceView = { detail: null, query: '', filter: 'all', editing: null, addQuery: '' };
 const attendanceLabels = { pending: t('training.confirm'), present: t('training.present'), no_show: t('training.no_show'), excused: t('training.excused'), not_expected: t('training.not_expected'), extra: t('training.walk_in') };
 const attendanceTones = { pending: 'none', present: 'yes', no_show: 'no', excused: 'maybe', not_expected: 'none', extra: 'yes' };
@@ -27,7 +27,7 @@ function renderAttendance() {
     finalized: t('training.official_attendance_record_later_boat_changes'), cancelled: t('training.practice_cancelled_isnt_counted_attendance_cant'), draft: t('training.season_isnt_active_yet_so_attendance') }[day.state];
   document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="attendance-back">← ${esc(day.season_name)}</button></p>
 <h2>${t('training.attendance_for_practice_date', { practice_date: dateText(day.practice_date) })} <span class="admin-tag">${attendanceDayTags[day.state]}</span></h2>${day.venue ? `<p>${esc(day.venue)}</p>` : ''}<p>${intro}</p>
-${done ? `<p><small>${t('training.finalized_finalized_at_by_finalized_by', { finalized_at: momentText(day.finalized_at), finalized_by: esc(day.finalized_by ?? t('training.deleted_account')) })}</small></p>` : ''}
+${done ? `<p><small>${t('training.finalized_finalized_at_by_finalized_by', { finalized_at: momentText(day.finalized_at), finalized_by: day.auto_finalized ? t('training.attendance_system') : esc(day.finalized_by ?? t('training.deleted_account')) })}</small></p>` : ''}
 <p>${t('training.expected_expected_attendance_summary', { expected: counts.expected, attendance_summary: attendanceSummary(counts) })}</p>
 ${unlinked.length ? `<div class="dispatch-warning"><p>${t('training.these_people_arent_matched_member_record')}</p><p>${unlinked.map(esc).join(punct.list)}</p></div>` : ''}
 ${!done && !boats.length && ['open', 'upcoming'].includes(day.state) ? '<p>' + t('training.no_boats_were_published_for_day') + '</p>' : ''}

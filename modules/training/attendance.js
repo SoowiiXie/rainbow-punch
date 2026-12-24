@@ -1,10 +1,12 @@
 // 當日出席：工作名單、例外登記、結案、更正，以及給統計、財務與 LINE Bot 的共用介面。
-// 結案前：名單 = 已公布船次的隊員（即時計算，預設待確認）＋已儲存的例外與手動加入者。結案後：只看儲存的紀錄，改船不影響。
+// 結案前：名單 = 已公布船次的隊員（即時計算，預設有到）＋已儲存的例外與手動加入者。結案後：只看儲存的紀錄，改船不影響。
+// 結案由幹部按「完成當日出席紀錄」，或在練習隔天中午由排程自動完成（autoFinalizeAttendance）。
 const attendanceStatuses = ['pending', 'present', 'no_show', 'excused', 'not_expected'];
 const attendanceNoteLimit = 200;
 
 async function attendanceDay(db, id) {
-  const day = await sql(db, "SELECT d.*,s.status AS season_status,s.name AS season_name,(SELECT CASE WHEN a.position<>'' THEN a.position ELSE a.username END FROM accounts a WHERE a.id=d.attendance_finalized_by) AS finalized_by_name FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.id=?", id).first();
+  const day = await sql(db, "SELECT d.*,s.status AS season_status,s.name AS season_name,(SELECT CASE WHEN a.position<>'' THEN a.position ELSE a.username END FROM accounts a WHERE a.id=d.attendance_finalized_by) AS finalized_by_name," +
+    "d.attendance_finalized_at IS NOT NULL AND d.attendance_finalized_by IS NULL AND EXISTS (SELECT 1 FROM audit_log l WHERE l.actor='system' AND l.action='training.attendance_finalized' AND l.target=d.practice_date) AS auto_finalized FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.id=?", id).first();
   requireValue(day, 404, msg('training.practice_day_not_found'));
   return day;
 }
@@ -49,7 +51,7 @@ async function attendanceDetail(db, id, account) {
   const { results } = await sql(db, 'SELECT id AS member_id,serial_no,name,nickname,active FROM dispatch_members WHERE active=1 OR id IN (SELECT value FROM json_each(?)) ORDER BY serial_no', JSON.stringify([...list.keys()])).all();
   const members = results.map(member => ({ ...dispatchMemberView(member, account), active: Boolean(member.active) }));
   return { day: { id: day.id, season_id: day.season_id, season_name: day.season_name, practice_date: day.practice_date, venue: day.venue, state: attendanceState(day, taipeiToday(timestamp())),
-    finalized_at: day.attendance_finalized_at, finalized_by: day.finalized_by_name, version: day.attendance_version },
+    finalized_at: day.attendance_finalized_at, finalized_by: day.finalized_by_name, auto_finalized: Boolean(day.auto_finalized), version: day.attendance_version },
     roster_key: rosterKey, boats: day.attendance_finalized_at ? [] : boats.map(({ name, starts, ends, unlinked }) => ({ name, starts, ends, unlinked })), counts: attendanceCounts(list.values()),
     entries: members.filter(member => list.has(member.member_id)).map(member => { const { updated_by_account_id, ...entry } = list.get(member.member_id); return { ...member, ...entry, corrected: Boolean(day.attendance_finalized_at) && entry.updated_at > day.attendance_finalized_at }; }),
     others: members.filter(member => !list.has(member.member_id)) };
@@ -126,33 +128,53 @@ async function saveAttendance(db, account, dayId, items, { correction = false, v
   throw new RequestError(409, msg('training.someone_else_recording_at_same_time'));
 }
 
-// 完成當日出席紀錄：未標記例外的應到者轉為已出席，整份名單在同一交易寫入。只能做一次，之後一律走更正。
+// 結案的寫入，幹部按下與隔天自動完成共用：沒有標記例外的應到者轉為已出席，整份名單在同一交易寫入。
+// 只能做一次，之後一律走更正。名單、當日版本或船次在讀取後有變就不寫入，回傳 false。guard 為操作者權限的再次確認。
+async function closeAttendance(db, day, { list, rosterKey }, now, account, guard, detail = {}) {
+  const rows = [...list].map(([member_id, entry]) => ({ member_id, expected: Number(entry.expected), status: entry.status === 'pending' ? 'present' : entry.status, note: entry.note, source: entry.source,
+    by: entry.status === 'pending' ? account.id : entry.updated_by_account_id }));
+  const results = await db.batch([
+    // 練習日版本一併遞增：其他畫面若以舊版本取消這一天，會先看到已完成的提示。
+    sql(db, "UPDATE practice_days SET attendance_finalized_at=?,attendance_finalized_by=?,attendance_version=attendance_version+1,version=version+1,updated_at=? WHERE id=? AND attendance_version=? AND attendance_finalized_at IS NULL AND status='scheduled' AND practice_date<=? AND " +
+      attendanceRosterKey + '=? AND ' + guard.where, now, account.id, now, day.id, day.attendance_version, taipeiToday(now), day.practice_date, rosterKey, ...guard.bindings),
+    sql(db, "INSERT INTO practice_attendance (practice_day_id,member_id,expected,status,note,source,created_at,updated_at,updated_by_account_id) SELECT ?,json_extract(e.value,'$.member_id'),json_extract(e.value,'$.expected'),json_extract(e.value,'$.status'),json_extract(e.value,'$.note'),json_extract(e.value,'$.source'),?,?,json_extract(e.value,'$.by') " +
+      'FROM json_each(?) e WHERE changes()=1 ON CONFLICT(practice_day_id,member_id) DO UPDATE SET expected=excluded.expected,status=excluded.status,updated_at=excluded.updated_at,updated_by_account_id=excluded.updated_by_account_id,version=practice_attendance.version+1', day.id, now, now, JSON.stringify(rows)),
+    auditDetail(db, account, 'training.attendance_finalized', day.practice_date, { ...attendanceCounts(rows), ...detail }, rows.length),
+  ]);
+  return results[0].meta.changes === 1;
+}
+
 async function finalizeAttendance(db, account, dayId, body) {
   requirePermission(account, 'training');
   requireValue(Number.isInteger(body.version) && typeof body.roster_key === 'string', 400, msg('training.invalid_attendance_data_refresh'));
   const day = await attendanceDay(db, dayId);
   const now = timestamp();
-  const today = taipeiToday(now);
-  const state = attendanceState(day, today);
+  const state = attendanceState(day, taipeiToday(now));
   requireValue(state !== 'finalized', 409, msg('training.days_attendance_already_final_change_use'));
   requireValue(state !== 'upcoming', 409, msg('training.practice_day_hasnt_come_yet_so'));
   requireValue(state === 'open', 409, attendanceBlocked[state]);
-  const { list, rosterKey } = await attendanceList(db, day);
+  const current = await attendanceList(db, day);
   const stale = msg('training.attendance_list_published_boats_have_changed');
-  requireValue(day.attendance_version === body.version && rosterKey === body.roster_key, 409, stale);
-  requireValue(list.size, 409, msg('training.list_empty_add_members_who_came'));
-  const rows = [...list].map(([member_id, entry]) => ({ member_id, expected: Number(entry.expected), status: entry.status === 'pending' ? 'present' : entry.status, note: entry.note, source: entry.source,
-    by: entry.status === 'pending' ? account.id : entry.updated_by_account_id }));
-  const counts = attendanceCounts(rows);
-  const results = await db.batch([
-    // 練習日版本一併遞增：其他畫面若以舊版本取消這一天，會先看到已完成的提示。
-    sql(db, "UPDATE practice_days SET attendance_finalized_at=?,attendance_finalized_by=?,attendance_version=attendance_version+1,version=version+1,updated_at=? WHERE id=? AND attendance_version=? AND attendance_finalized_at IS NULL AND status='scheduled' AND practice_date<=? AND " +
-      attendanceRosterKey + '=? AND ' + actorGuard, now, account.id, now, dayId, day.attendance_version, today, day.practice_date, rosterKey, ...actorBindings(account)),
-    sql(db, "INSERT INTO practice_attendance (practice_day_id,member_id,expected,status,note,source,created_at,updated_at,updated_by_account_id) SELECT ?,json_extract(e.value,'$.member_id'),json_extract(e.value,'$.expected'),json_extract(e.value,'$.status'),json_extract(e.value,'$.note'),json_extract(e.value,'$.source'),?,?,json_extract(e.value,'$.by') " +
-      'FROM json_each(?) e WHERE changes()=1 ON CONFLICT(practice_day_id,member_id) DO UPDATE SET expected=excluded.expected,status=excluded.status,updated_at=excluded.updated_at,updated_by_account_id=excluded.updated_by_account_id,version=practice_attendance.version+1', dayId, now, now, JSON.stringify(rows)),
-    auditDetail(db, account, 'training.attendance_finalized', day.practice_date, counts, rows.length),
-  ]);
-  requireValue(results[0].meta.changes === 1, 409, stale);
+  requireValue(day.attendance_version === body.version && current.rosterKey === body.roster_key, 409, stale);
+  requireValue(current.list.size, 409, msg('training.list_empty_add_members_who_came'));
+  requireValue(await closeAttendance(db, day, current, now, account, { where: actorGuard, bindings: actorBindings(account) }), 409, stale);
+}
+
+// 隔天中午（台灣時間）自動完成：船次名單上的人預設有到，教練只需要標記例外。由 worker 的 Cron 每 15 分鐘呼叫，與自動通知的開關無關，也不發通知。
+// 已取消、草稿賽季不處理；沒有已公布船次的日子（例如陸訓、臨時停練）不猜測，留給幹部。只補最近 14 天，更早的由幹部決定。
+const attendanceAuto = { hours: 36, days: 14 }; // 練習日 00:00 起 36 小時＝隔天 12:00
+const attendanceSystem = Object.freeze({ id: null, username: 'system' });
+async function autoFinalizeAttendance(env) {
+  const db = env.DB;
+  const now = timestamp();
+  const through = taipeiToday(hoursFrom(now, -attendanceAuto.hours));
+  const { results } = await sql(db, `SELECT d.id FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.status='scheduled' AND d.attendance_finalized_at IS NULL AND s.status<>'draft' AND d.practice_date BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM ${effectivePublication} WHERE ${publicationDate}=d.practice_date) ORDER BY d.practice_date`, dateAdd(through, -attendanceAuto.days), through).all();
+  for (const { id } of results) {
+    const day = await attendanceDay(db, id);
+    const current = await attendanceList(db, day);
+    // 同時有人登記或改船時不寫入，下一次排程會以最新名單再做。
+    if (current.list.size) await closeAttendance(db, day, current, now, attendanceSystem, { where: '1=1', bindings: [] }, { auto: true });
+  }
 }
 
 // /api/admin/training/days/:id/attendance[/finalize]：讀寫都只限 training。

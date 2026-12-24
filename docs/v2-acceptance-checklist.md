@@ -58,6 +58,7 @@
 | 230 | [公告自動下架](https://rainbow-punch.e64009117.workers.dev/central?admin=notices) | 新增公告看「顯示到」預設日期；新增一則發布日與顯示期限都在過去的公告，再延長期限；另試留空 | — | 預設一個月；到期的不在首頁列表，改在「歷史公告」；延長後回到列表；留空不下架；既有公告不受影響 | 行政及活動 | ✓ | ✓（390px） | — | 待驗 |
 | 231 | [採買登記](https://rainbow-punch.e64009117.workers.dev/activities) | 複選商品與尺寸後送出，修改數量，再取消並重新登記 | 有一個已發布的採買 | 首頁、繳費頁與明細金額一致；停售與超過上限不能再加；截止後不能改 | 一般隊員 | ✓ | ✓（390px、桌面） | — | 待驗 |
 | 232 | [採買管理](https://rainbow-punch.e64009117.workers.dev/central?admin=activities) | 新增類型「採買」、設定商品與尺寸、發布、看統計、匯出 CSV、代為登記 | — | 統計與每人明細一致；改價不影響已送出的人 | 行政及活動 | ✓ | ✓（390px、桌面） | — | 待驗 |
+| 233 | [出席自動完成](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 練習日有公布船次，標記一人未到後不按完成；隔天中午後重新整理 | 12/26 練習（12/27 12:15 後看） | 顯示「系統自動」完成；沒標記的人為已出席，未到不變；出席率更新，沒有通知；仍可更正 | 阿水 | ✓ | ✓ | — | 待驗 |
 
 ## 幹部權限
 
@@ -196,7 +197,7 @@
 | 102 | [手機登記](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 用手機標記未到、請假、不需出席，再按一次取消 | 101 | 立即儲存；沒有橫向捲動；人數即時更新 | 阿水（S23 Ultra、iPhone） | ✓ | ✓（模擬） | — | 待驗 |
 | 103 | [臨時與陸訓](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 搜尋名單外的隊員，試「臨時參加」與「列入應到」 | 101 | 臨時出席與應到分開計算；可移出名單 | 阿水 | ✓ | ✓ | — | 待驗 |
 | 104 | [改船更新](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 登記一人請假後，重新公布船次，把他移出並加入另一人，再重新整理名單 | 101 | 新的人出現；請假的人仍在並標示已不在船次 | 阿水 | ✓ | — | — | 待驗 |
-| 105 | [完成紀錄](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 按「完成當日出席紀錄」，看確認內容 | 101 | 待確認者轉為已出席；顯示完成時間與操作者 | 阿水 | ✓ | ✓ | — | 待驗 |
+| 105 | [完成紀錄](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 按「完成當日出席紀錄」，看確認內容 | 101 | 預設有到者轉為已出席；顯示完成時間與操作者 | 阿水 | ✓ | ✓ | — | 待驗 |
 | 106 | [完成後改船](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 完成後再改船或取消公布 | 105 | 出席紀錄不變 | 阿水 | ✓ | — | — | 待驗 |
 | 107 | [更正與補登](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 更正一人，再補登一人 | 105 | 顯示「曾更正」；操作紀錄有前後狀態，沒有備註內容 | 阿水 | ✓ | ✓ | — | 待驗 |
 | 108 | [取消已完成的日期](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 取消該日練習，再恢復 | 105 | 先提示會影響出席統計；紀錄沒有消失 | 阿水 | ✓ | ✓ | — | 待驗 |
