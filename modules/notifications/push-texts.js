@@ -1,5 +1,6 @@
 // 手機推播的文字，由 /sw.js 依這台裝置的語言帶入 service-worker.js。只寫是哪一類，不得加入隊名、姓名、金額、活動名稱或船名（會出現在鎖定畫面）。
-// 標題刻意寫長：Android 把網址（含隊名英文）排在標題同一行，標題夠長就會把它擠掉。
+// 標題長度剛好填滿 Galaxy S23 Ultra 的一行（約 11 個中文字）。Android 會在同一行保留一小段網址（含隊名英文），
+// 再長也擠不掉，只會切掉標題（2026/12/24 實測）；要完全不顯示須換成中性網域。
 const pushTexts = t => ({
   lang: t.language.html, title: t('notifications.push_title'), any: t('notifications.push_any'),
   kinds: {

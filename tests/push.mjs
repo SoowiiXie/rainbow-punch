@@ -299,7 +299,7 @@ assert.deepEqual(Object.keys(listeners).sort(), ['activate', 'install', 'notific
 assert.doesNotMatch(serviceWorker.replace(/^\s*\/\/.*$/gm, ''), /caches|indexedDB|彩虹|rainbow|campaign/i);
 const fire = async (name, extra = {}) => { let work; listeners[name]({ waitUntil: promise => { work = promise; }, ...extra }); await work; };
 await fire('push', { data: { text: () => '彩虹重擊 合成真名1 欠費 500', json: () => ({ title: '彩虹重擊' }) } });
-assert.deepEqual([shown[0][0], shown[0][1].body, shown[0][1].lang], ['Punch 通知：您有一則最新消息請注意', '測試成功，這台裝置收得到通知。', 'zh-Hant-TW']);
+assert.deepEqual([shown[0][0], shown[0][1].body, shown[0][1].lang], ['Punch 通知：您有新消息', '測試成功，這台裝置收得到通知。', 'zh-Hant-TW']);
 assert.equal(asked[0][0], '/api/notifications');
 for (const [type, body, tag] of [['practice.signup_opened', '可以填練習意願了，點開填寫。', 'notice-practice'], ['practice.closing', '練習意願快截止了，記得填。', 'notice-practice_closing'], ['practice.cancelled', '練習有取消或異動，點開看看。', 'notice-practice_changed'],
   ['dispatch.published', '練習安排有更新，點開看看。', 'notice-dispatch'], ['activity.closing', '有活動快截止了，點開看看。', 'notice-activity_closing'], ['activity.published', '活動有新消息，點開看看。', 'notice-activity'],
