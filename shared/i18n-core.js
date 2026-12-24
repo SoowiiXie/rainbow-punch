@@ -30,6 +30,8 @@ function i18nDates({ code, locale }) {
     moment: iso => date(local(iso).slice(0, 10)) + ' ' + local(iso).slice(11, 16),
     dateTime: (value, timeStyle = 'short') => format('dateTime:' + timeStyle, { timeZone: 'Asia/Taipei', dateStyle: chinese ? 'short' : 'medium', timeStyle }).format(new Date(value)),
     month: value => chinese ? Number(value.slice(0, 4)) + ' 年 ' + Number(value.slice(5)) + ' 月' : format('month', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(day(value + '-01')),
+    // 月曆大標題用：只有月份名稱，西元年由畫面另外顯示。
+    monthName: value => chinese ? ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][Number(value.slice(5)) - 1] + '月' : format('monthName', { month: 'long', timeZone: 'UTC' }).format(day(value + '-01')),
     weekdays: () => [0, 1, 2, 3, 4, 5, 6].map(index => chinese ? '日一二三四五六'[index] : format('short', { weekday: code === 'th' ? 'narrow' : 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 1, 1 + index)))),
   };
 }

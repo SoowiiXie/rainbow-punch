@@ -10,8 +10,11 @@ const calendarRangeLimit = 100;
 // 練習日：意願與可否修改沿用 memberTrainingDays()，修改走 7-1 的 /api/me/training/intentions。
 async function trainingCalendar(db, memberId, from, to) {
   // 沒有連結隊員主檔的帳號（memberId 為 null）只看得到公開的練習日，不能填寫。
-  return (await memberTrainingDays(db, memberId, from, to)).map(day => ({ key: 'practice:' + day.id, source: 'practice', date: day.practice_date, endDate: day.practice_date, startsAt: null, endsAt: null, allDay: true, timePending: true,
-    title: msg('calendar.practice'), location: day.venue, status: day.status, canEdit: Boolean(memberId) && day.state === 'open', detailUrl: '/training',
+  const [days, attended] = await Promise.all([memberTrainingDays(db, memberId, from, to), memberId ? memberAttendance(db, memberId, from, to) : []]);
+  // 過去的練習日顯示幹部確認過的出席結果；尚未確認或沒有紀錄時為 null，不用意願推算。
+  const attendance = new Map(attended.filter(day => day.confirmed && day.status).map(day => [day.id, day.status]));
+  return days.map(day => ({ key: 'practice:' + day.id, source: 'practice', date: day.practice_date, endDate: day.practice_date, startsAt: null, endsAt: null, allDay: true, timePending: true,
+    title: msg('calendar.practice'), location: day.venue, status: day.status, canEdit: Boolean(memberId) && day.state === 'open', detailUrl: '/training', attendance: attendance.get(day.id) ?? null,
     intention: { day_id: day.id, response: day.response, note: day.note, version: day.version, by_staff: day.by_staff, state: day.state, opens_at: day.opens_at, closes_at: day.closes_at, extended: day.extended, notes: day.notes, season: day.season_name } }));
 }
 

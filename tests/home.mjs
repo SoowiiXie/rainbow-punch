@@ -111,7 +111,7 @@ activity(9, 'general', '今日聚餐', { start_date: '2027-01-09', description: 
 db.prepare("UPDATE activities SET cover_key='activity-covers/abcdef123456.png',cover_type='image/png',cover_size=9 WHERE id=?").run(uuid(209));
 activity(10, 'general', '日期未定');
 view = await home('one');
-assert.deepEqual([view.activities.items.map(item => item.title), view.activities.total], [['今日聚餐', '已報名賽事', '不參加賽事', '未回覆賽事', '尚未開放', '已截止'], 7]);
+assert.deepEqual([view.activities.items.map(item => item.title), view.activities.total], [['今日聚餐', '未回覆賽事', '日期未定', '已報名賽事', '不參加賽事', '尚未開放'], 7], '還沒回覆的在前，其餘由近到遠');
 assert.match(view.activities.items[0].cover_url, /^\/api\/activities\//);
 assert.equal(view.activities.items[1].cover_url, null);
 assert.equal((await home('unlinked')).activities.total, 7);
@@ -179,8 +179,10 @@ assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar',
 ({ html, mounted } = await render(await home('one')));
 assert.match(html, /嗨，暱稱1[\s\S]*1\/16（六）[\s\S]*時間待公布/);
 assert.match(html, /待確認賽事<\/span><strong>1</); assert.match(html, /NT\$ 1,450/);
-assert.equal((html.match(/class="activity-card"/g) ?? []).length, 6);
-assert.match(html, /查看全部（8）/); assert.match(html, /<img class="activity-cover"/); assert.match(html, /activity-cover-empty/);
+// 公告與活動同一區，最多六張：要回覆的活動與置頂公告輪流在前；待辦只剩一行，未繳費用不重複列。
+const cards = [...html.matchAll(/class="news-card" data-kind="(\w+)"[\s\S]*?<strong>([^<]*)<\/strong>[\s\S]*?class="news-action" data-state="\w+">([^<]*)</g)].map(match => match.slice(1));
+assert.deepEqual(cards.slice(0, 3), [['general', '今日聚餐', '我要報名'], ['notice', '隊內公告', '看公告'], ['race', '未回覆賽事', '我要報名']]); assert.equal(cards.length, 6);
+assert.match(html, /全部活動（8）/); assert.match(html, /<img src="\/api\/activities\//); assert.match(html, /class="home-todo" href="\/race-entry"/); assert.doesNotMatch(html, /class="home-todo" href="\/fees"/);
 ({ html, mounted } = await render(await home('unlinked')));
 // 沒有連結主檔（含舊的超管帳號）：區塊與入口都在，只是沒有本人資料。
 assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar', 'null'], ['attendance', '{"compact":true}']]);
@@ -188,7 +190,7 @@ for (const text of ['還沒有連結隊員資料', '本週船次', '個人行事
 for (const url of ['training', 'activities', 'dispatch', 'calendar', 'attendance', 'fees', 'race-entry', 'members']) assert.match(html, new RegExp('href="/' + url + '"'));
 assert.doesNotMatch(html, /未繳費用|暱稱\d/);
 ({ html } = await render({ ...await home('one'), activities: { items: [], total: 0 }, notices: Array.from({ length: 6 }, (_, n) => ({ title: '<b>標題' + n + '</b>', body: '字'.repeat(80), category: '其他', publish_date: '2027-01-01', viewer_scope: 'member' })), fees: null, pending_races: null }));
-assert.match(html, /目前沒有活動/); assert.match(html, /查看全部公告（6）/); assert.equal((html.match(/class="home-notice" hidden/g) ?? []).length, 2); assert.doesNotMatch(html, /<b>標題/);
+assert.match(html, /全部活動（0）/); assert.match(html, /目前公告（6）/); assert.equal((html.match(/class="home-notice-row"/g) ?? []).length, 6, '目前的公告全部直接列出'); assert.doesNotMatch(html, /<details class="home-notice/, '目前的公告不能收合'); assert.equal((html.match(/class="news-card" data-kind="notice"/g) ?? []).length, 6); assert.match(html, /class="home-todo" href="\/fees"/, '小卡讀不到金額時才在待辦列出'); assert.doesNotMatch(html, /<b>標題/);
 assert.match(html, /未繳費用<\/span><strong>—</, '讀取失敗不顯示 0 元'); assert.doesNotMatch(html, /歷史公告/, '沒有到期公告就不顯示');
 ({ html } = await render({ ...await home('one'), past_notices: [{ title: '<b>舊</b>', body: '內容', category: '其他', publish_date: '2026-01-01', viewer_scope: 'member' }] }));
 assert.match(html, /歷史公告（1）/); assert.doesNotMatch(html, /<b>舊/);

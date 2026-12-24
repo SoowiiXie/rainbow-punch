@@ -8,7 +8,6 @@
 window.rpHome = (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const dateLabel = i18nDate;
-  const noticeLimit = 4;
   const scopes = { member: t('home.team'), staff: t('home.staff'), public: t('home.public') };
 
   async function load() {
@@ -46,42 +45,65 @@ window.rpHome = (() => {
       target.textContent = t('home.weather_forecast_isnt_available_right_now');
     }
   }
-  const stat = (url, label, value, note) => `<a class="home-stat" href="${url}"><span>${label}</span><strong>${value}</strong><small>${note}</small></a>`;
+  const icon = paths => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+  const icons = { races: icon('<path d="M5 21V4m0 1c4.5-2.6 8 2.2 14 0v9c-6 2.2-9.5-2.6-14 0"/>'), fees: icon('<path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6a2 2 0 0 1 0-4h11v4"/><path d="M20 12h-4a2 2 0 0 0 0 4h4"/>') };
+  const stat = (url, mark, label, value, note) => `<a class="home-stat" href="${url}"><span>${mark}${label}</span><strong>${value}</strong><small>${note}</small></a>`;
   function hero({ member, account, next_practice: next, pending_races: races, fees }) {
     const name = member?.nickname ?? account.username;
     return `<section class="home-hero" aria-label="${t('home.my_summary')}"><p class="home-eyebrow"><span class="home-stripes" aria-hidden="true"></span>MEMBER AREA</p><h2>${t('home.hi_name', { name: esc(name) })}</h2>
 ${member ? `${member.active ? '' : '<p class="home-inactive">' + t('home.member_status_currently_inactive_can_still') + '</p>'}${nextText(next)}
-<div class="home-stats">${stat('/activities', t('home.races_answer'), races ?? '—', races === null ? t('home.unavailable_right_now') : races ? t('home.open_not_answered') : t('home.nothing_waiting_for'))}${stat('/fees', t('home.unpaid'), fees ? 'NT$ ' + fees.total.toLocaleString('en-US') : '—', fees ? (fees.count ? t('home.count_item_pay', { count: fees.count }) : t('home.nothing_pay')) : t('home.unavailable_right_now'))}</div>`
+<div class="home-stats">${stat('/activities', icons.races, t('home.races_answer'), races ?? '—', races === null ? t('home.unavailable_right_now') : races ? t('home.open_not_answered') : t('home.nothing_waiting_for'))}${stat('/fees', icons.fees, t('home.unpaid'), fees ? 'NT$ ' + fees.total.toLocaleString('en-US') : '—', fees ? (fees.count ? t('home.count_item_pay', { count: fees.count }) : t('home.nothing_pay')) : t('home.unavailable_right_now'))}</div>`
       : `<p>${t('home.account_isnt_linked_member_record_yet')}${account.staff ? t('common.staff_console_still_works') : ''}</p>`}</section>`;
   }
 
-  const reminders = ({ reminders: list, incomplete }) => `<h2>${t('home.do')}</h2>${list.map(({ title, items, action }) => `<div class="member-reminder"><h3>${esc(title)}</h3>
-<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul><a class="button dark" href="${esc(action.url)}">${esc(action.label)}</a></div>`).join('')}
-${incomplete ? '<p>' + t('home.some_reminders_couldnt_loaded_refresh_later') + '</p>' : list.length ? '' : '<p>' + t('home.all_caught_up') + '</p>'}`;
+  // 待辦提醒：每種一行，點進去處理。未繳費用已在上方小卡，不重複列；小卡讀取失敗時才列。沒有待辦就不佔位置。
+  const reminders = ({ reminders: list, incomplete, fees }) => list.filter(({ key }) => key !== 'fees' || !fees).map(({ title, items, action }) => `<a class="home-todo" href="${esc(action.url)}"><strong>${esc(title)}</strong><small>${esc(items[0])}</small></a>`).join('') +
+    (incomplete ? '<p>' + t('home.some_reminders_couldnt_loaded_refresh_later') + '</p>' : '');
 
-  // ---- 活動與公告 ----
+  // ---- 公告與活動：同一區圖卡，資料與後台仍分開 ----
   const head = (title, link = '') => `<div class="home-head"><h2>${title}</h2>${link}</div>`;
-  function activities(data) {
-    if (!data) return head(t('home.upcoming_activities')) + '<p>' + t('home.couldnt_load_activities_refresh_later') + '</p>';
-    const { items, total } = data;
-    return head(t('home.upcoming_activities'), `<a href="/activities">${total > items.length ? t('home.see_all_total', { total }) : t('home.see_all')}</a>`) + (items.length ? `<ul class="home-activities" tabindex="0" aria-label="${t('home.upcoming_activities_swipe_left_right')}">${items.map(window.rpActivityCards.card).join('')}</ul>
-${items.length > 2 ? '<div class="home-slide"><button type="button" class="subtle" data-home-slide="-1" aria-label="' + t('home.previous_activities') + '">‹</button><button type="button" class="subtle" data-home-slide="1" aria-label="' + t('home.more_activities') + '">›</button></div>' : ''}` : '<p>' + t('common.no_activities_right_now') + '</p>');
+  const cardLimit = 6;
+  // 要回覆的活動與置頂公告輪流排在前面，其次是其他公告，最後是已回覆或還不能報名的活動。
+  function newsItems(activities, notices) {
+    const waiting = activities.filter(item => item.state === 'open' && !item.my_status);
+    const pinned = notices.filter(item => item.pinned);
+    const first = Array.from({ length: Math.max(waiting.length, pinned.length) }, (_, index) => [waiting[index], pinned[index]]).flat().filter(Boolean);
+    return [...first, ...notices.filter(item => !item.pinned), ...activities.filter(item => !waiting.includes(item))].slice(0, cardLimit);
   }
-  function notice(item, index) {
-    const { title, body, note } = window.rpTranslation;
-    const text = body(item, 'body');
-    const summary = text.replace(/\s+/g, ' ');
-    return `<details class="home-notice"${index >= noticeLimit ? ' hidden' : ''}><summary><small>${esc([...(item.pinned ? [t('common.pinned')] : []), item.category, item.publish_date, scopes[item.viewer_scope] ?? t('home.public')].join(' · '))}</small><strong>${esc(title(item))}</strong><span>${esc(summary.length > 42 ? summary.slice(0, 42) + '…' : summary)}</span></summary>
-<p class="notice-body">${esc(text)}</p>${note(item, 'body')}${item.link_url ? `<a class="button dark" href="${esc(item.link_url)}" target="_blank" rel="noopener noreferrer">${esc(item.link_label)}</a>` : ''}</details>`;
+  function activityCard(item, member) {
+    const { title } = window.rpTranslation;
+    const [label, state] = item.state === 'cancelled' ? [t('common.cancelled'), 'done'] : item.my_status === 'joined' ? ['✓ ' + t('common.registered'), 'joined'] : item.my_status === 'declined' ? [t('common.not_going'), 'done']
+      : { open: member ? [t('home.sign_me_up'), 'open'] : [t('calendar.view_details'), 'open'], not_open: [t('activities.not_open_yet'), 'done'], closed: [t('activities.closed'), 'done'] }[item.state];
+    return `<li><a class="news-card" data-kind="${item.kind}" href="/activities?id=${item.id}">${item.cover_url ? `<img src="${esc(item.cover_url)}" alt="" loading="lazy">` : ''}<strong>${esc(title(item))}</strong><small>${window.rpActivityCards.when(item)}</small><span class="news-action" data-state="${state}">${label}</span></a></li>`;
   }
-  function notices(list, past) {
-    if (!list) return head(t('common.team_notice')) + '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>';
-    return head(t('common.team_notice')) + (list.length ? list.map(notice).join('') + (list.length > noticeLimit ? `<button type="button" class="subtle" data-home-notices>${t('home.see_all_notices_count', { count: list.length })}</button>` : '') : '<p>' + t('home.no_notices_right_now') + '</p>') +
-      (past?.length ? `<details class="member-optional home-notice-history"><summary>${t('home.past_notices_count', { count: past.length })}</summary>${past.map(item => notice({ ...item, pinned: 0 }, 0)).join('')}</details>` : '');
+  const noticeCard = (item, index) => `<li><button type="button" class="news-card" data-kind="notice" data-home-notice="${index}" aria-haspopup="dialog"><strong>${esc(window.rpTranslation.title(item))}</strong><small>${esc(item.category)}</small><span class="news-action" data-state="read">${t('home.read_notice')}</span></button></li>`;
+  const noticeMeta = item => esc([...(item.pinned ? [t('common.pinned')] : []), item.category, item.publish_date, scopes[item.viewer_scope] ?? t('home.public')].join(' · '));
+  const noticeBody = item => `<p class="notice-body">${esc(window.rpTranslation.body(item, 'body'))}</p>${window.rpTranslation.note(item, 'body')}${item.link_url ? `<a class="button dark" href="${esc(item.link_url)}" target="_blank" rel="noopener noreferrer">${esc(item.link_label)}</a>` : ''}`;
+  // 目前的公告一律逐則列出、不能收合，避免漏看；一則一行，點開是小視窗。
+  const noticeRow = (item, index) => `<li><button type="button" class="home-notice-row" data-home-notice="${index}" aria-haspopup="dialog">${item.pinned ? `<span class="home-notice-pin">${t('common.pinned')}</span>` : ''}<strong>${esc(window.rpTranslation.title(item))}</strong><small>${dateLabel(item.publish_date)}</small></button></li>`;
+  const notice = item => `<details class="home-notice"><summary><small>${noticeMeta(item)}</small><strong>${esc(window.rpTranslation.title(item))}</strong></summary>
+${noticeBody(item)}</details>`;
+  function news({ activities, notices, past_notices: past, member }) {
+    const list = notices ?? [];
+    const items = newsItems(activities?.items ?? [], list);
+    const pages = Math.ceil(items.length / 2);
+    const link = activities ? `<a href="/activities">${t('home.all_activities_total', { total: activities.total })}</a>` : '';
+    return head(t('common.team_notice'), link) + (items.length ? `<ul class="home-news" tabindex="0" aria-label="${t('home.notices_activities_swipe_left_right')}">${items.map(item => list.includes(item) ? noticeCard(item, list.indexOf(item)) : activityCard(item, member)).join('')}</ul>
+${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: pages }, (_, index) => `<i${index ? '' : ' data-on'}></i>`).join('')}</div>
+<div class="home-slide"><button type="button" class="subtle" data-home-slide="-1" aria-label="${t('home.previous_items')}">‹</button><button type="button" class="subtle" data-home-slide="1" aria-label="${t('home.more_items')}">›</button></div>` : ''}` : activities && notices ? '<p>' + t('home.no_notices_activities_right_now') + '</p>' : '') +
+      (activities ? '' : '<p>' + t('home.couldnt_load_activities_refresh_later') + '</p>') + (notices ? '' : '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>') +
+      (list.length ? `<h3 class="home-notice-title">${t('home.current_notices_count', { count: list.length })}</h3><ul class="home-notice-rows">${list.map(noticeRow).join('')}</ul>` : '') +
+      (past?.length ? `<details class="home-notice-list"><summary>${t('home.past_notices_count', { count: past.length })}</summary>${past.map(item => notice({ ...item, pinned: 0 })).join('')}</details>` : '');
   }
 
   const features = member => `<h2>${t('home.all_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/activities', t('common.activity')], ['/dispatch', t('common.my_boats')], ['/calendar', t('common.calendar')], ['/attendance', t('common.my_attendance')], ['/fees', t('common.my_payments')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')]]
     .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
+
+  let shownNotices = [];
+  function openNotice(dialog, item) {
+    dialog.innerHTML = `<div class="sheet-head"><h2>${esc(window.rpTranslation.title(item))}</h2><button type="button" class="sheet-close" data-sheet-close aria-label="${t('common.close')}">✕</button></div><p><small>${noticeMeta(item)}</small></p>${noticeBody(item)}`;
+    dialog.showModal();
+  }
 
   async function mount(root) {
     const data = await load();
@@ -90,9 +112,10 @@ ${items.length > 2 ? '<div class="home-slide"><button type="button" class="subtl
     root.closest('main')?.classList.add('home-ready');
     // 手機依 data-order 由上而下；桌面分成左右兩欄。
     const card = (name, content) => `<section class="admin-card home-${name}">${content}</section>`;
-    root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('activity', activities(data.activities))}
+    root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('news', news(data))}
 ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>'}</div>
-<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('notices', notices(data.notices, data.past_notices))}${card('attendance', head(t('home.seasons_attendance')) + '<div data-home-attendance></div>')}${card('features', features(member))}</div></div>`;
+<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('attendance', head(t('home.seasons_attendance')) + '<div data-home-attendance></div>')}${card('features', features(member))}</div></div><dialog class="sheet" data-home-dialog></dialog>`;
+    shownNotices = data.notices ?? [];
     void weather(root, data.next_practice);
     // 元件各自載入，單一元件失敗不影響其他區塊。
     void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false });
@@ -110,15 +133,20 @@ ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all
 
   document.addEventListener('click', event => {
     const slide = event.target.closest('[data-home-slide]');
-    const list = slide?.closest('.home-activity').querySelector('.home-activities');
+    const list = slide?.closest('.admin-card').querySelector('.home-news');
     if (list) list.scrollBy({ left: Number(slide.dataset.homeSlide) * list.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    const all = event.target.closest('[data-home-notices]');
-    if (all) {
-      const hidden = [...all.parentElement.querySelectorAll('.home-notice[hidden]')];
-      for (const item of hidden) item.hidden = false;
-      hidden[0]?.querySelector('summary').focus();
-      all.remove();
-    }
+    const dialog = document.querySelector('[data-home-dialog]');
+    const opened = event.target.closest('[data-home-notice]');
+    if (opened) openNotice(dialog, shownNotices[Number(opened.dataset.homeNotice)]);
+    if (dialog && (event.target === dialog || event.target.closest('[data-home-dialog] [data-sheet-close]'))) dialog.close();
   });
+  // 圓點只表示目前在第幾組，不是按鈕；scroll 不會冒泡，所以用 capture。
+  document.addEventListener('scroll', event => {
+    if (!event.target.matches?.('.home-news')) return;
+    const dots = [...event.target.parentElement.querySelectorAll('.home-dots i')];
+    const { scrollLeft, scrollWidth, clientWidth } = event.target;
+    const current = Math.round(scrollLeft / Math.max(1, scrollWidth - clientWidth) * (dots.length - 1));
+    dots.forEach((dot, index) => dot.toggleAttribute('data-on', index === current));
+  }, true);
   return { mount };
 })();

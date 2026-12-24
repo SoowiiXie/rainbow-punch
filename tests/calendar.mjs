@@ -180,6 +180,13 @@ assert.equal((await calendar('one')).entries.find(item => item.date === '2027-02
 assert.ok((await call('one', '/api/activities/' + party, 200)).activity.export.ics.includes('key=activity'));
 assert.equal((await call('two', '/api/activities/' + party, 200)).activity.export, null);
 
+// ---- 過去練習日的出席結果：只給本人、只在幹部完成確認後，不推算 ----
+db.prepare("INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,source,created_at,updated_at) VALUES (?,'m1',1,'present','roster','t','t')").run(uuid(101));
+const attendance = async name => (await calendar(name)).entries.find(item => item.date === '2027-01-03').attendance;
+assert.equal(await attendance('one'), null, '尚未確認時不透露登記');
+db.prepare("UPDATE practice_days SET attendance_finalized_at='2027-01-04T00:00:00.000Z' WHERE id=?").run(uuid(101));
+assert.deepEqual([await attendance('one'), await attendance('two')], ['present', null]);
+
 // ---- 7-4 船次來源接入相容：加一個 provider 即可 ----
 calendarProviders.push(async (database, memberId, from, to) => memberId === 'm1' && from <= '2027-01-09' && to >= '2027-01-09' ? [['b1', '08:00', '09:30'], ['b2', '10:00', '11:30']].map(([id, startsAt, endsAt]) =>
   ({ key: 'boat:' + id, source: 'boat', date: '2027-01-09', endDate: '2027-01-09', startsAt, endsAt, allDay: false, timePending: false, title: '甲船', location: '大佳', status: 'published', canEdit: false, detailUrl: '/dispatch' })) : []);

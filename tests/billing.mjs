@@ -246,6 +246,7 @@ await answer('four', { '2027-01-09': null });
 const steps = [];
 for (const date of dates) { await answer('four', { [date]: 'yes' }); steps.push(await owed('four')); }
 assert.deepEqual(steps, [200, 400, 600, 800, 1000, 1000]);
+assert.deepEqual((await answer('four', { [dates[0]]: 'yes' })).owed, { count: 1, total: 1000 }, '送出意願後回傳本人未繳合計供提醒，不影響送出');
 assert.equal(count('fee_entries', "member_id='m4'"), 1, '每賽季一筆應收');
 assert.equal((await feeOf('four', '冬季 練習費')).note, '6 日 × NT$ 200，本季上限 NT$ 1,000（暫定）');
 const training = await answer('four', { '2027-01-24': 'maybe', '2027-01-23': 'no', '2027-01-17': null }); // 三種不計費狀態

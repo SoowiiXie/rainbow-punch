@@ -23,7 +23,7 @@ window.rpBoats = (() => {
   function seat(boat, side, row) {
     const person = boat.seats.find(item => item.side === side && item.row === row);
     if (!person) return '<td class="boat-seat" data-empty>' + t('dispatch.empty') + '</td>';
-    return `<td class="boat-seat"${person.mine ? ' data-mine' : ''}><strong>${esc(person.name)}</strong>${person.mine ? '<span class="boat-me">' + t('dispatch.seat') + '</span>' : ''}<small>${kg(person.weight)}<br>${sides[person.preference] ?? t('common.not_set')}${person.other ? ' ' + t('dispatch.other_boat_2') : ''}</small></td>`;
+    return `<td class="boat-seat"${person.mine ? ' data-mine' : ''}><strong>${esc(person.name)}</strong> <span class="boat-kg">${kg(person.weight)}</span><small>${person.mine ? '<b>' + t('dispatch.seat') + '</b> · ' : ''}${sides[person.preference] ?? t('common.not_set')}${person.other ? ' ' + t('dispatch.other_boat_2') : ''}</small></td>`;
   }
 
   function detail(boat) {
@@ -34,7 +34,7 @@ window.rpBoats = (() => {
     return `${head}<p class="boat-mine">${t('dispatch.position_roles', { roles: boat.roles.map(role).join(punct.list) })}</p>
 ${boat.kind || boat.training ? `<p>${[boat.kind, boat.training].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
 <dl class="boat-staff"><div${boat.roles.includes('coach') ? ' data-mine' : ''}><dt>${t('common.coach')}</dt><dd>${esc(boat.coach || t('common.not_assigned_2'))}</dd></div><div${boat.roles.includes('helm') ? ' data-mine' : ''}><dt>${t('common.steerer')}</dt><dd>${boat.helm ? esc(boat.helm) + ` <small>${kg(boat.helm_weight)}</small>` : t('common.not_assigned_2')}</dd></div></dl>
-<table class="boat-table"><thead><tr><th scope="col">${t('common.left')}</th><th scope="col">${t('dispatch.row')}</th><th scope="col">${t('common.right')}</th></tr></thead><tbody>${Array.from({ length: boat.rows }, (_, index) => `<tr>${seat(boat, 'L', index + 1)}<th scope="row">${index + 1}</th>${seat(boat, 'R', index + 1)}</tr>`).join('')}</tbody></table>
+<div class="boat-plan"><i aria-hidden="true"></i><i aria-hidden="true"></i><table class="boat-table"><thead><tr><th scope="col">${t('common.left')}</th><th scope="col">${t('dispatch.row')}</th><th scope="col">${t('common.right')}</th></tr></thead><tbody>${Array.from({ length: boat.rows }, (_, index) => `<tr>${seat(boat, 'L', index + 1)}<th scope="row">${index + 1}</th>${seat(boat, 'R', index + 1)}</tr>`).join('')}</tbody></table></div>
 <dl class="boat-weights"><div><dt>${t('dispatch.left_side')}</dt><dd>${left} kg</dd></div><div><dt>${t('dispatch.right_side')}</dt><dd>${right} kg</dd></div><div><dt>${t('dispatch.difference')}</dt><dd>${difference > 0 ? '+' : ''}${difference} kg</dd></div><div><dt>${missing || helmMissing ? t('dispatch.known_total') : t('dispatch.total_2')}</dt><dd>${total} kg</dd></div></dl>
 <p><small>${missing ? t('dispatch.missing_person_has_no_weight_arent_2', { missing }) : ''}${t('dispatch.weights_from_when_lineup_was_published')}</small></p>`;
   }

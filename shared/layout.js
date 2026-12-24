@@ -72,7 +72,7 @@ function shell(title, body, path, script, viewer, t) {
 <meta property="og:type" content="website"><meta property="og:title" content="${shareTitle}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${publicSiteOrigin + path}">
 <meta property="og:image" content="${publicSiteOrigin}/team-logo.png">
-<meta name="theme-color" content="${path === '/central' ? '#171743' : '#102C49'}"><link rel="icon" type="image/png" href="/brand/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
+<meta name="theme-color" content="#0D1C2E"><link rel="icon" type="image/png" href="/brand/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icon-180.png"><meta name="apple-mobile-web-app-title" content="隊務">
 ${i18nScripts(t.language.code, path === '/central')}<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">${t('common.skip_main_content')}</a>
 <header class="top" data-level="${viewer}"><div class="wrap top-inner">

@@ -86,7 +86,7 @@ async function trainingSelfApi(request, env, url, method, account) {
   const now = timestamp();
   const today = taipeiToday(now);
   // 沒有連結隊員主檔：可以看公開的練習日，沒有本人意願、費用與出席，也不能填寫。
-  const view = async (from, to) => json({ member: memberId ? await currentMember(db, account).then(({ serial_no, nickname, name, active }) => ({ serial_no, nickname: nickname || name, active: Boolean(active), linked: true })) : { serial_no: null, nickname: account.username, active: false, linked: false },
+  const view = async (from, to, more = {}) => json({ ...more, member: memberId ? await currentMember(db, account).then(({ serial_no, nickname, name, active }) => ({ serial_no, nickname: nickname || name, active: Boolean(active), linked: true })) : { serial_no: null, nickname: account.username, active: false, linked: false },
     today, days: await memberTrainingDays(db, memberId, from, to), fees: memberId ? await memberSeasonFees(db, memberId, today, to) : [] });
   const defaults = [today.slice(0, 8) + '01', dateAdd(today, trainingRangeLimit)];
   if (url.pathname === '/api/me/training') {
@@ -112,7 +112,8 @@ async function trainingSelfApi(request, env, url, method, account) {
   const body = await bodyOf(request, 100000);
   requireValue(Object.keys(body).every(key => key === 'items'), 400, msg('training.some_these_fields_cant_filled_in'));
   await saveTrainingIntentions(db, account, requireMemberId(account), body.items);
-  return view(...defaults);
+  // 送出後的提醒用：財務算好的本人未繳合計。只是提醒，不影響能否送出；讀取失敗時不顯示。
+  return view(...defaults, { owed: await feeSummary(db, account.member_id).catch(() => null) });
 }
 
 // 待辦提醒：目前可以填、但還沒填的練習日。停用隊員不提醒。

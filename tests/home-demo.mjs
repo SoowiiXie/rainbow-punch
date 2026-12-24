@@ -87,8 +87,9 @@ let view = await home();
 assert.deepEqual([view.next_practice.state, view.next_practice.date, view.next_practice.starts, view.next_practice.boat], ['published', '2026-12-26', '07:00', '模擬甲船']);
 assert.deepEqual([view.pending_races, view.fees], [2, { count: 1, total: 600 }], '兩場待確認賽事、三次練習 600 元');
 assert.equal(view.next_practice.forecast_place?.name, '百齡', '天氣地點');
-assert.deepEqual(view.activities.items.map(item => [item.title.slice(4), item.kind, item.my_status, item.state]), [['新年迎新茶會', 'general', 'joined', 'open'], ['冬季聚餐', 'general', 'joined', 'open'], ['兩天一夜隊遊', 'general', null, 'open'], ['陸上體能工作坊', 'general', null, 'open'], ['春季龍舟錦標賽', 'race', null, 'open'], ['端午盃龍舟賽', 'race', null, 'open']]);
-for (const [index, item] of view.activities.items.entries()) {
+assert.deepEqual(view.activities.items.map(item => [item.title.slice(4), item.kind, item.my_status, item.state]), [['兩天一夜隊遊', 'general', null, 'open'], ['陸上體能工作坊', 'general', null, 'open'], ['春季龍舟錦標賽', 'race', null, 'open'], ['端午盃龍舟賽', 'race', null, 'open'], ['新年迎新茶會', 'general', 'joined', 'open'], ['冬季聚餐', 'general', 'joined', 'open']], '還沒回覆的在前');
+const titled = name => view.activities.items.find(item => item.title === '【模擬】' + name);
+for (const [index, item] of [...view.activities.items].sort((a, b) => a.start_date.localeCompare(b.start_date)).entries()) {
   const cover = await call(me, item.cover_url);
   assert.equal(cover.headers.get('Content-Type'), 'image/png');
   assert.equal(Number(cover.headers.get('Content-Length')), existing ? get('SELECT cover_size n FROM activities WHERE cover_key=?', demoImages[index + 1]).n : sizes[index + 1]);
@@ -100,6 +101,7 @@ assert.deepEqual([more.length, boat.name, boat.roles, boat.coach, boat.helm, boa
 assert.ok(boat.helm_weight > 0 && boat.seats.every(seat => seat.weight > 0));
 const calendar = async () => (await data(me, '/api/me/calendar?from=2026-12-01&to=2027-01-31')).entries;
 let entries = await calendar();
+assert.deepEqual(entries.filter(item => item.source === 'practice' && item.date < '2026-12-25').map(item => item.attendance), ['present', 'present', 'present', 'excused', 'present', 'present'], '過去的練習日帶出席結果');
 const states = () => entries.filter(item => item.source === 'practice' && item.date > '2026-12-25').map(item => item.status === 'cancelled' ? 'cancelled' : item.intention.response);
 assert.deepEqual(states(), ['yes', 'no', 'yes', 'maybe', 'cancelled', 'cancelled', 'yes', null, null, null, null, null], '四種意願與停練');
 assert.deepEqual(entries.filter(item => item.source !== 'practice').map(item => [item.source, item.date]), [['boat', '2026-12-26'], ['activity', '2027-01-02'], ['activity', '2027-01-08']], '活動只列已報名');
@@ -116,12 +118,12 @@ assert.equal((await data(captain, '/api/me/home')).pending_races, 2);
 // ---- 展示操作 ----
 const fill = async (date, response) => { const entry = (await calendar()).find(item => item.source === 'practice' && item.date === date); await data(me, '/api/me/training/intentions', { items: [{ day_id: entry.intention.day_id, response, version: entry.intention.version }] }, 'PUT'); return (await home()).fees.total; };
 assert.deepEqual([await fill('2027-01-17', 'yes'), await fill('2027-01-23', 'yes'), await fill('2027-01-24', 'yes'), await fill('2027-01-24', null), await fill('2027-01-23', null)], [800, 1000, 1000, 1000, 800], '每次 200，封頂 1,000');
-const trip = view.activities.items[2];
+const trip = titled('兩天一夜隊遊');
 const join = async (activity, status, option) => { const { activity: current } = await data(me, '/api/activities/' + activity.id); await data(me, '/api/me/activities/' + activity.id + '/registration', { status, version: current.my_version, ...(option ? { fee_option_id: option.id, fee_amount: option.amount } : {}) }, 'PUT'); view = await home(); entries = await calendar(); return [view.fees.total, view.pending_races, entries.some(item => item.key === 'activity:' + activity.id)]; };
 assert.deepEqual(await join(trip, 'joined', trip.fee.options.find(item => item.amount === 2400)), [3200, 2, true], '四人房 2,400 並進入行事曆');
 assert.deepEqual(await join(trip, 'declined'), [800, 2, false]);
-assert.deepEqual((await data(me, '/api/activities/' + view.activities.items[4].id)).activity.race.missing, [], '001 參賽資料齊全');
-const race = view.activities.items[4];
+assert.deepEqual((await data(me, '/api/activities/' + titled('春季龍舟錦標賽').id)).activity.race.missing, [], '001 參賽資料齊全');
+const race = titled('春季龍舟錦標賽');
 assert.deepEqual((await join(race, 'joined', race.fee.options[0])).slice(0, 2), [1300, 1], '賽事報名後待確認減一');
 await join(race, 'declined');
 for (const path of ['/api/admin/training/seasons', '/api/admin/dispatch/state', '/api/admin/activities', '/api/admin/fees', '/api/admin/notices', '/api/admin/member-profiles', '/api/admin/training/stats']) await call(captain, path);
@@ -153,7 +155,7 @@ if (!existing) {
   assert.equal(get("SELECT count(*) n FROM fee_entry_changes WHERE member_id='real-1'").n, 0);
   assert.ok(get('SELECT count(*) n FROM fee_entries WHERE fee_id=? AND amount_override>600', syntheticId('fee', 910)).n > 0, '合成隊員照常計費');
   // 現場以後台替展示活動新設收費：收費項目是新編號，仍要一併清除。
-  const free = view.activities.items[0], detail = (await data(captain, '/api/admin/activities/' + free.id)).activity;
+  const free = titled('新年迎新茶會'), detail = (await data(captain, '/api/admin/activities/' + free.id)).activity;
   await data(captain, '/api/admin/activities/' + free.id + '/fees', { mode: 'priced', version: detail.fee?.version ?? 1, options: [{ name: '現場新增', amount: 100 }] }, 'PUT');
   assert.equal(get("SELECT count(*) n FROM fee_items WHERE id NOT GLOB 'ffff2026-*'").n, 2);
   db.prepare("INSERT INTO notifications(account_id,type,title,body,target_url,event_key,created_at) VALUES ('real-account','activity.published','t','b',?,'k','t'),('real-account','other','t','b','/home','keep','t')").run('/activities?id=' + trip.id);

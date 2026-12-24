@@ -6,7 +6,8 @@
 
 - server.js：`calendarProviders` 來源清單、`calendarEntries()` 合併、`/api/me/calendar`。
 - export.js：Google 日曆連結與 ICS 檔。
-- component.js：可重用的月曆元件；page.js：`/calendar` 頁的外框。
+- component.js：可重用的月曆元件；page.js：`/calendar` 頁的外框。點日期以 `<dialog>` 小視窗顯示當天事項，按「參加／尚未確定／不參加」立即送出；備註另外儲存。`?date=` 會直接打開那一天。
+- 送出意願後，`PUT /api/me/training/intentions` 回傳的 `owed`（財務的 `feeSummary()`）大於 0 時，視窗內提醒本人未繳合計。只是提醒，不阻擋送出；行事曆事件本身仍不含欠費。
 - `shared/calendar-links.js`：「加入自己的行事曆」按鈕，行事曆與活動詳情共用。
 - 測試 `npm run test:calendar`。
 
@@ -36,6 +37,7 @@
   intention }                       // 只有練習有：day_id、response、note、version、state、opens_at、closes_at…
 ```
 
+- 練習另有 `attendance`：幹部完成確認後的本人出席結果（`present`／`no_show`／`excused`／`not_expected`），尚未確認為 null，不由意願推算。月曆上過去的練習日優先顯示它；沒有結果也沒填過意願時只寫「練習」。
 - 來源只回傳本人的事件，不得含其他隊員、體重、證號與欠費。`key` 必須固定且唯一，ICS 的 UID 由它產生。
 - 沒有日期的活動、未連結活動的舊賽事、未報名或已取消報名的活動都不出現。整場取消的活動仍顯示為已取消。
 - 單一來源失敗時其他照常顯示，並標示 `incomplete`。

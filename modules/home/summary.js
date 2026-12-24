@@ -23,10 +23,11 @@ async function nextPractice(db, memberId, now) {
   return unfilled ? { state: 'unfilled', count: unfilled } : { state: 'none' };
 }
 
-// 首頁活動：未結束的活動由近到遠；已取消的只有本人報名過才列。total 供「查看全部」顯示。
+// 首頁活動：開放中而本人還沒回覆的在前，其餘在後，各自由近到遠；已取消的只有本人報名過才列。total 供「全部活動」顯示。
 function homeActivities(activities, today) {
+  const waiting = item => Number(item.state === 'open' && !item.my_status);
   const items = activities.filter(item => !(item.start_date && (item.end_date ?? item.start_date) < today) && (item.state !== 'cancelled' || item.my_status === 'joined'))
-    .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
+    .sort((a, b) => waiting(b) - waiting(a) || (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
   return { items: items.slice(0, homeActivityLimit).map(({ description, translation, ...item }) => translation ? { ...item, translation: { title: translation.title, origin: translation.origin } } : item), total: items.length };
 }
 
