@@ -1,5 +1,5 @@
 // Web Push：網站關閉時，由瀏覽器廠商的推播服務喚醒裝置。
-// 推播不帶任何內容（沒有 payload），通知文字固定寫在 service-worker.js，因此隊名、事件與個資都不會離開本站。
+// 推播不帶任何內容（沒有 payload），手機收到後由 service-worker.js 向本站問是哪一類，只顯示中性的分類文字，因此隊名、事件與個資都不會離開本站。
 // 需要 Secret VAPID_PRIVATE_KEY（P-256 私鑰的 JWK，公鑰由此導出）；未設定時推播停用，其他功能照常。
 const pushDeviceLimit = 10;
 const pushTimeout = 5000;

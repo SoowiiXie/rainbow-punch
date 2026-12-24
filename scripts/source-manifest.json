@@ -16,6 +16,7 @@
     "modules/notifications/retention.js",
     "modules/notifications/push.js",
     "modules/notifications/push-test.js",
+    "modules/notifications/push-texts.js",
     "auth/login.js",
     "auth/line-login.js",
     "auth/avatar.js",

@@ -164,7 +164,8 @@ async function feeScheduledNotices(db, window) {
 
 ## 背景推播
 
-- **內容固定**：標題「隊務通知」、內文「您有一則新通知，請登入查看。」寫死在 service-worker.js。推播本身沒有內容，隊名、事件與個資不會傳給推播服務，也不會出現在鎖定畫面。不要為了「方便」把標題或內文放進推播。
+- **只寫是哪一類**（阿水，2026/12/24）：標題是 App 名稱「Punch」，內文例如「練習意願快截止了，記得填。」「繳費紀錄有更新，點開看看。」，五種語言在 `i18n/notifications.json` 的 `push_*`，由 push-texts.js 帶入 `/sw.js`。推播本身仍沒有內容，推播服務什麼都收不到；手機收到後由 service-worker.js 以登入身分讀 `/api/notifications`，只取最新一則的 `type`。已登出、連不到或超過 3 秒就顯示共用的「有一則新通知，點開看看。」，不會漏。
+- 文字不得有隊名、姓名、金額、活動名稱或船名。新增事件時，`type` 的前半不在 `pushTexts().kinds` 就會用共用那句。
 - 訂閱預設關閉；使用者在鈴鐺清單下方按「啟用這台裝置」才要求權限並安裝 Service Worker。每帳號最多 10 台，可停用單一或全部裝置。
 - **瀏覽器可能完全不回覆**：已安裝的 App 有時不跳權限詢問，`requestPermission()` 也不結束（2026/12/23，Samsung Internet）。push-client.js 的每一步都有期限：權限 8 秒後顯示指引並可再試，其餘 20 秒後顯示失敗代碼。新增步驟時請包在 `limited()` 內，不要直接等待。
 - 啟用流程的狀態由 push-client.js 的 `view()` 顯示；進行中時 `load()` 與 `sync()` 不動作，避免把剛建立、還沒存到伺服器的訂閱取消。
@@ -182,7 +183,7 @@ async function feeScheduledNotices(db, window) {
 - **收件人只取自 session**：請求帶任何欄位（例如 `account_id`）一律回 400。會送到本人所有已啟用的裝置。
 - **延遲約 10 秒**，讓使用者有時間關閉 App、鎖定螢幕。由該帳號的 `AccountRealtime` 物件設定一次 alarm，等待時照常休眠，關閉 App 也會送出；不使用 Cron 或計時器。
 - **每帳號每分鐘一次**：由同一個物件判斷，換裝置、重新登入或同時連按都算同一次。
-- 送出時走一般的 `notify()`：留下站內通知、更新已開啟的頁面並推播；鎖定畫面仍是固定的「隊務通知」。等待期間登出、停用帳號或關閉推播就不送。
+- 送出時走一般的 `notify()`：留下站內通知、更新已開啟的頁面並推播；鎖定畫面顯示「測試成功，這台裝置收得到通知。」。等待期間登出、停用帳號或關閉推播就不送。
 - 物件儲存空間只暫存帳號 id、時間與是否已送，滿一分鐘由第二次 alarm 刪除。
 - 用量：每次測試約 1 次請求、2 次 alarm 與少量讀寫，加上一則通知，都在免費方案內。
 
@@ -190,7 +191,7 @@ async function feeScheduledNotices(db, window) {
 
 ### PWA
 
-`/manifest.webmanifest`（shared/page-shell.js）：名稱「隊務」、灰藍色清單圖示（web/app/），由 `/home` 開啟。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；**Android 建議用 Chrome 安裝**：2026/12/23 在同一支 Galaxy S23 Ultra 上，Samsung Internet 安裝的 App 即使在手機設定允許通知，仍無法啟用推播；Chrome 安裝的可以啟用並實際收到。背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
+`/manifest.webmanifest`（shared/page-shell.js）：名稱「Punch」（阿水，2026/12/24；原為「隊務」）、隊徽拳頭的單色輪廓（web/app/，沒有彩虹與隊名），由 `/home` 開啟。換圖時把網址的 `?v=` 加一；Android 的 App 圖示由 Chrome 自行更新，可能要一天以上，iPhone 要刪除後重新加入主畫面。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；**Android 建議用 Chrome 安裝**：2026/12/23 在同一支 Galaxy S23 Ultra 上，Samsung Internet 安裝的 App 即使在手機設定允許通知，仍無法啟用推播；Chrome 安裝的可以啟用並實際收到。背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
 
 **無法完全隱藏網站身分**：未安裝成主畫面 App 而直接在瀏覽器啟用時，系統可能在通知上顯示網址 `rainbow-punch…workers.dev`；手機的通知設定、瀏覽器紀錄與多工畫面也可能看得到網址或網站畫面。要徹底避免，需改用不含隊名的網域。
 

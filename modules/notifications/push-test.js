@@ -34,5 +34,5 @@ async function pushTestAlarm(storage, env) {
   // 等待期間登出、停用帳號或關閉推播的，不再送出。
   if (!await pushDeviceCount(env.DB, item.account)) return;
   await notify(env, { accounts: [item.account], type: 'push.test', title: '測試通知',
-    body: '這是你自己傳送的測試。手機沒有跳出「隊務通知」時，請檢查手機的通知設定。', key: 'push.test:' + item.at });
+    body: '這是你自己傳送的測試。手機沒有跳出通知時，請檢查手機的通知設定。', key: 'push.test:' + item.at });
 }

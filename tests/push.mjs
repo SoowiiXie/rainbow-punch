@@ -290,13 +290,30 @@ const shown = [], opened = [];
 let windows = [];
 const self = { addEventListener: (name, handler) => { listeners[name] = handler; }, skipWaiting() {}, registration: { showNotification: async (...args) => { shown.push(args); } },
   clients: { claim: async () => {}, matchAll: async () => windows, openWindow: async url => { opened.push(url); } } };
-vm.runInNewContext(serviceWorker, { self });
+// 收到推播後只問本站最新一則是哪一類；answer 是那一刻的回應。
+const latest = (type, more = {}) => ({ ok: true, json: async () => ({ items: [{ type, title: '彩虹重擊 合成真名1', body: '欠費 500', read_at: null, ...more }] }) });
+let answer = async () => latest('push.test');
+const asked = [];
+vm.runInNewContext(serviceWorker, { self, fetch: async (...args) => { asked.push(args); return answer(); }, setTimeout: (work, delay, value) => { if (delay === 3000) setTimeout(work, 20, value); } });
 assert.deepEqual(Object.keys(listeners).sort(), ['activate', 'install', 'notificationclick', 'push'], '沒有 fetch 事件，不攔截也不快取任何回應');
 assert.doesNotMatch(serviceWorker.replace(/^\s*\/\/.*$/gm, ''), /caches|indexedDB|彩虹|rainbow|campaign/i);
 const fire = async (name, extra = {}) => { let work; listeners[name]({ waitUntil: promise => { work = promise; }, ...extra }); await work; };
 await fire('push', { data: { text: () => '彩虹重擊 合成真名1 欠費 500', json: () => ({ title: '彩虹重擊' }) } });
-assert.equal(shown[0][0], '隊務通知');
-assert.equal(shown[0][1].body, '您有一則新通知，請登入查看。');
+assert.deepEqual([shown[0][0], shown[0][1].body, shown[0][1].lang], ['Punch', '測試成功，這台裝置收得到通知。', 'zh-Hant-TW']);
+assert.equal(asked[0][0], '/api/notifications');
+for (const [type, body, tag] of [['practice.signup_opened', '可以填練習意願了，點開填寫。', 'notice-practice'], ['practice.closing', '練習意願快截止了，記得填。', 'notice-practice_closing'], ['practice.cancelled', '練習有取消或異動，點開看看。', 'notice-practice_changed'],
+  ['dispatch.published', '練習安排有更新，點開看看。', 'notice-dispatch'], ['activity.closing', '有活動快截止了，點開看看。', 'notice-activity_closing'], ['activity.published', '活動有新消息，點開看看。', 'notice-activity'],
+  ['race.enrolled', '比賽有新消息，點開看看。', 'notice-race'], ['fee.registered', '繳費紀錄有更新，點開看看。', 'notice-fee'], ['notice.published', '有新公告，點開看看。', 'notice-notice']]) {
+  answer = async () => latest(type); await fire('push');
+  assert.deepEqual([shown.at(-1)[1].body, shown.at(-1)[1].tag], [body, tag], type);
+}
+// 不認得、已讀、已登出、出錯或太慢，都還是要顯示一則共用文字。
+for (const [name, next] of Object.entries({ unknown: async () => latest('constructor.x'), read: async () => latest('fee.registered', { read_at: 't' }), empty: async () => ({ ok: true, json: async () => ({ items: [] }) }), signedOut: async () => ({ ok: false }), offline: async () => { throw new Error(); }, slow: () => new Promise(() => {}) })) {
+  const before = shown.length; answer = next; await fire('push');
+  assert.deepEqual([shown.length - before, shown.at(-1)[1].body, shown.at(-1)[1].tag], [1, '有一則新通知，點開看看。', 'notice'], name);
+}
+const english = await (await worker.fetch(new Request(origin + '/sw.js', { headers: { Cookie: 'rp_lang=en' } }), env)).text();
+assert.match(english, /Your payment record was updated/); assert.doesNotMatch(english, /隊務|點開/);
 assert.doesNotMatch(JSON.stringify(shown), /彩虹|rainbow|合成|500|campaign/i);
 await fire('notificationclick', { notification: { close() {} } });
 assert.deepEqual(opened, ['/home?notifications=1']);
@@ -309,7 +326,7 @@ assert.deepEqual([opened.length, messages[0].type], [1, 'notifications.open']);
 const manifestResponse = await call(null, '/manifest.webmanifest', { status: 200 });
 assert.match(manifestResponse.headers.get('Content-Type'), /application\/manifest\+json/);
 const manifest = await manifestResponse.json();
-assert.deepEqual([manifest.name, manifest.short_name, manifest.display, manifest.start_url], ['隊務', '隊務', 'standalone', '/home']);
+assert.deepEqual([manifest.name, manifest.short_name, manifest.display, manifest.start_url], ['Punch', 'Punch', 'standalone', '/home']);
 assert.doesNotMatch(JSON.stringify(manifest), /彩虹|rainbow|campaign/i);
 for (const src of [...manifest.icons.map(icon => icon.src), shown[0][1].icon, shown[0][1].badge, '/app/icon-180.png']) {
   const icon = await call(null, src, { status: 200 });
@@ -317,7 +334,7 @@ for (const src of [...manifest.icons.map(icon => icon.src), shown[0][1].icon, sh
 }
 const html = await (await call(null, '/home')).text();
 assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
-assert.match(html, /apple-mobile-web-app-title" content="隊務"/);
+assert.match(html, /apple-mobile-web-app-title" content="Punch"/);
 assert.match(html, /彩虹重擊/, '網站內原有品牌保留');
 // ---- 前端啟用流程：每一步都要有進度、結果或指引，不可無聲卡住 ----
 const clientSource = readFileSync(new URL('modules/notifications/push-client.js', root), 'utf8');
@@ -372,14 +389,14 @@ assert.deepEqual(page.calls, ['/api/push', 'ask'], '停在權限詢問，還沒�
 await page.push.load(); await page.push.sync('other');
 assert.deepEqual(page.calls, ['/api/push', 'ask'], '進行中重新整理清單不會干擾啟用');
 page.elapse(8000);
-assert.match(page.screens.at(-1), /還沒收到通知權限的回覆[\s\S]*「隊務」→「通知」[\s\S]*Chrome[\s\S]*data-push="enable">再試一次/);
+assert.match(page.screens.at(-1), /還沒收到通知權限的回覆[\s\S]*「Punch」→「通知」[\s\S]*Chrome[\s\S]*data-push="enable">再試一次/);
 assert.doesNotMatch(page.screens.at(-1), /disabled|aria-busy/, '可以再試一次');
 const retry = page.push.run('enable', page.changed);
 assert.equal(page.calls.filter(name => name === 'ask').length, 2);
 page.Notification.permission = 'granted'; page.visible();
 assert.deepEqual(await Promise.all([page.done, retry]), [false, true], '從手機設定允許後回來會自動繼續，且只完成一次');
 assert.equal(page.calls.filter(name => name === 'subscribe').length, 1);
-for (const [options, expected, excluded] of [[{ standalone: false }, /瀏覽器的網站通知設定/, /Safari/], [{ userAgent: 'Windows NT 10.0' }, /瀏覽器的網站通知設定/, /手機「設定」/], [{ userAgent: 'iPhone' }, /「通知」→「隊務」[\s\S]*Safari/, /Chrome/]]) {
+for (const [options, expected, excluded] of [[{ standalone: false }, /瀏覽器的網站通知設定/, /Safari/], [{ userAgent: 'Windows NT 10.0' }, /瀏覽器的網站通知設定/, /手機「設定」/], [{ userAgent: 'iPhone' }, /「通知」→「Punch」[\s\S]*Safari/, /Chrome/]]) {
   page = await pressed({ ask: never, ...options });
   page.elapse(8000);
   assert.match(page.push.view(), expected); assert.doesNotMatch(page.push.view(), excluded, '指引依裝置而不同');

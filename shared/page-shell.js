@@ -20,14 +20,15 @@ const viewerOf = account => !account || account.must_change ? 'guest' : isStaff(
 // 入口的顯示屬性：minimum 為最低身分；only 為 'guest' 時只給訪客看。登入狀態在頁面內改變時由 navigation.js 依同樣規則切換。
 const viewerAttribute = (viewer, minimum, only = false) => ` data-viewer="${only ? 'only-' : ''}${minimum}"${(only ? viewer === minimum : viewerLevels.indexOf(viewer) >= viewerLevels.indexOf(minimum)) ? '' : ' hidden'}`;
 
-// 加入主畫面後的名稱與圖示。刻意使用中性名稱，避免在手機上顯示隊伍身分；不要加入隊名、彩虹或吉祥物。
+// 加入主畫面後的名稱與圖示。刻意使用中性名稱，避免在手機上顯示隊伍身分；不要加入隊名或彩虹。圖示是隊徽的拳頭輪廓、單色（web/app/icon.svg），換圖時把 v 加一，已安裝的手機才會更新。
+const appName = 'Punch'; // 也是手機通知的標題
 const webManifest = {
-  id: '/home', name: '隊務', short_name: '隊務', lang: 'zh-Hant', start_url: '/home', scope: '/', display: 'standalone',
-  background_color: '#ffffff', theme_color: '#475569',
+  id: '/home', name: appName, short_name: appName, lang: 'zh-Hant', start_url: '/home', scope: '/', display: 'standalone',
+  background_color: '#ffffff', theme_color: '#14304d',
   icons: [
-    { src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' },
-    { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png' },
-    { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    { src: '/app/icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
+    { src: '/app/icon-512.png?v=2', sizes: '512x512', type: 'image/png' },
+    { src: '/app/icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 };
 
