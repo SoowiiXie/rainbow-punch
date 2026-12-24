@@ -4,11 +4,13 @@ async function noticesAdminSubmit(form, data, id, feedback) {
       case 'notice':
         data.pinned = Boolean(data.pinned);
         data.visible = Boolean(data.visible);
+        data.notify = Boolean(data.notify);
         {
           const { translate, ...fields } = data;
+          if (!fields.notify) delete fields.notify;
           const saved = await api('/admin/notices' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', fields);
           await showNotices();
-          message((id ? t('notices.notice_updated') : t('notices.notice_added')) + (translate ? t('translation.translating_now') : ''));
+          message((id ? t('notices.notice_updated') : t('notices.notice_added')) + (!fields.notify ? '' : saved.notified ? t('notices.notified_count', { count: saved.notified }) : t('notices.not_notified')) + (translate ? t('translation.translating_now') : ''));
           if (translate) void generateTranslations('notice', id || saved.id);
         }
         break;

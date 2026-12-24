@@ -77,7 +77,7 @@ async function api(request, env, url) {
   if (path.startsWith("/api/admin/dispatch/")) return dispatchApi(request, env, url, account);
   if (path === '/api/admin/activities' || path.startsWith('/api/admin/activities/')) return activityAdminApi(request, env, path, method, account);
   if (path.startsWith('/api/admin/training/')) return trainingAdminApi(request, env, path, method, account);
-  const response = await manage(request, db, path, method, account);
+  const response = await manage(request, env, path, method, account);
   const changed = method !== 'GET' && path.match(/^\/api\/admin\/accounts\/([a-f0-9-]{36})(?:\/|$)/);
   if (changed) await background(env, realtimeRecheck(env, changed[1]));
   return response;

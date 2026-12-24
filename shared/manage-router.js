@@ -1,8 +1,9 @@
-async function manage(request, db, path, method, account) {
+async function manage(request, env, path, method, account) {
+  const db = env.DB;
   const noticeCategories = path.match(/^\/api\/admin\/notices\/categories(?:\/([a-f0-9-]{36}))?$/);
   if (noticeCategories) return noticeCategoryApi(db, method, noticeCategories[1], method === 'GET' ? undefined : await bodyOf(request), account);
   const notices = path.match(/^\/api\/admin\/notices(?:\/([a-f0-9-]{36}))?$/);
-  if (notices) return manageNotices(db, method, notices[1], account, method === 'GET' ? undefined : await bodyOf(request));
+  if (notices) return manageNotices(db, method, notices[1], account, method === 'GET' ? undefined : await bodyOf(request), env);
   if (path === '/api/admin/today' && method === 'GET') return json(await staffToday(db, account));
   const links = path.match(/^\/api\/admin\/accounts\/([a-f0-9-]{36})\/(line|member)$/);
   if (links) return manageAccountLinks(request, db, method, links[1], links[2], account);

@@ -14,6 +14,8 @@ function noticeForm(notice = {}) {
 <label class="check"><input name="visible" type="checkbox" ${notice.visible ? 'checked' : ''}>${t('notices.show_notice')}</label></div>
 <small>${t('notices.active_notices_shown_chosen_audience_from')}</small>
 ${translationCheckbox()}
+<label class="check"><input name="notify" type="checkbox">${t('notices.notify_after_saving')}</label>
+<small>${t('notices.notify_hint')}</small>
 <div class="admin-actions"><button>${notice.id ? t('common.save_changes') : t('common.add_notice')}</button>
 ${notice.id ? '<button type="button" class="subtle" data-action="clear-notice">' + t('common.cancel_editing') + '</button>' : ''}</div></form>`;
 }

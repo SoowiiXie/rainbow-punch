@@ -110,6 +110,31 @@ await edit('幹部', { body: '修改' });
 assert.equal(noticeRow('幹部').viewer_scope, 'staff');
 await edit('公開', { viewer_scope: 'staff' });
 assert.deepEqual(await titles(visitor), ['既有公告']);
+// ---- 勾選才通知：看得到的人各一則；沒勾、還沒發布、隱藏或到期都不發 ----
+{
+  const sent = () => db.prepare("SELECT a.username,n.title,n.body,n.target_url FROM notifications n JOIN accounts a ON a.id=n.account_id WHERE n.type='notice.published' ORDER BY n.id").all().map(item => ({ ...item }));
+  const names = list => list.map(item => item.username).sort();
+  const active = where => db.prepare('SELECT username FROM accounts a WHERE active=1 AND ' + where + ' ORDER BY username').all().map(item => item.username);
+  const staff = active("role IN ('super','admin')");
+  const everyone = active("(role IN ('super','admin') OR EXISTS (SELECT 1 FROM dispatch_members m WHERE m.id=a.member_id AND m.active=1))");
+  assert.ok(everyone.length > staff.length);
+  await post({ title: '不通知' }); await post({ title: '不通知二', notify: false });
+  assert.deepEqual(sent(), [], '沒勾選不通知');
+  const created = await post({ title: '通知全隊', notify: true });
+  assert.equal(created.notified, everyone.length);
+  assert.deepEqual(names(sent()), everyone, '隊員與幹部各一則');
+  assert.deepEqual([sent()[0].title, sent()[0].body, sent()[0].target_url], ['新公告', '「通知全隊」', '/home?notice=' + created.id]);
+  await edit('通知全隊', { body: '小修改' });
+  assert.equal(sent().length, everyone.length, '編輯沒勾選不再通知');
+  assert.equal((await edit('通知全隊', { body: '重要修改', notify: true })).notified, everyone.length, '編輯勾選可再通知一次');
+  db.exec("DELETE FROM notifications WHERE type='notice.published'");
+  assert.equal((await post({ title: '通知幹部', viewer_scope: 'staff', notify: true })).notified, staff.length);
+  assert.deepEqual(names(sent()), staff, '幹部公告只通知幹部');
+  for (const fields of [{ publish_date: '2999-01-01' }, { visible: false }, { end_date: '2026-01-02' }]) assert.equal((await post({ title: '還看不到', notify: true, ...fields })).notified, 0);
+  await post({ title: '錯誤', notify: 'yes' }, 400);
+  assert.equal(sent().length, staff.length); assert.equal(noticeRow('錯誤'), undefined);
+  db.exec("DELETE FROM notifications WHERE type='notice.published'; DELETE FROM notices WHERE title IN ('不通知','不通知二','通知全隊','通知幹部','還看不到')");
+}
 // ---- 自動下架與歷史公告 ----
 {
   const day = offset => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10);
