@@ -63,7 +63,7 @@ ${member ? `${member.active ? '' : '<p class="home-inactive">' + t('home.member_
 
   // ---- 活動與繳費：要參加或要繳的做成圖卡；公告只要知道，另列在下面 ----
   const head = (title, link = '') => `<div class="home-head"><h2>${title}</h2>${link}</div>`;
-  const cardLimit = 6;
+  const cardLimit = 8;
   // 伺服器已把還沒回覆的活動排在前面；幹部指定的應繳款項（例如隊費）排最前。
   const dueCard = item => `<li><a class="news-card" data-kind="due" href="/fees?fee=${item.id}"><strong>${esc(item.name)}</strong><span class="news-amount">NT$ ${item.due.toLocaleString('en-US')}</span><span class="news-action" data-state="open">${t('fees.go_payments')}</span></a></li>`;
   function activityCard(item, member) {

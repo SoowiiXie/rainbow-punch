@@ -105,13 +105,13 @@ assert.equal(view.pending_races, 1, '只算開放中且沒有回覆的賽事');
 assert.match(view.reminders.find(item => item.key === 'races').items[0], /已報名賽事：尚缺/, '缺件留在提醒');
 assert.equal((await home('two')).pending_races, 3);
 
-// ---- 活動：最多六張、排序、已結束與取消、圖片與無圖 ----
+// ---- 活動：最多八張、排序、已結束與取消、圖片與無圖 ----
 activity(8, 'general', '昨日聚餐', { start_date: '2027-01-08' });
 activity(9, 'general', '今日聚餐', { start_date: '2027-01-09', description: '內部說明' });
 db.prepare("UPDATE activities SET cover_key='activity-covers/abcdef123456.png',cover_type='image/png',cover_size=9 WHERE id=?").run(uuid(209));
 activity(10, 'general', '日期未定');
 view = await home('one');
-assert.deepEqual([view.activities.items.map(item => item.title), view.activities.total], [['今日聚餐', '未回覆賽事', '日期未定', '已報名賽事', '不參加賽事', '尚未開放'], 7], '還沒回覆的在前，其餘由近到遠');
+assert.deepEqual([view.activities.items.map(item => item.title), view.activities.total], [['今日聚餐', '未回覆賽事', '日期未定', '已報名賽事', '不參加賽事', '尚未開放', '已截止'], 7], '還沒回覆的在前，其餘由近到遠');
 assert.match(view.activities.items[0].cover_url, /^\/api\/activities\//);
 assert.equal(view.activities.items[1].cover_url, null);
 assert.equal((await home('unlinked')).activities.total, 7);
@@ -180,9 +180,9 @@ assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar',
 ({ html, mounted } = await render(await home('one')));
 assert.match(html, /嗨，暱稱1[\s\S]*1\/16（六）[\s\S]*時間待公布/);
 assert.match(html, /待確認賽事<\/span><strong>1</); assert.match(html, /NT\$ 1,450/);
-// 活動與繳費：幹部指定的應繳款項最前，其次是要回覆的活動，最多六張；公告只在下面逐行列出，不佔圖卡。
+// 活動與繳費：幹部指定的應繳款項最前，其次是要回覆的活動，最多八張；公告只在下面逐行列出，不佔圖卡。
 const cards = [...html.matchAll(/class="news-card" data-kind="(\w+)"[\s\S]*?<strong>([^<]*)<\/strong>[\s\S]*?class="news-action" data-state="\w+">([^<]*)</g)].map(match => match.slice(1));
-assert.deepEqual(cards.map(([kind, title]) => kind + title).slice(0, 4), ['due隊費', 'due調整', 'general今日聚餐', 'race未回覆賽事']); assert.equal(cards.length, 6); assert.match(html, /news-amount">NT\$ 1,200</); assert.match(html, /href="\/fees\?fee=/);
+assert.deepEqual(cards.map(([kind, title]) => kind + title).slice(0, 4), ['due隊費', 'due調整', 'general今日聚餐', 'race未回覆賽事']); assert.equal(cards.length, 8); assert.match(html, /news-amount">NT\$ 1,200</); assert.match(html, /href="\/fees\?fee=/);
 assert.match(html, /活動與繳費[\s\S]*隊內公告<\/h2>[\s\S]*class="home-notice-row"/);
 assert.match(html, /全部活動（8）/); assert.match(html, /<img src="\/api\/activities\//); assert.match(html, /class="home-todo" href="\/race-entry"/); assert.doesNotMatch(html, /class="home-todo" href="\/fees"/);
 ({ html, mounted } = await render(await home('unlinked')));

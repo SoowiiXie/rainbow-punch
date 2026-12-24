@@ -1,6 +1,6 @@
 // 隊員首頁摘要：一次取回個人摘要、提醒、活動與公告，避免首頁發出多個請求。
 // 只讀取各模組既有的資料與判斷，不另外計算費用、意願或報名規則；船次、月曆與出席率由各自的元件載入。
-const homeActivityLimit = 6;
+const homeActivityLimit = 8;
 const homeForecastDays = 15; // Open-Meteo 預報含今天共 16 天
 
 // 下一次練習：已公布的本人船次（有確切時間）與填「參加」的練習日（時間待公布），取較早者。

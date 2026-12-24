@@ -40,7 +40,7 @@ async function activitiesAdminClick(action, id, button) {
   switch (action) {
     case 'activity-fee-add': button.closest('form').querySelector('[data-activity-fee-list]').insertAdjacentHTML('beforeend', activityFeeRow()); break;
     case 'activity-fee-remove': button.closest('[data-fee-option]').remove(); break;
-    case 'activity-open': Object.assign(activityState, { query: '', filter: 'joined', order: null }); await showActivity(id); break;
+    case 'activity-open': Object.assign(activityState, { query: '', filter: 'joined', order: null }); await showActivity(id); document.querySelector('#panel')?.scrollIntoView({ block: 'start' }); break; // 從長清單點進來時，回到這個活動的最上面。
     case 'activity-back': resetActivityView(); await showActivities(); break;
     case 'activity-status': {
       const notify = Boolean(button.closest('section').querySelector('input[name="notify"]')?.checked);
