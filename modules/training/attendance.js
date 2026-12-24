@@ -165,7 +165,7 @@ async function finalizeAttendance(db, account, dayId, body) {
 }
 
 // 隔天中午（台灣時間）自動完成：填參加或在船次名單上的人預設有到，教練只需要標記例外。由 worker 的 Cron 每 15 分鐘呼叫，與自動通知的開關無關，也不發通知。
-// 已取消、草稿賽季與沒有任何名單的日子不處理；臨時停練請取消練習。只補最近 14 天，更早的由幹部決定。
+// 已取消、草稿賽季與沒有任何名單的日子不處理；臨時停練不用操作，照樣算有到。只補最近 14 天，更早的由幹部決定。
 const attendanceAuto = { hours: 36, days: 14 }; // 練習日 00:00 起 36 小時＝隔天 12:00
 const attendanceSystem = Object.freeze({ id: null, username: 'system' });
 async function autoFinalizeAttendance(env) {
