@@ -126,6 +126,23 @@ assert.deepEqual((await data(me, '/api/activities/' + titled('春季龍舟錦標
 const race = titled('春季龍舟錦標賽');
 assert.deepEqual((await join(race, 'joined', race.fee.options[0])).slice(0, 2), [1300, 1], '賽事報名後待確認減一');
 await join(race, 'declined');
+// 採買：另一份可重複執行的 SQL；登記、統計、還原 001 都與手卡的數字相同。
+if (!existing) {
+  const orderSql = readFileSync(new URL('scripts/synthetic/demo-order.sql', root), 'utf8'), resetSql = readFileSync(new URL('scripts/synthetic/demo-reset-001.sql', root), 'utf8');
+  const paid = (await home()).fees.total;
+  db.exec(orderSql); db.exec(orderSql);
+  const gear = '/api/activities/ffff2026-0006-4000-8013-000000000907';
+  const report = async () => { const { people, count, total } = (await data(captain, gear.replace('/api/', '/api/admin/'))).orders; return [people, count, total]; };
+  assert.deepEqual(await report(), [12, 23, 22600]);
+  assert.equal(get("SELECT count(*) n FROM activity_registrations g JOIN fee_activities f ON f.activity_id=g.activity_id JOIN fee_entries e ON e.fee_id=f.fee_id AND e.member_id=g.member_id WHERE g.activity_id LIKE '%8013-000000000907' AND e.amount_override=g.fee_amount AND g.fee_amount=(SELECT sum(unit_price*quantity) FROM activity_order_lines l WHERE l.activity_id=g.activity_id AND l.member_id=g.member_id)").n, 12, '合計、明細與應收一致');
+  const { activity: order } = await data(me, gear);
+  const [shirt, paddle] = order.fee.items;
+  const lines = [{ item_id: shirt.id, size_id: shirt.sizes[1].id, quantity: 2 }, { item_id: paddle.id, size_id: paddle.sizes[1].id, quantity: 1 }];
+  await data(me, gear.replace('/api/', '/api/me/') + '/registration', { status: 'joined', version: 0, lines, fee_amount: 3700 }, 'PUT');
+  assert.deepEqual([(await home()).fees.total - paid, await report()], [3700, [13, 26, 26300]]);
+  db.exec(orderSql); assert.deepEqual(await report(), [13, 26, 26300], '重跑不影響現場登記');
+  db.exec(resetSql); assert.deepEqual([(await home()).fees.total, await report()], [600, [12, 23, 22600]], '還原 001');
+}
 for (const path of ['/api/admin/training/seasons', '/api/admin/dispatch/state', '/api/admin/activities', '/api/admin/fees', '/api/admin/notices', '/api/admin/member-profiles', '/api/admin/training/stats']) await call(captain, path);
 const translated = get("SELECT count(*) n FROM content_translations WHERE status='done' AND title IS NOT NULL").n;
 if (translated) for (const language of ['en', 'ja', 'th', 'ko']) assert.ok((await data(me, '/api/me/home', undefined, 'GET', language)).notices.some(item => item.translation), language);
