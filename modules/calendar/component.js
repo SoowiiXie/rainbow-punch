@@ -90,6 +90,7 @@ window.rpCalendar = (() => {
     function open(day) {
       selected = day;
       notice = null;
+      rpLiveRate.ensure();
       renderSheet();
       dialog.showModal();
     }
@@ -142,7 +143,7 @@ ${!data && notice ? `<div data-inline-status data-tone="${notice.tone}" role="st
       const owed = notice?.owed?.total ? `<div class="sheet-owed"><p>${t('calendar.still_owe_please_pay', { amount: 'NT$ ' + notice.owed.total.toLocaleString('en-US') })}</p><a class="button subtle" href="/fees">${t('fees.go_payments')}</a></div>` : '';
       const next = !notice?.filled ? '' : notice.next ? `<button type="button" class="sheet-next" data-calendar-next="${notice.next}">${t('calendar.next_unanswered_date', { date: dateLabel(notice.next) })}</button>` : `<p class="sheet-done">${t('calendar.all_answered')}</p>`;
       dialog.innerHTML = `<div class="sheet-head"><h2 id="calendar-sheet-title">${dateLabel(selected)}${selected === today ? ' ' + t('calendar.today') : ''}</h2><button type="button" class="sheet-close" data-calendar-close aria-label="${t('common.close')}">✕</button></div>
-<div role="status">${notice ? `<div data-inline-status data-tone="${notice.tone}">${esc(notice.text)}</div>${owed}${next}` : ''}</div>
+${data?.member.active && entries.some(entry => entry.source === 'practice' && entry.canEdit) ? rpLiveRate.markup() : ''}<div role="status">${notice ? `<div data-inline-status data-tone="${notice.tone}">${esc(notice.text)}</div>${owed}${next}` : ''}</div>
 ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(detail).join('') : '<p>' + t('calendar.nothing_planned_on_day') + '</p>'}`;
     }
 
@@ -170,9 +171,10 @@ ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(de
     async function save(entry, change) {
       dialog.querySelectorAll('button').forEach(button => { button.disabled = true; });
       try {
-        const { owed, days } = await api('/me/training/intentions', { items: [{ day_id: entry.intention.day_id, version: entry.intention.version, ...change }] });
+        const { owed, days, attendance } = await api('/me/training/intentions', { items: [{ day_id: entry.intention.day_id, version: entry.intention.version, ...change }] });
         notice = { tone: 'success', text: change.response ? t('calendar.answer_saved') : t('calendar.cleared_back_no_answer'), owed: change.response ? owed : null, filled: Boolean(change.response), next: unanswered(days)?.practice_date };
         draft = null;
+        rpLiveRate.update(attendance); // 存檔成功才更新出席率
         root.dispatchEvent(new CustomEvent('rp:intention', { bubbles: true })); // 供首頁更新摘要
       } catch (error) {
         notice = { tone: 'error', text: error.status ? error.message : t('calendar.cant_connect_so_isnt_saved_yet') };

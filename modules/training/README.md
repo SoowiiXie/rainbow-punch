@@ -8,7 +8,7 @@
 - self.js：本人 API、意願寫入 `saveTrainingIntentions()`、`memberTrainingDays()`、待辦提醒 `trainingReminder()`。
 - server.js：幹部 API、`practiceCandidates()`、通知。
 - attendance.js、attendance-admin.js：出席（見下方「出席」）。
-- stats.js：出席率統計；stats-view.js 共用畫面片段；stats-client.js 本人元件與 `/attendance` 頁；stats-admin.js 後台統計（見下方「出席率」）。
+- stats.js：出席率統計；stats-view.js 共用畫面片段；stats-client.js 本人元件與 `/attendance` 頁；live-rate.js 即時出席率的畫面與動畫；stats-admin.js 後台統計（見下方「出席率」）。
 - page.js、client.js：隊員頁 `/training`；admin.js、admin-actions.js：後台「訓練管理」。
 - 測試 `npm run test:training`、`npm run test:attendance`、`npm run test:attendance-stats`（固定時鐘，全部合成資料）。
 
@@ -122,7 +122,7 @@ await markAttendance(db, account, { date: '2027-01-09', memberId, status: 'no_sh
 
 | 指標 | 分子 | 分母 |
 |---|---|---|
-| 賽季出席率 | 本人實際出席日數（含臨時出席） | 期間內已完成確認且未取消的練習日數 |
+| 賽季出席率（後台畫面寫「已完成練習的出席率」，避免和隊員的「本季出席率」混淆） | 本人實際出席日數（含臨時出席） | 期間內已完成確認且未取消的練習日數 |
 | 應到出席率 | 應到且實際出席日數（不含臨時出席） | 本人應到日數（請假留在分母） |
 
 - **暫定口徑，只供訓練參考，不得用於參賽資格。** 新隊員原則上在每年兩個賽季開始前集中加入，因此**不需要個人出席率起算日欄位，維持現有公式**（阿水，2026/12/23）。特殊中途入隊與請假扣除由隊長、陳龍後續決定。程式不做推定；畫面與 API（`provisional: true`）都有標示。
@@ -157,12 +157,19 @@ await markAttendance(db, account, { date: '2027-01-09', memberId, status: 'no_sh
 { count: 8, days: 10, percent: 80, present: 5, planned: 3 } // present 已出席＋planned 會到＝count；分母為零時 percent 為 null；沒有進行中的賽季或未連結主檔時整個為 null
 ```
 
+畫面與動畫在 `live-rate.js`（`rpLiveRate`），首頁小卡、行事曆小視窗、`/training`、`/attendance` 共用同一份狀態：
+
+- `markup()` 產生圓環、數字與組成；`seed(資料, mark)` 是載入時直接顯示，不跑動畫；`update(資料)` 在儲存成功後呼叫，約 0.6 秒滾動並短暫顯示差距，畫面上每一處一起變。
+- 連續更新以最後一次為準；載入前先取 `mark()`，較舊的載入結果不會蓋掉剛儲存的。儲存失敗時不呼叫 `update()`，數字不動。
+- 支援 `prefers-reduced-motion`；讀屏只唸最後結果。測試 `npm run test:live-rate-view`。
+- `/attendance` 上方是所選期間的 `live`，下方「正式出席紀錄」只列已完成練習的天數；兩種正式百分比留在後台「出席統計」。
+
 前端不要自己計算。模擬阿海：起始 80%（8／10）→ 1/17 參加 81.8% → 1/23 參加 83.3% → 1/24 參加 84.6%；1/24 改不參加 76.9%。測試在 `tests/home-demo.mjs` 與 `tests/attendance-stats.mjs`。
 
 ### 7-7 隊員首頁重用
 
 ```js
-// 前端：另外載入 /attendance.js，把摘要放進指定元素。只顯示進行中賽季的賽季出席率與 /attendance 連結
+// 前端：另外載入 /attendance.js，把摘要放進指定元素。只顯示進行中賽季的即時出席率與 /attendance 連結
 void window.rpAttendance?.mount(root.querySelector('[data-home-attendance]'), { compact: true });
 // 或在 HTML 寫 <div data-my-attendance="compact"></div>，載入後自動顯示
 

@@ -168,6 +168,7 @@
     ],
     "calendarScript": [
       "shared/calendar-links.js",
+      "modules/training/live-rate.js",
       "modules/calendar/component.js"
     ],
     "activityScript": [
@@ -179,6 +180,7 @@
       "modules/activities/client.js"
     ],
     "attendanceScript": [
+      "modules/training/live-rate.js",
       "modules/training/stats-view.js",
       "modules/training/stats-client.js"
     ],
@@ -190,6 +192,7 @@
       "modules/home/member-home.js"
     ],
     "trainingScript": [
+      "modules/training/live-rate.js",
       "modules/training/client.js"
     ],
     "memberScript": [

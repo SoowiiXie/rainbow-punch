@@ -37,10 +37,11 @@ function attendancePeriodChange(form) {
   return Boolean(mode) && !['many', 'range'].includes(mode);
 }
 
-function attendanceStatCards({ stats, days }) {
+// rates 為 false 時只列天數，不列百分比。
+function attendanceStatCards({ stats, days }, { rates = true } = {}) {
   const { season_rate: season, expected_rate: expected } = stats;
   const card = (title, rate, detail, empty) => `<div class="attendance-rate"><h3>${title}</h3><strong>${attendancePercent(rate)}</strong><p>${rate.days ? detail : empty}</p></div>`;
-  return `<div class="attendance-rates">${card(t('training.season_attendance'), season, `${t('training.came_count_days_confirmed_day', { count: season.count, days: season.days })}`, t('training.no_confirmed_practice_in_period_yet'))}${card(t('training.expected_attendance'), expected, `${t('training.came_count_days_expected_day', { count: expected.count, days: expected.days })}`, t('training.no_expected_days_in_period'))}</div>
+  return `${rates ? `<div class="attendance-rates">${card(t('training.season_attendance'), season, `${t('training.came_count_days_confirmed_day', { count: season.count, days: season.days })}`, t('training.no_confirmed_practice_in_period_yet'))}${card(t('training.expected_attendance'), expected, `${t('training.came_count_days_expected_day', { count: expected.count, days: expected.days })}`, t('training.no_expected_days_in_period'))}</div>` : ''}
 <dl class="attendance-counts">${[[t('training.present'), t('training.present_day', { present: stats.present }) + (stats.extra ? t('training.incl_extra_walk_in', { extra: stats.extra }) : '')], [t('training.expected'), t('training.expected_day', { expected: stats.expected })], [t('training.expected_no_show'), t('training.no_show_day', { no_show: stats.no_show })], [t('training.excused'), t('training.excused_day', { excused: stats.excused })], [t('training.practices_not_confirmed_yet'), t('training.pending_day', { pending: days.pending })]].map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 }
 

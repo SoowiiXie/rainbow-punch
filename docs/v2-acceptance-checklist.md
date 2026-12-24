@@ -211,15 +211,15 @@
 
 | # | 功能 | 操作 | 前置條件 | 預期結果 | 帳號 | 自動 | 本機 | 正式站 | 實機 |
 |---|---|---|---|---|---|---|---|---|
-| 112 | [我的出席](https://rainbow-punch.e64009117.workers.dev/attendance) | 隊員登入，由「練習意願」頁按「我的出席」 | 105 | 預設進行中的賽季；顯示兩種出席率、各項天數與歷史 | 001 | ✓ | ✓ | — | 待驗 |
-| 113 | [算法說明](https://rainbow-punch.e64009117.workers.dev/attendance) | 展開「怎麼算」 | 112 | 說明清楚，標示暫定口徑 | 001 | ✓ | ✓ | — | 待驗 |
+| 112 | [我的出席](https://rainbow-punch.e64009117.workers.dev/attendance) | 隊員登入，由「練習意願」頁按「我的出席」 | 105 | 最上面是「本季出席率」與組成，和首頁相同；下面「正式出席紀錄」預設進行中的賽季，列出各項天數與歷史 | 001 | ✓ | ✓ | — | 待驗 |
+| 113 | [算法說明](https://rainbow-punch.e64009117.workers.dev/attendance) | 展開「怎麼算」 | 112 | 說明清楚，寫明只供參考、不代表參賽資格 | 001 | ✓ | ✓ | — | 待驗 |
 | 114 | [合併賽季與自訂日期](https://rainbow-punch.e64009117.workers.dev/attendance) | 選「合併多個賽季」，再選「自訂日期」 | 有兩個賽季 | 數字跟著期間改變；沒有可算的日期時顯示「—」 | 001 | ✓ | ✓ | — | 待驗 |
 | 115 | [沒有進行中的賽季](https://rainbow-punch.e64009117.workers.dev/attendance) | 結束賽季後開啟 | — | 顯示說明，仍可選其他賽季 | 001 | ✓ | — | — | 待驗 |
 | 116 | [更正後立即更新](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 更正或補登一人，再看他的統計 | 107 | 重新整理後數字已改變 | 阿水、001 | ✓ | — | — | 待驗 |
 | 117 | [取消與恢復](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 取消已完成的練習日，再恢復 | 108 | 取消後分母少一日，恢復後還原 | 阿水 | ✓ | — | — | 待驗 |
 | 118 | [全隊統計](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 按「出席統計」，切換期間 | 有 `training` 或超管 | 列出全隊兩種出席率；有未完成日期時提示 | 阿水 | ✓ | ✓ | — | 待驗 |
 | 119 | [搜尋與排序](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 搜尋暱稱；依出席率、未到、請假排序 | 118 | 沒有分母的人排在最後；手機沒有橫向捲動 | 阿水（S23 Ultra、iPhone、電腦） | ✓ | ✓（模擬） | — | 待驗 |
-| 120 | [單一隊員](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 點隊員查看歷史，再返回 | 118 | 與本人頁數字相同；返回後期間不變 | 阿水 | ✓ | ✓ | — | 待驗 |
+| 120 | [單一隊員](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 點隊員查看歷史，再返回 | 118 | 與本人頁「正式出席紀錄」相同；返回後期間不變 | 阿水 | ✓ | ✓ | — | 待驗 |
 | 121 | [權限](https://rainbow-punch.e64009117.workers.dev/central?admin=training) | 用只有排船權限的帳號查看 | — | 沒有「出席統計」按鈕 | 004 | ✓ | ✓ | — | 待驗 |
 
 ## 隊員首頁與導覽（7-7）

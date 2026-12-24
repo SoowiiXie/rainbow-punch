@@ -78,7 +78,7 @@ ${response ? `<label class="training-note">${t('common.time_limits_notes_optiona
     root.innerHTML = `<section class="admin-card"><h2>${member.linked ? '#' + String(member.serial_no).padStart(3, '0') + ' ' : ''}${esc(member.nickname)}</h2>
 ${member.active ? `<p>${open.length ? (unfilled ? t('training.can_answer_count_day_unfilled_still', { count: open.length, unfilled }) : t('training.can_answer_count_day_all_done', { count: open.length })) : t('training.no_practice_days_open_for_answers')}</p>`
       : '<p>' + (member.linked ? t('training.member_status_currently_inactive_can_view') : t('common.link_member_record_first')) + '</p>'}
-${(data.fees ?? []).map(feeText).join('')}
+${member.linked ? rpLiveRate.markup() : ''}${(data.fees ?? []).map(feeText).join('')}
 <p><small>${t('training.going_means_free_at_any_time')}</small></p>
 ${open.length > 1 ? `<div class="admin-actions"><button type="button" class="subtle" data-training="pick-mode" aria-pressed="${picking}">${picking ? t('training.finish_answering_in_bulk') : t('training.answer_several_days')}</button></div>
 ${picking ? `<div class="training-batch"><p>${t('training.tick_days_then_set_one_answer', { picked: '<span data-picked>' + picked.size + '</span>' })}</p><div class="admin-actions"><button type="button" class="subtle" data-training="pick-empty">${t('training.select_unanswered')}</button><button type="button" class="subtle" data-training="pick-all">${t('training.select_all')}</button><button type="button" class="subtle" data-training="pick-none">${t('training.clear_selection')}</button></div>
@@ -96,6 +96,7 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
       picked = new Set();
       picking = false;
       say(t('training.saved_answers_for_count_day', { count: items.length }));
+      rpLiveRate.update(data.attendance); // 送出成功才更新出席率
     } catch (error) {
       if (error.status !== 409) throw error;
       // 狀態已變更：重新載入並保留仍可送出的修改，請本人確認後再送。
@@ -160,7 +161,7 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
   window.addEventListener('beforeunload', event => { if (drafts.size) event.preventDefault(); });
 
   (async () => {
-    try { data = await api('/me/training'); render(); }
+    try { data = await api('/me/training'); rpLiveRate.seed(data.attendance); render(); }
     catch (error) {
       if (error.status) signedOut(error);
       else root.innerHTML = '<section class="admin-card"><p>' + t('common.couldnt_load_refresh') + '</p></section>';
