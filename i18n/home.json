@@ -15,6 +15,7 @@
   "home.couldnt_load_notices_refresh_later": ["公告暫時無法載入，請稍後重新整理。", "Couldn't load notices. Please refresh later.", "お知らせを読み込めませんでした。あとで再読み込みしてください。", "โหลดประกาศไม่ได้ กรุณารีเฟรชภายหลัง", "공지를 불러오지 못했습니다. 잠시 후 새로고침해 주세요."],
   "home.count_item_pay": ["{count} 筆待繳", "{count, item, items} to pay", "未払い {count} 件", "รอชำระ {count} รายการ", "{count}건 미납"],
   "home.dragon_boat_team": ["龍舟隊", "Dragon boat team", "ドラゴンボートチーム", "ทีมเรือมังกร", "드래곤보트 팀"],
+  "home.gather_at_time": ["{time} 集合", "Meet at {time}", "{time} 集合", "รวมพล {time}", "{time} 집합"],
   "home.havent_confirmed_any_practice_yet_count": ["還沒有確定參加的練習，有 {count} 日可以填寫意願", "You haven't confirmed any practice yet. {count, day is, days are} open for answers", "参加が決まった練習はまだありません。{count} 日分の参加予定を回答できます", "ยังไม่มีการซ้อมที่ยืนยันเข้าร่วม มี {count} วันที่ตอบได้", "아직 참가 확정한 훈련이 없습니다. {count}일에 응답할 수 있습니다"],
   "home.hi_name": ["嗨，{name}", "Hi, {name}", "こんにちは、{name}さん", "สวัสดี {name}", "안녕하세요, {name}님"],
   "home.live_view": ["現場", "Live", "現地", "ดูสด", "현장"],

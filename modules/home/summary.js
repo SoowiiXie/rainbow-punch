@@ -16,7 +16,7 @@ async function nextPractice(db, memberId, now) {
   const day = days.find(item => item.status === 'scheduled' && item.state !== 'season_closed' && item.response === 'yes' && !assigned.has(item.practice_date));
   if (boat && (!day || boat.practice.date <= day.practice_date)) {
     const { date, starts, ends, venue } = boat.practice;
-    return { state: 'published', date, starts, ends, venue, boat: boat.boat.name };
+    return { state: 'published', date, starts, ends, venue, boat: boat.boat.name, gather_at: boat.boat.gatherAt || null };
   }
   if (day) return { state: 'pending', date: day.practice_date, venue: day.venue };
   const unfilled = member?.active ? days.filter(item => item.state === 'open' && !item.response).length : 0;

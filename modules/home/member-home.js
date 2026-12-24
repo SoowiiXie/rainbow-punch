@@ -21,7 +21,7 @@ window.rpHome = (() => {
   function nextText(next) {
     if (!next) return '<p class="home-next">' + t('home.couldnt_load_next_practice') + '</p>';
     const line = {
-      published: () => `<strong>${dateLabel(next.date)} ${next.starts}–${next.ends}</strong><span>${esc(next.venue)}・${esc(next.boat)}</span><a href="/dispatch?date=${next.date}">${t('home.view_seats')}</a>`,
+      published: () => `<strong>${dateLabel(next.date)} ${next.starts}–${next.ends}</strong>${next.gather_at ? `<span class="home-gather">${t('home.gather_at_time', { time: esc(next.gather_at) })}</span>` : ''}<span>${esc(next.venue)}・${esc(next.boat)}</span><a href="/dispatch?date=${next.date}">${t('home.view_seats')}</a>`,
       pending: () => `<strong>${dateLabel(next.date)}</strong><span>${next.venue ? esc(next.venue) + '・' : ''}${t('common.time_announced')}</span>`,
       unfilled: () => `<span>${t('home.havent_confirmed_any_practice_yet_count', { count: next.count })}</span><a href="/training">${t('home.answer_now')}</a>`,
       none: () => '<span>' + t('home.no_practices_planned_right_now') + '</span>',

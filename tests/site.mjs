@@ -100,6 +100,15 @@ for (const [page, active] of [[home, '/official'], [await html('/'), '/official'
   assert.match(nav, /data-viewer="only-guest">登入／註冊<\/span><span data-viewer="member" hidden>隊員專區/);
 }
 
+// 隊員固定選單：訪客隱藏、後台沒有；同類頁面標示在同一格。
+for (const [path, current] of [['/home', '/home:page'], ['/training', '/calendar:true'], ['/race-entry', '/activities:true'], ['/dispatch', '/dispatch:page'], ['/members', '']]) {
+  const bar = (await html(path)).match(/<nav class="member-bar"([^>]*)>([\s\S]*?)<\/nav>/);
+  assert.match(bar[1], /data-viewer="member" hidden/, path);
+  assert.deepEqual([...bar[2].matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/calendar', '/activities', '/dispatch', '/fees']);
+  assert.equal([...bar[2].matchAll(/href="([^"]+)" aria-current="(\w+)"/g)].map(match => match[1] + ':' + match[2]).join(), current, path);
+}
+assert.doesNotMatch(await html('/central'), /member-bar/);
+
 // ---- 首頁服務卡片 ----
 const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
 const cards = [...services.matchAll(/<a class="portal-card" href="([^"]+)"( data-viewer="(\w+)"( hidden)?)>([\s\S]*?)<\/a>/g)];

@@ -113,7 +113,7 @@ const boatsAudit = (db, account, action, ids, expected) => sql(db, 'INSERT INTO 
 // 草稿與快照的業務內容是否相同；不含版本、配重等推導值。舊快照缺少的欄位視為空值。
 function publicationContent({ boat, practice }) {
   const list = (item, keys) => keys.map(key => item[key] ?? '');
-  return JSON.stringify([list(practice, ['date', 'venue', 'starts', 'ends', 'notes']), list(boat, ['name', 'rows', 'kind', 'training', 'coach', 'coachId', 'warmup', 'helm', 'helmId', 'helmWeight', 'helmPreference', 'notes']),
+  return JSON.stringify([list(practice, ['date', 'venue', 'starts', 'ends', 'notes']), list(boat, ['name', 'rows', 'kind', 'training', 'coach', 'coachId', 'gatherAt', 'warmupAt', 'warmup', 'helm', 'helmId', 'helmWeight', 'helmPreference', 'notes']),
     boat.seats.map(seat => [...list(seat, ['side', 'row', 'name', 'memberId', 'weight', 'preference', 'notes']), Boolean(seat.other)]).sort()]);
 }
 

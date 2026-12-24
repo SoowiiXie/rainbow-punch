@@ -71,7 +71,9 @@ function draftMetadata(boat) {
   ${input('training', t('dispatch.training_name'), boat.training, 'text', 'maxlength="100"')}
   ${input('coach', t('common.coach'), boat.coach, 'text', 'maxlength="100"')}
   <label>${t('dispatch.coachs_member_account_optional')}<select name="coachId">${memberOptions(boat.coachId, t('dispatch.no_match_e_g_guest_coach'))}</select></label>
-  ${input('warmup', t('dispatch.warm_up'), boat.warmup, 'text', 'maxlength="100"')}
+  ${input('gatherAt', t('dispatch.gather_time'), boat.gatherAt, 'time')}
+  ${input('warmupAt', t('dispatch.warm_up_time'), boat.warmupAt, 'time')}
+  ${input('warmup', t('dispatch.warm_up_lead'), boat.warmup, 'text', 'maxlength="100"')}
   ${input('helm', t('common.steerer'), boat.helm, 'text', 'maxlength="100"')}
   <label>${t('dispatch.steerers_member_account_optional')}<select name="helmId">${memberOptions(boat.helmId, t('dispatch.no_match_e_g_one_off'))}</select></label>
   ${input('helmWeight', t('dispatch.steerers_weight_kg'), boat.helmWeight, 'text', 'inputmode="decimal" placeholder="' + t('dispatch.blank_if_unknown') + '\"')}
@@ -118,7 +120,7 @@ function seatDataFrom(container) {
 function boatDataFrom(container) {
   const get = name => container.querySelector('[name="' + name + '"]').value;
   return { name: get('name'), rows: Number(get('rows')), kind: get('kind'), training: get('training'), coach: get('coach'), coachId: get('coachId'),
-    warmup: get('warmup'), helm: get('helm'), helmId: get('helmId'), helmWeight: get('helmWeight').trim(), helmPreference: get('helmPreference'), notes: get('notes'), seats: seatDataFrom(container) };
+    gatherAt: get('gatherAt'), warmupAt: get('warmupAt'), warmup: get('warmup'), helm: get('helm'), helmId: get('helmId'), helmWeight: get('helmWeight').trim(), helmPreference: get('helmPreference'), notes: get('notes'), seats: seatDataFrom(container) };
 }
 
 function warningsHere(container, warnings) {

@@ -328,4 +328,19 @@ const filter = options => plain(board.boardFilter(members, seated, options)).map
 assert.deepEqual([filter({ response: 'none' }), filter({ response: 'no' }), filter({ side: 'right' }), filter({ seated: 'no', max: '63' }), filter({ query: '#003' }), filter({ query: '小丁' }), filter({ sort: 'weight' }).at(-1)], [[4, 5, 9], [2], [2, 5], [2, 3], [3], [4], 5]);
 assert.equal(board.boardMismatch('L1', 'R>L'), true);
 assert.equal(board.boardPerson(board.boardRefresh(list, members.map(member => ({ ...member, weight: 80 })))[1], 'L1').weight, 80);
+// ---- 集合與暖身：同船隊員看得到，改時間會通知，時間格式與先後要正確 ----
+{
+  const day = { date: '2027-01-30', venue: '合成碼頭', starts: '07:00', ends: '08:30' };
+  await make('集合船', day, [seat('L', 1, 1)], { gatherAt: '06:40', warmupAt: '06:45', warmup: '阿教' });
+  await publish(['集合船']); clearNotices();
+  const seen = async () => { const [boat] = await mine('a1', '?from=2027-01-30&to=2027-01-30'); return [boat.gather_at, boat.warmup_at, boat.warmup]; };
+  assert.deepEqual(await seen(), ['06:40', '06:45', '阿教']);
+  const { id, version } = (await boats()).get('集合船');
+  for (const wrong of [{ gatherAt: '6點' }, { gatherAt: '25:00' }, { gatherAt: '06:50', warmupAt: '06:45' }]) await post('boats', { items: [{ id, version, ...wrong }] }, 400);
+  await post('boats', { items: [{ id, version, gatherAt: '06:30' }] });
+  assert.equal((await boats()).get('集合船').changed, true, '改集合時間算未公布的修改');
+  assert.deepEqual(await seen(), ['06:40', '06:45', '阿教'], '重新公布前隊員看到原本的時間');
+  await publish(['集合船']);
+  assert.deepEqual([await seen(), notices('a1').length], [['06:30', '06:45', '阿教'], 1]);
+}
 console.log('通過：隊員對應、重疊時段、跨船一致儲存、同船隔離、教練與舵手、公布與通知去重、練習取消、行事曆、出席契約、舊資料與 MCP 相容、排船板操作。');

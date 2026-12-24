@@ -64,6 +64,12 @@ function accountMenu(path, viewer, t) {
 ${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
+// 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。
+// 每格除了自己的頁面，也代表同類的頁面，例如練習意願與出席都算行事曆。
+const memberBarItems = [['/home', msg('common.home'), ['/home']], ['/calendar', msg('common.calendar'), ['/calendar', '/training', '/attendance']], ['/activities', msg('common.bar_events'), ['/activities', '/race-entry']], ['/dispatch', msg('common.bar_boats'), ['/dispatch']], ['/fees', msg('common.bar_fees'), ['/fees']]];
+const barHomeIcon = navIcon('<path d="m3.5 11 8.5-7 8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>');
+const memberBar = (path, viewer, t) => path === '/central' ? '' : `<nav class="member-bar" aria-label="${t('common.member_menu')}"${viewerAttribute(viewer, 'member')}><div class="wrap">${memberBarItems.map(([url, label, group]) => `<a href="${url}"${group.includes(path) ? ` aria-current="${url === path ? 'page' : 'true'}"` : ''}>${url === '/home' ? barHomeIcon : navIcons[url]}<span>${t(label)}</span></a>`).join('')}</div></nav>`;
+
 function shell(title, body, path, script, viewer, t) {
   const shareTitle = path === '/' ? '彩虹重擊 Rainbow Punch' : title;
   const description = t('common.rainbow_punch_dragon_boat_team_paddle');
@@ -88,7 +94,7 @@ ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, view
 <a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${lineNavIcon}LINE Bot</a></nav>
 <div class="notifications" data-notifications hidden><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="${t('common.notification_list')}" hidden></div></div>
-${languageMenu(path, viewer, t)}${accountMenu(path, viewer, t)}</div></header>
+${languageMenu(path, viewer, t)}${accountMenu(path, viewer, t)}</div></header>${memberBar(path, viewer, t)}
 ${body}${siteLoading(t('common.changing_page'), true)}<footer><div class="wrap footer-inner">
 <div class="footer-identity">
 <div class="brand">${teamMark}<span>© 2026 彩虹重擊 Rainbow Punch</span></div>

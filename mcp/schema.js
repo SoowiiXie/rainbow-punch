@@ -18,7 +18,7 @@ const mcpSeat = mcpObject({ row: mcpInt(1, 30), side: mcpEnum('L', 'R'), name: m
   weight: mcpWeight, preference: mcpMember.preference, other: mcpBool, notes: mcpString(300) }, ['row','side','name']);
 const mcpMemberLink = { type: ['string','null'], maxLength: 100, description: '對應的隊員主檔 id；null 表示只有文字姓名。' };
 const mcpBoat = { name: mcpString(100), rows: mcpInt(1,30), kind: mcpString(100), training: mcpString(100), coach: mcpString(100), coachId: mcpMemberLink,
-  warmup: mcpString(100), helm: mcpString(100), helmId: mcpMemberLink, helmWeight: mcpWeight, helmPreference: mcpMember.preference, notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
+  gatherAt: mcpString(5, '集合時間 HH:MM，可空白。'), warmupAt: mcpString(5, '暖身時間 HH:MM，可空白，不早於集合時間。'), warmup: mcpString(100, '帶暖身的人。'), helm: mcpString(100), helmId: mcpMemberLink, helmWeight: mcpWeight, helmPreference: mcpMember.preference, notes: mcpString(1200), practiceId: mcpId, practice: mcpObject(mcpPractice), seats: { type: 'array', items: mcpSeat, maxItems: 60 } };
 const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcpString(40, '公告分類名稱，須為後台啟用中的公告分類；不符時錯誤訊息會列出可用名稱。'), publish_date: mcpDate,
   end_date: { type: ['string','null'], maxLength: 10, description: '公告顯示到哪一天（YYYY-MM-DD，含當天），到期移到歷史公告；null 代表不自動下架。新增未指定時為一個月。' },
   audience: mcpString(20), viewer_scope: mcpEnum('public','member','staff'), link_url: mcpString(1500), link_label: mcpString(60), pinned: mcpBool, visible: mcpBool, location: mcpString(100),

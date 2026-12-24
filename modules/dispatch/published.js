@@ -25,7 +25,7 @@ function memberBoatView(publication, memberId) {
   const summary = { id: boat.id, date: practice.date, starts: practice.starts, ends: practice.ends, venue: practice.venue, name: boat.name,
     status: cancelled ? 'cancelled' : 'published', roles: boatRoles(publication, memberId) };
   if (cancelled) return summary;
-  return { ...summary, kind: boat.kind, training: boat.training, rows: boat.rows, coach: boat.coach, helm: boat.helm, helm_weight: boat.helmWeight, helm_preference: boat.helmPreference,
+  return { ...summary, kind: boat.kind, training: boat.training, rows: boat.rows, gather_at: boat.gatherAt || null, warmup_at: boat.warmupAt || null, warmup: boat.warmup || null, coach: boat.coach, helm: boat.helm, helm_weight: boat.helmWeight, helm_preference: boat.helmPreference,
     seats: boat.seats.map(({ side, row, name, weight, preference, other, memberId: id }) => ({ side, row, name, weight: weight ?? null, preference: preference ?? '', other: Boolean(other), mine: id === memberId })),
     weights: boat.weights };
 }
@@ -75,12 +75,12 @@ async function publishedBoatMembers(db, dates) {
 }
 
 const publicationLabel = ({ boat, practice }) => dateLabel(practice.date) + ' ' + practice.starts + '–' + practice.ends + ' ' + practice.venue + '「' + boat.name + '」';
-// 對某人有意義的內容：時段、地點、船名、教練、舵手與自己的位置；教練與舵手另看整船座位。其他人換位不打擾。
+// 對某人有意義的內容：時段、地點、集合與暖身時間、船名、教練、舵手與自己的位置；教練與舵手另看整船座位。其他人換位不打擾。
 const publicationSignature = (publication, memberId) => {
   const { boat, practice } = publication;
   const roles = boatRoles(publication, memberId);
   const leads = roles.includes('coach') || roles.includes('helm');
-  return JSON.stringify([practice.date, practice.starts, practice.ends, practice.venue, boat.name, boat.coach, boat.helm, roles, leads ? boat.seats.map(seat => seat.side + seat.row + seat.name).sort() : null]);
+  return JSON.stringify([practice.date, practice.starts, practice.ends, practice.venue, boat.name, boat.coach, boat.helm, boat.gatherAt ?? '', boat.warmupAt ?? '', roles, leads ? boat.seats.map(seat => seat.side + seat.row + seat.name).sort() : null]);
 };
 
 // changes：[{ before, after }]，為公布前後的有效快照（沒有則為 null）。同一次操作每人最多一則；過去的日期與已取消的練習不通知。

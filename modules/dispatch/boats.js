@@ -62,9 +62,12 @@ function boatData(body, members, keep = new Set()) {
   const [coach, coachId] = identity(shortText(body.coach, msg('common.coach')), body.coachId, 'coach', msg('common.coach'));
   const [helm, helmId] = identity(shortText(body.helm, msg('common.steerer')), body.helmId, 'helm', msg('common.steerer'));
   requireValue(!helmId || !roster.has('member:' + helmId), 400, msg('dispatch.helm_both_steerer_paddler', { helm }));
+  const clock = (value, label) => { const time = shortText(value, label); requireValue(!time || timeOk(time), 400, msg('dispatch.time_label_invalid', { label })); return time; };
+  const gatherAt = clock(body.gatherAt, msg('dispatch.gather_time')), warmupAt = clock(body.warmupAt, msg('dispatch.warm_up_time'));
+  requireValue(!gatherAt || !warmupAt || gatherAt <= warmupAt, 400, msg('dispatch.warm_up_before_gathering'));
   if (unlinked.length) warnings.push(msg('dispatch.count_person_isnt_matched_member_record', { count: unlinked.length, names: [...unlinked.slice(0, 5).map(item => item.name), ...(unlinked.length > 5 ? ['…'] : [])] }));
   return { details: { name, rows, kind: shortText(body.kind, msg('dispatch.boat_type')), training: shortText(body.training, msg('dispatch.training')),
-    coach, coachId, warmup: shortText(body.warmup, msg('dispatch.warm_up')), helm, helmId,
+    coach, coachId, gatherAt, warmupAt, warmup: shortText(body.warmup, msg('dispatch.warm_up_lead')), helm, helmId,
     helmWeight: decimalWeight(body.helmWeight, msg('common.steerer')), helmPreference: preferenceOf(body.helmPreference, msg('common.steerer')),
     notes: shortText(body.notes, msg('dispatch.boat_notes'), 1200) }, seats, warnings, unlinked };
 }

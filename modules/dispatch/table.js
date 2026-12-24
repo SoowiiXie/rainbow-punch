@@ -203,8 +203,8 @@ function parseBoatHeader(matrix, anchor, year, boundary, title, warnings) {
       result.ends = match[3].padStart(2, '0') + ':' + match[4];
       result.training = line.slice(0, match.index).trim();
     }
-    const coach = line.match(/教練\s*[:：]?\s*(.*?)(?=\s*熱身|$)/);
-    const warmup = line.match(/熱身(?:方式|負責人)?\s*[:：]?\s*(.+)$/);
+    const coach = line.match(/教練\s*[:：]?\s*(.*?)(?=\s*[熱暖]身|$)/);
+    const warmup = line.match(/[熱暖]身(?:方式|負責人)?\s*[:：]?\s*(.+)$/);
     if (coach?.[1]) result.coach = coach[1].trim();
     if (warmup?.[1]) result.warmup = warmup[1].trim();
     if (!result.venue && /^(場地|地點)/.test(line)) result.venue = line.replace(/^(場地|地點)\s*[:：]?\s*/, '');
