@@ -61,39 +61,34 @@ ${member ? `${member.active ? '' : '<p class="home-inactive">' + t('home.member_
   const reminders = ({ reminders: list, incomplete, fees }) => list.filter(({ key }) => key !== 'fees' || !fees).map(({ title, items, action }) => `<a class="home-todo" href="${esc(action.url)}"><strong>${esc(title)}</strong><small>${esc(items[0])}</small></a>`).join('') +
     (incomplete ? '<p>' + t('home.some_reminders_couldnt_loaded_refresh_later') + '</p>' : '');
 
-  // ---- 公告與活動：同一區圖卡，資料與後台仍分開 ----
+  // ---- 活動與繳費：要參加或要繳的做成圖卡；公告只要知道，另列在下面 ----
   const head = (title, link = '') => `<div class="home-head"><h2>${title}</h2>${link}</div>`;
   const cardLimit = 6;
-  // 要回覆的活動與置頂公告輪流排在前面，其次是其他公告，最後是已回覆或還不能報名的活動。
-  function newsItems(activities, notices) {
-    const waiting = activities.filter(item => item.state === 'open' && !item.my_status);
-    const pinned = notices.filter(item => item.pinned);
-    const first = Array.from({ length: Math.max(waiting.length, pinned.length) }, (_, index) => [waiting[index], pinned[index]]).flat().filter(Boolean);
-    return [...first, ...notices.filter(item => !item.pinned), ...activities.filter(item => !waiting.includes(item))].slice(0, cardLimit);
-  }
+  // 伺服器已把還沒回覆的活動排在前面；幹部指定的應繳款項（例如隊費）排最前。
+  const dueCard = item => `<li><a class="news-card" data-kind="due" href="/fees?fee=${item.id}"><strong>${esc(item.name)}</strong><span class="news-amount">NT$ ${item.due.toLocaleString('en-US')}</span><span class="news-action" data-state="open">${t('fees.go_payments')}</span></a></li>`;
   function activityCard(item, member) {
     const { title } = window.rpTranslation;
     const [label, state] = item.state === 'cancelled' ? [t('common.cancelled'), 'done'] : item.my_status === 'joined' ? ['✓ ' + t('common.registered'), 'joined'] : item.my_status === 'declined' ? [t('common.not_going'), 'done']
       : { open: member ? [t('home.sign_me_up'), 'open'] : [t('calendar.view_details'), 'open'], not_open: [t('activities.not_open_yet'), 'done'], closed: [t('activities.closed'), 'done'] }[item.state];
     return `<li><a class="news-card" data-kind="${item.kind}" href="/activities?id=${item.id}">${item.cover_url ? `<img src="${esc(item.cover_url)}" alt="" loading="lazy">` : ''}<strong>${esc(title(item))}</strong><small>${window.rpActivityCards.when(item)}</small><span class="news-action" data-state="${state}">${label}</span></a></li>`;
   }
-  const noticeCard = (item, index) => `<li><button type="button" class="news-card" data-kind="notice" data-home-notice="${index}" aria-haspopup="dialog"><strong>${esc(window.rpTranslation.title(item))}</strong><small>${esc(item.category)}</small><span class="news-action" data-state="read">${t('home.read_notice')}</span></button></li>`;
   const noticeMeta = item => esc([...(item.pinned ? [t('common.pinned')] : []), item.category, item.publish_date, scopes[item.viewer_scope] ?? t('home.public')].join(' · '));
   const noticeBody = item => `<p class="notice-body">${esc(window.rpTranslation.body(item, 'body'))}</p>${window.rpTranslation.note(item, 'body')}${item.link_url ? `<a class="button dark" href="${esc(item.link_url)}" target="_blank" rel="noopener noreferrer">${esc(item.link_label)}</a>` : ''}`;
   // 目前的公告一律逐則列出、不能收合，避免漏看；一則一行，點開是小視窗。
   const noticeRow = (item, index) => `<li><button type="button" class="home-notice-row" data-home-notice="${index}" aria-haspopup="dialog">${item.pinned ? `<span class="home-notice-pin">${t('common.pinned')}</span>` : ''}<strong>${esc(window.rpTranslation.title(item))}</strong><small>${dateLabel(item.publish_date)}</small></button></li>`;
   const notice = item => `<details class="home-notice"><summary><small>${noticeMeta(item)}</small><strong>${esc(window.rpTranslation.title(item))}</strong></summary>
 ${noticeBody(item)}</details>`;
-  function news({ activities, notices, past_notices: past, member }) {
-    const list = notices ?? [];
-    const items = newsItems(activities?.items ?? [], list);
-    const pages = Math.ceil(items.length / 2);
+  function events({ activities, dues, member }) {
+    const cards = [...(dues ?? []).map(dueCard), ...(activities?.items ?? []).map(item => activityCard(item, member))].slice(0, cardLimit);
+    const pages = Math.ceil(cards.length / 2);
     const link = activities ? `<a href="/activities">${t('home.all_activities_total', { total: activities.total })}</a>` : '';
-    return head(t('common.team_notice'), link) + (items.length ? `<ul class="home-news" tabindex="0" aria-label="${t('home.notices_activities_swipe_left_right')}">${items.map(item => list.includes(item) ? noticeCard(item, list.indexOf(item)) : activityCard(item, member)).join('')}</ul>
+    return head(t('home.activities_payments'), link) + (cards.length ? `<ul class="home-news" tabindex="0" aria-label="${t('home.activities_payments_swipe_left_right')}">${cards.join('')}</ul>
 ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: pages }, (_, index) => `<i${index ? '' : ' data-on'}></i>`).join('')}</div>
-<div class="home-slide"><button type="button" class="subtle" data-home-slide="-1" aria-label="${t('home.previous_items')}">‹</button><button type="button" class="subtle" data-home-slide="1" aria-label="${t('home.more_items')}">›</button></div>` : ''}` : activities && notices ? '<p>' + t('home.no_notices_activities_right_now') + '</p>' : '') +
-      (activities ? '' : '<p>' + t('home.couldnt_load_activities_refresh_later') + '</p>') + (notices ? '' : '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>') +
-      (list.length ? `<h3 class="home-notice-title">${t('home.current_notices_count', { count: list.length })}</h3><ul class="home-notice-rows">${list.map(noticeRow).join('')}</ul>` : '') +
+<div class="home-slide"><button type="button" class="subtle" data-home-slide="-1" aria-label="${t('home.previous_items')}">‹</button><button type="button" class="subtle" data-home-slide="1" aria-label="${t('home.more_items')}">›</button></div>` : ''}` : activities ? '<p>' + t('home.no_activities_payments_right_now') + '</p>' : '') +
+      (activities ? '' : '<p>' + t('home.couldnt_load_activities_refresh_later') + '</p>');
+  }
+  function notices({ notices: list, past_notices: past }) {
+    return head(t('common.team_notice')) + (!list ? '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>' : list.length ? `<ul class="home-notice-rows">${list.map(noticeRow).join('')}</ul>` : '<p>' + t('home.no_notices_right_now') + '</p>') +
       (past?.length ? `<details class="home-notice-list"><summary>${t('home.past_notices_count', { count: past.length })}</summary>${past.map(item => notice({ ...item, pinned: 0 })).join('')}</details>` : '');
   }
 
@@ -113,15 +108,21 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
     root.closest('main')?.classList.add('home-ready');
     // 手機依 data-order 由上而下；桌面分成左右兩欄。
     const card = (name, content) => `<section class="admin-card home-${name}">${content}</section>`;
-    root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('news', news(data))}
+    root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('news', events(data))}
+${card('notices', notices(data))}
 ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>'}</div>
-<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('attendance', head(t('home.seasons_attendance')) + '<div data-home-attendance></div>')}${card('features', features(member))}</div></div><dialog class="sheet" data-home-dialog></dialog>`;
+<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('attendance', '<div data-home-attendance></div>')}${card('features', features(member))}</div></div><dialog class="sheet" data-home-dialog></dialog>`;
     shownNotices = data.notices ?? [];
     void weather(root, data.next_practice);
     // 元件各自載入，單一元件失敗不影響其他區塊。
     void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false });
     void window.rpCalendar?.mount(root.querySelector('[data-home-calendar]'));
     void window.rpAttendance?.mount(root.querySelector('[data-home-attendance]'), { compact: true });
+    // 練習意願待辦：直接在首頁用月曆的小視窗逐日填；月曆還沒載入時照常前往練習意願頁。掛在 root，才會早於全站的換頁提示。
+    root.addEventListener('click', event => {
+      const calendar = event.target.closest('.home-todo[href="/training"]') && root.querySelector('[data-home-calendar]');
+      if (calendar?.querySelector('[data-calendar-dialog]')) { event.preventDefault(); calendar.dispatchEvent(new CustomEvent('rp:answer')); }
+    });
     // 在月曆改了意願後，下一次練習與提醒跟著更新。
     root.addEventListener('rp:intention', async () => {
       const next = await load().catch(() => null);

@@ -158,6 +158,10 @@ async function memberFeeApi(request,env,url,method,account) {
 async function feeSummary(db,memberId) {
   return feeTotals(await memberFees(db,memberId));
 }
+// 幹部直接指定應繳、本人還沒登記的款項（隊費、裝備等），首頁做成圖卡。活動與練習費各有自己的位置，不列。
+async function memberDues(db,memberId) {
+  return (await memberFees(db,memberId)).filter(item=>feeOwed(item)&&!item.source).map(({id,name,due})=>({id,name,due}));
+}
 async function feeReminder(db,memberId) {
   const items=(await memberFees(db,memberId)).filter(feeOwed);
   if(!items.length) return null;

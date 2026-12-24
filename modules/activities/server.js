@@ -54,7 +54,8 @@ async function activityApi(request, env, path, method, account) {
     requireValue(method === 'PUT', 405, msg('common.action_isnt_available_here'));
     await registerSelf(db, account, id, await bodyOf(request));
     await settleRaceData(env);
-    return json({ activity: await translatedActivity(db, id, memberId, t) });
+    // owed：財務算好的本人未繳合計，只供提醒，不影響報名。
+    return json({ activity: await translatedActivity(db, id, memberId, t), owed: await feeSummary(db, memberId).catch(() => null) });
   }
   requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   if (sub === 'cover') {

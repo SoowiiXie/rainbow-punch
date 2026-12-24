@@ -44,13 +44,13 @@ async function homeSummary(env, account, language) {
   const db = env.DB;
   const memberId = account.member_id ?? null;
   const now = timestamp();
-  const sources = { notices: visibleNotices(db, account).then(rows => withTranslations(db, 'notice', rows, language)), past_notices: pastNotices(db, account).then(rows => withTranslations(db, 'notice', rows, language)), activities: memberActivities(db, memberId, now).then(rows => withTranslations(db, 'activity', rows, language)), ...(memberId ? { fees: feeSummary(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
+  const sources = { notices: visibleNotices(db, account).then(rows => withTranslations(db, 'notice', rows, language)), past_notices: pastNotices(db, account).then(rows => withTranslations(db, 'notice', rows, language)), activities: memberActivities(db, memberId, now).then(rows => withTranslations(db, 'activity', rows, language)), ...(memberId ? { fees: feeSummary(db, memberId), dues: memberDues(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
   const [personal, ...results] = await Promise.allSettled([selfReminders(db, account), ...Object.values(sources)]);
   if (personal.reason) throw personal.reason;
   const values = Object.fromEntries(Object.keys(sources).map((key, index) => [key, results[index].value ?? null]));
   for (const { reason } of results) if (reason) console.error('Home section failed', reason.name, reason.message);
   const { activities } = values;
-  return { today: taipeiToday(now), account: { username: account.username, staff: isStaff(account) }, ...personal.value, fees: null, next_practice: null, ...values,
+  return { today: taipeiToday(now), account: { username: account.username, staff: isStaff(account) }, ...personal.value, fees: null, dues: null, next_practice: null, ...values,
     // 待確認賽事：開放報名中、本人還沒回覆。與「已報名但缺資料」不同，後者在提醒中。
     pending_races: memberId && activities ? activities.filter(item => item.kind === 'race' && item.state === 'open' && !item.my_status).length : null,
     activities: activities && homeActivities(activities, taipeiToday(now)) };

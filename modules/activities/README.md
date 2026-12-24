@@ -145,3 +145,9 @@ const events = await memberActivityEvents(db, memberId, '2027-03-01', '2027-03-3
 ## 翻譯（7-12）
 
 活動名稱與說明可由幹部產生四種語言的翻譯，見 [translation](../translation/README.md)。`title`、`description` 永遠是原文，畫面顯示用 `window.rpTranslation`；確認視窗以外的識別、報名、費用與日期都不使用譯文。分類、地點、方案名稱、行事曆與通知維持原文。權限與活動管理相同。
+
+## 報名頁（2026/12/24）
+
+- 賽事會列出本人在「我的資料」填過的內容供核對，按「確認送出」即完成，不再跳確認視窗；取消報名仍要確認。
+- 活動 API 只回欄位代號與名稱，**不夾帶個資**；內容由畫面向本人的 `/api/me` 取得。證號、地址與照片只標示「已提供」。
+- `PUT /api/me/activities/:id/registration` 另回 `owed`（本人未繳合計），報名後提醒用，不影響報名。

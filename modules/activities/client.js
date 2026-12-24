@@ -48,54 +48,78 @@ ${ended.length ? `<details class="member-optional"><summary>${t('activities.past
     return `<fieldset class="activity-fees"><legend>${t('activities.fee_options_choose_one_when_registering')}</legend>${item.fee.options.map(option => `<label class="check"><input type="radio" name="activity-fee" value="${esc(option.id)}" ${item.can_join ? '' : 'disabled'}><span>${esc(option.name)}</span><strong>${money(option.amount)}</strong></label>`).join('')}</fieldset>`;
   }
 
+  // 報名前核對用：本人在「我的資料」填過的內容，只在需要時向 /api/me 取得。證號、地址與照片只標示已提供。
+  let profile = null;
+  async function loadProfile(item) {
+    if (item.race && item.my_status !== 'joined' && !profile) profile = await api('/me').then(({ member }) => member).catch(() => null);
+  }
+  const ownValue = id => profile && ({ name: profile.name, nationality: profile.nationality && nationalityName(profile.nationality, i18nLanguage()), sex: { male: t('common.male'), female: t('common.female') }[profile.sex],
+    contact: profile.contact, emergency_name: profile.emergency_contact_name, emergency_phone: profile.emergency_contact_phone, birthday: profile.birthday }[id] || null);
+
+  // 送出前就把結果寫在按鈕上面，按一次即送出；多方案時隨選擇更新。
+  const chosenFee = item => {
+    const options = item.fee?.mode === 'priced' ? item.fee.options : [];
+    return options.length > 1 ? options.find(option => option.id === root.querySelector('[name="activity-fee"]:checked')?.value) : options[0];
+  };
+  const effect = item => {
+    const chosen = chosenFee(item);
+    return chosen ? t('activities.sending_registers_adds_amount', { amount: money(chosen.amount), name: esc(chosen.name) }) : t('activities.sending_registers');
+  };
+
   function registration(item) {
     if (!page.can_register) return '<p>' + t('activities.account_isnt_linked_member_record_so') + '</p>';
     if (item.state === 'cancelled') return `<p><strong>${t('activities.activity_was_cancelled')}</strong>${item.my_status === 'joined' ? t('activities.were_registered_dont_need_do_anything') : ''}</p>`;
     const missing = item.race?.missing ?? [];
     const current = { joined: '<p><strong>' + t('activities.registered') + '</strong></p>', declined: '<p>' + t('activities.chosen_not_going') + '</p>' }[item.my_status] ?? (item.state === 'open' ? '<p>' + t('activities.havent_answered_yet') + '</p>' : '');
-    const race = item.race && item.my_status !== 'joined' ? `<h3>${t('common.race_details')}</h3><ul class="activity-checks">${item.race.ready.map(label => `<li>✓ ${esc(label)}</li>`).join('')}${missing.map(label => `<li><strong>${t('activities.missing_label', { label: esc(label) })}</strong></li>`).join('')}</ul>
-<p><small>${t('activities.details_from_my_profile_already_filled')}</small></p>${missing.length && item.can_join ? `<p>${t('activities.once_complete_can_register')}</p><div class="admin-actions"><a class="button dark" href="/race-entry?activity=${item.id}">${t('activities.complete_my_details')}</a></div>` : ''}` : '';
+    const race = item.race && item.my_status !== 'joined' ? `<h3>${t('common.race_details')}</h3><dl class="activity-data">${item.race.ready.map(({ id, label }) => `<div><dt>${esc(label)}</dt><dd>${esc(ownValue(id) ?? t('activities.provided'))}</dd></div>`).join('')}${missing.map(label => `<div data-missing><dt>${esc(label)}</dt><dd>${t('activities.not_provided_yet')}</dd></div>`).join('')}</dl>
+<p><small>${t('activities.details_from_my_profile_already_filled')}</small> ${missing.length ? '' : `<a href="/race-entry?activity=${item.id}">${t('activities.edit_details')}</a>`}</p>${missing.length && item.can_join ? `<p>${t('activities.once_complete_can_register')}</p><div class="admin-actions"><a class="button dark" href="/race-entry?activity=${item.id}">${t('activities.complete_my_details')}</a></div>` : ''}` : '';
     const photo = item.race?.submitted ? '<p>' + t('common.submitted_to_organiser') + '</p>' : item.my_status === 'joined' && missing.length ? `<p>${t('activities.still_missing_later_remember_add', { later: missing.map(esc).join(punct.list) })}</p><div class="admin-actions"><a class="button subtle" href="/race-entry">${t('activities.add_now')}</a></div>` : '';
-    const buttons = [item.can_join && !missing.length && `<button type="button" data-activity="joined">${item.my_status === 'declined' ? t('activities.register_again') : t('activities.register')}</button>`,
+    const buttons = [item.can_join && !missing.length && `<button type="button" data-activity="joined">${t('activities.confirm_submit')}</button>`,
       item.can_decline && `<button type="button" class="subtle" data-activity="declined">${item.my_status === 'joined' ? t('activities.cancel_registration') : t('common.not_going')}</button>`].filter(Boolean).join('');
     const limits = [item.state === 'not_open' && t('activities.registration_opens_registration_opens_at', { registration_opens_at: timeLabel(item.registration_opens_at) }), t('activities.registration_closes_registration_closes_at', { registration_closes_at: timeLabel(item.registration_closes_at) }),
       item.modification_closes_at !== item.registration_closes_at && t('activities.can_cancel_register_again_until_modification_clo', { modification_closes_at: timeLabel(item.modification_closes_at) })].filter(Boolean).join(' · ');
-    return `${current}${feeSection(item)}${photo}${race}${buttons ? `<div class="admin-actions">${buttons}</div>` : item.state === 'closed' ? '<p>' + t('activities.its_too_late_change_contact_staff') + '</p>' : ''}<p><small>${limits}</small></p>${calendarLinks(item.export)}`;
+    return `${current}${feeSection(item)}${photo}${race}${item.can_join && !missing.length ? `<p data-activity-effect>${effect(item)}</p>` : ''}${buttons ? `<div class="admin-actions">${buttons}</div>` : item.state === 'closed' ? '<p>' + t('activities.its_too_late_change_contact_staff') + '</p>' : ''}<p><small>${limits}</small></p>${calendarLinks(item.export)}`;
   }
 
-  function renderDetail() {
+  function renderDetail(owed = null) {
     const item = page.activity;
-    root.innerHTML = `<article class="admin-card activity-detail">${cover(item)}<h2>${esc(shown.title(item))}</h2>${tags(item)}
+    root.innerHTML = `${owed?.total ? `<div class="sheet-owed"><p>${t('calendar.still_owe_please_pay', { amount: money(owed.total) })}</p><a class="button subtle" href="/fees">${t('fees.go_payments')}</a></div>` : ''}<article class="admin-card activity-detail">${cover(item)}<h2>${esc(shown.title(item))}</h2>${tags(item)}
 <p><strong>${when(item)}</strong>${item.venue ? '<br>' + esc(item.venue) : ''}</p>${shown.body(item, 'description') ? `<p class="notice-body">${esc(shown.body(item, 'description'))}</p>` : ''}${shown.note(item, 'description')}</article>
 <section class="admin-card"><h2>${t('activities.my_registration')}</h2>${registration(item)}</section><p><a href="/activities">${t('activities.all_activities')}</a></p>`;
   }
 
+  root.addEventListener('change', event => {
+    if (event.target.name === 'activity-fee') root.querySelector('[data-activity-effect]').innerHTML = effect(page.activity);
+  });
   root.addEventListener('click', async event => {
     const button = event.target.closest('button[data-activity]');
     if (!button) return;
     const { activity: next } = button.dataset;
     const item = page.activity;
     const options = next === 'joined' && item.fee?.mode === 'priced' ? item.fee.options : [];
-    const chosen = options.length > 1 ? options.find(option => option.id === root.querySelector('[name="activity-fee"]:checked')?.value) : options[0];
+    const chosen = options.length ? chosenFee(item) : undefined;
     if (options.length && !chosen) { say(t('activities.choose_fee_option_first'), 'warning'); root.querySelector('[name="activity-fee"]').focus(); return; }
-    const text = next === 'joined' ? (chosen ? t('activities.register_for_title_completes_registration_adds', { title: shown.title(item), amount: money(chosen.amount), name: chosen.name }) : t('activities.register_for_title_completes_registration', { title: shown.title(item) })) : item.my_status === 'joined' ? t('activities.cancel_registration_for_title', { title: shown.title(item) }) + (item.kind === 'race' ? t('activities.if_register_again_race_staff_will') + t('activities.cancel_may_clear_race_data') : '') + (item.my_fee?.amount ? t('activities.unpaid_fees_cancelled_if_already_reported') : '') : t('activities.answer_not_going_for_title', { title: shown.title(item) });
-    if (!confirm(text)) return;
+    // 取消報名會影響名單與費用，仍要再確認一次；報名與回覆不參加都可以再改，不多問。
+    if (next === 'declined' && item.my_status === 'joined' && !confirm(t('activities.cancel_registration_for_title', { title: shown.title(item) }) + (item.kind === 'race' ? t('activities.if_register_again_race_staff_will') + t('activities.cancel_may_clear_race_data') : '') + (item.my_fee?.amount ? t('activities.unpaid_fees_cancelled_if_already_reported') : ''))) return;
+    let owed = null;
     root.querySelectorAll('button').forEach(other => { other.disabled = true; });
     try {
-      Object.assign(page, await api('/me/activities/' + item.id + '/registration', { status: next, version: item.my_version, ...(chosen ? { fee_option_id: chosen.id, fee_amount: chosen.amount } : {}) }));
+      const result = await api('/me/activities/' + item.id + '/registration', { status: next, version: item.my_version, ...(chosen ? { fee_option_id: chosen.id, fee_amount: chosen.amount } : {}) });
+      page.activity = result.activity;
+      if (next === 'joined') owed = result.owed; else await loadProfile(page.activity);
       say(next === 'joined' ? t('activities.registered_2') : t('activities.updated_not_going'));
     } catch (error) {
       say(error.status ? error.message : t('activities.cant_connect_so_nothing_was_sent'), 'error');
       if (error.status) page = await api('/activities/' + item.id).catch(() => page);
     }
-    renderDetail();
+    renderDetail(owed);
     flash.scrollIntoView({ block: 'nearest' });
   });
 
   (async () => {
     try {
       page = await api('/activities' + (id ? '/' + encodeURIComponent(id) : ''));
-      if (id) renderDetail(); else renderList();
+      if (id) { await loadProfile(page.activity); renderDetail(); } else renderList();
     } catch (error) {
       const signIn = error.status === 401;
       root.innerHTML = `<section class="admin-card"><p>${signIn ? t('activities.log_in_see_team_activities') : error.status ? esc(error.message) : t('common.couldnt_load_refresh')}</p>

@@ -1,6 +1,7 @@
 {
   "calendar.activity_short": ["活動", "Event", "催し", "งาน", "활동"],
   "calendar.added_once_later_changes_wont_update": ["單次加入，日後的異動不會自動更新。", "Added once; later changes won't update automatically.", "1 回だけの追加です。以後の変更は自動では反映されません。", "เพิ่มครั้งเดียว การเปลี่ยนแปลงภายหลังจะไม่อัปเดตอัตโนมัติ", "한 번만 추가되며 이후 변경은 자동으로 반영되지 않습니다."],
+  "calendar.all_answered": ["可以填的練習都填好了。", "You've answered every open practice.", "受付中の練習はすべて回答済みです。", "ตอบครบทุกวันซ้อมที่เปิดรับแล้ว", "응답 가능한 훈련을 모두 답했습니다."],
   "calendar.answer_isnt_saved_yet_discard_change": ["備註尚未儲存，要放棄修改嗎？", "Your note isn't saved yet. Discard the change?", "備考がまだ保存されていません。変更を破棄しますか？", "หมายเหตุยังไม่ได้บันทึก ต้องการทิ้งการแก้ไขหรือไม่", "메모가 아직 저장되지 않았습니다. 변경을 취소할까요?"],
   "calendar.answer_saved": ["✓ 意願已儲存。", "✓ Answer saved.", "✓ 回答を保存しました。", "✓ บันทึกคำตอบแล้ว", "✓ 응답을 저장했습니다."],
   "calendar.attendance_record": ["出席紀錄：", "Attendance: ", "出席記録：", "บันทึกการเข้าซ้อม: ", "출석 기록: "],
@@ -22,6 +23,7 @@
   "calendar.missed_short": ["未到", "Missed", "欠席", "ขาด", "결석"],
   "calendar.my_answer": ["我的意願：", "My answer: ", "自分の回答：", "คำตอบของฉัน: ", "내 응답: "],
   "calendar.next_month": ["下個月", "Next month", "次の月", "เดือนถัดไป", "다음 달"],
+  "calendar.next_unanswered_date": ["下一個未填：{date} ›", "Next to answer: {date} ›", "次の未回答：{date} ›", "ยังไม่ตอบวันถัดไป: {date} ›", "다음 미응답: {date} ›"],
   "calendar.no_answer_short": ["未填", "None", "未回答", "รอตอบ", "미응답"],
   "calendar.not_going_short": ["不參加", "No", "不参加", "ไม่ไป", "불참"],
   "calendar.nothing_planned": ["沒有事項", "nothing planned", "予定なし", "ไม่มีรายการ", "일정 없음"],

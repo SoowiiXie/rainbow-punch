@@ -12,9 +12,10 @@ window.rpAttendance = (() => {
 
   function compactMarkup({ seasons, period, days, stats, linked }) {
     const season = seasons.find(item => item.id === period?.season_ids[0]);
-    if (!linked) return '<div class="attendance-compact"><strong>—</strong><p>' + t('common.link_member_record_first') + '</p><a href="/attendance">' + t('training.view_attendance') + '</a></div>';
-    if (!stats) return '<div class="attendance-compact"><p>' + t('training.no_season_running_right_now') + '</p><a href="/attendance">' + t('training.view_attendance') + '</a></div>';
-    return `<div class="attendance-compact"><h3>${t('training.attendance_esc_season_attendance', { attendance_esc: attendanceEsc(season.name) })}</h3><strong>${attendancePercent(stats.season_rate)}</strong><p>${stats.season_rate.days ? `${t('training.came_present_held_confirmed_day', { present: stats.present, held: days.held })}` : t('training.no_confirmed_practice_days_yet')}${days.pending ? `<br>${t('training.pending_more_not_confirmed_yet', { pending: days.pending })}` : ''}</p><p><small>${t('training.provisional_calculation_for_training_reference_o')}</small></p><a href="/attendance">${t('training.see_full_record_how_its_calculated')}</a></div>`;
+    const icon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13"/></svg>';
+    const note = !linked ? t('common.link_member_record_first') : !stats ? t('training.no_season_running_right_now') : !stats.season_rate.days ? t('training.no_confirmed_practice_days_yet') : t('training.came_present_held_provisional', { present: stats.present, held: days.held });
+    // 整張小卡可點，賽季名稱、待確認日數與算法都在 /attendance。
+    return `<a class="attendance-compact" href="/attendance"><h2>${icon}${t('home.seasons_attendance')}</h2><strong>${stats ? attendancePercent(stats.season_rate) : '—'}</strong><small>${note}</small></a>`;
   }
 
   function markup(data) {

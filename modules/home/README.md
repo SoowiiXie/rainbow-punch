@@ -16,8 +16,9 @@
 | 天氣與河道監控入口 | [river](../river/README.md) 的 `riverForecastPlace()`、`riverDayForecast()` | 日期在預報範圍（含今天共 16 天）且地點對得上監控地點才顯示；有船看練習時段，否則看全天。首頁不載入攝影機。只顯示天氣、溫度與降雨，右側「現場」按鈕進河道監控。Open-Meteo 授權要求在天氣旁附來源連結，**不能拿掉** |
 | 待確認賽事 | `memberActivities()` | 開放報名中且本人未回覆。已報名但缺資料屬於待辦提醒，兩者分開 |
 | 未繳費用 | fees 的 `feeSummary()` | 使用 `feeDue()`，含活動與練習費的自動應收，首頁不自行計算；點擊進入 `/fees` 明細 |
-| 待辦提醒 | reminders.js 的 `selfReminders()` | 與 LINE Bot 相同；每種一行，沒有待辦就不顯示。未繳費用已在摘要小卡，不重複列 |
-| 隊內公告（公告與活動圖卡） | notices 的 `visibleNotices()`、`memberActivities()` | 兩種資料只在畫面上合成一區，最多六張：要回覆的活動與置頂公告輪流在前，其次其他公告、其他活動。公告點開是小視窗，活動進活動頁。圖卡下方另外列出全部目前公告，一則一行、**不能收合**，避免漏看（阿水，2026/12/24）；只有已到期的歷史公告可收合。可見範圍不變。已取消的活動只有報名過才顯示 |
+| 待辦提醒 | reminders.js 的 `selfReminders()` | 與 LINE Bot 相同；每種一行，沒有待辦就不顯示。未繳費用已在摘要小卡，不重複列。點「練習意願待填」以月曆的小視窗逐日填（`rp:answer` 事件），不換頁 |
+| 活動與繳費（圖卡） | `memberActivities()`、fees 的 `memberDues()` | 要參加或要繳的都在這裡，最多六張：幹部指定而本人未登記的應繳款項（例如隊費）最前，其次還沒回覆的活動，再來其他活動。活動與練習費的自動應收不另做圖卡。已取消的活動只有報名過才顯示 |
+| 隊內公告 | notices 的 `visibleNotices()` | 只要知道的事。全部逐則列出、**不能收合**，置頂在前，點開是小視窗；只有已到期的歷史公告可收合。可見範圍不變。分區由阿水 2026/12/24 決定 |
 | 本週船次、行事曆、本季出席率 | `rpBoats`、`rpCalendar`、`rpAttendance` 的 `mount()` | 各元件自行取資料與處理空狀態 |
 
 - summary.js：`GET /api/me/home`，登入即可，只含本人資料。單一來源失敗時該欄為 `null`，其他照常。沒有連結隊員主檔的帳號沒有個人摘要，但首頁區塊與入口相同，由各元件顯示空狀態；行事曆仍列出公開的練習日。
@@ -34,7 +35,7 @@
 |---|---|
 | 首頁的區塊順序、標題、文字、按鈕 | `modules/home/member-home.js` 的 `mount()` 與各區塊函式 |
 | 首頁的顏色、間距、手機／桌面欄位 | `shared/site.css` 的「隊員首頁」段落 |
-| 公告與活動圖卡 | `member-home.js` 的 `newsItems()`（排序）、`activityCard()`、`noticeCard()`；site.css「公告與活動圖卡」 |
+| 活動與繳費圖卡、公告列 | `member-home.js` 的 `events()`、`activityCard()`、`dueCard()`、`notices()`；site.css「活動與繳費圖卡」 |
 | 摘要的背景照片 | `web/brand/home-hero.svg` 是暫代插畫。把船隊照片（WebP）放進 `web/brand/`，再改 site.css `.home-hero` 的檔名；深色漸層要保留。放在這裡的圖片不用登入就能開啟，照片須先取得入鏡者同意 |
 | 活動頁的卡片 | `modules/activities/cards.js`、site.css「活動卡片與封面」 |
 | 頁首、個人選單、頁尾 | `shared/layout.js`；樣式在 site.css「登入後的頁首」段落 |

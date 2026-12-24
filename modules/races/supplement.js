@@ -68,11 +68,12 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
 const ownMissing = (fields, files) => [...fields.filter(field => !field.value && field.profile_source && raceNeeds(field.field_id)).map(field => field.label), ...requiredRaceFiles.filter(kind => !files.includes(kind)).map(kind => raceFileLabels[kind])];
 const memberRaceFiles = async (db, memberId) => (await sql(db, "SELECT kind FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).all()).results.map(row => row.kind);
 // 本人的資料齊全程度，供活動報名頁顯示；報名時另由 requireRaceReady() 把關。
+// 活動回應只有欄位代號與名稱，不夾帶個資；報名頁要核對的內容由畫面另向本人的 /api/me 取得。
 async function memberRaceState(db, memberId, raceId) {
   const [row, files, submitted] = await Promise.all([sql(db, 'SELECT ' + raceProfileColumns + ' FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first(), memberRaceFiles(db, memberId),
     sql(db, "SELECT 1 FROM race_entries WHERE race_id=? AND member_id=? AND processing_status='confirmed'", raceId, memberId).first()]);
   const { fields } = entryFieldState(row, { groups_json: '[]' });
-  return { submitted: Boolean(submitted), ready: [...fields.filter(field => field.profile_source && field.value && raceNeeds(field.field_id)).map(field => field.label), ...requiredRaceFiles.filter(kind => files.includes(kind)).map(kind => raceFileLabels[kind])], missing: submitted ? [] : ownMissing(fields, files) };
+  return { submitted: Boolean(submitted), ready: [...fields.filter(field => field.profile_source && field.value && raceNeeds(field.field_id)).map(field => ({ id: field.field_id, label: field.label })), ...requiredRaceFiles.filter(kind => files.includes(kind)).map(kind => ({ id: kind, label: raceFileLabels[kind] }))], missing: submitted ? [] : ownMissing(fields, files) };
 }
 
 // 已送件的賽事不再檢查缺件：資料可能已依本人選擇清除。

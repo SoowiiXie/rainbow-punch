@@ -30,6 +30,7 @@
   "admin.create_charges_for_registered_members": ["為已報名者建立應收", "Create charges for registered members", "申込済みメンバーへの請求を作成", "สร้างยอดเรียกเก็บสำหรับผู้ที่สมัครแล้ว", "신청자 청구 생성"],
   "admin.create_super_admin": ["建立超級管理員", "Create super admin", "スーパー管理者を作成", "สร้างผู้ดูแลระบบสูงสุด", "최고 관리자 만들기"],
   "admin.create_timed_link_for_member": ["產生隊員限時連結", "Create timed link for member", "メンバーの期限付きリンクを作成", "สร้างลิงก์มีกำหนดเวลาให้สมาชิก", "팀원용 기한 링크 만들기"],
+  "admin.current_name": ["目前：{name}", "Now: {name}", "現在：{name}", "ตอนนี้: {name}", "현재: {name}"],
   "admin.deactivate_account": ["停用帳號", "Deactivate account", "アカウントを無効化", "ปิดใช้งานบัญชี", "계정 사용 중지"],
   "admin.delete_activity_draft": ["刪除活動草稿", "Delete activity draft", "イベントの下書きを削除", "ลบร่างกิจกรรม", "활동 초안 삭제"],
   "admin.delete_lineup_draft": ["刪除排船草稿資料", "Delete lineup draft", "配艇の下書きを削除", "ลบร่างการจัดเรือ", "배 편성 초안 삭제"],

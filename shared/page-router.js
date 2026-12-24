@@ -49,7 +49,7 @@ async function page(url, env, request) {
     csp += "; img-src 'self' https://*.line-scdn.net";
     script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
   } else if (path === '/river') {
-    content = riverPage(cameras, url.origin, t);
+    content = riverPage(cameras, url.origin, viewer, t);
     title = t('common.river_cams');
     connect += ' https://api.open-meteo.com';
     script = '<script src="/river.js" defer></script>';

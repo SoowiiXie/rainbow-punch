@@ -1,5 +1,5 @@
 function feePage(t) {
-  return `<main id="main" class="section wrap fee-page"><div class="section-head"><h1 id="fee-title">${t('common.member_payments')}</h1></div>
+  return `<main id="main" class="section wrap member-page fee-page"><p class="page-back"><a href="/home">${t('common.back_member_home')}</a></p><h1 id="fee-title">${t('common.member_payments')}</h1>
 <section class="admin-card fee-card"><div class="admin-form">
 <p id="fee-member"></p>
 <p id="fee-status" role="status" aria-live="polite">${t('common.loading')}</p>

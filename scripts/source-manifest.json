@@ -171,6 +171,7 @@
     ],
     "activityScript": [
       "shared/calendar-links.js",
+      "modules/members/nationality.js",
       "modules/translation/display.js",
       "modules/activities/cards.js",
       "modules/activities/client.js"

@@ -140,11 +140,26 @@ ${!data && notice ? `<div data-inline-status data-tone="${notice.tone}" role="st
     function renderSheet() {
       const entries = on(selected);
       const owed = notice?.owed?.total ? `<div class="sheet-owed"><p>${t('calendar.still_owe_please_pay', { amount: 'NT$ ' + notice.owed.total.toLocaleString('en-US') })}</p><a class="button subtle" href="/fees">${t('fees.go_payments')}</a></div>` : '';
+      const next = !notice?.filled ? '' : notice.next ? `<button type="button" class="sheet-next" data-calendar-next="${notice.next}">${t('calendar.next_unanswered_date', { date: dateLabel(notice.next) })}</button>` : `<p class="sheet-done">${t('calendar.all_answered')}</p>`;
       dialog.innerHTML = `<div class="sheet-head"><h2 id="calendar-sheet-title">${dateLabel(selected)}${selected === today ? ' ' + t('calendar.today') : ''}</h2><button type="button" class="sheet-close" data-calendar-close aria-label="${t('common.close')}">✕</button></div>
-<div role="status">${notice ? `<div data-inline-status data-tone="${notice.tone}">${esc(notice.text)}</div>${owed}` : ''}</div>
+<div role="status">${notice ? `<div data-inline-status data-tone="${notice.tone}">${esc(notice.text)}</div>${owed}${next}` : ''}</div>
 ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(detail).join('') : '<p>' + t('calendar.nothing_planned_on_day') + '</p>'}`;
     }
 
+    const unanswered = days => days?.find(day => day.state === 'open' && !day.response);
+    // 換到某一天的小視窗，跨月時先載入該月。
+    async function goTo(day) {
+      draft = null;
+      notice = null;
+      selected = day;
+      if (!day.startsWith(month)) { month = day.slice(0, 7); await load(); }
+      if (dialog.open) { renderSheet(); dialog.scrollTo({ top: 0 }); } else open(day);
+    }
+    // 首頁的待辦按下後，從第一個還沒填的練習日開始逐日填。
+    root.addEventListener('rp:answer', async () => {
+      const first = await api('/me/training').then(({ days }) => unanswered(days)).catch(() => null);
+      if (first) await goTo(first.practice_date); else location.href = '/training';
+    });
     // 有未儲存的備註時先確認，避免關閉視窗就消失。
     function leave() {
       if (draft && !confirm(t('calendar.answer_isnt_saved_yet_discard_change'))) return false;
@@ -155,8 +170,8 @@ ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(de
     async function save(entry, change) {
       dialog.querySelectorAll('button').forEach(button => { button.disabled = true; });
       try {
-        const { owed } = await api('/me/training/intentions', { items: [{ day_id: entry.intention.day_id, version: entry.intention.version, ...change }] });
-        notice = { tone: 'success', text: change.response ? t('calendar.answer_saved') : t('calendar.cleared_back_no_answer'), owed: change.response ? owed : null };
+        const { owed, days } = await api('/me/training/intentions', { items: [{ day_id: entry.intention.day_id, version: entry.intention.version, ...change }] });
+        notice = { tone: 'success', text: change.response ? t('calendar.answer_saved') : t('calendar.cleared_back_no_answer'), owed: change.response ? owed : null, filled: Boolean(change.response), next: unanswered(days)?.practice_date };
         draft = null;
         root.dispatchEvent(new CustomEvent('rp:intention', { bubbles: true })); // 供首頁更新摘要
       } catch (error) {
@@ -187,7 +202,7 @@ ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(de
       if (event.target === dialog) { if (leave()) dialog.close(); return; } // 點視窗外面
       const button = event.target.closest('button');
       if (!button || !root.contains(button)) return;
-      const { calendarDay, calendarStep, calendarToday, calendarResponse, calendarSave, calendarClear, calendarClose } = button.dataset;
+      const { calendarDay, calendarStep, calendarToday, calendarResponse, calendarSave, calendarClear, calendarClose, calendarNext } = button.dataset;
       if (calendarStep || calendarToday !== undefined) {
         month = calendarStep ? nextMonth(Number(calendarStep)) : today.slice(0, 7);
         selected = month === today.slice(0, 7) ? today : month + '-01';
@@ -198,7 +213,8 @@ ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(de
       } else if (calendarDay) {
         open(calendarDay);
         if (!calendarDay.startsWith(month)) { month = calendarDay.slice(0, 7); await load(); }
-      } else if (calendarClose !== undefined) { if (leave()) dialog.close(); }
+      } else if (calendarNext) { if (leave()) await goTo(calendarNext); }
+      else if (calendarClose !== undefined) { if (leave()) dialog.close(); }
       else if (calendarResponse) await answer(entryOf(button), calendarResponse);
       else if (calendarSave !== undefined) await answer(entryOf(button), entryOf(button).intention.response);
       else if (calendarClear !== undefined && confirm(t('calendar.clear_answer_for_day'))) await save(entryOf(button), { response: null });

@@ -124,6 +124,7 @@ const owe = (n, member, { paid = null, override = null } = {}) => db.prepare("IN
 fee(80, '隊費', 1200); fee(81, '已繳', 500); fee(82, '自願', 600, 'voluntary'); fee(83, '停用', 300, 'required', 0); fee(84, '免繳', 100); fee(85, '調整', 900);
 owe(80, 'm1'); owe(81, 'm1', { paid: 't' }); owe(82, 'm1'); owe(83, 'm1'); owe(84, 'm1', { override: 0 }); owe(85, 'm1', { override: 250 }); owe(80, 'm2');
 assert.deepEqual([(await home('one')).fees, (await home('two')).fees], [{ count: 2, total: 1450 }, { count: 1, total: 1200 }], '自願、已繳、停用與免繳都不算');
+assert.deepEqual((await home('one')).dues.map(item => [item.name, item.due]), [['隊費', 1200], ['調整', 250]], '圖卡只列本人未登記的指定款項');
 
 // ---- 公告範圍；單一來源失敗不影響其他 ----
 for (const [scope, title, pinned] of [['public', '公開公告', 0], ['member', '隊內公告', 1], ['staff', '幹部公告', 0]]) db.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES (?,?,'內容','其他','2027-01-01',?,1,'t','t','t','t','shared',?)").run(scope, title, pinned, scope);
@@ -179,18 +180,19 @@ assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar',
 ({ html, mounted } = await render(await home('one')));
 assert.match(html, /嗨，暱稱1[\s\S]*1\/16（六）[\s\S]*時間待公布/);
 assert.match(html, /待確認賽事<\/span><strong>1</); assert.match(html, /NT\$ 1,450/);
-// 公告與活動同一區，最多六張：要回覆的活動與置頂公告輪流在前；待辦只剩一行，未繳費用不重複列。
+// 活動與繳費：幹部指定的應繳款項最前，其次是要回覆的活動，最多六張；公告只在下面逐行列出，不佔圖卡。
 const cards = [...html.matchAll(/class="news-card" data-kind="(\w+)"[\s\S]*?<strong>([^<]*)<\/strong>[\s\S]*?class="news-action" data-state="\w+">([^<]*)</g)].map(match => match.slice(1));
-assert.deepEqual(cards.slice(0, 3), [['general', '今日聚餐', '我要報名'], ['notice', '隊內公告', '看公告'], ['race', '未回覆賽事', '我要報名']]); assert.equal(cards.length, 6);
+assert.deepEqual(cards.map(([kind, title]) => kind + title).slice(0, 4), ['due隊費', 'due調整', 'general今日聚餐', 'race未回覆賽事']); assert.equal(cards.length, 6); assert.match(html, /news-amount">NT\$ 1,200</); assert.match(html, /href="\/fees\?fee=/);
+assert.match(html, /活動與繳費[\s\S]*隊內公告<\/h2>[\s\S]*class="home-notice-row"/);
 assert.match(html, /全部活動（8）/); assert.match(html, /<img src="\/api\/activities\//); assert.match(html, /class="home-todo" href="\/race-entry"/); assert.doesNotMatch(html, /class="home-todo" href="\/fees"/);
 ({ html, mounted } = await render(await home('unlinked')));
 // 沒有連結主檔（含舊的超管帳號）：區塊與入口都在，只是沒有本人資料。
 assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar', 'null'], ['attendance', '{"compact":true}']]);
-for (const text of ['還沒有連結隊員資料', '本週船次', '個人行事曆', '本季出席率', '練習意願', '查看練習日']) assert.match(html, new RegExp(text));
+for (const text of ['還沒有連結隊員資料', '本週槳次表', '個人行事曆', '練習意願', '查看練習日']) assert.match(html, new RegExp(text));
 for (const url of ['training', 'activities', 'dispatch', 'calendar', 'attendance', 'fees', 'race-entry', 'members']) assert.match(html, new RegExp('href="/' + url + '"'));
 assert.doesNotMatch(html, /未繳費用|暱稱\d/);
 ({ html } = await render({ ...await home('one'), activities: { items: [], total: 0 }, notices: Array.from({ length: 6 }, (_, n) => ({ title: '<b>標題' + n + '</b>', body: '字'.repeat(80), category: '其他', publish_date: '2027-01-01', viewer_scope: 'member' })), fees: null, pending_races: null }));
-assert.match(html, /全部活動（0）/); assert.match(html, /目前公告（6）/); assert.equal((html.match(/class="home-notice-row"/g) ?? []).length, 6, '目前的公告全部直接列出'); assert.doesNotMatch(html, /<details class="home-notice/, '目前的公告不能收合'); assert.equal((html.match(/class="news-card" data-kind="notice"/g) ?? []).length, 6); assert.match(html, /class="home-todo" href="\/fees"/, '小卡讀不到金額時才在待辦列出'); assert.doesNotMatch(html, /<b>標題/);
+assert.match(html, /全部活動（0）/); assert.equal((html.match(/class="home-notice-row"/g) ?? []).length, 6, '目前的公告全部直接列出'); assert.doesNotMatch(html, /<details class="home-notice/, '目前的公告不能收合'); assert.match(html, /class="home-todo" href="\/fees"/, '小卡讀不到金額時才在待辦列出'); assert.doesNotMatch(html, /<b>標題/);
 assert.match(html, /未繳費用<\/span><strong>—</, '讀取失敗不顯示 0 元'); assert.doesNotMatch(html, /歷史公告/, '沒有到期公告就不顯示');
 ({ html } = await render({ ...await home('one'), past_notices: [{ title: '<b>舊</b>', body: '內容', category: '其他', publish_date: '2026-01-01', viewer_scope: 'member' }] }));
 assert.match(html, /歷史公告（1）/); assert.doesNotMatch(html, /<b>舊/);

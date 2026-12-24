@@ -246,17 +246,20 @@ function showShell() {
   document.body.classList.add('admin-signed-in');
   const { account, tab } = session;
   const tabs = adminTabs(account);
+  const current = tabs.find(([key]) => key === tab)?.[1] ?? t('admin.password_line_login');
+  // 手機先收合，只顯示目前功能；寬螢幕直接展開。
+  const wide = matchMedia('(min-width:601px)').matches;
   const toolbar = `<div class="admin-navigation">
     <div class="admin-navigation-heading"><strong>${account.mustChange ? t('admin.change_initial_password') : tab === 'password' ? t('admin.password_line_login') : t('admin.management')}</strong>
     <details class="admin-account"><summary><span>${esc(accountTitle(account))}</span><span class="sr-only">${t('admin.account_menu')}</span></summary>
     <div class="admin-account-menu"><p>${roleName(account.role)}</p>
     ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>${t('admin.password_line_login')}</a>`}
     <button type="button" data-action="logout">${t('common.log_out')}</button></div></details></div>
-    ${account.mustChange ? '' : `<nav class="admin-sections" aria-label="${t('admin.management')}">${tabs.map(([key,title,icon]) => {
+    ${account.mustChange ? '' : `<details class="admin-menu"${wide ? ' open' : ''}><summary><span>${t('admin.current_name', { name: esc(current) })}</span></summary><nav class="admin-sections" aria-label="${t('admin.management')}">${tabs.map(([key,title,icon]) => {
       return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
       <span>${title}</span></a>`;
-    }).join('')}</nav>`}
+    }).join('')}</nav></details>`}
     </div>`;
   app.innerHTML = toolbar + '<div id="panel"></div>';
 }
@@ -269,7 +272,7 @@ async function changeAdminTab(next) {
   session.tab = next;
   history.pushState(null, '', adminLocation(next));
   const loading = refresh();
-  document.querySelector(next === 'password' ? '.admin-account summary' : '.admin-sections [aria-current="page"]')?.focus({ preventScroll:true });
+  document.querySelector(next === 'password' ? '.admin-account summary' : document.querySelector('.admin-menu')?.open ? '.admin-sections [aria-current="page"]' : '.admin-menu summary')?.focus({ preventScroll:true });
   await loading;
 }
 

@@ -1,5 +1,7 @@
 {
   "home.account_isnt_linked_member_record_yet": ["這個帳號還沒有連結隊員資料，所以沒有個人練習、繳費與賽事。請由超級管理員到「帳號與權限」連結。", "This account isn't linked to a member record yet, so there are no practices, payments or races. A super admin can link one under \"Accounts & permissions\". ", "このアカウントはまだメンバー情報と紐づいていないため、練習・支払い・大会は表示されません。スーパー管理者が「アカウントと権限」で紐づけます。", "บัญชีนี้ยังไม่ได้เชื่อมข้อมูลสมาชิก จึงไม่มีข้อมูลการซ้อม การชำระเงิน และการแข่งขัน ผู้ดูแลระบบสูงสุดเชื่อมให้ได้ที่ \"บัญชีและสิทธิ์\" ", "이 계정은 아직 팀원 정보와 연결되지 않아 훈련, 납부, 대회가 표시되지 않습니다. 최고 관리자가 \"계정 및 권한\"에서 연결할 수 있습니다. "],
+  "home.activities_payments": ["活動與繳費", "Activities & payments", "イベントと支払い", "กิจกรรมและการชำระเงิน", "활동과 납부"],
+  "home.activities_payments_swipe_left_right": ["活動與繳費，可左右滑動", "Activities and payments, swipe left or right", "イベントと支払い（左右にスワイプ）", "กิจกรรมและการชำระเงิน ปัดซ้ายขวาได้", "활동과 납부, 좌우로 밀기"],
   "home.all_activities_total": ["全部活動（{total}）", "All activities ({total})", "すべてのイベント（{total}）", "กิจกรรมทั้งหมด ({total})", "모든 활동({total})"],
   "home.all_boats": ["全部船次", "All boats", "すべての乗艇", "เรือทั้งหมด", "모든 배"],
   "home.all_features": ["所有功能", "All features", "すべての機能", "ฟังก์ชันทั้งหมด", "모든 기능"],
@@ -12,7 +14,6 @@
   "home.couldnt_load_next_practice": ["下一次練習暫時無法載入。", "Couldn't load your next practice.", "次の練習を読み込めませんでした。", "โหลดการซ้อมครั้งถัดไปไม่ได้ในขณะนี้", "다음 훈련을 불러오지 못했습니다."],
   "home.couldnt_load_notices_refresh_later": ["公告暫時無法載入，請稍後重新整理。", "Couldn't load notices. Please refresh later.", "お知らせを読み込めませんでした。あとで再読み込みしてください。", "โหลดประกาศไม่ได้ กรุณารีเฟรชภายหลัง", "공지를 불러오지 못했습니다. 잠시 후 새로고침해 주세요."],
   "home.count_item_pay": ["{count} 筆待繳", "{count, item, items} to pay", "未払い {count} 件", "รอชำระ {count} รายการ", "{count}건 미납"],
-  "home.current_notices_count": ["目前公告（{count}）", "Current notices ({count})", "現在のお知らせ（{count}）", "ประกาศปัจจุบัน ({count})", "현재 공지({count})"],
   "home.dragon_boat_team": ["龍舟隊", "Dragon boat team", "ドラゴンボートチーム", "ทีมเรือมังกร", "드래곤보트 팀"],
   "home.havent_confirmed_any_practice_yet_count": ["還沒有確定參加的練習，有 {count} 日可以填寫意願", "You haven't confirmed any practice yet. {count, day is, days are} open for answers", "参加が決まった練習はまだありません。{count} 日分の参加予定を回答できます", "ยังไม่มีการซ้อมที่ยืนยันเข้าร่วม มี {count} วันที่ตอบได้", "아직 참가 확정한 훈련이 없습니다. {count}일에 응답할 수 있습니다"],
   "home.hi_name": ["嗨，{name}", "Hi, {name}", "こんにちは、{name}さん", "สวัสดี {name}", "안녕하세요, {name}님"],
@@ -24,12 +25,12 @@
   "home.my_member_home": ["我的隊員首頁", "My member home", "自分のメンバーホーム", "หน้าหลักสมาชิกของฉัน", "내 팀원 홈"],
   "home.my_races_missing_info": ["我的賽事與補件", "My races & missing info", "自分の大会と不足情報", "การแข่งขันของฉันและข้อมูลที่ขาด", "내 대회와 정보 보완"],
   "home.my_summary": ["個人摘要", "My summary", "個人サマリー", "สรุปของฉัน", "내 요약"],
-  "home.next_practice": ["下一次練習", "Next practice", "次の練習", "ซ้อมครั้งถัดไป", "다음 훈련"],
-  "home.no_notices_activities_right_now": ["目前沒有公告與活動。", "No notices or activities right now.", "現在お知らせとイベントはありません。", "ขณะนี้ไม่มีประกาศและกิจกรรม", "현재 공지와 활동이 없습니다."],
+  "home.next_practice": ["下一場訓練", "Next practice", "次の練習", "ซ้อมครั้งถัดไป", "다음 훈련"],
+  "home.no_activities_payments_right_now": ["目前沒有活動與待繳項目。", "No activities or payments right now.", "現在イベントと未払いの項目はありません。", "ขณะนี้ไม่มีกิจกรรมหรือรายการที่ต้องชำระ", "현재 활동과 납부할 항목이 없습니다."],
+  "home.no_notices_right_now": ["目前沒有公告。", "No notices right now.", "現在お知らせはありません。", "ขณะนี้ไม่มีประกาศ", "현재 공지가 없습니다."],
   "home.no_practices_planned_right_now": ["目前沒有安排中的練習", "No practices planned right now", "現在、予定されている練習はありません", "ขณะนี้ไม่มีการซ้อมที่กำหนดไว้", "현재 예정된 훈련이 없습니다"],
   "home.nothing_pay": ["沒有待繳款項", "Nothing to pay", "未払いはありません", "ไม่มียอดค้างชำระ", "납부할 항목 없음"],
   "home.nothing_waiting_for": ["沒有待回覆的賽事", "Nothing waiting for you", "未回答の大会はありません", "ไม่มีการแข่งขันที่รอตอบ", "응답할 대회 없음"],
-  "home.notices_activities_swipe_left_right": ["公告與活動，可左右滑動", "Notices and activities, swipe left or right", "お知らせとイベント（左右にスワイプ）", "ประกาศและกิจกรรม ปัดซ้ายขวาได้", "공지와 활동, 좌우로 밀기"],
   "home.notices_home": ["公告與首頁", "Notices & home", "お知らせとホーム", "ประกาศและหน้าแรก", "공지와 홈"],
   "home.open_full_page": ["單獨開啟", "Open full page", "単独で開く", "เปิดเต็มหน้า", "따로 열기"],
   "home.open_not_answered": ["報名中，還沒回覆", "Open and not answered", "受付中・未回答", "เปิดรับอยู่ ยังไม่ได้ตอบ", "신청 중, 아직 응답 안 함"],
@@ -42,7 +43,6 @@
   "home.quick_links": ["常用頁面", "Quick links", "よく使うページ", "หน้าที่ใช้บ่อย", "자주 쓰는 페이지"],
   "home.races_answer": ["待確認賽事", "Races to answer", "未回答の大会", "การแข่งขันที่รอตอบ", "응답할 대회"],
   "home.rain_rain": ["降雨 {rain}%", "Rain {rain}%", "降水確率 {rain}%", "ฝน {rain}%", "강수확률 {rain}%"],
-  "home.read_notice": ["看公告", "Read", "お知らせを読む", "อ่านประกาศ", "공지 보기"],
   "home.river_cams_weather": ["河道監控與天氣", "River cams & weather", "河川カメラと天気", "กล้องดูแม่น้ำและสภาพอากาศ", "하천 카메라와 날씨"],
   "home.seasons_attendance": ["本季出席率", "This season's attendance", "今シーズンの出席率", "อัตราเข้าซ้อมฤดูกาลนี้", "이번 시즌 출석률"],
   "home.sign_me_up": ["我要報名", "Sign me up", "申し込む", "สมัครเข้าร่วม", "신청하기"],
@@ -55,5 +55,5 @@
   "home.view_practice_days": ["查看練習日", "View practice days", "練習日を見る", "ดูวันซ้อม", "훈련일 보기"],
   "home.view_seats": ["查看座位", "View seats", "座席を見る", "ดูที่นั่ง", "좌석 보기"],
   "home.weather_forecast_isnt_available_right_now": ["天氣預報暫時無法取得", "The weather forecast isn't available right now", "天気予報を取得できません", "ขณะนี้ไม่สามารถดูพยากรณ์อากาศได้", "현재 일기예보를 가져올 수 없습니다"],
-  "home.weeks_boats": ["本週船次", "This week's boats", "今週の乗艇", "เรือสัปดาห์นี้", "이번 주 배"]
+  "home.weeks_boats": ["本週槳次表", "This week's boats", "今週の乗艇", "เรือสัปดาห์นี้", "이번 주 배"]
 }
