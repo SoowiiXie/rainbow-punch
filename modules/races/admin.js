@@ -28,10 +28,7 @@ async function showRaces() {
   session.raceAccounts = accounts ?? [];
   const isSuper = session.account?.role === 'super';
   const manages = can('race');
-  panel.innerHTML = `${manages ? `<section class="admin-card" id="race-editor"><h2>${t('common.add_race')}</h2>${raceForm()}</section>` : ''}${isSuper ? `
-<section class="admin-card"><h2>${t('races.test_data_for_trying_things_out')}</h2>
-<p>${t('races.creates_sample_race_inactive_test_member')}</p>
-<div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">${t('common.create_test_race_members')}</button></div></section>` : ''}
+  panel.innerHTML = `${manages ? `<section class="admin-card" id="race-editor">${adminAdd(t('common.add_race'), raceForm())}</section>` : ''}
 <section class="admin-card"><h2>${manages ? t('races.race_list') : t('races.races_assigned_me')}</h2>${races.length ? `<ul class="admin-list">${races.map(race => `<li>
 <strong>${esc(race.name)}</strong>${race.activity_id ? ` <span class="admin-tag">${t('common.activity')} ${{ draft: t('common.draft'), published: t('common.published'), cancelled: t('common.cancelled') }[race.activity_status]}</span>` : ''}
 <p>${t('races.race_managers')}${race.officers?.length ? race.officers.map(officer => esc(accountLabel(officer))).join(punct.list) : t('common.not_assigned')}</p>
@@ -39,12 +36,16 @@ async function showRaces() {
 ` : ''}
 <button class="subtle" type="button" data-action="race-entries" data-id="${esc(race.id)}">${t('common.registration_list')}</button>
 <a class="button subtle" href="/api/admin/races/${esc(race.id)}/export" download>${t('races.export_list_csv')}</a></div>
-${isSuper ? raceOfficerForm(race) : ''}</li>`).join('')}</ul>` : `<p>${manages ? t('races.no_races_yet') : t('races.no_races_assigned_yet_ask_super')}</p>`}</section>`;
+${isSuper ? `<details class="member-optional"><summary>${t('races.assign_race_managers')}</summary>${raceOfficerForm(race)}</details>` : ''}</li>`).join('')}</ul>` : `<p>${manages ? t('races.no_races_yet') : t('races.no_races_assigned_yet_ask_super')}</p>`}</section>${isSuper ? `
+<section class="admin-card"><details class="member-optional"><summary>${t('races.test_data_for_trying_things_out')}</summary>
+<p>${t('races.creates_sample_race_inactive_test_member')}</p>
+<div class="admin-actions"><button class="subtle" type="button" data-action="seed-race-demo">${t('common.create_test_race_members')}</button></div></details></section>` : ''}`;
 }
 
 function editRace(race = {}) {
   const editor = document.querySelector('#race-editor');
-  editor.innerHTML = `<h2>${race.id ? t('races.edit_race_draft') : t('common.add_race')}</h2>${raceForm(race)}`;
+  if (!race.id) { editor.innerHTML = adminAdd(t('common.add_race'), raceForm()); return editor.querySelector('summary').focus(); }
+  editor.innerHTML = `<h2>${t('races.edit_race_draft')}</h2>${raceForm(race)}`;
   editor.querySelector('input').focus();
 }
 

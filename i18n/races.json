@@ -4,6 +4,7 @@
   "races.after_creating_go_registration_list_pick": ["建好後到報名名單搜尋選人；賽務資料齊全的隊員才能加入。", "After creating it, go to the registration list to pick members. Only members with complete race details can be added.", "作成後、申込名簿でメンバーを選んでください。大会情報がそろっている人だけ追加できます。", "สร้างแล้วไปที่รายชื่อผู้สมัครเพื่อเลือกสมาชิก เพิ่มได้เฉพาะผู้ที่มีข้อมูลการแข่งขันครบ", "만든 뒤 신청 명단에서 팀원을 선택하세요. 대회 정보가 모두 있는 팀원만 추가할 수 있습니다."],
   "races.all_required_fields_complete": ["必填欄位已齊全", "All required fields complete", "必須項目はすべて入力済み", "กรอกช่องที่จำเป็นครบแล้ว", "필수 항목 모두 입력됨"],
   "races.arent_assigned_race": ["你未被指派這場賽事。", "You aren't assigned to this race.", "あなたはこの大会の担当ではありません。", "คุณไม่ได้รับมอบหมายให้ดูแลการแข่งขันนี้", "이 대회의 담당으로 지정되지 않았습니다."],
+  "races.assign_race_managers": ["指派賽務", "Assign race managers", "大会担当を割り当てる", "มอบหมายผู้ดูแลการแข่งขัน", "대회 담당 지정"],
   "races.back_race_list": ["回賽事列表", "Back to race list", "大会一覧に戻る", "กลับไปรายการแข่งขัน", "대회 목록으로"],
   "races.boats_divisions_one_per_line_add": ["船別／組別（每行一個，可隨時新增）", "Boats/divisions (one per line; add more any time)", "艇・種別（1 行に 1 つ・いつでも追加可）", "เรือ/ประเภท (บรรทัดละหนึ่งรายการ เพิ่มได้ทุกเมื่อ)", "배/종목(한 줄에 하나, 언제든 추가 가능)"],
   "races.choose_entries_to_mark": ["請選擇要更新送件狀態的隊員。", "Choose the members whose submission status you want to change.", "提出状況を変更するメンバーを選んでください。", "กรุณาเลือกสมาชิกที่ต้องการเปลี่ยนสถานะการส่ง", "제출 상태를 바꿀 팀원을 선택해 주세요."],

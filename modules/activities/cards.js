@@ -23,6 +23,6 @@ window.rpActivityCards = window.rpActivityCards ?? (() => {
     return amounts.some(amount => amount !== amounts[0]) ? t('activities.from_amount', { amount: lowest }) : lowest;
   };
   const tags = item => `<p class="activity-tags">${status(item)}${item.collect ? tag(t('activities.order_type')) : ''}${item.kind === 'race' ? tag(t('common.race')) : ''}${item.category ? tag(esc(item.category)) : ''}${fee(item) ? tag(fee(item)) : ''}</p>`;
-  const card = item => `<li><a class="activity-card" href="/activities?id=${item.id}">${cover(item)}<div><h3>${esc(window.rpTranslation.title(item))}</h3>${window.rpTranslation.tag(item)}<p>${when(item)}${item.venue ? '<br>' + esc(item.venue) : ''}</p>${tags(item)}</div></a></li>`;
+  const card = item => `<li><a class="activity-card" href="/activities?id=${item.id}">${cover(item)}<div><h3>${esc(window.rpTranslation.title(item))}</h3>${window.rpTranslation.tag(item)}<p>${when(item)}${item.venue ? '<br>' + esc(item.venue) : ''}</p><p class="activity-tags">${status(item)}${fee(item) ? `<span class="activity-fee">${fee(item)}</span>` : ''}</p></div></a></li>`;
   return { when, tag, status, cover, tags, card, money };
 })();

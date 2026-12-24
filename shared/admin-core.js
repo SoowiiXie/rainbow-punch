@@ -59,6 +59,8 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 const dateText = i18nDate;
 const localInput = iso => iso ? new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 16) : '';
 const momentText = i18nMoment;
+// 先看列表再新增：新增表單平常收成一個按鈕，點了才展開。編輯時由各頁換成展開的表單。
+const adminAdd = (label, form) => `<details class="admin-add"><summary>＋ ${label}</summary>${form}</details>`;
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
 
 class ApiError extends Error {

@@ -4,8 +4,7 @@ function cameraForm(camera = {}) {
   const mode = camera.mode ?? 'pending';
   const textbox = (key, label, type = 'text', required = false) =>
     `<label>${label}<input name="${key}" type="${type}" value="${esc(camera[key])}" maxlength="${type === 'url' ? 1000 : 100}" ${required ? 'required' : ''}></label>`;
-  return `<h2>${camera.id ? t('common.edit_camera') : t('common.add_camera')}</h2>
-  <form class="admin-form" data-form="camera" data-id="${esc(camera.id)}" data-version="${esc(camera.version)}">
+  const form = `<form class="admin-form" data-form="camera" data-id="${esc(camera.id)}" data-version="${esc(camera.version)}">
     <div class="form-grid">
       ${textbox('location', t('common.practice_location'), 'text', true)}${textbox('name', t('river.camera_name'), 'text', true)}
       ${textbox('source_name', t('common.source_name'))}${textbox('source_code', t('river.camera_id'))}
@@ -21,6 +20,7 @@ function cameraForm(camera = {}) {
     <small>${t('river.addresses_must_use_https_for_live')}</small>
     <div class="admin-actions"><button>${t('river.save_camera')}</button>${camera.id ? '<button class="subtle" type="button" data-action="clear-camera">' + t('common.cancel_editing') + '</button>' : ''}</div>
   </form>`;
+  return camera.id ? `<h2>${t('common.edit_camera')}</h2>${form}` : adminAdd(t('common.add_camera'), form);
 }
 
 async function showCameras() {

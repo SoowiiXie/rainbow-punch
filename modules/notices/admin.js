@@ -24,7 +24,7 @@ async function showNotices() {
   if (!panel.isConnected) return;
   session.notices = notices;
   session.noticeCategories = categories;
-  panel.innerHTML = `<section class="admin-card" id="editor"><h2>${t('common.add_notice')}</h2>${noticeForm()}</section>
+  panel.innerHTML = `<section class="admin-card" id="editor">${adminAdd(t('common.add_notice'), noticeForm())}</section>
 <section class="admin-card"><h2>${t('notices.notice_list')}</h2>${session.notices.length ? `<ul class="admin-list">${session.notices.map(n => `<li>
 <strong>${esc(n.title)}</strong><p>${esc(noticeScopeOptions.find(([value]) => value === n.viewer_scope)?.[2])} · ${esc(n.category)} · ${esc(n.publish_date)} · ${!n.visible ? t('notices.hidden') : n.publish_date > today() ? t('notices.scheduled') : n.end_date && n.end_date < today() ? t('notices.expired') : t('common.published')}${n.end_date ? ' · ' + t('notices.until_date', { date: esc(n.end_date) }) : ''}${n.pinned ? ' · ' + t('common.pinned') : ''}</p>
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-notice" data-id="${n.id}">${t('common.edit')}</button>
@@ -42,9 +42,10 @@ function noticeAdminChange(target) {
 
 function editNotice(notice) {
   const editor = document.querySelector('#editor');
-  editor.innerHTML = `<h2>${notice.id ? t('notices.edit_notice') : t('common.add_notice')}</h2>${noticeForm(notice)}${notice.id ? translationCard('notice', notice.id) : ''}`;
+  if (!notice.id) { editor.innerHTML = adminAdd(t('common.add_notice'), noticeForm()); return editor.querySelector('summary').focus(); }
+  editor.innerHTML = `<h2>${t('notices.edit_notice')}</h2>${noticeForm(notice)}${translationCard('notice', notice.id)}`;
   editor.querySelector('input').focus();
-  if (notice.id) void loadTranslations('notice', notice.id).catch(handleError);
+  void loadTranslations('notice', notice.id).catch(handleError);
 }
 
 

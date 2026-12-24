@@ -16,7 +16,7 @@ async function riverAdminClick(action, id, button) {
       case 'clear-camera': {
         const editor = document.querySelector('#camera-editor');
         editor.innerHTML = cameraForm(session.cameras.find(camera => camera.id === id));
-        editor.querySelector('input').focus();
+        editor.querySelector(id ? 'input' : 'summary').focus();
         break;
       }
 
