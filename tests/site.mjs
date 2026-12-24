@@ -74,10 +74,9 @@ assert.deepEqual((await (await request('/api/notices?theme=campaign')).json()).n
 const edit = fixture.prepare("SELECT * FROM notices WHERE title='WithLink'").get();
 assert.equal((await rpc('content_manage', { kind: 'notice', action: 'update', id: edit.id, expectedUpdatedAt: edit.updated_at, fields: { link_label: '更新報名' } })).ok, true);
 const home = await html('/official');
-assert.equal((home.match(/id="notices"/g) ?? []).length, 1);
-assert.equal(home.split('https://example.com/form').length - 1, 1);
-assert.match(home, /<section id="notices"[\s\S]*SharedActivity/);
-assert.doesNotMatch(home, /CampaignOnly/);
+// 外面只有進站畫面：公開公告也不顯示，沒有隊務服務；只留登入與河道監控。
+assert.doesNotMatch(home, /SharedActivity|WithLink|CampaignOnly|id="notices"|team-links|example\.com\/form/);
+assert.deepEqual([...home.match(/<div class="landing-entry">([\s\S]*?)<\/section>/)[1].matchAll(/<a class="button[^"]*" href="([^"]+)"([^>]*)>/g)].map(match => match[1] + (match[2].includes('hidden') ? ' hidden' : '')), ['/home', '/central hidden', '/river']);
 for (const [path, own] of [['/', '/'], ['/official', '/official']]) {
   const head = (await html(path)).split('</head>')[0];
   assert.match(head, /<title>彩虹重擊 Rainbow Punch<\/title>/);
@@ -93,10 +92,10 @@ for (const [page, active] of [[home, '/official'], [await html('/'), '/official'
   const activeLink = nav.split(new RegExp('href="' + active + '" aria-current="page"[^>]*>'))[1]?.split('</a>')[0] ?? '';
   assert.match(activeLink, /^<span class="nav-current-mark"><svg class="nav-icon"/, active);
   assert.match(activeLink, /<img class="nav-active-icon" src="\/brand\/loading-dragon-boat\.svg\?v=2" alt="">/, active);
-  // 訪客只看得到首頁、登入／註冊、河道與外部連結；其餘入口隱藏。
+  // 訪客只看得到首頁、登入／註冊、河道與 Instagram；其餘入口隱藏。
   const visible = nav.match(/<a [\s\S]*?<\/a>/g).filter(link => !/^<a [^>]* hidden/.test(link)).map(link => link.match(/href="([^"?]+)/)[1]);
   assert.deepEqual(visible.slice(1, 3), ['/home', '/river']);
-  assert.equal(visible.length, 5);
+  assert.equal(visible.length, 4);
   assert.match(nav, /data-viewer="only-guest">登入／註冊<\/span><span data-viewer="member" hidden>隊員專區/);
 }
 
@@ -108,13 +107,6 @@ for (const [path, current] of [['/home', '/home:page'], ['/training', '/calendar
   assert.equal([...bar[2].matchAll(/href="([^"]+)" aria-current="(\w+)"/g)].map(match => match[1] + ':' + match[2]).join(), current, path);
 }
 assert.doesNotMatch(await html('/central'), /member-bar/);
-
-// ---- 首頁服務卡片 ----
-const services = home.match(/<section id="team-links"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
-const cards = [...services.matchAll(/<a class="portal-card" href="([^"]+)"( data-viewer="(\w+)"( hidden)?)>([\s\S]*?)<\/a>/g)];
-assert.deepEqual(cards.map(([, href, , level, hidden, content]) => [href, content.match(/<h3>(.*?)<\/h3>/)[1], level, Boolean(hidden)]), [['/home', '隊員首頁', 'guest', false], ['/fees', '隊員繳費', 'member', true], ['/dispatch', '排船系統', 'member', true], ['/river', '河道即時影像', 'guest', false], ['/central', '隊務管理', 'staff', true]]);
-for (const card of cards) assert.match(card[5], /class="portal-icon" aria-hidden="true"><svg class="nav-icon"/);
-assert.match(services, /href="https:\/\/line\.me\/R\/ti\/p\/@838rusyp"[^>]*>[\s\S]*<h3>LINE Bot<\/h3>/);
 
 // ---- 沒有競選內容與吉祥物；隊徽與 AI 協作署名保留 ----
 const pages = ['/', '/official', '/river', '/home', '/central', '/fees', '/dispatch', '/activities', '/training', '/attendance', '/calendar', '/members', '/race-entry'];

@@ -88,7 +88,6 @@
     "shared/page-shell.js",
     "modules/notices/public.js",
     "shared/layout.js",
-    "modules/notices/markup.js",
     "modules/home/public.js",
     "shared/page-router.js",
     "modules/dispatch/page.js",

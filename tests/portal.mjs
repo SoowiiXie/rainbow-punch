@@ -100,13 +100,7 @@ assert.deepEqual(await titles(visitor), ['公開', '既有公告']);
 assert.deepEqual((await titles(member)).sort(), ['公開', '既有公告', '未指定'].sort());
 assert.deepEqual((await titles(plain)).slice(0, 1), ['幹部'], '置頂在前；沒有功能權限的幹部也看得到');
 assert.equal((await titles(plain)).length, 4);
-for (const path of ['/', '/official']) {
-  const html = await (await visitor.raw(path)).text();
-  assert.match(html, /公開/);
-  assert.doesNotMatch(html, /未指定|幹部公告|隊內公告|未來隊內|停用隊內/, path);
-}
-assert.doesNotMatch(await (await member.raw('/official')).text(), /幹部公告/);
-assert.match(await (await plain.raw('/official')).text(), /幹部公告/);
+for (const client of [visitor, member, plain]) for (const path of ['/', '/official']) assert.doesNotMatch(await (await client.raw(path)).text(), /既有公告|未指定|幹部公告|隊內公告/, '外面不顯示任何公告');
 await plain.json('/api/admin/notices', 403);
 await member.json('/api/admin/notices', 403);
 // 編輯未帶可見範圍時保留原值；改變範圍立即生效。
@@ -136,7 +130,6 @@ assert.deepEqual(await titles(visitor), ['既有公告']);
   const past = async client => (await client.json('/api/me/home', 200)).past_notices.map(notice => notice.title);
   assert.deepEqual(await past(member), ['到期'], '歷史公告沿用可見範圍，不含手動停用');
   assert.deepEqual((await past(plain)).sort(), ['到期', '到期幹部'].sort());
-  assert.doesNotMatch(await (await member.raw('/official')).text(), />到期</);
   await edit('到期', { body: '改內文' });
   assert.equal(end('到期'), day(-1), '編輯未帶期限時保留原值');
   await edit('到期', { end_date: day(3) });

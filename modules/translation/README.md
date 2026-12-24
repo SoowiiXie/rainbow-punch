@@ -19,7 +19,7 @@
 - glossary.js：固定用語，欄位順序同 `i18n/languages.json`；母語者校對後直接修改。
 - server.js：可翻譯的內容類型與權限、儲存、執行、API、`withTranslations()`。
 - admin.js：後台勾選框、翻譯區塊與操作；公告、活動共用 `translationCard()`、`loadTranslations()`、`generateTranslations()`。
-- display.js：隊員頁面的標題、內文、AI 標示與「查看原文」。公開首頁由伺服器輸出，在 `modules/notices/markup.js`。
+- display.js：隊員頁面的標題、內文、AI 標示與「查看原文」。公開首頁不顯示公告。
 
 ## 資料表 `content_translations`
 

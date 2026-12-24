@@ -102,9 +102,6 @@ let shown = await home('one', 'en');
 assert.deepEqual([shown.title, shown.body, shown.category], [noticeBody.title, noticeBody.body, '練習通知'], '原文欄位不變');
 assert.deepEqual([shown.translation.title, shown.translation.origin], ['text 1/9', 'ai']);
 assert.equal((await home('one')).translation, undefined, '繁體中文只有原文');
-const page = (actor, language) => call(actor, '/official', 200, undefined, 'GET', language);
-assert.match(await page('one', 'ko'), /글 1\/9[\s\S]*AI가 자동 번역[\s\S]*원문 보기[\s\S]*練習集合/);
-assert.doesNotMatch(await page(null, 'ko'), /글 1\/9|練習集合/, '訪客看不到隊內公告與譯文');
 assert.deepEqual((await call(null, '/api/notices', 200, undefined, 'GET', 'en')).notices, []);
 const mcp = async (name, args) => JSON.stringify(await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { Cookie: 'rp_lang=en', 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json());
@@ -123,7 +120,6 @@ await edit(state, 'en', { source: { title: 'x', body: 'y' } }, 409);
 await edit(state, 'en', { title: ' ' }, 400);
 state = await edit(state, 'en');
 assert.deepEqual([itemOf(state, 'en').origin, itemOf(state, 'en').title], ['staff', '<b>Checked</b>']);
-assert.match(await page('one', 'en'), /&lt;b&gt;Checked&lt;\/b&gt;/, '譯文一律跳脫');
 await translate('notices', 'notice', notice);
 assert.equal((await home('one', 'en')).translation.origin, 'staff', '產生缺少的翻譯不會覆蓋人工修正');
 state = await translate('notices', 'notice', notice, 200, { languages: ['en'], regenerate: true });
@@ -141,7 +137,6 @@ assert.equal(itemOf(await call('notices', path('notice', notice)), 'en').status,
 // ---- 原文修改後，舊譯文立即失效 ----
 await call('notices', '/api/admin/notices/' + notice, 200, { body: '改到 9:00 集合。' }, 'PATCH');
 assert.equal((await home('one', 'ja')).translation, undefined);
-assert.doesNotMatch(await page('one', 'ja'), /AI による/);
 state = await call('notices', path('notice', notice));
 assert.ok(state.translations.every(item => item.status === 'outdated' && item.title));
 state = await translate('notices', 'notice', notice);

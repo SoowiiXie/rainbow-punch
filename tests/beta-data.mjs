@@ -147,15 +147,15 @@ const links = async (cookie, path = '/official') => {
   const html = await (await call(cookie, path)).text();
   const nav = html.match(/<nav aria-label="網站導覽">([\s\S]*?)<\/nav>/)[1];
   const visible = text => text.match(/<a [\s\S]*?<\/a>/g).filter(link => !/^<a [^>]* hidden/.test(link)).map(link => link.match(/href="([^"?]+)/)[1]);
-  return { nav: visible(nav).filter(url => url.startsWith('/')), cards: path === '/official' ? visible(html.match(/<div class="portal-list">([\s\S]*?)<\/div><\/section>/)[1] + '</div>').filter(url => url.startsWith('/')) : [], html };
+  return { nav: visible(nav).filter(url => url.startsWith('/')), html };
 };
 const guest = await links(null);
-assert.deepEqual([guest.nav, guest.cards], [['/official', '/home', '/river'], ['/home', '/river']], '訪客不列出隊內功能');
+assert.deepEqual(guest.nav, ['/official', '/home', '/river'], '訪客不列出隊內功能');
 // 登入後頁首只留隊員專區與幹部後台，其餘功能收進個人選單。
 const memberLinks = ['/home'];
-const menu = html => [...html.match(/data-account-menu[\s\S]*?<div class="account-panel">([\s\S]*?)data-account-logout/)[1].matchAll(/<a href="([^"?]+)"/g)].map(match => match[1]);
+const menu = html => [...html.match(/data-account-menu[\s\S]*?<div class="account-panel">([\s\S]*?)data-account-logout/)[1].matchAll(/<a href="(\/[^"?]+)"/g)].map(match => match[1]);
 const member = await links(as.one);
-assert.deepEqual([member.nav, member.cards], [memberLinks, ['/home', '/fees', '/dispatch', '/river']]);
+assert.deepEqual(member.nav, memberLinks);
 for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');
 assert.deepEqual((await links(as.paused)).nav, memberLinks);
 assert.deepEqual(menu(member.html).sort(), ['/activities', '/attendance', '/calendar', '/dispatch', '/fees', '/members', '/official', '/race-entry', '/river', '/training'], '沒有功能因導覽簡化而失去入口');

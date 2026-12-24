@@ -147,10 +147,10 @@ assert.doesNotMatch(page, /暱稱|隊內公告|隊費|晚船/, 'HTML 不含個�
 for (const name of ['home', 'boats', 'calendar', 'attendance']) assert.ok((await call(null, '/' + name + '.js')).length > 500);
 const header = html => html.match(/<header[\s\S]*?<\/header>/)[0];
 const shown = html => [...header(html).match(/<nav aria-label="網站導覽">([\s\S]*?)<\/nav>/)[1].matchAll(/<a ([^>]*)>/g)].filter(([, attributes]) => !/ hidden/.test(attributes)).map(([, attributes]) => attributes.match(/href="([^"]+)"/)[1]);
-assert.deepEqual([shown(await call(null, '/official')).length, shown(page), shown(await call('unlinked', '/home')), shown(await call('owner', '/central'))], [5, ['/home'], ['/home', '/central'], ['/home', '/central']]);
+assert.deepEqual([shown(await call(null, '/official')).length, shown(page), shown(await call('unlinked', '/home')), shown(await call('owner', '/central'))], [4, ['/home'], ['/home', '/central'], ['/home', '/central']]);
 for (const path of ['/fees', '/training', '/attendance']) assert.match(header(await call('one', path)), /<a href="\/home" aria-current="page"/, path + ' 屬於隊員專區');
 assert.doesNotMatch(header(await call('one', '/river')), /<a href="\/home" aria-current="page"/, '河道是公開頁面，不標為隊員專區');
-assert.match(await call(null, '/official'), /id="notices"/);
+assert.doesNotMatch(await call(null, '/official'), /id="notices"/);
 assert.equal((await call('one', '/api/notifications/count')).name, '暱稱1');
 assert.equal((await call('owner', '/api/notifications/count')).name, 'user-owner');
 

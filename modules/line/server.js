@@ -60,7 +60,7 @@ async function lineNotices(env, event) {
     return { type: 'text', text: text.length > 4500 ? text.slice(0, 4490) + '…（全文請見網站）' : text };
   });
   const more = notices.length - shown.length;
-  shown.push({ type: 'text', text: (more > 0 ? '另有 ' + more + ' 則公告，' : '') + '完整公告：' + lineSite(account ? '/home' : '/#notices') });
+  shown.push({ type: 'text', text: (more > 0 ? '另有 ' + more + ' 則公告，' : '') + '完整公告：' + lineSite('/home') });
   return shown;
 }
 

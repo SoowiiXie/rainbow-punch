@@ -41,7 +41,7 @@ async function page(url, env, request) {
   let connect = "'self' " + url.origin.replace(/^http/, 'ws');
   let csp = "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
   if (['/', '/official'].includes(path)) {
-    content = officialHome(await withTranslations(db, 'notice', await visibleNotices(db, account), t.language.code), viewer, t);
+    content = officialHome(viewer, t);
     title = '彩虹重擊 Rainbow Punch';
   } else if (path === '/central') {
     content = central(t);

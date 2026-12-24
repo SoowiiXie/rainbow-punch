@@ -1,24 +1,19 @@
 const instagram = 'https://www.instagram.com/rainbowpunch.tw/';
-// 共用導覽與首頁功能卡片。bar 為登入後留在頁首的主要入口，其餘收進個人選單；訪客看得到 guest 的入口。
+// 共用導覽。bar 為登入後留在頁首的主要入口，其餘收進個人選單；訪客看得到 guest 的入口。
 // viewer 為最低身分：guest 所有人、member 登入後、staff 幹部。
-// 只決定顯示哪些入口，不是權限控制；頁面與 API 一律自行驗權。沒有 title 的只出現在導覽。
+// 只決定顯示哪些入口，不是權限控制；頁面與 API 一律自行驗權。
 const routes = [
-  { url: '/home', viewer: 'guest', bar: true, nav: msg('common.members'), guestNav: msg('common.log_in_sign_up'), title: msg('common.member_home'),
-    description: msg('common.log_in_see_reminders_notices_own') },
+  { url: '/home', viewer: 'guest', bar: true, nav: msg('common.members'), guestNav: msg('common.log_in_sign_up') },
   { url: '/members', viewer: 'member', nav: msg('common.profile_account_settings') },
   { url: '/calendar', viewer: 'member', nav: msg('common.calendar') },
   { url: '/training', viewer: 'member', nav: msg('common.practice_availability') },
   { url: '/attendance', viewer: 'member', nav: msg('common.my_attendance') },
   { url: '/activities', viewer: 'member', nav: msg('common.activity') },
-  { url: '/fees', viewer: 'member', nav: msg('common.my_payments'), title: msg('common.member_payments'),
-    description: msg('common.report_payments_for_dues_activities_races') },
+  { url: '/fees', viewer: 'member', nav: msg('common.my_payments') },
   { url: '/race-entry', viewer: 'member', nav: msg('common.my_races') },
-  { url: '/dispatch', viewer: 'member', nav: msg('common.my_boats'), title: msg('common.boat_lineups'),
-    description: msg('common.see_published_boats_seats') },
-  { url: '/river', viewer: 'guest', nav: msg('common.river_cams'), title: msg('common.live_river_cameras'),
-    description: msg('common.check_river_before_head_out') },
-  { url: '/central', viewer: 'staff', bar: true, nav: msg('common.staff_console'), title: msg('common.team_management'),
-    description: msg('common.for_staff_manage_notices_team_work') },
+  { url: '/dispatch', viewer: 'member', nav: msg('common.my_boats') },
+  { url: '/river', viewer: 'guest', nav: msg('common.river_cams') },
+  { url: '/central', viewer: 'staff', bar: true, nav: msg('common.staff_console') },
 ];
 const viewerLevels = ['guest', 'member', 'staff'];
 const viewerOf = account => !account || account.must_change ? 'guest' : isStaff(account) ? 'staff' : 'member';

@@ -120,7 +120,7 @@ const login = who => call(who, '/api/session', 200, { username: 'user-' + who, p
 const snapshot = () => JSON.stringify(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite%' AND name NOT IN ('sessions','login_attempts') ORDER BY name").all().map(({ name }) => [name, db.prepare('SELECT * FROM "' + name + '"').all()]));
 
 // 預設繁體中文；切換後重新整理、跳頁、登入與登出都保留；不支援的值回到繁體中文；不會導到外站。
-assert.match((await call('guest', '/official')).text, /<html lang="zh-Hant-TW">[\s\S]*最新公告/);
+assert.match((await call('guest', '/official')).text, /<html lang="zh-Hant-TW">[\s\S]*一起划槳/);
 assert.equal((await call('guest', '/language?to=ja&next=%2Ffees%3Ffee%3Da', 303)).headers.get('Location'), '/fees?fee=a');
 const cookie = (await use('guest', 'ja')).headers.get('Set-Cookie');
 assert.match(cookie, /^rp_lang=ja; Path=\/; Max-Age=\d{8}; Secure; SameSite=Lax$/);
