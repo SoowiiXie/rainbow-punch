@@ -47,7 +47,7 @@
     const editable = day.state === 'open' && data.member.active;
     const changed = drafts.has(day.id);
     return `<article class="training-day" data-day="${esc(day.id)}" data-response="${response ?? 'none'}">
-<div class="training-day-head">${picking && editable ? `<label class="training-pick"><input type="checkbox" data-training-pick ${picked.has(day.id) ? 'checked' : ''}><span class="sr-only">${t('training.select')} </span><strong>${dateLabel(day.practice_date)}</strong></label>` : `<strong>${dateLabel(day.practice_date)}</strong>`}${chip(response)}${changed ? '<span class="admin-tag">' + t('training.not_sent_yet') + '</span>' : ''}</div>
+<div class="training-day-head">${picking && editable ? `<label class="training-pick"><input type="checkbox" data-training-pick ${picked.has(day.id) ? 'checked' : ''}><span class="sr-only">${t('training.select')} </span><strong>${dateLabel(day.practice_date)}</strong></label>` : `<strong>${dateLabel(day.practice_date)}</strong>`}${day.state === 'cancelled' ? `<span class="training-chip" data-response="none">${t('common.cancelled')}</span>` : chip(response)}${changed ? '<span class="admin-tag">' + t('training.not_sent_yet') + '</span>' : ''}</div>
 <p><small>${[day.venue && esc(day.venue), day.state === 'open' ? t('common.closes_closes_at', { closes_at: timeLabel(day.closes_at) }) + (day.extended ? t('common.extended_for_by_staff') : '')
     : day.state === 'not_open' ? t('training.opens_opens_at_2', { opens_at: timeLabel(day.opens_at) }) : reasons[day.state], day.by_staff && !changed && t('training.entered_by_staff')].filter(Boolean).join(' · ')}</small></p>
 ${day.notes ? `<p><small>${esc(day.notes)}</small></p>` : ''}

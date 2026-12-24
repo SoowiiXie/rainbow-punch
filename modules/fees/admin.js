@@ -29,12 +29,12 @@ function feeMethodForm(m={}) {
 }
 function editFee(f={}) {
   const target = document.querySelector('#fee-editor');
-  if (target) target.innerHTML = '<h2>' + (f.id ? t('fees.edit_fee_item') : t('common.add_fee_item')) + '</h2>' + feeItemForm(f);
+  if (target) target.innerHTML = f.id ? '<h2>' + t('fees.edit_fee_item') + '</h2>' + feeItemForm(f) : adminAdd(t('common.add_fee_item'), feeItemForm());
   target?.scrollIntoView({block:'nearest'});
 }
 function editFeeMethod(m={}) {
   const target = document.querySelector('#fee-method-editor');
-  if (target) target.innerHTML = '<h2>' + (m.id ? t('fees.edit_payment_method') : t('common.add_payment_method')) + '</h2>' + feeMethodForm(m);
+  if (target) target.innerHTML = m.id ? '<h2>' + t('fees.edit_payment_method') + '</h2>' + feeMethodForm(m) : adminAdd(t('common.add_payment_method'), feeMethodForm());
   target?.scrollIntoView({block:'nearest'});
 }
 async function showFees() {
@@ -44,10 +44,10 @@ async function showFees() {
   Object.assign(feeState,{items,methods,current:null,candidates:[],selected:new Set(),query:'',filter:'all',methodFilter:'all',sort:'serial'});
   panel.innerHTML = `<section class="admin-card"><h2>${t('fees.payment_reporting_for_members')}</h2><p>${registration_enabled?t('fees.payment_reporting_open'):t('fees.not_open_yet_view_only')}</p><button class="subtle" data-action="fee-registration" data-id="${registration_enabled?'0':'1'}">${registration_enabled?t('fees.close_payment_reporting'):t('fees.open_payment_reporting')}</button></section>
 <section class="admin-card"><h2>${t('fees.season_practice_fees_provisional_rule')}</h2><p>${t('fees.amount_due_days_answered_going_not')}</p>${seasons.length?seasons.map(feeSeasonCard).join(''):'<p>' + t('fees.no_seasons_yet') + '</p>'}</section>
-<section class="admin-card" id="fee-editor"><h2>${t('common.add_fee_item')}</h2>${feeItemForm()}</section>
+<section class="admin-card" id="fee-editor">${adminAdd(t('common.add_fee_item'), feeItemForm())}</section>
 <section class="admin-card"><h2>${t('fees.fee_item')}</h2>${items.length ? items.map(f=>`<div class="admin-list"><strong>${esc(f.name)}</strong>${f.source?` <span class="admin-tag">${feeSourceLabel[f.source]}</span>`:''}${f.review_count?` <span class="admin-tag">${t('fees.review_count_need_finance', { review_count: f.review_count })}</span>`:''}<p>${f.active ? t('common.active') : t('common.inactive_2')}${punct.pipe}${[feeKindLabel(f.fee_kind), ...(f.source?[]:[t('fees.default_default_amount', { default_amount: feeMoney(f.default_amount) })]), ...(f.fee_kind==='voluntary'?[t('fees.member_count_can_register', { member_count: f.member_count }), t('fees.paid_count_registered', { paid_count: f.paid_count })]:[t('fees.member_count_member', { member_count: f.member_count }), t('fees.total_amount_due', { total_amount: feeMoney(f.total_amount) }), t('fees.paid_count_paid', { paid_count: f.paid_count })]), t('fees.paid_total_reported', { paid_total: feeMoney(f.paid_total) }), ...(f.mismatch_count?[t('fees.mismatch_count_amount_doesnt_match', { mismatch_count: f.mismatch_count })]:[])].join(punct.pipe)}</p><div class="admin-actions">${f.source?'':`<button class="subtle" data-action="fee-edit" data-id="${esc(f.id)}">${t('common.edit')}</button>`}<button data-action="fee-roster" data-id="${esc(f.id)}">${t('fees.payment_list')}</button><button class="subtle" data-action="fee-share" data-id="${esc(f.id)}">${t('fees.copy_payment_link')}</button></div></div>`).join('') : '<p>' + t('fees.no_fee_items_yet') + '</p>'}</section>
-<section class="admin-card"><h2>${t('fees.payment_method')}</h2>${methods.map(m=>`<div class="admin-list"><strong>${esc(m.name)}${punct.pipe}${m.active ? t('common.active') : t('common.inactive_2')}</strong><p style="white-space:pre-wrap">${esc(m.instructions || t('fees.no_payment_instructions_yet'))}</p><button class="subtle" data-action="fee-method-edit" data-id="${esc(m.id)}">${t('common.edit')}</button></div>`).join('')}</section>
-<section class="admin-card" id="fee-method-editor"><h2>${t('common.add_payment_method')}</h2>${feeMethodForm()}</section>`;
+<section class="admin-card"><h2>${t('fees.payment_method')}</h2>${methods.map(m=>`<div class="admin-list"><strong>${esc(m.name)}${punct.pipe}${m.active ? t('common.active') : t('common.inactive_2')}</strong><p class="pre-wrap">${esc(m.instructions || t('fees.no_payment_instructions_yet'))}</p><button class="subtle" data-action="fee-method-edit" data-id="${esc(m.id)}">${t('common.edit')}</button></div>`).join('')}</section>
+<section class="admin-card" id="fee-method-editor">${adminAdd(t('common.add_payment_method'), feeMethodForm())}</section>`;
 }
 function feeCandidateRows(query='') {
   const q=query.trim().toLowerCase().replace(/^#/,'');

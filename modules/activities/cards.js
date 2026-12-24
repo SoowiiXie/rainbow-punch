@@ -11,7 +11,7 @@ window.rpActivityCards = window.rpActivityCards ?? (() => {
     : { open: tag(t('activities.open'), 'maybe'), not_open: tag(t('activities.not_open_yet')), closed: tag(t('activities.closed')) }[item.state];
   // 沒有封面時以日期與類型排版，不顯示破圖。
   const cover = item => item.cover_url ? `<img class="activity-cover" src="${esc(item.cover_url)}" alt="" loading="lazy">`
-    : `<div class="activity-cover activity-cover-empty" data-kind="${item.kind}" aria-hidden="true"><span>${item.start_date ? dateLabel(item.start_date) : esc(item.category ?? (item.collect ? t('activities.order_type') : t('common.activity')))}</span></div>`;
+    : `<div class="activity-cover activity-cover-empty" data-kind="${item.collect ?? item.kind}" aria-hidden="true"><span>${item.start_date ? dateLabel(item.start_date) : esc(item.collect ? t('activities.order_type') : item.category ?? t('common.activity'))}</span></div>`;
   // 費用文字；沒有設定收費方式時不顯示，避免誤以為免費。
   const money = amount => 'NT$ ' + amount.toLocaleString('en-US');
   const fee = item => {

@@ -36,7 +36,7 @@ async function showTraining() {
   if (!panel.isConnected || session.tab !== 'training') return;
   panel.innerHTML = `<section class="admin-card"><h2>${t('training.seasons_practice_days')}</h2>${can('training') ? '<div class="admin-actions"><button type="button" class="subtle" data-action="attendance-stats-open">' + t('training.attendance_statistics') + '</button></div>' : ''}${seasons.length ? `<ul class="admin-list">${seasons.map(season => `<li><strong>${esc(season.name)}</strong> <span class="admin-tag">${trainingSeasonStates[season.status]}</span>
 <p>${t('training.start_date_end_date_day_count_practice_day_close', { start_date: season.start_date, end_date: season.end_date, day_count: season.day_count, training_rule_text: trainingRuleText(season.deadline_rule) })}</p><div class="admin-actions"><button type="button" data-action="training-open" data-id="${season.id}">${t('training.view_practice_days_answers')}</button></div></li>`).join('')}</ul>` : '<p>' + t('training.there_no_seasons') + '</p>'}</section>
-${can('training') ? `<section class="admin-card"><h2>${t('common.add_season')}</h2><p>${t('training.create_draft_add_practice_days_first')}</p>${trainingSeasonForm()}</section>` : ''}`;
+${can('training') ? `<section class="admin-card">${adminAdd(t('common.add_season'), `<p>${t('training.create_draft_add_practice_days_first')}</p>${trainingSeasonForm()}`)}</section>` : ''}`;
 }
 
 const trainingCounts = counts => ['yes', 'maybe', 'no', 'none'].map(key => trainingChip(key, trainingLabels[key] + ' ' + counts[key])).join(' ');

@@ -179,7 +179,7 @@ function riverCard(camera, origin, t) {
   <p class="river-status" data-river-video-status aria-live="polite">${t('river.if_player_doesnt_show_use_external')}</p>`;
   }
   if (mode === 'link') media = unavailable + '<p class="river-status">' + t('river.image_isnt_available_here_right_now') + '</p>';
-  return `<article class="admin-card river-card"><h3>${escapeHtml(name)}</h3>
+  return `<article class="admin-card river-card"><h3${name === camera.location ? ' class="sr-only"' : ''}>${escapeHtml(name)}</h3>
   <p class="notice-meta">${[source_name, source_code, provider].filter(Boolean).map(item => '<span>' + escapeHtml(item) + '</span>').join('')}</p>
   ${description ? '<p>' + escapeHtml(description) + '</p>' : ''}
   ${riverWeather(camera.id, name, t)}
