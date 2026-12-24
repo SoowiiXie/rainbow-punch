@@ -93,7 +93,8 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
       (past?.length ? `<details class="home-notice-list"><summary>${t('home.past_notices_count', { count: past.length })}</summary>${past.map(item => notice({ ...item, pinned: 0 })).join('')}</details>` : '');
   }
 
-  const features = member => `<h2>${t('home.all_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/activities', t('common.activity')], ['/dispatch', t('common.my_boats')], ['/calendar', t('common.calendar')], ['/attendance', t('common.my_attendance')], ['/fees', t('common.my_payments')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')]]
+  // 固定選單（shared/layout.js 的 memberBarItems）已有的頁面不重複列；這一區是給不知道可以點頭像的人。
+  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')]]
     .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
 
   let shownNotices = [];
