@@ -1,6 +1,15 @@
 {
+  "audit.and_more": ["，另外 {count} 筆", ", and {count} more", "、ほか {count} 件", " และอีก {count} รายการ", " 외 {count}건"],
   "audit.back_latest": ["回到最新", "Back to latest", "最新に戻る", "กลับไปล่าสุด", "최신으로"],
+  "audit.before_after": ["{before} → {after}", "{before} → {after}", "{before} → {after}", "{before} → {after}", "{before} → {after}"],
   "audit.invalid_activity_log_page": ["操作紀錄分頁有誤。", "Invalid activity log page.", "操作履歴のページ指定が正しくありません。", "หมายเลขหน้าประวัติไม่ถูกต้อง", "작업 기록 페이지가 올바르지 않습니다."],
+  "audit.name_not_found": ["找不到名稱（可能已刪除）", "Name not found (may have been deleted)", "名前が見つかりません（削除済みの可能性）", "ไม่พบชื่อ (อาจถูกลบไปแล้ว)", "이름을 찾을 수 없음(삭제되었을 수 있음)"],
   "audit.no_activity_recorded_yet": ["目前沒有操作紀錄。", "No activity recorded yet.", "操作履歴はありません。", "ขณะนี้ไม่มีประวัติการทำงาน", "작업 기록이 없습니다."],
-  "audit.older_entries": ["較早紀錄", "Older entries", "以前の履歴", "ประวัติก่อนหน้า", "이전 기록"]
+  "audit.no_order": ["未登記", "Not signed up", "未申込", "ยังไม่สั่งจอง", "미신청"],
+  "audit.not_on_list": ["不在名單", "Not on the list", "名簿外", "ไม่อยู่ในรายชื่อ", "명단에 없음"],
+  "audit.older_entries": ["較早紀錄", "Older entries", "以前の履歴", "ประวัติก่อนหน้า", "이전 기록"],
+  "audit.other_action": ["其他操作", "Other action", "その他の操作", "การดำเนินการอื่น", "기타 작업"],
+  "audit.raw_entry": ["原始紀錄", "Raw entry", "元の記録", "ข้อมูลดิบ", "원본 기록"],
+  "audit.season_fee": ["每日 {rate}，上限 {cap}", "{rate} a day, capped at {cap}", "1 日 {rate}、上限 {cap}", "วันละ {rate} สูงสุด {cap}", "하루 {rate}, 상한 {cap}"],
+  "audit.system": ["系統自動", "Automatic (system)", "システムによる自動処理", "ระบบอัตโนมัติ", "시스템 자동"]
 }
