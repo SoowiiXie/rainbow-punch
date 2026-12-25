@@ -53,6 +53,11 @@ body:has(.match-page){background:#dfefee}
 .match-info{position:absolute;inset:auto 0 0;display:grid;gap:.5rem;padding:4.5rem 1.2rem 1.15rem;background:linear-gradient(transparent,#06222aee 62%);color:#fff;font-weight:700}
 .match-info h2{font-size:2rem;overflow-wrap:anywhere}
 
+/* 一句介紹：卡片最多兩行，較窄的預覽與清單三行；疊很多符號的文字會超出行高，所以連高度一起裁掉，不蓋到別的地方。 */
+.match-page .match-bio{display:-webkit-box;max-height:2.9em;overflow:hidden;font-size:.94rem;font-weight:600;line-height:1.45;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;contain:paint}
+.match-page .match-mini .match-bio{max-height:4.2em;font-size:.75rem;line-height:1.4;-webkit-line-clamp:3}
+.match-page .match-row .match-bio{max-height:4.35em;margin-top:.15rem;color:var(--soft-ink);font-size:.88rem;-webkit-line-clamp:3}.match-page .match-hit .match-bio{font-size:1.05rem;text-align:center;text-wrap:balance}
+
 /* 滑卡 */
 .match-play{--top:var(--match-top,13rem);display:flex;flex-direction:column;gap:.8rem;height:clamp(24rem,calc(100dvh - var(--top) - var(--bar,0px)),46rem);padding-block:.8rem}
 .match-deck{position:relative;flex:1;min-height:0}
@@ -100,6 +105,10 @@ body:has(.match-page){background:#dfefee}
 .match-switch input{position:relative;width:52px;height:30px;margin:0;border-radius:15px;background:#7f959b;appearance:none;-webkit-appearance:none;cursor:pointer;transition:background .15s}
 .match-switch input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
 .match-switch input:checked{background:var(--go)}.match-switch input:checked::after{transform:translateX(22px)}
+
+.match-page textarea{display:block;width:100%;padding:.65rem .8rem;border:1.5px solid var(--edge);border-radius:12px;background:#fff;color:var(--ink);font-size:1rem;line-height:1.5;resize:none}
+.match-page textarea::placeholder{color:#64748b;opacity:1}.match-box h3 label{font:inherit}
+.match-count{display:flex;justify-content:space-between;gap:1rem;margin-top:.4rem}.match-count [data-bio-left]{flex:none;color:var(--soft-ink);font-size:.9rem;font-variant-numeric:tabular-nums}.match-count [data-bio-left].over{color:var(--bad);font-weight:800}
 
 /* 視窗 */
 .match-page dialog{border:0;color:var(--ink)}.match-page dialog::backdrop{background:#06222ab3}

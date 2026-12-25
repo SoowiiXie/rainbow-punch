@@ -22,6 +22,11 @@
   const sides = { L: t('common.left'), 'L>R': t('common.left_right'), both: t('common.either'), 'R>L': t('common.right_left'), R: t('common.right') };
   const photoSide = 1600;
   const refillAt = 4;
+  const bioLimit = 30; // 320 px 寬的手機，中文兩行剛好 30 個字；後端上限是 100
+  // 以看到的字數計算，組合表情（彩虹旗、膚色、家庭）算一個字，與 bio.js 相同。
+  const segmenter = Intl.Segmenter ? new Intl.Segmenter('zh-TW', { granularity: 'grapheme' }) : null;
+  const countOf = text => segmenter ? [...segmenter.segment(text)].length : [...text].length;
+  const tidy = text => text.replace(/\s+/g, ' ').trim();
 
   let me;
   let view = '';
@@ -90,8 +95,10 @@
   const picture = person => `<div class="match-picture" data-picture>${initial(person)}${person.photo_url ? `<img src="${esc(person.photo_url)}" alt="">` : ''}</div>`;
   // undefined＝還沒選，不顯示；null＝Side，五個點都亮。
   const scale = label => label === undefined ? '' : `<div class="match-scale${label === null ? ' any' : ''}"><i aria-hidden="true">${labels.map(([code]) => `<u${code === label ? ` class="on ${tone(code)}"` : ''}></u>`).join('')}</i><span>${label === null ? t('match.tag_side') : labelNames[label]}</span></div>`;
+  // 介紹是對方打的純文字：一定要跳脫，不變成連結，也不讓瀏覽器翻譯。高度由 match.css 限制。
+  const intro = person => person.bio ? `<p class="match-bio" dir="auto" translate="no">${esc(person.bio)}</p>` : '';
   // 基本卡（還沒開始玩的人）有 side 欄位，用一般槳側文字；完整卡用本人選的標籤。
-  const detail = person => `<div class="match-info"><h2>${esc(person.nickname)}</h2>${'side' in person ? (sides[person.side] ? `<p>${sides[person.side]}</p>` : '') : scale(person.label)}${person.weight ? `<p>${t('match.weight_kg', { weight: person.weight })}</p>` : ''}</div>`;
+  const detail = person => `<div class="match-info"><h2>${esc(person.nickname)}</h2>${'side' in person ? (sides[person.side] ? `<p>${sides[person.side]}</p>` : '') : scale(person.label)}${person.weight ? `<p>${t('match.weight_kg', { weight: person.weight })}</p>` : ''}${intro(person)}</div>`;
   const contact = (name, shown, value) => value ? `<div class="match-contact"><div><span>${name}</span><b>${esc(shown)}</b></div><button type="button" class="match-plain" data-copy="${esc(value)}">${t('match.copy')}</button></div>` : '';
   const contacts = person => {
     const list = contact('LINE ID', person.line, person.line) + contact('Instagram', '@' + String(person.instagram ?? '').replace(/^@/, ''), person.instagram);
@@ -120,7 +127,7 @@
   const undoButton = `<button type="button" class="match-plain match-undo" data-do="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg>${t('match.undo')}</button>`;
   const views = {
     join() {
-      const see = [[t('match.see_photo'), t('match.see_photo_text')], [t('match.tag_title'), t('match.see_tag_text')], ...(me.show_weight ? [[t('match.see_weight'), t('match.see_weight_text')]] : []), [t('match.see_contact'), t('match.see_contact_text')]];
+      const see = [[t('match.see_photo'), t('match.see_photo_text')], [t('match.tag_title'), t('match.see_tag_text')], [t('match.bio'), t('match.see_bio_text')], ...(me.show_weight ? [[t('match.see_weight'), t('match.see_weight_text')]] : []), [t('match.see_contact'), t('match.see_contact_text')]];
       const enter = !me.eligible ? `<p class="match-note">${{ nickname: t('match.need_nickname'), birthday: t('match.need_birthday'), age: t('match.need_adult') }[me.reason] ?? t('match.need_member')}</p>${['nickname', 'birthday'].includes(me.reason) ? `<a class="match-main" href="/members">${t('match.open_profile')}</a>` : ''}`
         : `<div class="match-stack"><button type="button" class="match-main" data-do="join">${t('match.start')}</button><p class="match-small">${t('match.start_agree')}</p></div>`;
       return `<section class="match-join"><div class="match-hero">${boat(t('match.boat'))}</div><div class="match-wrap"><h2>${t('match.hero')}</h2>
@@ -135,15 +142,16 @@ ${me.eligible ? `<div class="match-box"><h3>${t('match.basic_card')}</h3><p clas
       return `<section class="match-empty"><svg viewBox="0 0 240 94" aria-hidden="true"><path d="M8 40q112 26 224-6-14 34-46 38H58Q22 70 8 40z" fill="#b9692f" stroke="#e9b878" stroke-width="5"/><path d="M80 14v50M120 14v52M160 12v50" stroke="#0c5560" stroke-width="6" stroke-linecap="round"/><path d="M10 86q14-9 28 0t28 0 28 0 28 0 28 0 28 0 28 0 24 0" fill="none" stroke="#0c5560" stroke-width="5" stroke-linecap="round"/></svg><h2>${t('match.done')}</h2><p>${t('match.done_text')}</p><button type="button" class="match-main" data-do="reset">${t('match.reset')}</button>${undoButton}</section>`;
     },
     pairs() {
-      const row = person => `<details class="match-row"><summary><span class="match-thumb">${picture(person)}</span><h3>${esc(person.nickname)}</h3><small>${t('match.see_contacts')}</small></summary><div>${contacts(person) || `<p class="match-small">${t('match.no_contact')}</p>`}<button type="button" class="match-quiet" data-do="unpair" data-ref="${person.ref}">${t('match.unpair')}</button></div></details>`;
+      const row = person => `<details class="match-row"><summary><span class="match-thumb">${picture(person)}</span><div><h3>${esc(person.nickname)}</h3>${intro(person)}</div><small>${t('match.see_contacts')}</small></summary><div>${contacts(person) || `<p class="match-small">${t('match.no_contact')}</p>`}<button type="button" class="match-quiet" data-do="unpair" data-ref="${person.ref}">${t('match.unpair')}</button></div></details>`;
       return `<section class="match-wrap"><h2>${t('match.pairs_title')}</h2>${pairs.length ? pairs.map(row).join('') : `<p>${t('match.pairs_empty')}</p><button type="button" class="match-main" data-tab="play">${t('match.go_swipe')}</button>`}</section>`;
     },
     card() {
-      draft ??= me.joined ? { label: me.profile.label, photo: me.profile.photo, line: me.profile.share_line, instagram: me.profile.share_instagram }
-        : { label: me.suggested_label ?? undefined, photo: 'none', line: false, instagram: false };
+      draft ??= me.joined ? { label: me.profile.label, bio: me.profile.bio ?? '', photo: me.profile.photo, line: me.profile.share_line, instagram: me.profile.share_instagram }
+        : { label: me.suggested_label ?? undefined, bio: '', photo: 'none', line: false, instagram: false };
       const { line_photo: linePhoto, line, instagram } = me.available;
       return `<section class="match-wrap match-settings"><h2>${me.joined ? t('match.tab_card') : t('match.check_card')}</h2>
 <div class="match-box match-mine"><div class="match-mini" data-mini></div><div class="match-stack"><h3>${t('match.photo')}</h3><label class="match-upload"><span>${t('match.upload')}</span><input type="file" name="photo" accept="image/jpeg,image/png"></label>${linePhoto ? `<button type="button" class="match-plain" data-do="line-photo">${t('match.use_line_photo')}</button>` : ''}<button type="button" class="match-plain" data-do="no-photo">${t('match.no_photo')}</button></div><p class="match-small" data-mini-note></p></div>
+<div class="match-box"><h3><label for="match-bio">${t('match.bio')}</label></h3><textarea id="match-bio" name="bio" rows="2" autocomplete="off" aria-describedby="match-bio-note match-bio-left" placeholder="${t('match.bio_example')}">${esc(draft.bio)}</textarea><div class="match-count"><p class="match-small" id="match-bio-note">${t('match.bio_note')}</p><p id="match-bio-left" data-bio-left></p></div><p class="match-error" data-bio-error role="alert"></p></div>
 <div class="match-box"><h3 id="match-tag-title">${t('match.tag_title')}</h3><div class="match-five" role="radiogroup" aria-labelledby="match-tag-title">${choices.map(([code, name], index) => `<label class="match-stop-${index}"><input type="radio" name="label" value="${code ?? ''}"${draft.label === code ? ' checked' : ''}><span></span>${name}</label>`).join('')}</div><p class="match-small">${t('match.tag_side_note')}</p>${me.suggested_label ? `<p class="match-small">${t('match.tag_note')}</p>` : ''}<p class="match-small" data-tag-error role="alert">${draft.label === undefined ? t('match.tag_choose') : ''}</p></div>
 <div class="match-box"><h3>${t('match.give_title')}</h3>${line ? toggle('line', 'LINE ID', t('match.give_note'), draft.line) : ''}${instagram ? toggle('instagram', 'Instagram', t('match.give_note'), draft.instagram) : ''}${line && instagram ? '' : `<p class="match-small">${line || instagram ? t('match.give_more') : t('match.give_nothing')} <a href="/members">${t('match.open_profile')}</a></p>`}</div>
 <button type="button" class="match-main" data-do="save">${me.joined ? t('match.save') : t('match.save_start')}</button>
@@ -152,11 +160,17 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
   };
   const card = (person, behind = false) => `<article class="match-card${behind ? ' behind' : ''}"${behind ? ' aria-hidden="true"' : ` data-card aria-label="${esc(person.nickname)}"`}>${picture(person)}${behind ? '' : `<span class="match-mark pass">${t('match.pass')}</span><span class="match-mark like">${t('match.like')}</span>`}${detail(person)}${behind ? '' : `<button type="button" class="match-hide" data-do="hide">${t('match.hide')}</button>`}</article>`;
 
-  function mini() {
-    const { label, photo, preview } = draft;
+  function mini(textOnly = false) {
+    const { label, bio, photo, preview } = draft;
     const saved = photo === me.profile?.photo ? me.profile.photo_url : null;
-    const mine = { nickname: me.nickname, label, weight: me.show_weight ? me.weight : null, photo_url: photo === 'none' ? null : preview ?? saved };
-    stage.querySelector('[data-mini]').innerHTML = picture(mine) + detail(mine);
+    const mine = { nickname: me.nickname, label, bio: tidy(bio), weight: me.show_weight ? me.weight : null, photo_url: photo === 'none' ? null : preview ?? saved };
+    const box = stage.querySelector('[data-mini]');
+    if (textOnly) box.querySelector('.match-info').outerHTML = detail(mine); // 打字時不重畫照片，避免閃爍
+    else box.innerHTML = picture(mine) + detail(mine);
+    const left = bioLimit - countOf(tidy(bio));
+    const counter = stage.querySelector('[data-bio-left]');
+    counter.textContent = left < 0 ? t('match.bio_over', { count: -left }) : t('match.bio_left', { count: left });
+    counter.classList.toggle('over', left < 0);
     stage.querySelector('[data-mini-note]').textContent = photo === 'line' && !saved ? t('match.line_photo_note') : t('match.preview_note');
   }
 
@@ -269,7 +283,7 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
   function celebrate(person) {
     const mine = { nickname: me.nickname, label: me.profile.label, photo_url: me.profile.photo_url };
     const seat = item => `<figure>${picture(item)}<figcaption>${esc(item.nickname)}</figcaption></figure>`;
-    hitBox.innerHTML = `<div class="match-wrap"><h2>${t('match.matched')}</h2><div class="match-pair">${seat(mine)}${seat(person)}</div>${contacts(person)}<div class="match-stack"><button type="button" class="match-plain" data-next="play" autofocus>${t('match.keep_swiping')}</button><button type="button" class="match-ghost" data-next="pairs">${t('match.open_pairs')}</button></div></div>`;
+    hitBox.innerHTML = `<div class="match-wrap"><h2>${t('match.matched')}</h2><div class="match-pair">${seat(mine)}${seat(person)}</div>${intro(person)}${contacts(person)}<div class="match-stack"><button type="button" class="match-plain" data-next="play" autofocus>${t('match.keep_swiping')}</button><button type="button" class="match-ghost" data-next="pairs">${t('match.open_pairs')}</button></div></div>`;
     if (!hitBox.open) hitBox.showModal();
   }
 
@@ -301,10 +315,16 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
         stage.querySelector('[name=label]').focus({ preventScroll: true });
         return;
       }
+      const bio = tidy(draft.bio);
+      if (countOf(bio) > bioLimit) {
+        stage.querySelector('[data-bio-error]').textContent = t('match.bio_too_long', { limit: bioLimit });
+        stage.querySelector('[name=bio]').focus();
+        return;
+      }
       const first = !me.joined;
       const { label, photo, blob, line, instagram } = draft;
       // 上傳照片要先加入，所以先存設定；照片沒傳成功時，其他設定已經存好，可以再試。
-      me = await api('/profile', 'PUT', { label, share_line: line, share_instagram: instagram, ...(photo !== 'upload' ? { photo } : {}), ...(first ? { consent: true } : {}) });
+      me = await api('/profile', 'PUT', { label, bio: bio || null, share_line: line, share_instagram: instagram, ...(photo !== 'upload' ? { photo } : {}), ...(first ? { consent: true } : {}) });
       if (blob) {
         const form = new FormData();
         form.set('file', blob, 'photo.jpg');
@@ -401,6 +421,12 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
     if (next === 'pairs') await busy(null, async () => { const { matches } = await api('/matches'); if (JSON.stringify(matches) !== JSON.stringify(pairs)) { pairs = matches; if (view === 'pairs') show(); } });
   }
 
+  root.addEventListener('input', ({ target }) => {
+    if (target.name !== 'bio') return;
+    draft.bio = target.value;
+    stage.querySelector('[data-bio-error]').textContent = '';
+    mini(true);
+  });
   root.addEventListener('change', async ({ target }) => {
     const { name, value, checked, files } = target;
     if (name === 'label') { draft.label = value || null; stage.querySelector('[data-tag-error]').textContent = ''; mini(); }
