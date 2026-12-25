@@ -46,13 +46,13 @@ function initialAdminTab() {
   if (params.get('tab') === 'members') return 'members';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['home','training','activities','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','schedule','password'].includes(tab) ? tab : 'home';
+  return ['home','training','activities','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','schedule','feedback','password'].includes(tab) ? tab : 'home';
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], noticeCategories: [], accounts: [], accountQuery: '', accountPage: 1, cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
 const roleName = role => role === 'super' ? t('common.super_admin') : role === 'member' ? t('common.member') : t('common.staff');
 // 與 auth/access.js 的 permissionNames 對應；前端只決定顯示，實際驗權在伺服器。
-const permissionLabels = { dispatch: t('common.lineup_management'), training: t('common.training_management'), race: t('common.race_management'), activity: t('common.activity_management'), finance: t('common.finance_management'), administration: t('common.administration'), member_management: t('common.member_management') };
+const permissionLabels = { dispatch: t('common.lineup_management'), training: t('common.training_management'), race: t('common.race_management'), activity: t('common.activity_management'), finance: t('common.finance_management'), administration: t('common.administration'), feedback: t('feedback.title'), member_management: t('common.member_management') };
 const can = (...codes) => session.account?.role === 'super' || codes.some(code => session.account?.permissions?.includes(code));
 const accountTitle = account => account.position || account.username;
 const accountLabel = account => account.position ? account.position + punct.open + account.username + punct.close : account.username;
@@ -210,6 +210,7 @@ function adminTabs(account) {
   const tabs = [
     [true, ['home', t('common.staff_home'), 'M4 11l8-7 8 7v9h-5v-6H9v6H4z']],
     [allowed('administration'), ['notices', t('admin.notices'), 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2']],
+    [allowed('feedback'), ['feedback', t('feedback.title'), 'M4 5h16v12h-9l-5 4v-4H4zM8 9h8m-8 4h5']],
     [allowed('training', 'dispatch'), ['training', t('common.training_management'), 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13']],
     [allowed('dispatch'), ['dispatch', t('common.lineup_management'), 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0']],
     [allowed('administration'), ['river', t('admin.cameras'), 'M3 6h12v12H3zM15 10l6-3v10l-6-3']],

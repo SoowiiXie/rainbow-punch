@@ -38,6 +38,7 @@ async function api(request, env, url) {
   if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account);
   if (path === '/api/push' || path.startsWith('/api/push/')) return pushApi(request, env, path, method, account);
   if (path === '/api/match' || path.startsWith('/api/match/')) return matchApi(request, env, path, method, account);
+  if (path === '/api/feedback') return feedbackApi(request, env, method, account);
   if (path === '/api/routes' || path.startsWith('/api/routes/')) return rowRouteApi(request, env, path, method, account);
   // 以下（含自行解除 LINE 綁定）僅限幹部；各功能另以 requirePermission() 檢查功能權限。隊員本人 API 須放在此行之前並檢查本人身分。
   requireStaff(account);
@@ -46,6 +47,7 @@ async function api(request, env, url) {
     return lineLoginUnlink(db, account);
   }
   if (path.startsWith('/api/admin/translations/')) return translationApi(request, env, path, method, account);
+  if (path === '/api/admin/feedback' || path.startsWith('/api/admin/feedback/')) return feedbackAdminApi(request, db, url, method, account);
   if (path === '/api/admin/registration-link') return registrationLinkApi(request, env, method, account);
   if (path === '/api/admin/schedule') return scheduleApi(request, db, method, account);
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);

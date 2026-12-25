@@ -22,13 +22,14 @@ async function notifyMany(env, items) {
   }
 }
 
-function notificationInsert(db, { members, accounts, type, title, body = '', url = null, key }) {
+// at 只有意見信箱使用：存較粗的時間，避免從通知對回送出的人。
+function notificationInsert(db, { members, accounts, type, title, body = '', url = null, key, at = timestamp() }) {
   const target = url === null ? null : safeReturnPath(url);
   if (url !== null && !target) console.error('Notification url not allowed', type);
   return sql(db, 'INSERT INTO notifications (account_id,type,title,body,target_url,event_key,created_at) ' +
     'SELECT a.id,?,?,?,?,?,? FROM accounts a WHERE a.active=1 AND ' + (members ? 'a.member_id' : 'a.id') + ' IN (SELECT value FROM json_each(?)) ' +
     'ON CONFLICT(account_id,event_key) DO NOTHING RETURNING account_id',
-    type, title.slice(0, 120), body.slice(0, 300), target, key, timestamp(), JSON.stringify(members ?? accounts));
+    type, title.slice(0, 120), body.slice(0, 300), target, key, at, JSON.stringify(members ?? accounts));
 }
 
 // 管理操作的 notify 欄位：未帶即通知，幹部可取消勾選（例如測試時）。

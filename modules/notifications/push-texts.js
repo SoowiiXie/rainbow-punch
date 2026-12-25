@@ -6,6 +6,6 @@ const pushTexts = t => ({
   kinds: {
     practice: t('notifications.push_practice'), practice_closing: t('notifications.push_practice_closing'), practice_changed: t('notifications.push_practice_changed'),
     dispatch: t('notifications.push_dispatch'), activity: t('notifications.push_activity'), activity_closing: t('notifications.push_activity_closing'),
-    race: t('notifications.push_race'), fee: t('notifications.push_fee'), notice: t('notifications.push_notice'), test: t('notifications.push_test'),
+    race: t('notifications.push_race'), fee: t('notifications.push_fee'), notice: t('notifications.push_notice'), feedback: t('notifications.push_feedback'), test: t('notifications.push_test'),
   },
 });

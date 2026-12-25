@@ -165,6 +165,7 @@ async function feeScheduledNotices(db, window) {
 ## 背景推播
 
 - **只寫是哪一類**（阿水，2026/12/24）：標題「Punch 通知：您有新消息」（Android 同一行仍會露出一小段網址，標題加長也擠不掉，2026/12/24 實測），內文例如「練習意願快截止了，記得填。」「繳費紀錄有更新，點開看看。」，五種語言在 `i18n/notifications.json` 的 `push_*`，由 push-texts.js 帶入 `/sw.js`。推播本身仍沒有內容，推播服務什麼都收不到；手機收到後由 service-worker.js 以登入身分讀 `/api/notifications`，只取最新一則的 `type`。已登出、連不到或超過 3 秒就顯示共用的「有一則新通知，點開看看。」，不會漏。
+- 點推播會打開通知清單；`service-worker.js` 的 `targets` 可讓某一類直接開固定頁面，目前只有意見信箱（`/central?admin=feedback`）。
 - 文字不得有隊名、姓名、金額、活動名稱或船名。新增事件時，`type` 的前半不在 `pushTexts().kinds` 就會用共用那句。
 - 訂閱預設關閉；使用者在鈴鐺清單下方按「啟用這台裝置」才要求權限並安裝 Service Worker。每帳號最多 10 台，可停用單一或全部裝置。
 - **瀏覽器可能完全不回覆**：已安裝的 App 有時不跳權限詢問，`requestPermission()` 也不結束（2026/12/23，Samsung Internet）。push-client.js 的每一步都有期限：權限 8 秒後顯示指引並可再試，其餘 20 秒後顯示失敗代碼。新增步驟時請包在 `limited()` 內，不要直接等待。

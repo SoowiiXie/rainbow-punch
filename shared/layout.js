@@ -48,7 +48,7 @@ function navItem(href, label, icon, current, attributes = '') {
 }
 
 // 頁首「隊員專區」涵蓋的頁面，含登入與註冊。
-const memberSection = ['/home', '/notices', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
+const memberSection = ['/home', '/notices', '/feedback', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
 
 // 語言連結：各語言用自己的名稱，交給 /language 記住後回到原頁；navigation.js 會補上目前的查詢參數。
 const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}">${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${code === t.language.code ? ' aria-current="true"' : ''}>${name}</a>`).join('')}</div>`;
@@ -63,7 +63,7 @@ function accountMenu(path, viewer, t) {
   const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${label}</a>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${languageLinks(path, t)}${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
-<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
+<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}${link('/feedback', t('feedback.title'), path === '/feedback')}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。

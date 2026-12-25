@@ -42,7 +42,7 @@ for (const n of [70, 71]) {
   db.prepare("INSERT INTO race_events(id,name,created_at,updated_at) VALUES (?,?,'t','t')").run(uuid(n), '合成賽事' + n);
   db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'m1','t','t')").run(uuid(n + 100), uuid(n));
 }
-const people = { owner: ['super', 1], plain: ['admin', 2], dispatch: ['admin', 3], race: ['admin', 4], finance: ['admin', 5], administration: ['admin', 6], member_management: ['admin', 7], officer: ['admin', 8], member: ['member', 9], second: ['super', 10], training: ['admin', 11], activity: ['admin', 12] };
+const people = { owner: ['super', 1], plain: ['admin', 2], dispatch: ['admin', 3], race: ['admin', 4], finance: ['admin', 5], administration: ['admin', 6], member_management: ['admin', 7], officer: ['admin', 8], member: ['member', 9], second: ['super', 10], training: ['admin', 11], activity: ['admin', 12], feedback: ['admin', 13] };
 for (const [name, [role, n]] of Object.entries(people)) {
   db.prepare('INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,?,?,1,?,0,?)').run(uuid(n), 'user-' + name, '', role, hash, { member: 'm1', plain: 'm2' }[name] ?? null);
 }
@@ -70,14 +70,14 @@ const update = (name, body, { actor = 'owner', status = 200 } = {}) => call(acto
   { method: 'PATCH', body: { version: row('SELECT version FROM accounts WHERE id=?', uuid(people[name][1])).version, ...body }, status });
 
 // ---- 指派 ----
-for (const code of ['dispatch', 'race', 'finance', 'administration', 'member_management', 'training', 'activity']) await update(code, { permissions: [code] });
+for (const code of ['dispatch', 'race', 'finance', 'administration', 'member_management', 'training', 'activity', 'feedback']) await update(code, { permissions: [code] });
 await update('plain', { permissions: ['marketing'] }, { status: 400 });
 await update('plain', { permissions: ['constructor'] }, { status: 400 });
 await update('member', { permissions: ['race'] }, { status: 400 });
 await update('second', { permissions: ['race'] }, { status: 400 });
 let me = (await call('dispatch', '/api/session', { status: 200 })).data.account;
 assert.deepEqual(me.permissions, ['dispatch'], '新增權限不需重新登入');
-assert.equal((await call('owner', '/api/session')).data.account.permissions.length, 7, '超管不必逐一勾選');
+assert.equal((await call('owner', '/api/session')).data.account.permissions.length, 8, '超管不必逐一勾選');
 assert.deepEqual((await call('plain', '/api/session', { status: 200 })).data.account.permissions, []);
 assert.equal((await call('officer', '/api/session')).data.account.raceOfficer, true);
 assert.equal((await call('plain', '/central')).status, 200);
@@ -86,7 +86,7 @@ assert.equal((await call('plain', '/central')).status, 200);
 const fee = '/api/admin/fees/' + uuid(80);
 const race = '/api/admin/races/' + uuid(70);
 const matrix = [
-  ['/api/admin/notices', ['administration']], ['/api/admin/river', ['administration']],
+  ['/api/admin/feedback', ['feedback']], ['/api/admin/notices', ['administration']], ['/api/admin/river', ['administration']],
   ['/api/admin/dispatch/state', ['dispatch']], ['/api/admin/dispatch/export', ['dispatch']], ['/api/admin/training/seasons', ['training', 'dispatch']], ['/api/admin/activities', ['activity', 'race', 'officer']], ['/api/admin/activities/categories', ['activity', 'race', 'officer']], ['/api/admin/notices/categories', ['administration']],
   ['/api/admin/fees', ['finance']], ['/api/admin/fees/methods', ['finance']], ['/api/admin/fees/settings', ['finance']], [fee + '/entries', ['finance']],
   [fee + '/export', ['finance']], [fee + '/entries/m1/proof', ['finance']],
@@ -214,7 +214,7 @@ await call('plain', '/api/me', { status: 200 });
 await update('plain', { role: 'admin' });
 assert.deepEqual((await login('plain')).permissions, [], '再升任不恢復舊權限');
 await update('plain', { role: 'super' });
-assert.equal((await login('plain')).permissions.length, 7);
+assert.equal((await login('plain')).permissions.length, 8);
 await update('plain', { role: 'admin', permissions: ['finance'] });
 assert.deepEqual((await login('plain')).permissions, ['finance']);
 assert.deepEqual(snapshot(), before);

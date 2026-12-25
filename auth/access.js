@@ -8,7 +8,7 @@ function requireStaff(account) {
 
 // 功能權限：代碼存 account_roles，定義只在這裡。職稱（accounts.position）僅供顯示，不參與判斷。
 // marketing 尚無功能，未開放指派；見 docs/permissions.md。
-const permissionNames = { dispatch: msg('common.lineup_management'), training: msg('common.training_management'), race: msg('common.race_management'), activity: msg('common.activity_management'), finance: msg('common.finance_management'), administration: msg('common.administration'), member_management: msg('common.member_management') };
+const permissionNames = { dispatch: msg('common.lineup_management'), training: msg('common.training_management'), race: msg('common.race_management'), activity: msg('common.activity_management'), finance: msg('common.finance_management'), administration: msg('common.administration'), feedback: msg('feedback.title'), member_management: msg('common.member_management') };
 const permissionCodes = Object.keys(permissionNames);
 // 每次請求都重新讀取，撤銷後既有 session 立即失效。
 const accountRoleCodes = id => '(SELECT json_group_array(role_code) FROM account_roles WHERE account_id=' + id + ') AS role_codes';

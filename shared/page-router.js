@@ -24,7 +24,7 @@ async function page(url, env, request) {
   if (path.startsWith('/i18n/')) return i18nAsset(path);
   // Service Worker 沒有網頁可以取語言，由這裡依語言 Cookie 帶入推播文字。
   if (path === '/sw.js') return new Response('const pushTexts = ' + JSON.stringify(pushTexts(translator(requestLanguage(request)))) + ';\n' + serviceWorkerScript, { headers: { ...privateHeaders, 'Content-Type': 'text/javascript; charset=utf-8' } });
-  const assets = { '/site.css': styles, '/breakfast.css': breakfastStyles, '/breakfast.js': breakfastScript, '/join.js': joinScript, '/routes.css': routeStyles, '/routes.js': routeScript, '/notices.css': noticeStyles, '/notices.js': noticeScript, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
+  const assets = { '/site.css': styles, '/breakfast.css': breakfastStyles, '/breakfast.js': breakfastScript, '/join.js': joinScript, '/feedback.css': feedbackStyles, '/feedback.js': feedbackScript, '/routes.css': routeStyles, '/routes.js': routeScript, '/notices.css': noticeStyles, '/notices.js': noticeScript, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
     '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/fees.js': feeScript, '/training.js': trainingScript, '/activities.js': activityScript, '/calendar.js': calendarScript, '/boats.js': boatScript, '/attendance.js': attendanceScript, '/home.js': homeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path.endsWith('.css');
@@ -97,6 +97,10 @@ async function page(url, env, request) {
     title = t('notices.all_notices');
     content = noticesPage(t);
     script = '<script src="/notices.js" defer></script>';
+  } else if (path === '/feedback') {
+    title = t('feedback.title');
+    content = feedbackPage(viewer, t);
+    if (viewer !== 'guest') script = '<script src="/feedback.js" defer></script>';
   } else if (path === '/routes') {
     title = t('routes.title');
     content = routesPage(viewer, t);

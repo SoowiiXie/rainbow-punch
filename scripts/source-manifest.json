@@ -91,6 +91,8 @@
     "modules/match/bio.js",
     "modules/match/server.js",
     "modules/match/page.js",
+    "modules/feedback/server.js",
+    "modules/feedback/page.js",
     "modules/routes/server.js",
     "modules/breakfast/places.js",
     "modules/breakfast/page.js",
@@ -131,6 +133,7 @@
       "auth/line-messages.js",
       "auth/admin.js",
       "modules/audit/admin.js",
+      "modules/feedback/admin.js",
       "modules/river/admin.js",
       "modules/export/admin.js",
       "modules/home/staff.js",
@@ -236,6 +239,12 @@
     ],
     "noticeStyles": [
       "modules/notices/notices.css"
+    ],
+    "feedbackScript": [
+      "modules/feedback/client.js"
+    ],
+    "feedbackStyles": [
+      "modules/feedback/feedback.css"
     ],
     "routeScript": [
       "modules/routes/track.js",

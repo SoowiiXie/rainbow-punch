@@ -91,7 +91,7 @@
     'activity.opening': t('notifications.kind_activity_open'), 'activity.published': t('notifications.kind_activity_open'), 'activity.closing': t('notifications.kind_activity_closing'),
     'activity.changed': t('notifications.kind_activity_changed'), 'activity.cancelled': t('notifications.kind_activity_cancelled'), 'activity.restored': t('notifications.kind_activity_restored'),
     'activity.registration_changed': t('notifications.kind_registration_changed'), 'race.enrolled': t('notifications.kind_race_list'), 'fee.registered': t('notifications.kind_payment'), 'push.test': t('notifications.kind_push_test'),
-    'dispatch.published': t('notifications.kind_boat_published'), 'dispatch.changed': t('notifications.kind_boat_changed'), 'notice.published': t('common.team_notice'),
+    'dispatch.published': t('notifications.kind_boat_published'), 'dispatch.changed': t('notifications.kind_boat_changed'), 'notice.published': t('common.team_notice'), 'feedback.received': t('notifications.kind_feedback'),
   };
   const kind = item => i18nLanguage() !== 'zh-TW' && kinds[item.type] ? `<span class="notification-kind">${kinds[item.type]}</span>` : '';
 
@@ -203,6 +203,7 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
   });
   navigator.serviceWorker?.addEventListener('message', ({ data }) => {
     if (data?.type !== 'notifications.open') return;
+    if (localPath(data.url)) return location.assign(data.url);
     openRequested = true;
     if (root.hidden) location.assign('/home?notifications=1');
     else refresh();

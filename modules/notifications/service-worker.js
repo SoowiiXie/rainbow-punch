@@ -19,6 +19,9 @@ async function latestKind() {
   return kind && Object.hasOwn(pushTexts.kinds, kind) ? kind : null;
 }
 
+// 點了直接到固定頁面的類別；其他類別打開通知清單。
+const targets = { feedback: '/central?admin=feedback' };
+
 self.addEventListener('push', event => {
   event.waitUntil((async () => {
     // 每一次推播都一定要顯示通知，否則瀏覽器會停用推播，所以最多等 3 秒。
@@ -30,6 +33,7 @@ self.addEventListener('push', event => {
       lang: pushTexts.lang,
       tag: 'notice' + (kind ? '-' + kind : ''), // 同一類只留最新一則，不同類各自保留
       renotify: true,
+      data: targets[kind] ?? null,
     });
   })());
 });
@@ -37,10 +41,11 @@ self.addEventListener('push', event => {
 // 只開啟本站固定頁面；看得到什麼仍由登入身分決定。
 self.addEventListener('notificationclick', event => {
   event.notification.close();
+  const url = event.notification.data ?? null;
   event.waitUntil((async () => {
     const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (!open) return self.clients.openWindow('/home?notifications=1');
-    open.postMessage({ type: 'notifications.open' });
+    if (!open) return self.clients.openWindow(url ?? '/home?notifications=1');
+    open.postMessage({ type: 'notifications.open', url });
     return open.focus();
   })());
 });
