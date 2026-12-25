@@ -56,6 +56,7 @@
   "routes.too_long": ["軌跡不能超過 {hours} 小時，請確認手錶是否忘了停止。", "A track can't be longer than {hours} hours. Check whether the watch was left running.", "記録は {hours} 時間以内にしてください。時計を止め忘れていないか確認してください。", "เส้นทางต้องไม่เกิน {hours} ชั่วโมง กรุณาตรวจสอบว่าลืมหยุดนาฬิกาหรือไม่", "기록은 {hours}시간을 넘을 수 없습니다. 시계를 멈추는 것을 잊지 않았는지 확인해 주세요."],
   "routes.trim": ["修剪頭尾", "Trim the ends", "前後を切り取る", "ตัดหัวท้าย", "앞뒤 자르기"],
   "routes.trim_note": ["只留下划船的部分。剪掉的不會上傳。", "Keep only the rowing. What you cut isn't uploaded.", "漕いだ部分だけを残します。切り取った部分はアップロードされません。", "เหลือเฉพาะช่วงที่พาย ส่วนที่ตัดออกจะไม่ถูกอัปโหลด", "노 저은 부분만 남기세요. 잘라낸 부분은 올라가지 않습니다."],
+  "routes.trim_walk": ["有錄到走路或回家的路嗎？把頭尾拉進來。", "Did it record your walk or trip home? Drag the ends in.", "歩いた道や帰り道も記録されていませんか？前後を内側に動かしてください。", "บันทึกช่วงเดินหรือทางกลับบ้านติดมาด้วยไหม เลื่อนหัวท้ายเข้ามา", "걷거나 집에 가는 길도 기록됐나요? 앞뒤를 안쪽으로 당겨 주세요."],
   "routes.under_500": ["不滿 500 公尺", "Under 500 m", "500 m 未満", "ไม่ถึง 500 ม.", "500 m 미만"],
   "routes.upload": ["上傳路線", "Upload a route", "ルートをアップロード", "อัปโหลดเส้นทาง", "경로 올리기"],
   "routes.uploaded_by": ["{name} 上傳", "Uploaded by {name}", "アップロード：{name}", "อัปโหลดโดย {name}", "올린 사람: {name}"]

@@ -73,6 +73,22 @@ const statement = (query, args = []) => {
   return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
 };
 const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+// 取代：模擬伺服器規則，沒列到的重疊路線就回 409
+const overlapping = ['a', 'b'], attempts = [];
+const post = async body => {
+  attempts.push([...body.replace ?? []]);
+  const left = overlapping.find(id => !(body.replace ?? []).includes(id));
+  if (left) throw Object.assign(new Error('409'), { code: 'routes.already_uploaded', existing: { id: left } });
+  return { id: 'new' };
+};
+const asked = [];
+assert.deepEqual(await track.submit(post, async ({ id }) => asked.push(id)), { id: 'new' });
+assert.deepEqual([asked, attempts], [['a', 'b'], [[], ['a'], ['a', 'b']]], '跨到兩筆時，每筆只問一次，最後一起送');
+attempts.length = 0;
+assert.equal(await track.submit(post, async ({ id }) => id === 'a'), null, '第二筆取消就不送出');
+assert.deepEqual(attempts, [[], ['a']]);
+await assert.rejects(track.submit(async () => { throw Object.assign(new Error('x'), { code: 'routes.not_found' }); }, () => assert.fail('其他錯誤不問')), /x/);
+
 db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('00000000-0000-4000-8000-000000000001','member','','member',1,?,0)").run(passwordHashOf('synthetic-pass'));
 const get = (path, cookie) => worker.fetch(new Request('https://test.invalid' + path, { headers: cookie ? { Cookie: cookie } : {} }), env);
 const cookie = (await worker.fetch(new Request('https://test.invalid/api/session', { method: 'POST', headers: { Origin: 'https://test.invalid', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'member', password: 'synthetic-pass' }) }), env)).headers.get('Set-Cookie').split(';')[0];

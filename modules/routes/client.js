@@ -94,7 +94,7 @@ ${routes.length ? [...days].map(([date, items]) => `<section class="routes-day">
     const cut = minutes(0, draft.auto[0]) + minutes(draft.auto[1], last);
     root.innerHTML = `${back('/routes', t('routes.back'))}<h1>${t('routes.check')}</h1>
 ${cut ? `<p class="routes-notice">${t('routes.auto_trimmed', { minutes: cut })}</p>` : ''}<div data-map></div>
-<section class="routes-trim"><h2>${t('routes.trim')}</h2><p>${t('routes.trim_note')}</p><label>${t('routes.start')} <output data-time="0"></output><input type="range" min="0" max="${last}" value="${draft.range[0]}" data-trim="0"></label><label>${t('routes.end')} <output data-time="1"></output><input type="range" min="0" max="${last}" value="${draft.range[1]}" data-trim="1"></label></section>
+<section class="routes-trim"><h2>${t('routes.trim')}</h2><p>${t('routes.trim_note')}</p><p class="routes-walk">${t('routes.trim_walk')}</p><label>${t('routes.start')} <output data-time="0"></output><input type="range" min="0" max="${last}" value="${draft.range[0]}" data-trim="0"></label><label>${t('routes.end')} <output data-time="1"></output><input type="range" min="0" max="${last}" value="${draft.range[1]}" data-trim="1"></label></section>
 <dl class="routes-stats" data-stats></dl>
 <form class="routes-form"><div><b>${t('routes.date')}</b><span data-date></span></div><label>${t('routes.boat')}<input name="label" maxlength="20" required autocomplete="off" value="${esc(draft.label)}"></label><button class="button dark" data-send>${t('routes.send')}</button><p>${t('routes.everyone_sees')}</p><p class="routes-error" role="alert" data-send-error></p></form><dialog class="routes-replace" aria-labelledby="routes-replace-text"><p id="routes-replace-text"></p><div><button type="button" class="button dark" value="yes">${t('routes.replace')}</button><button type="button" class="subtle" value="no">${t('common.cancel')}</button></div></dialog>`;
     draw();
@@ -131,21 +131,18 @@ ${cut ? `<p class="routes-notice">${t('routes.auto_trimmed', { minutes: cut })}<
     box.showModal();
     return new Promise(resolve => box.addEventListener('close', () => resolve(box.returnValue === 'yes'), { once: true }));
   }
-  async function send(form, replace) {
+  async function send(form) {
     const status = root.querySelector('[data-send-error]');
     const button = root.querySelector('[data-send]');
     const points = selected();
+    const body = { date: draft.date, label: form.elements.label.value.trim(), started_at: new Date(points[0][2]).toISOString(), points: rpTrack.compact(points) };
     status.textContent = '';
     button.disabled = true;
     try {
-      const { id } = await call('/api/routes', 'POST', { date: draft.date, label: form.elements.label.value.trim(), started_at: new Date(points[0][2]).toISOString(), points: rpTrack.compact(points), ...(replace ? { replace } : {}) });
-      location.assign('/routes?id=' + encodeURIComponent(id));
-    } catch (error) {
-      button.disabled = false;
-      const { existing } = error;
-      if (error.code !== 'routes.already_uploaded' || !existing) status.textContent = error.message;
-      else if (await confirmReplace(existing)) return send(form, existing.id); // 剛好又被別人換掉時，會再問一次
-    }
+      const route = await rpTrack.submit(replace => call('/api/routes', 'POST', { ...body, ...replace }), confirmReplace);
+      if (route) return location.assign('/routes?id=' + encodeURIComponent(route.id));
+    } catch (error) { status.textContent = error.message; }
+    button.disabled = false;
   }
 
   // ---- 單條路線 ----

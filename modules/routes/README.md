@@ -18,7 +18,8 @@
 - 地圖沒有用套件：國土測繪中心電子地圖（EMAP）的圖磚與路線放在同一個 SVG，`page-router.js` 只在這一頁的 CSP 開放 `wmts.nlsc.gov.tw`。必須標明圖資來源。圖磚載不到時仍會畫出路線。
 - 橘色的最快 500 公尺位置由前端找出，只供標示；數字以伺服器為準。
 - 重播約 18 秒；手機設定「減少動態效果」時不自動移動，改用拉桿看。
-- 收到 409 `routes.already_uploaded` 且附 `existing` 時，問要不要取代；取消時檔案與修剪都保留。
+- 收到 409 `routes.already_uploaded` 且附 `existing` 時，問要不要取代；取消時檔案與修剪都保留。同意過的 id 累積成陣列一起送，新軌跡跨到兩筆時才不會來回一直問。
+- 走路的速度和划船接近，不會自動剪掉，所以修剪那裡有一句提醒，請上傳的人自己把頭尾拉進來。
 - 假軌跡：`node scripts/synthetic/track.mjs 2026-12-20 --ride --tcx > /tmp/track.tcx`。
 
 ## API

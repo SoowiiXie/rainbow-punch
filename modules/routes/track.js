@@ -110,5 +110,17 @@ const rpTrack = (() => {
     return { tiles, place: point => { const [x, y] = world(point); return [(x - originX) * scale, (y - originY) * scale]; } };
   }
 
-  return { parse, trimRide, compact, fastest, fit, metres, cumulative, maxPoints };
+  // 送出；同一趟已有人傳過就問。同意過的 id 累積起來一起送，否則新軌跡跨到兩筆時會來回一直問。取消時回 null。
+  async function submit(post, confirm) {
+    const replace = [];
+    for (;;) {
+      try { return await post(replace.length ? { replace } : {}); }
+      catch (error) {
+        if (error.code !== 'routes.already_uploaded' || !error.existing) throw error;
+        if (!await confirm(error.existing)) return null;
+        replace.push(error.existing.id);
+      }
+    }
+  }
+  return { parse, trimRide, compact, fastest, fit, metres, cumulative, submit, maxPoints };
 })();
