@@ -84,13 +84,13 @@ async function rowRouteOne(db, account, id) {
 // 公里數：同一天先把同一艘船的每趟相加，再取最多的那艘船，兩艘船同一趟不重複計算。
 const rowRouteMileage = where => `SELECT COALESCE(sum(longest),0) FROM (SELECT max(meters) AS longest FROM (SELECT r.route_date,sum(r.distance_m) AS meters FROM row_routes r ${where} GROUP BY r.route_date,r.label) GROUP BY route_date)`;
 
-// 本季只算進行中賽季裡沒有取消的練習日；累計不限練習日與賽季，count 為路線筆數。
+// 本季為進行中賽季開始日到結束日之間（含）的每一天，不看是不是練習日：比賽、加練、取消後自行下水都算。累計不限賽季，count 為路線筆數。
 async function rowRouteList(db, account) {
   const season = currentAttendanceSeason(await attendanceSeasons(db), taipeiToday(timestamp()));
   const [routes, total, current] = await db.batch([
     sql(db, `SELECT ${rowRouteFields} FROM ${rowRouteTables} ORDER BY r.route_date DESC,r.started_at DESC,r.id`),
     sql(db, `SELECT (${rowRouteMileage('')}) AS distance_m,(SELECT count(*) FROM row_routes) AS count`),
-    sql(db, `SELECT (${rowRouteMileage("JOIN practice_days d ON d.practice_date=r.route_date AND d.season_id=? AND d.status='scheduled'")}) AS distance_m`, season?.id ?? ''),
+    sql(db, `SELECT (${rowRouteMileage('WHERE r.route_date BETWEEN ? AND ?')}) AS distance_m`, season?.start_date ?? '', season?.end_date ?? ''),
   ]);
   return { season: season ? { name: season.name, distance_m: current.results[0].distance_m } : null, total: { distance_m: total.results[0].distance_m, count: total.results[0].count },
     routes: routes.results.map(row => rowRouteView(row, account)) };

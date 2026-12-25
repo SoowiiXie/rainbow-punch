@@ -191,14 +191,22 @@ assert.deepEqual((await call('other', '/api/routes')).season, { name: '合成本
 const first = await row('2027-01-09', '一號', 60) + await row('2027-01-09', '一號', 60, '09:00'); // 二刷共 3.6 公里
 await row('2027-01-09', '二號', 100); // 單趟較長，但當天總和較少
 const second = await row('2027-01-02', '一號', 50);
-const outside = await row('2027-01-03', '一號', 200) // 已取消的練習日
-  + await row('2027-01-05', '一號', 200) // 沒有練習日，仍可上傳
-  + await row('2026-12-27', '一號', 200); // 上一季
+// 不看是不是練習日：取消後自行下水、加練、比賽日都算。
+db.exec("INSERT INTO activities(id,kind,title,start_date,status,created_at,updated_at) VALUES ('race','race','合成賽事','2027-01-06','draft','t','t')");
+const extra = await row('2027-01-03', '一號', 200) + await row('2027-01-05', '一號', 200) + await row('2027-01-06', '一號', 30);
+// 賽季頭尾以台灣日期為準：開始日 00:10 算，前一天 23:50 不算，即使 UTC 都是 12/31；上一季也不算。
+const opening = await row('2027-01-01', '一號', 20, '00:10');
+const outside = await row('2026-12-31', '一號', 20, '23:50') + await row('2026-12-27', '一號', 200);
 const mileage = await call('other', '/api/routes');
-assert.deepEqual(mileage.season, { name: '合成本季', distance_m: first + second }, '兩艘船不重複，非本季練習日不計');
-assert.deepEqual(mileage.total, { distance_m: first + second + outside, count: 7 }, '累計不限練習日與賽季');
+assert.deepEqual(mileage.season, { name: '合成本季', distance_m: first + second + extra + opening }, '賽季期間每天都算，兩艘船不重複');
+assert.deepEqual(mileage.total, { distance_m: first + second + extra + opening + outside, count: 10 }, '累計不限賽季');
+clock = RealDate.parse('2027-01-06T12:00:00+08:00');
+const ending = async date => { db.prepare("UPDATE seasons SET end_date=? WHERE id='now'").run(date); return (await call('other', '/api/routes')).season.distance_m; };
+assert.equal(await ending('2027-01-09'), first + second + extra + opening, '結束日當天算');
+assert.equal(await ending('2027-01-08'), second + extra + opening, '結束日的後一天不算');
+await ending('2027-03-31');
 clock = RealDate.parse('2027-04-01T12:00:00+08:00');
-assert.deepEqual(await call('other', '/api/routes').then(({ season: none, total }) => [none, total.count]), [null, 7], '賽季結束後為 null，累計照舊');
+assert.deepEqual(await call('other', '/api/routes').then(({ season: none, total }) => [none, total.count]), [null, 10], '賽季結束後為 null，累計照舊');
 clock = RealDate.parse('2027-01-10T12:00:00+08:00');
 
 // ---- 刪除 ----
