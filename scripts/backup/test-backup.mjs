@@ -93,6 +93,7 @@ const sql = [
   `INSERT INTO match_photos(object_key,account_id,content_type,size,created_at) VALUES ('${keys.match}','a1','image/jpeg',${bytes('match').length},'${now}'),('match-photos/gone.jpg',NULL,'image/jpeg',9,'${now}')`,
   `INSERT INTO match_swipes VALUES ('a1','a2',1,'${now}'),('a2','a1',1,'${now}')`,
   `INSERT INTO match_pairs VALUES ('a1','a2','pair-1','${now}')`,
+  `INSERT INTO row_routes VALUES ('rr1','2026-01-03','合成船','${now}','[[25.08,121.5,0],[25.081,121.5,60]]',111,60,NULL,'a1','${now}')`,
   `INSERT INTO match_hidden VALUES ('a2','a1','unmatch','${now}')`,
 ];
 

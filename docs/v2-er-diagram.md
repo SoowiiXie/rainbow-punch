@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0047_match_bio.sql`，共 59 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0048_row_routes.sql`，共 60 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -86,6 +86,7 @@ erDiagram
   race_events ||--o{ race_links : race_id
   accounts ||--o{ race_officers : account_id
   race_events ||--o{ race_officers : race_id
+  accounts |o--o{ row_routes : uploaded_by_account_id
   accounts ||--o{ sessions : account_id
 ```
 
@@ -391,7 +392,31 @@ erDiagram
 | `dispatch_boats` | practice_id → dispatch_practices.id（NO ACTION） | 唯一（practice_id, name_key） |
 | `dispatch_publications` | boat_id → dispatch_boats.id（SET NULL） | — |
 
-## 5. 活動報名
+## 5. 划船路線
+
+負責人：阿水。
+
+```mermaid
+erDiagram
+  row_routes {
+    text id PK
+    text route_date
+    text label
+    text started_at
+    text points_json
+    integer distance_m
+    integer duration_s
+    integer best_500_s "可空"
+    text uploaded_by_account_id FK "可空"
+    text created_at
+  }
+```
+
+| 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
+| --- | --- | --- |
+| `row_routes` | uploaded_by_account_id → accounts.id（SET NULL） | 索引（uploaded_by_account_id）<br>唯一（route_date, label） |
+
+## 6. 活動報名
 
 負責人：子賢（內容）、Tom（報名異動與費用）。
 
@@ -487,7 +512,7 @@ erDiagram
 | `activity_registration_changes` | activity_id → activity_registrations.activity_id（RESTRICT）<br>actor_account_id → accounts.id（SET NULL）<br>member_id → activity_registrations.member_id（RESTRICT） | 唯一（activity_id, member_id, registration_version） |
 | `activity_order_lines` | activity_id → activity_registrations.activity_id（RESTRICT）<br>item_id → fee_activity_items.id（RESTRICT）<br>member_id → activity_registrations.member_id（RESTRICT）<br>size_id → fee_activity_item_sizes.id（RESTRICT） | 索引（item_id） |
 
-## 6. 賽事報名與補件
+## 7. 賽事報名與補件
 
 負責人：陳龍。
 
@@ -597,7 +622,7 @@ erDiagram
 | `race_fields` | race_id → race_events.id（CASCADE） | 唯一（race_id, 運算式）<br>索引（race_id, sort_order, created_at, id） |
 | `race_field_values` | entry_id → race_entries.id（CASCADE）<br>field_id → race_fields.id（CASCADE） | 索引（entry_id, field_id）<br>唯一（entry_id, field_id） |
 
-## 7. 繳費、收費方案與應收異動
+## 8. 繳費、收費方案與應收異動
 
 負責人：Tom。
 
@@ -721,7 +746,7 @@ erDiagram
 | `fee_seasons` | fee_id → fee_items.id（RESTRICT）<br>season_id → seasons.id（RESTRICT） | 唯一（fee_id） |
 | `fee_entry_changes` | actor_account_id → accounts.id（SET NULL）<br>fee_id → fee_items.id（RESTRICT）<br>member_id → dispatch_members.id（RESTRICT） | 索引（fee_id, member_id, id）<br>索引（member_id） |
 
-## 8. 公告
+## 9. 公告
 
 負責人：子賢。
 
@@ -761,7 +786,7 @@ erDiagram
 | `notice_categories` | — | 唯一（name） |
 | `notices` | — | — |
 
-## 9. 內容翻譯
+## 10. 內容翻譯
 
 負責人：阿水（機制）、子賢（操作介面）。
 
@@ -793,7 +818,7 @@ erDiagram
 | --- | --- | --- |
 | `content_translations` | activity_id → activities.id（CASCADE）<br>notice_id → notices.id（CASCADE）<br>requested_by → accounts.id（SET NULL） | 索引（next_attempt_at），部分索引<br>唯一（notice_id, language）<br>唯一（activity_id, language） |
 
-## 10. 配對
+## 11. 配對
 
 負責人：阿水。
 
@@ -868,7 +893,7 @@ erDiagram
 | `match_pairs` | high_id → match_profiles.account_id（CASCADE）<br>low_id → match_profiles.account_id（CASCADE） | 索引（high_id）<br>唯一（id） |
 | `match_hidden` | account_id → accounts.id（CASCADE）<br>target_id → accounts.id（CASCADE） | 索引（target_id） |
 
-## 11. 通知、設定、河道與稽核
+## 12. 通知、設定、河道與稽核
 
 負責人：阿水。
 

@@ -1,0 +1,15 @@
+{
+  "routes.already_uploaded": ["這艘船當天的路線已經有人上傳。", "A route for this boat on that day has already been uploaded.", "この船のその日のルートは、すでにアップロードされています。", "มีคนอัปโหลดเส้นทางของเรือลำนี้ในวันนั้นแล้ว", "이 배의 해당 날짜 경로는 이미 업로드되었습니다."],
+  "routes.audit_created": ["上傳划船路線", "Upload rowing route", "ルートをアップロード", "อัปโหลดเส้นทางพายเรือ", "노 젓기 경로 업로드"],
+  "routes.audit_deleted": ["刪除划船路線", "Delete rowing route", "ルートを削除", "ลบเส้นทางพายเรือ", "노 젓기 경로 삭제"],
+  "routes.date_must_match": ["日期和軌跡開始的日期不同，請確認。", "The date doesn't match the day the track started. Please check it.", "日付が記録の開始日と一致しません。ご確認ください。", "วันที่ไม่ตรงกับวันที่เริ่มบันทึกเส้นทาง กรุณาตรวจสอบ", "날짜가 기록을 시작한 날과 다릅니다. 확인해 주세요."],
+  "routes.in_future": ["軌跡的開始時間還沒到，請確認手錶的日期與時間。", "The track starts in the future. Check the date and time on your watch.", "記録の開始時刻が未来になっています。時計の日付と時刻を確認してください。", "เวลาเริ่มของเส้นทางยังมาไม่ถึง กรุณาตรวจสอบวันที่และเวลาของนาฬิกา", "기록 시작 시간이 미래입니다. 시계의 날짜와 시간을 확인해 주세요."],
+  "routes.label_length": ["請填寫船名，最多 {limit} 個字。", "Enter a boat name of up to {limit} characters.", "船の名前を {limit} 文字以内で入力してください。", "กรุณากรอกชื่อเรือ ไม่เกิน {limit} ตัวอักษร", "배 이름을 {limit}자 이내로 입력해 주세요."],
+  "routes.member_inactive": ["你的隊員狀態目前是停用，不能使用划船路線。", "Your member status is inactive, so you can't use rowing routes.", "現在メンバーとして無効になっているため、ルート機能は利用できません。", "สถานะสมาชิกของคุณถูกปิดใช้งานอยู่ จึงใช้เส้นทางพายเรือไม่ได้", "현재 팀원 상태가 사용 중지되어 노 젓기 경로를 이용할 수 없습니다."],
+  "routes.not_found": ["找不到這條路線，可能已經刪除。", "Route not found. It may have been deleted.", "ルートが見つかりません。削除された可能性があります。", "ไม่พบเส้นทางนี้ อาจถูกลบไปแล้ว", "경로를 찾을 수 없습니다. 삭제되었을 수 있습니다."],
+  "routes.only_uploader_can_delete": ["只有上傳的人或訓練管理幹部可以刪除。", "Only the uploader or staff who manage training can delete this.", "削除できるのは、アップロードした本人または練習管理の担当者のみです。", "เฉพาะผู้อัปโหลดหรือผู้ดูแลการฝึกซ้อมเท่านั้นที่ลบได้", "업로드한 사람이나 훈련 관리 담당자만 삭제할 수 있습니다."],
+  "routes.outside_taiwan": ["軌跡有些位置不在台灣，請確認檔案。", "Some points on this track are outside Taiwan. Please check the file.", "台湾の外にある地点が含まれています。ファイルを確認してください。", "มีบางจุดของเส้นทางอยู่นอกไต้หวัน กรุณาตรวจสอบไฟล์", "대만 밖의 위치가 포함되어 있습니다. 파일을 확인해 주세요."],
+  "routes.point_count": ["軌跡要有 {least} 到 {most} 個點。", "A track must have {least} to {most} points.", "記録には {least}～{most} 個の地点が必要です。", "เส้นทางต้องมี {least} ถึง {most} จุด", "기록에는 {least}~{most}개의 지점이 있어야 합니다."],
+  "routes.times_must_increase": ["軌跡的時間順序不正確，請重新匯出檔案。", "The times on this track are out of order. Export the file again.", "記録の時刻の順序が正しくありません。ファイルをもう一度書き出してください。", "ลำดับเวลาของเส้นทางไม่ถูกต้อง กรุณาส่งออกไฟล์ใหม่", "기록의 시간 순서가 올바르지 않습니다. 파일을 다시 내보내 주세요."],
+  "routes.too_long": ["軌跡不能超過 {hours} 小時，請確認手錶是否忘了停止。", "A track can't be longer than {hours} hours. Check whether the watch was left running.", "記録は {hours} 時間以内にしてください。時計を止め忘れていないか確認してください。", "เส้นทางต้องไม่เกิน {hours} ชั่วโมง กรุณาตรวจสอบว่าลืมหยุดนาฬิกาหรือไม่", "기록은 {hours}시간을 넘을 수 없습니다. 시계를 멈추는 것을 잊지 않았는지 확인해 주세요."]
+}
