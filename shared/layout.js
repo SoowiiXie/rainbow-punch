@@ -68,8 +68,8 @@ const languageFlags = {
 // 語言連結：各語言用自己的名稱，交給 /language 記住後回到原頁；navigation.js 會補上目前的查詢參數。
 const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}">${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${code === t.language.code ? ' aria-current="true"' : ''}>${languageFlags[code] ?? ''}${name}</a>`).join('')}</div>`;
 const languageIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg>';
-// 訪客與幹部後台的語言選單；隊員登入後改放在個人選單內。
-const languageMenu = (path, viewer, t) => `<details class="language-menu" data-menu${path === '/central' ? '' : viewerAttribute(viewer, 'guest', true)}><summary aria-label="${t('common.language')}">${languageIcon}</summary><div class="account-panel">${languageLinks(path, t)}</div></details>`;
+// 訪客的語言選單；登入後改放在個人選單內，幹部後台也用同一個個人選單。
+const languageMenu = (path, viewer, t) => `<details class="language-menu" data-menu${viewerAttribute(viewer, 'guest', true)}><summary aria-label="${t('common.language')}">${languageIcon}</summary><div class="account-panel">${languageLinks(path, t)}</div></details>`;
 
 // 個人選單：所有隊員功能、公開首頁與登出。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
 function accountMenu(path, viewer, t) {
