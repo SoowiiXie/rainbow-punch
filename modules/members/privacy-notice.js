@@ -1,10 +1,10 @@
 // 個資告知：版本、文字、確認紀錄與註冊限制。文字在 i18n/privacy.json，草案說明與待確認事項見 docs/privacy-notice-draft.md。
 //
 // 修改告知內容時一定要換新的版本代號，舊版的確認紀錄會保留，隊員需要重新確認。
-// 2026/12/23 阿水決定以試用版開放註冊（RP_REGISTRATION=open）；同月 25 日換 trial-2：暱稱、槳側與體重改為全隊看得到。正式版待與隊長確認後換新版本。
+// 2026/12/23 阿水決定以試用版開放註冊（RP_REGISTRATION=open）；同月 25 日換 trial-2：暱稱、槳側與體重改為全隊看得到；同日再換 trial-3：補上 Grinder 與划船路線。正式版待與隊長確認後換新版本。
 // 生效方式：告知內容確認後，把 wrangler.jsonc 的 RP_PRIVACY_NOTICE 設成與這裡相同的版本；不一致（含空白）時視為尚未確認，所有新註冊都關閉。
 // RP_REGISTRATION：'invite' 只開放持有效認領連結的指定隊員；'open' 開放所有人。其他值一律當作 'invite'。
-const privacyVersion = '2026-12-trial-2';
+const privacyVersion = '2026-12-trial-3';
 const privacyApproved = env => env.RP_PRIVACY_NOTICE === privacyVersion;
 const registrationAllowed = (env, claim) => privacyApproved(env) && Boolean(claim || env.RP_REGISTRATION === 'open');
 
@@ -13,6 +13,8 @@ const privacyNotice = () => ({ version: privacyVersion, sections: [
   [msg('privacy.items_title'), msg('privacy.items')],
   [msg('privacy.access_title'), msg('privacy.access')],
   [msg('privacy.weight_title'), msg('privacy.weight')],
+  [msg('privacy.card_title'), msg('privacy.card')],
+  [msg('privacy.routes_title'), msg('privacy.routes')],
   [msg('privacy.emergency_title'), msg('privacy.emergency')],
   [msg('privacy.race_title'), msg('privacy.race')],
   [msg('privacy.files_title'), msg('privacy.files')],

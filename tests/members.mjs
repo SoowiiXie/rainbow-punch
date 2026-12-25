@@ -359,7 +359,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   const f = browser();
   assert.equal(await f.line('U-f'), '/register');
   const view = await f.json('/api/register', 200);
-  assert.deepEqual([view.privacy.version, view.privacy.sections.length], [privacyVersion, 12]);
+  assert.deepEqual([view.privacy.version, view.privacy.sections.length], [privacyVersion, 14]);
   for (const privacy_version of [undefined, 'old']) assert.equal((await f.json('/api/register', 400, { username: 'member-f', password: 'abcd', ...basic, privacy_version })).code, 'auth.privacy_notice_must_be_confirmed');
 
   // 等待期間改為只限受邀：已暫存的身分不能繼續；新的 LINE 身分完全不暫存。

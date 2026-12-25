@@ -8,8 +8,8 @@ const matchCardLimit = 20;
 const matchMinimumAge = 18;
 const matchNoticeType = 'message.new'; // 中性名稱：不得透露功能
 const matchSynthetic = 'ffff2026-*'; // 模擬隊員編號
-// 內容已說明這個功能的個資告知版本。隊長確認條文並換新版本後，把新版本代號加進來，才能開放給全部隊員。
-const matchPrivacyVersions = [];
+// 內容已說明這個功能的個資告知版本。換版本時若仍有說明，把新版本代號加進來，才能開放給全部隊員。
+const matchPrivacyVersions = ['2026-12-trial-3'];
 
 // ---- 開放範圍 ----
 // 開放給全部隊員的條件：每個人都會自動有卡片，所以要先告知，而且外人不能自行註冊。

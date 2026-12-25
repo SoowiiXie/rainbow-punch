@@ -11,7 +11,7 @@
   "vars": {
     "RP_CLOUDFLARE_HOSTED": "1",
     // 填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表關閉。目前是試用版。
-    "RP_PRIVACY_NOTICE": "2026-12-trial-2",
+    "RP_PRIVACY_NOTICE": "2026-12-trial-3",
     // invite：只開放持認領連結的指定隊員；open：開放所有人。
     "RP_REGISTRATION": "open",
     "LINE_LOGIN_CHANNEL_ID": "2013335477",

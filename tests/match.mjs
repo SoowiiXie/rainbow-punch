@@ -11,11 +11,13 @@ const root = new URL('../', import.meta.url);
 const bundle = readFileSync(new URL('dist/server/index.js', root), 'utf8');
 const load = async source => (await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))).default;
 const currentWorker = await load(bundle);
-// 假設告知已換成說明這個功能的版本，才測得到「全部隊員」。
+// 告知說明了這個功能的版本，才能開放給全部隊員；兩種情況都測。
 const privacy = bundle.match(/const privacyVersion = '([^']+)'/)[1];
-assert.ok(bundle.includes('const matchPrivacyVersions = [];'), '條文確認前，正式版不能開放給全部隊員');
-const readyWorker = await load(bundle.replace('const matchPrivacyVersions = [];', "const matchPrivacyVersions = ['" + privacy + "'];"));
-let worker = currentWorker;
+const listedVersions = bundle.match(/const matchPrivacyVersions = \[.*\];/)[0];
+assert.ok(listedVersions.includes("'" + privacy + "'"), '目前的告知版本要列入，否則會自動退回指定帳號');
+const readyWorker = currentWorker;
+const unlistedWorker = await load(bundle.replace(listedVersions, 'const matchPrivacyVersions = [];')); // 告知換了新版本、還沒列入
+let worker = unlistedWorker;
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys=ON');
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
