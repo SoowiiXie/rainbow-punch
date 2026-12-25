@@ -36,6 +36,7 @@ Channel secret 不得寫入 GitHub。登入按鈕與綁定卡一律顯示；未�
 - 保存 LINE user ID（`sub`）、顯示名稱、頭像網址（僅 LINE 官方圖床）與綁定時間；不保存 LINE token 或 Email，不複製圖檔。名稱與頭像於每次 LINE 登入時更新。頭像預設顯示在本人的右上角，可在「我的資料」改選或關閉，見 [auth](../auth/README.md)。
 - 超級管理員可在「職位帳號」列表看到各帳號綁定的 LINE 名稱與頭像，供交接核對；不輸出 user ID。解除綁定即整列刪除。
 - 依官方流程使用 state、nonce、PKCE，並向 LINE 驗證 ID Token。
+- Android 的 App 與安裝它的瀏覽器共用登入，但 LINE 認證後會跳回手機的預設瀏覽器。兩者不同時（例如用 Chrome 安裝、預設是 Samsung 瀏覽器）顯示「快好了，再按一下」，按了用原本的瀏覽器完成登入（`lineHandoff()`，支援 Chrome 與 Samsung 瀏覽器）。iOS 沒有對應做法，仍走下一項。
 - 手機自動登入偶爾失敗（多見於 iOS 換了瀏覽器）時，畫面會請使用者再按一次；第二次改用 LINE 一般登入畫面。
 
 ## 站主驗收

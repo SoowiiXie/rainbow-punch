@@ -30,6 +30,26 @@ function lineResult(code, { mode, next }, ...cookies) {
   return lineRedirect(mode === 'link' ? '/members?line=' + code : '/home?line=' + code + (next === '/home' ? '' : '&next=' + encodeURIComponent(next)), ...cookies);
 }
 
+// Android：App（加到主畫面）與安裝它的瀏覽器共用 Cookie，但 LINE 認證後一律跳回手機的「預設瀏覽器」。
+// 出發時把瀏覽器記在 state 最後一碼；回到別的瀏覽器時，請使用者按一下，用原本的瀏覽器打開同一個網址完成登入。
+// 認證碼還沒用過，仍由原瀏覽器的暫存 Cookie 檢查 state，安全性不變。
+const lineBrowsers = { k: 'com.android.chrome', s: 'com.sec.android.app.sbrowser' };
+function lineBrowser(request) {
+  const agent = request.headers.get('User-Agent') ?? '';
+  if (!/Android/.test(agent)) return '';
+  return /SamsungBrowser\//.test(agent) ? 's' : /Chrome\//.test(agent) && !/; wv\)|\b(?:Line|EdgA|OPR|Firefox)\//.test(agent) ? 'k' : '';
+}
+function lineHandoff(request, url, from, invite) {
+  const t = translator(requestLanguage(request));
+  const target = 'intent://' + url.host + url.pathname + url.search + '#Intent;scheme=https;package=' + lineBrowsers[from] + ';S.browser_fallback_url=' + encodeURIComponent(url.origin + '/home?line=retry') + ';end';
+  const here = invite ? '/join/' + invite + '?retry=1' : '/line/login?retry=1&next=/home';
+  const attribute = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return new Response(shell(t('auth.handoff_title') + '｜彩虹重擊 Rainbow Punch', `<main id="main" class="section wrap"><section class="admin-card auth-card"><h1>${t('auth.handoff_title')}</h1><p>${t('auth.handoff_text')}</p>
+<div class="admin-actions"><a class="button dark" href="${attribute(target)}">${t('auth.handoff_button')}</a></div><p><a href="${attribute(here)}">${t('auth.handoff_here')}</a></p></section></main>`, '/home', '', 'guest', t),
+  { headers: { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
+    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'" } });
+}
+
 async function lineLoginStart(request, env, url) {
   const requested = url.searchParams.get('mode');
   const flow = { mode: ['link', 'reset'].includes(requested) ? requested : 'login', next: safeReturnPath(url.searchParams.get('next')) };
@@ -50,7 +70,7 @@ async function lineLoginStart(request, env, url) {
   const target = new URL(lineAuthorizeUrl);
   target.search = new URLSearchParams({
     response_type: 'code', client_id: env.LINE_LOGIN_CHANNEL_ID, redirect_uri: url.origin + lineLoginCallbackPath,
-    state: state + invite, nonce, scope: 'profile openid', bot_prompt: 'normal', code_challenge: challenge, code_challenge_method: 'S256',
+    state: state + invite + lineBrowser(request), nonce, scope: 'profile openid', bot_prompt: 'normal', code_challenge: challenge, code_challenge_method: 'S256',
     // 自動登入失敗（常見於 iOS 換了瀏覽器）後的重試改用一般登入，避免一直失敗。
     ...(url.searchParams.has('retry') ? { disable_auto_login: 'true' } : {}),
     // 重設密碼必須重新登入 LINE，不能只靠裝置上既有的登入狀態。
@@ -85,8 +105,9 @@ async function lineLoginCallback(request, env, url) {
   const [, state, nonce, verifier, session, mode, encoded] = match ?? [];
   const flow = { mode, next: decodeReturn(encoded) };
   const clear = lineFlowCookie('', 0);
-  const [, returned, invite = null] = url.searchParams.get('state')?.match(/^([a-f0-9]{32})([a-f0-9]{40})?$/) ?? [];
+  const [, returned, invite = null, from] = url.searchParams.get('state')?.match(/^([a-f0-9]{32})([a-f0-9]{40})?([ks])?$/) ?? [];
   if (!state || returned !== state) {
+    if (!state && from && url.searchParams.has('code') && lineBrowser(request) !== from) return lineHandoff(request, url, from, await openInvite(env.DB, invite) && invite);
     // 換了瀏覽器：帶著註冊連結的人回到連結頁再按一次，資格不遺失。
     if (mode !== 'reset' && await openInvite(env.DB, invite)) return lineRedirect('/join/' + invite + '?retry=1', clear);
     return lineResult('retry', { ...flow, mode: mode === 'reset' ? mode : 'login' }, clear);

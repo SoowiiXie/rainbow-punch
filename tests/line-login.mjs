@@ -155,6 +155,28 @@ for (const path of ['/api/session', '/api/notifications/count']) {
   assert.ok(renewed.includes(viaLine.match(/[a-f0-9]{64}/)[0] + '; Max-Age=34560000;') && sessionEnds() > Date.now() + 399 * 86400000, path);
 }
 assert.equal((await call('/api/admin/accounts', { cookie: viaLine })).status, 403, 'LINE 登入不提升權限');
+// App 用 Chrome 安裝、預設瀏覽器是 Samsung：LINE 跳到另一個瀏覽器時，按一下用原本的瀏覽器打開同一個網址就登入完成。
+{
+  const agents = { chrome: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36', samsung: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36',
+    iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' };
+  const visit = (path, agent, cookie) => worker.fetch(new Request(origin + path, { headers: { 'User-Agent': agents[agent], ...(cookie ? { Cookie: cookie } : {}) } }), env);
+  for (const [from, other, app] of [['chrome', 'samsung', 'com.android.chrome'], ['samsung', 'chrome', 'com.sec.android.app.sbrowser']]) {
+    const start = await visit('/line/login?next=/home', from);
+    pending = new URL(location(start)).searchParams;
+    const callback = '/line/login/callback?code=abc&state=' + pending.get('state');
+    lineCalls.length = 0;
+    const page = await visit(callback, other);
+    const html = await page.text();
+    assert.equal(page.status, 200);
+    assert.ok(html.includes('href="intent://' + new URL(origin).host + callback.replace('&', '&amp;') + '#Intent;scheme=https;package=' + app + ';'), from);
+    assert.deepEqual([lineCalls.length, sessionOf(page)], [0, undefined], '認證碼留給原本的瀏覽器用，這裡不登入');
+    assert.equal(location(await visit(callback, from)), '/central?line=retry', '原本的瀏覽器沒有暫存 Cookie 時不登入');
+    assert.ok(sessionOf(await visit(callback, from, cookiesOf(start)[0].split(';')[0])), '原本的瀏覽器登入成功');
+  }
+  const iphone = new URL(location(await visit('/line/login', 'iphone'))).searchParams.get('state');
+  assert.match(iphone, /^[a-f0-9]{32}$/);
+  assert.equal(location(await visit('/line/login/callback?code=abc&state=' + iphone, 'iphone')), '/central?line=retry');
+}
 
 // 解除與重新綁定。
 assert.equal((await call('/api/line-login/unlink', { body: {} })).status, 401);
