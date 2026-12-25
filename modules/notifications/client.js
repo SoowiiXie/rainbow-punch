@@ -213,7 +213,8 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     redraw(); // 可能剛從手機設定改過通知權限
-    if (Date.now() - checkedAt > 60000) refresh();
+    // 停在登入表單時立刻查：App 用 LINE 登入，可能是在另一個瀏覽器完成後切回來。
+    if (document.querySelector('.login-line') || Date.now() - checkedAt > 60000) refresh();
   });
   refresh();
 })();

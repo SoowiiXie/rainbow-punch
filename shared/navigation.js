@@ -22,6 +22,14 @@ document.addEventListener('rp:viewer', ({ detail }) => {
   });
 })();
 
+// App 用 LINE 登入，可能是在瀏覽器完成後才切回來：畫面還停在登入表單，但其實已登入，重新載入一次。
+// 只在離開過再回來時處理，不影響在同一頁用帳號密碼登入。
+(() => {
+  let returned = false;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) returned = true; });
+  document.addEventListener('rp:viewer', ({ detail }) => { if (returned && detail !== 'guest' && document.querySelector('.login-line')) location.replace(location.href); });
+})();
+
 // 個人選單：暱稱、點外面或按 Esc 收合、登出。
 (() => {
   const menu = document.querySelector('[data-account-menu]');
