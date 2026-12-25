@@ -1,5 +1,5 @@
 // 頁面外框、腳本與樣式。沒開放的人不會執行到這裡：三個網址都是一般的 404。畫面由 client.js 向 API 取得。
-const matchPage = t => `<link rel="stylesheet" href="/match.css"><main id="main" class="section wrap member-page match-page"><p class="page-back"><a href="/home">${t('common.back_member_home')}</a></p><h1>${t('match.title')}</h1>
+const matchPage = t => `<link rel="stylesheet" href="/match.css"><main id="main" class="match-page"><div class="match-bar"><p class="page-back"><a href="/home">${t('common.back_member_home')}</a></p><h1>${t('match.title')}</h1></div>
 <div id="match-app">${siteLoading(t('common.loading'))}</div>
 <noscript>${t('common.enable_javascript')}</noscript></main>`;
 

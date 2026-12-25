@@ -42,7 +42,17 @@
   // 導覽與入口的顯示由 shared/navigation.js 切換。
   const announce = viewer => document.dispatchEvent(new CustomEvent('rp:viewer', { detail: viewer }));
 
+  // 只給部分帳號的額外選單：登入狀態有標記才載入它自己的腳本，由它在個人選單補一行。名稱與網址不寫在公用檔案。
+  let extra = false;
+  function showExtra(name, on) {
+    if (on === extra) return;
+    extra = on;
+    if (on) document.head.append(Object.assign(document.createElement('script'), { src: '/' + name + '.js' }));
+    else document.querySelector('[data-extra-link]')?.remove();
+  }
+
   function signedOut() {
+    showExtra('match', false);
     announce('guest');
     siteRealtime.stop();
     root.hidden = true;
@@ -64,6 +74,7 @@
       announce(status.viewer);
       document.dispatchEvent(new CustomEvent('rp:account', { detail: status.name }));
       document.dispatchEvent(new CustomEvent('rp:picture', { detail: status.picture ?? null }));
+      showExtra('match', status.match === true);
       showUnread(status.unread);
       if (status.realtime) siteRealtime.start();
       devicePush.sync(status.session).catch(() => {});

@@ -1,18 +1,18 @@
 # 配對（畫面名稱「左右為男」，暫定）
 
-後端、規則與測試由阿水維護；畫面（client.js、match.css）由前端接手，目前只顯示「製作中」。
+後端、規則與測試由阿水維護；畫面（client.js、match.css）由前端維護。
 
 - server.js：開放範圍、資格、卡片、滑卡、配對、隱藏、重滑、退出與路由。
 - photo.js：上傳照片時移除拍攝地點等中繼資料。
 - page.js：`/match` 外框，以及 `/match.js`、`/match.css`。
-- client.js、match.css：畫面。
+- client.js、match.css：`/match` 的加入、滑卡、配對清單與我的卡片；client.js 開頭另外負責個人選單的那一行。
 - 測試 `npm run test:match`。
 
 ## 不能被沒開放的人發現
 
 - 沒開放的人：`/match`、`/match.js`、`/match.css` 與所有 `/api/match*` 都是一般的 404；`/api/notifications/count` 不多任何欄位。開放的人該 API 多 `match: true`，前端據此補選單。
 - **文字與樣式不放進公用檔案**。`shared/`、`i18n/common.json`、`navigation.js` 等檔案所有人都會下載；功能名稱、`/match` 與 `t('match.*')` 只能寫在 `modules/match/`。client.js 用到的 `match.*` 由 `scripts/i18n.cjs` 另外打包，跟著 `/match.js` 只給開放的人。測試會檢查公用檔案。
-- 選單需要的名稱與網址請由 `/api/match` 或 `/match.js` 提供，不要寫死在 navigation.js；作法待前端決定，見下方「選單」。
+- 選單需要的名稱與網址由 `/match.js` 提供，見下方「選單」。
 - 只看帳號 id，不看角色，超管沒有例外。
 
 ## 開放範圍
@@ -117,7 +117,14 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 
 ### 選單
 
-`/api/notifications/count` 有 `match: true` 時，公用的 navigation.js 不能寫出功能名稱或 `/match`。建議只在有這一欄時動態載入 `/match.js`，由它加上選單項目；沒開放的人即使手動載入也是 404。
+`/api/notifications/count` 有 `match: true` 時，`modules/notifications/client.js` 才動態載入 `/match.js`，由它在個人選單「LINE Bot」下面加一行（`data-extra-link`）。登出或標記消失時移除。沒開放的人不會載入任何東西，手動載入也是 404。公用檔案不能寫出功能名稱或 `/match`，測試會檢查。`/match` 頁本身已載入 `/match.js`，再載入一次不會重複執行。
+
+### 畫面
+
+- 功能名稱只在 `match.title`；加入頁的船會把名稱兩字一排放進座位，字多或有空格的名稱只畫空船。
+- 勾選兩項後先看自己的卡片，按「儲存，開始滑」才真的加入，避免還沒確認就先公開。上傳的照片在儲存時才送出，先縮到長邊 1600 px 並轉成 JPG。
+- 卡片先移走再等結果；沒送成功會放回最上面，404 直接略過不說明。
+- 沒有真卡片時不顯示範例，直接是「這一輪都看完了」。
 
 ## 資料表（0045、0046）
 

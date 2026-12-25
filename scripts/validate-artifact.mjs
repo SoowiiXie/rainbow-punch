@@ -28,7 +28,7 @@ console.log("Artifact is valid ESM and exports default.fetch");
 // Check browser bundles as well as the server after changing module boundaries.
 const sourceManifest = JSON.parse(await readFile(resolve(projectRoot, "scripts/source-manifest.json"), "utf8"));
 for (const [binding, paths] of Object.entries(sourceManifest.assets)) {
-  if (binding === "styles") continue;
+  if (["styles", "matchStyles"].includes(binding)) continue;
   const parts = await Promise.all(paths.map(path => readFile(resolve(projectRoot, path), "utf8")));
   new Script(parts.join("\n"), { filename: binding + ".js" });
 }
