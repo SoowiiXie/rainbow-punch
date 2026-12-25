@@ -131,7 +131,7 @@ const refOf = name => row('SELECT ref FROM match_people WHERE account_id=?', id(
 const join = (who, body = {}) => call(who, '/api/match/profile', 200, { consent: true, ...body }, 'PUT');
 const show = (who, visible) => call(who, '/api/match/card', 200, { visible }, 'PUT');
 const first = await call('boss', '/api/match');
-assert.deepEqual(first, { demo: true, joined: false, eligible: true, reason: null, visible: true, nickname: '暱稱boss', weight: 60, show_weight: true, side: 'L', suggested_label: 'L', available: { line_photo: false, line: true, instagram: true }, profile: null });
+assert.deepEqual(first, { demo: true, joined: false, eligible: true, reason: null, visible: true, rejoin_at: null, nickname: '暱稱boss', weight: 60, show_weight: true, side: 'L', suggested_label: 'L', available: { line_photo: false, line: true, instagram: true }, profile: null });
 assert.equal(count('match_profiles') + count('match_people'), 0, '查看不會加入，也不寫入');
 for (const path of ['/cards', '/matches']) await call('boss', '/api/match' + path, 409);
 await call('boss', '/api/match/swipes', 409, { ref: uuidRef, like: true });
@@ -207,7 +207,7 @@ const swipe = (who, target, like = true, status = 200) => call(who, '/api/match/
 const nothing = { matched: false, match: null };
 assert.deepEqual(await swipe('both', 'captain'), nothing);
 const captainRef = refOf('captain');
-assert.deepEqual(await show('captain', false).then(self => [self.visible, self.joined]), [false, false]);
+assert.deepEqual(await show('captain', false).then(self => [self.visible, self.joined, self.rejoin_at]), [false, false, null], '從沒加入的人關掉卡片，不受隔天限制');
 assert.ok(!(await seen('left')).includes('captain'));
 assert.deepEqual([count(`match_swipes WHERE target_id='${id('captain')}'`), captainRef === refOf('captain')], [0, false]);
 await call('both', '/api/match/swipes', 404, { ref: captainRef, like: true });
@@ -401,12 +401,14 @@ assert.ok(logs.every(line => !names.some(name => line.includes(id(name)) || line
 await upload('left', jpeg);
 const old = refOf('left');
 await swipe('left', 'right'); await swipe('right', 'left', false);
-const kept = all('SELECT * FROM match_hidden WHERE NOT (account_id=? AND reason=?)', id('left'), 'hide');
+await show('captain', true);
+await call('left', '/api/match/hide', 200, { ref: refOf('captain') }); // 自己按的、沒有配對過
+const kept = all('SELECT * FROM match_hidden');
 const others = count('match_profiles');
 beforeBatch = null;
 assert.deepEqual((await call('left', '/api/match/profile', 200, undefined, 'DELETE')).profile, null);
 assert.deepEqual([count('match_profiles'), files.size, count('match_photos')], [others - 1, 0, 0]);
-assert.deepEqual(all('SELECT * FROM match_hidden'), kept, '別人按的不想看到他與解除紀錄保留');
+assert.deepEqual(all('SELECT * FROM match_hidden'), kept, '不想看到他（自己與別人按的）與解除紀錄都保留');
 for (const [table, ...columns] of [['match_swipes', 'account_id', 'target_id'], ['match_pairs', 'low_id', 'high_id']]) for (const column of columns)
   assert.equal(count(`${table} WHERE ${column}='${id('left')}'`), 0, table + ' 清空');
 assert.deepEqual(notices('left'), []);
@@ -414,7 +416,20 @@ assert.equal(row('SELECT closed FROM match_people WHERE account_id=?', id('left'
 assert.ok(!(await seen('both')).includes('left'));
 assert.deepEqual(await call('both', '/api/match/swipes', 404, { ref: old, like: true }), gone, '舊的 ref 失效');
 await call('left', '/api/match/cards', 409);
+// 退出當天不能重新加入：先清空、退出、再加入也繞不過每天一次。
+const tomorrow = '2027-01-05T16:00:00.000Z';
+const early = await call('left', '/api/match/profile', 429, { consent: true }, 'PUT');
+assert.deepEqual([early.code, early.next_at, (await call('left', '/api/match')).rejoin_at], ['match.rejoin_tomorrow', tomorrow, tomorrow]);
+await call('left', '/api/match/profile', 200, undefined, 'DELETE');
+assert.deepEqual([(await show('left', true)).rejoin_at, (await show('left', false)).rejoin_at], [tomorrow, tomorrow], '再退出一次或開關卡片都不會解除限制');
+clock = RealDate.parse('2027-01-05T23:59:50+08:00');
+await call('left', '/api/match/profile', 429, { consent: true }, 'PUT');
+clock = RealDate.parse('2027-01-06T00:00:00+08:00');
+assert.equal((await call('left', '/api/match')).rejoin_at, null);
 await join('left');
+assert.ok(!(await seen('left')).includes('captain'), '自己按過不想看到的人，重新加入後仍看不到');
+await show('captain', false);
+assert.equal((await call('left', '/api/match')).profile.next_reset_at, null, '隔天的清空額度照常');
 assert.notEqual(refOf('left'), old, '重新加入換新的 ref');
 assert.equal((await call('left', '/api/match')).profile.photo, 'none');
 // 退出再加入：對方按過不想看到他、解除過配對的，雙方仍看不到。
@@ -422,6 +437,7 @@ assert.deepEqual([(await seen('left')).filter(name => ['both', 'rightish'].inclu
 await join('eighteen', { label: null }); await join('leftish', { label: null });
 await call('eighteen', '/api/match/hide', 200, { ref: refOf('leftish') }); // A＝eighteen，B＝leftish
 await call('leftish', '/api/match/profile', 200, undefined, 'DELETE');
+clock = RealDate.parse('2027-01-07T00:00:00+08:00');
 await join('leftish', { label: null });
 assert.deepEqual([(await seen('eighteen')).includes('leftish'), (await seen('leftish')).includes('eighteen')], [false, false], 'B 退出再加入後，A 看不到 B，B 也看不到 A');
 await call('leftish', '/api/match/reset', 200, {});
@@ -441,6 +457,10 @@ assert.ok((await seen('staff')).includes('blank'));
 assert.equal((await swipe('staff', 'blank')).matched, true);
 assert.equal(count('match_pairs'), pairs + 1);
 assert.deepEqual([notices('staff').length, (await call('blank', '/api/match/matches')).matches.some(item => item.nickname === '暱稱staff')], [1, true]);
+// 儲存設定的同時在別處退出：不會又加入。
+beforeBatch = () => call('eighteen', '/api/match/profile', 200, undefined, 'DELETE');
+await call('eighteen', '/api/match/profile', 429, { label: 'R' }, 'PUT');
+assert.deepEqual([(await call('eighteen', '/api/match')).joined, (await call('eighteen', '/api/match')).visible], [false, false]);
 // 上傳途中退出：檔案不留。
 const put = ATTACHMENTS.put;
 ATTACHMENTS.put = async (...args) => { await put(...args); await call('left', '/api/match/profile', 200, undefined, 'DELETE'); };

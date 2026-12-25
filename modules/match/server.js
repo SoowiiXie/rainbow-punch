@@ -71,11 +71,19 @@ async function matchSelf(db, account) {
 const matchReasons = { member: msg('match.need_member'), nickname: msg('match.need_nickname'), birthday: msg('match.need_birthday'), age: msg('match.need_adult') };
 
 function matchSelfView(self, viewer) {
-  return { demo: viewer.mode === 'listed', joined: self.joined, eligible: !self.reason, reason: self.reason, visible: !self.reason && !self.closed,
+  return { demo: viewer.mode === 'listed', joined: self.joined, eligible: !self.reason, reason: self.reason, visible: !self.reason && !self.closed, rejoin_at: matchLeftToday(self) ? nextMatchReset() : null,
     nickname: self.nickname ?? null, weight: self.weight ?? null, show_weight: viewer.showWeight, side: matchSide(self.preference), suggested_label: matchSide(self.preference),
     available: { line_photo: Boolean(lineAvatarUrl(self.line_picture)), line: Boolean(self.line_contact_id), instagram: Boolean(self.instagram_account) },
     profile: self.joined ? { ref: self.ref, label: self.label, photo: self.photo, photo_url: matchPhotoUrl(self),
       share_line: Boolean(self.share_line), share_instagram: Boolean(self.share_instagram), consented_at: self.consented_at, next_reset_at: self.reset_on === taipeiToday(timestamp()) ? nextMatchReset() : null } : null };
+}
+
+// 每天一次的額度：清空重滑或退出都記在 reset_on。沒加入卻有今天的日期，表示今天才退出。
+const matchLeftToday = self => !self.joined && self.reset_on === taipeiToday(timestamp());
+const nextMatchReset = () => new Date(Date.parse(taipeiToday(timestamp()) + 'T00:00:00+08:00') + 86400000).toISOString();
+async function matchTomorrow(request, text) {
+  const next_at = nextMatchReset();
+  return json({ ...await errorResponse(text, 429, request).json(), next_at }, 429, { 'Retry-After': String(Math.ceil((Date.parse(next_at) - Date.now()) / 1000)) });
 }
 
 async function requireMatchJoined(db, account) {
@@ -88,10 +96,12 @@ async function requireMatchJoined(db, account) {
 const showMatchCard = (db, account, now) => sql(db, 'INSERT INTO match_people (account_id,ref,updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET closed=0,updated_at=excluded.updated_at', account.id, random(16), now);
 
 // 加入或修改。加入時 consent 必須為 true；沒帶的欄位維持原樣，第一次則用預設值。關掉過卡片的人加入後重新出現。
-async function saveMatchProfile(env, account, body) {
+// 退出當天不能重新加入，避免繞過每天一次的清空重滑；這時回傳 429 回應，成功則沒有回傳值。
+async function saveMatchProfile(request, env, account, body) {
   const db = env.DB;
   const self = await matchSelf(db, account);
   requireValue(!self.reason, 403, matchReasons[self.reason]);
+  if (matchLeftToday(self)) return matchTomorrow(request, msg('match.rejoin_tomorrow'));
   requireValue(body.consent === undefined ? self.joined : body.consent === true, 400, msg('match.consent_required'));
   const pick = (key, fallback) => body[key] === undefined ? (self.joined ? self[key] : fallback) : body[key];
   const flag = key => {
@@ -105,28 +115,34 @@ async function saveMatchProfile(env, account, body) {
   requireValue(body.photo === undefined || photo === 'none' || (photo === 'line' ? lineAvatarUrl(self.line_picture) : self.object_key), 409, msg('match.photo_missing'));
   const values = [label, photo, flag('share_line'), flag('share_instagram')];
   const now = timestamp();
-  await db.batch([
-    showMatchCard(db, account, now),
-    sql(db, 'INSERT INTO match_profiles (account_id,label,photo,share_line,share_instagram,consented_at,updated_at) VALUES (?,?,?,?,?,?,?) ' +
+  const [, saved] = await db.batch([
+    sql(db, 'INSERT INTO match_people (account_id,ref,updated_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', account.id, random(16), now),
+    // 同一時間在別處退出時，不得因為這次儲存又加入。
+    sql(db, 'INSERT INTO match_profiles (account_id,label,photo,share_line,share_instagram,consented_at,updated_at) SELECT ?,?,?,?,?,?,? ' +
+      'WHERE EXISTS (SELECT 1 FROM match_profiles WHERE account_id=?) OR EXISTS (SELECT 1 FROM match_people WHERE account_id=? AND reset_on IS NOT ?) ' +
       'ON CONFLICT(account_id) DO UPDATE SET label=excluded.label,photo=excluded.photo,share_line=excluded.share_line,share_instagram=excluded.share_instagram,updated_at=excluded.updated_at',
-      account.id, ...values, now, now),
+      account.id, ...values, now, now, account.id, account.id, taipeiToday(now)),
+    sql(db, 'UPDATE match_people SET closed=0,updated_at=? WHERE changes()=1 AND account_id=?', now, account.id),
     // 不再使用上傳的照片就刪除，不留著。
     sql(db, "UPDATE match_photos SET account_id=NULL WHERE account_id=? AND ?<>'upload'", account.id, photo),
   ]);
   if (self.object_key && photo !== 'upload') await flushMatchPhotos(env, self.object_key);
+  if (saved.meta.changes !== 1) return matchTomorrow(request, msg('match.rejoin_tomorrow'));
 }
 
 // 退出，或沒加入的人關掉基本卡：卡片立即消失並換新 ref。個人設定與配對由外鍵一起刪除，雙方互相滑過的紀錄、照片與相關通知也刪除。
-// 別人對我按的「不想看到他」與所有解除紀錄保留，重新加入後仍然有效；自己按的「不想看到他」一併刪除。
+// 「不想看到他」（不論誰按的）與解除紀錄都保留，重新加入後仍然有效。
 async function closeMatchCard(env, account) {
   const db = env.DB;
+  const now = timestamp();
   const photo = await sql(db, 'SELECT object_key FROM match_photos WHERE account_id=?', account.id).first();
   await db.batch([
     sql(db, 'DELETE FROM notifications WHERE account_id=? AND type=?', account.id, matchNoticeType),
     sql(db, 'DELETE FROM match_swipes WHERE target_id=?', account.id),
-    sql(db, "DELETE FROM match_hidden WHERE account_id=? AND reason='hide'", account.id),
+    // 已加入的人記下今天退出；從沒加入、只關掉卡片的人不受限制。須在刪除 match_profiles 之前。
+    sql(db, 'INSERT INTO match_people (account_id,ref,closed,updated_at) VALUES (?,?,1,?) ON CONFLICT(account_id) DO UPDATE SET ref=excluded.ref,closed=1,updated_at=excluded.updated_at,' +
+      'reset_on=CASE WHEN EXISTS (SELECT 1 FROM match_profiles j WHERE j.account_id=match_people.account_id) THEN ? ELSE reset_on END', account.id, random(16), now, taipeiToday(now)),
     sql(db, 'DELETE FROM match_profiles WHERE account_id=?', account.id),
-    sql(db, 'INSERT INTO match_people (account_id,ref,closed,updated_at) VALUES (?,?,1,?) ON CONFLICT(account_id) DO UPDATE SET ref=excluded.ref,closed=1,reset_on=NULL,updated_at=excluded.updated_at', account.id, random(16), timestamp()),
   ]);
   if (photo) await flushMatchPhotos(env, photo.object_key);
 }
@@ -269,7 +285,6 @@ async function endMatch(db, account, viewer, ref, pairedOnly) {
 }
 
 // 清空重滑：每個台灣日曆日一次，午夜重算；已配對與看不到的人不受影響。
-const nextMatchReset = () => new Date(Date.parse(taipeiToday(timestamp()) + 'T00:00:00+08:00') + 86400000).toISOString();
 async function resetMatch(request, db, account) {
   await requireMatchJoined(db, account);
   const today = taipeiToday(timestamp());
@@ -277,10 +292,7 @@ async function resetMatch(request, db, account) {
     sql(db, 'UPDATE match_people SET reset_on=? WHERE account_id=? AND reset_on IS NOT ?', today, account.id, today),
     sql(db, 'DELETE FROM match_swipes WHERE changes()=1 AND account_id=? AND NOT EXISTS (SELECT 1 FROM match_pairs r WHERE r.low_id=min(match_swipes.account_id,match_swipes.target_id) AND r.high_id=max(match_swipes.account_id,match_swipes.target_id))', account.id),
   ]);
-  const next_at = nextMatchReset();
-  if (marked.meta.changes === 1) return json({ ok: true, next_at });
-  const problem = await errorResponse(msg('match.reset_once_a_day'), 429, request).json();
-  return json({ ...problem, next_at }, 429, { 'Retry-After': String(Math.ceil((Date.parse(next_at) - Date.now()) / 1000)) });
+  return marked.meta.changes === 1 ? json({ ok: true, next_at: nextMatchReset() }) : matchTomorrow(request, msg('match.reset_once_a_day'));
 }
 
 // ---- 全站設定：只有指定帳號可以看與改，其他人（含超管）是一般的 404 ----
@@ -313,7 +325,7 @@ async function matchApi(request, env, path, method, account) {
   const mine = async (status = 200) => json(matchSelfView(await matchSelf(db, account), viewer), status);
   switch (route) {
     case 'GET ': return mine();
-    case 'PUT profile': await saveMatchProfile(env, account, await bodyOf(request)); return mine();
+    case 'PUT profile': return await saveMatchProfile(request, env, account, await bodyOf(request)) ?? mine();
     case 'DELETE profile': await closeMatchCard(env, account); return mine();
     case 'PUT card': await saveMatchVisibility(env, account, await bodyOf(request)); return mine();
     case 'POST photo': await uploadMatchPhoto(request, env, account); return mine(201);
