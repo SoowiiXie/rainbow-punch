@@ -242,6 +242,34 @@ const ordinary = (await call('events', admin, 201, { kind: 'general', title: '�
 await call('events', admin + '/' + ordinary.id + '/orders', 404);
 assert.equal(ordinary.collect, null);
 
+// ---- 真人（一般編號）從頭到尾：報名收費活動、改採買數量、取消，應收都正確而且只有一筆 ----
+{
+  const dinner = (await call('events', admin, 201, { kind: 'general', title: '一般聚餐', start_date: '2027-02-01', registration_closes_at: '2027-01-20T23:59' })).activity;
+  const priced = (await call('events', admin + '/' + dinner.id + '/fees', 200, { mode: 'priced', version: 0, options: [{ name: '餐費', amount: 600 }] }, 'PUT')).activity;
+  await call('events', admin + '/' + dinner.id + '/status', 200, { status: 'published', version: priced.version, notify: false });
+  const [option] = priced.fee.options;
+  const reply = async next => call('four', '/api/me/activities/' + dinner.id + '/registration', 200, { status: next, version: (await view('four', dinner.id)).my_version, ...(next === 'joined' ? { fee_option_id: option.id, fee_amount: option.amount } : {}) }, 'PUT');
+  const entries = () => db.prepare("SELECT f.name,e.amount_override FROM fee_entries e JOIN fee_items f ON f.id=e.fee_id WHERE e.member_id='m4' ORDER BY f.name").all().map(item => Object.values(item));
+  await order('four', null, { next: 'declined' }); // 前面登記過的先取消
+  const earlier = row("SELECT max(id) id FROM fee_entry_changes WHERE member_id='m4'").id;
+  assert.deepEqual([await owed('four'), entries()], [0, []]);
+  await reply('joined'); await reply('joined');
+  assert.deepEqual([await owed('four'), entries()], [600, [['一般聚餐', 600]]]);
+  await order('four', [['救生衣', null, 2]]);
+  const vests = (await owed('four')) - 600;
+  await order('four', [['救生衣', null, 3]]);
+  assert.equal((await owed('four')) - 600, vests / 2 * 3, '加買');
+  await order('four', [['救生衣', null, 1]]);
+  assert.equal((await owed('four')) - 600, vests / 2, '減少');
+  assert.deepEqual(entries(), [['一般聚餐', 600], ['新人裝備採買', vests / 2]]);
+  await reply('declined');
+  assert.equal(await owed('four'), vests / 2);
+  await order('four', null, { next: 'declined' });
+  assert.deepEqual([await owed('four'), entries()], [0, []]);
+  const history = db.prepare("SELECT previous_amount p,next_amount n FROM fee_entry_changes WHERE member_id='m4' AND id>? ORDER BY id").all(earlier).map(item => item.n - item.p);
+  assert.deepEqual([history.length, history.reduce((sum, value) => sum + value, 0)], [6, 0], '每次變動都有紀錄，加總回到 0');
+}
+
 // ---- 草稿可刪除，商品與尺寸一併移除 ----
 const draft = (await call('events', admin, 201, { ...base, title: '草稿採買' })).activity;
 const built = (await call('events', admin + '/' + draft.id + '/fees', 200, { items: [shirt], version: 0 }, 'PUT')).activity;

@@ -102,6 +102,7 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 **其他變更**
 
+- 模擬活動、採買、賽事與賽季對真人也照一般規則產生應收（阿水 12/25 決定，取代 12/23 的限制），名稱維持【模擬】開頭。先前已報名的真人已補算一次。說明見 [fees](../modules/fees/README.md)。
 - 個資告知現為 `2026-12-trial-3`：暱稱、槳側、體重全隊看得到，隊外看不到；另說明 Grinder 與划船路線。
 - 新增公告預設同時勾選「顯示公告」與「發送通知」；編輯時不預設發通知。公告本身沒有已讀未讀，只有通知有。
 
@@ -275,7 +276,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 
 導入真實資料前（預計 2027/1/17）另須完成：
 
-7. **合成資料與特權帳號**：正式站另有[隊員首頁展示資料](../scripts/synthetic/README.md#隊員首頁展示資料home-demo)（賽季、活動、練習費；不對真人計費）。003～010 已於 RC1 停用。四個[幹部展示帳號](../scripts/synthetic/README.md#幹部展示帳號demo-staff)（含一個展示超管）具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
+7. **合成資料與特權帳號**：正式站另有[隊員首頁展示資料](../scripts/synthetic/README.md#隊員首頁展示資料home-demo)（賽季、活動、練習費；真人報名也會產生【模擬】應收，清除時一起移除）。003～010 已於 RC1 停用。四個[幹部展示帳號](../scripts/synthetic/README.md#幹部展示帳號demo-staff)（含一個展示超管）具有真實的功能權限。執行 `cleanup`；若公測期間仍要保留合成隊員，至少先執行 `disable-staff`。步驟見 [scripts/synthetic](../scripts/synthetic/README.md)。
 8. **個資告知與保留期限**：[試用版](privacy-notice-draft.md)已於 2026/12/23 生效，12/25 起要有註冊連結或認領連結（`RP_REGISTRATION=invite`）；**1/10 公測前要與隊長確認正式版**並換新版本代號。其他待定（含備份最多保留多久）定案（阿水、幹部、賽務）：證號、地址、證件正反面是否收集、哪些賽事需要；之後將 `modules/members/privacy.js` 的 `raceCollects` 對應項目改為 `true`。同時確認教練與舵手長能否查看緊急聯絡人。
 
 ## 可延後

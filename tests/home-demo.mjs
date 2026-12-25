@@ -172,21 +172,44 @@ if (!existing) {
   const left = Object.values(get(previewSql()));
   assert.deepEqual(left.slice(0, 9), before.slice(0, 9), '只移除展示資料，合成隊員、帳號、賽事與船次保留');
   assert.equal(get("SELECT (SELECT count(*) FROM seasons)+(SELECT count(*) FROM activities)+(SELECT count(*) FROM fee_seasons)+(SELECT count(*) FROM activity_categories) n").n, 0);
-  // 真人經網站操作展示內容：可以填寫與報名，但任何路徑都不會產生應收；清除後規則、應收、報名與通知都不殘留。
-  apply();
-  const person = await login('real-user'), realFees = () => db.prepare("SELECT fee_id,amount_override FROM fee_entries WHERE member_id='real-1'").all().map(item => ({ ...item }));
+  // 真人經網站操作展示內容：照一般規則產生應收，三處金額一致；清除後應收、異動、繳費證明、報名與通知都不殘留，正式收費項目不動。
+  const orderSql = readFileSync(new URL('scripts/synthetic/demo-order.sql', root), 'utf8');
+  apply(); db.exec(orderSql);
+  const person = await login('real-user'), realFees = () => db.prepare("SELECT * FROM fee_entries WHERE member_id='real-1' ORDER BY fee_id").all().map(item => ({ ...item }));
   const untouched = realFees();
+  assert.equal(untouched.length, 1);
+  const owes = async () => { const [own, fees] = [await data(person, '/api/me/home'), await data(person, '/api/fees')]; assert.deepEqual(own.fees, fees.summary); return [own.fees.count, own.fees.total - 500, fees.items.map(item => item.name).filter(name => !name.startsWith('【模擬】')).length]; };
   const days = (await data(person, '/api/me/training')).days.filter(day => day.state === 'open').slice(0, 6);
   const answered = await data(person, '/api/me/training/intentions', { items: days.map(day => ({ day_id: day.id, response: 'yes', version: 0 })) }, 'PUT');
-  assert.deepEqual([days.length, answered.fees.map(fee => fee.amount)], [6, [0]], '真人的展示賽季練習費為 0');
-  const plan = trip.fee.options[0];
-  await data(person, '/api/me/activities/' + trip.id + '/registration', { status: 'joined', version: 0, fee_option_id: plan.id, fee_amount: plan.amount }, 'PUT');
+  assert.deepEqual([days.length, answered.fees.map(fee => fee.amount), await owes()], [6, [1000], [2, 1000, 1]], '練習費照一般規則，封頂 1,000');
+  const signUp = async (id, body) => { const { activity } = await data(person, '/api/activities/' + id); await data(person, '/api/me/activities/' + id + '/registration', { version: activity.my_version, ...body }, 'PUT'); return owes(); };
+  const plan = trip.fee.options[0], raceFee = race.fee.options[0];
+  assert.deepEqual(await signUp(trip.id, { status: 'joined', fee_option_id: plan.id, fee_amount: plan.amount }), [3, 1000 + plan.amount, 1]);
+  // 報名賽事要先有完整參賽資料。
+  db.exec("INSERT INTO member_profiles(member_id,contact,created_at,updated_at) VALUES ('real-1','','t','t') ON CONFLICT DO NOTHING; UPDATE member_profiles SET contact='0000000009',nationality='TW',sex='male',birthday='1990-01-01',emergency_contact_name='合成',emergency_contact_phone='0000000008' WHERE member_id='real-1'");
+  db.exec("INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('real-photo','real-1','race-attachments/real','p.png','image/png',9,'t','t','t')");
+  assert.deepEqual(await signUp(race.id, { status: 'joined', fee_option_id: raceFee.id, fee_amount: raceFee.amount }), [4, 1000 + plan.amount + raceFee.amount, 1], '賽事');
+  assert.deepEqual(await signUp(race.id, { status: 'declined' }), [3, 1000 + plan.amount, 1]);
+  const gearId = 'ffff2026-0006-4000-8013-000000000907', [shirt] = (await data(person, '/api/activities/' + gearId)).activity.fee.items;
+  const lines = quantity => ({ status: 'joined', lines: [{ item_id: shirt.id, size_id: shirt.sizes[0].id, quantity }], fee_amount: shirt.amount * quantity });
+  assert.deepEqual(await signUp(gearId, lines(2)), [4, 1000 + plan.amount + shirt.amount * 2, 1]);
+  assert.deepEqual(await signUp(gearId, lines(1)), [4, 1000 + plan.amount + shirt.amount, 1], '改數量不重複計費');
+  // 先前（12/23～12/25）報名而沒有應收的真人：重新套用同一段計算補上，跑幾次都一樣。
+  const charged = realFees();
+  db.exec("DELETE FROM fee_entries WHERE member_id='real-1' AND fee_id GLOB 'ffff2026-*'; DELETE FROM fee_entry_changes WHERE member_id='real-1'");
   let [rule] = (await data(captain, '/api/admin/fees/seasons')).seasons;
-  await data(captain, '/api/admin/fees/seasons/' + rule.id, { daily_rate: 300, season_cap: 1500, active: true, version: rule.version }, 'PUT');
-  await assert.rejects(call(captain, '/api/admin/fees/' + syntheticId('fee', 1) + '/entries', { member_ids: ['real-1'] }), /400/, '手動加入合成收費項目也會拒絕');
-  assert.deepEqual([realFees(), (await data(person, '/api/me/home')).fees], [untouched, { count: 1, total: 500 }]);
-  assert.equal(get("SELECT count(*) n FROM fee_entry_changes WHERE member_id='real-1'").n, 0);
-  assert.ok(get('SELECT count(*) n FROM fee_entries WHERE fee_id=? AND amount_override>600', syntheticId('fee', 910)).n > 0, '合成隊員照常計費');
+  for (let times = 0; times < 2; times++) { await data(captain, '/api/admin/fees/seasons/' + rule.id, { daily_rate: 200, season_cap: 1000, active: true, version: rule.version }, 'PUT'); [rule] = (await data(captain, '/api/admin/fees/seasons')).seasons; }
+  assert.deepEqual([realFees().map(item => item.amount_override), get("SELECT count(*) n FROM fee_entry_changes WHERE member_id='real-1'").n], [[untouched[0].amount_override, 1000], 1], '補算一次');
+  await signUp(trip.id, { status: 'declined' }); await signUp(trip.id, { status: 'joined', fee_option_id: plan.id, fee_amount: plan.amount });
+  await signUp(gearId, lines(3)); await signUp(gearId, lines(1));
+  assert.deepEqual(realFees().map(item => [item.fee_id, item.amount_override]), charged.map(item => [item.fee_id, item.amount_override]));
+  await call(captain, '/api/admin/fees/' + syntheticId('fee', 1) + '/entries', { member_ids: ['real-1'] });
+  // 真人在模擬項目與正式項目都上傳了證明：清除時只列出模擬項目的檔案。
+  db.prepare("UPDATE fee_entries SET paid_at='t',paid_amount=1000,proof_key='fee-proofs/demo-real' WHERE member_id='real-1' AND fee_id=?").run(syntheticId('fee', 910));
+  db.prepare("UPDATE fee_entries SET proof_key='fee-proofs/keep' WHERE member_id='real-1' AND fee_id=?").run(untouched[0].fee_id);
+  untouched[0].proof_key = 'fee-proofs/keep';
+  for (const query of [homeDemoObjectsSql, objectsSql]) { const keys = db.prepare(query).all().map(item => Object.values(item)[0]); assert.ok(keys.includes('fee-proofs/demo-real') && !keys.includes('fee-proofs/keep')); }
+  assert.ok(get("SELECT count(*) n FROM fee_entry_changes WHERE member_id='real-1'").n > 0);
   // 現場以後台替展示活動新設收費：收費項目是新編號，仍要一併清除。
   const free = titled('新年迎新茶會'), detail = (await data(captain, '/api/admin/activities/' + free.id)).activity;
   await data(captain, '/api/admin/activities/' + free.id + '/fees', { mode: 'priced', version: detail.fee?.version ?? 1, options: [{ name: '現場新增', amount: 100 }] }, 'PUT');
@@ -194,12 +217,14 @@ if (!existing) {
   db.prepare("INSERT INTO notifications(account_id,type,title,body,target_url,event_key,created_at) VALUES ('real-account','activity.published','t','b',?,'k','t'),('real-account','other','t','b','/home','keep','t')").run('/activities?id=' + trip.id);
   db.exec(homeDemoClearSql());
   for (const table of ['seasons', 'practice_days', 'practice_intentions', 'practice_attendance', 'fee_seasons', 'fee_activities', 'fee_activity_options', 'activities', 'activity_registrations', 'activity_registration_changes']) assert.equal(get('SELECT count(*) n FROM ' + table).n, 0, table);
-  assert.deepEqual([db.prepare("SELECT id FROM fee_items WHERE id NOT GLOB 'ffff2026-*'").all().map(item => item.id), get("SELECT count(*) n FROM fee_items WHERE id GLOB '*-0000000009??' OR name GLOB 'synthetic:*'").n, realFees()], [['00000000-0000-4000-8000-000000000001'], 0, untouched]);
+  assert.deepEqual([db.prepare("SELECT id FROM fee_items WHERE id NOT GLOB 'ffff2026-*'").all().map(item => item.id), get("SELECT count(*) n FROM fee_items WHERE id GLOB '*-0000000009??' OR name GLOB 'synthetic:*'").n, realFees().filter(item => item.fee_id !== syntheticId('fee', 1))], [['00000000-0000-4000-8000-000000000001'], 0, untouched]);
+  assert.equal(get("SELECT count(*) n FROM fee_entry_changes WHERE member_id='real-1'").n + get('SELECT count(*) n FROM activity_order_lines').n, 0, '異動與採買明細一併清除');
   assert.deepEqual(db.prepare("SELECT event_key FROM notifications WHERE account_id='real-account'").all().map(item => item.event_key), ['keep']);
   apply();
   db.exec(cleanupSql());
   assert.ok(Object.values(get(previewSql())).every(value => value === 0), '既有 cleanup 一併清除');
   assert.deepEqual(db.prepare('SELECT id FROM dispatch_members').all().map(item => item.id), ['real-1']);
+  assert.deepEqual(realFees(), untouched, 'cleanup 後真人只剩正式收費項目，內容不變');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 }
 console.log('通過：隊員首頁展示資料的摘要一致性、現場操作與清除。' + (existing ? '（既有資料庫）譯文 ' + translated + ' 種' : ''));
