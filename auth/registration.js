@@ -4,7 +4,7 @@ const registerCookie = '__Host-rp_register';
 const registerLifetime = 30 * 60 * 1000;
 const registerCookieHeader = (value, maxAge) => registerCookie + '=' + value + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Lax';
 
-async function beginRegistration(env, request, identity, next, ...cookies) {
+async function beginRegistration(env, request, identity, next, invitation, ...cookies) {
   const db = env.DB;
   const token = claimToken(request);
   const claim = token && await openClaim(db, 'token_hash', await digest(token));
@@ -15,16 +15,18 @@ async function beginRegistration(env, request, identity, next, ...cookies) {
   if (raceLink && !await sql(db, 'SELECT 1 FROM accounts WHERE member_id=?', raceLink.member_id).first()) {
     return lineRedirect('/home?line=need_claim', ...cookies, raceLinkCookieHeader('', 0));
   }
-  // 個資告知尚未確認，或不是受邀的指定隊員：不暫存 LINE 身分，也不建立任何資料。認領連結保留，開放後可再使用。
-  if (!registrationAllowed(env, claim)) return lineRedirect('/home?line=registration_closed', ...cookies);
+  // 個資告知尚未確認，或沒有有效的註冊連結與認領連結：不暫存 LINE 身分，也不建立任何資料。連結保留，開放後可再使用。
+  const invite = claim ? null : await openInvite(db, invitation);
+  if (!registrationAllowed(env, claim || invite)) return lineRedirect('/home?line=registration_closed', ...cookies);
   const pending = random(32);
   const now = Date.now();
   await db.batch([
     sql(db, 'DELETE FROM line_registrations WHERE expires_at<=? OR line_sub=?', now, identity.sub),
-    sql(db, 'INSERT INTO line_registrations (token_hash,line_sub,line_name,line_picture,claim_id,expires_at) VALUES (?,?,?,?,?,?)',
-      await digest(pending), identity.sub, identity.name || null, identity.picture, claim?.id ?? null, now + registerLifetime),
+    sql(db, 'INSERT INTO line_registrations (token_hash,line_sub,line_name,line_picture,claim_id,invite_id,expires_at) VALUES (?,?,?,?,?,?,?)',
+      await digest(pending), identity.sub, identity.name || null, identity.picture, claim?.id ?? null, invite?.id ?? null, now + registerLifetime),
   ]);
-  return lineRedirect('/register' + (next && next !== '/home' ? '?next=' + encodeURIComponent(next) : ''), ...cookies, claimCookieHeader('', 0), registerCookieHeader(pending, registerLifetime / 1000));
+  // 註冊連結留在 Cookie：表單逾時要重新驗證 LINE 時，不必再點一次連結。
+  return lineRedirect('/register' + (next && next !== '/home' ? '?next=' + encodeURIComponent(next) : ''), ...cookies, claimCookieHeader('', 0), ...(invite ? [inviteCookieHeader(invitation, inviteLifetime)] : []), registerCookieHeader(pending, registerLifetime / 1000));
 }
 
 async function pendingRegistration(db, request) {
@@ -44,9 +46,10 @@ async function registrationApi(request, env, method) {
   const db = env.DB;
   const pending = await pendingRegistration(db, request);
   const claim = pending?.claim_id ? await openClaim(db, 'id', pending.claim_id) : null;
+  const invited = claim ?? (pending?.invite_id ? await openInviteById(db, pending.invite_id) : null); // 填寫期間連結被停用就不能完成
   if (method === 'GET') {
     // 等待期間告知內容或限制有變動時，已暫存的身分也不能繼續。
-    if (!pending || !registrationAllowed(env, claim) && !(pending.claim_id && !claim)) return json({ pending: null, invited_only: !registrationAllowed(env, null) });
+    if (!pending || !registrationAllowed(env, invited) && !(pending.claim_id && !claim)) return json({ pending: null, invited_only: !registrationAllowed(env, null) });
     return json({ privacy: privacyApproved(env) ? privacyNotice() : null, pending: { name: pending.line_name, picture: pending.line_picture }, claim_invalid: Boolean(pending.claim_id && !claim),
       claim: claim && { serial_no: claim.serial_no, nickname: claim.nickname, weight: claim.weight, preference: claim.preference, member_version: claim.member_version, on_file: await claimedFields(db, claim.member_id) } });
   }
@@ -54,7 +57,7 @@ async function registrationApi(request, env, method) {
   const body = await bodyOf(request);
   requireValue(pending, 401, msg('auth.line_verification_expired_registration_already_d'));
   requireValue(!pending.claim_id || claim, 409, msg('auth.claim_link_no_longer_valid_ask'));
-  requireValue(registrationAllowed(env, claim), 403, msg('auth.registration_not_open'));
+  requireValue(registrationAllowed(env, invited), 403, msg('auth.registration_not_open'));
   const { username: rawUsername, password, member_version, privacy_version, ...personal } = body;
   requireValue(Object.keys(personal).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('auth.registration_includes_fields_cant_set'));
   for (const key of ['nickname', 'weight', 'preference']) requireValue(Object.hasOwn(personal, key), 400, msg('auth.enter_nickname_approximate_weight_paddling_side'));
@@ -97,8 +100,8 @@ async function registrationApi(request, env, method) {
   ] : [
     sql(db, 'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes,line_contact_id,instagram_account,updated_at,serial_no) ' +
       "SELECT ?,?,?,?,?,1,'',?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) " +
-      'WHERE EXISTS (SELECT 1 FROM line_registrations WHERE token_hash=? AND claim_id IS NULL)',
-      memberId, member.name ?? '', member.nickname, member.weight, member.preference, member.line_contact_id ?? null, member.instagram_account ?? null, now, pending.token_hash),
+      'WHERE EXISTS (SELECT 1 FROM line_registrations p WHERE p.token_hash=? AND p.claim_id IS NULL AND (?=1 OR EXISTS (SELECT 1 FROM registration_links l WHERE l.id=p.invite_id AND ' + inviteOpen + ')))',
+      memberId, member.name ?? '', member.nickname, member.weight, member.preference, member.line_contact_id ?? null, member.instagram_account ?? null, now, pending.token_hash, Number(registrationAllowed(env, null)), now),
   ];
   writes.push(
     sql(db, "INSERT INTO accounts (id,username,position,role,member_id,active,password_hash,must_change,created_at,updated_at) SELECT ?,?,'隊員','member',?,1,?,0,?,? WHERE changes()=1",
@@ -121,6 +124,6 @@ async function registrationApi(request, env, method) {
     throw new RequestError(409, msg('auth.data_has_changed_registration_already_done'));
   }
   const response = await issueSession(db, await sql(db, 'SELECT * FROM accounts WHERE id=?', accountId).first());
-  response.headers.append('Set-Cookie', registerCookieHeader('', 0));
+  for (const cookie of [registerCookieHeader('', 0), inviteCookieHeader('', 0)]) response.headers.append('Set-Cookie', cookie);
   return response;
 }

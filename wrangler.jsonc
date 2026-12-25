@@ -12,8 +12,8 @@
     "RP_CLOUDFLARE_HOSTED": "1",
     // 填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表關閉。目前是試用版。
     "RP_PRIVACY_NOTICE": "2026-12-trial-3",
-    // invite：只開放持認領連結的指定隊員；open：開放所有人。
-    "RP_REGISTRATION": "open",
+    // invite：只開放持有效註冊連結（後台產生，全隊共用）或個人認領連結的人；open：開放所有人，Grinder 會自動退回指定帳號。
+    "RP_REGISTRATION": "invite",
     "LINE_LOGIN_CHANNEL_ID": "2013335477",
     "RP_MCP_RELAY_ORIGIN": "https://rainbow-punch.e64009117.workers.dev",
     "RP_MCP_RELAY_PUBLIC_KEY": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYvauu10quvnvC/Cbsec3l8z35e+crZow04fpQXQ4OiLce316x3RE4J/t/cdRHdcc8gUCVuTUt7Gbsz7BxRXPEw=="

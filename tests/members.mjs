@@ -348,7 +348,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   const wrangler = JSON.parse(readFileSync(new URL('wrangler.jsonc', root), 'utf8').replace(/^\s*\/\/.*$/gm, '')).vars;
   const texts = Object.entries(JSON.parse(readFileSync(new URL('i18n/privacy.json', root), 'utf8')));
   assert.ok(!wrangler.RP_PRIVACY_NOTICE || (wrangler.RP_PRIVACY_NOTICE === privacyVersion && !texts.some(([, values]) => values.some(value => value.includes('待確認')))), '還有待確認內容時不可生效');
-  assert.ok(['invite', 'open'].includes(wrangler.RP_REGISTRATION), '註冊方式只能是 invite 或 open');
+  assert.equal(wrangler.RP_REGISTRATION, 'invite', '正式站要有連結才能註冊');
   const draft = readFileSync(new URL('docs/privacy-notice-draft.md', root), 'utf8');
   for (const [key, [text]] of texts) assert.ok(draft.includes(text), '草案文件與程式文字一致：' + key);
   assert.ok(draft.includes(privacyVersion));
@@ -385,6 +385,112 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   await g.json('/api/register', 200, { username: 'member-g', password: 'abcd', ...basic, member_version: (await g.json('/api/register', 200)).claim.member_version });
   assert.ok(records().some(item => item.username === 'member-g'));
 
+  // ---- 全隊共用的註冊連結 ----
+  const linkApi = '/api/admin/registration-link';
+  await browser().json(linkApi, 401); await h.json(linkApi, 403); await staff.json(linkApi, 403); await staff.json(linkApi, 403, {});
+  assert.deepEqual(await owner.json(linkApi, 200), { link: null });
+  await owner.json(linkApi, 409, {}, 'DELETE');
+  for (const days of [0, 31, 1.5, '30', null]) await owner.json(linkApi, 400, { days });
+  const made = await owner.json(linkApi, 201, {});
+  const join = new URL(made.url).pathname;
+  assert.match(join, /^\/join\/[a-f0-9]{40}$/);
+  assert.ok(Math.abs(Date.parse(made.link.expires_at) - Date.now() - 30 * 86400000) < 5000, '預設 30 天');
+  assert.deepEqual(await owner.json(linkApi, 200), { link: made.link }, '之後看不到連結本身');
+  assert.ok(!JSON.stringify([db.prepare('SELECT * FROM registration_links').all(), db.prepare('SELECT * FROM audit_log').all()]).includes(join.slice(6)), '只存雜湊，操作紀錄也沒有');
+  const [cardSource, router] = ['auth/admin.js', 'shared/admin-router.js'].map(name => readFileSync(new URL(name, root), 'utf8'));
+  for (const [, name] of cardSource.matchAll(/data-(?:action|form)="(registration-link[a-z-]*)"/g)) assert.ok(router.includes("'" + name + "': authAdmin"), '後台按鈕有接上：' + name);
+  // 沒有連結的人不能註冊，看到說明。
+  assert.equal(await browser().line('U-j1'), '/home?line=registration_closed');
+  assert.match(JSON.parse(readFileSync(new URL('i18n/auth.json', root), 'utf8'))['auth.registration_not_open'][0], /請向隊長或幹部索取註冊連結/);
+  for (const path of ['/join', '/join/abc', '/join/' + 'a'.repeat(40)]) {
+    const response = await browser().raw(path);
+    assert.deepEqual([response.status, (await response.text()).includes('請向隊長或幹部索取註冊連結'), response.headers.getSetCookie().length], [404, true, 0], path);
+  }
+  // 可重複使用：兩個人用同一條連結；開啟（含 LINE 預覽）不消耗。
+  const signUp = async (client, sub, username) => {
+    assert.equal(await client.line(sub), '/register');
+    assert.equal((await client.json('/api/register', 200)).claim, null);
+    return client.json('/api/register', 200, { username, password: 'abcd', ...basic });
+  };
+  const preview = await browser().raw(join);
+  assert.deepEqual([preview.status, preview.headers.get('Referrer-Policy')], [200, 'no-referrer']);
+  assert.match(await preview.text(), /og:title" content="隊員註冊[\s\S]*href="\/line\/login\?next=\/home"/);
+  const j1 = browser(), j2 = browser();
+  for (const client of [j1, j2]) await client.raw(join);
+  await signUp(j1, 'U-j1', 'member-j1'); await signUp(j2, 'U-j2', 'member-j2');
+  assert.ok(!j1.jar.has('__Host-rp_invite'), '註冊完成後清除');
+  assert.equal(row("SELECT count(*) n FROM audit_log WHERE action='member.registered' AND actor IN ('member-j1','member-j2')").n, 2);
+  // 已註冊的人：已登入直接回首頁；未登入用 LINE 登入後回首頁（幹部也是），不多出一份資料。
+  assert.equal((await j1.raw(join)).headers.get('Location'), '/home');
+  const again = browser();
+  await again.raw(join);
+  assert.equal(await again.line('U-j1'), '/home');
+  assert.ok(!again.jar.has('__Host-rp_invite') && again.jar.has('__Host-rp_session'));
+  db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at) SELECT id,'U-owner','t' FROM accounts WHERE username='owner'").run();
+  const people = totals();
+  const boss = browser();
+  await boss.raw(join);
+  assert.equal(await boss.line('U-owner'), '/home');
+  assert.equal(await browser().line('U-owner', ''), '/central', '沒有點連結的幹部照舊到後台');
+  assert.deepEqual(totals(), people);
+  // 從其他網站點進來時瀏覽器不帶登入 Cookie：由頁面再確認一次。
+  const strict = await j1.raw(join, { crossSite: true });
+  assert.equal(strict.status, 200);
+  assert.match(await strict.text(), /src="\/join\.js"/);
+  assert.match(await (await browser().raw('/join.js')).text(), /signed_in\) location\.replace\('\/home'\)/);
+  // LINE 登入換了瀏覽器：暫存 Cookie 不在，資格從 state 找回，再按一次就能繼續。
+  const opened = browser(), other = browser();
+  await opened.raw(join);
+  const state = new URL((await opened.raw('/line/login?next=/home')).headers.get('Location')).searchParams.get('state');
+  assert.match(state, /^[a-f0-9]{72}$/, 'LINE 的 state 只能用英數字');
+  const back = (await other.raw('/line/login/callback?code=x&state=' + state)).headers.get('Location');
+  assert.equal(back, join + '?retry=1');
+  assert.match(await (await other.raw(back)).text(), /line\/login\?next=\/home&amp;retry=1/);
+  await signUp(other, 'U-j3', 'member-j3');
+  assert.equal((await browser().raw('/line/login/callback?code=x&state=' + 'a'.repeat(72))).headers.get('Location'), '/central?line=retry', '不存在的連結不會導去連結頁');
+  // 連結 Cookie 被瀏覽器清掉、其他 Cookie 還在：一樣找得回來。
+  const cleared = browser();
+  await cleared.raw(join);
+  subject = 'U-j4';
+  const target = new URL((await cleared.raw('/line/login?next=/home')).headers.get('Location'));
+  nonce = target.searchParams.get('nonce');
+  cleared.jar.delete('__Host-rp_invite');
+  assert.equal((await cleared.raw('/line/login/callback?code=x&state=' + target.searchParams.get('state'), { crossSite: true })).headers.get('Location'), '/register');
+  // 表單逾時：重新驗證 LINE 即可，不必再點連結。
+  db.exec('UPDATE line_registrations SET expires_at=1');
+  assert.deepEqual(await cleared.json('/api/register', 200), { pending: null, invited_only: true });
+  assert.equal(await cleared.line('U-j4'), '/register');
+  // 語言切換回到同一條連結。
+  assert.equal((await cleared.raw('/language?to=en&next=' + encodeURIComponent(join))).headers.get('Location'), join);
+  assert.equal((await cleared.raw('/language?to=zh-TW&next=' + encodeURIComponent('//evil.invalid' + join))).headers.get('Location'), '/official');
+  // 個人認領連結優先：同時有兩種時接上原本的主檔。
+  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('invited2','','受邀二',null,'',1,'',990)");
+  const k = browser();
+  await k.raw(join); await k.raw(claimPath(await owner.json('/api/admin/member-profiles/invited2/claim', 201, {})));
+  assert.equal(await k.line('U-k'), '/register');
+  assert.equal((await k.json('/api/register', 200)).claim.nickname, '受邀二');
+  // 換新：舊連結與正在填寫的人都失效；停用與到期也是。
+  const renewed = await owner.json(linkApi, 201, { days: 7 });
+  assert.equal((await browser().raw(join)).status, 404);
+  assert.equal((await cleared.json('/api/register', 403, { username: 'member-j4', password: 'abcd', ...basic })).code, 'auth.registration_not_open');
+  assert.equal(await cleared.line('U-j4'), '/home?line=registration_closed');
+  const late = browser(), next = new URL(renewed.url).pathname;
+  await late.raw(next);
+  assert.equal(await late.line('U-j5'), '/register');
+  // 送出的同一刻被停用：不會留下任何資料。
+  const counts = totals();
+  beforeBatch = () => { beforeBatch = () => db.exec("UPDATE registration_links SET revoked_at='t'"); };
+  await late.json('/api/register', 409, { username: 'member-j5', password: 'abcd', ...basic });
+  assert.deepEqual(totals(), counts);
+  const last = new URL((await owner.json(linkApi, 201, { days: 1 })).url).pathname;
+  db.exec("UPDATE registration_links SET expires_at='2020-01-01T00:00:00.000Z' WHERE revoked_at IS NULL");
+  assert.deepEqual([(await browser().raw(last)).status, (await owner.json(linkApi, 200)).link], [404, null], '到期');
+  const stop = new URL((await owner.json(linkApi, 201, {})).url).pathname;
+  await owner.json(linkApi, 200, {}, 'DELETE');
+  assert.equal((await browser().raw(stop)).status, 404, '停用');
+  assert.deepEqual(db.prepare("SELECT action,count(*) n FROM audit_log WHERE action LIKE 'registration_link.%' GROUP BY 1").all().map(item => Object.values(item)), [['registration_link.created', 4], ['registration_link.revoked', 1]]);
+  assert.equal(row("SELECT count(*) n FROM registration_links WHERE revoked_at IS NULL").n, 0);
+
   // 既有帳號（含沒有主檔的幹部）可查看並確認；重複確認保留第一次的時間。
   await browser().json('/api/me/privacy', 401);
   const [open, first] = [await staff.json('/api/me/privacy', 200), await staff.json('/api/me/privacy', 200, { version: privacyVersion })];
@@ -393,4 +499,4 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   await staff.json('/api/me/privacy', 400, { version: 'old' });
   assert.equal(row("SELECT count(*) n FROM audit_log WHERE action='privacy.acknowledged'").n, 1);
 }
-console.log('通過：LINE 註冊、認領、本人資料與照片隔離、帳號連結主檔、解除 LINE、停用、社群移轉、證號保護與合成資料。');
+console.log('通過：LINE 註冊、全隊註冊連結、認領、本人資料與照片隔離、帳號連結主檔、解除 LINE、停用、社群移轉、證號保護與合成資料。');

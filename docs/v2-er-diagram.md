@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0049_row_route_trips.sql`，共 60 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0050_registration_links.sql`，共 61 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -45,6 +45,7 @@ erDiagram
   seasons ||--o| fee_seasons : season_id
   dispatch_members ||--o| line_bindings : member_id
   member_claim_links |o--o{ line_registrations : claim_id
+  registration_links |o--o{ line_registrations : invite_id
   accounts |o--o| match_access : account_id
   accounts ||--o{ match_hidden : account_id
   accounts ||--o{ match_hidden : target_id
@@ -150,6 +151,14 @@ erDiagram
     text display_name "可空"
     text picture_url "可空"
   }
+  registration_links {
+    text id PK
+    text token_hash UK
+    text expires_at
+    text revoked_at "可空"
+    text created_by
+    text created_at
+  }
   line_registrations {
     text token_hash PK
     text line_sub
@@ -157,6 +166,7 @@ erDiagram
     text line_picture "可空"
     text claim_id FK "可空"
     integer expires_at
+    text invite_id FK "可空"
   }
   privacy_acknowledgements {
     text account_id PK, FK
@@ -168,6 +178,7 @@ erDiagram
   accounts ||--o{ sessions : account_id
   accounts ||--o{ account_password_resets : account_id
   accounts ||--o| account_line_logins : account_id
+  registration_links |o--o{ line_registrations : invite_id
   accounts ||--o{ privacy_acknowledgements : account_id
 ```
 
@@ -180,7 +191,8 @@ erDiagram
 | `login_limits` | — | — |
 | `account_line_logins` | account_id → accounts.id（CASCADE） | 唯一（line_sub） |
 | `line_bindings` | member_id → dispatch_members.id（CASCADE） | 唯一（member_id） |
-| `line_registrations` | claim_id → member_claim_links.id（CASCADE） | — |
+| `registration_links` | — | 唯一（運算式），部分索引<br>唯一（token_hash） |
+| `line_registrations` | claim_id → member_claim_links.id（CASCADE）<br>invite_id → registration_links.id（CASCADE） | — |
 | `privacy_acknowledgements` | account_id → accounts.id（CASCADE） | — |
 
 ## 2. 隊員主檔

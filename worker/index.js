@@ -44,6 +44,7 @@ async function api(request, env, url) {
     return lineLoginUnlink(db, account);
   }
   if (path.startsWith('/api/admin/translations/')) return translationApi(request, env, path, method, account);
+  if (path === '/api/admin/registration-link') return registrationLinkApi(request, env, method, account);
   if (path === '/api/admin/schedule') return scheduleApi(request, db, method, account);
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
   if (profilePurge) {
@@ -143,6 +144,7 @@ export default {
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
       if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);
       if (url.pathname === '/claim' || url.pathname.startsWith('/claim/')) return await claimPage(request, env, url);
+      if (url.pathname === '/join' || url.pathname.startsWith('/join/')) return await joinPage(request, env, url);
       const raceLink = url.pathname.startsWith('/race-entry/') && raceLinkRedirect(request, url);
       if (raceLink) return raceLink;
       if (url.pathname.startsWith('/api/')) return localized(await api(request, env, url), requestLanguage(request));

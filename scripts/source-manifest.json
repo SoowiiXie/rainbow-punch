@@ -20,6 +20,7 @@
     "auth/login.js",
     "auth/line-login.js",
     "auth/avatar.js",
+    "auth/registration-link.js",
     "auth/registration.js",
     "modules/members/privacy-notice.js",
     "auth/password-reset.js",
@@ -217,6 +218,9 @@
     ],
     "matchStyles": [
       "modules/match/match.css"
+    ],
+    "joinScript": [
+      "auth/join-client.js"
     ],
     "breakfastScript": [
       "modules/breakfast/places.js",

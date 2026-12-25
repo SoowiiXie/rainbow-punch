@@ -26,6 +26,13 @@ async function authAdminSubmit(form, data, id, feedback) {
         showLogin();
         message(t('common.password_updated_log_in_with_new'));
         break;
+      case 'registration-link': {
+        if (form.dataset.current && !confirm(t('auth.registration_link_renew_confirm'))) break;
+        const { url, link } = await api('/admin/registration-link', 'POST', { days: Number(data.days) });
+        document.querySelector('#registration-link').innerHTML = registrationLinkCard(link, url);
+        message(t('auth.registration_link_created'));
+        break;
+      }
       case 'account':
         await api('/admin/accounts', 'POST', withPermissions(form, data));
         await showAccounts();
@@ -68,6 +75,15 @@ async function authAdminClick(action, id, button) {
         await api('/line-login/unlink', 'POST');
         await showLineSettings();
         message(t('auth.line_unlinked'));
+        break;
+      case 'registration-link-copy':
+        await copyRegistrationLink();
+        break;
+      case 'registration-link-revoke':
+        if (!confirm(t('auth.registration_link_revoke_confirm'))) break;
+        await api('/admin/registration-link', 'DELETE');
+        document.querySelector('#registration-link').innerHTML = registrationLinkCard(null);
+        message(t('auth.registration_link_revoked'));
         break;
       case 'account-page':
         session.accountPage = Number(button.dataset.page);

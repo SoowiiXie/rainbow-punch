@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 const root = new URL('../../', import.meta.url);
 const target = new URL('docs/v2-er-diagram.md', root);
 const groups = [
-  ['帳號、登入與權限', '阿水', ['accounts', 'account_roles', 'sessions', 'account_password_resets', 'login_limits', 'account_line_logins', 'line_bindings', 'line_registrations', 'privacy_acknowledgements']],
+  ['帳號、登入與權限', '阿水', ['accounts', 'account_roles', 'sessions', 'account_password_resets', 'login_limits', 'account_line_logins', 'line_bindings', 'registration_links', 'line_registrations', 'privacy_acknowledgements']],
   ['隊員主檔', '阿水', ['dispatch_members', 'member_profiles', 'member_race_attachments', 'race_file_deletions', 'member_claim_links']],
   ['賽季、意願與出席', '陳龍', ['seasons', 'practice_days', 'practice_intentions', 'practice_intention_exceptions', 'practice_attendance']],
   ['排船', '陳龍', ['dispatch_practices', 'dispatch_boats', 'dispatch_publications']],

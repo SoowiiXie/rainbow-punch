@@ -690,7 +690,7 @@ try {
   await vm.runInContext('showMembers()', context);
   assert.match(panel.innerHTML, /隊員主檔/);
   assert.match(panel.innerHTML, /認領連結/);
-  assert.match(panel.innerHTML, /隊員可自行註冊/);
+  assert.match(panel.innerHTML, /隊員可用全隊註冊連結自行註冊/);
   assert.match(panel.innerHTML, /data-action="new-member">新增隊員/);
   assert.match(panel.innerHTML, /data-admin-tab="member-list"/);
   assert.match(panel.innerHTML, /前往隊員清單/);

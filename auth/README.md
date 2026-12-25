@@ -27,6 +27,19 @@
 - 狀態：`accounts.active=0` 禁止登入並使 session 失效；`dispatch_members.active=0` 仍可登入及維護本人資料，活動資格由各業務模組日後判斷。
 - 測試 `npm run test:members`。
 
+## 全隊註冊連結（0050）
+
+registration-link.js、join-client.js。超管在「帳號與權限」最上面產生一條全隊共用的連結，貼到 LINE 群組；`RP_REGISTRATION=invite` 時，持有效的註冊連結或個人認領連結才能註冊。
+
+- `GET／POST／DELETE /api/admin/registration-link`（僅超管）。POST `{ days }` 1～30 天，預設 30；產生新的會同批停用舊的，同時只有一條有效。
+- **資料庫只存雜湊，完整網址只在產生當下顯示一次**，忘了只能換新。產生與停用寫操作紀錄（`registration_link.created`／`.revoked`），紀錄裡沒有連結。
+- `/join/<token>`：可重複使用，開啟或被 LINE 預覽都不消耗，也不轉址，貼到群組才有預覽。已登入直接回 `/home`；從 LINE 點進來時瀏覽器不帶 Strict 的登入 Cookie，由 join-client.js 再確認一次。無效、到期、停用一律 404，請對方向隊長或幹部索取。
+- 資格存在 Cookie `__Host-rp_invite`（1 天），同時放進 LINE 授權的 `state`（前 32 碼為原本的 state，後 40 碼為連結；LINE 只允許英數字）。iOS 登入時換了瀏覽器，暫存 Cookie 不在，會帶回 `/join/<token>?retry=1` 再按一次；連結 Cookie 被清掉也能從 state 找回。
+- 通過 LINE 驗證後記在 `line_registrations.invite_id`。填表期間連結被停用或到期就不能完成，寫入主檔的那一句 SQL 會再檢查一次。表單逾時只要重新驗證 LINE，不必再點連結。
+- 已有帳號的 LINE 點連結：登入後回 `/home`（幹部也是），不建立資料。同時有認領連結時以認領連結為準，才會接上原本的主檔。
+- 先建好主檔、還沒有帳號的人用全隊連結註冊會多出一筆主檔，請給他認領連結。
+- 測試在 `npm run test:members`。
+
 ## 功能權限（第三階段，無 migration）
 
 - access.js：`permissionNames`、`can()`、`requirePermission()`；`accountAccessFields` 是讀取帳號時一併帶出權限的欄位，驗權用的帳號列都要用它。
@@ -54,7 +67,7 @@
 
 ## 個資告知與註冊限制（RC1，0041）
 
-`modules/members/privacy-notice.js`：版本 `privacyVersion`、`registrationAllowed(env, claim)`、`GET/POST /api/me/privacy`。`RP_PRIVACY_NOTICE` 與版本相同才開放註冊，`RP_REGISTRATION=invite` 時只接受有效的認領連結。不開放時 callback 直接導回，不寫 `line_registrations`。註冊必須送出相同的 `privacy_version`，與帳號在同一批次寫入 `privacy_acknowledgements`。改告知文字一定要換版本，流程見 [草案文件](../docs/privacy-notice-draft.md)。測試 `npm run test:members`。
+`modules/members/privacy-notice.js`：版本 `privacyVersion`、`registrationAllowed(env, claim)`、`GET/POST /api/me/privacy`。`RP_PRIVACY_NOTICE` 與版本相同才開放註冊，`RP_REGISTRATION=invite`（2026/12/25 起的正式設定）時只接受有效的[全隊註冊連結](#全隊註冊連結0050)或認領連結。不開放時 callback 直接導回，不寫 `line_registrations`。註冊必須送出相同的 `privacy_version`，與帳號在同一批次寫入 `privacy_acknowledgements`。改告知文字一定要換版本，流程見 [草案文件](../docs/privacy-notice-draft.md)。測試 `npm run test:members`。
 
 ## 右上角的本人照片（0044）
 

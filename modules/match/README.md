@@ -29,7 +29,7 @@
 `all` 會讓每個人自動有卡片，必須同時符合兩個條件才能開啟，否則 `PUT /api/match/settings` 回 409 並說明原因：
 
 1. 個資告知已換成說明這個功能的新版本：`2026-12-trial-3` 起已說明（阿水 12/25 決定）。之後換版本時，要把新代號加進 server.js 的 `matchPrivacyVersions`，否則自動退回指定帳號。
-2. `RP_REGISTRATION` 不是 `open`。
+2. `RP_REGISTRATION` 不是 `open`（2026/12/25 起為 `invite`）。
 
 直接改資料庫也一樣：條件不成立時 `all` 當作 `listed`；開啟後重新開放註冊，也會自動退回。資料保留，條件恢復後照常。
 

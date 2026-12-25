@@ -50,12 +50,29 @@ function renderAccounts() {
   if (target) target.innerHTML = accountResults();
 }
 
+// 全隊註冊連結：只在產生當下看得到完整網址，之後只能換新。
+function registrationLinkCard(link, url) {
+  return `<h2>${t('auth.registration_link_title')}</h2><p>${t('auth.registration_link_text')}</p>
+${url ? `<div class="admin-form"><label>${t('auth.registration_link_url')}<input id="registration-link-url" readonly value="${esc(url)}"></label></div><p><small>${t('auth.registration_link_once')}</small></p>
+<div class="admin-actions"><button type="button" data-action="registration-link-copy">${t('auth.registration_link_copy')}</button></div>` : ''}
+<p>${link ? t('auth.registration_link_until', { time: esc(momentText(link.expires_at)) }) : t('auth.registration_link_none')}</p>
+<form data-form="registration-link" data-current="${link ? 1 : ''}" class="admin-form"><label>${t('auth.registration_link_days')}<input name="days" type="number" min="1" max="30" value="30" required></label>
+<div class="admin-actions"><button${url ? ' class="subtle"' : ''}>${link ? t('auth.registration_link_renew') : t('auth.registration_link_create')}</button>${link ? `<button type="button" class="subtle" data-action="registration-link-revoke">${t('auth.registration_link_revoke')}</button>` : ''}</div></form>`;
+}
+
+async function copyRegistrationLink() {
+  const field = document.querySelector('#registration-link-url');
+  try { await navigator.clipboard.writeText(field.value); message(t('auth.registration_link_copied')); }
+  catch { field.focus(); field.select(); message(t('auth.registration_link_copy_yourself'), true); }
+}
+
 async function showAccounts() {
   const panel = document.querySelector('#panel');
-  const { accounts } = await api('/admin/accounts');
+  const [{ accounts }, { link }] = await Promise.all([api('/admin/accounts'), api('/admin/registration-link')]);
   if (!panel.isConnected) return;
   session.accounts = accounts;
-  panel.innerHTML = `<section class="admin-card" id="editor"><h2>${t('auth.add_staff_account')}</h2><p>${t('auth.if_member_has_already_registered_dont')}</p>
+  panel.innerHTML = `<section class="admin-card" id="registration-link">${registrationLinkCard(link)}</section>
+<section class="admin-card" id="editor"><h2>${t('auth.add_staff_account')}</h2><p>${t('auth.if_member_has_already_registered_dont')}</p>
 <details class="member-optional"><summary>${t('auth.open_form')}</summary>${accountForm()}</details></section>
 <section class="admin-card"><h2>${t('common.accounts_permissions')}</h2><div class="admin-form"><label>${t('auth.search_accounts')}<input id="account-query" type="search" value="${esc(session.accountQuery)}" placeholder="${t('auth.username_title_nickname_number_line_name')}"></label></div>
 <div id="account-results">${accountResults()}</div></section>`;

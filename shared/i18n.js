@@ -45,7 +45,7 @@ const languagePages = ['/', '/official', '/claim', '/register', '/reset-password
 function switchLanguage(request, url) {
   requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
   const wanted = url.searchParams.get('next');
-  const next = languagePages.includes(wanted) ? wanted : safeReturnPath(wanted) ?? '/official';
+  const next = languagePages.includes(wanted) || /^\/join\/[a-f0-9]{40}$/.test(wanted) ? wanted : safeReturnPath(wanted) ?? '/official';
   return new Response(null, { status: 303, headers: { ...privateHeaders, Location: next,
     'Set-Cookie': languageCookie + '=' + languageOf(url.searchParams.get('to')).code + '; Path=/; Max-Age=34560000; Secure; SameSite=Lax' } });
 }

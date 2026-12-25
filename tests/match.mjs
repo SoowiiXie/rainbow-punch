@@ -182,6 +182,16 @@ assert.deepEqual(await call('left', '/api/match/settings', 404), generic, '不�
 env.RP_REGISTRATION = 'open';
 await closed('left', '註冊重新開放後自動退回指定帳號');
 env.RP_REGISTRATION = 'invite';
+// 正式站目前的設定（wrangler.jsonc）配上「全部隊員」：一般隊員看得到，停用的隊員看不到。
+const production = JSON.parse(readFileSync(new URL('wrangler.jsonc', root), 'utf8').replace(/^\s*\/\/.*$/gm, '')).vars;
+Object.assign(env, { RP_REGISTRATION: production.RP_REGISTRATION, RP_PRIVACY_NOTICE: production.RP_PRIVACY_NOTICE });
+worker = currentWorker;
+assert.deepEqual(await settings(), { mode: 'all', show_weight: true, blockers: [] });
+assert.equal((await call('left', '/api/notifications/count')).match, true);
+await call('left', '/match'); assert.equal((await call('left', '/api/match')).demo, false);
+db.exec("UPDATE dispatch_members SET active=0 WHERE id='member-left'");
+await closed('left', '停用的隊員');
+db.exec("UPDATE dispatch_members SET active=1 WHERE id='member-left'");
 db.exec("UPDATE accounts SET active=0 WHERE username LIKE 'user-sim%'"); // 後面只看真人
 
 // ---- 基本卡：不必加入就有，可以自己關掉 ----

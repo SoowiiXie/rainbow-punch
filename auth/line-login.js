@@ -41,6 +41,8 @@ async function lineLoginStart(request, env, url) {
     session = account?.token_hash ?? '';
   }
   const state = random(16);
+  // 註冊連結的資格一起放進 state：登入時若換了瀏覽器（iOS 常見），暫存 Cookie 不在，仍能從這裡找回。
+  const invite = flow.mode === 'login' && inviteToken(request) || '';
   const nonce = random(16);
   const verifier = random(32);
   const challenge = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(verifier)))))
@@ -48,7 +50,7 @@ async function lineLoginStart(request, env, url) {
   const target = new URL(lineAuthorizeUrl);
   target.search = new URLSearchParams({
     response_type: 'code', client_id: env.LINE_LOGIN_CHANNEL_ID, redirect_uri: url.origin + lineLoginCallbackPath,
-    state, nonce, scope: 'profile openid', bot_prompt: 'normal', code_challenge: challenge, code_challenge_method: 'S256',
+    state: state + invite, nonce, scope: 'profile openid', bot_prompt: 'normal', code_challenge: challenge, code_challenge_method: 'S256',
     // 自動登入失敗（常見於 iOS 換了瀏覽器）後的重試改用一般登入，避免一直失敗。
     ...(url.searchParams.has('retry') ? { disable_auto_login: 'true' } : {}),
     // 重設密碼必須重新登入 LINE，不能只靠裝置上既有的登入狀態。
@@ -83,7 +85,12 @@ async function lineLoginCallback(request, env, url) {
   const [, state, nonce, verifier, session, mode, encoded] = match ?? [];
   const flow = { mode, next: decodeReturn(encoded) };
   const clear = lineFlowCookie('', 0);
-  if (!state || url.searchParams.get('state') !== state) return lineResult('retry', { ...flow, mode: mode === 'reset' ? mode : 'login' }, clear);
+  const [, returned, invite = null] = url.searchParams.get('state')?.match(/^([a-f0-9]{32})([a-f0-9]{40})?$/) ?? [];
+  if (!state || returned !== state) {
+    // 換了瀏覽器：帶著註冊連結的人回到連結頁再按一次，資格不遺失。
+    if (mode !== 'reset' && await openInvite(env.DB, invite)) return lineRedirect('/join/' + invite + '?retry=1', clear);
+    return lineResult('retry', { ...flow, mode: mode === 'reset' ? mode : 'login' }, clear);
+  }
   const done = (code, ...cookies) => lineResult(code, flow, clear, ...cookies);
   if (!lineLoginEnabled(env)) return done('unavailable');
   const code = url.searchParams.get('code');
@@ -103,7 +110,7 @@ async function lineLoginCallback(request, env, url) {
     return done(results[0].meta.changes === 1 ? 'linked' : 'taken');
   }
   const account = await sql(db, 'SELECT a.* FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE l.line_sub=?', identity.sub).first();
-  if (!account) return beginRegistration(env, request, identity, flow.next, clear);
+  if (!account) return beginRegistration(env, request, identity, flow.next, inviteToken(request) ?? invite, clear);
   if (!account.active) return done('inactive');
   // 每次 LINE 登入順便更新名稱與頭像（含補齊早期沒有頭像的綁定）。
   await sql(db, 'UPDATE account_line_logins SET line_name=?,line_picture=? WHERE account_id=?', identity.name || null, identity.picture, account.id).run();
@@ -111,6 +118,9 @@ async function lineLoginCallback(request, env, url) {
   const cookies = [clear, issued.headers.get('Set-Cookie')];
   // 這個 LINE 已有帳號時不使用認領連結，登入後說明。
   if (claimToken(request)) return lineRedirect('/home?line=claim_unused', ...cookies, claimCookieHeader('', 0));
+  // 點註冊連結進來但已經有帳號：連結用不到，直接回首頁。
+  if (inviteToken(request) ?? invite) cookies.push(inviteCookieHeader('', 0));
+  if (invite && (flow.next ?? '/home') === '/home') return lineRedirect('/home', ...cookies);
   // 沒有指定其他返回頁時，隊員到隊員首頁、幹部到後台。
   const member = account.role === 'member';
   const target = flow.next && flow.next !== '/home' && !(member && flow.next.startsWith('/central')) ? flow.next : null;
