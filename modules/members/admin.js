@@ -47,7 +47,7 @@ function memberMasterForm(member = {}) {
   const manages = can('member_management');
   return `<form class="admin-form" data-form="member-create" data-id="${esc(member.member_id)}" data-version="${esc(member.member_version)}" data-name="${esc(member.name)}">
 <div class="form-grid">${editing ? '' : '<label>' + t('common.full_name') + '<input name="name" maxlength="100" placeholder="' + t('members.legal_name_leave_blank_if_unknown') + '"></label>'}
-<label>${t('members.nickname')}<input name="nickname" maxlength="100" value="${esc(member.nickname)}"></label>
+<label>${t('members.nickname')}<input name="nickname" maxlength="100" value="${esc(member.nickname)}"><small>${t('members.nickname_rule')}</small></label>
 <label>${t('members.usual_weight_kg')}<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="${t('members.optional')}"></label>
 <label>${t('common.paddling_side')}<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
 ${manages ? `<label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="${t('members.id_for_friend_search_not_public')}"></label>
@@ -63,6 +63,7 @@ ${manages ? `<label class="check"><input type="checkbox" name="active" ${member.
 function memberImportForm() {
   return `<form class="admin-form" data-form="member-import">
 <p>${t('members.one_member_per_line_name_nickname')}</p>
+<p><small>${t('members.nickname')}${punct.colon}${t('members.nickname_rule')}</small></p>
 <label>${t('common.member_records')}<textarea name="list" required rows="6"></textarea></label>
 <label class="check"><input type="checkbox" name="update">${t('members.update_member_when_name_nickname_matches')}</label>
 <div class="admin-actions"><button>${t('members.import_members')}</button></div>

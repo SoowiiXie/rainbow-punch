@@ -19,6 +19,14 @@ function memberContacts(body) {
   return contacts;
 }
 
+// 暱稱只能用中文、英文字母、數字與中間的空格，且至少一個中文或英文字，教練點名時才打得出來（阿水 2026/12/25）。
+// 所有會寫入暱稱的地方都用這個檢查；和原本相同時不檢查，既有暱稱不受影響。
+const nicknamePattern = /^(?=.*[A-Za-z\p{Unified_Ideograph}])[A-Za-z0-9\p{Unified_Ideograph} ]+$/u;
+function nicknameOf(value, prior) {
+  requireValue(!value || value === prior || nicknamePattern.test(value), 400, msg('members.nickname_rule'));
+  return value;
+}
+
 function memberData(body) {
   const name = shortText(body.name, msg('common.full_name'));
   const nickname = shortText(body.nickname, msg('members.nickname'));

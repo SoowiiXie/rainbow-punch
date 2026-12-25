@@ -2,11 +2,11 @@
 const selfMemberKeys = ['nickname', 'weight', 'preference', 'line_contact_id', 'instagram_account', 'name'];
 const selfProfileKeys = ['contact', 'birthday', 'emergency_contact_name', 'emergency_contact_phone', 'nationality', 'sex', 'national_id', 'address'];
 
-// 只處理有送出的欄位；回傳各資料表要寫入的值。
-function selfValues(body) {
+// 只處理有送出的欄位；回傳各資料表要寫入的值。nickname 為目前的暱稱，沒改就不檢查。
+function selfValues(body, nickname) {
   const has = key => Object.hasOwn(body, key);
   const member = memberContacts(body);
-  if (has('nickname')) member.nickname = requiredText(body.nickname, 100, msg('members.nickname'));
+  if (has('nickname')) member.nickname = nicknameOf(requiredText(body.nickname, 100, msg('members.nickname')), nickname);
   if (has('weight')) {
     member.weight = decimalWeight(body.weight, msg('members.you'));
     requireValue(member.weight !== null, 400, msg('members.enter_approximate_weight_can_change_any'));
@@ -46,13 +46,13 @@ async function writeSelf(db, account, body, source) {
   const memberId = requireMemberId(account);
   const { member_version, profile_version, ...changes } = body;
   requireValue(Object.keys(changes).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('members.some_these_fields_cant_changed_by'));
-  const { member, profile } = selfValues(changes);
+  const current = await sql(db, 'SELECT m.name,m.nickname,p.* FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
+  const { member, profile } = selfValues(changes, current?.nickname);
   const columns = Object.keys(member);
   requireValue(columns.length || Object.keys(profile).length, 400, msg('members.theres_nothing_change'));
   requireValue(Number.isInteger(member_version) && Number.isInteger(profile_version), 400, msg('members.data_version_missing_refresh'));
   const now = timestamp();
   // 待送件的賽事還需要的欄位可以更正，但不能改成空白；寫入當下再確認一次。
-  const current = await sql(db, 'SELECT m.name,p.* FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
   const blanks = raceBlanks(current, { ...member, ...profile }).length > 0;
   if (blanks) await requireNoPendingRace(db, memberId);
   const guard = (blanks ? 'NOT ' + hasPendingRace('?') + ' AND ' : '') + 'EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND version=?) AND COALESCE((SELECT version FROM member_profiles WHERE member_id=?),0)=? ' +

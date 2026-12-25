@@ -1,10 +1,10 @@
-// LINE 群組點名：「阿水未到」「阿水請假」「阿水到了」。寫入只經過 markAttendance()，與網站使用相同的驗證、版本與稽核。
+// LINE 群組點名：「阿水未到」「阿水請假」「阿水到了」或「阿水已到」。寫入只經過 markAttendance()，與網站使用相同的驗證、版本與稽核。
 // 必須同時符合：群組由超管啟用、發話者的 LINE 已連結網站帳號、帳號有效且具 training 或為超管。每則訊息都重新查詢。
 // 回覆只含被點名者的編號、暱稱與結果，不列名單、原因或其他資料。
 const lineGroupKey = 'line.attendance_group:';
-const lineAttendanceWords = { 未到: 'no_show', 請假: 'excused', 到了: 'present' };
+const lineAttendanceWords = { 未到: 'no_show', 請假: 'excused', 到了: 'present', 已到: 'present' };
 const lineAttendanceLabels = { no_show: '未到', excused: '請假', present: '已到' };
-const lineAttendancePattern = /^#?(\S(?:.*\S)?)\s*(未到|請假|到了)$/;
+const lineAttendancePattern = /^#?(\S(?:.*\S)?)\s*(未到|請假|到了|已到)$/;
 
 const lineGroupId = event => event.source?.type === 'group' && typeof event.source.groupId === 'string' && event.source.groupId.length <= 64 ? event.source.groupId : null;
 const lineGroupEnabled = async (db, groupId) => Boolean(await sql(db, 'SELECT 1 AS found FROM site_settings WHERE key=?', lineGroupKey + groupId).first());
@@ -19,7 +19,7 @@ async function lineOperator(env, event) {
 }
 
 const lineAttendanceDenied = '點名只限具有「訓練管理」權限的幹部，並需先用 LINE 登入網站。這次沒有登記。';
-const lineAttendanceUsage = '點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了（更正未到或請假）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」或「已更正」才算完成。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
+const lineAttendanceUsage = '點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」或「已更正」才算完成。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
 
 // 以唯一暱稱或隊員編號找人；純數字同時比對編號與暱稱，加 # 只看編號。不比對真實姓名。
 async function lineAttendanceTargets(db, text) {

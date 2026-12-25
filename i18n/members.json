@@ -151,6 +151,7 @@
   "members.new_members_appear_in_lineup_roster": ["新增後會出現在排船名冊，可直接排船，建立後可立即登錄賽務資料。", "New members appear in the lineup roster right away, and you can add race details after creating them.", "追加するとすぐに配艇の名簿に表示され、続けて大会用情報も登録できます。", "เมื่อเพิ่มแล้วจะแสดงในรายชื่อจัดเรือทันที และกรอกข้อมูลการแข่งขันต่อได้เลย", "추가하면 바로 배 편성 명단에 표시되며, 이어서 대회 정보를 입력할 수 있습니다."],
   "members.new_password_set": ["新密碼已設定", "New password set", "新しいパスワードを設定しました", "ตั้งรหัสผ่านใหม่แล้ว", "새 비밀번호 설정 완료"],
   "members.nickname": ["暱稱", "Nickname", "ニックネーム", "ชื่อเล่น", "닉네임"],
+  "members.nickname_rule": ["請用中文、英文或數字，教練點名時要打得出來。", "Use Chinese characters, English letters or numbers, so coaches can type it when taking attendance.", "漢字・英字・数字で入力してください。コーチが点呼のときに入力できるようにするためです。", "ใช้ตัวอักษรจีน ตัวอักษรอังกฤษ หรือตัวเลข เพื่อให้โค้ชพิมพ์ได้ตอนเช็กชื่อ", "한자, 영문 또는 숫자로 입력해 주세요. 코치가 출석을 부를 때 입력할 수 있어야 합니다."],
   "members.no_account_yet": ["尚未註冊帳號。", "No account yet. ", "アカウント未登録です。", "ยังไม่ได้ลงทะเบียนบัญชี ", "아직 계정이 없습니다. "],
   "members.no_changes": ["沒有變更。", "No changes.", "変更はありません。", "ไม่มีการเปลี่ยนแปลง", "변경 사항이 없습니다."],
   "members.no_member_record_linked_yet": ["尚未連結隊員資料", "No member record linked yet", "メンバー情報と未連携", "ยังไม่ได้เชื่อมข้อมูลสมาชิก", "팀원 정보 연결 안 됨"],

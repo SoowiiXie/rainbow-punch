@@ -35,7 +35,8 @@
   const optional = t('members.optional_2');
   const input = (name, label, value, attributes = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${attributes}></label>`;
   const preferenceOptions = [['', t('common.maybe')], ['L', t('common.left')], ['R', t('common.right')], ['both', t('common.either')], ['L>R', t('common.left_right')], ['R>L', t('common.right_left')]];
-  const basicFields = (member, chosen) => `${input('nickname', t('members.nickname'), member.nickname, 'maxlength="100" required autocomplete="nickname"')}
+  const basicFields = (member, chosen) => `${input('nickname', t('members.nickname'), member.nickname, 'maxlength="100" required autocomplete="nickname" aria-describedby="nickname-hint"')}
+<p id="nickname-hint"><small>${t('members.nickname_rule')}</small></p>
 <label>${t('members.approximate_weight_kg')}<input name="weight" inputmode="decimal" value="${esc(member.weight)}" required autocomplete="off" aria-describedby="weight-hint"></label>
 <p id="weight-hint"><small>${t('members.enter_approximate_weight_its_used_balance')}</small></p>
 <label>${t('common.paddling_side')}<select name="preference" required>${chosen ? '' : '<option value="" disabled selected>' + t('common.select') + '</option>'}${preferenceOptions.map(([value, label]) =>

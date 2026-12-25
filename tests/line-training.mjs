@@ -85,11 +85,11 @@ for (const name of ['member', 'dispatch', 'off', 'fresh', 'unknown', null]) {
 }
 for (const name of ['coach', 'boss', 'member']) assert.match(await say('阿水未到', dm(name)), /只能在超級管理員啟用的群組/);
 assert.equal(count('practice_attendance'), 0);
-for (const chat of ['阿水未到嗎', '阿水請假因為感冒', '聽說阿水今天\n未到', '未到', '到了', '請假']) assert.equal(await say(chat, group('coach')), null, chat);
+for (const chat of ['阿水未到嗎', '阿水請假因為感冒', '聽說阿水今天\n未到', '未到', '到了', '已到', '請假']) assert.equal(await say(chat, group('coach')), null, chat);
 assert.equal(await say('披薩到了', group('coach')), null);
 assert.equal(count('practice_attendance'), 0, '不是完整指令就不寫入');
 
-// ---- 未到、請假、到了 ----
+// ---- 未到、請假、到了（已到） ----
 const audits = () => count("audit_log WHERE action GLOB 'training.*'");
 assert.match(await say('阿水到了', group('coach')), /#001 阿水 沒有未到或請假的登記/);
 assert.equal(mark(1), null, '正常到場不需登記');
@@ -105,6 +105,10 @@ assert.deepEqual([audits(), mark(1).version], [before, 1], '重複不增加版�
 assert.match(await say('＃１　請假', group('nolink')), /#001 阿水　請假/, '全形與編號；沒有連結主檔的教練仍可點名');
 assert.match(await say('阿水 到了', group('boss')), /#001 阿水　已到/);
 assert.deepEqual([mark(1).status, mark(1).expected], ['present', 1]);
+await say('阿水未到', group('coach'));
+assert.match(await say('阿水已到', group('coach')), /#001 阿水　已到/, '「已到」和「到了」相同');
+assert.equal(mark(1).status, 'present');
+assert.match(await say('點名說明', group('coach')), /阿水到了、阿水已到（更正未到或請假）/);
 await say('阿水未到', group('coach'), { deliveryContext: { isRedelivery: true } });
 assert.equal(mark(1).status, 'present', '較晚重送的舊訊息不會蓋掉更正');
 
@@ -193,6 +197,7 @@ answer = await say('我的行事曆', dm('member'));
 for (const text of ['1\/9（六） 09:00　甲船', '船次・大佳', '1\/16（六）　練習', '參加・時間待公布', '春酒']) assert.ok(answer.includes(text.replace('\\', '')), text);
 answer = await say('我的出席', dm('member'));
 assert.match(answer, /合成賽季/); assert.match(answer, /只看已完成的練習　0%（0／1 日）/); assert.match(answer, /本季出席率　50%（1／2 日）/); assert.match(answer, /已出席 0 日＋會到 1 日/); assert.match(answer, /未到 1 日/); assert.match(answer, /只供訓練參考/);
+assert.match(await say('改暱稱 阿水🚣', dm('member')), /請用中文、英文或數字，教練點名時要打得出來。/);
 assert.match(await say('改暱稱 春天到了', dm('member')), /已更新暱稱。.*#001 春天到了/, '改暱稱不會被當成點名');
 assert.match(await say('我的排船', dm('member')), /甲船[\s\S]*左槳第 1 排/);
 db.exec("UPDATE seasons SET status='closed'");

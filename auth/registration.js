@@ -66,7 +66,7 @@ async function registrationApi(request, env, method) {
   const onFile = claim ? await claimedFields(db, claim.member_id) : [];
   const lacking = Object.keys(registerRequired).filter(key => !Object.hasOwn(personal, key) && !onFile.includes(key)).map(key => registerRequired[key]);
   requireValue(!lacking.length, 400, msg('auth.registration_missing_fields', { fields: lacking }));
-  const { member, profile } = selfValues(personal);
+  const { member, profile } = selfValues(personal, claim?.nickname);
   if (claim) {
     requireValue(member_version === claim.member_version, 409, msg('auth.member_record_has_been_updated_refresh'));
     // 認領時未填的選填欄位保留既有資料。

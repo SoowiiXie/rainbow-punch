@@ -148,7 +148,8 @@ await query('/api/session', 200, undefined, 'super');
 await query(admin + 'state', 401);
 await query(admin + 'privacy', 404, { namesPublic:true }, 'super');
 await query(admin + 'sheet/read', 424, {}, 'staff');
-const member = await query(admin + 'member', 200, { nickname:'合成甲 (A/B)', weight:61.5, preference:'L' }, 'staff');
+const member = await query(admin + 'member', 200, { nickname:'合成甲', weight:61.5, preference:'L' }, 'staff');
+sqlite.prepare('UPDATE dispatch_members SET nickname=? WHERE id=?').run('合成甲 (A/B)', member.id); // 規則上線前的暱稱：沒改就照常儲存與匯入
 let result = await query(admin + 'members/import', 200, { items: [{ nickname:'合成甲 (A/B)', weight:77.5, preference:'both', update:true }, { name:'合成右側', weight:'' }] }, 'staff');
 assert.equal(result.results[0].id, member.id);
 const { id: practiceId } = await query(admin + 'practice', 200, { ...single[0].practice, notes:'PRIVATE_NOTIFICATION' }, 'staff');

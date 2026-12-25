@@ -118,6 +118,10 @@ for (const key of Object.keys(required)) {
 assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', weight: '62', preference: '' })).error, '註冊還缺少：聯絡電話、證件姓名、國籍、生理性別、生日。');
 for (const bad of [{ nationality: 'XX' }, { nationality: '台灣' }, { sex: 'x' }]) await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, ...bad });
 await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, weight: '' });
+// 暱稱規則：每個寫入的地方都用同一個檢查。
+const badNicknames = ['阿水🚣', '123', '1 2', 'สมชาย', '철수', 'さくら', 'サクラ', '阿水！', '阿-水', 'A.J', '阿水_1', 'José', 'ㄚ水', '阿\n水', '阿水　海'];
+const goodNicknames = ['阿水', 'Alvin', '阿水 2', '2號阿水', '𠮷田', 'A1'];
+for (const nickname of badNicknames) assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, nickname })).code, 'members.nickname_rule', nickname);
 assert.match((await a.json('/api/register', 409, { username: 'OWNER', password: 'abcd', ...basic })).error, /已被使用/);
 assert.equal((await a.raw('/api/register', { body: { username: 'member-a', password: 'abcd', ...basic }, from: 'https://other.invalid' })).status, 403);
 assert.deepEqual(totals(), before, '失敗不留下任何資料');
@@ -178,6 +182,27 @@ await patch(b2, 200, { national_id: 'A800000000' });
 assert.equal(row('SELECT notes FROM member_profiles WHERE member_id=?', bId).notes, '幹部備註');
 for (const bad of [{ role: 'super' }, { active: false }, { serial_no: 9 }, { notes: 'x' }, { member_id: 'old-line' }, { weight: '' }, { nickname: ' ' }, { national_id: 'A500000000' }, { birthday: '2999-01-01' }, {}]) await patch(b2, 400, bad);
 await patch(b2, 409, { weight: '1' }, { member_version: 1 });
+for (const nickname of badNicknames) await patch(b2, 400, { nickname });
+for (const nickname of [...goodNicknames, '乙員改']) await patch(b2, 200, { nickname });
+{
+  // 既有暱稱：沒改就照常儲存，改了才檢查。
+  const setNickname = nickname => db.prepare('UPDATE dispatch_members SET nickname=? WHERE id=?').run(nickname, bId);
+  const legacy = '乙🚣';
+  setNickname(legacy);
+  await patch(b2, 200, { nickname: legacy, weight: '63.5' });
+  await patch(b2, 400, { nickname: '丙🚣' });
+  const save = (status, body) => owner.json('/api/admin/dispatch/member', status, body);
+  const current = () => { const { id, name, version, weight } = row('SELECT * FROM dispatch_members WHERE id=?', bId); return { id, name, version, weight, preference: 'L>R', active: true }; };
+  await save(200, { ...current(), nickname: legacy });
+  assert.equal((await save(400, { ...current(), nickname: '丙🚣' })).code, 'members.nickname_rule');
+  await save(400, { nickname: '新人！' });
+  const load = async items => (await owner.json('/api/admin/dispatch/members/import', 200, { items })).results.map(item => item.id ? 'ok' : item.error);
+  const rule = '請用中文、英文或數字，教練點名時要打得出來。';
+  const members = count('dispatch_members');
+  assert.deepEqual(await load([{ nickname: '匯入，標點' }, { nickname: legacy, weight: '63.5', preference: 'L>R', update: true }]), [rule, 'ok']);
+  assert.equal(count('dispatch_members'), members);
+  setNickname('乙員改');
+}
 await patch(b2, 409, { contact: '1' }, { profile_version: 1 });
 assert.equal((await b2.json('/api/me', 200)).member.weight, 63.5);
 const audits = JSON.stringify(db.prepare('SELECT * FROM audit_log').all());

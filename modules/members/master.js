@@ -1,5 +1,7 @@
 async function saveMember(db, body, account) {
   const member = memberData(body);
+  const prior = body.id && !nicknamePattern.test(member.nickname) ? await sql(db, 'SELECT nickname FROM dispatch_members WHERE id=?', body.id).first() : null;
+  nicknameOf(member.nickname, prior?.nickname);
   // 備註屬賽務資料，存 member_profiles；dispatch_members.notes 保留欄位但不再使用。
   const values = [member.name, member.nickname, member.weight, member.preference, member.active, ''];
   const id = body.id || crypto.randomUUID();

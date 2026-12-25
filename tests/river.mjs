@@ -178,6 +178,7 @@ assert.doesNotMatch(JSON.stringify(lookup), /password|token/i);
 await mcp('account_manage', { action:'update', id:managedId, version:3, active:false });
 await call('/api/session', 401, undefined, 'resetMcp');
 
+assert.equal((await mcp('member_manage', { items:[{ nickname:'合成🚣' }] })).results[0].error, '請用中文、英文或數字，教練點名時要打得出來。', 'MCP 用同一個暱稱檢查');
 const notice = await mcp('content_manage', { kind:'notice', action:'create', fields:{ title:'MCP 合成公告', body:'測試', category:'隊務公告', publish_date:'2026-12-16', visible:true, viewer_scope:'public' } });
 let item = (await mcp('site_query', { section:'notices', id:notice.id })).items[0];
 await mcp('content_manage', { kind:'notice', action:'update', id:notice.id, expectedUpdatedAt:item.updated_at, fields:{ title:'MCP 合成公告第二版', pinned:true } });
