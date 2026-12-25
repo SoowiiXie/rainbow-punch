@@ -4,6 +4,7 @@
   const lineBot = document.querySelector('[data-account-menu] .account-panel a[target="_blank"]');
   if (!lineBot || document.querySelector('[data-extra-link]')) return;
   const link = Object.assign(document.createElement('a'), { href: '/match', textContent: t('match.title') });
+  link.insertAdjacentHTML('afterbegin', '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8.5" y="4" width="11.5" height="16" rx="2"/><path d="M5.5 6.5 4.7 6.7a1.5 1.5 0 0 0-1.1 1.8l2.4 9.7M14.25 15.3c-2-1.500-3-2.600-3-3.900a1.6 1.6 0 0 1 3-.8 1.600 1.600 0 0 1 3 .8c0 1.300-1 2.400-3 3.900Z"/></svg>');
   link.dataset.extraLink = '';
   if (location.pathname === '/match') link.setAttribute('aria-current', 'page');
   lineBot.after(link);

@@ -28,6 +28,11 @@ const navIcons = {
     '<g transform="rotate(40 12 12)"><path d="M9.7 3.3h4.6M12 3.3v9"/>' +
     '<path d="M12 12.3c1.3 0 2.1 1 2.25 2.45l.45 4.25c.12 1.2-.85 1.7-2.7 1.7s-2.82-.5-2.7-1.7l.45-4.25c.15-1.45.95-2.45 2.25-2.45Z"/></g>',
   ),
+  '/breakfast': navIcon('<path d="M8.2 4.6c2.2-1.7 5-1.3 6.7.6 1.3 1.4 3.3 1.3 4.7 3 1.8 2.2 1.3 5.3-.4 7-1.5 1.5-3.2 1.3-4.7 2.9-1.9 2-5.5 2.2-7.6.2-1.4-1.3-1.2-3-2.6-4.5-1.8-2-1.5-4.7.3-6.2 1.3-1.1 2.3-1.9 3.6-3Z"/><circle cx="11.8" cy="11.6" r="3.2"/>'),
+  '/routes': navIcon('<circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="5.5" r="2.2"/><path d="M8.2 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h6.8"/>'),
+  '/official': navIcon('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5S9.6 5.9 12 3.5Z"/>'),
+  '/feedback': navIcon('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>'),
+  logout: navIcon('<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9.5"/>'),
   instagram: navIcon('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'),
 };
 
@@ -50,8 +55,18 @@ function navItem(href, label, icon, current, attributes = '') {
 // 頁首「隊員專區」涵蓋的頁面，含登入與註冊。
 const memberSection = ['/home', '/notices', '/feedback', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
 
+// 語言前的國旗，24×16。自己畫而不用 emoji：Windows 不顯示國旗 emoji。
+const flag = shapes => `<svg class="flag" viewBox="0 0 24 16" aria-hidden="true" focusable="false">${shapes}</svg>`;
+const languageFlags = {
+  'zh-TW': flag('<path fill="#fe0000" d="M0 0h24v16H0z"/><path fill="#000095" d="M0 0h12v8H0z"/><polygon fill="#fff" points="6.00,0.90 6.45,2.31 7.55,1.32 7.24,2.76 8.68,2.45 7.69,3.55 9.10,4.00 7.69,4.45 8.68,5.55 7.24,5.24 7.55,6.68 6.45,5.69 6.00,7.10 5.55,5.69 4.45,6.68 4.76,5.24 3.32,5.55 4.31,4.45 2.90,4.00 4.31,3.55 3.32,2.45 4.76,2.76 4.45,1.32 5.55,2.31"/><circle cx="6" cy="4" r="1.65" fill="#fff" stroke="#000095" stroke-width=".35"/>'),
+  en: flag('<path fill="#fff" d="M0 0h24v16H0z"/><path stroke="#b22234" stroke-width="1.23" d="M0 .62h24M0 3.08h24M0 5.54h24M0 8h24M0 10.46h24M0 12.92h24M0 15.38h24"/><path fill="#3c3b6e" d="M0 0h10v8.6H0z"/><path stroke="#fff" stroke-width="1.1" stroke-linecap="round" d="M1.7 1.6h.01M3.9 1.6h.01M6.1 1.6h.01M8.3 1.6h.01M1.7 4.3h.01M3.9 4.3h.01M6.1 4.3h.01M8.3 4.3h.01M1.7 7h.01M3.9 7h.01M6.1 7h.01M8.3 7h.01"/>'),
+  ja: flag('<path fill="#fff" d="M0 0h24v16H0z"/><circle cx="12" cy="8" r="4.8" fill="#bc002d"/>'),
+  th: flag('<path fill="#a51931" d="M0 0h24v16H0z"/><path fill="#f4f5f8" d="M0 2.67h24v10.66H0z"/><path fill="#2d2a4a" d="M0 5.33h24v5.34H0z"/>'),
+  ko: flag('<path fill="#fff" d="M0 0h24v16H0z"/><g transform="rotate(33.7 12 8)"><path fill="#cd2e3a" d="M8 8a4 4 0 0 1 8 0z"/><path fill="#0047a0" d="M8 8a4 4 0 0 0 8 0z"/><circle cx="10" cy="8" r="2" fill="#cd2e3a"/><circle cx="14" cy="8" r="2" fill="#0047a0"/></g><path stroke="#000" stroke-width=".75" d="m3.4 5.4 2-3m-1.1 3.6 2-3m-1.1 3.6 2-3m11.4 9.8 2-3m-1.1 3.6 2-3m-1.1 3.6 2-3M3.4 10.6l2 3M4.3 10l2 3m-1.1-3.6 2 3M16.8 3l2 3m-1.1-3.6 2 3m-1.1-3.6 2 3"/>'),
+};
+
 // 語言連結：各語言用自己的名稱，交給 /language 記住後回到原頁；navigation.js 會補上目前的查詢參數。
-const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}">${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${code === t.language.code ? ' aria-current="true"' : ''}>${name}</a>`).join('')}</div>`;
+const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}">${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${code === t.language.code ? ' aria-current="true"' : ''}>${languageFlags[code] ?? ''}${name}</a>`).join('')}</div>`;
 const languageIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg>';
 // 訪客與幹部後台的語言選單；隊員登入後改放在個人選單內。
 const languageMenu = (path, viewer, t) => `<details class="language-menu" data-menu${path === '/central' ? '' : viewerAttribute(viewer, 'guest', true)}><summary aria-label="${t('common.language')}">${languageIcon}</summary><div class="account-panel">${languageLinks(path, t)}</div></details>`;
@@ -60,10 +75,10 @@ const languageMenu = (path, viewer, t) => `<details class="language-menu" data-m
 function accountMenu(path, viewer, t) {
   // 手機下方固定選單已有的頁面，在手機的個人選單不重複列，登出才不用捲動（site.css）。
   const inBar = memberBarItems.map(([url]) => url);
-  const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${label}</a>`;
+  const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${navIcons[href] ?? ''}${label}</a>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${languageLinks(path, t)}${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
-<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}${link('/feedback', t('feedback.title'), path === '/feedback')}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
+<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineNavIcon}LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}${link('/feedback', t('feedback.title'), path === '/feedback')}<button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。

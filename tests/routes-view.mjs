@@ -113,7 +113,7 @@ const page = await get('/routes', cookie);
 assert.match(page.headers.get('Content-Security-Policy'), /img-src [^;]*https:\/\/wmts\.nlsc\.gov\.tw/);
 const html = await page.text();
 assert.match(html, /src="\/routes\.js" defer/);
-assert.match(html, /<a href="\/breakfast">[^<]*<\/a><a href="\/routes" aria-current="page">划船路線<\/a>/);
+assert.match(html.replace(/<svg[^]*?<\/svg>/g, ''), /<a href="\/breakfast">[^<]*<\/a><a href="\/routes" aria-current="page">划船路線<\/a>/);
 for (const path of ['/home', '/official', '/breakfast', '/calendar']) assert.doesNotMatch((await get(path, cookie)).headers.get('Content-Security-Policy'), /nlsc/, path + ' 不開放圖磚網域');
 const client = readFileSync(new URL('modules/routes/client.js', root), 'utf8') + readFileSync(new URL('modules/routes/track.js', root), 'utf8');
 assert.doesNotMatch(client, /HeartRate|gpxtpx|Cadence|FormData/, '程式不讀心率、槳頻，也不上傳原始檔');
