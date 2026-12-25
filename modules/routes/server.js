@@ -55,10 +55,14 @@ function rowRoutePoints(value) {
   return value.map(([latitude, longitude, seconds]) => [five(latitude), five(longitude), seconds]);
 }
 
+const rowRouteLabel = value => typeof value === 'string' ? value.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
+
 function rowRouteInput(body) {
   const date = requiredDate(body.date, msg('common.date'));
-  const label = typeof body.label === 'string' ? body.label.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
-  requireValue(label && [...label].length <= rowRouteLimits.label, 400, msg('routes.label_length', { limit: rowRouteLimits.label }));
+  const boatId = body.boat_id ?? null;
+  requireValue(boatId === null || typeof boatId === 'string', 400, msg('common.invalid_data_format'));
+  const label = rowRouteLabel(body.label);
+  requireValue(boatId || (label && [...label].length <= rowRouteLimits.label), 400, msg('routes.label_length', { limit: rowRouteLimits.label }));
   requireValue(typeof body.started_at === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(body.started_at) && Number.isFinite(Date.parse(body.started_at)), 400, msg('common.invalid_data_format'));
   const started = new Date(body.started_at).toISOString();
   requireValue(started <= timestamp(), 400, msg('routes.in_future'));
@@ -66,7 +70,7 @@ function rowRouteInput(body) {
   const points = rowRoutePoints(body.points);
   const replace = [body.replace ?? []].flat();
   requireValue(replace.length <= 10 && replace.every(id => typeof id === 'string' && id.length <= 36), 400, msg('common.invalid_data_format'));
-  return { date, label, started, ended: new Date(Date.parse(started) + points.at(-1)[2] * 1000).toISOString(), points, replace };
+  return { date, label, boatId, started, ended: new Date(Date.parse(started) + points.at(-1)[2] * 1000).toISOString(), points, replace };
 }
 
 // ---- 讀取 ----
@@ -97,28 +101,44 @@ async function rowRouteList(db, account) {
 }
 
 // ---- 寫入 ----
-// 船名和當天已公布的船完全相同就連上；同名有多艘時取時間重疊最久的，都沒重疊就留空。
-async function rowRouteBoat(db, { date, label, started, ended }) {
-  const boats = (await practiceBoatRoster(db, date)).boats.filter(boat => boat.name.trim() === label);
+// 當天已公布的船，供上傳時選擇。不含名單，只標示自己在哪一艘。
+async function rowRouteBoats(db, account, date) {
+  const { boats } = await practiceBoatRoster(db, date);
+  return boats.map(({ boat_id: id, name, starts, ends, members }) => ({ id, name, starts, ends, mine: Boolean(account.member_id) && members.some(member => member.member_id === account.member_id) }));
+}
+
+// 決定船名與船次。選了船就以那艘為準，船名由伺服器帶（排船的船名可以更長，這裡只留前 20 字）。
+// 自己填船名時，和當天已公布的船完全相同就連上；同名有多艘時取時間重疊最久的，都沒重疊就留空。
+async function rowRouteBoat(db, { date, label, boatId, started, ended }) {
+  const { boats: published } = await practiceBoatRoster(db, date);
+  if (boatId) {
+    const chosen = published.find(boat => boat.boat_id === boatId);
+    requireValue(chosen, 400, msg('routes.boat_not_available'));
+    return { label: [...rowRouteLabel(chosen.name)].slice(0, rowRouteLimits.label).join('').trim(), boatId };
+  }
+  return { label, boatId: rowRouteSameName(published.filter(boat => boat.name.trim() === label), date, started, ended) };
+}
+
+function rowRouteSameName(boats, date, started, ended) {
   if (boats.length < 2) return boats[0]?.boat_id ?? null;
   const shared = boat => Math.min(Date.parse(ended), Date.parse(taipeiTime(date, boat.ends))) - Math.max(Date.parse(started), Date.parse(taipeiTime(date, boat.starts)));
   const [best] = boats.sort((a, b) => shared(b) - shared(a));
   return shared(best) > 0 ? best.boat_id : null;
 }
 
-// 同一天、同船名、時間重疊＝同一趟；前後相接不算。取代只在確認是同一趟、而且取代後不再重疊時才刪除，刪舊與存新在同一交易。
+// 同一天、同一艘船、時間重疊＝同一趟；前後相接不算。兩邊都有船次時比船次，否則比船名。取代只在確認是同一趟、而且取代後不再重疊時才刪除，刪舊與存新在同一交易。
 // 回傳 { row } 或 { existing }（已經有人傳過）。
 async function createRowRoute(db, account, body) {
   const input = rowRouteInput(body);
-  const { date, label, started, ended, points } = input;
+  const { date, started, ended, points } = input;
   await rateLimit(db, [['row-route:' + account.id, rowRouteLimits.uploads]]);
   const stats = rowRouteStats(points);
-  const boatId = await rowRouteBoat(db, input);
+  const { label, boatId } = await rowRouteBoat(db, input);
   const id = crypto.randomUUID();
   const now = timestamp();
   const target = date + ' ' + label;
   const replace = JSON.stringify(input.replace);
-  const same = 'r.route_date=? AND r.label=? AND r.started_at<? AND r.ended_at>?', trip = [date, label, ended, started];
+  const same = 'r.route_date=? AND CASE WHEN r.boat_id IS NOT NULL AND ? IS NOT NULL THEN r.boat_id=? ELSE r.label=? END AND r.started_at<? AND r.ended_at>?', trip = [date, boatId, boatId, label, ended, started];
   const listed = 'r.id IN (SELECT value FROM json_each(?))';
   const replaced = `${same} AND ${listed} AND NOT EXISTS (SELECT 1 FROM row_routes r WHERE ${same} AND NOT ${listed})`, replacedBindings = [...trip, replace, ...trip, replace];
   const [, , saved] = await db.batch([
@@ -150,10 +170,12 @@ async function deleteRowRoute(db, account, id) {
 // ---- 路由：登入的隊員都能看和上傳；停用的隊員不行 ----
 async function rowRouteApi(request, env, path, method, account) {
   const db = env.DB;
+  const boats = path === '/api/routes/boats';
   const id = path.match(/^\/api\/routes\/([a-f0-9-]{36})$/)?.[1];
-  requireValue(id || path === '/api/routes', 404, msg('routes.not_found'));
+  requireValue(id || boats || path === '/api/routes', 404, msg('routes.not_found'));
   if (account.member_id) requireValue((await currentMember(db, account)).active, 403, msg('routes.member_inactive'));
-  switch (method + (id ? ' one' : '')) {
+  switch (method + (id ? ' one' : boats ? ' boats' : '')) {
+    case 'GET boats': return json({ boats: await rowRouteBoats(db, account, requiredDate(new URL(request.url).searchParams.get('date'), msg('common.date'))) });
     case 'GET': return json(await rowRouteList(db, account));
     case 'POST': return rowRouteUpload(request, db, account);
     case 'GET one': { const row = await rowRouteOne(db, account, id); return json({ ...rowRouteView(row, account), points: JSON.parse(row.points_json) }); }

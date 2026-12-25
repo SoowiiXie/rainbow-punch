@@ -30,7 +30,8 @@
 |---|---|
 | GET `/api/routes` | `{ season: { name, distance_m }, total: { distance_m, count }, routes: [{ id, date, started_at, label, distance_m, duration_s, best_500_s, uploader, mine }] }`，新的在前；沒有進行中賽季時 `season` 為 null；`count` 為路線筆數 |
 | GET `/api/routes/:id` | 同上單筆，加 `points` |
-| POST `/api/routes` | `{ date, label, started_at, points, replace? }` → 201，回單筆（不含 `points`）。同一趟已有人傳過時回 409，附 `existing: { id, uploader, distance_m, duration_s }` |
+| GET `/api/routes/boats?date=YYYY-MM-DD` | `{ boats: [{ id, name, starts, ends, mine }] }`，當天已公布的船，依時間排列；`starts`、`ends` 為 `HH:mm`，`mine` 是自己在這艘船上（含舵手與教練）。不含名單；練習取消或沒有船時為空陣列 |
+| POST `/api/routes` | `{ date, label, boat_id?, started_at, points, replace? }` → 201，回單筆（不含 `points`）。同一趟已有人傳過時回 409，附 `existing: { id, uploader, distance_m, duration_s }` |
 | DELETE `/api/routes/:id` | 上傳者本人，或有 `training` 權限的幹部（含超管）→ `{ ok: true }` |
 
 `points` 每點為 `[緯度, 經度, 距開始秒數]`。秒數可以有小數；距離為公尺，時間為秒，都是整數。`uploader` 是上傳者目前的暱稱。
@@ -38,13 +39,13 @@
 ## 規則
 
 - `started_at` 為含時區的 ISO 時間，不能晚於現在；`date` 必須等於它的台灣日期。那天沒有練習日也可以上傳。
-- `label` 船名 1～20 字，前後空白與換行會整理。
+- `label` 船名 1～20 字，前後空白與換行會整理。有帶 `boat_id` 時不看 `label`，由伺服器帶船名，超過 20 字只留前 20 字。
 - 10～2,000 點，座標在台灣範圍（緯度 21.5～26.5、經度 118～122.5），存檔縮成 5 位小數；第一點為 0 秒，之後每點都要比前一點大（同一秒的重複點由前端先去掉）；總長 6 小時內。內容上限 150,000 字元，每個帳號 10 分鐘 20 次。
 - 距離、時間、最快 500 公尺由伺服器計算。兩點間超過時速 40 公里視為 GPS 跳動，那一段不計距離、時間照算。最快 500 公尺是任意連續一段，不滿 500 公尺為 null。
-- **同一趟**：同一天、同船名（不分大小寫）、時間重疊；前後相接不算。沒有重疊就是另一趟（二刷），直接新增。資料庫沒有唯一限制，由寫入的那一句 SQL 檢查，同時上傳也只會留一筆。
+- **同一趟**：同一天、同一艘船、時間重疊。兩邊都有 `boat_id` 時比 `boat_id`，否則比船名（不分大小寫）；前後相接不算。沒有重疊就是另一趟（二刷），直接新增。資料庫沒有唯一限制，由寫入的那一句 SQL 檢查，同時上傳也只會留一筆。
 - **取代**：POST 帶 `replace: <id>`，任何隊員都可以。確認是同一趟才在同一交易刪舊存新；那一筆已經不在或被別人換掉時重新檢查，仍重疊就再回 409。新軌跡同時跨到兩筆時，只給一個 id 會再回 409（`existing` 是還沒列入的那筆），兩筆都不會動；把兩個 id 放進陣列 `replace: [<id>, <id>]` 才一起取代（最多 10 個）。
 - **公里數**：同一天先把同一艘船的每趟相加，再取最多的那艘船，兩艘船同一趟不重複。本季只算進行中賽季（與出席率相同，用 `currentAttendanceSeason()`）的開始日到結束日之間（含頭尾），以 `started_at` 的台灣日期為準，不看當天是不是練習日：比賽、加練、練習取消後自行下水都算。累計不限賽季。
-- **船次** `boat_id`：上傳時自動對應，船名與當天已公布的船名完全相同就連上；同名多艘取時間重疊最久的那艘；對不到留空。不收前端的值，API 也不回傳。船次在路線上傳之後才公布或改名，不會回頭補對應。
+- **船次** `boat_id`：可以由前端指定，必須是當天已公布的船，否則回 400 `routes.boat_not_available`。沒帶時自動對應：船名與當天已公布的船名完全相同就連上；同名多艘取時間重疊最久的那艘；對不到留空。船次在路線上傳之後才公布或改名，不會回頭補對應。
 - 帳號刪除時路線保留，上傳者變成空。
 - 上傳、取代與刪除寫操作紀錄，只記日期與船名；取代另記原上傳者與距離。**座標不得寫進操作紀錄、錯誤訊息或錯誤紀錄。**
 
@@ -70,7 +71,7 @@ const onBoat = boats.find(boat => boat.boat_id === route.boat_id)?.members ?? []
 
 | 狀態 | code |
 |---|---|
-| 400 | `routes.date_must_match`、`routes.in_future`、`routes.label_length`、`routes.point_count`、`routes.outside_taiwan`、`routes.times_must_increase`、`routes.too_long`、`common.check_label`（日期不存在）、`common.invalid_data_format` |
+| 400 | `routes.date_must_match`、`routes.in_future`、`routes.label_length`、`routes.boat_not_available`、`routes.point_count`、`routes.outside_taiwan`、`routes.times_must_increase`、`routes.too_long`、`common.check_label`（日期不存在）、`common.invalid_data_format` |
 | 403 | `routes.only_uploader_can_delete`、`routes.member_inactive` |
 | 404 | `routes.not_found` |
 | 409 | `routes.already_uploaded`（附 `existing`） |

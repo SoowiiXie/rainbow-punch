@@ -173,9 +173,38 @@ const boat = (id, practice, name, starts, ends, visible = 1) => {
   db.prepare("INSERT INTO dispatch_publications(id,boat_id,created_at,visible,data) VALUES (?,?,'t',?,?)").run('s-' + id, id, visible, JSON.stringify({ boat: { id, name, coach: '', helm: '', seats: [] }, practice: { id: practice, date: '2027-01-08', starts, ends, venue: '碼頭' } }));
 };
 boat('b1', 'p1', '單艘', '06:00', '08:00'); boat('b2', 'p1', '雙趟', '06:00', '08:00'); boat('b3', 'p2', '雙趟', '08:00', '10:00'); boat('b4', 'p1', '未公布', '06:00', '08:00', 0);
-const linked = async (label, time) => one('SELECT boat_id FROM row_routes WHERE id=?', (await call('rower', '/api/routes', 201, { date: '2027-01-08', label, started_at: `2027-01-08T${time}:00+08:00`, points: steady(40), boat_id: 'b4' })).id).boat_id;
+const linked = async (label, time) => one('SELECT boat_id FROM row_routes WHERE id=?', (await call('rower', '/api/routes', 201, { date: '2027-01-08', label, started_at: `2027-01-08T${time}:00+08:00`, points: steady(40) })).id).boat_id;
 assert.deepEqual([await linked('單艘', '06:30'), await linked('單艘', '15:00'), await linked('雙趟', '07:58'), await linked('雙趟', '06:30'), await linked('雙趟', '15:00'), await linked('未公布', '06:30'), await linked('單艘號', '06:30')],
   ['b1', 'b1', 'b3', 'b2', null, null, null], '同名多艘取時間重疊最久的；未公布、名稱不同或都沒重疊則留空');
+// 選船：當天已公布的船，不含名單；mine 只看自己。
+const boatsOf = (who, date = '2027-01-08') => call(who, '/api/routes/boats?date=' + date).then(result => result.boats);
+db.prepare("UPDATE dispatch_publications SET data=json_set(data,'$.boat.helmId','m-rower','$.boat.helm','真名rower') WHERE id='s-b3'").run();
+assert.deepEqual(await boatsOf('rower'), [['b1', '單艘', '06:00', '08:00', false], ['b2', '雙趟', '06:00', '08:00', false], ['b3', '雙趟', '08:00', '10:00', true]].map(([id, name, starts, ends, mine]) => ({ id, name, starts, ends, mine })));
+for (const who of ['other', 'captain']) assert.ok((await boatsOf(who)).every(item => !item.mine), who);
+assert.deepEqual(await boatsOf('rower', '2027-01-07'), []);
+await call(null, '/api/routes/boats?date=2027-01-08', 401); await call('retired', '/api/routes/boats?date=2027-01-08', 403);
+for (const query of ['', '?date=', '?date=2027-02-30']) await call('rower', '/api/routes/boats' + query, 400);
+await call('rower', '/api/routes/boats', 405, {});
+clearLimits(); db.exec("DELETE FROM row_routes WHERE route_date='2027-01-08'");
+const pick = (who, boat_id, time, status = 201, extra = {}) => call(who, '/api/routes', status, { date: '2027-01-08', boat_id, started_at: `2027-01-08T${time}:00+08:00`, points: steady(40), ...extra });
+const chosen = await pick('rower', 'b3', '07:00', 201, { label: '亂填的' });
+assert.deepEqual([chosen.label, one('SELECT boat_id FROM row_routes WHERE id=?', chosen.id).boat_id], ['雙趟', 'b3'], '船名由伺服器帶，不看時間也不看前端的船名');
+for (const boat_id of ['b4', 'nope', '']) assert.equal((await pick('rower', boat_id, '07:30', 400)).code, boat_id ? 'routes.boat_not_available' : 'routes.label_length', '未公布、不存在');
+await pick('rower', 'b3', '07:30', 400, { date: '2027-01-07', started_at: '2027-01-07T07:30:00+08:00' }); // 別天的船
+for (const boat_id of [5, {}, ['b3']]) assert.equal((await pick('rower', boat_id, '07:30', 400)).code, 'common.invalid_data_format');
+// 同一趟：兩邊都有船次就比船次，同名不同船不算；有一邊沒有船次才比船名。
+await pick('other', 'b2', '07:00');
+assert.equal((await pick('other', 'b3', '07:03', 409)).existing.id, chosen.id);
+db.prepare('UPDATE row_routes SET boat_id=NULL WHERE id=?').run(chosen.id);
+assert.equal((await pick('other', 'b3', '07:03', 409)).existing.id, chosen.id, '既有路線沒有船次時比船名');
+assert.equal((await pick('other', 'b3', '07:03', 201, { replace: chosen.id })).label, '雙趟');
+const plainBoat = await pick('rower', null, '09:00', 201, { label: '臨時船' });
+assert.equal(one('SELECT boat_id FROM row_routes WHERE id=?', plainBoat.id).boat_id, null, 'boat_id 為 null 時照舊用船名');
+// 排船的船名可以比 20 字長。
+boat('b5', 'p2', '很長的船名'.repeat(6), '08:00', '10:00');
+assert.equal((await pick('rower', 'b5', '09:00')).label, '很長的船名'.repeat(4));
+db.exec("DELETE FROM row_routes WHERE route_date='2027-01-08'");
+for (const time of ['06:30', '15:00']) await linked('雙趟', time);
 db.exec("DELETE FROM dispatch_boats WHERE id='b2'");
 assert.equal(one("SELECT count(*) n FROM row_routes WHERE label='雙趟' AND boat_id IS NULL").n, 2, '船次刪除時設為空，路線保留');
 assert.ok(!JSON.stringify(await call('rower', '/api/routes')).includes('boat_id'));
@@ -231,7 +260,7 @@ assert.ok(left.every(item => item.uploader === null && item.mine === false), '�
 // ---- 操作紀錄：有上傳與刪除，沒有座標 ----
 const logs = db.prepare("SELECT action,target,detail FROM audit_log WHERE action LIKE 'route.%'").all().map(item => ({ ...item }));
 assert.equal(logs.filter(item => item.action === 'route.deleted').length, 3);
-assert.equal(logs.filter(item => item.action === 'route.replaced').length, 3);
+assert.equal(logs.filter(item => item.action === 'route.replaced').length, 4);
 assert.deepEqual(logs[0], { action: 'route.created', target: '2027-01-09 合成 一號', detail: logs[0].detail });
 assert.doesNotMatch(JSON.stringify(logs), /121\.5|25\.0|\[\[/, '不記座標');
 

@@ -10,6 +10,7 @@
   "routes.best_500": ["最快 500 公尺", "Fastest 500 m", "最速 500 m", "500 ม. ที่เร็วที่สุด", "가장 빠른 500 m"],
   "routes.best_500_time": ["最快 500 公尺 {time}", "Fastest 500 m {time}", "最速 500 m {time}", "500 ม. เร็วสุด {time}", "최고 500 m {time}"],
   "routes.boat": ["船名", "Boat", "艇名", "ชื่อเรือ", "배 이름"],
+  "routes.boat_not_available": ["這艘船目前不在當天已公布的船次裡，請重新選擇。", "This boat is no longer in the published lineup for that day. Choose again.", "この船は、その日の公開済みの配艇にありません。選び直してください。", "เรือลำนี้ไม่อยู่ในรายการเรือที่เผยแพร่ของวันนั้นแล้ว กรุณาเลือกใหม่", "이 배는 해당 날짜에 공개된 배 목록에 없습니다. 다시 선택해 주세요."],
   "routes.check": ["確認這條路線", "Check this route", "ルートを確認", "ตรวจสอบเส้นทางนี้", "경로 확인"],
   "routes.date": ["日期", "Date", "日付", "วันที่", "날짜"],
   "routes.date_must_match": ["日期和軌跡開始的日期不同，請確認。", "The date doesn't match the day the track started. Please check it.", "日付が記録の開始日と一致しません。ご確認ください。", "วันที่ไม่ตรงกับวันที่เริ่มบันทึกเส้นทาง กรุณาตรวจสอบ", "날짜가 기록을 시작한 날과 다릅니다. 확인해 주세요."],
