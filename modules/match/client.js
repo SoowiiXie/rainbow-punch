@@ -113,7 +113,7 @@
     join() {
       const see = [[t('match.see_photo'), t('match.see_photo_text')], [t('match.tag_title'), t('match.see_tag_text')], ...(me.show_weight ? [[t('match.see_weight'), t('match.see_weight_text')]] : []), [t('match.see_contact'), t('match.see_contact_text')]];
       const enter = !me.eligible ? `<p class="match-note">${{ nickname: t('match.need_nickname'), birthday: t('match.need_birthday'), age: t('match.need_adult') }[me.reason] ?? t('match.need_member')}</p>${['nickname', 'birthday'].includes(me.reason) ? `<a class="match-main" href="/members">${t('match.open_profile')}</a>` : ''}`
-        : `<div><label class="match-check"><input type="checkbox" name="adult"><span>${t('match.adult_check')}</span></label><label class="match-check"><input type="checkbox" name="agree"><span>${t('match.agree_check')}</span></label><p class="match-error" role="alert"></p></div><button type="button" class="match-main" data-do="join">${t('match.start')}</button>`;
+        : `<div class="match-stack"><button type="button" class="match-main" data-do="join">${t('match.start')}</button><p class="match-small">${t('match.start_agree')}</p></div>`;
       return `<section class="match-join"><div class="match-hero">${boat(t('match.boat'))}</div><div class="match-wrap"><h2>${t('match.hero')}</h2>
 <div class="match-how"><p><strong>${t('match.swipe_left')}</strong>${t('match.swipe_left_text')}</p><p><strong>${t('match.swipe_right')}</strong>${t('match.swipe_right_text')}</p><p><strong>${t('match.mutual')}</strong>${t('match.mutual_text')}</p></div>
 <div><h3>${t('match.see_title')}</h3><dl>${see.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl><p class="match-small">${t('match.who_sees')}</p></div>
@@ -280,13 +280,7 @@ ${me.joined ? `<div class="match-box"><h3>${t('match.hide_card')}</h3><p class="
 
   // ---- 操作 ----
   const actions = {
-    join() {
-      const adult = stage.querySelector('[name=adult]');
-      const agree = stage.querySelector('[name=agree]');
-      if (adult.checked && agree.checked) return show('card');
-      stage.querySelector('.match-error').textContent = !adult.checked && !agree.checked ? t('match.check_both') : adult.checked ? t('match.check_agree') : t('match.check_adult');
-      (adult.checked ? agree : adult).focus();
-    },
+    join: () => show('card'), // 同意在第一次儲存時送出
     save: button => busy(button, async () => {
       if (draft.label === undefined) { // 資料沒有槳側，不替他決定
         const hint = stage.querySelector('[data-tag-error]');
