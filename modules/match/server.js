@@ -36,7 +36,7 @@ const matchEligible = viewer => [`a.active=1 AND a.must_change=0 AND m.nickname<
   (viewer.mode === 'all' ? '' : ` AND (a.member_id GLOB '${matchSynthetic}' OR EXISTS (SELECT 1 FROM match_access x WHERE x.account_id=a.id))`), matchAdultCutoff()];
 // p 卡片、j 加入的設定（沒加入為空）、a 帳號、m 主檔、f 個人資料、l LINE、o 上傳的照片。
 const matchPeople = matchAccounts + ' JOIN match_people p ON p.account_id=a.id LEFT JOIN match_profiles j ON j.account_id=a.id LEFT JOIN account_line_logins l ON l.account_id=a.id LEFT JOIN match_photos o ON o.account_id=j.account_id';
-const matchPersonFields = 'p.account_id,p.ref,j.account_id AS joined,j.label,j.photo,j.share_line,j.share_instagram,m.nickname,m.weight,m.preference,m.line_contact_id,m.instagram_account,l.line_picture,o.object_key,o.content_type,o.size';
+const matchPersonFields = 'p.account_id,p.ref,j.account_id AS joined,j.label,j.bio,j.photo,j.share_line,j.share_instagram,m.nickname,m.weight,m.preference,m.line_contact_id,m.instagram_account,l.line_picture,o.object_key,o.content_type,o.size';
 // 每段條件與它的參數放在一起，避免錯位。
 const matchNear = viewer => {
   const [eligible, ...bindings] = matchEligible(viewer);
@@ -58,16 +58,16 @@ const matchSide = preference => matchLabels.includes(preference) ? preference : 
 
 const matchPhotoUrl = person => person.photo === 'upload' && person.object_key ? '/api/match/photo/' + person.ref + '?v=' + person.object_key.slice(-12, -4)
   : person.photo === 'line' && lineAvatarUrl(person.line_picture) ? '/api/match/photo/' + person.ref : null;
-// 體重與聯絡方式沒開放或沒填時，整個欄位不回傳（undefined），也不說明原因。
+// 體重、介紹與聯絡方式沒開放或沒填時，整個欄位不回傳（undefined），也不說明原因。
 // 基本卡給槳側；完整卡改給本人選的標籤與照片，不另外給槳側，否則「不顯示標籤」就沒有意義。
 const matchCard = (person, viewer) => ({ ref: person.ref, nickname: person.nickname, weight: viewer.showWeight ? person.weight ?? undefined : undefined,
-  ...(person.joined ? { label: person.label, photo_url: matchPhotoUrl(person) } : { side: matchSide(person.preference) }) });
-const matchContact = person => ({ ref: person.ref, nickname: person.nickname, photo_url: matchPhotoUrl(person),
+  ...(person.joined ? { label: person.label, bio: person.bio ?? undefined, photo_url: matchPhotoUrl(person) } : { side: matchSide(person.preference) }) });
+const matchContact = person => ({ ref: person.ref, nickname: person.nickname, bio: person.bio ?? undefined, photo_url: matchPhotoUrl(person),
   line: person.share_line ? person.line_contact_id || undefined : undefined, instagram: person.share_instagram ? person.instagram_account || undefined : undefined });
 
 // ---- 本人 ----
 async function matchSelf(db, account) {
-  const row = await sql(db, 'SELECT m.nickname,m.weight,m.preference,m.active AS member_active,m.line_contact_id,m.instagram_account,f.birthday,l.line_picture,p.ref,p.closed,j.account_id AS joined,j.label,j.photo,j.share_line,j.share_instagram,j.consented_at,o.object_key ' +
+  const row = await sql(db, 'SELECT m.nickname,m.weight,m.preference,m.active AS member_active,m.line_contact_id,m.instagram_account,f.birthday,l.line_picture,p.ref,p.closed,j.account_id AS joined,j.label,j.bio,j.photo,j.share_line,j.share_instagram,j.consented_at,o.object_key ' +
     'FROM accounts a LEFT JOIN dispatch_members m ON m.id=a.member_id LEFT JOIN member_profiles f ON f.member_id=m.id LEFT JOIN account_line_logins l ON l.account_id=a.id LEFT JOIN match_people p ON p.account_id=a.id LEFT JOIN match_profiles j ON j.account_id=a.id LEFT JOIN match_photos o ON o.account_id=j.account_id WHERE a.id=?', account.id).first();
   const reason = !row.member_active ? 'member' : !row.nickname ? 'nickname' : !row.birthday ? 'birthday' : row.birthday > matchAdultCutoff() ? 'age' : null;
   return { ...row, joined: Boolean(row.joined), reason };
@@ -78,7 +78,7 @@ function matchSelfView(self, viewer) {
   return { demo: viewer.mode === 'listed', joined: self.joined, eligible: !self.reason, reason: self.reason, visible: !self.reason && !self.closed,
     nickname: self.nickname ?? null, weight: self.weight ?? null, show_weight: viewer.showWeight, side: matchSide(self.preference), suggested_label: matchSide(self.preference),
     available: { line_photo: Boolean(lineAvatarUrl(self.line_picture)), line: Boolean(self.line_contact_id), instagram: Boolean(self.instagram_account) },
-    profile: self.joined ? { ref: self.ref, label: self.label, photo: self.photo, photo_url: matchPhotoUrl(self),
+    profile: self.joined ? { ref: self.ref, label: self.label, bio: self.bio ?? undefined, photo: self.photo, photo_url: matchPhotoUrl(self),
       share_line: Boolean(self.share_line), share_instagram: Boolean(self.share_instagram), consented_at: self.consented_at } : null };
 }
 
@@ -107,14 +107,14 @@ async function saveMatchProfile(env, account, body) {
   const photo = pick('photo', 'none');
   requireValue(matchPhotoChoices.includes(photo), 400, msg('common.invalid_data_format'));
   requireValue(body.photo === undefined || photo === 'none' || (photo === 'line' ? lineAvatarUrl(self.line_picture) : self.object_key), 409, msg('match.photo_missing'));
-  const values = [label, photo, flag('share_line'), flag('share_instagram')];
+  const values = [label, body.bio === undefined ? self.bio : cleanMatchBio(body.bio), photo, flag('share_line'), flag('share_instagram')];
   const now = timestamp();
   const [, saved] = await db.batch([
     sql(db, 'INSERT INTO match_people (account_id,ref,updated_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', account.id, random(16), now),
     // 沒有再次同意時只能修改：同一時間在別處退出，不得因為這次儲存又加入。
-    sql(db, 'INSERT INTO match_profiles (account_id,label,photo,share_line,share_instagram,consented_at,updated_at) SELECT ?,?,?,?,?,?,? ' +
+    sql(db, 'INSERT INTO match_profiles (account_id,label,bio,photo,share_line,share_instagram,consented_at,updated_at) SELECT ?,?,?,?,?,?,?,? ' +
       'WHERE ?=1 OR EXISTS (SELECT 1 FROM match_profiles WHERE account_id=?) ' +
-      'ON CONFLICT(account_id) DO UPDATE SET label=excluded.label,photo=excluded.photo,share_line=excluded.share_line,share_instagram=excluded.share_instagram,updated_at=excluded.updated_at',
+      'ON CONFLICT(account_id) DO UPDATE SET label=excluded.label,bio=excluded.bio,photo=excluded.photo,share_line=excluded.share_line,share_instagram=excluded.share_instagram,updated_at=excluded.updated_at',
       account.id, ...values, now, now, Number(body.consent === true), account.id),
     sql(db, 'UPDATE match_people SET closed=0,updated_at=? WHERE changes()=1 AND account_id=?', now, account.id),
     // 不再使用上傳的照片就刪除，不留著。

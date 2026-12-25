@@ -88,6 +88,7 @@
     "modules/line/personal.js",
     "modules/line/attendance.js",
     "modules/match/photo.js",
+    "modules/match/bio.js",
     "modules/match/server.js",
     "modules/match/page.js",
     "shared/page-shell.js",

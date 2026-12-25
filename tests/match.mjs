@@ -151,7 +151,7 @@ open('boss');
 assert.deepEqual(await call('boss', '/api/match/swipes', 200, { ref: sim.ref, like: true }), { matched: false, match: null });
 assert.equal(simulated(), untouched, '不改模擬隊員資料，也不寫入通知');
 // 就算模擬隊員那邊也有興趣，只通知真人。
-db.prepare("INSERT INTO match_profiles VALUES (?,NULL,'none',0,0,'t','t')").run(uuid(81));
+db.prepare("INSERT INTO match_profiles(account_id,photo,share_line,share_instagram,consented_at,updated_at) VALUES (?,'none',0,0,'t','t')").run(uuid(81));
 db.prepare('INSERT INTO match_swipes VALUES (?,?,1,?)').run(uuid(81), id('boss'), 't');
 assert.equal((await call('boss', '/api/match/swipes', 200, { ref: sim.ref, like: true })).matched, true);
 assert.deepEqual(all("SELECT account_id FROM notifications WHERE type='message.new'").map(item => item.account_id), [id('boss')]);
@@ -352,6 +352,37 @@ assert.deepEqual(all('SELECT reason FROM match_hidden ORDER BY created_at').map(
 assert.deepEqual(await swipe('both', 'left', true, 404), gone);
 await photo('left', 'both', 404);
 
+// ---- 一句介紹：字數以看到的為準，組合表情完整保留，純文字 ----
+const save = (who, bio, status = 200) => call(who, '/api/match/profile', status, { bio }, 'PUT');
+const bioOf = async who => (await call(who, '/api/match')).profile.bio;
+assert.ok(!Object.hasOwn((await call('left', '/api/match')).profile, 'bio'), '沒填就沒有這個欄位');
+const combined = ['🏳️‍🌈', '👨‍👩‍👧‍👦', '👋🏽', '👩🏽‍🚀', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '🇹🇼', '1️⃣', '❤️‍🔥', '🧑🏻‍❤️‍💋‍🧑🏿'];
+for (const emoji of combined) {
+  await save('left', emoji.repeat(100));
+  assert.equal(await bioOf('left'), emoji.repeat(100), emoji + ' 算一個字，內容不被拆壞');
+  assert.equal((await save('left', emoji.repeat(101), 400)).code, 'match.bio_too_long', emoji);
+}
+await save('left', '字'.repeat(100));
+const tooLong = await save('left', '字'.repeat(101), 400);
+assert.deepEqual([tooLong.code, tooLong.error], ['match.bio_too_long', '介紹太長了，最多 100 個字。']);
+await save('left', 'e' + '\u0301'.repeat(2100), 400); // 看起來只有一個字，但超過位元組上限
+assert.equal(await bioOf('left'), '字'.repeat(100), '失敗時維持原樣');
+for (const [input, output] of [['  \n喜歡划船\r\n也喜歡\n\n海\u2028邊\t \u3000', '喜歡划船 也喜歡 海 邊'], ['a\u0000b\u200Bc\u202Ed\uFEFFe\u200Df\uD800g\u2066h', 'abcdefgh'], ['字\uFE0F\u200D🌈', '字🌈'],
+  ['<b>嗨</b> &amp; <script>alert(1)</script> https://test.invalid', '<b>嗨</b> &amp; <script>alert(1)</script> https://test.invalid']]) {
+  await save('left', input);
+  assert.equal(await bioOf('left'), output);
+}
+for (const bio of [1, {}, ['a'], true]) assert.equal((await save('left', bio, 400)).code, 'common.invalid_data_format');
+await join('left', { share_line: true });
+assert.equal(await bioOf('left'), '<b>嗨</b> &amp; <script>alert(1)</script> https://test.invalid', '沒帶 bio 時維持原樣');
+for (const empty of [null, '', ' \n\u200B ']) { await save('left', '有'); await save('left', empty); assert.equal(row('SELECT bio FROM match_profiles WHERE account_id=?', id('left')).bio, null); }
+await save('left', '左邊 🏳️‍🌈'); await save('blank', '空白');
+assert.equal((await cards('blank')).find(card => card.nickname === '暱稱left').bio, '左邊 🏳️‍🌈');
+assert.ok(!Object.hasOwn((await cards('blank')).find(card => card.nickname === '暱稱leftish'), 'bio'));
+await show('captain', true);
+assert.ok(!Object.hasOwn((await cards('both')).find(card => card.nickname === '暱稱captain'), 'bio'), '基本卡沒有介紹');
+await show('captain', false);
+
 // ---- 重看跳過的人：只清左滑，右滑繼續有效 ----
 const undo = (who, status = 200) => call(who, '/api/match/undo', status, undefined, 'POST');
 const reset = who => call(who, '/api/match/reset', 200, undefined, 'POST');
@@ -366,7 +397,9 @@ await swipe('left', 'right', false); await show('right', false);
 assert.deepEqual(await reset('left'), { ok: true, count: 0 }, '現在看不到的人不計入');
 await join('right');
 assert.equal(count('notifications'), quiet, '不通知對方');
-assert.equal((await swipe('blank', 'left')).matched, true, '清空後保留的右滑，對方再右滑仍會配對');
+assert.equal((await swipe('blank', 'left')).match.bio, '左邊 🏳️‍🌈', '清空後保留的右滑，對方再右滑仍會配對；配對後也有介紹');
+assert.equal((await call('left', '/api/match/matches')).matches[0].bio, '空白');
+assert.ok(!JSON.stringify([all('SELECT * FROM notifications'), all('SELECT * FROM audit_log')]).includes('左邊'), '介紹不進通知與操作紀錄');
 assert.deepEqual((await reset('left')).count, 0);
 assert.equal((await call('left', '/api/match/matches')).matches.length, 1, '已配對不受影響');
 
@@ -465,7 +498,9 @@ assert.ok(!(await seen('both')).includes('left'));
 assert.deepEqual(await call('both', '/api/match/swipes', 404, { ref: old, like: true }), gone, '舊的 ref 失效');
 await call('left', '/api/match/cards', 409);
 // 可以立刻重新加入。
+assert.ok(!JSON.stringify([all('SELECT * FROM match_profiles'), all('SELECT * FROM match_people')]).includes('左邊'));
 await join('left');
+assert.equal(await bioOf('left'), undefined, '退出後介紹已刪除');
 assert.ok(!(await seen('left')).includes('captain'), '自己按過不想看到的人，重新加入後仍看不到');
 await show('captain', false);
 assert.notEqual(refOf('left'), old, '重新加入換新的 ref');

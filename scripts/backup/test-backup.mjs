@@ -89,7 +89,7 @@ const sql = [
   `UPDATE match_settings SET mode='listed'`,
   `INSERT INTO match_access VALUES ('a1')`,
   `INSERT INTO match_people(account_id,ref,closed,reset_on,updated_at) VALUES ('a1','ref-1',0,'2026-01-01','${now}'),('a2','ref-2',0,NULL,'${now}')`,
-  `INSERT INTO match_profiles(account_id,label,photo,share_line,share_instagram,consented_at,updated_at) VALUES ('a1','L>R','upload',1,0,'${now}','${now}'),('a2',NULL,'none',0,0,'${now}','${now}')`,
+  `INSERT INTO match_profiles(account_id,label,bio,photo,share_line,share_instagram,consented_at,updated_at) VALUES ('a1','L>R','喜歡划船 🏳️‍🌈','upload',1,0,'${now}','${now}'),('a2',NULL,NULL,'none',0,0,'${now}','${now}')`,
   `INSERT INTO match_photos(object_key,account_id,content_type,size,created_at) VALUES ('${keys.match}','a1','image/jpeg',${bytes('match').length},'${now}'),('match-photos/gone.jpg',NULL,'image/jpeg',9,'${now}')`,
   `INSERT INTO match_swipes VALUES ('a1','a2',1,'${now}'),('a2','a1',1,'${now}')`,
   `INSERT INTO match_pairs VALUES ('a1','a2','pair-1','${now}')`,

@@ -3,6 +3,7 @@
 後端、規則與測試由阿水維護；畫面（client.js、match.css）由前端維護。
 
 - server.js：開放範圍、資格、卡片、滑卡、配對、隱藏、重滑、退出與路由。
+- bio.js：一句介紹的整理與字數。
 - photo.js：上傳照片時移除拍攝地點等中繼資料。
 - page.js：`/match` 外框，以及 `/match.js`、`/match.css`。
 - client.js、match.css：`/match` 的加入、滑卡、配對清單與我的卡片；client.js 開頭另外負責個人選單的那一行。
@@ -43,6 +44,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 
 - **基本卡**：啟用中、已註冊（已完成首次改密碼）、有暱稱、生日已填且年滿 18 歲（台灣日期）的隊員自動有。只給暱稱、槳側、體重。資格不符立即不出現，包括已加入後生日被清空，補填後恢復。
 - **完整卡**：本人同意加入後，改給照片與本人選的標籤，不另外給槳側，避免「不顯示標籤」失去意義。標籤以主檔左右偏好預填，另外儲存，不改主檔。加入後才能看卡片與滑卡；記錄同意時間。
+- 一句介紹 `bio`：加入的人才有，選填。最多 100 個字，以看到的字數計算（`Intl.Segmenter`），組合表情算一個字，另限 4096 位元組。存檔時換行改成空格、去頭尾空白、移除看不見的字元（保留組合表情需要的）。純文字原樣存取，**畫面顯示時一定要跳脫**，不解析網址或 HTML，也不送翻譯。退出時刪除。
 - 過濾：純左不配純左、純右不配純右，其他都可以。加入的人看標籤，沒加入的人看槳側；不顯示標籤的人不過濾。已配對的不受之後改標籤影響。
 - 滑到還沒加入的人照樣記錄，不通知、不透露，回應與對方沒興趣相同。對方加入後也喜歡才成立。
 - 雙方都喜歡才成立，每一對只有一列；各收一則「你有一則新消息」，點了回首頁。通知類型為中性的 `message.new`，不得加入功能名稱、暱稱或「配對」。不寫入模擬隊員的通知。單方喜歡不通知，任何 API 都不會透露。
@@ -63,14 +65,14 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | 方法與路徑 | 內容 |
 |---|---|
 | GET `/api/match` | 我的狀態，格式見下方 |
-| PUT `/api/match/profile` | `{ label, photo, share_line, share_instagram, consent }`。第一次須 `consent: true`；沒帶的欄位維持原樣。回傳同 GET |
+| PUT `/api/match/profile` | `{ label, bio, photo, share_line, share_instagram, consent }`。第一次須 `consent: true`；沒帶的欄位維持原樣。回傳同 GET |
 | DELETE `/api/match/profile` | 退出，同時關掉卡片。回傳同 GET |
 | PUT `/api/match/card` | `{ visible }`。不必加入也能用；false 關掉（已加入時等同退出），true 重新出現。回傳同 GET |
 | POST `/api/match/photo` | multipart `file`，JPG／PNG、5 MB 內；成功即改用這張（`photo: "upload"`）。須先加入。201，回傳同 GET |
 | GET `/api/match/photo/:ref` | 圖片。只給本人、目前卡片看得到的人與已配對的人 |
-| GET `/api/match/cards` | `{ cards: [...] }`，最多 20 張；空陣列＝目前沒有了。基本卡 `{ ref, nickname, weight, side }`；完整卡 `{ ref, nickname, weight, label, photo_url }` |
+| GET `/api/match/cards` | `{ cards: [...] }`，最多 20 張；空陣列＝目前沒有了。基本卡 `{ ref, nickname, weight, side }`；完整卡 `{ ref, nickname, weight, label, bio, photo_url }` |
 | POST `/api/match/swipes` | `{ ref, like }` → `{ matched, match }`；`match` 格式同下一列，沒配對為 null |
-| GET `/api/match/matches` | `{ matches: [{ ref, nickname, photo_url, line, instagram }] }`，新的在前 |
+| GET `/api/match/matches` | `{ matches: [{ ref, nickname, bio, photo_url, line, instagram }] }`，新的在前 |
 | DELETE `/api/match/matches/:ref` | 解除配對 |
 | POST `/api/match/hide` | `{ ref }` 不想看到他 |
 | GET、PUT `/api/match/settings` | 只有指定帳號能用。`{ mode, show_weight }` → `{ mode, show_weight, blockers }`；`blockers` 為還不能開放給全部隊員的原因：`privacy_notice`、`registration_open` |
@@ -82,13 +84,14 @@ UPDATE match_settings SET mode='off' WHERE id=1;
   "demo": true, "joined": true, "eligible": true, "reason": null, "visible": true,
   "nickname": "…", "weight": 70, "show_weight": true, "side": "L>R", "suggested_label": "L>R",
   "available": { "line_photo": true, "line": true, "instagram": false },
-  "profile": { "ref": "…", "label": "L>R", "photo": "line", "photo_url": "/api/match/photo/…",
+  "profile": { "ref": "…", "label": "L>R", "bio": "…", "photo": "line", "photo_url": "/api/match/photo/…",
     "share_line": false, "share_instagram": false, "consented_at": "…" }
 }
 ```
 
 - `visible`：自己的卡片目前是否會出現在別人那裡。`show_weight`：全站是否顯示體重。
 - `side`（槳側，用一般文字：左槳、左>右、均可、右>左、右槳）與 `label`（趣味標籤）代號相同：`L`、`L>R`、`both`、`R>L`、`R`；`side` 為 null 是沒設定，畫面不顯示；`label` 為 null 畫面顯示「Side」（不分左右，誰都可以遇到）。`suggested_label` 為 null 時畫面不預選，要本人自己選。用有沒有 `side` 欄位分辨基本卡與完整卡。`photo`：`none`、`line`、`upload`。`photo_url` 可為 null。
+- `bio`：沒填時沒有這個欄位，包括自己的 `profile`。PUT 時不帶＝不變，null 或空白＝清除。
 - 卡片的 `weight`（全站關閉或沒填）、配對的 `line` 與 `instagram`（對方沒開放或沒填）：**沒有這個欄位**，不說明原因；關閉後立即生效。
 - `reason`（不能使用的原因）：`member` 沒有連結啟用中的隊員、`nickname` 沒有暱稱、`birthday` 沒填生日、`age` 未滿 18 歲。還沒加入時 `profile` 為 null。
 - `available`：本人有沒有 LINE 照片、LINE ID、Instagram 可以選用；沒有的選項不要顯示。
@@ -103,6 +106,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | 400 | `match.consent_required` | 第一次加入沒有 `consent: true`，或送了 `consent: false` |
 | 400 | `common.invalid_data_format` | 欄位格式不對 |
 | 400 | `match.photo_unreadable`、`members.label_only_jpg_png_files_accepted`、`members.label_content_doesnt_match_file_type` | 照片損壞、不是 JPG／PNG、內容與格式不符 |
+| 400 | `match.bio_too_long` | 介紹超過 100 個字或 4096 位元組 |
 | 403 | `match.need_member`、`match.need_nickname`、`match.need_birthday`、`match.need_adult` | 不符合資格，對應 `reason` |
 | 404 | `match.no_longer_available` | 目前看不到這個人：把卡片移除即可，不要顯示原因 |
 | 404 | `common.feature_wasnt_found` | 沒有開放 |
@@ -126,12 +130,12 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 - 「上一步」一直可以按，有沒有可以退的由 API 決定；看完的頁面也有。
 - 沒有真卡片時不顯示範例，直接是「這一輪都看完了」。
 
-## 資料表（0045、0046）
+## 資料表（0045～0047）
 
 | 表 | 內容 |
 |---|---|
 | `match_settings`、`match_access` | 開放範圍、是否顯示體重、指定帳號 |
 | `match_people` | 每張卡片一列（第一次需要時建立）：隨機 ref、是否關掉。`reset_on` 已不使用 |
-| `match_profiles` | 有這一列＝已加入：標籤、照片、聯絡方式、同意時間；自己的滑卡與配對隨它一起刪除 |
+| `match_profiles` | 有這一列＝已加入：標籤、介紹、照片、聯絡方式、同意時間；自己的滑卡與配對隨它一起刪除 |
 | `match_photos` | 上傳的照片（私人 R2 `match-photos/`）。`account_id` 為空＝等待刪除，刪除失敗由排程重試 |
 | `match_swipes`、`match_pairs`、`match_hidden` | 滑卡、配對（兩人固定由小到大一列）、隱藏與解除（對應帳號，退出後仍保留別人按的與解除紀錄） |
