@@ -95,7 +95,7 @@ const generic = (await call('captain', '/api/no-such-feature', 404));
 assert.equal(generic.code, 'common.feature_wasnt_found');
 const uuidRef = '7'.repeat(32);
 const endpoints = [['GET', ''], ['PUT', '/profile', { consent: true }], ['DELETE', '/profile'], ['GET', '/photo/' + uuidRef], ['POST', '/photo', new FormData()], ['GET', '/cards'], ['POST', '/swipes', { ref: uuidRef, like: true }], ['GET', '/matches'],
-  ['DELETE', '/matches/' + uuidRef], ['POST', '/hide', { ref: uuidRef }], ['POST', '/reset'], ['PUT', '/card', { visible: false }], ['GET', '/settings'], ['PUT', '/settings', { mode: 'all' }], ['GET', '/nothing'], ['PATCH', '']];
+  ['DELETE', '/matches/' + uuidRef], ['POST', '/hide', { ref: uuidRef }], ['POST', '/reset'], ['POST', '/undo'], ['PUT', '/card', { visible: false }], ['GET', '/settings'], ['PUT', '/settings', { mode: 'all' }], ['GET', '/nothing'], ['PATCH', '']];
 const closed = async (who, note) => {
   for (const [method, path, body] of endpoints) assert.deepEqual(await call(who, '/api/match' + path, 404, body, method), generic, note + ' ' + who + ' ' + method + path);
   for (const path of ['/match', '/match.js', '/match.css']) assert.ok((await call(who, path, 404)).replaceAll(path.slice(1), 'nope') === await call(who, '/nope', 404), note + ' ' + who + ' ' + path);
@@ -352,15 +352,68 @@ assert.deepEqual(all('SELECT reason FROM match_hidden ORDER BY created_at').map(
 assert.deepEqual(await swipe('both', 'left', true, 404), gone);
 await photo('left', 'both', 404);
 
-// ---- 清空重滑：不限次數 ----
-await swipe('left', 'blank'); await swipe('blank', 'left');
-for (let times = 0; times < 2; times++) {
-  await swipe('left', 'right');
-  assert.ok(!(await seen('left')).includes('right'));
-  assert.deepEqual(await call('left', '/api/match/reset', 200, undefined, 'POST'), { ok: true });
-  assert.deepEqual(await seen('left'), ['right'], '重新出現；已配對（blank）、已隱藏（both）、已解除（rightish）都不受影響');
-}
-assert.equal((await call('left', '/api/match/matches')).matches.length, 1);
+// ---- 重看跳過的人：只清左滑，右滑繼續有效 ----
+const undo = (who, status = 200) => call(who, '/api/match/undo', status, undefined, 'POST');
+const reset = who => call(who, '/api/match/reset', 200, undefined, 'POST');
+const quiet = count('notifications');
+db.prepare('DELETE FROM match_swipes WHERE account_id=?').run(id('left')); // 前面對 right 按過有興趣
+await swipe('left', 'blank'); await swipe('left', 'right', false);
+assert.deepEqual(await seen('left'), []);
+assert.deepEqual(await reset('left'), { ok: true, count: 1 });
+assert.deepEqual(await seen('left'), ['right'], '左滑的重新出現；右滑（blank）、已隱藏（both）、已解除（rightish）不受影響');
+assert.deepEqual(await reset('left'), { ok: true, count: 0 }, '不限次數，沒有人重新出現時為 0');
+await swipe('left', 'right', false); await show('right', false);
+assert.deepEqual(await reset('left'), { ok: true, count: 0 }, '現在看不到的人不計入');
+await join('right');
+assert.equal(count('notifications'), quiet, '不通知對方');
+assert.equal((await swipe('blank', 'left')).matched, true, '清空後保留的右滑，對方再右滑仍會配對');
+assert.deepEqual((await reset('left')).count, 0);
+assert.equal((await call('left', '/api/match/matches')).matches.length, 1, '已配對不受影響');
+
+// ---- 上一步 ----
+const noUndo = async (who, code) => assert.equal((await undo(who, 409)).code, code);
+await noUndo('left', 'match.undo_matched');
+await swipe('left', 'right', false);
+const rightCard = { ref: refOf('right'), nickname: '暱稱right', weight: 65, label: 'R', photo_url: null };
+assert.deepEqual(await undo('left'), { card: rightCard }, '退回左滑，格式同卡片');
+assert.deepEqual(await cards('left'), [rightCard]);
+await noUndo('left', 'match.undo_matched'); // 再往回就是已配對的 blank
+assert.equal(count('match_pairs'), 1);
+// 連續退回：左滑右滑都可以，由新到舊；不影響別人的紀錄，也不通知。
+await show('captain', true); await show('staff', true);
+await reset('both');
+db.prepare('DELETE FROM match_swipes WHERE account_id=?').run(id('both'));
+const order = ['right', 'captain', 'leftish', 'staff'], quietUndo = count('notifications');
+for (const [index, name] of order.entries()) await swipe('both', name, index % 2 === 0);
+await swipe('right', 'leftish');
+const untouchedSwipes = all('SELECT * FROM match_swipes WHERE account_id<>? ORDER BY account_id,target_id', id('both'));
+const undone = [];
+for (const _ of order) undone.push((await undo('both')).card.nickname.slice(2));
+assert.deepEqual(undone, [...order].reverse());
+await noUndo('both', 'match.nothing_to_undo');
+assert.deepEqual(all('SELECT * FROM match_swipes WHERE account_id<>? ORDER BY account_id,target_id', id('both')), untouchedSwipes, '拿不到別人的紀錄');
+assert.equal(count('notifications'), quietUndo);
+// 對方現在看不到：停用、隱藏、標籤不再合適都一樣，紀錄刪除、不說明原因。
+await swipe('both', 'captain');
+db.prepare('UPDATE accounts SET active=0 WHERE id=?').run(id('captain'));
+assert.deepEqual(await undo('both'), { card: null });
+db.prepare('UPDATE accounts SET active=1 WHERE id=?').run(id('captain'));
+await noUndo('both', 'match.nothing_to_undo');
+await swipe('both', 'staff'); await show('staff', false);
+await noUndo('both', 'match.nothing_to_undo'); // 對方關掉卡片時，對他的滑卡已一併刪除
+// 退回與對方右滑同時發生：先配對就不能退，先退就不會配對。
+await swipe('both', 'right');
+let result;
+beforeBatch = async () => { result = await swipe('right', 'both'); };
+await noUndo('both', 'match.undo_matched');
+assert.deepEqual([result.matched, count('match_pairs')], [true, 2], '配對成立就不能退');
+await call('both', '/api/match/hide', 200, { ref: refOf('right') });
+await swipe('both', 'leftish');
+beforeBatch = async () => { result = await undo('both'); };
+assert.deepEqual(await swipe('leftish', 'both'), nothing, '先退了就不會配對');
+assert.deepEqual([result.card.nickname, count('match_pairs')], ['暱稱leftish', 1]);
+await undo('leftish'); await undo('right');
+await show('captain', false);
 
 // ---- 停用、變成未滿 18 歲、關閉功能 ----
 db.prepare('UPDATE accounts SET active=0 WHERE id=?').run(id('blank'));
@@ -452,4 +505,4 @@ await upload('left', jpeg, 'image/jpeg', 409);
 ATTACHMENTS.put = put;
 assert.deepEqual([files.size, count('match_photos')], [0, 0]);
 assert.deepEqual(all('PRAGMA foreign_key_check'), []);
-console.log('通過：配對的開放範圍、基本卡、開放條件、年齡、標籤過濾、同時互滑、不洩漏、照片驗權與中繼資料、解除、隱藏、重滑、停用與退出清空。');
+console.log('通過：配對的開放範圍、基本卡、開放條件、年齡、標籤過濾、同時互滑、不洩漏、照片驗權與中繼資料、解除、隱藏、重看、上一步、停用與退出清空。');

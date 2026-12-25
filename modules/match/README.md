@@ -50,7 +50,8 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 - 重複送出同一張卡不改變第一次的選擇。
 - 解除配對：雙方清單同時消失、不再回傳聯絡方式，之後不再遇到；不通知。
 - 「不想看到他」雙向看不到，並刪除兩人之間的滑卡，不通知，沒有復原；已配對時等同解除配對。
-- 清空重滑不限次數；退出或關掉卡片後可以立刻重新加入。已配對、已隱藏、已解除的不受影響。
+- 重看跳過的人：只刪除自己左滑的紀錄，右滑保留並繼續有效，不限次數。已配對、已隱藏、已解除的不受影響。退出或關掉卡片後可以立刻重新加入。
+- 上一步：取消自己最近一次滑卡，左滑右滑都可以，可以連續退，不通知對方。最近一次已配對就不能退；對方同時右滑時，配對先成立就不能退，先退了就不會配對。對方現在看不到時仍刪除紀錄，不說明原因。
 - **關掉卡片與退出是同一件事**，沒加入的人也能關。卡片立即消失，不會退回基本卡；刪除個人設定、照片、配對與雙方互相滑過的紀錄；換新的 ref。「不想看到他」（不論誰按的）與解除紀錄保留（對應帳號），重新加入後仍然有效。
 - 體重是否顯示為全站設定 `match_settings.show_weight`，預設顯示；個人不能單獨關閉。
 - 不寫操作紀錄；後台、匯出、MCP、LINE Bot 不得讀取 `match_*`，測試會檢查。完整備份（`scripts/backup/`）包含這些資料，檔案須妥善保管。
@@ -73,7 +74,8 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | DELETE `/api/match/matches/:ref` | 解除配對 |
 | POST `/api/match/hide` | `{ ref }` 不想看到他 |
 | GET、PUT `/api/match/settings` | 只有指定帳號能用。`{ mode, show_weight }` → `{ mode, show_weight, blockers }`；`blockers` 為還不能開放給全部隊員的原因：`privacy_notice`、`registration_open` |
-| POST `/api/match/reset` | 清空重滑，不限次數，回 `{ ok }` |
+| POST `/api/match/reset` | 重看跳過的人，回 `{ ok, count }`；`count` 為重新出現的人數 |
+| POST `/api/match/undo` | 上一步，回 `{ card }`，格式同 cards；對方現在看不到時 `card` 為 null |
 
 ```json
 {
@@ -106,6 +108,8 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | 404 | `common.feature_wasnt_found` | 沒有開放 |
 | 409 | `match.join_first` | 還沒加入 |
 | 409 | `match.all_needs_both`、`match.all_needs_notice`、`match.all_needs_invite_only` | 還不能開放給全部隊員，附 `blockers` |
+| 409 | `match.undo_matched` | 最近一次已配對，不能退 |
+| 409 | `match.nothing_to_undo` | 沒有可以退的 |
 | 409 | `match.photo_missing` | 選了 `line` 或 `upload` 但沒有照片 |
 | 413 | `members.label_must_5_mb_smaller` | 照片超過 5 MB |
 | 429 | `auth.too_many_attempts_try_again_in` | 10 分鐘內上傳超過 20 次 |

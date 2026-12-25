@@ -43,11 +43,15 @@ const matchNear = viewer => {
   return [`${eligible} AND p.closed=0 AND p.account_id<>? AND NOT EXISTS (SELECT 1 FROM match_hidden h WHERE (h.account_id=? AND h.target_id=p.account_id) OR (h.account_id=p.account_id AND h.target_id=?))`, ...bindings, viewer.id, viewer.id, viewer.id];
 };
 const matchPaired = me => ['EXISTS (SELECT 1 FROM match_pairs r WHERE (r.low_id=? AND r.high_id=p.account_id) OR (r.high_id=? AND r.low_id=p.account_id))', me, me];
-const matchFresh = viewer => { // 可以滑的卡片：左右合適、還沒滑過、還沒配對。加入的人看本人選的標籤，沒加入的人看槳側。
+const matchSuitable = viewer => { // 左右合適、還沒配對。加入的人看本人選的標籤，沒加入的人看槳側。
   const me = viewer.id;
   const [near, ...nearBindings] = matchNear(viewer);
   const [paired, ...pairBindings] = matchPaired(me);
-  return [near + " AND NOT EXISTS (SELECT 1 FROM match_profiles i WHERE i.account_id=? AND i.label IN ('L','R') AND i.label=CASE WHEN j.account_id IS NULL THEN m.preference ELSE j.label END) AND NOT EXISTS (SELECT 1 FROM match_swipes w WHERE w.account_id=? AND w.target_id=p.account_id) AND NOT " + paired, ...nearBindings, me, me, ...pairBindings];
+  return [near + " AND NOT EXISTS (SELECT 1 FROM match_profiles i WHERE i.account_id=? AND i.label IN ('L','R') AND i.label=CASE WHEN j.account_id IS NULL THEN m.preference ELSE j.label END) AND NOT " + paired, ...nearBindings, me, ...pairBindings];
+};
+const matchFresh = viewer => { // 可以滑的卡片：還沒滑過
+  const [suitable, ...bindings] = matchSuitable(viewer);
+  return [suitable + ' AND NOT EXISTS (SELECT 1 FROM match_swipes w WHERE w.account_id=? AND w.target_id=p.account_id)', ...bindings, viewer.id];
 };
 const matchGone = () => new RequestError(404, msg('match.no_longer_available'));
 const matchSide = preference => matchLabels.includes(preference) ? preference : null;
@@ -271,10 +275,33 @@ async function endMatch(db, account, viewer, ref, pairedOnly) {
   if (added.meta.changes !== 1) throw matchGone();
 }
 
-// 清空重滑：不限次數；已配對與看不到的人不受影響。
-async function resetMatch(db, account) {
+// 重看跳過的人：只刪除自己左滑的紀錄，右滑保留並繼續有效；不限次數。回傳重新出現的人數。
+async function resetMatch(db, account, viewer) {
   await requireMatchJoined(db, account);
-  await sql(db, 'DELETE FROM match_swipes WHERE account_id=? AND NOT EXISTS (SELECT 1 FROM match_pairs r WHERE r.low_id=min(match_swipes.account_id,match_swipes.target_id) AND r.high_id=max(match_swipes.account_id,match_swipes.target_id))', account.id).run();
+  const [suitable, ...bindings] = matchSuitable(viewer);
+  const [again] = await db.batch([
+    sql(db, `SELECT count(*) AS n FROM ${matchPeople} WHERE ${suitable} AND EXISTS (SELECT 1 FROM match_swipes w WHERE w.account_id=? AND w.target_id=p.account_id AND w.liked=0)`, ...bindings, account.id),
+    sql(db, 'DELETE FROM match_swipes WHERE account_id=? AND liked=0', account.id),
+  ]);
+  return again.results[0].n;
+}
+
+// 上一步：取消自己最近一次滑卡，可以連續退。回傳那張卡片；對方現在看不到時仍刪除紀錄，回傳 null，不說明原因。
+// 三個動作在同一交易：對方同時右滑時，配對先成立就不能退，先退了就不會配對。
+async function undoMatchSwipe(db, account, viewer) {
+  await requireMatchJoined(db, account);
+  const me = account.id;
+  const last = '(SELECT target_id FROM match_swipes WHERE account_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1)';
+  const paired = 'EXISTS (SELECT 1 FROM match_pairs r WHERE r.low_id=min(w.account_id,w.target_id) AND r.high_id=max(w.account_id,w.target_id))';
+  const [suitable, ...bindings] = matchSuitable(viewer);
+  const [latest, card] = await db.batch([
+    sql(db, `SELECT ${paired} AS paired FROM match_swipes w WHERE w.account_id=? AND w.target_id=${last}`, me, me),
+    sql(db, `SELECT ${matchPersonFields} FROM ${matchPeople} WHERE p.account_id=${last} AND ${suitable}`, me, ...bindings),
+    sql(db, `DELETE FROM match_swipes AS w WHERE w.account_id=? AND w.target_id=${last} AND NOT ${paired}`, me, me),
+  ]);
+  requireValue(latest.results.length, 409, msg('match.nothing_to_undo'));
+  requireValue(!latest.results[0].paired, 409, msg('match.undo_matched'));
+  return card.results.length ? matchCard(card.results[0], viewer) : null;
 }
 
 // ---- 全站設定：只有指定帳號可以看與改，其他人（含超管）是一般的 404 ----
@@ -300,10 +327,10 @@ async function matchApi(request, env, path, method, account) {
   const viewer = await matchViewer(env, account);
   const missing = () => new RequestError(404, msg('common.feature_wasnt_found'));
   if (!viewer) throw missing();
-  const [, action = '', ref] = path.match(/^\/api\/match(?:\/(profile|card|photo|cards|swipes|matches|hide|reset|settings)(?:\/([a-f0-9]{32}))?)?$/) ?? [];
+  const [, action = '', ref] = path.match(/^\/api\/match(?:\/(profile|card|photo|cards|swipes|matches|hide|reset|undo|settings)(?:\/([a-f0-9]{32}))?)?$/) ?? [];
   const route = method + ' ' + action + (ref ? '/ref' : '');
   if ((path !== '/api/match' && !action) || (action === 'settings' && !viewer.manager)) throw missing();
-  if (method === 'DELETE' || action === 'reset') requireSameOrigin(request); // 其他寫入由 bodyOf() 與上傳檢查
+  if (method === 'DELETE' || ['reset', 'undo'].includes(action)) requireSameOrigin(request); // 其他寫入由 bodyOf() 與上傳檢查
   const mine = async (status = 200) => json(matchSelfView(await matchSelf(db, account), viewer), status);
   switch (route) {
     case 'GET ': return mine();
@@ -322,7 +349,8 @@ async function matchApi(request, env, path, method, account) {
       await endMatch(db, account, viewer, body.ref, false);
       return json({ ok: true });
     }
-    case 'POST reset': await resetMatch(db, account); return json({ ok: true });
+    case 'POST reset': return json({ ok: true, count: await resetMatch(db, account, viewer) });
+    case 'POST undo': return json({ card: await undoMatchSwipe(db, account, viewer) });
     case 'GET settings': case 'PUT settings': return matchSettingsApi(request, env, method);
     default: throw new RequestError(405, msg('common.action_isnt_available_here'));
   }
