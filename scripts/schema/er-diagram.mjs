@@ -15,6 +15,7 @@ const groups = [
   ['繳費、收費方案與應收異動', 'Tom', ['fee_items', 'fee_entries', 'fee_methods', 'fee_activities', 'fee_activity_options', 'fee_activity_items', 'fee_activity_item_sizes', 'fee_seasons', 'fee_entry_changes']],
   ['公告', '子賢', ['notice_categories', 'notices']],
   ['內容翻譯', '阿水（機制）、子賢（操作介面）', ['content_translations']],
+  ['配對', '阿水', ['match_settings', 'match_access', 'match_profiles', 'match_photos', 'match_swipes', 'match_pairs', 'match_hidden']],
   ['通知、設定、河道與稽核', '阿水', ['notifications', 'push_subscriptions', 'site_settings', 'river_cameras', 'audit_log']],
 ];
 

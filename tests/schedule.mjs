@@ -96,7 +96,7 @@ const change = async (target, dates, body) => { const detail = await call('coach
 assert.equal(db.prepare("SELECT title FROM notifications WHERE type='practice.signup_opened' LIMIT 1").get().title, '練習意願即將開放填寫');
 const before = total();
 assert.deepEqual(await tick('2027-01-06T20:00'), [], '停用時不發送');
-assert.deepEqual([queries, writes], [3, 0], '停用時只讀一次設定，另兩次確認沒有待清除的賽務資料與待自動完成的出席；沒有 AI 綁定時不查翻譯');
+assert.deepEqual([queries, writes], [4, 0], '停用時只讀一次設定，另三次確認沒有待清除的賽務資料、待自動完成的出席與待刪除的照片；沒有 AI 綁定時不查翻譯');
 
 // ---- 到達開放時間：合併為一則、只通知啟用中的隊員、不重複、不補發啟用前的事件 ----
 assert.equal((await setMode('on')).mode, 'on');
@@ -106,7 +106,7 @@ assert.equal(total(), before);
 db.exec("UPDATE site_settings SET value=json_set(value,'$.since','2027-01-05T00:00:00.000Z') WHERE key='schedule.notifications'");
 assert.deepEqual(await tick('2027-01-06T19:59'), [], '尚未到達開放時間');
 assert.deepEqual(await tick('2027-01-06T20:00'), ['one practice.opening', 'three practice.opening', 'two practice.opening'], '整季合併為每人一則');
-assert.ok(queries <= 8, '查詢數固定，不隨練習日增加：' + queries);
+assert.ok(queries <= 9, '查詢數固定，不隨練習日增加：' + queries);
 assert.deepEqual(published.map(([id, push, body]) => [names[Number(id.slice(-2)) - 1], push, body]).sort(), ['one', 'three', 'two'].map(name => [name, '1', '{"type":"notifications.changed"}']), '即時更新與推播沿用 notify()，不含內容');
 assert.deepEqual({ ...row("SELECT title,body,target_url FROM notifications WHERE type='practice.opening' LIMIT 1") }, { title: '練習意願開放填寫', body: '「春季」1/9（六）、1/10（日）、1/16（六）、1/17（日）等 8 日。最早於 1/6（三）23:59 截止。', target_url: '/training' });
 for (const time of ['20:15', '20:30', '22:45']) assert.deepEqual(await tick('2027-01-06T' + time), [], '重複掃描不重發');
@@ -238,7 +238,7 @@ assert.deepEqual(await tick('2027-04-27T12:00'), []);
 // ---- 空執行與失敗 ----
 await setMode('on');
 await tick('2027-05-10T10:00');
-for (const time of ['10:15', '10:30', '10:45']) { assert.deepEqual(await tick('2027-05-10T' + time), []); assert.equal(writes, 0, '空執行不寫資料庫'); assert.equal(queries, 5); }
+for (const time of ['10:15', '10:30', '10:45']) { assert.deepEqual(await tick('2027-05-10T' + time), []); assert.equal(writes, 0, '空執行不寫資料庫'); assert.equal(queries, 6); }
 await tick('2027-05-10T11:01'); assert.equal(writes, 1, '每小時最多一次執行紀錄');
 at('2027-05-11T10:00');
 const log = console.error; console.error = () => {};

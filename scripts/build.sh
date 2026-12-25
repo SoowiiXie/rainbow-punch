@@ -13,7 +13,7 @@ const manifest = JSON.parse(readFileSync(root + '/scripts/source-manifest.json',
 const assemble = paths => paths.map(path => readFileSync(root + '/' + path, 'utf8')).join('\n');
 const i18n = require(root + '/scripts/i18n.cjs').buildI18n(root, manifest);
 writeFileSync(output, 'const i18nLanguages = ' + JSON.stringify(i18n.languages) + ';\n' + assemble(manifest.server));
-appendFileSync(output, '\nconst i18nServerTexts = ' + JSON.stringify(i18n.serverTexts) + ';\nconst i18nAssets = ' + JSON.stringify(i18n.assets) + ';\n');
+appendFileSync(output, '\nconst i18nServerTexts = ' + JSON.stringify(i18n.serverTexts) + ';\nconst i18nAssets = ' + JSON.stringify(i18n.assets) + ';\nconst i18nMatchTexts = ' + JSON.stringify(i18n.matchTexts) + ';\n');
 for (const [binding, paths] of Object.entries(manifest.assets)) {
   const source = assemble(paths);
   const script = binding === 'riverScript' ? source + '\nvoid loadRiverPage();\n' : source;

@@ -35,6 +35,7 @@ async function api(request, env, url) {
   if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
   if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account);
   if (path === '/api/push' || path.startsWith('/api/push/')) return pushApi(request, env, path, method, account);
+  if (path === '/api/match' || path.startsWith('/api/match/')) return matchApi(request, env, path, method, account);
   // 以下（含自行解除 LINE 綁定）僅限幹部；各功能另以 requirePermission() 檢查功能權限。隊員本人 API 須放在此行之前並檢查本人身分。
   requireStaff(account);
   if (path === '/api/line-login/unlink' && method === 'POST') {
@@ -127,7 +128,7 @@ export default {
   // Cron Trigger（wrangler.jsonc）：共用排程通知（預設停用），以及中斷的賽務資料清除、R2 刪除與內容翻譯的重試、到期通知的每日清除、練習隔天中午自動完成出席。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
   async scheduled(event, bindings, ctx) {
     const env = ctx ? { ...bindings, waitUntil: promise => ctx.waitUntil(promise) } : bindings;
-    const results = await Promise.allSettled([runScheduledNotices(env), runRaceDataClears(env), runTranslations(env), clearExpiredNotifications(env), autoFinalizeAttendance(env)]);
+    const results = await Promise.allSettled([runScheduledNotices(env), runRaceDataClears(env), runTranslations(env), clearExpiredNotifications(env), autoFinalizeAttendance(env), flushMatchPhotos(env)]);
     for (const { reason } of results) if (reason) throw reason;
   },
   async fetch(request, bindings, ctx) {

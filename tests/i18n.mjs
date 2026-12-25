@@ -28,7 +28,7 @@ for (const [key, values] of Object.entries(texts)) {
   });
 }
 assert.deepEqual(problems, [], '五個語言都有相同的 key、參數與標籤');
-const used = new Set([...keys.front, ...keys.admin, ...keys.server]);
+const used = new Set([...keys.front, ...keys.admin, ...keys.server, ...keys.match]);
 assert.deepEqual(Object.keys(texts).filter(key => !used.has(key)), [], '沒有用不到的翻譯；不再使用時一併刪除');
 assert.deepEqual([...used].filter(key => !texts[key]), [], '程式使用的 key 都有翻譯');
 for (const file of readdirSync(root + '/i18n').filter(name => name !== 'languages.json')) {
@@ -40,7 +40,7 @@ for (const file of readdirSync(root + '/i18n').filter(name => name !== 'language
 const fixed = [/defaultRaceDivisions = /, /<datalist id="training-venues">/, /name: '報名費'/, /=== '姓名'/, / 副本'/, /const venues = /, /\|\| '排船測試'/, /範例晨船|範例午船|大競速|虛構|百齡碼頭|左重|左>右|左<右/];
 const parsers = ['modules/dispatch/table.js', 'shared/i18n-core.js'];
 const withoutComments = source => source.replace(/\/\*.*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
-const { styles: _styles, serviceWorkerScript: _worker, ...pages } = manifest.assets;
+const { styles: _styles, matchStyles: _matchStyles, serviceWorkerScript: _worker, ...pages } = manifest.assets;
 for (const file of new Set(Object.values(pages).flat())) {
   if (parsers.includes(file)) continue;
   const left = withoutComments(read(file)).split('\n').filter(line => /[\u3400-\u9fff]/.test(line) && !fixed.some(pattern => pattern.test(line)));

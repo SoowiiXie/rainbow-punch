@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0044_account_avatar.sql`，共 51 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0045_match.sql`，共 58 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -45,6 +45,15 @@ erDiagram
   seasons ||--o| fee_seasons : season_id
   dispatch_members ||--o| line_bindings : member_id
   member_claim_links |o--o{ line_registrations : claim_id
+  accounts |o--o| match_access : account_id
+  accounts ||--o{ match_hidden : account_id
+  accounts ||--o{ match_hidden : target_id
+  match_profiles ||--o{ match_pairs : high_id
+  match_profiles ||--o{ match_pairs : low_id
+  match_profiles |o--o| match_photos : account_id
+  accounts |o--o| match_profiles : account_id
+  match_profiles ||--o{ match_swipes : account_id
+  match_profiles ||--o{ match_swipes : target_id
   accounts |o--o{ member_claim_links : account_id
   dispatch_members ||--o{ member_claim_links : member_id
   dispatch_members ||--o| member_profiles : member_id
@@ -79,7 +88,7 @@ erDiagram
   accounts ||--o{ sessions : account_id
 ```
 
-沒有外鍵的資料表：`audit_log`、`login_limits`、`notice_categories`、`river_cameras`、`site_settings`。
+沒有外鍵的資料表：`audit_log`、`login_limits`、`match_settings`、`notice_categories`、`river_cameras`、`site_settings`。
 
 ## 1. 帳號、登入與權限
 
@@ -783,7 +792,74 @@ erDiagram
 | --- | --- | --- |
 | `content_translations` | activity_id → activities.id（CASCADE）<br>notice_id → notices.id（CASCADE）<br>requested_by → accounts.id（SET NULL） | 索引（next_attempt_at），部分索引<br>唯一（notice_id, language）<br>唯一（activity_id, language） |
 
-## 10. 通知、設定、河道與稽核
+## 10. 配對
+
+負責人：阿水。
+
+```mermaid
+erDiagram
+  match_settings {
+    integer id PK
+    text mode
+  }
+  match_access {
+    text account_id PK, FK
+  }
+  match_profiles {
+    text account_id PK, FK
+    text ref UK
+    text label "可空"
+    integer show_weight
+    text photo
+    integer share_line
+    integer share_instagram
+    text consented_at
+    text reset_on "可空"
+    text updated_at
+  }
+  match_photos {
+    text object_key PK
+    text account_id FK, UK "可空"
+    text content_type
+    integer size
+    text created_at
+  }
+  match_swipes {
+    text account_id PK, FK
+    text target_id PK, FK
+    integer liked
+    text created_at
+  }
+  match_pairs {
+    text low_id PK, FK
+    text high_id PK, FK
+    text id UK
+    text created_at
+  }
+  match_hidden {
+    text account_id PK, FK
+    text target_id PK, FK
+    text reason
+    text created_at
+  }
+  match_profiles |o--o| match_photos : account_id
+  match_profiles ||--o{ match_swipes : account_id
+  match_profiles ||--o{ match_swipes : target_id
+  match_profiles ||--o{ match_pairs : high_id
+  match_profiles ||--o{ match_pairs : low_id
+```
+
+| 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
+| --- | --- | --- |
+| `match_settings` | — | — |
+| `match_access` | account_id → accounts.id（CASCADE） | — |
+| `match_profiles` | account_id → accounts.id（CASCADE） | 唯一（ref） |
+| `match_photos` | account_id → match_profiles.account_id（SET NULL） | 唯一（account_id） |
+| `match_swipes` | account_id → match_profiles.account_id（CASCADE）<br>target_id → match_profiles.account_id（CASCADE） | 索引（target_id） |
+| `match_pairs` | high_id → match_profiles.account_id（CASCADE）<br>low_id → match_profiles.account_id（CASCADE） | 索引（high_id）<br>唯一（id） |
+| `match_hidden` | account_id → accounts.id（CASCADE）<br>target_id → accounts.id（CASCADE） | 索引（target_id） |
+
+## 11. 通知、設定、河道與稽核
 
 負責人：阿水。
 

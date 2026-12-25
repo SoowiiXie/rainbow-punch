@@ -28,15 +28,18 @@ function pick(texts, keys, index) {
 function buildI18n(root, manifest) {
   const { languages, texts } = readTexts(root);
   const read = paths => paths.map(path => readFileSync(root + '/' + path, 'utf8')).join('\n');
-  const { styles, serviceWorkerScript, adminScript, dispatchScript, tableScript, ...pages } = manifest.assets;
+  const { styles, serviceWorkerScript, adminScript, dispatchScript, tableScript, matchScript, matchStyles, ...pages } = manifest.assets;
   const front = usedKeys(read(Object.values(pages).flat()));
   const admin = new Set([...usedKeys(read([...adminScript, ...dispatchScript, ...tableScript]))].filter(key => !front.has(key)));
+  // 只給開放的人的文字，不放進任何人都能下載的翻譯檔（modules/match/page.js 送出）。
+  const match = new Set([...usedKeys(read(matchScript))].filter(key => !front.has(key)));
   const server = usedKeys(read(manifest.server));
   const runtime = read(['shared/i18n-core.js', 'shared/i18n-client.js']);
   const asset = source => ({ hash: createHash('sha256').update(source).digest('hex').slice(0, 12), source });
   const load = (language, keys, index) => 'i18nLoad(' + JSON.stringify(language) + ', ' + JSON.stringify(pick(texts, keys, index)) + ');\n';
   return {
-    keys: { front, admin, server }, texts, languages,
+    keys: { front, admin, server, match }, texts, languages,
+    matchTexts: Object.fromEntries(languages.map((language, index) => [language.code, load(language, match, index)])),
     serverTexts: Object.fromEntries(languages.map(({ code }, index) => [code, JSON.stringify(pick(texts, server, index))])),
     assets: Object.fromEntries(languages.map((language, index) => [language.code, {
       front: asset(runtime + '\n' + load(language, front, index)), admin: asset(load(language, admin, index)) }])),

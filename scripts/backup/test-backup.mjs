@@ -23,7 +23,7 @@ const now = '2026-01-01T00:00:00.000Z', salt = '00112233445566778899aabbccddeeff
 const password = 'synthetic-only-password';
 const hash = `pbkdf2-sha256$100000$${salt}$${pbkdf2Sync(password, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex')}`;
 const bytes = text => Buffer.from('synthetic object ' + text);
-const keys = { front: 'race-attachments/members/front.png', photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png' };
+const keys = { front: 'race-attachments/members/front.png', photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png', match: 'match-photos/e.jpg' };
 const sql = [
   `INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('a1','drill','演練 O''Hara','super',1,'${hash}',0)`,
   `INSERT INTO account_roles VALUES ('a1','captain')`,
@@ -85,6 +85,14 @@ const sql = [
   `INSERT INTO fee_entries(fee_id,member_id,amount_override,review_reason,created_at,updated_at,paid_at,paid_amount) VALUES ('i2','m1',0,'cancelled','${now}','${now}','${now}',2400)`,
   `INSERT INTO fee_entry_changes(fee_id,member_id,previous_amount,next_amount,reason,detail,paid,changed_at,actor_account_id) VALUES ('i2','m1',2400,0,'registration','四人房',1,'${now}','a1')`,
   `INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('a1','sub-synthetic','${now}')`,
+  `INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('a2','drill-2','','member',1,'${hash}',0)`,
+  `UPDATE match_settings SET mode='listed'`,
+  `INSERT INTO match_access VALUES ('a1')`,
+  `INSERT INTO match_profiles(account_id,ref,label,show_weight,photo,share_line,share_instagram,consented_at,reset_on,updated_at) VALUES ('a1','ref-1','L>R',1,'upload',1,0,'${now}','2026-01-01','${now}'),('a2','ref-2',NULL,0,'none',0,0,'${now}',NULL,'${now}')`,
+  `INSERT INTO match_photos(object_key,account_id,content_type,size,created_at) VALUES ('${keys.match}','a1','image/jpeg',${bytes('match').length},'${now}'),('match-photos/gone.jpg',NULL,'image/jpeg',9,'${now}')`,
+  `INSERT INTO match_swipes VALUES ('a1','a2',1,'${now}'),('a2','a1',1,'${now}')`,
+  `INSERT INTO match_pairs VALUES ('a1','a2','pair-1','${now}')`,
+  `INSERT INTO match_hidden VALUES ('a2','a1','unmatch','${now}')`,
 ];
 
 try {
@@ -124,8 +132,8 @@ try {
   const objects = dir => manifest(dir).objects.map(item => [item.key, item.type, item.sha256]).sort();
   assert.deepEqual(objects(second), objects(first));
   assert.deepEqual(objects(first).map(item => item[0]), Object.values(keys).sort());
-  assert.equal(referencedObjects(b.db).length, 6);
-  console.log(`通過：${a.names.length} 個資料表的欄位、索引、外鍵、資料列與 5 個附件往返一致，密碼雜湊保留。`);
+  assert.equal(referencedObjects(b.db).length, 8);
+  console.log(`通過：${a.names.length} 個資料表的欄位、索引、外鍵、資料列與 6 個附件往返一致，密碼雜湊保留。`);
 
   // 驗證必須能發現缺檔、毀損、不一致。
   const broken = (label, pattern, damage) => {

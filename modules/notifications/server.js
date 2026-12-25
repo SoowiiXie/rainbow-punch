@@ -45,6 +45,7 @@ async function notificationCountApi(request, env) {
   if (!account || account.must_change) return json({ signed_in: false });
   const { name, picture } = await accountHeader(env.DB, account);
   return json({ signed_in: true, viewer: viewerOf(account), name, ...(picture ? { picture } : {}), unread: await unreadCount(env.DB, account.id), realtime: Boolean(env.REALTIME),
+    ...(await matchMode(env.DB, account) ? { match: true } : {}), // 只有開放的人才多這一欄，見 modules/match/README.md
     // 這次登入的代號，前端用來判斷是否需要重新確認裝置訂閱；不能用來登入。
     session: account.token_hash.slice(0, 16) });
 }

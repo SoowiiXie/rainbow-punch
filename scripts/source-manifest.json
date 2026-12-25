@@ -87,6 +87,9 @@
     "modules/line/server.js",
     "modules/line/personal.js",
     "modules/line/attendance.js",
+    "modules/match/photo.js",
+    "modules/match/server.js",
+    "modules/match/page.js",
     "shared/page-shell.js",
     "modules/notices/public.js",
     "shared/layout.js",
@@ -203,6 +206,12 @@
       "modules/members/privacy.js",
       "modules/members/nationality.js",
       "modules/members/client.js"
+    ],
+    "matchScript": [
+      "modules/match/client.js"
+    ],
+    "matchStyles": [
+      "modules/match/match.css"
     ]
   }
 }

@@ -1,0 +1,352 @@
+// 配對：開放範圍、資格、標籤過濾、同時互滑、不洩漏、解除、隱藏、重滑、退出、照片與停用。全部為合成資料。
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+
+const RealDate = Date;
+let clock = RealDate.parse('2027-01-04T10:00:00+08:00');
+globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [clock++])); } static now() { return clock++; } };
+const root = new URL('../', import.meta.url);
+const { default: worker } = await import('data:text/javascript;base64,' + readFileSync(new URL('dist/server/index.js', root)).toString('base64'));
+const db = new DatabaseSync(':memory:');
+db.exec('PRAGMA foreign_keys=ON');
+const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
+const all = (query, ...args) => db.prepare(query).all(...args).map(item => ({ ...item }));
+const count = table => row('SELECT count(*) AS n FROM ' + table).n;
+let beforeBatch = null; // 在下一個交易前插入「別人剛好做了什麼」
+const statement = (query, args = []) => {
+  const run = () => {
+    const handle = db.prepare(query);
+    if (handle.columns().length) return { results: handle.all(...args).map(item => ({ ...item })), meta: { changes: 0 } };
+    return { results: [], meta: { changes: Number(handle.run(...args).changes) } };
+  };
+  return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
+};
+const batch = async statements => {
+  if (beforeBatch) { const action = beforeBatch; beforeBatch = null; await action(); }
+  db.exec('BEGIN');
+  try { const result = statements.map(item => item.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
+};
+const files = new Map();
+let storageDown = false;
+const ATTACHMENTS = { put: async (key, value) => { files.set(key, Buffer.from(value)); }, get: async key => files.has(key) ? { body: files.get(key) } : null,
+  delete: async keys => { if (storageDown) throw new Error('synthetic outage'); for (const key of [keys].flat()) files.delete(key); } };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const fetched = [];
+let lineImage = () => new Response('line-image', { headers: { 'Content-Type': 'image/jpeg' } });
+globalThis.fetch = async url => { fetched.push(String(url)); return lineImage(); };
+const logs = [];
+console.error = (...args) => logs.push(args.join(' '));
+
+// 代號 → [標籤（左右偏好）, 生日, 角色]
+const people = { boss: ['L', '1990-01-01', 'super'], left: ['L', '1990-01-01'], leftish: ['L>R', '1990-01-01'], both: ['both', '1990-01-01'], rightish: ['R>L', '1990-01-01'], right: ['R', '1990-01-01'], blank: ['', '1990-01-01'],
+  young: ['R', '2009-01-05'], eighteen: ['R', '2009-01-04'], unborn: ['R', null], captain: ['R', '1990-01-01', 'super'], staff: ['R', '1990-01-01', 'admin'], outsider: ['R', '1990-01-01'] };
+const names = Object.keys(people);
+const id = name => uuid(names.indexOf(name) + 1);
+const hash = passwordHashOf('synthetic-pass');
+names.forEach((name, index) => {
+  const [preference, birthday, role = 'member'] = people[name];
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,line_contact_id,instagram_account,serial_no) VALUES (?,?,?,?,?,1,'',?,?,?)").run('member-' + name, '真名' + name, '暱稱' + name, 60 + index, preference, 'line-' + name, 'ig-' + name, 900 + index);
+  db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,created_at,updated_at) VALUES (?,'',?,'t','t')").run('member-' + name, birthday);
+  db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(id(name), 'user-' + name, role, hash, 'member-' + name);
+});
+db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,'user-nobody','','member',1,?,0)").run(uuid(99), hash);
+
+const cookies = {};
+async function raw(actor, path, method = 'GET', body) {
+  const headers = new Headers({ 'Sec-Fetch-Site': 'same-origin', Origin: 'https://test.invalid' });
+  if (cookies[actor]) headers.set('Cookie', cookies[actor]);
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers.set('Content-Type', 'application/json');
+  return worker.fetch(new Request('https://test.invalid' + path, { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body) }), env);
+}
+async function call(actor, path, status = 200, body, method = body === undefined ? 'GET' : 'POST') {
+  const response = await raw(actor, path, method, body);
+  const text = await response.text();
+  assert.equal(response.status, status, [actor, method, path, text.slice(0, 400)].join(' '));
+  if (response.headers.has('Set-Cookie')) cookies[actor] = response.headers.get('Set-Cookie').split(';')[0];
+  return text.startsWith('{') ? JSON.parse(text) : text;
+}
+for (const name of [...names, 'nobody']) await call(name, '/api/session', 200, { username: 'user-' + name, password: 'synthetic-pass' });
+db.exec('UPDATE sessions SET expires_at=9999999999999');
+const mode = value => db.prepare('UPDATE match_settings SET mode=?').run(value);
+const open = (...list) => { db.exec('DELETE FROM match_access'); for (const name of list) db.prepare('INSERT INTO match_access VALUES (?)').run(id(name)); };
+const missing = { error: '找不到這個功能。', code: 'common.feature_wasnt_found' };
+
+// ---- 開放範圍：沒開放時與不存在的網址完全相同 ----
+const generic = (await call('captain', '/api/no-such-feature', 404));
+assert.equal(generic.code, 'common.feature_wasnt_found');
+const uuidRef = uuid(77);
+const endpoints = [['GET', ''], ['PUT', '/profile', { consent: true }], ['DELETE', '/profile'], ['GET', '/photo/' + uuidRef], ['POST', '/photo', new FormData()], ['GET', '/cards'], ['POST', '/swipes', { ref: uuidRef, like: true }], ['GET', '/matches'],
+  ['DELETE', '/matches/' + uuidRef], ['POST', '/hide', { ref: uuidRef }], ['POST', '/reset'], ['GET', '/nothing'], ['PATCH', '']];
+const closed = async (who, note) => {
+  for (const [method, path, body] of endpoints) assert.deepEqual(await call(who, '/api/match' + path, 404, body, method), generic, note + ' ' + who + ' ' + method + path);
+  for (const path of ['/match', '/match.js', '/match.css']) assert.ok((await call(who, path, 404)).replaceAll(path.slice(1), 'nope') === await call(who, '/nope', 404), note + ' ' + who + ' ' + path);
+  assert.equal(Object.hasOwn(await call(who, '/api/notifications/count'), 'match'), false, note + ' ' + who);
+};
+const statusKeys = ['signed_in', 'viewer', 'name', 'unread', 'realtime', 'session'];
+const pages = {};
+for (const who of ['left', 'captain']) pages[who] = await Promise.all(['/home', '/official', '/members', '/api/session', '/api/me/home'].map(path => call(who, path)));
+assert.deepEqual(row('SELECT * FROM match_settings'), { id: 1, mode: 'off' }, '預設關閉');
+open('boss');
+for (const who of ['boss', 'left', 'captain', 'staff', 'nobody']) await closed(who, '關閉');
+mode('listed');
+for (const who of ['left', 'captain', 'staff', 'nobody']) await closed(who, '指定帳號'); // captain 也是超管，沒有例外
+assert.equal((await call(null, '/api/match', 401)).code, 'common.log_in_first', '未登入與其他 API 相同');
+assert.deepEqual(await call(null, '/api/notifications/count'), { signed_in: false });
+await call(null, '/match', 404);
+for (const who of ['left', 'captain']) {
+  assert.deepEqual(Object.keys(await call(who, '/api/notifications/count')), statusKeys, '登入狀態 API 沒有多任何欄位');
+  assert.deepEqual(await Promise.all(['/home', '/official', '/members', '/api/session', '/api/me/home'].map(path => call(who, path))), pages[who], '選單、頁面與登入資料完全沒變');
+}
+assert.deepEqual(await call('boss', '/api/notifications/count').then(({ match, ...rest }) => [match, Object.keys(rest)]), [true, statusKeys]);
+assert.match(await call('boss', '/match'), /src="\/match\.js"[\s\S]*<h1>左右為男<\/h1>/);
+assert.match(await call('boss', '/match.js'), /i18nLoad\([\s\S]*match-app/);
+await call('boss', '/match.css');
+// 所有人都能下載的檔案不得出現功能名稱、網址或文字代號。
+for (const path of ['/i18n/zh-TW/front.js', '/i18n/en/front.js', '/i18n/zh-TW/admin.js', '/navigation.js', '/notifications.js', '/members.js', '/home.js', '/admin.js', '/site.css', '/sw.js', '/official', '/home'])
+  assert.doesNotMatch(await call('left', path), /左右為男|Left or Right|\/match\b|match\.(?:title|coming)|match-page|配對/, path);
+
+// ---- 加入：自願、同意、年滿 18 歲 ----
+const first = await call('boss', '/api/match');
+assert.deepEqual(first, { demo: true, joined: false, eligible: true, reason: null, nickname: '暱稱boss', weight: 60, suggested_label: 'L', available: { line_photo: false, line: true, instagram: true }, profile: null });
+assert.equal(count('match_profiles'), 0, '預設沒有人，查看不會加入');
+for (const path of ['/cards', '/matches']) await call('boss', '/api/match' + path, 409);
+await call('boss', '/api/match/swipes', 409, { ref: uuidRef, like: true });
+for (const body of [{}, { consent: false }, { consent: 'yes' }, { consent: true, label: 'X' }, { consent: true, show_weight: 1 }, { consent: true, photo: 'race' }]) await call('boss', '/api/match/profile', 400, body, 'PUT');
+for (const photo of ['line', 'upload']) await call('boss', '/api/match/profile', 409, { consent: true, photo }, 'PUT');
+assert.equal(count('match_profiles'), 0);
+mode('all');
+assert.equal((await call('left', '/api/match')).demo, false, 'demo 只在指定帳號模式');
+await closed('nobody', '全部隊員：沒有連結隊員的帳號');
+const join = (who, body = {}) => call(who, '/api/match/profile', 200, { consent: true, ...body }, 'PUT');
+for (const [who, reason] of [['young', 'age'], ['unborn', 'birthday']]) {
+  assert.deepEqual([(await call(who, '/api/match')).eligible, (await call(who, '/api/match')).reason], [false, reason]);
+  assert.equal((await call(who, '/api/match/profile', 403, { consent: true }, 'PUT')).code, { age: 'match.need_adult', birthday: 'match.need_birthday' }[reason]);
+}
+assert.equal(count('match_profiles'), 0, '未滿 18 歲與未填生日都不能加入');
+const joined = {};
+for (const who of ['left', 'leftish', 'both', 'rightish', 'right', 'blank', 'eighteen']) joined[who] = (await join(who)).profile;
+assert.equal(joined.eighteen.label, 'R', '生日當天滿 18 歲可以加入');
+assert.deepEqual(Object.values(joined).slice(0, 6).map(profile => profile.label), ['L', 'L>R', 'both', 'R>L', 'R', null], '標籤以左右偏好預填，空白不顯示');
+assert.ok(all('SELECT consented_at FROM match_profiles').every(item => item.consented_at.startsWith('2027-01-04')), '記錄同意時間');
+assert.deepEqual([joined.left.photo, joined.left.share_line, joined.left.share_instagram, joined.left.show_weight], ['none', false, false, true]);
+assert.equal((await call('left', '/api/match/profile', 400, { consent: false }, 'PUT')).code, 'match.consent_required');
+
+// ---- 卡片：欄位、標籤過濾 ----
+const cards = async who => (await call(who, '/api/match/cards')).cards;
+const seen = async who => (await cards(who)).map(card => card.nickname.slice(2)).sort();
+const refOf = name => row('SELECT ref FROM match_profiles WHERE account_id=?', id(name))?.ref;
+assert.deepEqual((await cards('left')).find(card => card.nickname === '暱稱right'), { ref: refOf('right'), nickname: '暱稱right', label: 'R', weight: 65, photo_url: null });
+await call('eighteen', '/api/match/profile', 200, undefined, 'DELETE');
+assert.deepEqual(await seen('left'), ['blank', 'both', 'leftish', 'right', 'rightish']);
+assert.deepEqual(await seen('both'), ['blank', 'left', 'leftish', 'right', 'rightish'], '不分看得到所有人');
+assert.deepEqual(await seen('blank'), ['both', 'left', 'leftish', 'right', 'rightish'], '不顯示標籤的人不過濾');
+await join('leftish', { label: 'L' });
+assert.deepEqual(await seen('left'), ['blank', 'both', 'right', 'rightish'], '純左不配純左');
+await join('rightish', { label: 'R' });
+assert.deepEqual(await seen('right'), ['blank', 'both', 'left', 'leftish'], '純右不配純右');
+await join('leftish', { label: null });
+assert.ok((await seen('left')).includes('leftish'));
+assert.equal((await cards('left')).find(card => card.nickname === '暱稱leftish').label, null);
+assert.equal(row("SELECT preference FROM dispatch_members WHERE id='member-leftish'").preference, 'L>R', '不改隊員主檔');
+await join('right', { show_weight: false });
+assert.deepEqual((await cards('left')).find(card => card.nickname === '暱稱right'), { ref: refOf('right'), nickname: '暱稱right', label: 'R', photo_url: null }, '關閉體重後整個欄位不回傳');
+db.exec("UPDATE dispatch_members SET weight=NULL WHERE id='member-rightish'");
+assert.deepEqual(Object.keys((await cards('left')).find(card => card.nickname === '暱稱rightish')), ['ref', 'nickname', 'label', 'photo_url'], '沒填與沒開放無法分辨');
+const leak = JSON.stringify([await cards('left'), await call('left', '/api/match')]);
+for (const secret of ['真名', 'member-', '900', '1990', id('right'), 'line-', 'ig-']) assert.ok(!leak.includes(secret), '卡片不含 ' + secret);
+
+// ---- 滑卡：不透露、同時互滑 ----
+const swipe = (who, target, like = true, status = 200) => call(who, '/api/match/swipes', status, { ref: refOf(target), like });
+const notices = who => all("SELECT type,title,body,target_url FROM notifications WHERE account_id=? AND type='message.new'", id(who));
+const nothing = { matched: false, match: null };
+assert.deepEqual(await swipe('right', 'left', false), nothing);
+const plain = await call('left', '/api/match/cards');
+assert.deepEqual(await swipe('left', 'right'), nothing, '被拒絕與還沒滑過，回應相同');
+assert.deepEqual(await swipe('left', 'both'), nothing);
+assert.ok(plain.cards.some(card => card.nickname === '暱稱right'), '拒絕我的人仍照常出現');
+assert.ok(!(await seen('left')).includes('both'), '滑過的不再出現');
+assert.deepEqual(notices('both'), [], '單方面喜歡不通知');
+assert.deepEqual((await cards('both')).find(card => card.nickname === '暱稱left'), { ref: refOf('left'), nickname: '暱稱left', label: 'L', weight: 61, photo_url: null }, '不透露誰滑過你');
+await swipe('left', 'both', false);
+assert.equal(row('SELECT liked FROM match_swipes WHERE account_id=? AND target_id=?', id('left'), id('both')).liked, 1, '重複送出不改變原本的選擇');
+await join('left', { share_line: true });
+await join('both', { share_line: false, share_instagram: true });
+// 同時互滑：both 的交易送出前，另一個請求與 left 的重送搶先完成。
+const race = [];
+beforeBatch = async () => { race.push(await swipe('both', 'left'), await swipe('left', 'both')); };
+race.push(await swipe('both', 'left'));
+assert.deepEqual(race.map(result => result.matched), [true, true, true]);
+assert.equal(count('match_pairs'), 1, '只成立一次');
+const parallel = await Promise.all([swipe('left', 'rightish'), swipe('rightish', 'left'), swipe('left', 'rightish'), swipe('rightish', 'left')]);
+assert.ok(parallel.some(result => result.matched));
+assert.equal(count('match_pairs'), 2);
+assert.deepEqual(race[2].match, { ref: refOf('left'), nickname: '暱稱left', photo_url: null, line: 'line-left' }, '只給對方勾選的聯絡方式');
+assert.deepEqual((await call('left', '/api/match/matches')).matches, [{ ref: refOf('rightish'), nickname: '暱稱rightish', photo_url: null }, { ref: refOf('both'), nickname: '暱稱both', photo_url: null, instagram: 'ig-both' }]);
+await join('both', { share_instagram: false });
+assert.ok(!JSON.stringify(await call('left', '/api/match/matches')).includes('ig-both'), '配對後才關閉也立即生效');
+await join('both', { share_instagram: true });
+for (const [who, amount] of [['both', 1], ['rightish', 1], ['left', 2]]) assert.deepEqual(notices(who), Array(amount).fill({ type: 'message.new', title: '你有一則新消息', body: '', target_url: '/home' }), who + ' 每次配對各一則通用通知');
+
+// ---- 拿別人的 ref、不存在的 ref ----
+const gone = await call('left', '/api/match/swipes', 404, { ref: uuidRef, like: true });
+assert.equal(gone.code, 'match.no_longer_available');
+for (const ref of [refOf('left'), 'member-right', '', id('right')]) assert.deepEqual(await call('left', '/api/match/swipes', 404, { ref, like: true }), gone, '自己、隊員編號、帳號編號都一樣');
+await join('leftish', { label: 'L' });
+assert.deepEqual(await swipe('left', 'leftish', true, 404), gone, '標籤不合的人不能用 ref 直接滑');
+assert.deepEqual(await call('blank', '/api/match/matches/' + refOf('left'), 404, undefined, 'DELETE'), gone, '不能解除別人的配對');
+assert.equal(count('match_pairs'), 2);
+await call('left', '/api/match/swipes', 400, { ref: refOf('blank') });
+
+// ---- 照片：移除中繼資料、逐次驗權 ----
+const segment = (marker, data) => Buffer.concat([Buffer.from([0xFF, marker, (data.length + 2) >> 8, (data.length + 2) & 255]), data]);
+const exif = Buffer.concat([Buffer.from('Exif\0\0MM\0*\0\0\0\x08\0\x02', 'latin1'), Buffer.from([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]), Buffer.from('GPS-SECRET')]);
+const jpeg = Buffer.concat([Buffer.from([0xFF, 0xD8]), segment(0xE0, Buffer.from('JFIF\0')), segment(0xE1, exif), segment(0xE2, Buffer.from('MPF\0MPF-SECRET')), segment(0xE2, Buffer.from('ICC_PROFILE\0color')), segment(0xFE, Buffer.from('NOTE-SECRET')), segment(0xDB, Buffer.alloc(65)),
+  segment(0xDA, Buffer.alloc(8)), Buffer.from([1, 2, 0xFF, 0, 3, 0xFF, 0xD0, 4]), Buffer.from([0xFF, 0xD9]), Buffer.from('TRAILER-SECRET')]);
+const chunk = (type, data) => { const size = Buffer.alloc(4); size.writeUInt32BE(data.length); return Buffer.concat([size, Buffer.from(type), data, Buffer.alloc(4)]); };
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), chunk('IHDR', Buffer.alloc(13)), chunk('eXIf', Buffer.from('GPS-SECRET')), chunk('tEXt', Buffer.from('NOTE-SECRET')), chunk('IDAT', Buffer.from('pixels')), chunk('IEND', Buffer.alloc(0)), Buffer.from('TRAILER-SECRET')]);
+const upload = (who, bytes, type = 'image/jpeg', status = 201) => { const form = new FormData(); form.set('file', new Blob([bytes], { type }), '本人真名.jpg'); return call(who, '/api/match/photo', status, form); };
+await upload('eighteen', jpeg, 'image/jpeg', 409);
+for (const [bytes, type] of [[Buffer.from('%PDF-1'), 'application/pdf'], [Buffer.from('<svg/>'), 'image/svg+xml'], [Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 200]), 'image/jpeg'], [png.subarray(0, 40), 'image/png'], [png, 'image/jpeg']]) await upload('right', bytes, type, 400);
+assert.deepEqual([files.size, count('match_photos')], [0, 0], '不合格的檔案不留下任何東西');
+const uploaded = (await upload('right', jpeg)).profile;
+assert.equal(uploaded.photo, 'upload');
+const [[key, stored]] = files;
+assert.match(key, /^match-photos\/[a-f0-9-]{36}\.jpg$/);
+assert.ok(!key.includes(id('right')) && !stored.includes('SECRET'), '不存拍攝地點、註解與檔尾內容');
+assert.ok(stored.includes('ICC_PROFILE') && stored.includes(Buffer.from([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6])), '保留色彩與方向');
+assert.ok(stored.subarray(-10).equals(Buffer.from([1, 2, 0xFF, 0, 3, 0xFF, 0xD0, 4, 0xFF, 0xD9])), '影像資料不變');
+const photo = async (who, target, status = 200) => { const response = await raw(who, '/api/match/photo/' + refOf(target)); assert.equal(response.status, status, who + ' 看 ' + target); return response; };
+const own = await photo('right', 'right');
+assert.deepEqual([own.headers.get('Content-Type'), own.headers.get('Cache-Control'), own.headers.get('Content-Security-Policy')], ['image/jpeg', 'no-store', 'sandbox']);
+assert.equal((await cards('blank')).find(card => card.nickname === '暱稱right').photo_url.split('?')[0], '/api/match/photo/' + refOf('right'));
+await photo('blank', 'right');
+await photo('rightish', 'right', 404); // 都是純右，互相看不到
+await photo('left', 'right', 404); // 滑過但沒配對
+await call('eighteen', '/api/match/photo/' + refOf('right'), 409);
+await upload('right', png, 'image/png');
+assert.deepEqual([files.size, count('match_photos')], [1, 1], '換照片後舊檔立即刪除');
+assert.ok(![...files.values()][0].includes('SECRET'));
+db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at,line_picture) VALUES (?,'U-both','t','https://profile.line-scdn.net/synthetic')").run(id('both'));
+await join('both', { photo: 'line' });
+assert.equal(await (await photo('left', 'both')).text(), 'line-image', '已配對的人看得到');
+assert.deepEqual(fetched, ['https://profile.line-scdn.net/synthetic']);
+assert.ok(!JSON.stringify([await call('left', '/api/match/matches'), await cards('blank')]).includes('line-scdn'), '不把 LINE 圖床網址交給別人');
+lineImage = () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } });
+await photo('left', 'both', 404);
+// 改用其他照片後，上傳的檔案刪除；R2 失敗由排程重試。
+storageDown = true;
+await join('right', { photo: 'none' });
+assert.deepEqual([files.size, count('match_photos')], [1, 1]);
+await photo('blank', 'right', 404);
+storageDown = false;
+const cron = () => worker.scheduled({}, env, { waitUntil: () => {} });
+await cron();
+assert.equal(files.size, 1, '一小時內可能是正在上傳的檔案，先不動');
+clock += 2 * 3600000;
+await cron();
+assert.deepEqual([files.size, count('match_photos')], [0, 0], '排程補刪');
+
+// ---- 解除配對、不想看到他：雙向永久，清空重滑與退出再加入後仍有效 ----
+await call('left', '/api/match/matches/' + refOf('rightish'), 200, undefined, 'DELETE');
+assert.deepEqual([(await call('left', '/api/match/matches')).matches.length, (await call('rightish', '/api/match/matches')).matches.length], [1, 0]);
+for (const [a, b] of [['left', 'rightish'], ['rightish', 'left']]) {
+  assert.deepEqual(await swipe(a, b, true, 404), gone, '解除後雙方都不能再滑');
+  assert.ok(!(await seen(a)).includes(b), '解除後不再遇到');
+}
+await call('rightish', '/api/match/matches/' + refOf('left'), 404, undefined, 'DELETE');
+const before = count('notifications');
+await call('left', '/api/match/hide', 200, { ref: refOf('both') });
+await call('left', '/api/match/hide', 404, { ref: refOf('both') });
+await call('blank', '/api/match/hide', 200, { ref: refOf('right') });
+assert.equal(count('notifications'), before, '解除與隱藏都不通知');
+assert.deepEqual([(await call('left', '/api/match/matches')).matches, (await call('both', '/api/match/matches')).matches], [[], []]);
+assert.ok(!(await seen('both')).includes('left') && !(await seen('right')).includes('blank') && !(await seen('blank')).includes('right'), '雙向隱藏');
+assert.deepEqual(all('SELECT reason FROM match_hidden ORDER BY created_at').map(item => item.reason), ['unmatch', 'unmatch', 'hide'], '已配對時按不想看到他，同時解除配對');
+assert.deepEqual(await swipe('both', 'left', true, 404), gone);
+await photo('left', 'both', 404);
+
+// ---- 清空重滑：每天一次 ----
+await swipe('left', 'blank'); await swipe('blank', 'left');
+assert.equal((await call('left', '/api/match')).profile.next_reset_at, null);
+const midnight = '2027-01-04T16:00:00.000Z';
+assert.deepEqual(await call('left', '/api/match/reset', 200, undefined, 'POST'), { ok: true, next_at: midnight });
+assert.equal((await call('left', '/api/match')).profile.next_reset_at, midnight);
+assert.deepEqual(await seen('left'), ['right'], '重新出現；已配對（blank）、已隱藏（both）、已解除（rightish）都不受影響');
+assert.equal((await call('left', '/api/match/matches')).matches.length, 1);
+const again = await call('left', '/api/match/reset', 429, {});
+assert.deepEqual([again.code, again.next_at], ['match.reset_once_a_day', midnight]);
+clock = RealDate.parse('2027-01-04T23:59:50+08:00');
+await call('left', '/api/match/reset', 429, {});
+clock = RealDate.parse('2027-01-05T00:00:00+08:00');
+await call('left', '/api/match/reset', 200, {});
+
+// ---- 停用、變成未滿 18 歲、關閉功能 ----
+db.prepare('UPDATE accounts SET active=0 WHERE id=?').run(id('blank'));
+assert.deepEqual((await call('left', '/api/match/matches')).matches, [], '停用帳號不再出現在配對');
+assert.ok(!(await seen('both')).includes('blank'));
+await photo('left', 'blank', 404);
+db.prepare('UPDATE accounts SET active=1 WHERE id=?').run(id('blank'));
+db.exec("UPDATE dispatch_members SET active=0 WHERE id='member-blank'");
+assert.deepEqual((await call('left', '/api/match/matches')).matches, [], '停用隊員也不出現');
+await closed('blank', '停用隊員');
+db.exec("UPDATE dispatch_members SET active=1 WHERE id='member-blank'");
+db.exec("UPDATE member_profiles SET birthday='2015-01-01' WHERE member_id='member-right'");
+assert.ok(!(await seen('left')).includes('right'), '生日改成未滿 18 歲即不再出現');
+await call('right', '/api/match/cards', 403);
+db.exec("UPDATE member_profiles SET birthday=NULL WHERE member_id='member-right'");
+assert.ok((await seen('left')).includes('right'), '加入後生日因賽務資料清除而空白，不影響已通過的檢查');
+mode('listed'); open('boss', 'left');
+assert.deepEqual([await seen('left'), (await call('left', '/api/match/matches')).matches], [[], []], '縮小開放範圍後，沒開放的人也不再出現');
+mode('all');
+assert.equal((await call('left', '/api/match/matches')).matches.length, 1, '資料保留，重新開放後恢復');
+
+// ---- 後台、操作紀錄、匯出、MCP ----
+assert.equal(count("audit_log WHERE action LIKE '%match%' OR detail LIKE '%match%' OR target LIKE '%match%'"), 0, '不寫操作紀錄');
+for (const path of ['/api/admin/export', '/api/admin/accounts', '/api/admin/audit', '/api/admin/member-profiles']) assert.doesNotMatch(JSON.stringify(await call('captain', path)), /match_|"match|左右為男|message\.new/, path);
+for (const file of readdirSync(new URL('modules/', root), { recursive: true }).filter(name => name.endsWith('.js') && !name.startsWith('match/')).map(name => 'modules/' + name).concat('mcp/server.js', 'mcp/schema.js'))
+  assert.doesNotMatch(readFileSync(new URL(file, root), 'utf8'), /match_(?:profiles|swipes|pairs|hidden|photos|access|settings)/, file + ' 不得讀取配對資料');
+assert.ok(logs.every(line => !names.some(name => line.includes(id(name)) || line.includes(refOf(name) ?? '不存在'))), '錯誤紀錄不含帳號與 ref');
+
+// ---- 退出：全部清空 ----
+await upload('left', jpeg);
+const old = refOf('left');
+await swipe('left', 'right'); await swipe('right', 'left', false);
+const kept = all('SELECT * FROM match_hidden WHERE NOT (account_id=? AND reason=?)', id('left'), 'hide');
+const others = count('match_profiles');
+beforeBatch = null;
+assert.deepEqual((await call('left', '/api/match/profile', 200, undefined, 'DELETE')).profile, null);
+assert.deepEqual([count('match_profiles'), files.size, count('match_photos')], [others - 1, 0, 0]);
+assert.deepEqual(all('SELECT * FROM match_hidden'), kept, '別人按的不想看到他與解除紀錄保留');
+for (const [table, ...columns] of [['match_swipes', 'account_id', 'target_id'], ['match_pairs', 'low_id', 'high_id']]) for (const column of columns)
+  assert.equal(count(`${table} WHERE ${column}='${id('left')}'`), 0, table + ' 清空');
+assert.deepEqual(notices('left'), []);
+assert.ok(!(await seen('both')).includes('left'));
+assert.deepEqual(await call('both', '/api/match/swipes', 404, { ref: old, like: true }), gone, '舊的 ref 失效');
+await call('left', '/api/match/cards', 409);
+await join('left');
+assert.notEqual(refOf('left'), old, '重新加入換新的 ref');
+assert.equal((await call('left', '/api/match')).profile.photo, 'none');
+// 退出再加入：對方按過不想看到他、解除過配對的，雙方仍看不到。
+assert.deepEqual([(await seen('left')).filter(name => ['both', 'rightish'].includes(name)), (await seen('both')).includes('left'), (await seen('rightish')).includes('left')], [[], false, false], '解除紀錄');
+await join('eighteen', { label: null }); await join('leftish', { label: null });
+await call('eighteen', '/api/match/hide', 200, { ref: refOf('leftish') }); // A＝eighteen，B＝leftish
+await call('leftish', '/api/match/profile', 200, undefined, 'DELETE');
+await join('leftish', { label: null });
+assert.deepEqual([(await seen('eighteen')).includes('leftish'), (await seen('leftish')).includes('eighteen')], [false, false], 'B 退出再加入後，A 看不到 B，B 也看不到 A');
+await call('leftish', '/api/match/reset', 200, {});
+assert.ok(!(await seen('leftish')).includes('eighteen'));
+assert.deepEqual(await swipe('leftish', 'eighteen', true, 404), gone);
+await photo('leftish', 'eighteen', 404);
+// 上傳途中退出：檔案不留。
+const put = ATTACHMENTS.put;
+ATTACHMENTS.put = async (...args) => { await put(...args); await call('left', '/api/match/profile', 200, undefined, 'DELETE'); };
+await upload('left', jpeg, 'image/jpeg', 409);
+ATTACHMENTS.put = put;
+assert.deepEqual([files.size, count('match_photos')], [0, 0]);
+assert.deepEqual(all('PRAGMA foreign_key_check'), []);
+console.log('通過：配對的開放範圍、年齡、標籤過濾、同時互滑、不洩漏、照片驗權與中繼資料、解除、隱藏、重滑、停用與退出清空。');
