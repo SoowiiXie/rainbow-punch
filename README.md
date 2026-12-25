@@ -6,7 +6,7 @@
 
 | 版本 Version | 連結 Link | 說明 Notes |
 |---|---|---|
-| **2.3.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.3.0) | 2026/12/25，阿水實作 Grinder 趣味交友、抽早餐與划船路線功能上線 |
+| **2.4.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.4.0) | 2026/12/25，阿水實作 Grinder 趣味交友、抽早餐、划船路線、公告搜尋與意見信箱功能上線 |
 | **2.0.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0) | 2026/12/24，核心功能完成，由阿水使用 GPT 規劃、Claude 開發 |
 | **1.0** | [公開展示站 Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) | 展示帳號列於登入頁；訪客共用合成資料，請勿填寫真實資料 |
 | **1.0** | [原始碼封存 Source release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) | 2026/12/22 封存的 `v1.0.0` 程式碼 |
