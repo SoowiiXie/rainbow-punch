@@ -66,7 +66,7 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 ## 12/25 進度
 
-目前版本 2.2.0，migration 到 0049。
+目前版本 2.3.0，migration 到 0049。
 
 **分工方式**：阿水決定要做什麼；三個 Claude 對話分別負責規劃與驗收、開發（後端、資料庫、LINE）、前端（畫面、手卡）。換成其他 AI 接手時沿用同樣的分工與本文件，規則見 [AGENTS.md](../AGENTS.md)。
 
@@ -135,6 +135,8 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 | 採買 | 新人裝備採買：複選商品、尺寸、數量，統計與 CSV | 見 [activities](../modules/activities/README.md#採買登記0043) | 0043 |
 | 12/24 | 首頁改版、即時出席率、公告通知、本人照片、App 改名 | `408ef45`～`40daef5`，見 [12/24 進度](#1224-進度) | 0044 |
 | 2.1 | Grinder 趣味配對（指定帳號） | `3d4da39`～`8c2fc47`，見 [match](../modules/match/README.md) | 0045～0047 |
+| 2.2 | 抽早餐（網頁與 LINE Bot） | `ba88a60`、`fe4989a`、`1b80122`，見 [breakfast](../modules/breakfast/README.md) | — |
+| 2.3 | 划船路線 | `6e3d183`～`1a68cad`，見 [routes](../modules/routes/README.md) | 0048、0049 |
 
 7-13 的發現、量測與已知上限見 [審查報告](v2-stage7-13-review.md)；12/25 展示見 [Demo 流程](v2-demo-flow.md)。
 
