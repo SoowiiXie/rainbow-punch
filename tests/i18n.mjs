@@ -37,7 +37,7 @@ for (const file of readdirSync(root + '/i18n').filter(name => name !== 'language
 
 // ---- 新增介面文字必須經過 t() 或 msg() ----
 // 會存進資料庫、用來解析試算表，或刻意不翻譯的固定文字；新增前先確認它真的不是介面文字。
-const fixed = [/defaultRaceDivisions = /, /<datalist id="training-venues">/, /name: '報名費'/, /=== '姓名'/, / 副本'/, /const venues = /, /\|\| '排船測試'/, /範例晨船|範例午船|大競速|虛構|百齡碼頭|左重|左>右|左<右/];
+const fixed = [/defaultRaceDivisions = /, /<datalist id="training-venues">/, /name: '報名費'/, /=== '姓名'/, / 副本'/, /const venues = /, /\|\| '排船測試'/, /範例晨船|範例午船|大競速|虛構|百齡碼頭|左重|左>右|左<右/, /map: 'https:.*closedDays: \[/]; // 最後一項是早餐名單的店名與地址
 const parsers = ['modules/dispatch/table.js', 'shared/i18n-core.js'];
 const withoutComments = source => source.replace(/\/\*.*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
 const { styles: _styles, matchStyles: _matchStyles, serviceWorkerScript: _worker, ...pages } = manifest.assets;

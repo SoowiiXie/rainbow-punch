@@ -91,6 +91,8 @@
     "modules/match/bio.js",
     "modules/match/server.js",
     "modules/match/page.js",
+    "modules/breakfast/places.js",
+    "modules/breakfast/page.js",
     "shared/page-shell.js",
     "modules/notices/public.js",
     "shared/layout.js",
@@ -213,6 +215,13 @@
     ],
     "matchStyles": [
       "modules/match/match.css"
+    ],
+    "breakfastScript": [
+      "modules/breakfast/places.js",
+      "modules/breakfast/client.js"
+    ],
+    "breakfastStyles": [
+      "modules/breakfast/breakfast.css"
     ]
   }
 }

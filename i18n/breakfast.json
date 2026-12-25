@@ -1,0 +1,21 @@
+{
+  "breakfast.check_hours": ["營業時間可能異動，出發前看一下地圖。", "Opening hours may change. Check the map before you go.", "営業時間は変わることがあります。出発前に地図で確認してください。", "เวลาเปิดอาจเปลี่ยนแปลง ดูแผนที่ก่อนออกเดินทาง", "영업시간이 바뀔 수 있으니 출발 전에 지도를 확인하세요."],
+  "breakfast.copied": ["已複製", "Copied", "コピーしました", "คัดลอกแล้ว", "복사했습니다"],
+  "breakfast.copy": ["複製文字", "Copy text", "テキストをコピー", "คัดลอกข้อความ", "텍스트 복사"],
+  "breakfast.copy_failed": ["複製不了，請改用「傳給朋友」。", "Couldn't copy. Use Send to a friend instead.", "コピーできません。「友だちに送る」をお使いください。", "คัดลอกไม่ได้ กรุณาใช้ “ส่งให้เพื่อน” แทน", "복사할 수 없습니다. '친구에게 보내기'를 이용해 주세요."],
+  "breakfast.draw": ["抽早餐", "Draw", "くじを引く", "สุ่มเลย", "뽑기"],
+  "breakfast.draw_again": ["再抽一次", "Draw again", "もう一度引く", "สุ่มอีกครั้ง", "다시 뽑기"],
+  "breakfast.log_in": ["登入後就能抽今天的早餐。", "Log in to draw today's breakfast spot.", "ログインすると、今日の朝ごはんを引けます。", "เข้าสู่ระบบเพื่อสุ่มร้านอาหารเช้าวันนี้", "로그인하면 오늘의 아침 식당을 뽑을 수 있습니다."],
+  "breakfast.open_map": ["開啟地圖", "Open map", "地図を開く", "เปิดแผนที่", "지도 열기"],
+  "breakfast.open_today": ["今天沒公休的有 {count} 間，抽到哪間就吃哪間。", "{count} places aren't on their day off today. Eat wherever you land.", "今日定休日でないお店は {count} 軒。引いたお店で決まりです。", "วันนี้มีร้านที่ไม่ใช่วันหยุดประจำ {count} ร้าน สุ่มได้ร้านไหนก็กินร้านนั้น", "오늘 정기 휴무가 아닌 곳은 {count}곳입니다. 뽑힌 곳에서 먹어요."],
+  "breakfast.opens_after": ["{time} 後才開", "Opens after {time}", "{time} 以降に開店", "เปิดหลัง {time}", "{time} 이후 영업 시작"],
+  "breakfast.question": ["今天練完吃什麼？", "Where to eat after practice?", "練習のあと、どこで食べる？", "ซ้อมเสร็จวันนี้กินอะไรดี", "오늘 훈련 끝나고 뭐 먹을까요?"],
+  "breakfast.redraws": ["已重抽 {count} 次", "Redrawn: {count}", "引き直し {count} 回", "สุ่มใหม่แล้ว {count} ครั้ง", "다시 뽑은 횟수: {count}회"],
+  "breakfast.result": ["今天練完吃", "After practice, eat at", "練習のあとはここ", "ซ้อมเสร็จวันนี้กินที่", "오늘 훈련 끝나고 갈 곳"],
+  "breakfast.rowing": ["用力划！", "Paddle hard!", "力いっぱい漕いで！", "พายแรงๆ เลย!", "힘껏 저어요!"],
+  "breakfast.share": ["傳給朋友", "Send to a friend", "友だちに送る", "ส่งให้เพื่อน", "친구에게 보내기"],
+  "breakfast.share_from": ["彩虹重擊抽早餐", "Rainbow Punch breakfast draw", "彩虹重擊 朝ごはんくじ", "Rainbow Punch สุ่มร้านอาหารเช้า", "Rainbow Punch 아침 식당 뽑기"],
+  "breakfast.share_place": ["🥢 今天練完吃：{name}", "🥢 After practice today: {name}", "🥢 今日の練習のあとは：{name}", "🥢 ซ้อมเสร็จวันนี้กินที่: {name}", "🥢 오늘 훈련 끝나고: {name}"],
+  "breakfast.share_redraws": ["重抽 {count} 次才認命｜彩虹重擊抽早餐", "Times redrawn before giving in: {count} | Rainbow Punch breakfast draw", "{count} 回引き直してようやく決定｜彩虹重擊 朝ごはんくじ", "สุ่มใหม่ {count} ครั้งถึงยอม | Rainbow Punch สุ่มร้านอาหารเช้า", "{count}번 다시 뽑고서야 결정 | Rainbow Punch 아침 식당 뽑기"],
+  "breakfast.title": ["抽早餐", "Breakfast draw", "朝ごはんくじ", "สุ่มร้านอาหารเช้า", "아침 식당 뽑기"]
+}

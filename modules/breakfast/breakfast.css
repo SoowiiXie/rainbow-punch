@@ -1,0 +1,39 @@
+/* 只在 /breakfast 載入。早晨的天色、河水、荷包蛋；動畫只在按下抽籤後動，1.7 秒結束。 */
+.breakfast-page{background:#1d7fae;color:#fff;overflow-x:clip}
+body:has(.breakfast-page){background:#1d7fae}
+.breakfast-scene{display:block;width:100%;height:min(60vw,20rem);overflow:visible;background:linear-gradient(#ffe3a6 92%,#1d7fae 92%) no-repeat #1d7fae}
+.breakfast-panel{display:grid;justify-items:center;gap:.8rem;width:min(100% - 2rem,30rem);min-height:17rem;margin:auto;padding-block:1.4rem 1rem;position:relative;align-content:start;text-align:center}
+.breakfast-page p{margin:0}
+.breakfast-page h1{margin:0;font-size:2rem;letter-spacing:0;line-height:1.2;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}.breakfast-page h1:focus{outline:0}
+.breakfast-page .breakfast-draw{display:grid;place-items:center;min-height:58px;padding:.7rem 2.6rem;border:0;border-radius:29px;background:#ffc93c;color:#102c49;font-size:1.25rem;font-weight:900;text-decoration:none}
+.breakfast-page button:hover,.breakfast-page a:hover{filter:none}.breakfast-page :focus-visible{outline:3px solid #fff;outline-offset:3px}
+.breakfast-spin{min-height:5.2rem;font-size:1.9rem;font-weight:900;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+
+/* 結果像早餐店的點菜單，下緣是撕下來的鋸齒 */
+.breakfast-slip{display:grid;gap:.45rem;width:100%;padding:1.2rem 1.2rem 1.9rem;background:#fffdf6;color:#102c49;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),95% 100%,90% calc(100% - 10px),85% 100%,80% calc(100% - 10px),75% 100%,70% calc(100% - 10px),65% 100%,60% calc(100% - 10px),55% 100%,50% calc(100% - 10px),45% 100%,40% calc(100% - 10px),35% 100%,30% calc(100% - 10px),25% 100%,20% calc(100% - 10px),15% 100%,10% calc(100% - 10px),5% 100%,0 calc(100% - 10px));animation:breakfast-rise .35s ease-out}
+.breakfast-slip>p:first-child{color:#47647d;font-weight:700}
+.breakfast-slip .breakfast-late{justify-self:center;padding:.15rem .8rem;border-radius:6px;background:#9c3524;color:#fff;font-weight:800}
+.breakfast-slip .breakfast-count{padding-top:.5rem;border-top:2px dashed #b9c7d1;font-weight:700}
+.breakfast-actions{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;width:100%}.breakfast-actions>:is(:first-child,:last-child){grid-column:1/-1}
+.breakfast-actions button{min-height:50px;border:0;border-radius:25px;padding:.6rem 1rem;background:#0b4a6b;color:#fff;font-weight:800}
+.breakfast-toast{min-height:1.6rem;padding-inline:1rem;font-weight:800;text-align:center}
+.breakfast-page .breakfast-hours{padding:.4rem 1rem 1.6rem;font-size:.92rem;text-align:center}
+
+/* 划船：筷子划三下，碗跟著往前晃，兩邊濺水 */
+.breakfast-wave{fill-opacity:1}.breakfast-drop{fill:#e8f7ff;opacity:0}
+.breakfast-stick,.breakfast-boat{transform-box:view-box}
+.breakfast-stick.left{transform-origin:152px 154px}.breakfast-stick.right{transform-origin:248px 154px}.breakfast-boat{transform-origin:200px 214px}
+.rowing .breakfast-stick.left{animation:breakfast-stroke .55s ease-in-out 3}.rowing .breakfast-stick.right{animation:breakfast-stroke-right .55s ease-in-out 3}
+.rowing .breakfast-boat{animation:breakfast-surge .55s ease-in-out 3}
+.rowing .breakfast-wave{animation:breakfast-flow 1.65s linear}.rowing .breakfast-wave.slow{animation-name:breakfast-flow-slow}
+.rowing .breakfast-egg{transform-box:fill-box;transform-origin:center;animation:breakfast-fry 1.65s ease-in-out}
+.rowing .breakfast-drop{animation:breakfast-splash .55s ease-out .16s 3}
+.drop-0{--x:-34px;--y:-52px}.drop-1{--x:-10px;--y:-82px}.drop-2{--x:14px;--y:-66px}.drop-3{--x:36px;--y:-38px}.drop-4{--x:-52px;--y:-24px}
+@keyframes breakfast-stroke{0%,100%{transform:rotate(0)}30%{transform:rotate(26deg)}65%{transform:rotate(-24deg)}}
+@keyframes breakfast-stroke-right{0%,100%{transform:rotate(0)}30%{transform:rotate(-26deg)}65%{transform:rotate(24deg)}}
+@keyframes breakfast-surge{0%,100%{transform:none}30%{transform:translateY(5px) rotate(-3deg)}65%{transform:translateY(-9px) rotate(3deg)}}
+@keyframes breakfast-flow{to{transform:translateX(200px)}}@keyframes breakfast-flow-slow{to{transform:translateX(100px)}}
+@keyframes breakfast-fry{50%{transform:rotate(-16deg) scale(1.12)}}
+@keyframes breakfast-splash{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y))}}
+@keyframes breakfast-rise{from{opacity:0;transform:translateY(2.5rem)}}
+@media (prefers-reduced-motion:reduce){.breakfast-page *{animation:none!important}}
