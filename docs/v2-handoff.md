@@ -66,7 +66,7 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 ## 12/25 進度
 
-目前版本 2.2.0，migration 到 0048。
+目前版本 2.2.0，migration 到 0049。
 
 **分工方式**：阿水決定要做什麼；三個 Claude 對話分別負責規劃與驗收、開發（後端、資料庫、LINE）、前端（畫面、手卡）。換成其他 AI 接手時沿用同樣的分工與本文件，規則見 [AGENTS.md](../AGENTS.md)。
 
@@ -85,10 +85,11 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 **2.3 划船路線（阿水 12/25 決定；後端、頁面與選單入口 12/25 完成，是否上線以 `main` 為準）**
 
-- 每艘船由一個人上傳手錶匯出的軌跡，全隊看當天路線、距離、時間、最快 500 公尺與本季公里數。規則與 API 見 [routes](../modules/routes/README.md)。
-- 檔案在手機上解析，伺服器只收路線點，不收原始檔、心率與槳頻。點位存 D1（`row_routes`，0048），不用 R2。
+- 每艘船由一個人上傳手錶匯出的軌跡，全隊看當天路線、距離、時間、最快 500 公尺、本季與累計公里數。規則與 API 見 [routes](../modules/routes/README.md)。
+- 檔案在手機上解析，伺服器只收路線點，不收原始檔、心率與槳頻。點位存 D1（`row_routes`，0048、0049），不用 R2。
 - 不串接 Strava API：其規定取得的資料只能顯示給本人。
-- 沒有練習日也可以上傳；本季公里數只算進行中賽季的練習日，每天取最長的一條。
+- 沒有練習日也可以上傳。同一天、同船名、時間重疊才算同一趟，任何隊員都可以取代，操作紀錄會記；沒重疊就是二刷。
+- 公里數每天先把同一艘船的每趟相加，再取最多的那艘；本季只算練習日，累計不限。
 - 尚待決定：伺服器只檢查座標在台灣，無法分辨河道與住家。前端會自動剪掉持續超過 20 km/h 的頭尾，也能自己拉；但走路來回或剪得不對時，住家附近仍可能讓全隊看到，是否再限定河道範圍。
 - 尚待決定：個資告知（`2026-12-trial-2`）沒有提到位置資料，開放給真實隊員前要確認是否更新。
 - 真實匯出檔含個人位置，不得放進本 Repository。
@@ -157,6 +158,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 | 個人行事曆 | [calendar](../modules/calendar/README.md) | 無（即時彙整） | `/api/me/calendar` | — |
 | 賽事名單、必要資料、送件狀態 | [races](../modules/races/README.md#報名前檢查與送件7-115) | `race_*` | `/api/me/races` | `/api/admin/races/*` |
 
+- **成就系統**：可使用划船路線的里程，資料與找到船上隊員的方式見 [routes 的「給成就系統」](../modules/routes/README.md#給成就系統)。
 - **共用函式**：`practiceCandidates()`（排船候選）、`practiceBoatRoster()`（應到名單）、`markAttendance()`（網站與 LINE 點名共用寫入）、`memberSeasonAttendance()`、`memberTrainingDays()`、`memberPublications()`、`calendarProviders`、`saveRaceRoster()`（名單唯一寫入入口）。
 - **可直接修改**：上列模組的畫面、文字、篩選、後台操作與測試；行事曆的顯示方式。
 - **先協調**：`trainingAttendanceForFinance()` 的欄位與 `seasonFeeSync()` 的呼叫（Tom）；出席率公式與請假是否扣除（隊長）；同船可見範圍、`training`／`dispatch` 權限（阿水）；LINE 點名指令（阿水）；活動與賽事名單的連動（子賢、阿水）。

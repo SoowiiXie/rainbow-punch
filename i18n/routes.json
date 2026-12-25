@@ -1,8 +1,9 @@
 {
   "routes.all_time": ["累計", "All time", "累計", "สะสมทั้งหมด", "누적"],
-  "routes.already_uploaded": ["這艘船當天的路線已經有人上傳。", "A route for this boat on that day has already been uploaded.", "この船のその日のルートは、すでにアップロードされています。", "มีคนอัปโหลดเส้นทางของเรือลำนี้ในวันนั้นแล้ว", "이 배의 해당 날짜 경로는 이미 업로드되었습니다."],
+  "routes.already_uploaded": ["這趟已經有人傳過了。", "This trip has already been uploaded.", "この回のルートは、すでにアップロードされています。", "มีคนอัปโหลดเส้นทางของรอบนี้แล้ว", "이번 기록은 이미 업로드되었습니다."],
   "routes.audit_created": ["上傳划船路線", "Upload rowing route", "ルートをアップロード", "อัปโหลดเส้นทางพายเรือ", "노 젓기 경로 업로드"],
   "routes.audit_deleted": ["刪除划船路線", "Delete rowing route", "ルートを削除", "ลบเส้นทางพายเรือ", "노 젓기 경로 삭제"],
+  "routes.audit_replaced": ["取代划船路線", "Replace rowing route", "ルートを差し替え", "แทนที่เส้นทางพายเรือ", "노 젓기 경로 교체"],
   "routes.auto_trimmed": ["已自動剪掉頭尾共 {minutes} 分鐘，看起來不是在划船（例如騎車）。不對的話可以在下面拉回來。", "{minutes, minute was, minutes were} trimmed from the start and end because it didn't look like rowing, such as cycling. Drag the sliders below to bring it back.", "漕いでいないように見える前後の {minutes} 分（自転車など）を自動で切り取りました。違う場合は下で戻せます。", "ตัดช่วงต้นและท้ายออก {minutes} นาทีโดยอัตโนมัติ เพราะดูไม่เหมือนกำลังพาย (เช่น ปั่นจักรยาน) หากไม่ถูกต้อง เลื่อนกลับได้ด้านล่าง", "노 젓는 것으로 보이지 않는 앞뒤 {minutes}분(예: 자전거)을 자동으로 잘랐습니다. 다르면 아래에서 되돌릴 수 있습니다."],
   "routes.average": ["平均速度", "Average speed", "平均速度", "ความเร็วเฉลี่ย", "평균 속도"],
   "routes.back": ["回划船路線", "Back to routes", "ルート一覧に戻る", "กลับไปหน้าเส้นทาง", "경로 목록으로"],

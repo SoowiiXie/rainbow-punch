@@ -1,4 +1,4 @@
-// 划船路線：權限、檢查規則、距離與最快 500 公尺、本季公里數、刪除。軌跡全部由程式產生，沒有真實位置。
+// 划船路線：權限、檢查規則、距離與最快 500 公尺、重複與取代、船次對應、公里數、刪除。軌跡全部由程式產生，沒有真實位置。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -61,21 +61,22 @@ await call(null, '/api/routes', 401);
 await call(null, '/api/routes', 401, route());
 await call('retired', '/api/routes', 403);
 await call('retired', '/api/routes', 403, route());
-assert.deepEqual(await call('rower', '/api/routes'), { season: null, routes: [] }, '沒有進行中賽季');
+assert.deepEqual(await call('rower', '/api/routes'), { season: null, total: { distance_m: 0, count: 0 }, routes: [] }, '沒有進行中賽季');
 await call('rower', '/api/routes', 403, route(), 'POST', { Origin: 'https://evil.invalid', 'Sec-Fetch-Site': 'cross-site' });
 
 // ---- 上傳與讀取 ----
 const created = await call('rower', '/api/routes', 201, route({ label: '  合成\n一號 ', distance_m: 999999, best_500_s: 1, duration_s: 1, uploader: '別人' }));
-assert.deepEqual(Object.keys(created), ['id', 'date', 'label', 'distance_m', 'duration_s', 'best_500_s', 'uploader', 'mine']);
+assert.deepEqual(Object.keys(created), ['id', 'date', 'started_at', 'label', 'distance_m', 'duration_s', 'best_500_s', 'uploader', 'mine']);
 near(created.distance_m, 1200, 3, '距離由伺服器計算');
 near(created.best_500_s, 167, 1, '每秒 3 公尺，500 公尺約 166.7 秒');
+assert.equal(created.started_at, '2027-01-08T22:30:00.000Z');
 assert.deepEqual([created.date, created.label, created.duration_s, created.uploader, created.mine], ['2027-01-09', '合成 一號', 400, '暱稱rower', true]);
 const detail = await call('other', '/api/routes/' + created.id);
 assert.deepEqual(detail, { ...created, mine: false, points: route().points });
 assert.deepEqual((await call('captain', '/api/routes')).routes, [{ ...created, mine: false }], '清單不含點位');
-await call('other', '/api/routes', 409, route({ label: '合成 一號' })).then(result => assert.equal(result.code, 'routes.already_uploaded'));
+await call('other', '/api/routes', 409, route({ label: '合成 一號' })).then(result => assert.deepEqual([result.code, result.error, result.existing], ['routes.already_uploaded', '這趟已經有人傳過了。', { id: created.id, uploader: '暱稱rower', distance_m: created.distance_m, duration_s: 400 }]));
 await call('captain', '/api/routes', 201, route({ label: 'Boat A', started_at: '2027-01-09T07:00:00+08:00' })).then(result => assert.equal(result.uploader, null, '沒有連結隊員就沒有暱稱'));
-await call('other', '/api/routes', 409, route({ label: 'boat a' }));
+await call('other', '/api/routes', 409, route({ label: 'boat a', started_at: '2027-01-09T07:05:00+08:00' }));
 await call('other', '/api/routes', 201, route({ date: '2027-01-08', started_at: '2027-01-08T06:30:00+08:00' }));
 assert.deepEqual((await call('rower', '/api/routes')).routes.map(item => [item.date, item.label]), [['2027-01-09', 'Boat A'], ['2027-01-09', '合成 一號'], ['2027-01-08', '合成一號']], '新的在前');
 
@@ -105,8 +106,8 @@ assert.equal(full.duration_s, 21600);
 assert.ok((await call('rower', '/api/routes/' + full.id)).points.every(point => point.slice(0, 2).every(number => Number(number.toFixed(5)) === number)));
 
 // ---- 距離與最快 500 公尺 ----
-let boat = 0;
-const measure = async points => { clearLimits(); return call('rower', '/api/routes', 201, route({ label: '計算' + ++boat, points })); };
+let number = 0;
+const measure = async points => { clearLimits(); return call('rower', '/api/routes', 201, route({ label: '計算' + ++number, points })); };
 // 慢 600 公尺（每秒 2 公尺）、快 600 公尺（每秒 5 公尺）、慢 600 公尺：最快 500 公尺在中段，100 秒。
 const middle = await measure(track(...Array(12).fill([50, 25]), ...Array(12).fill([50, 10]), ...Array(12).fill([50, 25])));
 near(middle.distance_m, 1800, 4, '分段距離'); near(middle.best_500_s, 100, 1, '最快的一段在中間');
@@ -124,22 +125,80 @@ assert.equal((await measure(steady(20, 113, 10))).distance_m, 0, '每小時 40.7
 assert.equal((await measure(steady(16, 31, 10))).best_500_s, null, '496 公尺，不滿 500');
 assert.ok((await measure(steady(17, 31, 10))).best_500_s > 0);
 
-// ---- 本季公里數：進行中賽季的練習日，每天取最長一條 ----
+db.exec('DELETE FROM row_routes'); clearLimits();
+// ---- 同一趟與取代：同一天、同船名、時間重疊才算 ----
+const day1 = '2027-01-09', at = (time, legs = 40, label = '取代號', extra = {}) => ({ date: day1, label, started_at: day1 + 'T' + time + '+08:00', points: steady(legs), ...extra }); // 每 6 段 1 分鐘
+const ids = async () => (await call('rower', '/api/routes')).routes.map(item => item.id).sort();
+const one1 = await call('rower', '/api/routes', 201, at('06:30:00')); // 06:30:00～06:36:40
+const two = await call('other', '/api/routes', 201, at('06:36:40')); // 前後相接不算重疊；二刷直接新增
+await call('captain', '/api/routes', 201, at('06:30:00', 40, '別艘'));
+for (const time of ['06:30:00', '06:33:00', '06:29:00']) assert.equal((await call('other', '/api/routes', 409, at(time, 20))).existing.id, one1.id, time);
+clearLimits();
+// 任何隊員都可以取代；刪舊存新，紀錄誰取代誰的。
+const next = await call('finance', '/api/routes', 201, at('06:30:30', 30, '取代號', { replace: one1.id }));
+assert.deepEqual([(await ids()).includes(one1.id), next.uploader, (await ids()).length], [false, '暱稱finance', 3]);
+const replacedLog = one("SELECT actor,target,detail FROM audit_log WHERE action='route.replaced'");
+assert.deepEqual([replacedLog.actor, replacedLog.target, JSON.parse(replacedLog.detail)], ['user-finance', day1 + ' 取代號', { previous: 'user-rower', distance_m: one1.distance_m }]);
+const shown = await call('captain', '/api/admin/audit');
+assert.deepEqual([shown.names['user-rower'], shown.names['user-finance']], ['#001 暱稱rower', '#004 暱稱finance'], '後台看得到名稱');
+// 那一筆已經被別人換掉：仍重疊就再回 409，附目前的那筆；不重疊就直接新增。
+const stale = await call('other', '/api/routes', 409, at('06:31:00', 20, '取代號', { replace: one1.id }));
+assert.equal(stale.existing.id, next.id);
+await call('other', '/api/routes', 201, at('09:00:00', 20, '取代號', { replace: one1.id }));
+// 不是同一趟的不會被刪：別艘船、不重疊的時間。
+const before = await ids();
+const another = (await call('rower', '/api/routes')).routes.find(item => item.label === '別艘');
+await call('other', '/api/routes', 409, at('06:31:00', 20, '取代號', { replace: another.id }));
+const third = await call('other', '/api/routes', 201, at('10:00:00', 20, '取代號', { replace: two.id }));
+assert.deepEqual(await ids(), [...before, third.id].sort(), '沒有重疊的 replace 不刪除任何路線');
+clearLimits();
+// 一趟同時跨到兩筆：只取代其中一筆不夠，兩筆都不動；兩個 id 都給才取代。
+const long = at('06:32:00', 60);
+const both = await call('rower', '/api/routes', 409, { ...long, replace: next.id });
+assert.equal(both.existing.id, two.id, '回還沒列入取代的那一筆');
+assert.ok([next.id, two.id].every(id => db.prepare('SELECT 1 FROM row_routes WHERE id=?').get(id)), '不能只刪不存');
+await call('rower', '/api/routes', 201, { ...long, replace: [next.id, two.id] });
+assert.ok([next.id, two.id].every(id => !db.prepare('SELECT 1 FROM row_routes WHERE id=?').get(id)));
+for (const replace of [5, [5], {}, Array(11).fill(next.id), 'x'.repeat(37)]) await call('rower', '/api/routes', 400, at('11:00:00', 20, '取代號', { replace }));
+await call('retired', '/api/routes', 403, { ...long, replace: next.id });
+clearLimits();
+// 同時上傳同一趟只會留一筆。
+const together = await Promise.all(['rower', 'other'].map(who => worker.fetch(new Request('https://test.invalid/api/routes', { method: 'POST', headers: { Origin: 'https://test.invalid', 'Content-Type': 'application/json', Cookie: cookies[who] }, body: JSON.stringify(at('13:00:00', 20, '同時')) }), env).then(response => response.status)));
+assert.deepEqual(together.sort(), [201, 409]);
+
+// ---- 自動對應船次：當天已公布、船名完全相同 ----
+db.exec("INSERT INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) VALUES ('p1','2027-01-08','碼頭','碼頭','06:00','08:00',''),('p2','2027-01-08','碼頭','碼頭','08:00','10:00','')");
+const boat = (id, practice, name, starts, ends, visible = 1) => {
+  db.prepare("INSERT INTO dispatch_boats(id,practice_id,name_key,details,seats,snapshot_id) VALUES (?,?,?,?,'[]',?)").run(id, practice, name + id, JSON.stringify({ name }), 's-' + id);
+  db.prepare("INSERT INTO dispatch_publications(id,boat_id,created_at,visible,data) VALUES (?,?,'t',?,?)").run('s-' + id, id, visible, JSON.stringify({ boat: { id, name, coach: '', helm: '', seats: [] }, practice: { id: practice, date: '2027-01-08', starts, ends, venue: '碼頭' } }));
+};
+boat('b1', 'p1', '單艘', '06:00', '08:00'); boat('b2', 'p1', '雙趟', '06:00', '08:00'); boat('b3', 'p2', '雙趟', '08:00', '10:00'); boat('b4', 'p1', '未公布', '06:00', '08:00', 0);
+const linked = async (label, time) => one('SELECT boat_id FROM row_routes WHERE id=?', (await call('rower', '/api/routes', 201, { date: '2027-01-08', label, started_at: `2027-01-08T${time}:00+08:00`, points: steady(40), boat_id: 'b4' })).id).boat_id;
+assert.deepEqual([await linked('單艘', '06:30'), await linked('單艘', '15:00'), await linked('雙趟', '07:58'), await linked('雙趟', '06:30'), await linked('雙趟', '15:00'), await linked('未公布', '06:30'), await linked('單艘號', '06:30')],
+  ['b1', 'b1', 'b3', 'b2', null, null, null], '同名多艘取時間重疊最久的；未公布、名稱不同或都沒重疊則留空');
+db.exec("DELETE FROM dispatch_boats WHERE id='b2'");
+assert.equal(one("SELECT count(*) n FROM row_routes WHERE label='雙趟' AND boat_id IS NULL").n, 2, '船次刪除時設為空，路線保留');
+assert.ok(!JSON.stringify(await call('rower', '/api/routes')).includes('boat_id'));
+
+// ---- 本季與累計公里數：同一天同船先相加，再取最多的那艘 ----
 db.exec('DELETE FROM row_routes'); clearLimits();
 const season = (id, name, from, to, status) => db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,?,?,?,'{}','t','t')").run(id, name, from, to, status);
 const day = (seasonId, date, status = 'scheduled') => db.prepare("INSERT INTO practice_days(id,season_id,practice_date,status,closes_at,created_at,updated_at) VALUES (?,?,?,?,'t','t','t')").run('day-' + date, seasonId, date, status);
 season('old', '合成上一季', '2026-11-01', '2026-12-31', 'closed'); season('now', '合成本季', '2027-01-01', '2027-03-31', 'active'); season('draft', '合成草稿', '2027-01-01', '2027-06-30', 'draft');
 day('old', '2026-12-27'); day('now', '2027-01-02'); day('now', '2027-01-03', 'cancelled'); day('now', '2027-01-09');
-const row = async (date, label, legs) => (await call('rower', '/api/routes', 201, { date, label, started_at: date + 'T06:30:00+08:00', points: steady(legs) })).distance_m;
+const row = async (date, label, legs, time = '06:30') => (await call('rower', '/api/routes', 201, { date, label, started_at: `${date}T${time}:00+08:00`, points: steady(legs) })).distance_m;
 assert.deepEqual((await call('other', '/api/routes')).season, { name: '合成本季', distance_m: 0 });
-const first = await row('2027-01-09', '一號', 100); await row('2027-01-09', '二號', 90);
+const first = await row('2027-01-09', '一號', 60) + await row('2027-01-09', '一號', 60, '09:00'); // 二刷共 3.6 公里
+await row('2027-01-09', '二號', 100); // 單趟較長，但當天總和較少
 const second = await row('2027-01-02', '一號', 50);
-await row('2027-01-03', '一號', 200); // 已取消的練習日
-await row('2027-01-05', '一號', 200); // 沒有練習日，仍可上傳
-await row('2026-12-27', '一號', 200); // 上一季
-assert.deepEqual((await call('other', '/api/routes')).season, { name: '合成本季', distance_m: first + second }, '同一天兩艘船不重複，非本季練習日不計');
+const outside = await row('2027-01-03', '一號', 200) // 已取消的練習日
+  + await row('2027-01-05', '一號', 200) // 沒有練習日，仍可上傳
+  + await row('2026-12-27', '一號', 200); // 上一季
+const mileage = await call('other', '/api/routes');
+assert.deepEqual(mileage.season, { name: '合成本季', distance_m: first + second }, '兩艘船不重複，非本季練習日不計');
+assert.deepEqual(mileage.total, { distance_m: first + second + outside, count: 7 }, '累計不限練習日與賽季');
 clock = RealDate.parse('2027-04-01T12:00:00+08:00');
-assert.equal((await call('other', '/api/routes')).season, null, '賽季結束後為 null');
+assert.deepEqual(await call('other', '/api/routes').then(({ season: none, total }) => [none, total.count]), [null, 7], '賽季結束後為 null，累計照舊');
 clock = RealDate.parse('2027-01-10T12:00:00+08:00');
 
 // ---- 刪除 ----
@@ -164,6 +223,7 @@ assert.ok(left.every(item => item.uploader === null && item.mine === false), '�
 // ---- 操作紀錄：有上傳與刪除，沒有座標 ----
 const logs = db.prepare("SELECT action,target,detail FROM audit_log WHERE action LIKE 'route.%'").all().map(item => ({ ...item }));
 assert.equal(logs.filter(item => item.action === 'route.deleted').length, 3);
+assert.equal(logs.filter(item => item.action === 'route.replaced').length, 3);
 assert.deepEqual(logs[0], { action: 'route.created', target: '2027-01-09 合成 一號', detail: logs[0].detail });
 assert.doesNotMatch(JSON.stringify(logs), /121\.5|25\.0|\[\[/, '不記座標');
 
@@ -172,4 +232,4 @@ clearLimits();
 for (let index = 0; index < 20; index++) await call('other', '/api/routes', 201, route({ label: '頻率' + index }));
 await call('other', '/api/routes', 429, route({ label: '頻率20' }));
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-console.log('通過：划船路線的權限、檢查規則、距離與最快 500 公尺、本季公里數、刪除、操作紀錄與上傳頻率。');
+console.log('通過：划船路線的權限、檢查規則、距離與最快 500 公尺、重複與取代、船次對應、本季與累計公里數、刪除、操作紀錄與上傳頻率。');

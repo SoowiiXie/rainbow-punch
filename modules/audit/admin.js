@@ -1,7 +1,7 @@
 const logDate = { format: value => i18nDateTime(value, 'medium') };
 
 // 把明細換成一般句子。看不懂的格式不顯示，仍可在「原始紀錄」查到。
-function auditSummary({ detail }, names) {
+function auditSummary({ actor, detail }, names) {
   let data; try { data = JSON.parse(detail); } catch { return ''; }
   if (!data || typeof data !== 'object') return '';
   const answers = { yes: t('common.going'), no: t('common.not_going'), maybe: t('common.maybe') };
@@ -24,6 +24,7 @@ function auditSummary({ detail }, names) {
   if (Array.isArray(dates)) return some(dates, i18nDate);
   if (Array.isArray(data.after)) return [{ super: t('common.super_admin') }[data.role], ...data.after.map(code => permissionLabels[code])].filter(Boolean).join(punct.list);
   if ('no_show' in data) return ['present', 'no_show', 'excused'].map(key => attendance[key] + ' ' + data[key]).join(punct.list);
+  if ('previous' in data) return move(names[data.previous] ?? t('audit.name_not_found'), names[actor] ?? actor);
   if ('daily_rate' in data) return t('audit.season_fee', { rate: money(data.daily_rate), cap: money(data.season_cap) });
   if ('option' in data && 'count' in data) return data.option + ' ' + money(data.amount) + ' × ' + data.count;
   return '';

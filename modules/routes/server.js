@@ -63,13 +63,16 @@ function rowRouteInput(body) {
   const started = new Date(body.started_at).toISOString();
   requireValue(started <= timestamp(), 400, msg('routes.in_future'));
   requireValue(date === taipeiToday(started), 400, msg('routes.date_must_match'));
-  return { date, label, started, points: rowRoutePoints(body.points) };
+  const points = rowRoutePoints(body.points);
+  const replace = [body.replace ?? []].flat();
+  requireValue(replace.length <= 10 && replace.every(id => typeof id === 'string' && id.length <= 36), 400, msg('common.invalid_data_format'));
+  return { date, label, started, ended: new Date(Date.parse(started) + points.at(-1)[2] * 1000).toISOString(), points, replace };
 }
 
 // ---- 讀取 ----
-const rowRouteFields = 'r.id,r.route_date,r.label,r.distance_m,r.duration_s,r.best_500_s,r.uploaded_by_account_id,m.nickname';
+const rowRouteFields = 'r.id,r.route_date,r.label,r.started_at,r.distance_m,r.duration_s,r.best_500_s,r.uploaded_by_account_id,m.nickname';
 const rowRouteTables = 'row_routes r LEFT JOIN accounts a ON a.id=r.uploaded_by_account_id LEFT JOIN dispatch_members m ON m.id=a.member_id';
-const rowRouteView = (row, account) => ({ id: row.id, date: row.route_date, label: row.label, distance_m: row.distance_m, duration_s: row.duration_s, best_500_s: row.best_500_s,
+const rowRouteView = (row, account) => ({ id: row.id, date: row.route_date, started_at: row.started_at, label: row.label, distance_m: row.distance_m, duration_s: row.duration_s, best_500_s: row.best_500_s,
   uploader: row.nickname || null, mine: row.uploaded_by_account_id === account.id });
 
 async function rowRouteOne(db, account, id) {
@@ -78,29 +81,64 @@ async function rowRouteOne(db, account, id) {
   return row;
 }
 
-// 本季公里數：進行中賽季裡沒有取消的練習日，每天只取最長的一條，兩艘船同一趟不重複計算。
-async function rowRouteSeason(db) {
-  const season = currentAttendanceSeason(await attendanceSeasons(db), taipeiToday(timestamp()));
-  if (!season) return null;
-  const { total } = await sql(db, "SELECT COALESCE(sum(longest),0) AS total FROM (SELECT max(r.distance_m) AS longest FROM row_routes r JOIN practice_days d ON d.practice_date=r.route_date WHERE d.season_id=? AND d.status='scheduled' GROUP BY r.route_date)", season.id).first();
-  return { name: season.name, distance_m: total };
-}
+// 公里數：同一天先把同一艘船的每趟相加，再取最多的那艘船，兩艘船同一趟不重複計算。
+const rowRouteMileage = where => `SELECT COALESCE(sum(longest),0) FROM (SELECT max(meters) AS longest FROM (SELECT r.route_date,sum(r.distance_m) AS meters FROM row_routes r ${where} GROUP BY r.route_date,r.label) GROUP BY route_date)`;
 
+// 本季只算進行中賽季裡沒有取消的練習日；累計不限練習日與賽季，count 為路線筆數。
 async function rowRouteList(db, account) {
-  const [season, { results }] = await Promise.all([rowRouteSeason(db), sql(db, `SELECT ${rowRouteFields} FROM ${rowRouteTables} ORDER BY r.route_date DESC,r.started_at DESC,r.id`).all()]);
-  return { season, routes: results.map(row => rowRouteView(row, account)) };
+  const season = currentAttendanceSeason(await attendanceSeasons(db), taipeiToday(timestamp()));
+  const [routes, total, current] = await db.batch([
+    sql(db, `SELECT ${rowRouteFields} FROM ${rowRouteTables} ORDER BY r.route_date DESC,r.started_at DESC,r.id`),
+    sql(db, `SELECT (${rowRouteMileage('')}) AS distance_m,(SELECT count(*) FROM row_routes) AS count`),
+    sql(db, `SELECT (${rowRouteMileage("JOIN practice_days d ON d.practice_date=r.route_date AND d.season_id=? AND d.status='scheduled'")}) AS distance_m`, season?.id ?? ''),
+  ]);
+  return { season: season ? { name: season.name, distance_m: current.results[0].distance_m } : null, total: { distance_m: total.results[0].distance_m, count: total.results[0].count },
+    routes: routes.results.map(row => rowRouteView(row, account)) };
 }
 
 // ---- 寫入 ----
+// 船名和當天已公布的船完全相同就連上；同名有多艘時取時間重疊最久的，都沒重疊就留空。
+async function rowRouteBoat(db, { date, label, started, ended }) {
+  const boats = (await practiceBoatRoster(db, date)).boats.filter(boat => boat.name.trim() === label);
+  if (boats.length < 2) return boats[0]?.boat_id ?? null;
+  const shared = boat => Math.min(Date.parse(ended), Date.parse(taipeiTime(date, boat.ends))) - Math.max(Date.parse(started), Date.parse(taipeiTime(date, boat.starts)));
+  const [best] = boats.sort((a, b) => shared(b) - shared(a));
+  return shared(best) > 0 ? best.boat_id : null;
+}
+
+// 同一天、同船名、時間重疊＝同一趟；前後相接不算。取代只在確認是同一趟、而且取代後不再重疊時才刪除，刪舊與存新在同一交易。
+// 回傳 { row } 或 { existing }（已經有人傳過）。
 async function createRowRoute(db, account, body) {
-  const { date, label, started, points } = rowRouteInput(body);
+  const input = rowRouteInput(body);
+  const { date, label, started, ended, points } = input;
   await rateLimit(db, [['row-route:' + account.id, rowRouteLimits.uploads]]);
   const stats = rowRouteStats(points);
+  const boatId = await rowRouteBoat(db, input);
   const id = crypto.randomUUID();
-  await commitChange(db, sql(db, 'INSERT INTO row_routes (id,route_date,label,started_at,points_json,distance_m,duration_s,best_500_s,uploaded_by_account_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(route_date,label) DO NOTHING',
-    id, date, label, started, JSON.stringify(points), stats.distance_m, stats.duration_s, stats.best_500_s, account.id, timestamp()),
-  account, ['route.created'], date + ' ' + label, msg('routes.already_uploaded'));
-  return rowRouteOne(db, account, id);
+  const now = timestamp();
+  const target = date + ' ' + label;
+  const replace = JSON.stringify(input.replace);
+  const same = 'r.route_date=? AND r.label=? AND r.started_at<? AND r.ended_at>?', trip = [date, label, ended, started];
+  const listed = 'r.id IN (SELECT value FROM json_each(?))';
+  const replaced = `${same} AND ${listed} AND NOT EXISTS (SELECT 1 FROM row_routes r WHERE ${same} AND NOT ${listed})`, replacedBindings = [...trip, replace, ...trip, replace];
+  const [, , saved] = await db.batch([
+    sql(db, `INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,'route.replaced',?,json_object('previous',a.username,'distance_m',r.distance_m) FROM row_routes r LEFT JOIN accounts a ON a.id=r.uploaded_by_account_id WHERE ${replaced}`, account.username, now, target, ...replacedBindings),
+    sql(db, `DELETE FROM row_routes WHERE id IN (SELECT r.id FROM row_routes r WHERE ${replaced})`, ...replacedBindings),
+    sql(db, `INSERT INTO row_routes (id,route_date,label,started_at,ended_at,points_json,distance_m,duration_s,best_500_s,boat_id,uploaded_by_account_id,created_at) SELECT ?,?,?,?,?,?,?,?,?,(SELECT id FROM dispatch_boats WHERE id=?),?,? WHERE NOT EXISTS (SELECT 1 FROM row_routes r WHERE ${same})`,
+      id, date, label, started, ended, JSON.stringify(points), stats.distance_m, stats.duration_s, stats.best_500_s, boatId, account.id, now, ...trip),
+    auditAfterWrite(db, account, ['route.created'], target),
+  ]);
+  if (saved.meta.changes === 1) return { row: await rowRouteOne(db, account, id) };
+  const existing = await sql(db, `SELECT ${rowRouteFields} FROM ${rowRouteTables} WHERE ${same} ORDER BY ${listed},r.started_at LIMIT 1`, ...trip, replace).first();
+  requireValue(existing, 409, msg('common.data_has_changed_refresh_try_again'));
+  return { existing };
+}
+
+async function rowRouteUpload(request, db, account) {
+  const { row, existing } = await createRowRoute(db, account, await bodyOf(request, rowRouteLimits.body));
+  if (row) return json(rowRouteView(row, account), 201);
+  const { id, uploader, distance_m, duration_s } = rowRouteView(existing, account);
+  return json({ ...await errorResponse(msg('routes.already_uploaded'), 409, request).json(), existing: { id, uploader, distance_m, duration_s } }, 409);
 }
 
 async function deleteRowRoute(db, account, id) {
@@ -117,7 +155,7 @@ async function rowRouteApi(request, env, path, method, account) {
   if (account.member_id) requireValue((await currentMember(db, account)).active, 403, msg('routes.member_inactive'));
   switch (method + (id ? ' one' : '')) {
     case 'GET': return json(await rowRouteList(db, account));
-    case 'POST': return json(rowRouteView(await createRowRoute(db, account, await bodyOf(request, rowRouteLimits.body)), account), 201);
+    case 'POST': return rowRouteUpload(request, db, account);
     case 'GET one': { const row = await rowRouteOne(db, account, id); return json({ ...rowRouteView(row, account), points: JSON.parse(row.points_json) }); }
     case 'DELETE one': requireSameOrigin(request); await deleteRowRoute(db, account, id); return json({ ok: true });
     default: throw new RequestError(405, msg('common.action_isnt_available_here'));

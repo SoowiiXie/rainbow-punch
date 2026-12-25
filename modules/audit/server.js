@@ -3,7 +3,8 @@ async function auditNames(db, rows) {
   const ids = new Set();
   for (const { actor, target, detail } of rows) {
     for (const id of [actor, target, target.split(':')[1]]) if (id) ids.add(id);
-    let changes; try { changes = JSON.parse(detail)?.changes; } catch { changes = null; }
+    let changes, previous; try { ({ changes, previous } = JSON.parse(detail) ?? {}); } catch { changes = null; }
+    if (typeof previous === 'string') ids.add(previous); // 被取代的上傳者
     if (Array.isArray(changes)) for (const { member_id: id } of changes) if (typeof id === 'string') ids.add(id);
   }
   const member = "'#'||printf('%03d',m.serial_no)||' '||COALESCE(NULLIF(m.nickname,''),m.name)";

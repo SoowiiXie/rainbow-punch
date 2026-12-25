@@ -55,11 +55,13 @@ add('user-boss', 'activity.updated', gone);
 add('user-boss', 'something.new', 'site_setting', '{壞掉');
 add('user-boss', 'training.exception_granted', '2027-01-17:m2');
 add('user-boss', 'notice_category.created', '<b>分類</b>');
+add('user-a2', 'route.replaced', '2027-01-09 合成一號', { previous: 'user-a1', distance_m: 1200 });
+add('user-a2', 'route.replaced', '2027-01-09 合成一號', { previous: null, distance_m: 1200 });
 
 const page = await call('boss', '/api/admin/audit');
-assert.deepEqual(page.names, { 'user-a1': '#001 暱稱1', m1: '#001 暱稱1', m2: '#002 暱稱2', [activity]: '合成聚餐' }, '只有本頁用到的名稱，不含真名與已刪除的項目');
+assert.deepEqual(page.names, { 'user-a1': '#001 暱稱1', 'user-a2': '#002 暱稱2', m1: '#001 暱稱1', m2: '#002 暱稱2', [activity]: '合成聚餐' }, '只有本頁用到的名稱，不含真名與已刪除的項目');
 await call('coach', '/api/admin/audit', 403); await call('a1', '/api/admin/audit', 403); await call(null, '/api/admin/audit', 401);
-assert.equal(db.prepare('SELECT count(*) n FROM audit_log').get().n, 8, '查看不會寫入');
+assert.equal(db.prepare('SELECT count(*) n FROM audit_log').get().n, 10, '查看不會寫入');
 
 const panel = { isConnected: true, innerHTML: '' };
 const context = { document: { querySelector: () => panel }, api: async () => page, esc: value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]),
@@ -73,6 +75,8 @@ assert.match(rows[3], /已出席 1、未到 0、請假 1 系統自動/);
 assert.match(rows[4], /找不到名稱（可能已刪除） user-boss/);
 assert.match(rows[5], /^其他操作 user-boss · /, '看不懂的明細與設定代碼不顯示');
 assert.match(rows[6], /1\/17（日） #002 暱稱2/);
+assert.match(rows[8], /2027-01-09 合成一號 #001 暱稱1 → #002 暱稱2/, '誰取代了誰的');
+assert.match(rows[9], /找不到名稱（可能已刪除） → #002 暱稱2/);
 assert.ok(panel.innerHTML.includes('&lt;b&gt;分類&lt;/b&gt;') && !panel.innerHTML.includes('<b>分類'), '內容一律轉義');
-assert.equal(panel.innerHTML.match(/<details class="audit-raw">/g).length, 8, '原文仍查得到');
+assert.equal(panel.innerHTML.match(/<details class="audit-raw">/g).length, 10, '原文仍查得到');
 console.log('通過：操作紀錄的名稱、句子、已刪除項目、看不懂的格式、權限與轉義。');

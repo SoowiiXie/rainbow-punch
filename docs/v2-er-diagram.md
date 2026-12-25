@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0048_row_routes.sql`，共 60 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0049_row_route_trips.sql`，共 60 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -86,6 +86,7 @@ erDiagram
   race_events ||--o{ race_links : race_id
   accounts ||--o{ race_officers : account_id
   race_events ||--o{ race_officers : race_id
+  dispatch_boats |o--o{ row_routes : boat_id
   accounts |o--o{ row_routes : uploaded_by_account_id
   accounts ||--o{ sessions : account_id
 ```
@@ -403,10 +404,12 @@ erDiagram
     text route_date
     text label
     text started_at
+    text ended_at
     text points_json
     integer distance_m
     integer duration_s
     integer best_500_s "可空"
+    text boat_id FK "可空"
     text uploaded_by_account_id FK "可空"
     text created_at
   }
@@ -414,7 +417,7 @@ erDiagram
 
 | 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
 | --- | --- | --- |
-| `row_routes` | uploaded_by_account_id → accounts.id（SET NULL） | 索引（uploaded_by_account_id）<br>唯一（route_date, label） |
+| `row_routes` | boat_id → dispatch_boats.id（SET NULL）<br>uploaded_by_account_id → accounts.id（SET NULL） | 索引（boat_id）<br>索引（route_date, label）<br>索引（uploaded_by_account_id） |
 
 ## 6. 活動報名
 
