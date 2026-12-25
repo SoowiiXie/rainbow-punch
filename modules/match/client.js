@@ -91,7 +91,7 @@
   };
   const toggle = (name, title, note, checked) => `<label class="match-switch"><b>${title}${note ? `<span>${note}</span>` : ''}</b><input type="checkbox" name="${name}"${checked ? ' checked' : ''}></label>`;
 
-  // 名稱排成船上的座位，兩字一排；字數多或有空格的名稱（例如英文）只畫空船，名稱看頁面標題。
+  // 船上的字（match.boat，與功能名稱分開）兩字一排放進座位；字數多或有空格（例如英文）只畫空船。
   function boat(name) {
     const letters = [...name];
     const fits = letters.length <= 6 && !/\s/.test(name);
@@ -114,7 +114,7 @@
       const see = [[t('match.see_photo'), t('match.see_photo_text')], [t('match.tag_title'), t('match.see_tag_text')], ...(me.show_weight ? [[t('match.see_weight'), t('match.see_weight_text')]] : []), [t('match.see_contact'), t('match.see_contact_text')]];
       const enter = !me.eligible ? `<p class="match-note">${{ nickname: t('match.need_nickname'), birthday: t('match.need_birthday'), age: t('match.need_adult') }[me.reason] ?? t('match.need_member')}</p>${['nickname', 'birthday'].includes(me.reason) ? `<a class="match-main" href="/members">${t('match.open_profile')}</a>` : ''}`
         : `<div><label class="match-check"><input type="checkbox" name="adult"><span>${t('match.adult_check')}</span></label><label class="match-check"><input type="checkbox" name="agree"><span>${t('match.agree_check')}</span></label><p class="match-error" role="alert"></p></div><button type="button" class="match-main" data-do="join">${t('match.start')}</button>`;
-      return `<section class="match-join"><div class="match-hero">${boat(t('match.title'))}</div><div class="match-wrap"><h2>${t('match.hero')}</h2>
+      return `<section class="match-join"><div class="match-hero">${boat(t('match.boat'))}</div><div class="match-wrap"><h2>${t('match.hero')}</h2>
 <div class="match-how"><p><strong>${t('match.swipe_left')}</strong>${t('match.swipe_left_text')}</p><p><strong>${t('match.swipe_right')}</strong>${t('match.swipe_right_text')}</p><p><strong>${t('match.mutual')}</strong>${t('match.mutual_text')}</p></div>
 <div><h3>${t('match.see_title')}</h3><dl>${see.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl><p class="match-small">${t('match.who_sees')}</p></div>
 ${enter}

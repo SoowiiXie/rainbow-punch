@@ -117,12 +117,12 @@ for (const who of ['left', 'captain']) {
   assert.deepEqual(await Promise.all(['/home', '/official', '/members', '/api/session', '/api/me/home'].map(path => call(who, path))), pages[who], '選單、頁面與登入資料完全沒變');
 }
 assert.deepEqual(await call('boss', '/api/notifications/count').then(({ match, ...rest }) => [match, Object.keys(rest)]), [true, statusKeys]);
-assert.match(await call('boss', '/match'), /src="\/match\.js"[\s\S]*<h1>左右為男<\/h1>/);
+assert.match(await call('boss', '/match'), /src="\/match\.js"[\s\S]*<h1>Grinder<\/h1>/);
 assert.match(await call('boss', '/match.js'), /i18nLoad\([\s\S]*match-app/);
 await call('boss', '/match.css');
 // 所有人都能下載的檔案不得出現功能名稱、網址或文字代號。
 for (const path of ['/i18n/zh-TW/front.js', '/i18n/en/front.js', '/i18n/zh-TW/admin.js', '/navigation.js', '/notifications.js', '/members.js', '/home.js', '/admin.js', '/site.css', '/sw.js', '/official', '/home'])
-  assert.doesNotMatch(await call('left', path), /左右為男|Left or Right|\/match\b|match\.(?:title|coming)|match-page|配對/, path);
+  assert.doesNotMatch(await call('left', path), /Grinder|左右為男|Left or Right|\/match\b|match\.(?:title|coming)|match-page|配對/, path);
 
 // ---- 指定帳號：只發模擬隊員與指定帳號 ----
 const cards = async who => (await call(who, '/api/match/cards')).cards;
@@ -241,7 +241,7 @@ assert.deepEqual((await cards('left')).find(card => card.nickname === '暱稱lef
 assert.equal(row("SELECT preference FROM dispatch_members WHERE id='member-leftish'").preference, 'L>R', '不改隊員主檔');
 db.exec("UPDATE dispatch_members SET weight=NULL WHERE id='member-rightish'");
 assert.deepEqual(Object.keys((await cards('left')).find(card => card.nickname === '暱稱rightish')), ['ref', 'nickname', 'label', 'photo_url'], '沒填體重時沒有這個欄位');
-const leak = JSON.stringify([await cards('left'), await call('left', '/api/match')]);
+const leak = JSON.stringify([await cards('left'), await call('left', '/api/match')]).replace(/[a-f0-9]{32}/g, 'ref'); // 隨機的 ref 可能剛好含有 900 等數字
 for (const secret of ['真名', 'member-', '900', '1990', id('right'), 'line-', 'ig-']) assert.ok(!leak.includes(secret), '卡片不含 ' + secret);
 
 // ---- 滑卡：不透露、同時互滑 ----
@@ -387,7 +387,7 @@ assert.equal((await call('left', '/api/match/matches')).matches.length, 1, '資�
 
 // ---- 後台、操作紀錄、匯出、MCP ----
 assert.equal(count("audit_log WHERE action LIKE '%match%' OR detail LIKE '%match%' OR target LIKE '%match%'"), 0, '不寫操作紀錄');
-for (const path of ['/api/admin/export', '/api/admin/accounts', '/api/admin/audit', '/api/admin/member-profiles']) assert.doesNotMatch(JSON.stringify(await call('captain', path)), /match_|"match|左右為男|message\.new/, path);
+for (const path of ['/api/admin/export', '/api/admin/accounts', '/api/admin/audit', '/api/admin/member-profiles']) assert.doesNotMatch(JSON.stringify(await call('captain', path)), /match_|"match|Grinder|左右為男|message\.new/, path);
 for (const file of readdirSync(new URL('modules/', root), { recursive: true }).filter(name => name.endsWith('.js') && !name.startsWith('match/')).map(name => 'modules/' + name).concat('mcp/server.js', 'mcp/schema.js'))
   assert.doesNotMatch(readFileSync(new URL(file, root), 'utf8'), /match_(?:people|profiles|swipes|pairs|hidden|photos|access|settings)/, file + ' 不得讀取配對資料');
 assert.ok(logs.every(line => !names.some(name => line.includes(id(name)) || line.includes(refOf(name) ?? '不存在'))), '錯誤紀錄不含帳號與 ref');
