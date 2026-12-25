@@ -31,7 +31,7 @@ npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/
 
 - 密碼見私下交付的檔案，**不寫在這裡**，也不要投影輸入畫面。
 - **不要在 Chrome 一般視窗登入阿海**：它與「Punch」App 共用登入，會把阿水登出並停掉這台的推播。沒有 Samsung Internet 時改用 Chrome 無痕視窗，但投影或錄影時無痕畫面可能是黑的。
-- 登入 12 小時後失效，**當天才登入**。合成帳號不能用 LINE 登入。
+- 登入不會自己過期（2026/12/25 起）。合成帳號不能用 LINE 登入。
 - 只有一支手機時，第 9 步後在 Samsung Internet 登出阿海，再登入「展示：隊長」。
 
 ### 必展示

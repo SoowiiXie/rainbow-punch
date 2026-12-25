@@ -15,7 +15,7 @@ async function api(request, env, url) {
   if (path === '/api/register') return registrationApi(request, env, method);
   const account = await getSession(db, request);
   requireValue(account, 401, msg('common.log_in_first'));
-  if (path === '/api/session' && method === 'GET') return json({ account: accountView(account) });
+  if (path === '/api/session' && method === 'GET') return json({ account: accountView(account) }, 200, await renewedSession(db, request, account));
   if (path === '/api/logout' && method === 'POST') {
     await bodyOf(request);
     await sql(db, 'DELETE FROM sessions WHERE token_hash = ?', account.token_hash).run();

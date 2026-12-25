@@ -42,7 +42,7 @@ flowchart TB
 
 - **單一 Worker、無框架**。`scripts/build.sh` 依 `scripts/source-manifest.json` 把 JS **串接**成 `dist/server/index.js`，前端程式以字串內嵌。同一組（bundle）內的函式與常數不可重名；新檔案要登記 manifest；不可直接改 `dist/`。
 - **頁面**：`shared/page-router.js` 分派網址，`shared/layout.js` 的 `shell()` 產生共用頁首、導覽與頁尾，`shared/page-shell.js` 定義導覽項目與 PWA manifest。隊員頁面的外框是 `modules/members/public.js`，內容由 `client.js` 登入後向 API 取得。
-- **Session**：Cookie `__Host-rp_session`（HttpOnly、SameSite=Strict、12 小時），D1 只存雜湊。從 LINE 等外站導回的第一個請求不帶這個 Cookie，所以頁面一律由前端再確認登入狀態。
+- **Session**：Cookie `__Host-rp_session`（HttpOnly、SameSite=Strict、400 天，有在用就每天自動延長，等於不會過期），D1 只存雜湊。從 LINE 等外站導回的第一個請求不帶這個 Cookie，所以頁面一律由前端再確認登入狀態。
 - **R2**：選手證照片、證件附件與繳款證明，只能經 Worker 驗權後讀取。賽務附件的刪除排在 `race_file_deletions`，刪除成功才移除，失敗由排程重試。
 - **Workers AI**：只用於幹部要求的公告與活動翻譯，免費額度用完會停止、不收費，見 [translation](../modules/translation/README.md)。
 - **MCP**：站主專用。正式路徑是 Sites 轉接站簽章後打 `/_sites/mcp`；Worker 驗簽、防重送後執行 `mcp/server.js`。修改工具 schema 需同步 Sites 轉接站（GPT 負責）。

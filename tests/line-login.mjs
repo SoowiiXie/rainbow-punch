@@ -144,8 +144,16 @@ assert.equal(location(await authorize({ cookie: staff, mode: 'link' })), '/centr
 response = await authorize();
 assert.equal(location(response), '/central');
 const viaLine = sessionOf(response);
-assert.match(cookiesOf(response).join('\n'), /rp_session=[a-f0-9]{64}; Max-Age=43200; Path=\/; Secure; HttpOnly; SameSite=Strict/);
+assert.match(cookiesOf(response).join('\n'), /rp_session=[a-f0-9]{64}; Max-Age=34560000; Path=\/; Secure; HttpOnly; SameSite=Strict/);
 assert.equal((await (await call('/api/session', { cookie: viaLine })).json()).account.role, 'admin');
+// 有在用就延長：同一天內不重寫，滿一天後每頁都會呼叫的 API 會延長 Cookie 與資料庫；真的到期的不會復活。
+const sessionEnds = () => Math.max(...db.prepare('SELECT expires_at FROM sessions').all().map(row => row.expires_at));
+for (const path of ['/api/session', '/api/notifications/count']) {
+  assert.deepEqual(cookiesOf(await call(path, { cookie: viaLine })), [], '剛登入或剛延長過，不重寫');
+  db.exec('UPDATE sessions SET expires_at=' + (Date.now() + 60000));
+  const renewed = cookiesOf(await call(path, { cookie: viaLine })).join('\n');
+  assert.ok(renewed.includes(viaLine.match(/[a-f0-9]{64}/)[0] + '; Max-Age=34560000;') && sessionEnds() > Date.now() + 399 * 86400000, path);
+}
 assert.equal((await call('/api/admin/accounts', { cookie: viaLine })).status, 403, 'LINE 登入不提升權限');
 
 // 解除與重新綁定。

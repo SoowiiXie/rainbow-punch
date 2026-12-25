@@ -48,7 +48,7 @@ async function notificationCountApi(request, env) {
   return json({ signed_in: true, viewer: viewerOf(account), name, ...(picture ? { picture } : {}), unread: await unreadCount(env.DB, account.id), realtime: Boolean(env.REALTIME),
     ...(await matchViewer(env, account) ? { match: true } : {}), // 只有開放的人才多這一欄，見 modules/match/README.md
     // 這次登入的代號，前端用來判斷是否需要重新確認裝置訂閱；不能用來登入。
-    session: account.token_hash.slice(0, 16) });
+    session: account.token_hash.slice(0, 16) }, 200, await renewedSession(env.DB, request, account));
 }
 
 // 接收者一律取自登入帳號；別人的通知與不存在的通知結果相同。
