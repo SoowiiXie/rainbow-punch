@@ -50,9 +50,8 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 - 重複送出同一張卡不改變第一次的選擇。
 - 解除配對：雙方清單同時消失、不再回傳聯絡方式，之後不再遇到；不通知。
 - 「不想看到他」雙向看不到，並刪除兩人之間的滑卡，不通知，沒有復原；已配對時等同解除配對。
-- 清空重滑每個台灣日曆日一次，午夜重算；已配對、已隱藏、已解除的不受影響。
+- 清空重滑不限次數；退出或關掉卡片後可以立刻重新加入。已配對、已隱藏、已解除的不受影響。
 - **關掉卡片與退出是同一件事**，沒加入的人也能關。卡片立即消失，不會退回基本卡；刪除個人設定、照片、配對與雙方互相滑過的紀錄；換新的 ref。「不想看到他」（不論誰按的）與解除紀錄保留（對應帳號），重新加入後仍然有效。
-- **退出當天不能重新加入**，台灣時間午夜後才可以，避免繞過每天一次的清空重滑。從沒加入、只關掉卡片的人不受限制。D1 Time Travel 與完整備份在保留期間內仍有舊資料。
 - 體重是否顯示為全站設定 `match_settings.show_weight`，預設顯示；個人不能單獨關閉。
 - 不寫操作紀錄；後台、匯出、MCP、LINE Bot 不得讀取 `match_*`，測試會檢查。完整備份（`scripts/backup/`）包含這些資料，檔案須妥善保管。
 
@@ -74,23 +73,21 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | DELETE `/api/match/matches/:ref` | 解除配對 |
 | POST `/api/match/hide` | `{ ref }` 不想看到他 |
 | GET、PUT `/api/match/settings` | 只有指定帳號能用。`{ mode, show_weight }` → `{ mode, show_weight, blockers }`；`blockers` 為還不能開放給全部隊員的原因：`privacy_notice`、`registration_open` |
-| POST `/api/match/reset` | 清空重滑；成功回 `{ ok, next_at }`；同一天第二次回 429 `match.reset_once_a_day`，附 `next_at`（下次可用時間，UTC） |
+| POST `/api/match/reset` | 清空重滑，不限次數，回 `{ ok }` |
 
 ```json
 {
-  "demo": true, "joined": true, "eligible": true, "reason": null, "visible": true, "rejoin_at": null,
+  "demo": true, "joined": true, "eligible": true, "reason": null, "visible": true,
   "nickname": "…", "weight": 70, "show_weight": true, "side": "L>R", "suggested_label": "L>R",
   "available": { "line_photo": true, "line": true, "instagram": false },
   "profile": { "ref": "…", "label": "L>R", "photo": "line", "photo_url": "/api/match/photo/…",
-    "share_line": false, "share_instagram": false, "consented_at": "…", "next_reset_at": null }
+    "share_line": false, "share_instagram": false, "consented_at": "…" }
 }
 ```
 
-- `rejoin_at`：今天才退出時為可以重新加入的時間（UTC），沒有限制時為 null。
 - `visible`：自己的卡片目前是否會出現在別人那裡。`show_weight`：全站是否顯示體重。
 - `side`（槳側，用一般文字：左槳、左>右、均可、右>左、右槳）與 `label`（趣味標籤）代號相同：`L`、`L>R`、`both`、`R>L`、`R`；null 為沒設定或不顯示。用有沒有 `side` 欄位分辨基本卡與完整卡。`photo`：`none`、`line`、`upload`。`photo_url` 可為 null。
 - 卡片的 `weight`（全站關閉或沒填）、配對的 `line` 與 `instagram`（對方沒開放或沒填）：**沒有這個欄位**，不說明原因；關閉後立即生效。
-- `next_reset_at`：今天已清空過時為下次可用時間，可以使用時為 null。
 - `reason`（不能使用的原因）：`member` 沒有連結啟用中的隊員、`nickname` 沒有暱稱、`birthday` 沒填生日、`age` 未滿 18 歲。還沒加入時 `profile` 為 null。
 - `available`：本人有沒有 LINE 照片、LINE ID、Instagram 可以選用；沒有的選項不要顯示。
 - `demo` 只在「指定帳號」模式為 true，前端可顯示範例卡片。範例只在畫面上，不得送到 API。
@@ -111,8 +108,6 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | 409 | `match.all_needs_both`、`match.all_needs_notice`、`match.all_needs_invite_only` | 還不能開放給全部隊員，附 `blockers` |
 | 409 | `match.photo_missing` | 選了 `line` 或 `upload` 但沒有照片 |
 | 413 | `members.label_must_5_mb_smaller` | 照片超過 5 MB |
-| 429 | `match.reset_once_a_day` | 今天已清空過，附 `next_at` |
-| 429 | `match.rejoin_tomorrow` | 今天才退出，還不能重新加入，附 `next_at` |
 | 429 | `auth.too_many_attempts_try_again_in` | 10 分鐘內上傳超過 20 次 |
 
 ### 選單
@@ -131,7 +126,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | 表 | 內容 |
 |---|---|
 | `match_settings`、`match_access` | 開放範圍、是否顯示體重、指定帳號 |
-| `match_people` | 每張卡片一列（第一次需要時建立）：隨機 ref、是否關掉、最後一次重滑或退出的日期 |
+| `match_people` | 每張卡片一列（第一次需要時建立）：隨機 ref、是否關掉。`reset_on` 已不使用 |
 | `match_profiles` | 有這一列＝已加入：標籤、照片、聯絡方式、同意時間；自己的滑卡與配對隨它一起刪除 |
 | `match_photos` | 上傳的照片（私人 R2 `match-photos/`）。`account_id` 為空＝等待刪除，刪除失敗由排程重試 |
 | `match_swipes`、`match_pairs`、`match_hidden` | 滑卡、配對（兩人固定由小到大一列）、隱藏與解除（對應帳號，退出後仍保留別人按的與解除紀錄） |
