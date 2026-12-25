@@ -59,14 +59,17 @@ body:has(.match-page){background:#dfefee}
 .match-card{position:absolute;inset:0;border-radius:22px;overflow:hidden;background:var(--water);color:#fff;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .match-card.behind{transform:translateY(14px) scale(.955);filter:brightness(.8);pointer-events:none}
 .match-card.leaving{transition:transform .3s ease-in}.match-card.returning{transition:transform .25s ease-out}
+.match-card.arriving{animation:match-back-left .28s ease-out}.match-card.from-right{animation-name:match-back-right}
+@keyframes match-back-left{from{transform:translateX(-130%) rotate(-16deg)}}@keyframes match-back-right{from{transform:translateX(130%) rotate(16deg)}}
 .match-page .match-hide{position:absolute;top:.7rem;right:.7rem;padding:.4rem .8rem;background:#06222ab8;color:#fff;font-size:.92rem}
 .match-mark{position:absolute;top:36%;padding:.35rem 1.1rem;border-radius:12px;font-size:1.6rem;font-weight:900;opacity:0;pointer-events:none}
 .match-mark.pass{right:1.2rem;background:#fff;color:var(--ink)}.match-mark.like{left:1.2rem;background:var(--go)}
-.match-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:.6rem}
-.match-page .match-actions button{gap:.6rem;min-height:56px;font-size:1.1rem}
-.match-actions svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.match-actions{display:grid;grid-template-columns:4rem minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:.5rem}
+.match-page .match-actions button{gap:.45rem;min-height:56px;padding-inline:.4rem;font-size:1.08rem}
+.match-page .match-actions .match-undo{flex-direction:column;gap:0;min-height:48px;padding:.2rem;font-size:.8rem;line-height:1.2}.match-page .match-actions .match-undo svg{width:20px;height:20px}
+:is(.match-actions,.match-undo) svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .match-empty{display:grid;justify-items:center;align-content:center;gap:.8rem;min-height:55vh;padding-block:2rem;text-align:center}
-.match-empty svg{width:min(15rem,70vw)}.match-empty p{max-width:20rem;color:var(--soft-ink)}.match-page .match-empty .match-main{width:auto}
+.match-empty>svg{width:min(15rem,70vw)}.match-empty p{max-width:20rem;color:var(--soft-ink)}.match-page .match-empty .match-main{width:auto}.match-page .match-empty .match-undo{gap:.4rem}.match-empty .match-undo svg{width:22px;height:22px}
 
 /* 配對清單 */
 .match-row{border-radius:16px;overflow:hidden;background:#fff}.match-row+.match-row{margin-top:-.4rem}
@@ -101,7 +104,7 @@ body:has(.match-page){background:#dfefee}
 /* 視窗 */
 .match-page dialog{border:0;color:var(--ink)}.match-page dialog::backdrop{background:#06222ab3}
 .match-ask{width:min(100% - 2rem,24rem);padding:1.3rem;border-radius:18px}.match-ask h2{margin-bottom:.5rem;font-size:1.25rem;overflow-wrap:anywhere}
-.match-ask div{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1.1rem}
+.match-ask div{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1.1rem}.match-page .match-ask .match-main{min-height:44px}
 .match-page .match-hit{width:100%;max-width:none;height:100%;max-height:none;padding:0;overflow-y:auto;background:var(--water);color:#fff}
 .match-hit .match-wrap{align-content:center;min-height:100%}.match-hit h2{font-size:2.3rem;text-align:center}
 .match-pair{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-inline:1rem;padding:1.15rem 1.5rem;border:5px solid #ffd9a0;border-radius:14px;background:#b9692f}

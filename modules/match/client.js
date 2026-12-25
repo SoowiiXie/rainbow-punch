@@ -32,6 +32,14 @@
   let refilling = false;
   let pairs = [];
   let moving = false;
+  let directions = []; // 這次進來滑過的方向，退回時從同一邊回來
+  let sending = Promise.resolve();
+  // 滑卡、上一步等依序送出：「上一步」退的是伺服器上最近一筆，滑得快時順序不能亂。
+  const inOrder = action => {
+    const result = sending.then(action);
+    sending = result.catch(() => {});
+    return result;
+  };
 
   root.innerHTML = `<nav class="match-tabs" aria-label="${t('match.title')}" hidden></nav><div data-view></div><p class="match-toast" role="status"></p><dialog class="match-ask"></dialog><dialog class="match-hit"></dialog>`;
   const [tabs, stage, toast, askBox, hitBox] = root.children;
@@ -65,8 +73,8 @@
       say(error.message);
     } finally { if (button) button.disabled = false; }
   }
-  function ask(title, text, confirm) {
-    askBox.innerHTML = `<h2>${title}</h2><p>${text}</p><div><button type="button" class="match-plain" value="no">${t('match.not_now')}</button><button type="button" class="match-danger" value="yes">${confirm}</button></div>`;
+  function ask(title, text, confirm, style = 'match-danger') {
+    askBox.innerHTML = `<h2>${title}</h2><p>${text}</p><div><button type="button" class="match-plain" value="no">${t('match.not_now')}</button><button type="button" class="${style}" value="yes">${confirm}</button></div>`;
     askBox.returnValue = '';
     askBox.showModal();
     return new Promise(resolve => askBox.addEventListener('close', () => resolve(askBox.returnValue === 'yes'), { once: true }));
@@ -109,6 +117,7 @@
   }
 
   // ---- 畫面 ----
+  const undoButton = `<button type="button" class="match-plain match-undo" data-do="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg>${t('match.undo')}</button>`;
   const views = {
     join() {
       const see = [[t('match.see_photo'), t('match.see_photo_text')], [t('match.tag_title'), t('match.see_tag_text')], ...(me.show_weight ? [[t('match.see_weight'), t('match.see_weight_text')]] : []), [t('match.see_contact'), t('match.see_contact_text')]];
@@ -122,8 +131,8 @@ ${me.eligible ? `<div class="match-box"><h3>${t('match.basic_card')}</h3><p clas
     },
     play() {
       if (!queue.length && !finished) return `<section class="match-empty"><p>${t('common.loading')}</p></section>`;
-      if (queue.length) return `<section class="match-play"><div class="match-deck">${queue[1] ? card(queue[1], true) : ''}${card(queue[0])}</div><div class="match-actions"><button type="button" class="match-plain" data-do="pass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>${t('match.pass')}</button><button type="button" class="match-main" data-do="like">${t('match.like')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div></section>`;
-      return `<section class="match-empty"><svg viewBox="0 0 240 94" aria-hidden="true"><path d="M8 40q112 26 224-6-14 34-46 38H58Q22 70 8 40z" fill="#b9692f" stroke="#e9b878" stroke-width="5"/><path d="M80 14v50M120 14v52M160 12v50" stroke="#0c5560" stroke-width="6" stroke-linecap="round"/><path d="M10 86q14-9 28 0t28 0 28 0 28 0 28 0 28 0 28 0 24 0" fill="none" stroke="#0c5560" stroke-width="5" stroke-linecap="round"/></svg><h2>${t('match.done')}</h2><p>${t('match.done_text')}</p><button type="button" class="match-main" data-do="reset">${t('match.reset')}</button></section>`;
+      if (queue.length) return `<section class="match-play"><div class="match-deck">${queue[1] ? card(queue[1], true) : ''}${card(queue[0])}</div><div class="match-actions">${undoButton}<button type="button" class="match-plain" data-do="pass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>${t('match.pass')}</button><button type="button" class="match-main" data-do="like">${t('match.like')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div></section>`;
+      return `<section class="match-empty"><svg viewBox="0 0 240 94" aria-hidden="true"><path d="M8 40q112 26 224-6-14 34-46 38H58Q22 70 8 40z" fill="#b9692f" stroke="#e9b878" stroke-width="5"/><path d="M80 14v50M120 14v52M160 12v50" stroke="#0c5560" stroke-width="6" stroke-linecap="round"/><path d="M10 86q14-9 28 0t28 0 28 0 28 0 28 0 28 0 28 0 24 0" fill="none" stroke="#0c5560" stroke-width="5" stroke-linecap="round"/></svg><h2>${t('match.done')}</h2><p>${t('match.done_text')}</p><button type="button" class="match-main" data-do="reset">${t('match.reset')}</button>${undoButton}</section>`;
     },
     pairs() {
       const row = person => `<details class="match-row"><summary><span class="match-thumb">${picture(person)}</span><h3>${esc(person.nickname)}</h3><small>${t('match.see_contacts')}</small></summary><div>${contacts(person) || `<p class="match-small">${t('match.no_contact')}</p>`}<button type="button" class="match-quiet" data-do="unpair" data-ref="${person.ref}">${t('match.unpair')}</button></div></details>`;
@@ -192,7 +201,7 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
     await busy(null, refill);
     if (view === 'play' && waiting && !moving) show();
   }
-  function forget() { queue = []; swiped = new Set(); finished = false; }
+  function forget() { queue = []; swiped = new Set(); finished = false; directions = []; }
 
   function drag() {
     moving = false;
@@ -236,14 +245,16 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
     void top.offsetWidth; // 先套用轉場再移動
     top.style.transform = `translateX(${like ? 130 : -130}%) rotate(${like ? 16 : -16}deg)`;
     swiped.add(person.ref);
-    const answer = api('/swipes', 'POST', { ref: person.ref, like }).catch(error => ({ error }));
+    directions.push(like);
+    const answer = inOrder(() => api('/swipes', 'POST', { ref: person.ref, like })).catch(error => ({ error }));
     await new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 280));
-    queue.shift();
+    queue = queue.filter(item => item !== person);
     if (view === 'play') show();
     if (queue.length < refillAt) deal();
     const { error, match } = await answer;
     if (error && !isGone(error)) { // 沒送成功：放回最上面，讓人再滑一次。看不到的人直接略過，不說原因。
       swiped.delete(person.ref);
+      directions.pop();
       if (error.code === 'match.join_first') { await start(); return say(error.message); }
       queue.unshift(person);
       if (view === 'play' && !moving) show();
@@ -313,7 +324,7 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
       const person = queue[0];
       if (moving || !await ask(t('match.hide_title', { name: esc(person.nickname) }), t('match.hide_text'), t('match.hide'))) return;
       await busy(button, async () => {
-        try { await api('/hide', 'POST', { ref: person.ref }); } catch (error) { if (!isGone(error)) throw error; }
+        try { await inOrder(() => api('/hide', 'POST', { ref: person.ref })); } catch (error) { if (!isGone(error)) throw error; }
         swiped.add(person.ref);
         queue = queue.filter(item => item !== person);
         show();
@@ -321,10 +332,28 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
         if (queue.length < refillAt) await deal();
       });
     },
+    // 等待期間不能滑，否則畫面上的卡片會和退回的對不上。
+    async undo(button) {
+      if (moving) return;
+      moving = true;
+      let card = null;
+      await busy(button, async () => { ({ card } = await inOrder(() => api('/undo', 'POST', {}))); });
+      moving = false;
+      if (!me.joined) return; // 在別的裝置退出了，busy() 已換成加入頁
+      const from = card ? directions.pop() : null;
+      if (card) { // null＝對方現在看不到，安靜略過
+        swiped.delete(card.ref);
+        queue = [card, ...queue.filter(item => item.ref !== card.ref)];
+      }
+      if (view !== 'play') return;
+      show();
+      if (card) stage.querySelector('[data-card]').classList.add('arriving', from ? 'from-right' : 'from-left');
+    },
     async reset(button) {
-      if (!await ask(t('match.reset_title'), t('match.reset_text'), t('match.reset_confirm'))) return;
+      if (!await ask(t('match.reset_title'), t('match.reset_text'), t('match.reset_confirm'), 'match-main')) return;
       await busy(button, async () => {
-        await api('/reset', 'POST', {});
+        const { count } = await inOrder(() => api('/reset', 'POST', {}));
+        if (!count) return say(t('match.reset_none'));
         forget();
         show('play'); // 也可能是在「我的卡片」按的
         await deal();
