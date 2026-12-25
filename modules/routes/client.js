@@ -12,6 +12,7 @@
   const two = value => String(value).padStart(2, '0');
   const clock = seconds => { const all = Math.round(seconds); const hours = Math.floor(all / 3600); return (hours ? hours + ':' + two(Math.floor(all / 60) % 60) : Math.floor(all / 60)) + ':' + two(all % 60); };
   const taiwan = time => new Date(time + 8 * 3600000).toISOString();
+  const uploadedAt = route => i18nMoment(route.uploaded_at).replace(/（.）/, ''); // 繁體中文不列星期：12/25 21:48
   const startAt = route => taiwan(Date.parse(route.started_at)).slice(11, 16);
   const speed = (metres, seconds) => seconds ? (metres / seconds * 3.6).toFixed(1) : '0.0';
 
@@ -170,7 +171,7 @@ ${cut ? `<p class="routes-notice">${t('routes.auto_trimmed', { minutes: cut })}<
     const { markup, place } = map(route.points);
     root.innerHTML = `${back('/routes', t('routes.back'))}<h1>${esc(route.label)}</h1><p class="routes-when">${i18nDate(route.date)}${route.started_at ? ' ' + startAt(route) : ''}</p>${markup}
 <div class="routes-replay"><button type="button" class="button dark" data-play>${t('routes.replay')}</button><input type="range" min="0" max="1000" value="0" aria-label="${t('routes.replay_position')}" data-seek><output data-now></output></div>
-<dl class="routes-stats">${stats(route)}</dl>${route.uploader ? `<p class="routes-by">${t('routes.uploaded_by', { name: esc(route.uploader) })}</p>` : ''}
+<dl class="routes-stats">${stats(route)}</dl><p class="routes-by">${route.uploader ? t('routes.uploaded_by', { name: esc(route.uploader), time: uploadedAt(route) }) : t('routes.uploaded_at', { time: uploadedAt(route) })}</p>
 ${canDelete ? `<div class="routes-delete"><button type="button" class="subtle" data-delete>${t('routes.delete')}</button><div data-confirm hidden><p>${t('routes.delete_confirm')}</p><button type="button" class="button routes-danger" data-delete-yes>${t('routes.delete')}</button><button type="button" class="subtle" data-delete-no>${t('common.cancel')}</button></div><p class="routes-error" role="alert" data-delete-error></p></div>` : ''}`;
     replay(route.points, place);
     root.addEventListener('click', async ({ target }) => {

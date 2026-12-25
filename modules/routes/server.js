@@ -74,10 +74,10 @@ function rowRouteInput(body) {
 }
 
 // ---- 讀取 ----
-const rowRouteFields = 'r.id,r.route_date,r.label,r.started_at,r.distance_m,r.duration_s,r.best_500_s,r.uploaded_by_account_id,m.nickname';
+const rowRouteFields = 'r.id,r.route_date,r.label,r.started_at,r.distance_m,r.duration_s,r.best_500_s,r.uploaded_by_account_id,r.created_at,m.nickname';
 const rowRouteTables = 'row_routes r LEFT JOIN accounts a ON a.id=r.uploaded_by_account_id LEFT JOIN dispatch_members m ON m.id=a.member_id';
 const rowRouteView = (row, account) => ({ id: row.id, date: row.route_date, started_at: row.started_at, label: row.label, distance_m: row.distance_m, duration_s: row.duration_s, best_500_s: row.best_500_s,
-  uploader: row.nickname || null, mine: row.uploaded_by_account_id === account.id });
+  uploader: row.nickname || null, uploaded_at: row.created_at, mine: row.uploaded_by_account_id === account.id });
 
 async function rowRouteOne(db, account, id) {
   const row = await sql(db, `SELECT ${rowRouteFields},r.points_json FROM ${rowRouteTables} WHERE r.id=?`, id).first();

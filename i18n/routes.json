@@ -62,5 +62,6 @@
   "routes.trim_walk": ["有錄到走路或回家的路嗎？把頭尾拉進來。", "Did it record your walk or trip home? Drag the ends in.", "歩いた道や帰り道も記録されていませんか？前後を内側に動かしてください。", "บันทึกช่วงเดินหรือทางกลับบ้านติดมาด้วยไหม เลื่อนหัวท้ายเข้ามา", "걷거나 집에 가는 길도 기록됐나요? 앞뒤를 안쪽으로 당겨 주세요."],
   "routes.under_500": ["不滿 500 公尺", "Under 500 m", "500 m 未満", "ไม่ถึง 500 ม.", "500 m 미만"],
   "routes.upload": ["上傳路線", "Upload a route", "ルートをアップロード", "อัปโหลดเส้นทาง", "경로 올리기"],
-  "routes.uploaded_by": ["{name} 上傳", "Uploaded by {name}", "アップロード：{name}", "อัปโหลดโดย {name}", "올린 사람: {name}"]
+  "routes.uploaded_at": ["{time} 上傳", "Uploaded {time}", "アップロード：{time}", "อัปโหลดเมื่อ {time}", "올린 시각: {time}"],
+  "routes.uploaded_by": ["{name} {time} 上傳", "Uploaded by {name}, {time}", "アップロード：{name}、{time}", "อัปโหลดโดย {name} {time}", "올린 사람: {name}, {time}"]
 }

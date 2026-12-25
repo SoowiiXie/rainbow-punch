@@ -66,7 +66,8 @@ await call('rower', '/api/routes', 403, route(), 'POST', { Origin: 'https://evil
 
 // ---- 上傳與讀取 ----
 const created = await call('rower', '/api/routes', 201, route({ label: '  合成\n一號 ', distance_m: 999999, best_500_s: 1, duration_s: 1, uploader: '別人' }));
-assert.deepEqual(Object.keys(created), ['id', 'date', 'started_at', 'label', 'distance_m', 'duration_s', 'best_500_s', 'uploader', 'mine']);
+assert.deepEqual(Object.keys(created), ['id', 'date', 'started_at', 'label', 'distance_m', 'duration_s', 'best_500_s', 'uploader', 'uploaded_at', 'mine']);
+assert.equal(created.uploaded_at, '2027-01-10T04:00:00.000Z', '上傳時間');
 near(created.distance_m, 1200, 3, '距離由伺服器計算');
 near(created.best_500_s, 167, 1, '每秒 3 公尺，500 公尺約 166.7 秒');
 assert.equal(created.started_at, '2027-01-08T22:30:00.000Z');
@@ -135,7 +136,9 @@ await call('captain', '/api/routes', 201, at('06:30:00', 40, '別艘'));
 for (const time of ['06:30:00', '06:33:00', '06:29:00']) assert.equal((await call('other', '/api/routes', 409, at(time, 20))).existing.id, one1.id, time);
 clearLimits();
 // 任何隊員都可以取代；刪舊存新，紀錄誰取代誰的。
+clock += 60000;
 const next = await call('finance', '/api/routes', 201, at('06:30:30', 30, '取代號', { replace: one1.id }));
+for (const item of [next, await call('other', '/api/routes/' + next.id), (await call('other', '/api/routes')).routes.find(item => item.id === next.id)]) assert.deepEqual([item.uploader, item.uploaded_at], ['暱稱finance', new Date(clock).toISOString()], '取代後是新的上傳者與時間');
 assert.deepEqual([(await ids()).includes(one1.id), next.uploader, (await ids()).length], [false, '暱稱finance', 3]);
 const replacedLog = one("SELECT actor,target,detail FROM audit_log WHERE action='route.replaced'");
 assert.deepEqual([replacedLog.actor, replacedLog.target, JSON.parse(replacedLog.detail)], ['user-finance', day1 + ' 取代號', { previous: 'user-rower', distance_m: one1.distance_m }]);

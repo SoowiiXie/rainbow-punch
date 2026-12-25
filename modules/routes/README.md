@@ -29,13 +29,13 @@
 
 | 方法與路徑 | 內容 |
 |---|---|
-| GET `/api/routes` | `{ season: { name, distance_m }, total: { distance_m, count }, routes: [{ id, date, started_at, label, distance_m, duration_s, best_500_s, uploader, mine }] }`，新的在前；沒有進行中賽季時 `season` 為 null；`count` 為路線筆數 |
+| GET `/api/routes` | `{ season: { name, distance_m }, total: { distance_m, count }, routes: [{ id, date, started_at, label, distance_m, duration_s, best_500_s, uploader, uploaded_at, mine }] }`，新的在前；沒有進行中賽季時 `season` 為 null；`count` 為路線筆數 |
 | GET `/api/routes/:id` | 同上單筆，加 `points` |
 | GET `/api/routes/boats?date=YYYY-MM-DD` | `{ boats: [{ id, name, starts, ends, mine }] }`，當天已公布的船，依時間排列；`starts`、`ends` 為 `HH:mm`，`mine` 是自己在這艘船上（含舵手與教練）。不含名單；練習取消或沒有船時為空陣列 |
 | POST `/api/routes` | `{ date, label, boat_id?, started_at, points, replace? }` → 201，回單筆（不含 `points`）。同一趟已有人傳過時回 409，附 `existing: { id, uploader, distance_m, duration_s }` |
 | DELETE `/api/routes/:id` | 上傳者本人，或有 `training` 權限的幹部（含超管）→ `{ ok: true }` |
 
-`points` 每點為 `[緯度, 經度, 距開始秒數]`。秒數可以有小數；距離為公尺，時間為秒，都是整數。`uploader` 是上傳者目前的暱稱。
+`points` 每點為 `[緯度, 經度, 距開始秒數]`。秒數可以有小數；距離為公尺，時間為秒，都是整數。`uploader` 是上傳者目前的暱稱，`uploaded_at` 是上傳時間（取自 `created_at`）；被取代後兩者都是新的那一筆。
 
 ## 規則
 
