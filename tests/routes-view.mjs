@@ -105,6 +105,10 @@ const cookie = (await worker.fetch(new Request('https://test.invalid/api/session
 const guest = await (await get('/routes')).text();
 assert.match(guest, /href="\/home\?next=\/routes"/);
 assert.doesNotMatch(guest, /routes-app|routes\.js/);
+for (const path of ['/routes', '/breakfast', '/feedback']) {
+  assert.match(await (await get(path)).text(), /data-login-needed/, '從外部連結進來、其實已登入時會重新載入');
+  assert.doesNotMatch(await (await get(path, cookie)).text(), /data-login-needed/);
+}
 const page = await get('/routes', cookie);
 assert.match(page.headers.get('Content-Security-Policy'), /img-src [^;]*https:\/\/wmts\.nlsc\.gov\.tw/);
 const html = await page.text();

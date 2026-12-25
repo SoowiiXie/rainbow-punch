@@ -10,6 +10,18 @@ document.addEventListener('rp:viewer', ({ detail }) => {
   document.querySelector('.top').dataset.level = detail;
 });
 
+// 從 LINE 等外部連結進來時，第一次請求不帶登入 Cookie（SameSite=Strict），伺服器會給「請先登入」。
+// 確認其實已登入後重新載入一次；只試一次，仍不行就留在登入連結。
+(() => {
+  const key = 'rp-login-retry';
+  const store = action => { try { return action(sessionStorage); } catch { return true; } }; // 不能用時當作試過
+  if (!document.querySelector('[data-login-needed]')) return store(storage => storage.removeItem(key));
+  document.addEventListener('rp:viewer', ({ detail }) => {
+    if (detail === 'guest' || store(storage => { const tried = storage.getItem(key); storage.setItem(key, '1'); return tried; })) return;
+    location.replace(location.href);
+  });
+})();
+
 // 個人選單：暱稱、點外面或按 Esc 收合、登出。
 (() => {
   const menu = document.querySelector('[data-account-menu]');

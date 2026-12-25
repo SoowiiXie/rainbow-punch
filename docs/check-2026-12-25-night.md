@@ -2,7 +2,7 @@
 
 這份給**接手驗收的 AI** 逐項檢查。站主貼「請依 docs/check-2026-12-25-night.md 驗收」就開始，不需要先前的聊天紀錄。長期驗收清單仍是 [v2-acceptance-checklist.md](v2-acceptance-checklist.md)。
 
-**2026/12/25 22:00 已由 Claude 驗收到 `11ab2b7`**：程式與正式站通過，剩手機實測。待修正：從 LINE 等外部連結打開 `/breakfast`、`/routes`、`/feedback` 時，已登入的人也會先看到「請先登入」。
+**2026/12/25 22:00 已由 Claude 驗收到 `11ab2b7`**：程式與正式站通過，剩手機實測。外部連結打開 `/breakfast`、`/routes`、`/feedback` 會先看到「請先登入」的問題已由開發修正，手機待驗。
 
 ## 怎麼做
 
