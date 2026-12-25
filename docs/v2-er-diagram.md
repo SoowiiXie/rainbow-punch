@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0045_match.sql`，共 58 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0046_match_cards.sql`，共 59 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -50,10 +50,11 @@ erDiagram
   accounts ||--o{ match_hidden : target_id
   match_profiles ||--o{ match_pairs : high_id
   match_profiles ||--o{ match_pairs : low_id
+  accounts |o--o| match_people : account_id
   match_profiles |o--o| match_photos : account_id
-  accounts |o--o| match_profiles : account_id
+  match_people |o--o| match_profiles : account_id
   match_profiles ||--o{ match_swipes : account_id
-  match_profiles ||--o{ match_swipes : target_id
+  match_people ||--o{ match_swipes : target_id
   accounts |o--o{ member_claim_links : account_id
   dispatch_members ||--o{ member_claim_links : member_id
   dispatch_members ||--o| member_profiles : member_id
@@ -801,20 +802,25 @@ erDiagram
   match_settings {
     integer id PK
     text mode
+    integer show_weight
   }
   match_access {
     text account_id PK, FK
   }
-  match_profiles {
+  match_people {
     text account_id PK, FK
     text ref UK
+    integer closed
+    text reset_on "可空"
+    text updated_at
+  }
+  match_profiles {
+    text account_id PK, FK
     text label "可空"
-    integer show_weight
     text photo
     integer share_line
     integer share_instagram
     text consented_at
-    text reset_on "可空"
     text updated_at
   }
   match_photos {
@@ -842,9 +848,10 @@ erDiagram
     text reason
     text created_at
   }
+  match_people |o--o| match_profiles : account_id
   match_profiles |o--o| match_photos : account_id
   match_profiles ||--o{ match_swipes : account_id
-  match_profiles ||--o{ match_swipes : target_id
+  match_people ||--o{ match_swipes : target_id
   match_profiles ||--o{ match_pairs : high_id
   match_profiles ||--o{ match_pairs : low_id
 ```
@@ -853,9 +860,10 @@ erDiagram
 | --- | --- | --- |
 | `match_settings` | — | — |
 | `match_access` | account_id → accounts.id（CASCADE） | — |
-| `match_profiles` | account_id → accounts.id（CASCADE） | 唯一（ref） |
+| `match_people` | account_id → accounts.id（CASCADE） | 唯一（ref） |
+| `match_profiles` | account_id → match_people.account_id（CASCADE） | — |
 | `match_photos` | account_id → match_profiles.account_id（SET NULL） | 唯一（account_id） |
-| `match_swipes` | account_id → match_profiles.account_id（CASCADE）<br>target_id → match_profiles.account_id（CASCADE） | 索引（target_id） |
+| `match_swipes` | account_id → match_profiles.account_id（CASCADE）<br>target_id → match_people.account_id（CASCADE） | 索引（target_id） |
 | `match_pairs` | high_id → match_profiles.account_id（CASCADE）<br>low_id → match_profiles.account_id（CASCADE） | 索引（high_id）<br>唯一（id） |
 | `match_hidden` | account_id → accounts.id（CASCADE）<br>target_id → accounts.id（CASCADE） | 索引（target_id） |
 

@@ -89,7 +89,7 @@ async function page(url, env, request) {
     content = dispatchPage(viewer, t);
     script = '<script src="/boats.js" defer></script>';
     title = t('common.boat_lineups');
-  } else if (['/match', '/match.js', '/match.css'].includes(path) && await matchMode(db, account)) {
+  } else if (['/match', '/match.js', '/match.css'].includes(path) && await matchViewer(env, account)) {
     if (path !== '/match') return matchAsset(path, requestLanguage(request));
     title = t('match.title');
     content = matchPage(t);
