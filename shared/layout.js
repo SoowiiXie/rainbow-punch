@@ -63,7 +63,7 @@ function accountMenu(path, viewer, t) {
   const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${label}</a>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${languageLinks(path, t)}${routes.filter(route => route.viewer === 'member' || route.url === '/river').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
-<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
+<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}${link('/official', t('common.public_home_page'), ['/', '/official'].includes(path))}<button type="button" class="subtle" data-account-logout>${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。

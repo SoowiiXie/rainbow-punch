@@ -158,7 +158,7 @@ const member = await links(as.one);
 assert.deepEqual(member.nav, memberLinks);
 for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');
 assert.deepEqual((await links(as.paused)).nav, memberLinks);
-assert.deepEqual(menu(member.html).sort(), ['/activities', '/attendance', '/breakfast', '/calendar', '/dispatch', '/fees', '/members', '/official', '/race-entry', '/river', '/training'], '沒有功能因導覽簡化而失去入口');
+assert.deepEqual(menu(member.html).sort(), ['/activities', '/attendance', '/breakfast', '/calendar', '/dispatch', '/fees', '/members', '/official', '/race-entry', '/river', '/routes', '/training'], '沒有功能因導覽簡化而失去入口');
 assert.match(guest.html, /data-account-menu data-viewer="member" hidden/);
 assert.match(member.html, /data-account-menu data-viewer="member">/);
 assert.doesNotMatch((await links(null, '/dispatch')).html, /dispatch=1"(?! data-viewer="staff" hidden)/, '訪客看不到幹部排船管理入口');

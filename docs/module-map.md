@@ -25,7 +25,7 @@
 | 即時事件 WebSocket | [realtime](../modules/realtime/README.md) | /ws | tests/notifications.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/river.mjs |
 | 配對（指定帳號） | [match](../modules/match/README.md) | /match、/api/match | tests/match.mjs |
-| 划船路線 | [routes](../modules/routes/README.md) | /api/routes | tests/routes.mjs |
+| 划船路線 | [routes](../modules/routes/README.md) | /routes、/api/routes | tests/routes.mjs、tests/routes-view.mjs |
 | 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md) | /mcp、/_sites/mcp | tests/river.mjs、tests/races.mjs、tests/fees.mjs |

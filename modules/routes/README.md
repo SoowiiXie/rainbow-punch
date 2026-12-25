@@ -3,8 +3,23 @@
 每艘船由一個人上傳手錶匯出的軌跡，全隊看當天路線。檔案由前端在手機上解析，伺服器只收路線點，不收原始檔、心率與槳頻。
 
 - `server.js`：`rowRouteApi()`（`/api/routes`）、檢查、計算與本季公里數。`shared/page-shell.js` 已有導覽用的 `routes`，這裡的函式與常數一律用 `rowRoute` 開頭。
+- `page.js`、`client.js`、`track.js`、`routes.css`：頁面 `/routes`，見下方「畫面」。
 - 文字在 `i18n/routes.json`。資料表 `row_routes`（0048），點位存在 `points_json`，不用 R2。
 - 測試 `npm run test:routes`，軌跡全部由程式產生。**真實軌跡含個人位置，不得放進本 Repository。**
+
+## 畫面
+
+頁面 `/routes`，單條路線是 `/routes?id=…`。登入才看得到，訪客只看到登入連結。入口在個人選單「抽早餐」下面（`shared/layout.js`）。
+
+- `track.js`：解析 GPX、TCX，自動修剪、減點、地圖換算；純計算，不碰畫面。只讀座標與時間，心率、槳頻等一律不讀。測試 `npm run test:routes-view`。
+- 自動修剪：先找出持續 30 秒以上超過 20 km/h 的路段，再留下其中移動最遠的那一段慢速路段。不能只從最後面往前找，因為騎車會停紅綠燈，到家後手錶也可能還在跑。使用者可以再拉回來；剪掉的部分不會送出。
+- 瞬間移動超過每秒 40 公尺的點視為 GPS 跳點，解析時略過。
+- 選檔案的欄位不要加 `accept`：手機不認得 .gpx、.tcx，加了反而選不到。
+- 地圖沒有用套件：國土測繪中心電子地圖（EMAP）的圖磚與路線放在同一個 SVG，`page-router.js` 只在這一頁的 CSP 開放 `wmts.nlsc.gov.tw`。必須標明圖資來源。圖磚載不到時仍會畫出路線。
+- 橘色的最快 500 公尺位置由前端找出，只供標示；數字以伺服器為準。
+- 重播約 18 秒；手機設定「減少動態效果」時不自動移動，改用拉桿看。
+- 收到 409 `routes.already_uploaded` 且附 `existing` 時，問要不要取代；取消時檔案與修剪都保留。
+- 假軌跡：`node scripts/synthetic/track.mjs 2026-12-20 --ride --tcx > /tmp/track.tcx`。
 
 ## API
 

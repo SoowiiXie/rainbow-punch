@@ -94,6 +94,7 @@
     "modules/routes/server.js",
     "modules/breakfast/places.js",
     "modules/breakfast/page.js",
+    "modules/routes/page.js",
     "shared/page-shell.js",
     "modules/notices/public.js",
     "shared/layout.js",
@@ -223,6 +224,13 @@
     ],
     "breakfastStyles": [
       "modules/breakfast/breakfast.css"
+    ],
+    "routeScript": [
+      "modules/routes/track.js",
+      "modules/routes/client.js"
+    ],
+    "routeStyles": [
+      "modules/routes/routes.css"
     ]
   }
 }
