@@ -80,7 +80,7 @@ ${routes.length ? [...days].map(([date, items]) => `<section class="routes-day">
       const points = rpTrack.parse(await file.text());
       const range = rpTrack.trimRide(points);
       if (rpTrack.cumulative(points.slice(range[0], range[1] + 1)).at(-1) < 100) throw new Error('short');
-      draft = { points, range, auto: range, label: '', typed: false, date: '', day: null };
+      draft = { points, range, auto: range, label: '', picked: false, boats: [], date: '' };
       preview();
     } catch (error) { status.textContent = reasons[error.message] ?? t('routes.error_format'); }
     input.value = ''; // 同一個檔案可以再選一次
@@ -96,7 +96,7 @@ ${routes.length ? [...days].map(([date, items]) => `<section class="routes-day">
 ${cut ? `<p class="routes-notice">${t('routes.auto_trimmed', { minutes: cut })}</p>` : ''}<div data-map></div>
 <section class="routes-trim"><h2>${t('routes.trim')}</h2><p>${t('routes.trim_note')}</p><p class="routes-walk">${t('routes.trim_walk')}</p><label>${t('routes.start')} <output data-time="0"></output><input type="range" min="0" max="${last}" value="${draft.range[0]}" data-trim="0"></label><label>${t('routes.end')} <output data-time="1"></output><input type="range" min="0" max="${last}" value="${draft.range[1]}" data-trim="1"></label></section>
 <dl class="routes-stats" data-stats></dl>
-<form class="routes-form"><div><b>${t('routes.date')}</b><span data-date></span></div><label>${t('routes.boat')}<input name="label" maxlength="20" required autocomplete="off" value="${esc(draft.label)}"></label><button class="button dark" data-send>${t('routes.send')}</button><p>${t('routes.everyone_sees')}</p><p class="routes-error" role="alert" data-send-error></p></form><dialog class="routes-replace" aria-labelledby="routes-replace-text"><p id="routes-replace-text"></p><div><button type="button" class="button dark" value="yes">${t('routes.replace')}</button><button type="button" class="subtle" value="no">${t('common.cancel')}</button></div></dialog>`;
+<form class="routes-form"><div><b>${t('routes.date')}</b><span data-date></span></div><div class="routes-choice" data-choice></div><button class="button dark" data-send disabled>${t('routes.send')}</button><p>${t('routes.everyone_sees')}</p><p class="routes-error" role="alert" data-send-error></p></form><dialog class="routes-replace" aria-labelledby="routes-replace-text"><p id="routes-replace-text"></p><div><button type="button" class="button dark" value="yes">${t('routes.replace')}</button><button type="button" class="subtle" value="no">${t('common.cancel')}</button></div></dialog>`;
     draw();
     scrollTo(0, 0);
   }
@@ -107,19 +107,32 @@ ${cut ? `<p class="routes-notice">${t('routes.auto_trimmed', { minutes: cut })}<
     root.querySelector('[data-stats]').innerHTML = stats({ distance_m: metres, duration_s: seconds });
     draft.range.forEach((index, side) => { root.querySelector(`[data-time="${side}"]`).textContent = timeAt(index); });
     const date = taiwan(points[0][2]).slice(0, 10);
-    if (date !== draft.date) { draft.date = date; root.querySelector('[data-date]').textContent = i18nDate(date); suggestBoat(date); }
+    if (date !== draft.date) { draft.date = date; root.querySelector('[data-date]').textContent = i18nDate(date); loadBoats(date); } else pickBoat();
   }
   function draw() {
     const every = Math.ceil(draft.points.length / 1000);
     root.querySelector('[data-map]').innerHTML = map(rpTrack.compact(selected()), draft.points.filter((_, index) => index % every === 0)).markup;
     numbers();
   }
-  // 船名預填自己當天的船；沒有船次或查不到就留空讓人填。
-  async function suggestBoat(date) {
-    const { boats } = await call('/api/me/boats?from=' + date + '&to=' + date).catch(() => ({ boats: [] }));
-    const input = root.querySelector('[name=label]');
-    const boat = boats.find(item => item.status !== 'cancelled');
-    if (boat && input && draft.date === date && !draft.typed) input.value = draft.label = [...boat.name].slice(0, 20).join('');
+  // 船名：列出當天已公布的船；「其他」或當天沒有船時才自己填。
+  async function loadBoats(date) {
+    const button = root.querySelector('[data-send]');
+    button.disabled = true;
+    const { boats } = await call('/api/routes/boats?date=' + date).catch(() => ({ boats: [] })); // 查不到就自己填
+    if (draft.date !== date || !button.isConnected) return;
+    Object.assign(draft, { boats, picked: false });
+    root.querySelector('[data-choice]').innerHTML = `${boats.length ? `<label>${t('routes.boat')}<select name="boat_id">${boats.map(boat => `<option value="${esc(boat.id)}">${esc(boat.name)} ${esc(boat.starts)}–${esc(boat.ends)}</option>`).join('')}<option value="">${t('routes.other_boat')}</option></select></label>` : ''}<label data-other>${boats.length ? t('routes.other_name') : t('routes.boat')}<input name="label" maxlength="20" required autocomplete="off" value="${esc(draft.label)}"></label>`;
+    pickBoat();
+    button.disabled = false;
+  }
+  // 自己選過就不再改；還沒選時，修剪後重新找重疊最久的。
+  function pickBoat() {
+    const select = root.querySelector('[name=boat_id]');
+    if (!select) return;
+    const points = selected();
+    if (!draft.picked) select.value = rpTrack.pickBoat(draft.boats, draft.date, points[0][2], points.at(-1)[2])?.id ?? '';
+    const other = root.querySelector('[data-other]');
+    other.hidden = other.querySelector('input').disabled = select.value !== '';
   }
   // 同一趟已經有人傳過：問要不要取代。取消時檔案與修剪都還在。
   function confirmReplace({ uploader, distance_m: metres, duration_s: seconds }) {
@@ -135,13 +148,16 @@ ${cut ? `<p class="routes-notice">${t('routes.auto_trimmed', { minutes: cut })}<
     const status = root.querySelector('[data-send-error]');
     const button = root.querySelector('[data-send]');
     const points = selected();
-    const body = { date: draft.date, label: form.elements.label.value.trim(), started_at: new Date(points[0][2]).toISOString(), points: rpTrack.compact(points) };
+    const body = { date: draft.date, ...(form.elements.boat_id?.value ? { boat_id: form.elements.boat_id.value } : { label: form.elements.label.value.trim() }), started_at: new Date(points[0][2]).toISOString(), points: rpTrack.compact(points) };
     status.textContent = '';
     button.disabled = true;
     try {
       const route = await rpTrack.submit(replace => call('/api/routes', 'POST', { ...body, ...replace }), confirmReplace);
       if (route) return location.assign('/routes?id=' + encodeURIComponent(route.id));
-    } catch (error) { status.textContent = error.message; }
+    } catch (error) {
+      status.textContent = error.message;
+      if (error.code === 'routes.boat_not_available') return loadBoats(draft.date); // 船次剛改過，重新列出
+    }
     button.disabled = false;
   }
 
@@ -217,10 +233,11 @@ ${canDelete ? `<div class="routes-delete"><button type="button" class="subtle" d
 
   root.addEventListener('change', ({ target }) => {
     if (target.matches('[data-file]')) choose(target);
+    if (target.name === 'boat_id') { draft.picked = true; pickBoat(); if (!target.value) root.querySelector('[name=label]').focus(); }
     if (target.matches('[data-trim]')) draw(); // 放開拉桿才重新置中並載入圖磚
   });
   root.addEventListener('input', ({ target }) => {
-    if (target.name === 'label') { draft.label = target.value; draft.typed = true; }
+    if (target.name === 'label') draft.label = target.value;
     if (!target.matches('[data-trim]')) return;
     const side = Number(target.dataset.trim);
     const other = draft.range[1 - side];

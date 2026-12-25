@@ -34,7 +34,7 @@
 
 /* 上傳預覽 */
 .routes-trim{margin-bottom:1.2rem}.routes-trim h2{margin:0 0 .2rem;font-size:1.1rem}.routes-trim label{display:grid;grid-template-columns:1fr auto;margin-top:.5rem;font-weight:700}.routes-trim input{grid-column:1/-1}.routes-trim output{font-variant-numeric:tabular-nums}
-.routes-form{display:grid;gap:.8rem}.routes-form>div{display:flex;gap:1rem}.routes-form label{display:grid;gap:.3rem;font-weight:800}.routes-form input{min-height:48px;padding:.5rem .8rem;border:1px solid var(--edge);border-radius:.5rem;font-size:1rem;background:#fff;color:inherit}
+.routes-form{display:grid;gap:.8rem}.routes-form>div{display:flex;gap:1rem}.routes-form>.routes-choice{display:grid;gap:.8rem}.routes-form label{display:grid;gap:.3rem;font-weight:800}.routes-form :is(input,select){width:100%;min-height:48px;padding:.5rem .8rem;border:1px solid var(--edge);border-radius:.5rem;font-size:1rem;background:#fff;color:inherit}
 .routes-form button{min-height:52px}.routes-form button:disabled{opacity:.5;cursor:not-allowed}
 .routes-replace{width:min(100% - 2rem,24rem);padding:1.3rem;border:0;border-radius:1rem;color:inherit}.routes-replace::backdrop{background:#0d1c2eb3}.routes-replace p{font-size:1.1rem;font-weight:700}.routes-replace div{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1.1rem}
 .routes-walk{font-weight:700}

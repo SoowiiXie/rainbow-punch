@@ -73,6 +73,16 @@ const statement = (query, args = []) => {
   return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
 };
 const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+// 預選的船：自己的優先，再比重疊時間
+const at = time => Date.parse(`2026-12-20T${time}:00+08:00`);
+const fleet = [{ id: 'a', starts: '07:00', ends: '08:00' }, { id: 'b', starts: '07:30', ends: '09:00' }, { id: 'c', starts: '10:00', ends: '11:00', mine: true }];
+const picked = (boats, from, to) => track.pickBoat(boats, '2026-12-20', at(from), at(to))?.id;
+assert.equal(picked(fleet, '07:10', '08:40'), 'c', '自己的船優先');
+assert.equal(picked(fleet.slice(0, 2), '07:10', '08:40'), 'b', '沒有自己的船時，選重疊最久的');
+assert.equal(picked([...fleet, { id: 'd', starts: '07:00', ends: '09:00', mine: true }], '07:10', '08:40'), 'd', '自己有兩艘時選重疊的那艘');
+assert.equal(picked(fleet.slice(0, 2), '12:00', '13:00'), undefined, '都沒重疊時由使用者選');
+assert.equal(picked([], '07:00', '08:00'), undefined);
+
 // 取代：模擬伺服器規則，沒列到的重疊路線就回 409
 const overlapping = ['a', 'b'], attempts = [];
 const post = async body => {

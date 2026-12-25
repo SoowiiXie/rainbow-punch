@@ -122,5 +122,13 @@ const rpTrack = (() => {
       }
     }
   }
-  return { parse, trimRide, compact, fastest, fit, metres, cumulative, submit, maxPoints };
+  // 預選的船：自己的優先，再比和路線重疊最久的；沒有自己的船、也都沒重疊時回 undefined，由使用者選。
+  function pickBoat(boats, date, from, to) {
+    const at = time => Date.parse(`${date}T${time}:00+08:00`);
+    const shared = boat => Math.min(to, at(boat.ends)) - Math.max(from, at(boat.starts));
+    const mine = boats.filter(boat => boat.mine);
+    const [best] = (mine.length ? mine : boats.filter(boat => shared(boat) > 0)).sort((a, b) => shared(b) - shared(a));
+    return best;
+  }
+  return { pickBoat, parse, trimRide, compact, fastest, fit, metres, cumulative, submit, maxPoints };
 })();

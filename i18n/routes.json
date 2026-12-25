@@ -39,6 +39,8 @@
   "routes.none": ["還沒有路線。練完船後，每艘船由一個人上傳就好。", "No routes yet. After practice, one person per boat can upload.", "まだルートがありません。練習後、1艇につき1人がアップロードしてください。", "ยังไม่มีเส้นทาง หลังซ้อมให้เรือแต่ละลำอัปโหลดคนเดียวก็พอ", "아직 경로가 없습니다. 훈련 후 배마다 한 명이 올려 주세요."],
   "routes.not_found": ["找不到這條路線，可能已經刪除。", "Route not found. It may have been deleted.", "ルートが見つかりません。削除された可能性があります。", "ไม่พบเส้นทางนี้ อาจถูกลบไปแล้ว", "경로를 찾을 수 없습니다. 삭제되었을 수 있습니다."],
   "routes.only_uploader_can_delete": ["只有上傳的人或訓練管理幹部可以刪除。", "Only the uploader or staff who manage training can delete this.", "削除できるのは、アップロードした本人または練習管理の担当者のみです。", "เฉพาะผู้อัปโหลดหรือผู้ดูแลการฝึกซ้อมเท่านั้นที่ลบได้", "업로드한 사람이나 훈련 관리 담당자만 삭제할 수 있습니다."],
+  "routes.other_boat": ["其他", "Other", "その他", "อื่น ๆ", "기타"],
+  "routes.other_name": ["自己填船名", "Enter a boat name", "艇名を入力", "กรอกชื่อเรือเอง", "배 이름 직접 입력"],
   "routes.outside_taiwan": ["軌跡有些位置不在台灣，請確認檔案。", "Some points on this track are outside Taiwan. Please check the file.", "台湾の外にある地点が含まれています。ファイルを確認してください。", "มีบางจุดของเส้นทางอยู่นอกไต้หวัน กรุณาตรวจสอบไฟล์", "대만 밖의 위치가 포함되어 있습니다. 파일을 확인해 주세요."],
   "routes.pause": ["暫停", "Pause", "一時停止", "หยุด", "일시정지"],
   "routes.point_count": ["軌跡要有 {least} 到 {most} 個點。", "A track must have {least} to {most} points.", "記録には {least}～{most} 個の地点が必要です。", "เส้นทางต้องมี {least} ถึง {most} จุด", "기록에는 {least}~{most}개의 지점이 있어야 합니다."],
