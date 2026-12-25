@@ -251,6 +251,44 @@ for (const word of ['說明', 'help', '指令']) {
   for (const key of ['我的船次', '公告', '天氣', '只需要註冊一次', '/home', '/members', '/race-entry', '我的資料', '我的繳費', '我的賽事', '我的提醒', '我的綁定', '改體重', '改槳側', '改暱稱']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
 }
 
+// 抽早餐：群組與私訊都能用，不需要帳號，不碰資料庫
+{
+  const run = async (text, source, target = worker) => {
+    const noDatabase = { ...env, DB: { prepare: () => assert.fail('抽早餐不應查資料庫') } };
+    sent.length = 0;
+    const body = event(text, source);
+    assert.equal((await target.fetch(new Request('https://x.test/line/webhook', { method: 'POST', body, headers: { 'x-line-signature': sign(body) } }), noDatabase)).status, 200);
+    return sent.length ? JSON.parse(sent[0].init.body).messages : null;
+  };
+  const realNow = Date.now;
+  const drawn = async (iso, times = 300) => {
+    Date.now = () => Date.parse(iso);
+    try { const cards = new Map(); for (let i = 0; i < times; i++) { const [card] = await run('抽早餐', group); cards.set(card.altText.replace('抽早餐：', ''), card); } return cards; } finally { Date.now = realNow; }
+  };
+  const stranger = { type: 'user', userId: 'U-stranger' };
+  for (const source of [group, { type: 'room', roomId: 'R1', userId: 'U2' }, stranger]) for (const text of ['抽早餐', '早餐吃什麼', ' 抽早餐 ']) {
+    const messages = await run(text, source);
+    assert.deepEqual([messages.length, messages[0].type], [1, 'flex'], source.type + text);
+  }
+  const friday = await drawn('2026-12-25T07:00:00+08:00');
+  assert.equal(friday.size, 11, '沒有公休的日子全部都抽得到');
+  const card = friday.get('五年九班').contents;
+  assert.deepEqual(card.body.contents.map(item => item.text), ['五年九班', '德惠街20-1號', '7:30 後才開', '出發前看一下地圖的營業時間']);
+  assert.deepEqual(card.footer.contents.map(item => item.action), [{ type: 'uri', label: '開啟地圖', uri: 'https://maps.app.goo.gl/xFkHthYkg2JsBu7p9' }, { type: 'message', label: '再抽一次', text: '抽早餐' }]);
+  assert.deepEqual(friday.get('起床重睡 Breakfast').contents.body.contents.map(item => item.text), ['起床重睡 Breakfast', '大南路299號', '出發前看一下地圖的營業時間'], '沒有「幾點後才開」就不寫');
+  const wednesday = ['小菠蘿3號店', '嚐聚，葫蘆 早午餐', '新四海永和豆漿大王'];
+  for (const iso of ['2026-12-30T00:00:00+08:00', '2026-12-30T23:59:00+08:00']) {
+    const cards = await drawn(iso);
+    assert.deepEqual([cards.size, wednesday.filter(name => cards.has(name))], [8, []], '週三公休的不抽，以台灣日期為準');
+  }
+  const { default: allClosed } = await import('data:text/javascript;base64,' + Buffer.from(source.toString().replace(/closedDays: \[[\d, ]*\]/g, 'closedDays: [0, 1, 2, 3, 4, 5, 6]')).toString('base64'));
+  for (const where of [group, stranger]) assert.deepEqual(await run('抽早餐', where, allClosed), [{ type: 'text', text: '名單上的早餐店今天都公休，明天再來抽。' }]);
+  for (const chat of ['早餐', '早餐吃什麼？', '等等早餐吃什麼', '抽早餐啦', '我要抽早餐', '抽 早餐', '早餐吃什麼好呢', '練完去吃早餐']) assert.equal(await as(chat, group), null, '閒聊不插話：' + chat);
+  assert.match((await as('練完去吃早餐', u1))[0].text, /傳「說明」/, '私訊看不懂時照舊提示');
+  const [general, ...rest] = (await as('說明', group))[0].contents.contents.map(bubble => JSON.stringify(bubble));
+  assert.ok(general.includes('一般功能') && general.includes('"抽早餐"') && general.includes('練完船吃什麼，抽一間附地圖') && !rest.join('').includes('抽早餐'));
+}
+
 // 我的繳費
 const uNew = { type: 'user', userId: 'U9' };
 assert.match((await as('我的繳費', group))[0].text, /只能在私人聊天/);

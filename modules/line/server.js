@@ -265,6 +265,22 @@ const lineReminders = (env, event) => lineSelf(env, event, '我的提醒', '/hom
     ...(incomplete ? ['部分提醒暫時無法取得，請稍後再試。'] : reminders.length ? [] : ['目前沒有待辦事項。']), '隊員首頁：' + lineSite('/home')].join('\n\n'));
 });
 
+// 抽早餐：名單與抽籤都在 modules/breakfast/places.js，不查資料庫、不記錄。「再抽一次」等於再傳一次指令，所以可能抽到同一間。
+const lineBreakfastCommand = '抽早餐';
+function lineBreakfast() {
+  const place = drawBreakfast(breakfastDate());
+  if (!place) return lineText('名單上的早餐店今天都公休，明天再來抽。');
+  return [{ type: 'flex', altText: '抽早餐：' + place.name, contents: { type: 'bubble', size: 'kilo',
+    body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+      { type: 'text', text: place.name, weight: 'bold', size: 'xl', color: '#171743', wrap: true },
+      { type: 'text', text: place.address, size: 'sm', color: '#625b71', wrap: true },
+      ...(place.opensAt ? [{ type: 'text', text: place.opensAt + ' 後才開', size: 'sm', weight: 'bold', color: '#a8342e', wrap: true }] : []),
+      { type: 'text', text: '出發前看一下地圖的營業時間', size: 'xs', color: '#667788', margin: 'md', wrap: true }] },
+    footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+      { type: 'button', style: 'primary', height: 'sm', action: { type: 'uri', label: '開啟地圖', uri: place.map } },
+      { type: 'button', style: 'secondary', height: 'sm', action: { type: 'message', label: '再抽一次', text: lineBreakfastCommand } }] } } }];
+}
+
 // 說明：Flex 輪播三張卡片（一般功能／用 LINE 註冊／隊員專屬功能），每項「指令範例＋簡短用途」。
 // 只列主要操作；別名、空格規則等細節不放。指令本身以 lineCommand() 為準，改指令時請同步更新這裡。
 const lineHelpRainbow = ['#e5484d', '#f5a524', '#f2d43d', '#3da66a', '#3b82f6', '#8b5cf6'];
@@ -287,6 +303,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
   lineHelpBubble(1, '一般功能', '#e8590c', [
     lineHelpItem('公告', '最新公告；私訊我時，也會列出你看得到的隊內公告'),
     lineHelpItem('天氣', '練習地點天氣與河道監控'),
+    lineHelpItem(lineBreakfastCommand, '練完船吃什麼，抽一間附地圖'),
     lineHelpNote('在群組裡，只有傳指令我才會回覆，而且只回公開資訊。')], lineHelpLinks([['彩重官網', lineSite('/')], ['Instagram', lineInstagramUrl]])),
   lineHelpBubble(2, '用 LINE 註冊', '#2b8a3e', [
     lineHelpItem('① 開啟網站「隊員首頁」', lineSite('/home')),
@@ -334,6 +351,7 @@ async function lineCommand(raw, event, env) {
   if (['說明', 'help', '幫助', '指令', '?'].includes(command)) return lineHelpMessage();
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env, event);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
+  if ([lineBreakfastCommand, '早餐吃什麼'].includes(command)) return lineBreakfast();
   const privateChat = linePrivate(event);
   if (command === '我的練習' || (command === '練習' && privateChat)) return linePractices(env, event);
   if (command === '我的活動' || (command === '活動' && privateChat)) return lineActivities(env, event);
