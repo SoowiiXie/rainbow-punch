@@ -138,7 +138,7 @@ ${me.eligible ? `<div class="match-box"><h3>${t('match.basic_card')}</h3><p clas
 <div class="match-box"><h3 id="match-tag-title">${t('match.tag_title')}</h3><div class="match-five" role="radiogroup" aria-labelledby="match-tag-title">${choices.map(([code, name], index) => `<label class="match-stop-${index}"><input type="radio" name="label" value="${code ?? ''}"${draft.label === code ? ' checked' : ''}><span></span>${name}</label>`).join('')}</div><p class="match-small">${t('match.tag_side_note')}</p>${me.suggested_label ? `<p class="match-small">${t('match.tag_note')}</p>` : ''}<p class="match-small" data-tag-error role="alert">${draft.label === undefined ? t('match.tag_choose') : ''}</p></div>
 <div class="match-box"><h3>${t('match.give_title')}</h3>${line ? toggle('line', 'LINE ID', t('match.give_note'), draft.line) : ''}${instagram ? toggle('instagram', 'Instagram', t('match.give_note'), draft.instagram) : ''}${line && instagram ? '' : `<p class="match-small">${line || instagram ? t('match.give_more') : t('match.give_nothing')} <a href="/members">${t('match.open_profile')}</a></p>`}</div>
 <button type="button" class="match-main" data-do="save">${me.joined ? t('match.save') : t('match.save_start')}</button>
-${me.joined ? `<div class="match-box"><h3>${t('match.hide_card')}</h3><p class="match-small">${t('match.quit_note')}</p><button type="button" class="match-quiet" data-do="quit">${t('match.quit')}</button></div>` : ''}</section>`;
+${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('match.reset')}</button><div class="match-box"><h3>${t('match.hide_card')}</h3><p class="match-small">${t('match.quit_note')}</p><button type="button" class="match-quiet" data-do="quit">${t('match.quit')}</button></div>` : ''}</section>`;
     },
   };
   const card = (person, behind = false) => `<article class="match-card${behind ? ' behind' : ''}"${behind ? ' aria-hidden="true"' : ` data-card aria-label="${esc(person.nickname)}"`}>${picture(person)}${behind ? '' : `<span class="match-mark pass">${t('match.pass')}</span><span class="match-mark like">${t('match.like')}</span>`}${detail(person)}${behind ? '' : `<button type="button" class="match-hide" data-do="hide">${t('match.hide')}</button>`}</article>`;
@@ -326,7 +326,7 @@ ${me.joined ? `<div class="match-box"><h3>${t('match.hide_card')}</h3><p class="
       await busy(button, async () => {
         await api('/reset', 'POST', {});
         forget();
-        show();
+        show('play'); // 也可能是在「我的卡片」按的
         await deal();
         say(t('match.reset_done'));
       });
