@@ -86,7 +86,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 ```
 
 - `visible`：自己的卡片目前是否會出現在別人那裡。`show_weight`：全站是否顯示體重。
-- `side`（槳側，用一般文字：左槳、左>右、均可、右>左、右槳）與 `label`（趣味標籤）代號相同：`L`、`L>R`、`both`、`R>L`、`R`；null 為沒設定或不顯示。用有沒有 `side` 欄位分辨基本卡與完整卡。`photo`：`none`、`line`、`upload`。`photo_url` 可為 null。
+- `side`（槳側，用一般文字：左槳、左>右、均可、右>左、右槳）與 `label`（趣味標籤）代號相同：`L`、`L>R`、`both`、`R>L`、`R`；`side` 為 null 是沒設定，畫面不顯示；`label` 為 null 畫面顯示「Side」（不分左右，誰都可以遇到）。`suggested_label` 為 null 時畫面不預選，要本人自己選。用有沒有 `side` 欄位分辨基本卡與完整卡。`photo`：`none`、`line`、`upload`。`photo_url` 可為 null。
 - 卡片的 `weight`（全站關閉或沒填）、配對的 `line` 與 `instagram`（對方沒開放或沒填）：**沒有這個欄位**，不說明原因；關閉後立即生效。
 - `reason`（不能使用的原因）：`member` 沒有連結啟用中的隊員、`nickname` 沒有暱稱、`birthday` 沒填生日、`age` 未滿 18 歲。還沒加入時 `profile` 為 null。
 - `available`：本人有沒有 LINE 照片、LINE ID、Instagram 可以選用；沒有的選項不要顯示。

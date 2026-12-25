@@ -18,6 +18,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, character => escapes[character]);
   const labels = [['L', t('match.tag_left')], ['L>R', t('match.tag_leaning_left')], ['both', t('match.tag_either')], ['R>L', t('match.tag_leaning_right')], ['R', t('match.tag_right')]];
   const labelNames = Object.fromEntries(labels);
+  const choices = [...labels, [null, t('match.tag_side')]]; // API 的 null＝Side：不分左右，誰都可以遇到
   const sides = { L: t('common.left'), 'L>R': t('common.left_right'), both: t('common.either'), 'R>L': t('common.right_left'), R: t('common.right') };
   const photoSide = 1600;
   const refillAt = 4;
@@ -79,7 +80,8 @@
   const tone = label => labelNames[label] ? 'match-tone-' + labels.findIndex(([code]) => code === label) : '';
   const initial = person => `<span class="match-initial ${shade(person)}">${water}<b>${esc([...person.nickname][0])}</b></span>`;
   const picture = person => `<div class="match-picture" data-picture>${initial(person)}${person.photo_url ? `<img src="${esc(person.photo_url)}" alt="">` : ''}</div>`;
-  const scale = label => labelNames[label] ? `<div class="match-scale"><i aria-hidden="true">${labels.map(([code]) => `<u${code === label ? ` class="on ${tone(code)}"` : ''}></u>`).join('')}</i><span>${labelNames[label]}</span></div>` : '';
+  // undefined＝還沒選，不顯示；null＝Side，五個點都亮。
+  const scale = label => label === undefined ? '' : `<div class="match-scale${label === null ? ' any' : ''}"><i aria-hidden="true">${labels.map(([code]) => `<u${code === label ? ` class="on ${tone(code)}"` : ''}></u>`).join('')}</i><span>${label === null ? t('match.tag_side') : labelNames[label]}</span></div>`;
   // 基本卡（還沒開始玩的人）有 side 欄位，用一般槳側文字；完整卡用本人選的標籤。
   const detail = person => `<div class="match-info"><h2>${esc(person.nickname)}</h2>${'side' in person ? (sides[person.side] ? `<p>${sides[person.side]}</p>` : '') : scale(person.label)}${person.weight ? `<p>${t('match.weight_kg', { weight: person.weight })}</p>` : ''}</div>`;
   const contact = (name, shown, value) => value ? `<div class="match-contact"><div><span>${name}</span><b>${esc(shown)}</b></div><button type="button" class="match-plain" data-copy="${esc(value)}">${t('match.copy')}</button></div>` : '';
@@ -107,13 +109,11 @@
   }
 
   // ---- 畫面 ----
-  const rejoinLater = () => me.rejoin_at && Date.parse(me.rejoin_at) > Date.now();
   const views = {
     join() {
       const see = [[t('match.see_photo'), t('match.see_photo_text')], [t('match.tag_title'), t('match.see_tag_text')], ...(me.show_weight ? [[t('match.see_weight'), t('match.see_weight_text')]] : []), [t('match.see_contact'), t('match.see_contact_text')]];
       const enter = !me.eligible ? `<p class="match-note">${{ nickname: t('match.need_nickname'), birthday: t('match.need_birthday'), age: t('match.need_adult') }[me.reason] ?? t('match.need_member')}</p>${['nickname', 'birthday'].includes(me.reason) ? `<a class="match-main" href="/members">${t('match.open_profile')}</a>` : ''}`
-        : rejoinLater() ? `<p class="match-note">${t('match.rejoin_tomorrow')}</p>`
-          : `<div><label class="match-check"><input type="checkbox" name="adult"><span>${t('match.adult_check')}</span></label><label class="match-check"><input type="checkbox" name="agree"><span>${t('match.agree_check')}</span></label><p class="match-error" role="alert"></p></div><button type="button" class="match-main" data-do="join">${t('match.start')}</button>`;
+        : `<div><label class="match-check"><input type="checkbox" name="adult"><span>${t('match.adult_check')}</span></label><label class="match-check"><input type="checkbox" name="agree"><span>${t('match.agree_check')}</span></label><p class="match-error" role="alert"></p></div><button type="button" class="match-main" data-do="join">${t('match.start')}</button>`;
       return `<section class="match-join"><div class="match-hero">${boat(t('match.title'))}</div><div class="match-wrap"><h2>${t('match.hero')}</h2>
 <div class="match-how"><p><strong>${t('match.swipe_left')}</strong>${t('match.swipe_left_text')}</p><p><strong>${t('match.swipe_right')}</strong>${t('match.swipe_right_text')}</p><p><strong>${t('match.mutual')}</strong>${t('match.mutual_text')}</p></div>
 <div><h3>${t('match.see_title')}</h3><dl>${see.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl><p class="match-small">${t('match.who_sees')}</p></div>
@@ -123,8 +123,7 @@ ${me.eligible ? `<div class="match-box"><h3>${t('match.basic_card')}</h3><p clas
     play() {
       if (!queue.length && !finished) return `<section class="match-empty"><p>${t('common.loading')}</p></section>`;
       if (queue.length) return `<section class="match-play"><div class="match-deck">${queue[1] ? card(queue[1], true) : ''}${card(queue[0])}</div><div class="match-actions"><button type="button" class="match-plain" data-do="pass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>${t('match.pass')}</button><button type="button" class="match-main" data-do="like">${t('match.like')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div></section>`;
-      const used = Date.parse(me.profile.next_reset_at ?? 0) > Date.now();
-      return `<section class="match-empty"><svg viewBox="0 0 240 94" aria-hidden="true"><path d="M8 40q112 26 224-6-14 34-46 38H58Q22 70 8 40z" fill="#b9692f" stroke="#e9b878" stroke-width="5"/><path d="M80 14v50M120 14v52M160 12v50" stroke="#0c5560" stroke-width="6" stroke-linecap="round"/><path d="M10 86q14-9 28 0t28 0 28 0 28 0 28 0 28 0 28 0 24 0" fill="none" stroke="#0c5560" stroke-width="5" stroke-linecap="round"/></svg><h2>${t('match.done')}</h2><p>${used ? t('match.done_used') : t('match.done_text')}</p>${used ? '' : `<button type="button" class="match-main" data-do="reset">${t('match.reset')}</button>`}</section>`;
+      return `<section class="match-empty"><svg viewBox="0 0 240 94" aria-hidden="true"><path d="M8 40q112 26 224-6-14 34-46 38H58Q22 70 8 40z" fill="#b9692f" stroke="#e9b878" stroke-width="5"/><path d="M80 14v50M120 14v52M160 12v50" stroke="#0c5560" stroke-width="6" stroke-linecap="round"/><path d="M10 86q14-9 28 0t28 0 28 0 28 0 28 0 28 0 28 0 24 0" fill="none" stroke="#0c5560" stroke-width="5" stroke-linecap="round"/></svg><h2>${t('match.done')}</h2><p>${t('match.done_text')}</p><button type="button" class="match-main" data-do="reset">${t('match.reset')}</button></section>`;
     },
     pairs() {
       const row = person => `<details class="match-row"><summary><span class="match-thumb">${picture(person)}</span><h3>${esc(person.nickname)}</h3><small>${t('match.see_contacts')}</small></summary><div>${contacts(person) || `<p class="match-small">${t('match.no_contact')}</p>`}<button type="button" class="match-quiet" data-do="unpair" data-ref="${person.ref}">${t('match.unpair')}</button></div></details>`;
@@ -132,11 +131,11 @@ ${me.eligible ? `<div class="match-box"><h3>${t('match.basic_card')}</h3><p clas
     },
     card() {
       draft ??= me.joined ? { label: me.profile.label, photo: me.profile.photo, line: me.profile.share_line, instagram: me.profile.share_instagram }
-        : { label: me.suggested_label, photo: 'none', line: false, instagram: false };
+        : { label: me.suggested_label ?? undefined, photo: 'none', line: false, instagram: false };
       const { line_photo: linePhoto, line, instagram } = me.available;
       return `<section class="match-wrap match-settings"><h2>${me.joined ? t('match.tab_card') : t('match.check_card')}</h2>
 <div class="match-box match-mine"><div class="match-mini" data-mini></div><div class="match-stack"><h3>${t('match.photo')}</h3><label class="match-upload"><span>${t('match.upload')}</span><input type="file" name="photo" accept="image/jpeg,image/png"></label>${linePhoto ? `<button type="button" class="match-plain" data-do="line-photo">${t('match.use_line_photo')}</button>` : ''}<button type="button" class="match-plain" data-do="no-photo">${t('match.no_photo')}</button></div><p class="match-small" data-mini-note></p></div>
-<div class="match-box"><h3 id="match-tag-title">${t('match.tag_title')}</h3><div class="match-five" role="radiogroup" aria-labelledby="match-tag-title">${labels.map(([code, name], index) => `<label class="match-stop-${index}"><input type="radio" name="label" value="${code}"${draft.label === code ? ' checked' : ''}><span></span>${name}</label>`).join('')}</div>${toggle('no-label', t('match.hide_tag'), '', draft.label === null)}<p class="match-small">${t('match.tag_note')}</p></div>
+<div class="match-box"><h3 id="match-tag-title">${t('match.tag_title')}</h3><div class="match-five" role="radiogroup" aria-labelledby="match-tag-title">${choices.map(([code, name], index) => `<label class="match-stop-${index}"><input type="radio" name="label" value="${code ?? ''}"${draft.label === code ? ' checked' : ''}><span></span>${name}</label>`).join('')}</div><p class="match-small">${t('match.tag_side_note')}</p>${me.suggested_label ? `<p class="match-small">${t('match.tag_note')}</p>` : ''}<p class="match-small" data-tag-error role="alert">${draft.label === undefined ? t('match.tag_choose') : ''}</p></div>
 <div class="match-box"><h3>${t('match.give_title')}</h3>${line ? toggle('line', 'LINE ID', t('match.give_note'), draft.line) : ''}${instagram ? toggle('instagram', 'Instagram', t('match.give_note'), draft.instagram) : ''}${line && instagram ? '' : `<p class="match-small">${line || instagram ? t('match.give_more') : t('match.give_nothing')} <a href="/members">${t('match.open_profile')}</a></p>`}</div>
 <button type="button" class="match-main" data-do="save">${me.joined ? t('match.save') : t('match.save_start')}</button>
 ${me.joined ? `<div class="match-box"><h3>${t('match.hide_card')}</h3><p class="match-small">${t('match.quit_note')}</p><button type="button" class="match-quiet" data-do="quit">${t('match.quit')}</button></div>` : ''}</section>`;
@@ -289,15 +288,18 @@ ${me.joined ? `<div class="match-box"><h3>${t('match.hide_card')}</h3><p class="
       (adult.checked ? agree : adult).focus();
     },
     save: button => busy(button, async () => {
+      if (draft.label === undefined) { // 資料沒有槳側，不替他決定
+        const hint = stage.querySelector('[data-tag-error]');
+        hint.className = 'match-error';
+        hint.textContent = t('match.tag_choose');
+        stage.querySelector('.match-five').scrollIntoView({ block: 'center' });
+        stage.querySelector('[name=label]').focus({ preventScroll: true });
+        return;
+      }
       const first = !me.joined;
       const { label, photo, blob, line, instagram } = draft;
       // 上傳照片要先加入，所以先存設定；照片沒傳成功時，其他設定已經存好，可以再試。
-      try {
-        me = await api('/profile', 'PUT', { label, share_line: line, share_instagram: instagram, ...(photo !== 'upload' ? { photo } : {}), ...(first ? { consent: true } : {}) });
-      } catch (error) {
-        if (error.code === 'match.rejoin_tomorrow') { draft = null; me = await api(); show('join'); }
-        throw error;
-      }
+      me = await api('/profile', 'PUT', { label, share_line: line, share_instagram: instagram, ...(photo !== 'upload' ? { photo } : {}), ...(first ? { consent: true } : {}) });
       if (blob) {
         const form = new FormData();
         form.set('file', blob, 'photo.jpg');
@@ -328,10 +330,7 @@ ${me.joined ? `<div class="match-box"><h3>${t('match.hide_card')}</h3><p class="
     async reset(button) {
       if (!await ask(t('match.reset_title'), t('match.reset_text'), t('match.reset_confirm'))) return;
       await busy(button, async () => {
-        try { me.profile.next_reset_at = (await api('/reset', 'POST', {})).next_at; } catch (error) {
-          if (error.code === 'match.reset_once_a_day') { me = await api(); show(); } // 在別的裝置清空過了
-          throw error;
-        }
+        await api('/reset', 'POST', {});
         forget();
         show();
         await deal();
@@ -381,13 +380,7 @@ ${me.joined ? `<div class="match-box"><h3>${t('match.hide_card')}</h3><p class="
 
   root.addEventListener('change', async ({ target }) => {
     const { name, value, checked, files } = target;
-    if (name === 'label') { draft.label = value; stage.querySelector('[name=no-label]').checked = false; mini(); }
-    if (name === 'no-label') {
-      if (checked) draft.lastLabel = draft.label;
-      draft.label = checked ? null : draft.lastLabel ?? me.suggested_label ?? 'both';
-      for (const radio of stage.querySelectorAll('[name=label]')) radio.checked = radio.value === draft.label;
-      mini();
-    }
+    if (name === 'label') { draft.label = value || null; stage.querySelector('[data-tag-error]').textContent = ''; mini(); }
     if (name === 'line' || name === 'instagram') draft[name] = checked;
     if (name === 'photo' && files[0]) await busy(target, async () => { Object.assign(draft, { photo: 'upload' }, await shrink(files[0])); if (view === 'card') mini(); target.value = ''; });
     // 還沒開始玩的人也可以不要有基本卡。
