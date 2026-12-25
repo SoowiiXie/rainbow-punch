@@ -48,7 +48,7 @@ const home = (name, query = '') => call(name, '/api/me/home' + query);
 await call(null, '/api/me/home', 401);
 await call('one', '/api/me/home', 405, 'POST', {});
 let view = await home('one');
-assert.deepEqual([view.member.nickname, view.next_practice, view.pending_races, view.fees, view.activities, view.notices, view.reminders], ['暱稱1', { state: 'none' }, 0, { count: 0, total: 0 }, { items: [], total: 0 }, [], []]);
+assert.deepEqual([view.member.nickname, view.next_practice, view.pending_races, view.fees, view.activities, view.notices, view.reminders], ['暱稱1', { state: 'none' }, 0, { count: 0, total: 0 }, { items: [], total: 0 }, { items: [], total: 0 }, []]);
 view = await home('unlinked');
 assert.deepEqual([view.member, view.next_practice, view.pending_races, view.fees, view.account], [null, null, null, null, { username: 'user-unlinked', staff: true }], '沒有連結主檔');
 
@@ -128,8 +128,8 @@ assert.deepEqual((await home('one')).dues.map(item => [item.name, item.due]), [[
 
 // ---- 公告範圍；單一來源失敗不影響其他 ----
 for (const [scope, title, pinned] of [['public', '公開公告', 0], ['member', '隊內公告', 1], ['staff', '幹部公告', 0]]) db.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES (?,?,'內容','其他','2027-01-01',?,1,'t','t','t','t','shared',?)").run(scope, title, pinned, scope);
-assert.deepEqual((await home('one')).notices.map(item => item.title), ['隊內公告', '公開公告'], '置頂在前');
-assert.deepEqual((await home('unlinked')).notices.map(item => item.title).sort(), ['公開公告', '幹部公告', '隊內公告'].sort());
+assert.deepEqual((await home('one')).notices.items.map(item => item.title), ['隊內公告', '公開公告'], '置頂在前');
+assert.deepEqual((await home('unlinked')).notices.items.map(item => item.title).sort(), ['公開公告', '幹部公告', '隊內公告'].sort());
 view = await home('one');
 assert.doesNotMatch(JSON.stringify(view), /暱稱2|合成真名|61\.5|別人的船|未公開船|草稿賽事|內部說明|m2/, '不含他人與未公布資料');
 db.exec('ALTER TABLE notices RENAME TO notices_x');
@@ -156,21 +156,24 @@ assert.equal((await call('one', '/api/notifications/count')).name, '暱稱1');
 assert.equal((await call('owner', '/api/notifications/count')).name, 'user-owner');
 
 // ---- 畫面：以最小 DOM 檢查各區塊與元件掛載 ----
-const source = browserI18n() + ['modules/translation/display.js', 'modules/activities/cards.js', 'modules/river/conditions.js', 'modules/river/forecast.js', 'modules/home/member-home.js'].map(path => readFileSync(new URL(path, root), 'utf8')).join('\n');
+const source = browserI18n() + ['modules/translation/display.js', 'modules/activities/cards.js', 'modules/river/conditions.js', 'modules/river/forecast.js', 'modules/notices/view.js', 'modules/home/member-home.js'].map(path => readFileSync(new URL(path, root), 'utf8')).join('\n');
 let weatherCalls = 0;
 let weatherFails = false;
-async function render(data) {
+async function render(data, { search = '', one = null } = {}) {
+  let opened = null;
   const mounted = [];
   const component = name => ({ mount: (target, options) => { mounted.push([name, JSON.stringify(options ?? null)]); } });
   const weather = { textContent: '', innerHTML: '' };
   const node = { innerHTML: '', closest: () => ({ classList: { add() {} } }), querySelector: selector => selector === '[data-home-weather]' ? weather : selector, addEventListener() {} };
   const context = { window: { rpBoats: component('boats'), rpCalendar: component('calendar'), rpAttendance: component('attendance') }, document: { body: { dataset: {} }, addEventListener() {} }, URL, URLSearchParams, AbortSignal, Date, console,
-    fetch: async url => { if (String(url).startsWith('/api')) return { ok: true, json: async () => data }; weatherCalls++; return { ok: !weatherFails, json: async () => ({ daily: { weather_code: [61], temperature_2m_min: [15], temperature_2m_max: [18], precipitation_probability_max: [70], wind_gusts_10m_max: [30] } }) }; } };
+    location: { search }, fetch: async url => { if (String(url).startsWith('/api')) { const single = url.startsWith('/api/me/notices/'); assert.ok(single || url === '/api/me/home', '首頁不載入全部公告：' + url); return { ok: !single || Boolean(one), json: async () => single ? { notice: one } : data }; } weatherCalls++; return { ok: !weatherFails, json: async () => ({ daily: { weather_code: [61], temperature_2m_min: [15], temperature_2m_max: [18], precipitation_probability_max: [70], wind_gusts_10m_max: [30] } }) }; } };
   context.window.window = context.window;
   vm.runInNewContext(source, context);
+  const notices = context.window.rpNotices;
+  context.window.rpNotices = { ...notices, open: (dialog, item) => { opened = item.id; } };
   await context.window.rpHome.mount(node);
   await new Promise(resolve => setImmediate(resolve));
-  return { html: node.innerHTML, mounted, weather: weather.innerHTML || weather.textContent };
+  return { notices, opened, html: node.innerHTML, mounted, weather: weather.innerHTML || weather.textContent };
 }
 let { html, mounted, weather } = await render(await home('one'));
 assert.match(weather, /小雨 15–18 °C<\/strong><small>降雨 70% · <a href="https:\/\/open-meteo\.com\/"/, '天氣旁一定要有來源連結'); assert.match(html, /class="home-live" href="\/river" aria-label="現場（河道監控）"/);
@@ -192,9 +195,30 @@ assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar',
 for (const text of ['還沒有連結隊員資料', '本週槳次表', '個人行事曆', '練習意願', '查看練習日']) assert.match(html, new RegExp(text));
 assert.deepEqual([...html.split('其他功能</h2>')[1].split('</div>')[0].matchAll(/href="\/([\w-]+)"/g)].map(match => match[1]), ['training', 'attendance', 'race-entry', 'members', 'river'], '固定選單已有的頁面不重複列');
 assert.doesNotMatch(html, /未繳費用|暱稱\d/);
-({ html } = await render({ ...await home('one'), activities: { items: [], total: 0 }, notices: Array.from({ length: 6 }, (_, n) => ({ title: '<b>標題' + n + '</b>', body: '字'.repeat(80), category: '其他', publish_date: '2027-01-01', viewer_scope: 'member' })), fees: null, pending_races: null }));
-assert.match(html, /全部活動（0）/); assert.equal((html.match(/class="home-notice-row"/g) ?? []).length, 6, '目前的公告全部直接列出'); assert.doesNotMatch(html, /<details class="home-notice/, '目前的公告不能收合'); assert.match(html, /class="home-todo" href="\/fees"/, '小卡讀不到金額時才在待辦列出'); assert.doesNotMatch(html, /<b>標題/);
-assert.match(html, /未繳費用<\/span><strong>—</, '讀取失敗不顯示 0 元'); assert.doesNotMatch(html, /歷史公告/, '沒有到期公告就不顯示');
-({ html } = await render({ ...await home('one'), past_notices: [{ title: '<b>舊</b>', body: '內容', category: '其他', publish_date: '2026-01-01', viewer_scope: 'member' }] }));
-assert.match(html, /歷史公告（1）/); assert.doesNotMatch(html, /<b>舊/);
+({ html } = await render({ ...await home('one'), activities: { items: [], total: 0 }, notices: { items: Array.from({ length: 5 }, (_, n) => ({ title: '<b>標題' + n + '</b>', body: '字'.repeat(80), category: '其他', publish_date: '2027-01-01', viewer_scope: 'member' })), total: 5 }, fees: null, pending_races: null }));
+assert.match(html, /全部活動（0）/); assert.equal((html.match(/class="home-notice-row"/g) ?? []).length, 5); assert.match(html, /class="home-todo" href="\/fees"/, '小卡讀不到金額時才在待辦列出'); assert.doesNotMatch(html, /<b>標題/);
+assert.match(html, /未繳費用<\/span><strong>—</, '讀取失敗不顯示 0 元'); assert.doesNotMatch(html, /查看全部公告/, '五則以內又沒有已結束的就不顯示');
+const one = { id: 'n1', title: '<b>新</b>', body: '內容', category: '其他', publish_date: '2026-01-01', viewer_scope: 'member' };
+const crowded = { ...await home('one'), notices: { items: [one], total: 8 } };
+({ html } = await render(crowded));
+assert.match(html, /<a class="home-notice-all" href="\/notices">查看全部公告（共 8 則）/); assert.doesNotMatch(html, /<b>新/);
+// 點通知：首頁五則內、較舊或已結束的都打得開；看不到的停在首頁。
+const older = { ...one, id: 'n9', ended: true };
+assert.equal((await render(crowded, { search: '?notice=n1' })).opened, 'n1');
+assert.equal((await render(crowded, { search: '?notice=n9', one: older })).opened, 'n9');
+assert.equal((await render(crowded, { search: '?notice=gone' })).opened, null);
+
+// ---- 公告搜尋與標示 ----
+const { notices: noticeView } = await render(crowded);
+const camp = { title: '寒訓 Camp 集合', body: '第一行\n早上六點到<碼頭>集合，自備 ＡＢＣ 水壺', category: '練習通知', translation: { title: 'Winter training', body: 'Meet at the dock at six' } };
+const hit = (query, item = camp) => noticeView.matches(item, noticeView.terms(query));
+for (const query of ['', '  ', 'camp', 'CAMP 水壺', '練習　碼頭', 'abc', 'winter 碼頭', 'dock']) assert.ok(hit(query), query + ' 找得到：原文、譯文、分類，不分大小寫與全形半形');
+for (const query of ['camp 泳池', '水 壺 夏訓']) assert.ok(!hit(query), query + ' 要每個詞都符合');
+assert.equal(noticeView.mark('<碼頭>集合碼頭', noticeView.terms('碼頭 頭>')), '&lt;<mark>碼頭&gt;</mark>集合<mark>碼頭</mark>');
+assert.equal(noticeView.mark('帶 ＡＢＣ&', noticeView.terms('abc')), '帶 <mark>ＡＢＣ</mark>&amp;');
+assert.equal(noticeView.mark('<i>', []), '&lt;i&gt;');
+assert.match(noticeView.excerpt(camp, noticeView.terms('水壺')), /lang="zh-Hant-TW">…[\s\S]*<mark>水壺<\/mark>/, '只有原文符合時改列原文');
+assert.match(noticeView.excerpt(camp, noticeView.terms('dock')), /^<span class="notice-excerpt">[\s\S]*<mark>dock<\/mark>/);
+assert.match(noticeView.excerpt(camp, []), /Meet at the dock at six/);
+assert.match(noticeView.tags({ pinned: 1, ended: true }), /已結束/); assert.doesNotMatch(noticeView.tags({ pinned: 1, ended: true }), /置頂/);
 console.log('通過：首頁摘要、下一次練習、待確認賽事與缺件區別、費用、活動與公告範圍、未連結帳號、簡化導覽、元件整合與空狀態。');

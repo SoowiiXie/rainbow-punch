@@ -8,7 +8,6 @@
 window.rpHome = (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const dateLabel = i18nDate;
-  const scopes = { member: t('home.team'), staff: t('home.staff'), public: t('home.public') };
 
   async function load() {
     const response = await fetch('/api/me/home', { credentials: 'same-origin', cache: 'no-store' });
@@ -73,12 +72,8 @@ ${member ? `${member.active ? '' : '<p class="home-inactive">' + t('home.member_
       : { open: member ? [t('home.sign_me_up'), 'open'] : [t('calendar.view_details'), 'open'], not_open: [t('activities.not_open_yet'), 'done'], closed: [t('activities.closed'), 'done'] }[item.state];
     return `<li><a class="news-card" data-kind="${item.collect ?? item.kind}" href="/activities?id=${item.id}">${item.cover_url ? `<img src="${esc(item.cover_url)}" alt="" loading="lazy">` : ''}<strong>${esc(title(item))}</strong><small>${window.rpActivityCards.when(item)}</small><span class="news-action" data-state="${state}">${label}</span></a></li>`;
   }
-  const noticeMeta = item => esc([...(item.pinned ? [t('common.pinned')] : []), item.category, item.publish_date, scopes[item.viewer_scope] ?? t('home.public')].join(' · '));
-  const noticeBody = item => `<p class="notice-body">${esc(window.rpTranslation.body(item, 'body'))}</p>${window.rpTranslation.note(item, 'body')}${item.link_url ? `<a class="button dark" href="${esc(item.link_url)}" target="_blank" rel="noopener noreferrer">${esc(item.link_label)}</a>` : ''}`;
-  // 目前的公告一律逐則列出、不能收合，避免漏看；一則一行，點開是小視窗。
+  // 置頂在前的五則；一則一行，點開是小視窗。其餘與已結束的在 /notices。
   const noticeRow = (item, index) => `<li><button type="button" class="home-notice-row" data-home-notice="${index}" aria-haspopup="dialog">${item.pinned ? `<span class="home-notice-pin">${t('common.pinned')}</span>` : ''}<strong>${esc(window.rpTranslation.title(item))}</strong><small>${dateLabel(item.publish_date)}</small></button></li>`;
-  const notice = item => `<details class="home-notice"><summary><small>${noticeMeta(item)}</small><strong>${esc(window.rpTranslation.title(item))}</strong></summary>
-${noticeBody(item)}</details>`;
   function events({ activities, dues, member }) {
     const cards = [...(dues ?? []).map(dueCard), ...(activities?.items ?? []).map(item => activityCard(item, member))].slice(0, cardLimit);
     const pages = Math.ceil(cards.length / 2);
@@ -88,9 +83,9 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
 <div class="home-slide"><button type="button" class="subtle" data-home-slide="-1" aria-label="${t('home.previous_items')}">‹</button><button type="button" class="subtle" data-home-slide="1" aria-label="${t('home.more_items')}">›</button></div>` : ''}` : activities ? '<p>' + t('home.no_activities_payments_right_now') + '</p>' : '') +
       (activities ? '' : '<p>' + t('home.couldnt_load_activities_refresh_later') + '</p>');
   }
-  function notices({ notices: list, past_notices: past }) {
-    return head(t('common.team_notice')) + (!list ? '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>' : list.length ? `<ul class="home-notice-rows">${list.map(noticeRow).join('')}</ul>` : '<p>' + t('home.no_notices_right_now') + '</p>') +
-      (past?.length ? `<details class="home-notice-list"><summary>${t('home.past_notices_count', { count: past.length })}</summary>${past.map(item => notice({ ...item, pinned: 0 })).join('')}</details>` : '');
+  function notices({ notices }) {
+    return head(t('common.team_notice')) + (!notices ? '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>' : notices.items.length ? `<ul class="home-notice-rows">${notices.items.map(noticeRow).join('')}</ul>` : '<p>' + t('home.no_notices_right_now') + '</p>') +
+      (notices?.total > notices?.items.length ? `<a class="home-notice-all" href="/notices">${t('home.see_all_notices', { count: notices.total })}</a>` : '');
   }
 
   // 固定選單（shared/layout.js 的 memberBarItems）已有的頁面不重複列；這一區是給不知道可以點頭像的人。
@@ -98,11 +93,6 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
     .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
 
   let shownNotices = [];
-  function openNotice(dialog, item) {
-    dialog.innerHTML = `<div class="sheet-head"><h2>${esc(window.rpTranslation.title(item))}</h2><button type="button" class="sheet-close" data-sheet-close aria-label="${t('common.close')}">✕</button></div><p><small>${noticeMeta(item)}</small></p>${noticeBody(item)}`;
-    dialog.showModal();
-  }
-
   async function mount(root) {
     const data = await load();
     const { member } = data;
@@ -114,11 +104,13 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
 ${card('notices', notices(data))}
 ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>'}</div>
 <div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('attendance', '<div data-home-attendance></div>')}${card('features', features(member))}</div></div><dialog class="sheet" data-home-dialog></dialog>`;
-    shownNotices = data.notices ?? [];
-    // 從通知點進來：直接打開那則公告；已下架或看不到的就停在首頁。
+    shownNotices = data.notices?.items ?? [];
+    // 從通知點進來：直接打開那則公告。不在首頁五則內的（較舊或已結束）只另外取那一則；已刪除、停用或看不到的停在首頁。
     const wanted = new URLSearchParams(globalThis.location?.search).get('notice');
-    const linked = wanted && shownNotices.find(item => item.id === wanted);
-    if (linked) openNotice(root.querySelector('[data-home-dialog]'), linked);
+    if (wanted) void (async () => {
+      const linked = shownNotices.find(item => item.id === wanted) ?? await window.rpNotices.load(wanted).catch(() => null);
+      if (linked) window.rpNotices.open(root.querySelector('[data-home-dialog]'), linked);
+    })();
     void weather(root, data.next_practice);
     // 元件各自載入，單一元件失敗不影響其他區塊。
     void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false });
@@ -143,10 +135,8 @@ ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all
     const slide = event.target.closest('[data-home-slide]');
     const list = slide?.closest('.admin-card').querySelector('.home-news');
     if (list) list.scrollBy({ left: Number(slide.dataset.homeSlide) * list.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    const dialog = document.querySelector('[data-home-dialog]');
     const opened = event.target.closest('[data-home-notice]');
-    if (opened) openNotice(dialog, shownNotices[Number(opened.dataset.homeNotice)]);
-    if (dialog && (event.target === dialog || event.target.closest('[data-home-dialog] [data-sheet-close]'))) dialog.close();
+    if (opened) window.rpNotices.open(document.querySelector('[data-home-dialog]'), shownNotices[Number(opened.dataset.homeNotice)]);
   });
   // 圓點只表示目前在第幾組，不是按鈕；scroll 不會冒泡，所以用 capture。
   document.addEventListener('scroll', event => {

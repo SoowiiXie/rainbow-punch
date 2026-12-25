@@ -1,0 +1,10 @@
+/* 全部公告 /notices：搜尋、分類、清單。小視窗沿用 site.css 的 .sheet */
+.notices-page{max-width:46rem}
+.notice-search{display:grid;gap:.7rem}.notice-search input{width:100%;min-height:50px;padding:.6rem 1rem;border:1.5px solid var(--edge);border-radius:.7rem;background:#fff;color:inherit;font-size:1.05rem}
+.notice-categories{display:flex;flex-wrap:wrap;gap:.5rem}.notice-categories button{min-height:44px;padding:.35rem 1rem;border:1.5px solid var(--edge);border-radius:2rem;background:#fff;color:var(--ink);font-weight:700}.notice-categories button[aria-pressed="true"]{border-color:var(--navy);background:var(--navy);color:#fff}
+.notice-result{display:grid;justify-items:start;gap:.6rem;margin:1rem 0 .3rem}.notice-result p{margin:0;color:var(--muted)}
+.notice-list{margin:0;padding:0;list-style:none}.notice-list li{border-top:1px solid #cfd9e1}.notice-list li:last-child{border-bottom:1px solid #cfd9e1}
+.notice-row{display:grid;justify-items:start;justify-content:stretch;gap:.2rem;width:100%;padding:.8rem .1rem;border:0;border-radius:0;background:none;color:var(--ink);font-weight:400;text-align:left;overflow-wrap:anywhere}.notice-row:hover{filter:none}.notice-row:hover strong{text-decoration:underline}
+.notice-row small{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem .6rem;color:var(--muted);font-size:.86rem}.notice-row strong{font-size:1.06rem;line-height:1.45}.notice-excerpt{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#3d5468;font-size:.94rem;line-height:1.55}
+.notice-tag{padding:.05rem .4rem;border-radius:.25rem;background:#ffe37a;color:#3f2d00;font-size:.78rem;font-weight:750}.notice-tag[data-ended]{background:#dfe5ea;color:#33475a}
+.notices-page mark{border-radius:.15rem;background:#ffe37a;color:inherit}

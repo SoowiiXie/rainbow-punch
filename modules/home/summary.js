@@ -44,7 +44,7 @@ async function homeSummary(env, account, language) {
   const db = env.DB;
   const memberId = account.member_id ?? null;
   const now = timestamp();
-  const sources = { notices: visibleNotices(db, account).then(rows => withTranslations(db, 'notice', rows, language)), past_notices: pastNotices(db, account).then(rows => withTranslations(db, 'notice', rows, language)), activities: memberActivities(db, memberId, now).then(rows => withTranslations(db, 'activity', rows, language)), ...(memberId ? { fees: feeSummary(db, memberId), dues: memberDues(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
+  const sources = { notices: homeNotices(db, account, language), activities: memberActivities(db, memberId, now).then(rows => withTranslations(db, 'activity', rows, language)), ...(memberId ? { fees: feeSummary(db, memberId), dues: memberDues(db, memberId), next_practice: nextPracticeWithPlace(env, memberId, now) } : {}) };
   const [personal, ...results] = await Promise.allSettled([selfReminders(db, account), ...Object.values(sources)]);
   if (personal.reason) throw personal.reason;
   const values = Object.fromEntries(Object.keys(sources).map((key, index) => [key, results[index].value ?? null]));

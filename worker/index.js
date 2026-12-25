@@ -26,6 +26,8 @@ async function api(request, env, url) {
   if (path === '/api/password' && method === 'POST') return changePassword(env, account, await bodyOf(request));
   requireValue(!account.must_change, 403, msg('common.change_initial_password_first'));
   if (/^\/api\/(?:me\/)?activities(?:\/|$)/.test(path)) return activityApi(request, env, path, method, account);
+  const notice = method === 'GET' && path.match(/^\/api\/me\/notices(?:\/([a-f0-9-]{36}))?$/);
+  if (notice) return memberNoticeApi(db, account, notice[1], requestLanguage(request));
   if (path === '/api/me/boats') return memberBoatApi(env, url, method, account);
   if (path === '/api/me/calendar' || path.startsWith('/api/me/calendar/')) return calendarApi(request, env, url, method, account);
   if (path === '/api/me/training' || path.startsWith('/api/me/training/')) return trainingSelfApi(request, env, url, method, account);

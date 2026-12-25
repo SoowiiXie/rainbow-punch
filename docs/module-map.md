@@ -9,7 +9,7 @@
 | 功能 | 接手文件 | 網站／介面 | 測試 |
 |---|---|---|---|
 | 首頁 | [home](../modules/home/README.md) | /、/official、/home | tests/home.mjs、tests/site.mjs、tests/portal.mjs |
-| 公告 | [notices](../modules/notices/README.md) | 首頁、/home、/central | tests/portal.mjs、tests/site.mjs、tests/river.mjs |
+| 公告 | [notices](../modules/notices/README.md) | /home、/notices、/central | tests/portal.mjs、tests/home.mjs、tests/site.mjs、tests/river.mjs |
 | 賽季、練習意願、出席與出席率 | [training](../modules/training/README.md) | /training、/attendance、/central | tests/training.mjs、tests/attendance.mjs、tests/attendance-stats.mjs |
 | 個人行事曆 | [calendar](../modules/calendar/README.md) | /calendar | tests/calendar.mjs |
 | 活動與報名 | [activities](../modules/activities/README.md) | /activities、/central | tests/activities.mjs |

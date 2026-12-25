@@ -8,8 +8,8 @@ async function validatedNotice(db, body, prior) {
   requireValue(typeof body.category === 'string' && (available.includes(body.category) || body.category === prior?.category), 400, msg('notices.choose_valid_notice_category_available', { available: available.join('、') }));
   const date = body.publish_date;
   requireValue(validNoticeDate(date), 400, msg('notices.choose_valid_publish_date'));
-  // 顯示到哪一天（含當天）。新增未指定時為一個月；空白或 null 代表不自動下架。
-  const end = body.end_date === undefined ? noticeDefaultEnd(date, taipeiToday(timestamp())) : body.end_date || null;
+  // 顯示到哪一天（含當天）。空白、null 或新增未指定都代表不自動下架。
+  const end = body.end_date || null;
   requireValue(end === null || validNoticeDate(end) && end >= date, 400, msg('notices.choose_valid_end_date'));
   requireValue(typeof body.pinned === 'boolean' && typeof body.visible === 'boolean', 400, msg('notices.set_whether_its_pinned_shown'));
   let link = null;

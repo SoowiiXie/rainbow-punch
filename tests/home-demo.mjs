@@ -109,7 +109,7 @@ assert.deepEqual(entries.filter(item => item.source !== 'practice').map(item => 
 const notes = await data(me, '/api/notifications');
 assert.deepEqual([notes.items.filter(item => item.title.startsWith('【模擬】') && !item.title.includes('通知 ')).length], [5]);
 assert.ok(notes.items.some(item => item.read_at) && notes.items.some(item => !item.read_at));
-assert.ok(view.notices.filter(item => item.id.endsWith('90' + item.id.slice(-1))).length === 4);
+assert.ok((await data(me, '/api/me/notices')).notices.filter(item => item.id.endsWith('90' + item.id.slice(-1))).length === 4);
 // 應收與網站計算一致：以相同設定重新套用沒有任何變動。
 const [season] = (await data(captain, '/api/admin/fees/seasons')).seasons;
 assert.equal((await data(captain, '/api/admin/fees/seasons/' + season.id, { daily_rate: season.daily_rate, season_cap: season.season_cap, active: true, version: season.version, preview: true }, 'PUT')).effect.changed, 0);
@@ -161,7 +161,7 @@ if (!existing) {
   db.prepare('UPDATE fee_entries SET review_reason=NULL WHERE fee_id=? AND member_id=?').run(reviewed.fee_id, reviewed.member_id);
 }
 const translated = get("SELECT count(*) n FROM content_translations WHERE status='done' AND title IS NOT NULL").n;
-if (translated) for (const language of ['en', 'ja', 'th', 'ko']) assert.ok((await data(me, '/api/me/home', undefined, 'GET', language)).notices.some(item => item.translation), language);
+if (translated) for (const language of ['en', 'ja', 'th', 'ko']) assert.ok((await data(me, '/api/me/home', undefined, 'GET', language)).notices.items.some(item => item.translation), language);
 assert.deepEqual(pushed, []);
 
 // ---- 清除 ----

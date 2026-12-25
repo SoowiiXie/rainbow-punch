@@ -97,7 +97,7 @@ assert.deepEqual(state.translations[0].body.split('\n').map(Boolean), [true, fal
 assert.ok(calls.every(item => !/練習通知|user-|合成隊員|2027-01-01/.test(item.text)));
 
 // ---- 顯示：依語言附上譯文，原文與可見範圍不變 ----
-const home = async (actor, language) => (await call(actor, '/api/me/home', 200, undefined, 'GET', language)).notices[0];
+const home = async (actor, language) => (await call(actor, '/api/me/home', 200, undefined, 'GET', language)).notices.items[0];
 let shown = await home('one', 'en');
 assert.deepEqual([shown.title, shown.body, shown.category], [noticeBody.title, noticeBody.body, '練習通知'], '原文欄位不變');
 assert.deepEqual([shown.translation.title, shown.translation.origin], ['text 1/9', 'ai']);

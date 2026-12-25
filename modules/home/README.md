@@ -5,7 +5,7 @@
 - **配色**（`shared/site.css` 最上方）：前後台共用深藍；前台暖白配黃，後台淡紫灰配紫。狀態色兩邊相同。
 - public.js：公開首頁 `officialHome()`，**只有進站畫面**：不放公告與隊務服務（2026/12/24 隊長與阿水決定，避免隊員誤以為公告都在外面）。外面只留登入、河道監控、語言與 Instagram。「公開公告」仍會出現在隊員首頁與 LINE Bot。LINE Bot 入口在登入後的個人選單。之後要招募，在 `.landing-entry` 加一顆按鈕。
 - 入口 /、/official、/home；共用導覽、連結配置在 shared/page-shell.js、shared/layout.js；樣式 shared/site.css，素材 web/brand/（[說明](../../docs/brand-assets.md)）。修改頁尾也在 shared/layout.js。
-- 公告由 modules/notices/public.js 提供，依登入身分篩選。
+- 公告由 modules/notices/ 提供，依登入身分篩選；小視窗是 view.js 的 `rpNotices.open()`。
 - 競選主題（`/campaign`、首頁切換、後台「首頁主題」、MCP `theme_manage`）已於 7-9 移除，`/campaign` 回 404。資料庫的 `site_settings.home_theme` 與 `notices.audience` 只保留歷史資料，程式不再依它切換畫面。
 - 測試 npm run test:site、npm run test:portal。
 
@@ -21,7 +21,7 @@
 | 未繳費用 | fees 的 `feeSummary()` | 使用 `feeDue()`，含活動與練習費的自動應收，首頁不自行計算；點擊進入 `/fees` 明細 |
 | 待辦提醒 | reminders.js 的 `selfReminders()` | 與 LINE Bot 相同；每種一行，沒有待辦就不顯示。未繳費用已在摘要小卡，不重複列。點「練習意願待填」以月曆的小視窗逐日填（`rp:answer` 事件），不換頁 |
 | 活動與繳費（圖卡） | `memberActivities()`、fees 的 `memberDues()` | 要參加或要繳的都在這裡，最多八張：幹部指定而本人未登記的應繳款項（例如隊費）最前，其次還沒回覆的活動，再來其他活動。活動與練習費的自動應收不另做圖卡。已取消的活動只有報名過才顯示 |
-| 隊內公告 | notices 的 `visibleNotices()` | 只要知道的事。全部逐則列出、**不能收合**，置頂在前，點開是小視窗；只有已到期的歷史公告可收合。可見範圍不變。分區由阿水 2026/12/24 決定 |
+| 隊內公告 | notices 的 `homeNotices()` | 只要知道的事。置頂在前的五則，點開是小視窗；API 只回五則與總數，其餘與已結束的在 [/notices](../notices/README.md)，有更多時才出現「查看全部公告」（隊長提出、阿水 2026/12/25 決定） |
 | 本週船次、行事曆、本季出席率 | `rpBoats`、`rpCalendar`、`rpAttendance` 的 `mount()` | 各元件自行取資料與處理空狀態 |
 
 - summary.js：`GET /api/me/home`，登入即可，只含本人資料。單一來源失敗時該欄為 `null`，其他照常。沒有連結隊員主檔的帳號沒有個人摘要，但首頁區塊與入口相同，由各元件顯示空狀態；行事曆仍列出公開的練習日。

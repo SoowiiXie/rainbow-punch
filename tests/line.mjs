@@ -83,7 +83,7 @@ let texts = JSON.parse(sent[0].init.body).messages.map(m => m.text).join('\n');
 assert.match(texts, /合成置頂[\s\S]*置頂內容[\s\S]*報名：https:\/\/example.invalid\/a/);
 assert.ok(texts.indexOf('合成置頂') < texts.indexOf('合成一般'), '置頂排前');
 assert.doesNotMatch(texts, /不應出現|合成隱藏|合成未來|合成競選|合成隊內|合成幹部/);
-assert.match(texts, /完整公告：https:\/\/rainbow-punch/);
+assert.match(texts, /完整公告：https:\/\/rainbow-punch[^\s]*\/notices$/);
 // 群組與已綁定 Bot 的使用者同樣只拿到公開公告。
 const inGroup = event('公告', { type: 'group', groupId: 'G1', userId: 'U9' });
 sent.length = 0;

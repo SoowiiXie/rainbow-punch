@@ -115,7 +115,6 @@ app.addEventListener('change', async event => {
   trainingAdminChange(event.target);
   attendanceAdminChange(event.target);
   attendanceStatsChange(event.target).catch(handleError);
-  noticeAdminChange(event.target);
   void activityAdminChange(event.target);
   if(event.target.id==='fee-entry-filter'){feeState.filter=event.target.value;filterFeeEntries();return;}
   if(event.target.id==='fee-method-filter'){feeState.methodFilter=event.target.value;filterFeeEntries();return;}

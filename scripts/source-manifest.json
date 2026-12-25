@@ -28,7 +28,6 @@
     "modules/notices/fields.js",
     "shared/actor.js",
     "auth/account-fields.js",
-    "modules/notices/dates.js",
     "modules/notices/validation.js",
     "shared/write.js",
     "shared/query-budget.js",
@@ -96,6 +95,7 @@
     "modules/breakfast/places.js",
     "modules/breakfast/page.js",
     "modules/routes/page.js",
+    "modules/notices/page.js",
     "shared/page-shell.js",
     "modules/notices/public.js",
     "shared/layout.js",
@@ -116,7 +116,6 @@
       "shared/admin-core.js",
       "shared/category-admin.js",
       "modules/translation/admin.js",
-      "modules/notices/dates.js",
       "modules/notices/admin.js",
       "modules/fees/admin.js",
       "modules/members/privacy.js",
@@ -200,6 +199,7 @@
       "modules/activities/cards.js",
       "modules/river/conditions.js",
       "modules/river/forecast.js",
+      "modules/notices/view.js",
       "modules/home/member-home.js"
     ],
     "trainingScript": [
@@ -228,6 +228,14 @@
     ],
     "breakfastStyles": [
       "modules/breakfast/breakfast.css"
+    ],
+    "noticeScript": [
+      "modules/translation/display.js",
+      "modules/notices/view.js",
+      "modules/notices/client.js"
+    ],
+    "noticeStyles": [
+      "modules/notices/notices.css"
     ],
     "routeScript": [
       "modules/routes/track.js",

@@ -48,7 +48,7 @@ function navItem(href, label, icon, current, attributes = '') {
 }
 
 // 頁首「隊員專區」涵蓋的頁面，含登入與註冊。
-const memberSection = ['/home', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
+const memberSection = ['/home', '/notices', '/register', '/reset-password', ...routes.filter(route => route.viewer === 'member').map(route => route.url)];
 
 // 語言連結：各語言用自己的名稱，交給 /language 記住後回到原頁；navigation.js 會補上目前的查詢參數。
 const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}">${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${code === t.language.code ? ' aria-current="true"' : ''}>${name}</a>`).join('')}</div>`;
