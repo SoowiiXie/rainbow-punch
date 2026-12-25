@@ -274,7 +274,18 @@ for (const word of ['說明', 'help', '指令']) {
   assert.equal(friday.size, 11, '沒有公休的日子全部都抽得到');
   const card = friday.get('五年九班').contents;
   assert.deepEqual(card.body.contents.map(item => item.text), ['五年九班', '德惠街20-1號', '7:30 後才開', '出發前看一下地圖的營業時間']);
-  assert.deepEqual(card.footer.contents.map(item => item.action), [{ type: 'uri', label: '開啟地圖', uri: 'https://maps.app.goo.gl/xFkHthYkg2JsBu7p9' }, { type: 'message', label: '再抽一次', text: '抽早餐' }]);
+  const [map, row, ...more] = card.footer.contents;
+  assert.deepEqual([map.style, map.action, more], ['primary', { type: 'uri', label: '開啟地圖', uri: 'https://maps.app.goo.gl/xFkHthYkg2JsBu7p9' }, []], '第一排');
+  assert.deepEqual([row.layout, row.contents.map(({ style, flex, action }) => [style, flex, action.label])], ['horizontal', [['secondary', 1, '傳給朋友'], ['secondary', 1, '再抽一次']]], '第二排等寬並排，不多一排');
+  assert.deepEqual(row.contents[1].action, { type: 'message', label: '再抽一次', text: '抽早餐' });
+  // 分享文字與網頁版相同，每間店的網址都在 LINE 上限內。
+  const web = JSON.parse(readFileSync(new URL('../i18n/breakfast.json', import.meta.url), 'utf8'));
+  for (const [name, { contents }] of friday) {
+    const share = contents.footer.contents[1].contents[0].action.uri;
+    assert.ok(share.length <= 1000 && /^[\x21-\x7e]+$/.test(share), name + ' 網址長度 ' + share.length);
+    assert.ok(share.startsWith('https://line.me/R/share?text='));
+    assert.equal(new URL(share).searchParams.get('text'), [web['breakfast.share_place'][0].replace('{name}', name), `📍 ${contents.body.contents[1].text} ${contents.footer.contents[0].action.uri}`, web['breakfast.share_from'][0]].join('\n'), name);
+  }
   assert.deepEqual(friday.get('起床重睡 Breakfast').contents.body.contents.map(item => item.text), ['起床重睡 Breakfast', '大南路299號', '出發前看一下地圖的營業時間'], '沒有「幾點後才開」就不寫');
   const wednesday = ['小菠蘿3號店', '嚐聚，葫蘆 早午餐', '新四海永和豆漿大王'];
   for (const iso of ['2026-12-30T00:00:00+08:00', '2026-12-30T23:59:00+08:00']) {

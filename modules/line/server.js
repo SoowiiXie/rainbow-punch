@@ -267,6 +267,8 @@ const lineReminders = (env, event) => lineSelf(env, event, '我的提醒', '/hom
 
 // 抽早餐：名單與抽籤都在 modules/breakfast/places.js，不查資料庫、不記錄。「再抽一次」等於再傳一次指令，所以可能抽到同一間。
 const lineBreakfastCommand = '抽早餐';
+// 開 LINE 的分享畫面，選好友或群組。文字與網頁版的繁體中文相同（i18n/breakfast.json），測試會比對；LINE 按鈕網址上限 1,000 字元。
+const lineBreakfastShare = place => 'https://line.me/R/share?text=' + encodeURIComponent(`🥢 今天練完吃：${place.name}\n📍 ${place.address} ${place.map}\n彩虹重擊抽早餐`);
 function lineBreakfast() {
   const place = drawBreakfast(breakfastDate());
   if (!place) return lineText('名單上的早餐店今天都公休，明天再來抽。');
@@ -278,7 +280,8 @@ function lineBreakfast() {
       { type: 'text', text: '出發前看一下地圖的營業時間', size: 'xs', color: '#667788', margin: 'md', wrap: true }] },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
       { type: 'button', style: 'primary', height: 'sm', action: { type: 'uri', label: '開啟地圖', uri: place.map } },
-      { type: 'button', style: 'secondary', height: 'sm', action: { type: 'message', label: '再抽一次', text: lineBreakfastCommand } }] } } }];
+      { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [{ type: 'uri', label: '傳給朋友', uri: lineBreakfastShare(place) }, { type: 'message', label: '再抽一次', text: lineBreakfastCommand }]
+        .map(action => ({ type: 'button', style: 'secondary', height: 'sm', flex: 1, adjustMode: 'shrink-to-fit', action })) }] } } }];
 }
 
 // 說明：Flex 輪播三張卡片（一般功能／用 LINE 註冊／隊員專屬功能），每項「指令範例＋簡短用途」。
