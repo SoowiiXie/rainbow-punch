@@ -100,6 +100,19 @@ function paginateMembers(members, page, pageSize = memberListPageSize) {
   return { items: members.slice((current - 1) * pageSize, current * pageSize), page: current, pages, total: members.length };
 }
 
+// 只寫例外：啟用、已註冊是常態，不寫；停用、未註冊才標。伺服器沒給的欄位（沒有權限）不列。
+function memberFacts(member) {
+  const tag = label => `<span class="admin-tag">${label}</span>`;
+  return [member.weight === undefined ? '' : (member.weight === null ? t('members.weight_unknown') : esc(member.weight) + ' kg') + ' · ' + esc(memberPreferenceName(member.preference)), member.active ? '' : tag(t('common.inactive_2')), member.registered === false ? tag(t('common.not_registered')) : ''].filter(Boolean).join(' ');
+}
+// 賽務資料還缺哪些，直接列出名稱；照片在右邊的縮圖看。
+function memberGaps(member) {
+  if (member.has_profile === undefined) return '';
+  const fields = [['nationality', t('common.nationality')], ['sex', t('common.sex')], ['birthday', t('common.date_birth')], ['has_national_id', t('common.national_id_arc_number')], ['contact', t('common.phone')], ['emergency_contact_name', t('common.emergency_contact')], ['emergency_contact_phone', t('common.emergency_contact_phone')], ['has_address', t('common.address')]];
+  const gaps = member.has_profile ? fields.filter(([key]) => key in member && !member[key]).map(([, label]) => label) : [t('common.race_details')];
+  return `<span class="member-gaps" data-done="${!gaps.length}">${gaps.length ? t('members.still_missing', { items: gaps.join(punct.list) }) : t('members.race_details_complete')}</span>`;
+}
+
 function memberListResults() {
   const race = can('race');
   const basic = can('member_management', 'dispatch');
@@ -109,7 +122,7 @@ function memberListResults() {
   return `<p>${t('members.count_member_total_matching_page_page', { count: session.memberProfiles.length, total, page, pages, member_list_page_size: memberListPageSize })}</p>
 ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li class="member-row member-row-admin">
 <strong class="member-name">#${formatSerial(member.serial_no)} ${esc(raceMemberName(member))}</strong>
-<span class="member-meta">${member.active ? t('common.active') : t('common.inactive_2')}${member.weight === undefined ? '' : `·${member.weight === null ? t('members.weight_unknown') : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}`}${race ? (member.has_profile ? t('members.race_details_added') : t('members.no_race_details')) : ''}${member.contact ? t('members.phone_2') : ''}${member.emergency_contact_name && member.emergency_contact_phone ? t('members.emergency') : member.emergency_contact_name || member.emergency_contact_phone ? t('members.emergency_2') : ''}${member.birthday ? t('members.birthday') : ''}${member.has_national_id ? t('members.id') : ''}${member.registered === undefined ? '' : member.registered ? t('members.registered') : t('members.not_registered')}</span>
+<span class="member-meta">${memberFacts(member)}</span>${memberGaps(member)}
 ${memberContactLinks(member)}
 <span class="member-row-actions">${basic ? `<button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">${t('members.edit_basic_details')}</button>` : ''}
 ${race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? t('members.edit_race_details') : t('members.add_race_details')}</button>` : `<button class="subtle" type="button" data-action="view-member-profile" data-id="${esc(member.member_id)}">${t('members.view_race_details')}</button>`}</span>

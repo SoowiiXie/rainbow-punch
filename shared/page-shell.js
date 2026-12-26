@@ -4,7 +4,7 @@ const instagram = 'https://www.instagram.com/rainbowpunch.tw/';
 // 只決定顯示哪些入口，不是權限控制；頁面與 API 一律自行驗權。
 const routes = [
   { url: '/home', viewer: 'guest', bar: true, nav: msg('common.members'), guestNav: msg('common.log_in_sign_up') },
-  { url: '/members', viewer: 'member', nav: msg('common.profile_account_settings') },
+  { url: '/members', viewer: 'member', nav: msg('common.my_profile') },
   { url: '/calendar', viewer: 'member', nav: msg('common.calendar') },
   { url: '/training', viewer: 'member', nav: msg('common.practice_availability') },
   { url: '/attendance', viewer: 'member', nav: msg('common.my_attendance') },

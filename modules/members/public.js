@@ -2,7 +2,7 @@
 // 必須由前端取得：LINE 導回屬跨站導覽，該次請求不會帶 SameSite=Strict 的登入 Cookie。
 const publicPreferenceLabels = { '': msg('common.not_set'), L: msg('common.left'), R: msg('common.right'), both: msg('common.either'), 'L>R': msg('common.left_right'), 'R>L': msg('common.right_left') };
 const formatSerial = serial => String(serial).padStart(3, '0');
-const memberViews = { '/home': ['home', msg('common.overview')], '/members': ['me', msg('members.my_profile')], '/race-entry': ['races', msg('common.my_races')],
+const memberViews = { '/home': ['home', msg('common.overview')], '/members': ['me', msg('common.my_profile')], '/race-entry': ['races', msg('common.my_races')],
   '/register': ['register', msg('common.member_registration')], '/reset-password': ['reset', msg('members.set_new_password')] };
 
 function memberPage(path, t) {

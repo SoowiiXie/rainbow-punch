@@ -16,6 +16,8 @@
 - 查詢主檔給排船等一般幹部功能時用 `dispatchMemberColumns`，不要用 `SELECT *`，避免帶出社群帳號。
 - 賽務資料更新（`PUT /api/admin/member-profiles/:id`）只寫有送出的欄位，未送不變更，明確送空字串或 null 才清空。姓名只能在此編輯（帶 member_version 與待送件保護）；一般資料與匯入更新既有隊員時姓名不同會被拒絕，備註與主檔同批寫入並守衛版本。
 - 權限：清單 `GET /api/admin/member-profiles` 供所有啟用中的幹部查看編號、姓名、暱稱與啟用狀態，其他欄位依權限加上（`memberListFields`，見 [權限說明](../../docs/permissions.md#基本隊員清單)）；能查看不代表能修改；單筆賽務資料、照片、歷史賽事需 race；認領連結與 Bot 解除綁定限超管。
+- 「我的資料」（`/members`）分段收合（client.js 的 `showMe()`、`partState`）：沒填完的段落和未確認的個資告知自動展開，其餘收起；儲存後狀態文字跟著更新。是否填完只看畫面上的必要欄位，不影響報名或儲存。報名頁、註冊與強制改密碼不收合。
+- 後台隊員清單每人列出賽務資料還缺哪些欄位（admin.js 的 `memberGaps()`），只標停用與未註冊；沒有賽務權限的幹部看不到這一行。
 - `GET /api/me/home` 由 self.js 分派，內容在 [home](../home/README.md)；首頁畫面也在該模組。
 
 ## 暱稱規則

@@ -66,7 +66,8 @@ ${input('address', t('common.address') + optional, member.address, 'maxlength="3
   const fileTypes = 'accept="image/jpeg,image/png,application/pdf"';
   const contactPurpose = t('members.only_for_staff_contact_about_team');
   const racePurpose = t('members.only_needed_when_enter_race_can');
-  const section = (title, purpose, content) => `<h2>${title}</h2><p>${purpose}</p><div class="member-fields">${content}</div>`;
+  const purposeFields = (purpose, content) => `<p>${purpose}</p><div class="member-fields">${content}</div>`;
+  const section = (title, purpose, content) => `<h2>${title}</h2>${purposeFields(purpose, content)}`;
   function values(form) {
     const data = Object.fromEntries(new FormData(form));
     if (data.preference === 'unset') data.preference = '';
@@ -79,7 +80,7 @@ ${input('address', t('common.address') + optional, member.address, 'maxlength="3
 
   // ---- 個資告知：內容與版本由伺服器提供 ----
   const privacyText = notice => `<div class="privacy-notice" tabindex="0" role="region" aria-label="${t('members.privacy_notice')}">${notice.sections.map(item => `<h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>`).join('')}<p><small>${t('members.privacy_version', { version: esc(notice.version) })}</small></p></div>`;
-  const privacyCard = ({ notice, acknowledged_at }) => `<h2>${t('members.privacy_notice')}</h2>${acknowledged_at ? `<p>${t('members.privacy_confirmed', { time: when(acknowledged_at) })}</p>` : ''}<details class="member-optional"${acknowledged_at ? '' : ' open'}><summary>${t('members.privacy_read')}</summary>${privacyText(notice)}</details>${acknowledged_at ? '' : `<div data-status="privacy" role="status" aria-live="polite"></div><div class="admin-actions"><button type="button" data-member-action="privacy" data-version="${esc(notice.version)}">${t('members.privacy_agree')}</button></div>`}`;
+  const privacyBody = ({ notice, acknowledged_at }) => `${acknowledged_at ? `<p>${t('members.privacy_confirmed', { time: when(acknowledged_at) })}</p>` : ''}<details class="member-optional"${acknowledged_at ? '' : ' open'}><summary>${t('members.privacy_read')}</summary>${privacyText(notice)}</details>${acknowledged_at ? '' : `<div data-status="privacy" role="status" aria-live="polite"></div><div class="admin-actions"><button type="button" data-member-action="privacy" data-version="${esc(notice.version)}">${t('members.privacy_agree')}</button></div>`}`;
 
   // ---- 註冊 ----
   async function showRegister() {
@@ -147,10 +148,11 @@ ${optionalBlock(t('common.race_photo'), `<p><small>${t('members.after_registerin
   }
 
   // ---- 本人資料 ----
-  const passwordCard = mandatory => `<section class="admin-card"><h2>${t('common.change_password')}</h2>${mandatory ? '<p>' + t('common.change_initial_reset_password_then_log') + '</p>' : ''}
+  const card = (title, body) => `<section class="admin-card"><h2>${title}</h2>${body}</section>`;
+  const passwordBody = mandatory => `${mandatory ? '<p>' + t('common.change_initial_reset_password_then_log') + '</p>' : ''}
 <form data-member-form="password" class="member-fields">${password('current', t('common.current_password'), 'current-password')}${password('password', t('common.new_password_at_least_4_characters'), 'new-password')}${showPassword}
 <div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${t('common.update_password')}</button></div></form>
-<p><a href="/reset-password">${t('common.forgot_current_password_verify_with_line')}</a></p></section>`;
+<p><a href="/reset-password">${t('common.forgot_current_password_verify_with_line')}</a></p>`;
   const editForm = (name, content, button) => `<form data-member-form="${name}"><div class="member-form-body">${content}</div>
 <div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${button}</button></div></form>`;
 
@@ -183,7 +185,7 @@ ${ready[choice] ? '' : `<p><small>${t('members.avatar_fallback', { shown: url ? 
     if (target) target.innerHTML = avatarContent(view);
     document.dispatchEvent(new CustomEvent('rp:picture', { detail: view.picture }));
   }
-  const avatarCard = () => `<section class="admin-card"><h2>${t('members.avatar_title')}</h2><p><small>${t('members.avatar_only_you')}</small></p><p class="avatar-now"><span class="account-avatar" data-avatar-preview aria-hidden="true"></span>${t('members.avatar_now')}</p><div data-avatar-options></div><p data-status="avatar" role="status"></p></section>`;
+  const avatarBody = () => `<p><small>${t('members.avatar_only_you')}</small></p><p class="avatar-now"><span class="account-avatar" data-avatar-preview aria-hidden="true"></span>${t('members.avatar_now')}</p><div data-avatar-options></div><p data-status="avatar" role="status"></p>`;
 
   // 未登入顯示登入卡、須改密碼顯示修改表單，並回傳 null；否則回傳帳號。
   async function signedIn() {
@@ -191,18 +193,18 @@ ${ready[choice] ? '' : `<p><small>${t('members.avatar_fallback', { shown: url ? 
     try { account = (await api('/session')).account; }
     catch (error) { if (error.status === 401) { showLogin(); return null; } throw error; }
     if (!account.mustChange) return account;
-    root.innerHTML = passwordCard(true);
+    root.innerHTML = card(t('common.change_password'), passwordBody(true));
     return null;
   }
   const isStaff = account => account.role !== 'member';
   const accountCard = account => `<section class="admin-card"><p>${t('members.username_username', { username: esc(account.username) })}</p><div class="admin-actions">${isStaff(account) ? '<a class="button subtle" href="/central">' + t('members.go_staff_console') + '</a>' : ''}<button type="button" class="subtle" data-member-action="logout">${t('common.log_out')}</button></div></section>`;
   const noMemberCard = account => `<section class="admin-card"><h2>${t('members.no_member_record_linked_yet')}</h2><p>${t('members.account_has_no_member_record_yet')}${isStaff(account) ? t('common.staff_console_still_works') : ''}</p></section>`;
   const inactiveNote = '<p>' + t('members.member_status_currently_inactive_can_still') + '</p>';
-  const contactForm = member => editForm('contact', section(t('members.contact_details'), contactPurpose, contactFields(member)), t('members.save_contact_details'));
-  const raceForm = member => editForm('race', section(t('common.race_details'), racePurpose, raceFields(member)) + optionalBlock(t('members.identity_documents'), identityFields(member)), t('members.save_race_details'));
+  const contactForm = member => editForm('contact', purposeFields(contactPurpose, contactFields(member)), t('members.save_contact_details'));
+  const raceForm = member => editForm('race', purposeFields(racePurpose, raceFields(member)) + optionalBlock(t('members.identity_documents'), identityFields(member)), t('members.save_race_details'));
   const fileBox = ([kind, label]) => `<h3>${label}</h3><div data-status="${kind}" role="status" aria-live="polite"></div><div data-photo="${kind}">${photoContent(kind, label)}</div>`;
-  const photoCard = () => `<section class="admin-card"><h2>${t('members.race_files')}</h2><p>${t('members.race_files_are_private')}</p>${fileBox(fileKinds[0])}
-<details class="member-optional"${me.member.id_front || me.member.id_back ? ' open' : ''}><summary>${t('members.id_photos')}${optional}</summary>${identityNote()}${fileKinds.slice(1).map(fileBox).join('')}</details></section>`;
+  const photoBody = () => `<p>${t('members.race_files_are_private')}</p>${fileBox(fileKinds[0])}
+<details class="member-optional"${me.member.id_front || me.member.id_back ? ' open' : ''}><summary>${t('members.id_photos')}${optional}</summary>${identityNote()}${fileKinds.slice(1).map(fileBox).join('')}</details>`;
   function drawFile(kind) {
     root.querySelector(`[data-photo="${kind}"]`).innerHTML = photoContent(kind, fileKinds.find(([key]) => key === kind)[1]);
   }
@@ -221,7 +223,7 @@ ${clearing ? `<p><strong>${t('members.clearing_in_progress')}</strong></p>` : ''
 ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) })}</small></p>` : ''}
 <div data-status="clear" role="status" aria-live="polite"></div><div class="admin-actions"><button type="button" class="subtle" data-member-action="clear" data-scope="files"${pending.length ? ' disabled' : ''}>${t('members.clear_files_now')}</button><button type="button" class="danger" data-member-action="clear" data-scope="all"${pending.length ? ' disabled' : ''}>${t('members.clear_all_now')}</button></div>`;
   }
-  const retentionCard = () => `<section class="admin-card"><h2>${t('members.race_data_retention')}</h2><div data-retention>${retentionContent()}</div></section>`;
+  const retentionBody = () => `<div data-retention>${retentionContent()}</div>`;
 
   // ---- 隊員首頁：畫面在 modules/home/member-home.js ----
   async function showHome() {
@@ -258,7 +260,7 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
     root.innerHTML = `${/^[a-f0-9-]{36}$/.test(activity ?? '') ? `<section class="admin-card"><p>${t('members.fill_in_details_below_then_go')}</p><div class="admin-actions"><a class="button dark" href="/activities?id=${activity}">${t('members.back_activity_registration')}</a></div></section>` : ''}${note ? `<section class="admin-card"><p><strong>${note}</strong></p></section>` : ''}
 <section class="admin-card"><h2>${serial(me.member.serial_no)} ${esc(me.member.nickname || me.member.name)}</h2><div data-races>${raceList(races)}</div>
 <p><small>${t('members.fill_in_once_every_race_updated')}</small></p></section>
-<section class="admin-card">${contactForm(me.member)}</section><section class="admin-card">${raceForm(me.member)}</section>${photoCard()}${retentionCard()}${accountCard(account)}`;
+${card(t('members.contact_details'), contactForm(me.member))}${card(t('common.race_details'), raceForm(me.member))}${card(t('members.race_files'), photoBody())}${card(t('members.race_data_retention'), retentionBody())}${accountCard(account)}`;
   }
 
   // ---- 忘記密碼：以 LINE 重新驗證 ----
@@ -279,25 +281,44 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
 <div class="admin-actions">${isStaff(account) ? '<a class="button" href="/central">' + t('members.go_staff_console') + '</a>' : ''}<a class="button${isStaff(account) ? ' subtle' : ''}" href="/home">${t('common.go_member_home')}</a></div></section>`;
   }
 
+  // 個人資料頁分段收合：一段一列，右邊寫狀態；還沒填完的先展開。
+  const filled = (...keys) => keys.every(key => !['', null, undefined].includes(me.member[key]));
+  const partState = {
+    basic: () => [filled('nickname', 'weight')],
+    contact: () => [filled('contact')],
+    race: () => [filled('name', 'nationality', 'sex', 'birthday')],
+    files: () => [Boolean(me.member.photo), ['photo', 'id_front', 'id_back'].filter(key => me.member[key]).length + ' / 3'],
+  };
+  function partStatus(name) {
+    const [done, text = done ? t('members.part_done') : t('members.part_missing')] = partState[name]();
+    return `<small data-done="${done}">${text}</small>`;
+  }
+  const part = (name, title, body, { status = '', open = false } = {}) => `<details class="admin-card member-part" data-part="${name}"${open ? ' open' : ''}><summary><h2>${title}</h2>${status}</summary><div>${body}</div></details>`;
+  const formPart = (name, title, body) => part(name, title, body, { status: partStatus(name), open: !partState[name]()[0] });
+  const openPart = name => root.querySelector(`[data-part="${name}"]`)?.setAttribute('open', '');
+  function refreshParts() {
+    for (const name of Object.keys(partState)) { const old = root.querySelector(`[data-part="${name}"]>summary>small`); if (old) old.outerHTML = partStatus(name); }
+  }
   async function showMe() {
     const account = await signedIn();
     if (!account) return;
     const [self, line, privacy] = await Promise.all([api('/me'), api('/line-login').catch(() => null), api('/me/privacy').catch(() => null)]);
     me = self;
     const member = me.member;
-    root.innerHTML = `${member ? `<section class="admin-card"><h2>${serial(member.serial_no)} ${esc(member.nickname || member.name)}</h2>
-${member.active ? '' : inactiveNote}
-${editForm('basic', `<div class="member-fields">${basicFields(member, true)}</div>`, t('members.save_basic_details'))}
-<p><small>${t('members.last_updated')}<span data-updated="member">${when(member.member_updated_at)}</span></small></p></section>
-${avatarCard()}
-<section class="admin-card">${contactForm(member)}</section>
-<section class="admin-card">${raceForm(member)}</section>
-${photoCard()}${retentionCard()}`
-      : noMemberCard(account) + avatarCard()}
-${passwordCard(false)}
-<section class="admin-card"><h2>${t('common.line_login')}</h2>${line?.linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">${t('common.linked')}${line.linked.name ? punct.colon + esc(line.linked.name) : ''}</span></div><p>${isStaff(account) ? t('members.unlink_change_line_go_password_line') : t('members.unlink_change_line_contact_staff')}</p>`
-      : '<p>' + t('members.once_linked_can_log_in_with') + '</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&amp;next=/members">' + t('common.link_line') + '</a></div>'}</section>
-${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(privacy)}</section>` : ''}${accountCard(account)}`;
+    const linked = Boolean(line?.linked);
+    root.innerHTML = `${member ? `<p class="member-self">${serial(member.serial_no)} ${esc(member.nickname || member.name)}</p>${member.active ? '' : inactiveNote}
+${formPart('basic', t('members.basic_details'), `${editForm('basic', `<div class="member-fields">${basicFields(member, true)}</div>`, t('members.save_basic_details'))}
+<p><small>${t('members.last_updated')}<span data-updated="member">${when(member.member_updated_at)}</span></small></p>`)}
+${formPart('contact', t('members.contact_details'), contactForm(member))}
+${formPart('race', t('common.race_details'), raceForm(member))}
+${part('files', t('members.race_files'), photoBody(), { status: partStatus('files') })}
+${part('retention', t('members.race_data_retention'), retentionBody())}`
+      : noMemberCard(account)}
+${part('avatar', t('members.avatar_title'), avatarBody())}
+${part('line', t('common.line_login'), linked ? `<div class="member-line">${picture(line.linked)}<span class="member-line-name">${t('common.linked')}${line.linked.name ? punct.colon + esc(line.linked.name) : ''}</span></div><p>${isStaff(account) ? t('members.unlink_change_line_go_password_line') : t('members.unlink_change_line_contact_staff')}</p>`
+      : '<p>' + t('members.once_linked_can_log_in_with') + '</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&amp;next=/members">' + t('common.link_line') + '</a></div>', { status: `<small data-done="${linked}">${linked ? t('common.linked') : t('members.line_not_linked')}</small>` })}
+${part('password', t('common.change_password'), passwordBody(false))}
+${privacy?.notice ? part('privacy', t('members.privacy_notice'), `<div data-privacy>${privacyBody(privacy)}</div>`, { open: !privacy.acknowledged_at }) : ''}${accountCard(account)}`;
     void refreshAvatar().catch(() => {});
   }
 
@@ -311,6 +332,7 @@ ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(priv
     const updated = root.querySelector('[data-updated="member"]');
     if (updated) updated.textContent = when(me.member.member_updated_at);
     say(status, t('members.saved'));
+    refreshParts();
     await refreshRaces().catch(() => {});
   }
 
@@ -373,6 +395,7 @@ ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(priv
       const { member } = await upload(kind, event.target.files[0]);
       me = { ...me, member: { ...me.member, photo: member.photo, id_front: member.id_front, id_back: member.id_back, race_data: member.race_data } };
       say(status, t('members.photo_uploaded'));
+      refreshParts();
       void refreshAvatar().catch(() => {});
       await refreshRaces().catch(() => {});
     } catch (error) { say(status, error.status ? error.message : t('members.upload_failed_try_again_later'), 'error'); }
@@ -391,18 +414,20 @@ ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(priv
         showLogin();
         say(flash, t('common.logged_out'));
       } else if (button.dataset.memberAction === 'privacy') {
-        root.querySelector('[data-privacy]').innerHTML = privacyCard(await api('/me/privacy', 'POST', { version: button.dataset.version }));
+        root.querySelector('[data-privacy]').innerHTML = privacyBody(await api('/me/privacy', 'POST', { version: button.dataset.version }));
       } else if (scope) {
         if (!confirm(scope === 'all' ? t('members.confirm_clear_all') : t('members.confirm_clear_files'))) return;
         me = await api('/me/race-data/clear', 'POST', { scope, profile_version: me.member.profile_version });
         const left = me.member.race_data.files_left;
         await render();
+        openPart('retention');
         say(root.querySelector('[data-status="clear"]'), left ? t('members.cleared_but_files_left') : t('members.race_data_cleared'), left ? 'warning' : 'success');
         root.querySelector('[data-status="clear"]').scrollIntoView({ block: 'center' });
       } else if (confirm(t('members.delete_race_photo'))) {
         const { member } = await api('/me/photo/' + fileOf(kind).id, 'DELETE');
         me = { ...me, member: { ...me.member, photo: member.photo, id_front: member.id_front, id_back: member.id_back, race_data: member.race_data } };
         drawFile(kind);
+        refreshParts();
         say(status, member.race_data.files_left ? t('members.cleared_but_files_left') : t('members.photo_deleted'), member.race_data.files_left ? 'warning' : 'success');
         void refreshAvatar().catch(() => {});
         await refreshRaces().catch(() => {});
@@ -426,6 +451,7 @@ ${privacy?.notice ? `<section class="admin-card" data-privacy>${privacyCard(priv
     if (url.searchParams.has('upload')) {
       url.searchParams.delete('upload');
       history.replaceState(null, '', url);
+      openPart('files');
       say(flash, t('members.registered_but_upload_failed'), 'warning');
     }
     if (lineCode) say(flash, lineMessages[lineCode][0], lineMessages[lineCode][1] ? 'error' : 'success');

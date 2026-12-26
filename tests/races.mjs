@@ -750,7 +750,7 @@ try {
   // buttons and row height are identical with or without a photo; name/meta
   // reserve the thumbnail width, actions span the full row right-aligned.
   const siteCss = readFileSync(new URL('../shared/site.css', import.meta.url), 'utf8');
-  assert.match(siteCss, /\.member-row-admin\{position:relative;display:grid;[^}]*grid-template-rows:auto auto auto 1fr;[^}]*min-height:112px\}/);
+  assert.match(siteCss, /\.member-row-admin\{position:relative;display:grid;[^}]*grid-auto-rows:auto;[^}]*min-height:112px\}/);
   assert.match(siteCss, /\.member-thumb-link\{position:absolute;top:\.55rem;right:\.7rem/);
   assert.match(siteCss, /\.member-row-admin \.member-name,\.member-row-admin \.member-meta\{max-width:calc\(100% - 60px\)/);
   assert.match(siteCss, /\.member-row-admin \.member-row-actions\{justify-content:flex-end;align-self:end;margin-left:0\}/);
@@ -766,7 +766,7 @@ try {
   assert.match(panel.innerHTML, /data-action="member-list-page"/);
   assert.match(panel.innerHTML, /上一頁/);
   assert.match(panel.innerHTML, /下一頁/);
-  assert.match(panel.innerHTML, /賽務已登錄/);
+  assert.match(panel.innerHTML, /class="member-gaps" data-done="(true|false)">(還缺：|賽務資料已填齊)/);
   assert.match(panel.innerHTML, /編輯一般資料/);
   assert.match(panel.innerHTML, /編輯賽務資料|登錄賽務資料/);
   assert.doesNotMatch(panel.innerHTML, />編輯<\/button>|編輯資料|登錄資料/);
