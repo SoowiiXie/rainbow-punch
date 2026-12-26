@@ -105,6 +105,7 @@
 ### 待 GPT
 
 - 公告 `end_date`、暱稱規則與船次時間的 MCP **實際寫入**各驗一次（schema 與唯讀預覽 12/26 已完成）。
+- **自動備份加入繳費、改為每週**（阿水 12/27 同意加入繳費；每週待他確認）。Worker `rainbow-punch-business-backup` 加 `fee_items`、`fee_entries`（不含末五碼、備註、證明），Apps Script 的 `runRainbowBackup()` 會檢查資料表清單，**兩邊要一起改**，否則備份會失敗。每週一次可接上 Time Travel 的 7 天，不留空窗。
 - 工具說明補兩句：`member_manage` 不能改既有隊員的姓名（要到賽務資料改）；活動改成免費時應收會自動清掉。
 
 ### 可延後
