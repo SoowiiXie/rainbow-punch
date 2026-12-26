@@ -36,7 +36,7 @@
 
   async function list() {
     const { endpoint, connections } = await api('');
-    root.innerHTML = `<section class="admin-card"><h2>${t('connect.how')}</h2><p>${t('connect.intro')}</p><p><code style="overflow-wrap:anywhere">${esc(endpoint)}</code></p><div class="admin-actions"><button type="button" data-copy>${t('connect.copy')}</button></div>
+    root.innerHTML = `<section class="admin-card"><h2>${t('connect.how')}</h2><p>${t('connect.intro')}</p><p><code>${esc(endpoint)}</code></p><div class="admin-actions"><button type="button" data-copy>${t('connect.copy')}</button></div>
 <p data-status role="status"></p><p><small>${t('connect.data_leaves')}</small></p></section>
 <section class="admin-card"><h2>${t('connect.mine')}</h2>${connections.length ? `<ul class="admin-list">${connections.map(item => `<li><strong>${esc(item.client_name)}</strong><p><small>${esc(item.host)}${punct.pipe}${item.last_used_at ? t('connect.last_used', { time: i18nDateTime(item.last_used_at) }) : t('connect.never_used')}</small></p><div class="admin-actions"><button type="button" class="subtle" data-remove="${esc(item.id)}">${t('connect.disconnect')}</button></div></li>`).join('')}</ul>` : `<p>${t('connect.none')}</p>`}</section>`;
     const status = root.querySelector('[data-status]');
