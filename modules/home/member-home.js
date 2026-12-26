@@ -108,8 +108,8 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
     root.closest('main')?.classList.add('home-ready');
     // 手機依 data-order 由上而下；桌面分成左右兩欄。
     const card = (name, content) => `<section class="admin-card home-${name}">${content}</section>`;
-    root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('news', events(data))}
-${card('notices', notices(data))}
+    root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('notices', notices(data))}
+${card('news', events(data))}
 ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>'}</div>
 <div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('attendance', '<div data-home-attendance></div>')}${card('features', features(member))}</div></div><dialog class="sheet" data-home-dialog></dialog>`;
     shownNotices = data.notices?.items ?? [];
