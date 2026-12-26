@@ -113,7 +113,7 @@ const pages = ['/', '/official', '/river', '/home', '/central', '/fees', '/dispa
 for (const path of pages) {
   const content = await html(path);
   assert.doesNotMatch(content, /槳晚安|起步槳|中長槳|力量槳|伯洋槳|歐噴槳|龍舟三槳|stickershop|競選|中央黨部|智慧交通局|智慧河道|campaign|data-theme/, path);
-  assert.match(content, /\/brand\/rainbow-punch-logo\.png/); assert.equal(/aria-label="開發協作"/.test(content), ['/', '/official'].includes(path), path + ' 的 AI 協作署名只在進站畫面');
+  assert.match(content, /\/brand\/rainbow-punch-logo\.png/); assert.equal(/footer-credits-label">開發協作</.test(content), ['/', '/official'].includes(path), path + ' 的 AI 協作署名只在進站畫面');
 }
 for (const path of ['/site.css', '/admin.js', '/home.js', '/members.js', '/navigation.js']) assert.doesNotMatch(await html(path), /campaign|競選|吉祥物/, path);
 

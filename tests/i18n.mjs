@@ -149,7 +149,7 @@ for (const { code, html } of languages) for (const [who, list] of Object.entries
     assert.equal(text.includes('/admin.js?v='), path === '/central', '只有後台載入後台文字');
     assert.doesNotMatch(text, /undefined|\[object|\{[a-z_]+\}/, code + path);
     assert.match(text, /apple-mobile-web-app-title" content="Punch"/, '主畫面名稱維持中性');
-    if (code !== 'zh-TW' && code !== 'ja') assert.doesNotMatch(text.replace(/彩虹重擊|答答狗哥哥|繁體中文|日本語/g, ''), /[\u3400-\u9fff]/, code + path + ' 有未翻譯的文字');
+    if (code !== 'zh-TW' && code !== 'ja') assert.doesNotMatch(text.replace(/彩虹重擊|繁體中文|日本語/g, ''), /[\u3400-\u9fff]/, code + path + ' 有未翻譯的文字');
   }
 }
 for (const code of codes) for (const group of ['front', 'admin']) {
