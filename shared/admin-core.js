@@ -149,7 +149,7 @@ function message(text = '', error = false, target) {
 }
 
 function passwordInput(name, label, type = 'new-password') {
-  return `<label>${label}<input name="${name}" type="password" autocomplete="${type}" maxlength="128" ${type === 'new-password' ? 'minlength="4"' : ''} required></label>`;
+  return `<label>${label}<input name="${name}" type="password" autocomplete="${type}" maxlength="128" ${type === 'new-password' ? 'minlength="8"' : ''} required></label>`;
 }
 
 function usernameInput(autocomplete = 'off', value = '') {

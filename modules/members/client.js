@@ -74,7 +74,7 @@ ${input('address', t('common.address') + optional, member.address, 'maxlength="3
     return data;
   }
   const picture = line => line.picture ? `<img class="member-thumb" src="${esc(line.picture)}" alt="" width="40" height="40" referrerpolicy="no-referrer">` : '';
-  const password = (name, label, autocomplete) => `<label>${label}<input name="${name}" type="password" autocomplete="${autocomplete}" maxlength="128" ${autocomplete === 'new-password' ? 'minlength="4"' : ''} required></label>`;
+  const password = (name, label, autocomplete) => `<label>${label}<input name="${name}" type="password" autocomplete="${autocomplete}" maxlength="128" ${autocomplete === 'new-password' ? 'minlength="8"' : ''} required></label>`;
   const showPassword = '<label class="check"><input type="checkbox" data-show-password>' + t('members.show_password') + '</label>';
   const username = '<label>' + t('common.username') + '<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required></label>';
 

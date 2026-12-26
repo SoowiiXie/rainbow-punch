@@ -6,7 +6,8 @@ function activityView(activity, mine, now) {
   const { id, kind, collect, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at } = activity;
   const last = activity.end_date ?? start_date;
   const closes = [registration_closes_at, activity.modification_closes_at].filter(Boolean).sort().at(-1);
-  return { id, kind, collect, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at, fee: activityFeeView(activity), my_fee: mine?.status === 'joined' && mine.fee_amount !== null ? { name: mine.fee_option_name, amount: mine.fee_amount } : null,
+  return { id, kind, collect, category, title, description, venue, start_date, start_time, end_date, end_time, registration_opens_at, registration_closes_at, fee: activityFeeView(activity), // 報名時記下的金額只有收費中才算數；改成免費或待定時應收已清掉。
+    my_fee: activityFeeOf(activity)?.mode === 'priced' && mine?.status === 'joined' && mine.fee_amount !== null ? { name: mine.fee_option_name, amount: mine.fee_amount } : null,
     modification_closes_at: activity.modification_closes_at ?? registration_closes_at, cover_url: activityCoverUrl(activity),
     // 採買沒有活動日期：以截止時間排序，過了就算結束。
     list_date: start_date ?? (collect && registration_closes_at ? taipeiToday(registration_closes_at) : null), ended: collect ? Boolean(closes && closes <= now) : Boolean(last && last < taipeiToday(now)),
@@ -217,7 +218,8 @@ async function activityRoster(db, activity, account) {
   const { results } = await sql(db, 'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.active,EXISTS (SELECT 1 FROM accounts o WHERE o.member_id=m.id) AS registered,g.status,g.version,g.updated_at,g.fee_option_name,g.fee_amount,' +
     '(g.updated_by_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts u WHERE u.id=g.updated_by_account_id AND u.member_id=m.id)) AS by_staff ' +
     'FROM dispatch_members m LEFT JOIN activity_registrations g ON g.member_id=m.id AND g.activity_id=? WHERE m.active=1 OR g.member_id IS NOT NULL ORDER BY m.active DESC,m.serial_no', activity.id).all();
-  return results.map(row => dispatchMemberView({ ...row, version: row.version ?? 0, active: Boolean(row.active), registered: Boolean(row.registered), by_staff: Boolean(row.by_staff) }, account));
+  const charged = activityFeeOf(activity)?.mode === 'priced';
+  return results.map(row => dispatchMemberView({ ...row, ...(charged ? {} : { fee_option_name: null, fee_amount: null }), version: row.version ?? 0, active: Boolean(row.active), registered: Boolean(row.registered), by_staff: Boolean(row.by_staff) }, account));
 }
 
 async function staffRegistration(env, activity, body, account) {

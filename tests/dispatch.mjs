@@ -152,6 +152,11 @@ const member = await query(admin + 'member', 200, { nickname:'合成甲', weight
 sqlite.prepare('UPDATE dispatch_members SET nickname=? WHERE id=?').run('合成甲 (A/B)', member.id); // 規則上線前的暱稱：沒改就照常儲存與匯入
 let result = await query(admin + 'members/import', 200, { items: [{ nickname:'合成甲 (A/B)', weight:77.5, preference:'both', update:true }, { name:'合成右側', weight:'' }] }, 'staff');
 assert.equal(result.results[0].id, member.id);
+// 貼上名單更新：空白儲存格不清空原值，姓名空白不當成改名。
+const importedRow = () => ({ ...sqlite.prepare('SELECT nickname,weight,preference FROM dispatch_members WHERE id=?').get(member.id) });
+const blanks = await query(admin + 'members/import', 200, { items: [{ name:'', nickname:'合成甲 (A/B)', weight:'', preference:'', notes:'', update:true }] }, 'staff');
+assert.equal(blanks.results[0].id, member.id, JSON.stringify(blanks.results));
+assert.deepEqual(importedRow(), { nickname:'合成甲 (A/B)', weight:77.5, preference:'both' });
 const { id: practiceId } = await query(admin + 'practice', 200, { ...single[0].practice, notes:'PRIVATE_NOTIFICATION' }, 'staff');
 const boat = { ...single[0], practiceId, rows: 3, notes: 'PRIVATE_DATA',
   seats:single[0].seats.map((seat,index)=>index===0 ? {...seat,memberId:member.id,other:true,notes:'PRIVATE_SEAT'} : seat) };

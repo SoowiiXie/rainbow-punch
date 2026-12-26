@@ -20,7 +20,7 @@ function requireSameOrigin(request) {
   requireValue(allowed, 403, msg('common.do_from_website_origin_clean_sec', { clean: clean(origin), clean2: clean(secFetchSite) }));
 }
 
-// 讀取前先看宣告的 Content-Length，超限或缺失直接拒絕，不把整個內容讀進記憶體才驗大小。
+// 讀取前先看宣告的 Content-Length，超限直接拒絕，不把整個內容讀進記憶體才驗大小。沒有宣告（串流）時放行，由各自的實際大小檢查把關。
 function requireDeclaredLength(request, maxBytes, message) {
   const length = Number(request.headers.get('Content-Length'));
   requireValue(Number.isInteger(length) && length >= 0 && length <= maxBytes, 413, message);

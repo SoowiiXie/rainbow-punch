@@ -357,8 +357,10 @@ async function dispatchWrite(env, action, body, account) {
           requireValue(item.id || matches.length === 0 || item.update === true, 409, msg('dispatch.matching_member_already_exists_tick_update'));
           const prior = item.id ? members.find(member => member.id === item.id) : matches[0];
           requireValue(!item.id || prior, 404, msg('dispatch.specified_member_record_wasnt_found'));
-          const next = { ...prior, ...item, id: prior?.id, version: item.version ?? prior?.version };
-          if (item.notes === undefined) delete next.notes;
+          // 貼上名單更新既有隊員時，空白儲存格代表沒有要改，不清空原本的資料。
+          const given = prior && !item.id ? Object.fromEntries(Object.entries(item).filter(([, value]) => value !== undefined && value !== '')) : item;
+          const next = { ...prior, ...given, id: prior?.id, version: item.version ?? prior?.version };
+          if (given.notes === undefined) delete next.notes;
           const id = await memberWrite(metered, next, account);
           if (prior) Object.assign(prior, memberData(next), { version: prior.version + 1 });
           else members.push({ ...data, id, version: 1 });
