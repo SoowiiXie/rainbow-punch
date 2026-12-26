@@ -117,7 +117,6 @@ await call(null, '/api/admin/today', { status: 401 });
 const image = () => { const form = new FormData(); form.append('file', new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])], 'x.png', { type: 'image/png' })); return form; };
 const writes = [
   ['/api/admin/notices', 'POST', { title: 'x', body: 'x', category: '其他', publish_date: '2026-12-22', visible: false, pinned: false }, 'administration'],
-  ['/api/admin/marquee', 'PUT', { text: ' 第一則 \n\n第二則' }, 'administration'],
   ['/api/admin/fees', 'POST', { name: '新項目', default_amount: 1, active: true }, 'finance'],
   ['/api/admin/races', 'POST', { name: '新賽事' }, 'race'],
   ['/api/admin/activities', 'POST', { kind: 'general', title: '合成活動' }, 'activity'], ['/api/admin/activities', 'POST', { kind: 'race', title: '合成賽事活動' }, 'race'],
@@ -130,8 +129,11 @@ for (const [path, method, body, only] of writes) {
   for (const name of Object.keys(people)) if (!['owner', 'second', only].includes(name)) await call(name, path, { method, body, status: 403 });
   assert.ok((await call(only, path, { method, body })).status < 300, path);
 }
-assert.deepEqual((await call('plain', '/api/admin/marquee', { status: 200 })).data, { items: ['第一則', '第二則'], can_edit: false });
-assert.deepEqual((await call('administration', '/api/admin/marquee', { method: 'PUT', body: { text: '' }, status: 200 })).data, { items: [], can_edit: true });
+// 跑馬燈：全體幹部都能改，隊員與訪客不行。
+for (const name of Object.keys(people).filter(name => name !== 'member')) assert.deepEqual((await call(name, '/api/admin/marquee', { method: 'PUT', body: { text: ' ' + name + ' \n\n第二則' }, status: 200 })).data, { items: [name, '第二則'] });
+await call('member', '/api/admin/marquee', { method: 'PUT', body: { text: 'x' }, status: 403 });
+await call(null, '/api/admin/marquee', { method: 'PUT', body: { text: 'x' }, status: 401 });
+assert.deepEqual((await call('plain', '/api/admin/marquee', { method: 'PUT', body: { text: '' }, status: 200 })).data, { items: [] });
 for (const name of ['dispatch', 'finance', 'administration', 'member_management', 'plain', 'member']) await call(name, race + '/entries/' + uuid(170) + '/attachments', { form: image(), status: 403 });
 for (const name of ['race', 'officer', 'member_management', 'plain', 'finance']) {
   await call(name, race + '/officers', { method: 'PUT', body: { account_ids: [uuid(2)] }, status: 403 });

@@ -28,7 +28,7 @@
 - 在月曆改意願後，元件送出 `rp:intention`，首頁重新取一次摘要；沒有定時輪詢。
 - reminders.js：`GET /api/me/reminders`。每種提醒是一個 `(db, memberId) => 提醒或 null` 函式，寫在負責的模組並加入 `reminderProviders`，格式見檔案註解；不另存資料。只放本人資料，不得含證號或聯絡內容。單一來源失敗時其他照常顯示，並標示 `incomplete`。
 - staff.js 為幹部後台首頁。「今天要處理」來自 `GET /api/admin/today`（summary.js 的 `staffToday()`）：還沒完成點名的練習、還沒公布的船、繳款後金額有變的筆數。只有件數與日期，依功能權限回傳，不含姓名與金額；功能清單在電腦版已由上方選單列出，只在手機顯示。
-- 幹部首頁跑馬燈（`staffMarquee()`，summary.js）：`GET /api/admin/marquee` 回 `{ items: ["第一則", …], can_edit }`，全體幹部可讀；`PUT { text }` 限 `administration` 與超管，一行一則、總長 500 字、空白就是關閉，回傳格式同 GET。存在 `site_settings` 的 `staff.marquee`。畫面是 staff.js 的 `renderStaffTicker()`：龍舟拖著布條划過水面，一則一面布條，每秒約 55 像素（`tickerSpeed`）。點一下或滑鼠移上去暫停；手機設定「減少動態效果」時不移動、全部直接列出（`data-still`）。沒有內容時整條不顯示，有權限的人仍看得到「編輯跑馬燈」。龍舟是自製圖，寫在 `tickerBoat`；顏色與大小在 site.css「幹部首頁跑馬燈」。隊員頁不放。日後若要自動帶出未繳名單，資料來源用 fees 的 `feeStatus()`。
+- 幹部首頁跑馬燈（`staffMarquee()`，summary.js）：`GET /api/admin/marquee` 回 `{ items: ["第一則", …] }`，`PUT { text }` 儲存；全體幹部都能看、都能改，像共用備忘錄（阿水 2026/12/27 決定），後存的蓋掉前面的，所以展開編輯時會先取最新內容；一行一則、總長 500 字、空白就是關閉，回傳格式同 GET。存在 `site_settings` 的 `staff.marquee`。畫面是 staff.js 的 `renderStaffTicker()`：龍舟拖著布條划過水面，一則一面布條，每秒約 55 像素（`tickerSpeed`）。點一下或滑鼠移上去暫停；手機設定「減少動態效果」時不移動、全部直接列出（`data-still`）。沒有內容時整條不顯示，只留「編輯跑馬燈」。龍舟是自製圖，寫在 `tickerBoat`；顏色與大小在 site.css「幹部首頁跑馬燈」。隊員頁不放。日後若要自動帶出未繳名單，資料來源用 fees 的 `feeStatus()`。
 - 測試 npm run test:home、npm run test:portal。
 
 ## 修改首頁介面（子賢）

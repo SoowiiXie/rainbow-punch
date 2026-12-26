@@ -56,18 +56,17 @@ async function homeSummary(env, account, language) {
     activities: activities && homeActivities(activities) };
 }
 
-// 幹部首頁跑馬燈：內容自訂，一行一則，空白就不顯示。全體幹部看得到，行政與超管可改。存在 site_settings，不需要資料表。
+// 幹部首頁跑馬燈：內容自訂，一行一則，空白就不顯示。全體幹部都看得到、都能改，像共用備忘錄（阿水 2026/12/27 決定）。存在 site_settings，不需要資料表。
 const staffMarqueeLimit = 500;
 async function staffMarquee(request, db, method, account) {
   requireStaff(account);
   if (method === 'PUT') {
-    requirePermission(account, 'administration');
     const { text } = await bodyOf(request);
     const value = shortText(text, msg('home.marquee'), staffMarqueeLimit).split('\n').map(line => line.trim()).filter(Boolean).join('\n');
     await commitChange(db, sql(db, "INSERT INTO site_settings(key,value) SELECT 'staff.marquee',? WHERE " + actorGuard + ' ON CONFLICT(key) DO UPDATE SET value=excluded.value', value, ...actorBindings(account)), account, ['staff.marquee_updated'], 'staff.marquee');
   } else requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
   const row = await sql(db, "SELECT value FROM site_settings WHERE key='staff.marquee'").first();
-  return json({ items: row?.value ? row.value.split('\n') : [], can_edit: can(account, 'administration') });
+  return json({ items: row?.value ? row.value.split('\n') : [] });
 }
 
 // GET /api/admin/today：幹部首頁的「今天要處理」。只回傳件數與最早日期，各項只給有該功能權限的人，沒有權限的項目不出現；不含隊員姓名與金額。
