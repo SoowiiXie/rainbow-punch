@@ -165,6 +165,8 @@ db.exec(`INSERT INTO match_access VALUES ('${syn('account', 1)}'); INSERT INTO m
 await one.call('/api/routes', route('2026-12-20', '模擬路線'));
 await bob.call('/api/routes', route('2026-12-18', '模擬甲船'));
 db.exec(`UPDATE row_routes SET boat_id='${syn('boat', 1)}' WHERE label='模擬甲船'`);
+db.exec(`INSERT INTO ai_connections(id,account_id,auth_version,client_name,client_hash,redirect_uri,created_at) VALUES ('ai-sim','${syn('account', 1)}',1,'合成 AI','h','https://ai.invalid/cb','2099-01-01'),('ai-real','${uuid(3)}',1,'合成 AI','h','https://ai.invalid/cb','2099-01-01')`);
+original.ai_connections.push(...all("SELECT * FROM ai_connections WHERE id='ai-real'").map(item => JSON.stringify(item)));
 await one.call('/api/feedback', { text: '模擬隊員的具名意見', anonymous: false });
 for (const key of referenced()) if (!files.has(key)) files.set(key, 'x');
 

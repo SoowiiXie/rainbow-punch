@@ -1,4 +1,23 @@
-# ChatGPT Sites MCP
+# MCP
+
+12 項工具（schema.js、server.js）有兩個入口，互不影響：
+
+| 入口 | 誰用 | 身分 |
+|---|---|---|
+| `/mcp` 通用入口（connect.js，2026/12/27） | 任何幹部，用自己的 Claude、ChatGPT、Muse 等 | 本人的網站帳號與權限 |
+| `/_sites/mcp` ChatGPT Sites 轉接 | 只有站主 | `site-mcp`，等同超級管理員 |
+
+## 通用入口
+
+- **怎麼連**：幹部首頁「連接 AI」（`/connect`）複製網址，貼到 AI 的自訂連接器，跳回網站登入並按同意。中斷連線在同一頁。
+- **權限**：`aiToolAccess`、`aiQueryAccess` 決定看得到哪些工具與查詢，底層寫入再驗一次。隊員帳號不能連。單場賽務只碰得到自己的賽事。
+- **不開放 `account_manage`**：能建立帳號、重設密碼的權杖一旦外流，等於整個網站被接管。要開放由站主決定。
+- **紀錄**：修改記在本人名下；另記一筆「透過 AI 操作」（哪個 AI、哪項工具）。連接與中斷也有紀錄。
+- **失效**：改密碼、停用、移除權限後立即失效，要重新連接。權杖一小時到期，由 AI 自動換發；400 天沒用就清掉。資料表 `ai_connections` 只存雜湊。
+- **協定**：OAuth 2.1＋PKCE（S256）、動態註冊（`client_id` 自帶名稱與返回網址，不存資料）；MCP 2025-03-26～2026-07-28，無狀態、只回 JSON。
+- 新增工具時，要在 `aiToolAccess` 登記，否則通用入口不會出現。測試 `npm run test:connect`。
+
+## ChatGPT Sites 轉接
 
 - schema.js：12 項工具宣告及參數規格；server.js：owner 驗證與工具分派、各功能查詢與寫入。
 - worker/index.js：/_sites/mcp relay 入口；正式 Cloudflare 與私人 Sites 既有連線不改。
@@ -14,7 +33,7 @@
 - 修改 schema 或工具契約須同步 Sites relay 與外掛；純路徑重構未改公開契約，不須另外同步版本。
 - 測試 npm run test:river、npm run test:races、npm run test:fees、npm run test:dispatch、npm run test:lineup。
 
-## 工具
+### 工具
 
 私人外掛經 ChatGPT Sites 驗證站主身分後轉接到 Cloudflare；寫入共用正式 D1 與業務驗證，操作人記為 `site-mcp`。
 

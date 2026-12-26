@@ -251,7 +251,8 @@ const response = await worker.fetch(new Request(origin + '/mcp', { method: 'POST
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'race_manage', arguments: { action: 'add_member', race_id: mcpRace.id, member_id: 'm2' } } }) }), env);
 assert.ok(!(await response.json()).result.isError);
 assert.equal((await list(two)).items.length, twoBefore + 1);
-for (const path of ['/publish', '/connect']) assert.equal((await call(null, path, { method: 'POST', body: {} })).status, 404);
+assert.equal((await call(null, '/publish', { method: 'POST', body: {} })).status, 404);
+assert.match((await call(null, '/connect')).headers.get('Content-Type'), /text\/html/, '是連接 AI 的頁面，不會轉到即時連線物件');
 assert.ok(!JSON.stringify([...objects.values()].map(({ sockets }) => sockets.map(socket => socket.attachment))).includes('__Host'), '連線不保存 Cookie');
 
 // ---- 通知面板：先列 10 則，未讀數與鈴鐺一致 ----

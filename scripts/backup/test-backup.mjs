@@ -60,6 +60,7 @@ const sql = [
   `INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,bank_last5,proof_key,proof_filename,proof_content_type,proof_size) VALUES ('i1','m1','${now}','${now}','${now}',100,'bank_transfer','銀行轉帳','00000','${keys.proof}','c.jpg','image/jpeg',${bytes('proof').length})`,
   `INSERT INTO line_bindings(line_user_id,member_id,bound_at,display_name) VALUES ('U-synthetic','m1','${now}','合成')`,
   `INSERT INTO member_claim_links(id,token_hash,member_id,expires_at,created_by,created_at) VALUES ('c1','${'b'.repeat(64)}','m2','${now}','a','${now}')`,
+  `INSERT INTO ai_connections(id,account_id,auth_version,client_name,client_hash,redirect_uri,refresh_hash,created_at) VALUES ('ai1','a1',1,'合成 AI','${'e'.repeat(64)}','https://ai.invalid/callback','${'f'.repeat(64)}','${now}')`,
   `INSERT INTO registration_links(id,token_hash,expires_at,created_by,created_at) VALUES ('rl1','${'d'.repeat(64)}','${now}','a','${now}')`,
   `INSERT INTO line_registrations(token_hash,line_sub,claim_id,invite_id,expires_at) VALUES ('${'c'.repeat(64)}','sub-pending','c1','rl1',4102444800000)`,
   `INSERT INTO account_password_resets(token_hash,account_id,line_sub,auth_version,expires_at) VALUES ('${'d'.repeat(64)}','a1','sub-reset',0,4102444800000)`,

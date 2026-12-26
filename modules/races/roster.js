@@ -11,7 +11,7 @@ async function saveRaceRoster(env, race, { add = [], remove = [], entryId, feeOp
     const activity = await activityRow(db, race.activity_id);
     requireValue(activity.status !== 'cancelled', 409, msg('common.activity_was_cancelled_list_kept_for'));
     const changes = await saveRegistrations(db, account, activity, [...add.map(member_id => ({ member_id, status: 'joined', entry_id: entryId, fee_option_id: feeOptionId })), ...remove.map(member_id => ({ member_id, status: 'declined' }))],
-      { source: account === siteMcpActor ? 'mcp' : 'staff', condition, bindings, sample });
+      { source: isMcpActor(account) ? 'mcp' : 'staff', condition, bindings, sample });
     [added, removed] = ['joined', 'declined'].map(status => changes.filter(item => item.status === status).map(item => item.member_id));
     await notifyRegistrationChanged(env, activity, changes.filter(item => item.status === 'declined'), now);
   } else {

@@ -84,6 +84,8 @@
     "modules/export/server.js",
     "mcp/schema.js",
     "mcp/server.js",
+    "mcp/connect.js",
+    "mcp/connect-page.js",
     "modules/line/server.js",
     "modules/line/personal.js",
     "modules/line/attendance.js",
@@ -239,6 +241,9 @@
     ],
     "noticeStyles": [
       "modules/notices/notices.css"
+    ],
+    "connectScript": [
+      "mcp/connect-client.js"
     ],
     "feedbackScript": [
       "modules/feedback/client.js"

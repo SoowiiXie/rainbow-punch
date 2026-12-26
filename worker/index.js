@@ -46,6 +46,7 @@ async function api(request, env, url) {
     await bodyOf(request);
     return lineLoginUnlink(db, account);
   }
+  if (path === '/api/ai-connections' || path.startsWith('/api/ai-connections/')) return aiConnectionApi(request, env, url, method, account);
   if (path.startsWith('/api/admin/translations/')) return translationApi(request, env, path, method, account);
   if (path === '/api/admin/feedback' || path.startsWith('/api/admin/feedback/')) return feedbackAdminApi(request, db, url, method, account);
   if (path === '/api/admin/registration-link') return registrationLinkApi(request, env, method, account);
@@ -146,6 +147,9 @@ export default {
       if (url.pathname === realtimePath) return await realtimeConnect(request, env, url);
       if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
       if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
+      if (url.pathname === '/mcp') return await aiMcp(request, env, url);
+      const oauth = await aiOauth(request, env, url);
+      if (oauth) return oauth;
       if (url.pathname === '/language') return switchLanguage(request, url);
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
       if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);

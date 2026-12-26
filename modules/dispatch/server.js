@@ -340,7 +340,7 @@ async function dispatchWrite(env, action, body, account) {
       try {
         requireValue(item && typeof item === 'object', 400, msg('dispatch.invalid_data_format'));
         if (action === 'import') {
-          if (account === siteMcpActor && item.update === true) {
+          if (isMcpActor(account) && item.update === true) {
             requireValue(item.id && Number.isInteger(item.version), 409, msg('dispatch.updating_by_import_needs_boats_id'));
           }
           results.push({ index, ...await saveBoat(metered, item, account, members, true) });
@@ -349,7 +349,7 @@ async function dispatchWrite(env, action, body, account) {
           const data = item.id ? null : memberData(item);
           const aliases = data ? memberAliases(data) : [];
           const matches = members.filter(member => memberAliases(member).some(alias => aliases.includes(alias)));
-          if (!item.id && (matches.length > 1 || (account === siteMcpActor && matches.length))) {
+          if (!item.id && (matches.length > 1 || (isMcpActor(account) && matches.length))) {
             results.push({ index, status: 409, error: msg('dispatch.matching_record_already_exists_specify_its'),
               candidates: matches.map(({ id, name, nickname, version, active }) => ({ id, name, nickname, version, active })) });
             continue;

@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0053_drop_legacy_columns.sql`，共 62 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0054_ai_connections.sql`，共 63 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -25,6 +25,7 @@ erDiagram
   fee_activity_options |o--o{ activity_registrations : fee_option_id
   dispatch_members ||--o{ activity_registrations : member_id
   accounts |o--o{ activity_registrations : updated_by_account_id
+  accounts ||--o{ ai_connections : account_id
   activities |o--o{ content_translations : activity_id
   notices |o--o{ content_translations : notice_id
   accounts |o--o{ content_translations : requested_by
@@ -159,6 +160,24 @@ erDiagram
     text created_by
     text created_at
   }
+  ai_connections {
+    text id PK
+    text account_id FK
+    integer auth_version
+    text client_name
+    text client_hash
+    text redirect_uri
+    text code_hash UK "可空"
+    text code_challenge "可空"
+    integer code_expires_at "可空"
+    text access_hash UK "可空"
+    integer access_expires_at "可空"
+    text refresh_hash UK "可空"
+    text previous_refresh_hash UK "可空"
+    integer previous_expires_at "可空"
+    text created_at
+    text last_used_at "可空"
+  }
   line_registrations {
     text token_hash PK
     text line_sub
@@ -178,6 +197,7 @@ erDiagram
   accounts ||--o{ sessions : account_id
   accounts ||--o{ account_password_resets : account_id
   accounts ||--o| account_line_logins : account_id
+  accounts ||--o{ ai_connections : account_id
   registration_links |o--o{ line_registrations : invite_id
   accounts ||--o{ privacy_acknowledgements : account_id
 ```
@@ -192,6 +212,7 @@ erDiagram
 | `account_line_logins` | account_id → accounts.id（CASCADE） | 唯一（line_sub） |
 | `line_bindings` | member_id → dispatch_members.id（CASCADE） | 唯一（member_id） |
 | `registration_links` | — | 唯一（運算式），部分索引<br>唯一（token_hash） |
+| `ai_connections` | account_id → accounts.id（CASCADE） | 索引（account_id）<br>唯一（code_hash）<br>唯一（access_hash）<br>唯一（refresh_hash）<br>唯一（previous_refresh_hash） |
 | `line_registrations` | claim_id → member_claim_links.id（CASCADE）<br>invite_id → registration_links.id（CASCADE） | — |
 | `privacy_acknowledgements` | account_id → accounts.id（CASCADE） | — |
 
