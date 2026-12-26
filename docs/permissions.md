@@ -1,8 +1,8 @@
 # 彩虹重擊｜帳號等級與功能權限
 
-更新：2026/12/25（新增意見信箱 `feedback`）。程式定義只在 `auth/access.js`，資料存 `accounts.role` 與 `account_roles`。
+更新：2026/12/26（單場賽務 CSV 範圍與 races README 對齊）。程式定義只在 `auth/access.js`，資料存 `accounts.role` 與 `account_roles`。
 
-> 第七階段（7-1～7-9）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-9）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站合成幹部與展示帳號的啟停狀態以 [v2-handoff.md](v2-handoff.md) 最新進度為準，不在此寫死；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 帳號等級
 
