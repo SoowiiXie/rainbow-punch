@@ -187,7 +187,7 @@ assert.match(html, /待確認賽事<\/span><strong>1</); assert.match(html, /NT\
 // 活動與繳費：幹部指定的應繳款項最前，其次是要回覆的活動，最多八張；公告只在下面逐行列出，不佔圖卡。
 const cards = [...html.matchAll(/class="news-card" data-kind="(\w+)"[\s\S]*?<strong>([^<]*)<\/strong>[\s\S]*?class="news-action" data-state="\w+">([^<]*)</g)].map(match => match.slice(1));
 assert.deepEqual(cards.map(([kind, title]) => kind + title).slice(0, 4), ['due隊費', 'due調整', 'general今日聚餐', 'race未回覆賽事']); assert.equal(cards.length, 8); assert.match(html, /news-amount">NT\$ 1,200</); assert.match(html, /href="\/fees\?fee=/);
-assert.match(html, /活動與繳費[\s\S]*隊內公告<\/h2>[\s\S]*class="home-notice-row"/);
+assert.match(html, /隊內公告<\/h2>[\s\S]*class="home-notice-row"[\s\S]*活動與繳費/, '公告在活動與繳費之前（阿水 2026/12/26）');
 assert.match(html, /全部活動（8）/); assert.match(html, /<img src="\/api\/activities\//); assert.match(html, /class="home-todo" href="\/race-entry"/); assert.doesNotMatch(html, /class="home-todo" href="\/fees"/);
 ({ html, mounted } = await render(await home('unlinked')));
 // 沒有連結主檔（含舊的超管帳號）：區塊與入口都在，只是沒有本人資料。
