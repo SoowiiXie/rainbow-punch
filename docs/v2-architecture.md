@@ -50,7 +50,7 @@ flowchart TB
 
 ## 2. 資料庫
 
-D1（SQLite，外鍵啟用）。目前 migration 到 `0039`；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+D1（SQLite，外鍵啟用）。目前 migration 到 `0052`（以 ER 圖為準）；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
 
 ### 帳號與隊員
 
@@ -429,7 +429,7 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 ### 本機
 
 ```bash
-npm test                                   # 建置、驗證與全部測試（Node.js 22.5 以上；CI 用 24）
+npm test                                   # 建置、驗證與全部測試（需 Node.js 24，與 CI 相同）
 npm run build && npm run test:fees         # 單一功能
 npx wrangler@4 d1 migrations apply DB --local
 npx wrangler@4 dev                         # http://localhost:8787，本機 D1、R2、Durable Object

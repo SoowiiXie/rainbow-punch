@@ -118,8 +118,8 @@
 | 日期 | 里程碑 |
 |---|---|
 | 2026/12/29 前 | 善用本期 Claude Pro 額度完成核心後端工程 |
-| 2027/1/10 | 2.0 Alpha 第一版公測 |
-| 2027/1/17 | 幹部發表會，開始導入大量真實資料 |
+| 2027/1/10（建議，待阿水與幹部確認） | 2.0 Alpha 第一版公測 |
+| 2027/1/17（建議，待阿水與幹部確認） | 幹部發表會，開始導入大量真實資料；確認前維持測試資料 |
 | 2027/2 月中 | 隊員大會，全體隊員正式註冊 |
 
 分工：GPT 負責需求討論、架構規劃與開發管理；Claude 負責程式、migration、測試、提交與部署。
@@ -421,7 +421,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 
 ## 接手入口
 
-先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、[2.0 核心開發交接](v2-handoff.md)、負責模組的 README。第七階段的規則來源另見 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1～7-10 已完成；後續依阿水當次指示進行，1/10 公測、1/17 幹部發表。
+先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、[2.0 核心開發交接](v2-handoff.md)、負責模組的 README。第七階段的規則來源另見 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1～7-10 已完成；後續依阿水當次指示進行；1/10 公測、1/17 幹部發表為建議日期，待阿水與幹部確認，確認前維持測試資料。
 
 
 ## 第 3 項完成交接（GPT，2026/12/22）
@@ -435,5 +435,5 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 - 正式 LINE Bot 連結 `https://line.me/R/ti/p/@838rusyp` 實查 HTTP 200（Add LINE friend），保留入口與原圖文選單素材，未移植正式 webhook 或憑證。LINE Login、Google Sheets、河道真實影像未設定；天氣保留 Open-Meteo，實際前端出圖由阿水驗收。
 - MCP：Sites 已確認 v3 具 MCP，原 13 工具 schema 保留；站主 Email 設為獨立 runtime secret，未設 relay。匿名 HTTP MCP 401；本機展示 Worker 模擬授權站主 overview 查詢通過且忽略 relay；目前對話尚未取得新站已授權工具，雲端 OAuth 後工具實呼未驗證。不另製私人外掛或 Skill。
 - 重設及可重建步驟見 [demo/README.md](https://github.com/SoowiiXie/rainbow-punch/blob/demo/sites-port/demo/README.md)，下次使用新標籤 `v0004`。原生 Sites 備份介面可分頁讀取 D1，沒有一鍵完整 DDL+DML 與 BLOB 還原工具；原始碼、migrations、初始 seed、合成附件足以完整重建展示初始狀態。不保證保存訪客異動；本展示版沒有 R2 物件。
-- 待阿水自行驗收：手機／瀏覽器畫面、六色卡片、六角色、頁尾 AI 署名與各前端操作、實際 LINE App 跳轉、天氣資料。[`v1.0.0` Release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) 已由阿水建立。2.0 尚未開始，待阿水在新對話提出需求。
+- 待阿水自行驗收：手機／瀏覽器畫面、六色卡片、六角色、頁尾 AI 署名與各前端操作、實際 LINE App 跳轉、天氣資料。[`v1.0.0` Release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) 已由阿水建立。2.0 尚未開始，待阿水在新對話提出需求。（2026/12/22 當時狀態；2.0 其後已開發，現況見 [v2-handoff.md](v2-handoff.md)。）
 - 展示分支交接 commit `1a5a375`；展示分支程式未併入 main。

@@ -1,5 +1,7 @@
 # LINE Bot 歐噴槳
 
+> 查詢縮減計畫已記錄但先不做，等阿水通知（只減少隊員查詢、群組點名保留、圖文選單同時換），見 [docs/v2-handoff.md](../../docs/v2-handoff.md)。不要自行縮減指令或做公告推播。
+
 - server.js：Webhook 簽章、指令分派、Flex 訊息與查詢；/line/webhook。personal.js：練習、活動、出席、行事曆的私訊摘要；attendance.js：群組點名與群組設定。只用 Reply API 被動回覆，不推播；群組一般聊天不插話。
 - LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN 由 Cloudflare Secrets 提供，不放 GitHub。
 - 圖文選單六格：公告、排船、天氣、隊員、我的繳費、說明；圖檔 docs/assets/open-paddle-rich-menu.jpg，動作文字在 LINE 後台設定，現有指令全部相容。
