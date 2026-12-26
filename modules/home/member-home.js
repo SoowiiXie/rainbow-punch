@@ -97,7 +97,7 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
     '/members': icon('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/>'),
     '/feedback': icon('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>'),
   };
-  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/feedback', t('feedback.title')]]
+  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('common.my_races')], ['/members', t('common.profile_account_settings')], ['/feedback', t('feedback.title')]]
     .map(([url, label]) => `<a class="button subtle" href="${url}">${featureIcons[url]}${label}</a>`).join('')}</div>`;
 
   let shownNotices = [];
