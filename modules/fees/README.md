@@ -15,7 +15,7 @@
 - `feeReminder()`：隊員首頁的待繳提醒，只列啟用中、應繳且未登記、金額大於 0 的本人項目；自願報名不算欠費。
 - 未登記變成已登記時，本人會收到站內通知（`feeRegisteredNotice()`）；文字註明登記不代表財務已核對入帳。
 - LINE 我的繳費、MCP fee_query / fee_manage 使用受限查詢介面，不傳附件。測試 npm run test:fees。
-- 業務規劃：[繳費規劃](../../docs/fee-management-plan.md)；AI 圖片識別尚未實作，不屬本次重構。
+- 業務規劃：[繳費規劃](../../docs/archive/fee-management-plan.md)；AI 圖片識別尚未實作，不屬本次重構。
 
 ## 自動應收（7-10，`0037`）
 

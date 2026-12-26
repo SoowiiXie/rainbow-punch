@@ -1,6 +1,6 @@
 # 活動：一般活動、報名與賽事自主報名
 
-第七階段 7-2（2026/12/22）。一般活動長期由子賢維護；賽事部分由陳龍維護，回國前由阿水代管。業務規則見 [需求規格](../../docs/v2-stage7-requirements.md) 第 4 節。
+第七階段 7-2（2026/12/22）。一般活動長期由子賢維護；賽事部分由陳龍維護，回國前由阿水代管。業務規則見 [需求規格](../../docs/archive/v2-stage7-requirements.md) 第 4 節。
 
 - registrations.js：報名狀態的**唯一寫入入口** `saveRegistrations()`、本人報名 `registerSelf()`、期限判斷 `activityWindow()`。
 - server.js：隊員 API、幹部 API、封面、發布與取消。

@@ -1,12 +1,12 @@
 # 12/25 展示後修改：程式已驗收，剩手機實測
 
-這份給**接手驗收的 AI** 逐項檢查。站主貼「請依 docs/check-2026-12-25-night.md 驗收」就開始，不需要先前的聊天紀錄。長期驗收清單仍是 [v2-acceptance-checklist.md](v2-acceptance-checklist.md)。
+這份給**接手驗收的 AI** 逐項檢查。站主貼「請依 docs/check-2026-12-25-night.md 驗收」就開始，不需要先前的聊天紀錄。長期驗收清單仍是 [v2-acceptance-checklist.md](../v2-acceptance-checklist.md)。
 
 **2026/12/25 23:35 已由 Claude 驗收到 `3a5a12a`**：全部測試、部署與正式站唯讀檢查通過，不需要重驗。只剩標「手機待驗」的項目由站主自己試，以及 1-6 產生註冊連結。
 
 ## 怎麼做
 
-1. 依 [AGENTS.md](../AGENTS.md) 同步 `main`，讀各模組 README。
+1. 依 [AGENTS.md](../../AGENTS.md) 同步 `main`，讀各模組 README。
 2. 看 commit 差異、執行一次 `npm test`、確認最新 commit 的 GitHub 檢查與 Cloudflare 部署都成功。整份只要跑一次全套測試。
 3. 「程式」由 AI 檢查；「正式站」只做唯讀查詢，不登入、不寫入；「手機」列給站主自己試。
 4. 結果填在下表：`✓ 日期 commit` 或 `✗ 現象`。還沒推上來的寫「未開發」，不要當成失敗。

@@ -13,7 +13,7 @@
 
 ## 現有測試資料可利用
 
-2026/12/22 阿水確認：現有 D1 資料與 R2 兩個附件均為自行建立的測試資料，展示版可利用，也可沿用展示分支的合成資料。備份位置見 [備份與還原](backup-restore.md)。公開前留意：
+2026/12/22 阿水確認：現有 D1 資料與 R2 兩個附件均為自行建立的測試資料，展示版可利用，也可沿用展示分支的合成資料。備份位置見 [備份與還原](../backup-restore.md)。公開前留意：
 
 - 兩張原始照片的 EXIF 含 GPS 位置，公開請用去除 EXIF 的版本。
 - 繳費憑證那張測試圖，畫面是含真實姓名的個人文件，建議改用佔位圖。
@@ -54,7 +54,7 @@
 | 繳費與財務：`modules/fees/*` | `/fees`；`/api/fees`、`/api/admin/fees/*` | `fee_items`、`fee_entries`、`fee_methods`、`site_settings` | R2（證明） | 名單、金額、手動登記、CSV | 展示分支的證明存 D1 |
 | 河道監控：`modules/river/*` | `/river`；`/api/river`、`/api/river/cards`、`/api/admin/river` | `river_cameras` | `RIVER_INITIAL_CAMERAS`、Open-Meteo、外部影像 | 版面與天氣 | 合成鏡頭、影像佔位 |
 | MCP：`mcp/*` | `/mcp`、`/_sites/mcp` | 多表 | `RP_MCP_OWNER_EMAIL`、`RP_CLOUDFLARE_HOSTED`、`RP_MCP_RELAY_*` | `/mcp` 工具 | 不帶轉送變數；Sites 身分標頭待實測 |
-| 業務匯出：`modules/export/*` | `/api/admin/export` | 部分資料表 | 無 | 全部 | 非完整備份，見 [備份與還原](backup-restore.md) |
+| 業務匯出：`modules/export/*` | `/api/admin/export` | 部分資料表 | 無 | 全部 | 非完整備份，見 [備份與還原](../backup-restore.md) |
 
 ## 已準備的移植分支
 
@@ -69,7 +69,7 @@
 
 - `demo/test-demo.mjs`（模擬 D1）：兩種幹部權限、帳號、公告、排船、隊員、賽事與限時連結補件、照片、收費與查帳、河道鏡頭、匯出、`DEMO_SEED_TAG` 重設。
 - 本機 Cloudflare 執行環境（wrangler dev）：超管登入、上傳繳費證明並讀回、改標籤後套用 seed 清空上傳檔。
-- 備份與還原演練，見 [備份與還原](backup-restore.md)。
+- 備份與還原演練，見 [備份與還原](../backup-restore.md)。
 
 **未測試**
 

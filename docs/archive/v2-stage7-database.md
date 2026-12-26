@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜第七階段資料庫及跨模組契約
 
-2026/12/22，GPT／阿水規劃。7-1～7-13 已全部實作（`drizzle/0033`～`0040`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
+2026/12/22，GPT／阿水規劃。7-1～7-13 已全部實作（`drizzle/0033`～`0040`）；本文件保留設計理由與跨模組契約，**實際欄位以自動產生的 [ER 圖](../v2-er-diagram.md) 為準**。規劃基準 main d27ce5d。需求以 [需求規格](v2-stage7-requirements.md) 為準；實際 schema 及現有函式以最新 main 為準。
 
 ## A. 關聯摘要（第七階段新表與既有表）
 
@@ -33,7 +33,7 @@ erDiagram
 
 ### 7-1 賽季及練習意願
 
-> **已實作**，以 `drizzle/0033_training_intentions.sql` 與 [training](../modules/training/README.md) 為準。與下表原設計的差異（不影響已定案的可觀察行為）：
+> **已實作**，以 `drizzle/0033_training_intentions.sql` 與 [training](../../modules/training/README.md) 為準。與下表原設計的差異（不影響已定案的可觀察行為）：
 > - `registration_mode` 只有 auto／closed。原本的 open 與開放、截止時間並存時意義不明；「立即開放」改為清除 `opens_at`，「重新開放」改為設定新的截止時間。
 > - `closes_at` 必填：每一天都有確切截止時間，介面與提醒不需處理「沒有截止」。
 > - 每週規則統一為「練習日之前（不含當天）最近的星期幾」。原文同時寫了「所在週」與「最近不晚於」，對週一、週二的加開練習會得到不同結果，前者還會晚於練習；週六日的結果兩者相同。
@@ -54,7 +54,7 @@ erDiagram
 
 ### 7-2 活動與賽事、公告類別
 
-> **已實作**，以 `drizzle/0034_activities.sql` 與 [activities](../modules/activities/README.md) 為準。與下表原設計的差異：
+> **已實作**，以 `drizzle/0034_activities.sql` 與 [activities](../../modules/activities/README.md) 為準。與下表原設計的差異：
 > - 活動時間改存台灣當地 `start_date`、`start_time`、`end_date`、`end_time`（可只有日期或未定），與排船場次一致；報名期限仍是 UTC 確切時間。
 > - 不做 archived 狀態：已結束的活動由日期判斷。日後需要時加一個可空欄位即可，不必重建表。
 > - `modification_closes_at` 為空代表與報名截止相同，改截止時不會漏改另一欄。新增 `cancelled_at` 供財務判斷。
@@ -79,14 +79,14 @@ erDiagram
 
 ### 7-4 排船（無 migration）
 
-> **已實作**，見 [dispatch](../modules/dispatch/README.md)。沿用 `dispatch_practices`、`dispatch_boats`、`dispatch_publications`：
+> **已實作**，見 [dispatch](../../modules/dispatch/README.md)。沿用 `dispatch_practices`、`dispatch_boats`、`dispatch_publications`：
 > - 教練與舵手的隊員 id 存在 `dispatch_boats.details` 的 `coachId`、`helmId`（可空），發布時隨快照保存。舊資料沒有這兩欄即為尚未對應。
 > - 有效公布為 `snapshot_id` 指向且 `visible=1` 的快照。`site_settings` 的 `dispatch.namesPublic` 已不使用，資料列保留、不再讀取或匯出。
 > - 曾出現在草稿或任何快照的隊員不能刪除；有排船場次的練習日不能刪除。
 
 ### 7-5 出席（以 7-4 的 `practiceBoatRoster()` 取得發布名單）
 
-> **已實作**，以 `drizzle/0035_practice_attendance.sql` 與 [training](../modules/training/README.md) 為準。與下表原設計的差異：
+> **已實作**，以 `drizzle/0035_practice_attendance.sql` 與 [training](../../modules/training/README.md) 為準。與下表原設計的差異：
 > - 當日版本另用 `practice_days.attendance_version`，不與練習日設定的 `version` 共用，教練登記時不會和修改練習日的人互相衝突；結案時兩者都遞增。
 > - 資料庫限制 `expected` 與 `status` 的組合：非應到者只能是已出席（臨時）或不需出席。
 > - 結案前只存例外與手動加入者，其他應到者即時取自已公布船次。
@@ -103,17 +103,17 @@ erDiagram
 `practice_days`、`activities` 各加 `auto_notify_from TEXT`：`NULL` 不自動通知；有值時只通知在該時間之後才到期的事件。設定與執行摘要存 `site_settings`，去重沿用 `notifications`，沒有新增資料表。
 
 ### 7-10 基礎計費（已實作，`drizzle/0037_fee_charges.sql`）
-沿用 `fee_items`、`fee_entries`，新增 `fee_activities`、`fee_activity_options`、`fee_seasons`、`fee_entry_changes`；`fee_entries` 加 `review_reason`，`activity_registrations` 與異動表加方案快照欄位。全部可空或新表，既有活動、賽季與收費項目沒有對應資料，因此不計費、不追溯。規則與接手見 [fees](../modules/fees/README.md#自動應收7-100037)。
+沿用 `fee_items`、`fee_entries`，新增 `fee_activities`、`fee_activity_options`、`fee_seasons`、`fee_entry_changes`；`fee_entries` 加 `review_reason`，`activity_registrations` 與異動表加方案快照欄位。全部可空或新表，既有活動、賽季與收費項目沒有對應資料，因此不計費、不追溯。規則與接手見 [fees](../../modules/fees/README.md#自動應收7-100037)。
 
 ### 7-11.5 賽務個資（已實作，`drizzle/0038_race_personal_data.sql`）
-`member_profiles` 加 `nationality`、`sex`、`address` 與四個保留／清除欄位；`member_race_attachments` 加 `kind`，唯一條件改為每人每種一份；新表 `race_file_deletions` 記錄等待刪除的 R2 物件。送件狀態沿用 0007 就有、一直沒使用的 `race_entries.processing_status`／`confirmed_at`，沒有新增資料表。既有資料全部保留原值。規則見 [members](../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)、[races](../modules/races/README.md#報名前檢查與送件7-115)。
+`member_profiles` 加 `nationality`、`sex`、`address` 與四個保留／清除欄位；`member_race_attachments` 加 `kind`，唯一條件改為每人每種一份；新表 `race_file_deletions` 記錄等待刪除的 R2 物件。送件狀態沿用 0007 就有、一直沒使用的 `race_entries.processing_status`／`confirmed_at`，沒有新增資料表。既有資料全部保留原值。規則見 [members](../../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)、[races](../../modules/races/README.md#報名前檢查與送件7-115)。
 
 ### 7-12 內容翻譯（已實作，`drizzle/0039_content_translations.sql`）
-新表 `content_translations`：每則公告或活動、每個語言一列，外鍵隨內容刪除。保存送翻時的原文並與目前內容比對，因此公告與活動主檔完全沒有改動，新增語言也不必改表。規則見 [translation](../modules/translation/README.md)。
+新表 `content_translations`：每則公告或活動、每個語言一列，外鍵隨內容刪除。保存送翻時的原文並與目前內容比對，因此公告與活動主檔完全沒有改動，新增語言也不必改表。規則見 [translation](../../modules/translation/README.md)。
 
 ### 7-6 統計暫定口徑（不作強制政策）
 
-> **已實作**，沒有新增資料表，公式與下列口徑一致，見 [training 的「出席率」](../modules/training/README.md)。
+> **已實作**，沒有新增資料表，公式與下列口徑一致，見 [training 的「出席率」](../../modules/training/README.md)。
 
 - 期間：單季、多季、自訂起訖；普通練習 date 全隊唯一，重疊篩選去重。已舉行且已結案且未取消者作「已確認可計日」；已過期未結案另列待登記數，不算已缺席、不偷偷加入分母；前端標示資料尚未完整，分母為零顯示 —。
 - 賽季出席率 = 期間本人 present 的練習日數／期間已確認可計練習日數。第一版以選定賽季全部已確認日為分母，不猜測新人加入日，開發須標明暫定口徑，可依更多資料後調整。請假不當成出席。
@@ -140,7 +140,7 @@ erDiagram
 
 新增 training、activity 於 auth/access.js 的 permissionNames 時一起更新 permissions 文件與測試矩陣；administration 跟 activity 分開授權，現有 super 保持全權，不替真實人自動指派。教練與舵手長建議兩者 training + dispatch，賽務權限不自動取得。無權幹部仍能進後台首頁。
 
-> **7-3 已實作**，沒有新增資料表，見 [calendar](../modules/calendar/README.md)。與示意相比多了 `endDate`、`timePending` 與 `export`；練習另附 `intention`。
+> **7-3 已實作**，沒有新增資料表，見 [calendar](../../modules/calendar/README.md)。與示意相比多了 `endDate`、`timePending` 與 `export`；練習另附 `intention`。
 
 共用行事曆 provider（原設計）：getCalendarEntries(db, memberId, from, to) 合併 sources 回傳 { key, source: 'practice'|'boat'|'activity'|'race', date, startsAt, endsAt, allDay, title, location, status, canEdit, detailUrl }。key 含 source/實體 id，活動賽事同一筆不重複；在已安排船的日期保留練習意願可改入口，不把同日多船誤算多日。僅本人、無其他隊員私密資訊；所有日期與來源參數驗證。外部行事曆使用最小中性標題／時間地點，避免外傳 roster、證號、欠費、敏感 URL；.ics 正確轉義／時區／穩定 UID，不提供自動訂閱。透過使用者主動操作，裝置行為由阿水驗收。
 

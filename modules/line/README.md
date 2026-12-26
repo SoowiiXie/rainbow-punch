@@ -20,7 +20,7 @@
 | 指令 | 群組 | 私人聊天 |
 |---|---|---|
 | `公告` | 只有公開公告 | 依帳號身分：公開／隊內／幹部，規則同網站 `visibleNotices()` |
-| `排船`、`我的船次`、`我的排船`、`排船 12/25` | 本人已公布的船次、時段、地點與自己的座位；不含同船名單與體重 | 只引導到私訊或網站 |
+| `排船`、`我的船次`、`我的排船`、`排船 12/25` | 只引導到私訊或網站 | 本人已公布的船次、時段、地點與自己的座位；不含同船名單與體重 |
 | `天氣`、`河道` | 天氣卡片與 /river | 同左 |
 | `抽早餐`、`早餐吃什麼` | 抽一間今天有開的早餐店，可開地圖、傳給朋友（開 LINE 分享畫面，文字與網頁版相同）、再抽一次；不需連結帳號，整句相同才回，不記錄。名單見 [breakfast](../breakfast/README.md) | 同左 |
 | `說明`、`測試` | 使用說明 | 同左 |
@@ -61,4 +61,4 @@
 
 breakfast（`drawBreakfast()`、`breakfastDate()`）、notices（`visibleNotices()`）、dispatch（`memberPublications()`）、river（`cameraList()`、`riverWeatherLocations`）、fees（`memberFees()`、`feeOwed()`、`feeRegistrationEnabled()`）、races（`ownRaces()`）、home（`selfReminders()`、`nextPractice()`）、training（`memberTrainingDays()`、`memberSeasonAttendance()`、`markAttendance()`）、activities（`memberActivities()`）、calendar（`calendarEntries()`）、members（`selfView()`、`writeSelf()`）、auth（`accountAccessFields`、`currentMember()`）。`lineAvatarUrl()` 供 LINE Login 使用。跨模組影響見 [模組索引的相依表](../../docs/module-map.md#跨模組相依)。
 
-測試 npm run test:line、npm run test:line-training（合成簽章與事件，不連 LINE）；歷史規劃見 [LINE Bot 規劃](../../docs/line-bot-plan.md)。
+測試 npm run test:line、npm run test:line-training（合成簽章與事件，不連 LINE）；歷史規劃見 [LINE Bot 規劃](../../docs/archive/line-bot-plan.md)。

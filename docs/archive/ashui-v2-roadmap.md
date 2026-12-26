@@ -8,7 +8,7 @@
 - 阿水：GitHub `@SoowiiXie`；由本人及本人委託的 GPT 等 AI 使用已授權連線開發。
 - 阿水的 Claude：已確認 GitHub 提交紀錄顯示 `@claude`（例如 `8fff409`）；依阿水委託開發，不是另一位資訊組隊員。此處記錄提交身分，非新增 GitHub 授權，也不代表其他人使用 Claude 即取得站主權限。
 - 提交訊息使用實際工具名稱與繁體中文，例如 `GPT：更新開發進度`、`Claude：新增 LINE 登入`；不共用帳密或冒用署名。
-- 其他隊員依 [功能負責人與直推規範](module-ownership.md) 繼續開發；不必等待 2.0 全部完成。全站權限、migration 與跨模組介面由阿水協調。
+- 其他隊員依 [功能負責人與直推規範](../module-ownership.md) 繼續開發；不必等待 2.0 全部完成。全站權限、migration 與跨模組介面由阿水協調。
 
 ## 開發順序與進度
 
@@ -21,7 +21,7 @@
 | 5 | 全隊員登入／首次註冊及基本資料填寫 | GPT 規劃／Claude 開發 | **第二階段程式完成**（2026/12/22，見下方）；待阿水實機驗收 |
 | 6 | 各功能逐步導入登入與個人資料存取權限 | GPT 規劃／Claude 開發，各功能負責人協作 | **第三～六階段程式完成**（2026/12/22）；**第七階段 7-1～7-13 程式完成**（2026/12/23，見下方） |
 | 7 | 參考隊員開發版，整合新版介面及新增需求 | 阿水與資訊組協作 | 待取得原始碼、討論 |
-| 8 | 2.0 整合驗收與正式上線 | 阿水與資訊組 | 公測資料與[驗收清單](v2-acceptance-checklist.md)已備妥，待實機驗收 |
+| 8 | 2.0 整合驗收與正式上線 | 阿水與資訊組 | 公測資料與[驗收清單](../v2-acceptance-checklist.md)已備妥，待實機驗收 |
 
 以上是開發順序，不是要求所有工作串行；其他負責人的獨立功能可照常開發。進入下一階段由阿水決定，執行者更新相關項目的實際進度、commit／版本及未完成事項即可，不須頻繁重寫文件。
 
@@ -32,7 +32,7 @@
 | 2-1 | LINE 登入、帳號綁定與解除（含頭像；超管可在職位帳號列表核對） | 綁定與登入已由阿水確認；頭像、解除／重新綁定待驗收 |
 | 2-2 | LINE 授權畫面順便加歐噴槳好友 | 程式與 LINE 後台已設定，待以未加好友的帳號驗收 |
 
-步驟、行為與 LINE Bot 整合評估見 [LINE Login](line-login.md)。
+步驟、行為與 LINE Bot 整合評估見 [LINE Login](../line-login.md)。
 
 ## 後續階段的 LINE 事項（2026/12/22 與阿水討論）
 
@@ -53,7 +53,7 @@
 
 ### 之後再做
 
-- **把照片給別人看**（排船表、名單）：未開發，須先問隊長並更新個資告知。右上角的本人照片已完成（0044，見 [auth](../auth/README.md)）。
+- **把照片給別人看**（排船表、名單）：未開發，須先問隊長並更新個資告知。右上角的本人照片已完成（0044，見 [auth](../../auth/README.md)）。
 - 通知推播：有費用，順位較後；不做全隊一起推。（這裡指 **LINE Bot 推播**，至今未採用；第 5.6 階段的 Web Push 背景推播免費，是另一種機制。）
 - 備援管理員（Provider、Channel、官方帳號）：暫緩。
 - LIFF（LINE 內開網站自動登入）、個資告知頁：Claude 建議，尚未確認。
@@ -95,7 +95,7 @@
 |---|---|---|
 | ✅ 完成 | 封存前程式審查與修正（`30b4b46`） | Claude |
 | ✅ 完成 | 合成展示資料、展示版建置、端到端操作與重設測試（分支 `demo/sites-port`） | Claude |
-| ✅ 完成 | 備份／還原工具與本機演練（[操作步驟](backup-restore.md)） | Claude |
+| ✅ 完成 | 備份／還原工具與本機演練（[操作步驟](../backup-restore.md)） | Claude |
 | ✅ 完成 | 功能對照與 Sites 待確認事項（[移植注意事項](sites-port-notes.md)） | Claude |
 | ✅ 完成 | 正式 D1 完整 DDL＋DML 匯出與試匯入驗證（阿水存於 Google Drive「ChatGPT」資料夾） | Claude／阿水 |
 | ✅ 完成 | R2 兩個測試附件曾下載並核對與 D1 的對應；阿水決定不另備份保存 | Claude／阿水 |
@@ -133,7 +133,7 @@
 - `account_line_logins` 沿用：帳號與 LINE 一對一；LINE ID 不作為主鍵。`line_bindings` 暫留，舊 Bot 綁定不可當身分證明。
 - 「首次自行註冊必須用 LINE 並設定帳密」屬業務流程，資料庫不強制。
 
-本階段成果：`drizzle/0028`、`auth/access.js`、後台 API 對 member 一律 403、合成資料工具與 `tests/accounts.mjs`。細節見 [auth](../auth/README.md)。正式站尚無 member 帳號，也未寫入合成資料。
+本階段成果：`drizzle/0028`、`auth/access.js`、後台 API 對 member 一律 403、合成資料工具與 `tests/accounts.mjs`。細節見 [auth](../../auth/README.md)。正式站尚無 member 帳號，也未寫入合成資料。
 
 後續業務方向（未實作）：
 
@@ -154,11 +154,11 @@
 - 社群帳號拆為 LINE ID 與 Instagram；新增身分證字號／居留證號碼（選填、列入賽事缺件）。
 - 解除 LINE 目前限超管；解除後帳密可登入並重新綁定。隊員停用仍可登入維護本人資料，帳號停用則不能登入。
 
-細節見 [auth](../auth/README.md)、[members](../modules/members/README.md)。Migration 為 `drizzle/0029`。
+細節見 [auth](../../auth/README.md)、[members](../../modules/members/README.md)。Migration 為 `drizzle/0029`。
 
 ## 第 6 項：第三階段幹部後台與功能權限（Claude，2026/12/22）
 
-已定案規則與成果（代碼、範圍、指派方向見 [權限說明](permissions.md)）：
+已定案規則與成果（代碼、範圍、指派方向見 [權限說明](../permissions.md)）：
 
 - 等級 super／admin／member；一般幹部可不具任何功能權限仍能進後台首頁。
 - 功能權限 `dispatch`、`race`、`finance`、`administration`、`member_management`，可複選，由超管在「帳號與權限」指派；職稱選填、不影響權限。
@@ -194,7 +194,7 @@ Migration 為 `drizzle/0030`。
 
 - **公告可見範圍** `notices.viewer_scope`：公開／隊內／幹部。既有公告移轉為公開，新增預設隊內。由伺服器依登入身分篩選；LINE Bot 一律只給公開公告。隊員可自行註冊，隊內公告不等同已核對名冊，勿放欠費、證號或聯絡資料。目前網站沒有跑馬燈，日後新增時由 `visibleNotices()` 取得資料。
 - **隊員首頁** `/home`：一般隊員登入後的預設頁；幹部登入仍進後台，可從後台首頁切換。導覽與首頁卡片的「我的資料」改為「隊員首頁」。返回網址只接受 `shared/return-path.js` 列出的站內頁面。
-- **個人提醒** `/api/me/reminders`：待繳款項、賽事缺件，直接讀業務資料即時產生；新增種類見 [home](../modules/home/README.md)。
+- **個人提醒** `/api/me/reminders`：待繳款項、賽事缺件，直接讀業務資料即時產生；新增種類見 [home](../../modules/home/README.md)。
 - **賽事補件** `/race-entry`：登入後的「我的賽事」，沿用本人資料 API。舊連結只負責導引，過期、撤銷或帳號不符都不會取得資料。
 - **忘記密碼** `/reset-password`：重新登入 LINE 後 10 分鐘內設定一次，原有登入全部失效，LINE 綁定與主檔不變。
 - **證號不催收**：`modules/members/privacy.js` 的 `nationalIdRequested = false`（7-11.5 起改為 `raceCollects`），隊員提醒不列證號、欄位註明先不用填；幹部端缺件計算不變。個資告知定案後改為 `true`。
@@ -203,7 +203,7 @@ Migration 為 `drizzle/0030`。
 
 ## 第五階段：LINE Bot 接上網站帳號（Claude，2026/12/22）
 
-沒有新增 migration。指令表見 [LINE Bot](../modules/line/README.md)。
+沒有新增 migration。指令表見 [LINE Bot](../../modules/line/README.md)。
 
 - **身分**：私訊的 LINE user ID → `account_line_logins` → 帳號 → 隊員主檔，每次指令重新判斷。用 LINE 註冊過網站的人不必再綁定；「綁定 編號 暱稱」停用，`line_bindings` 不再讀寫。
 - **公告**：群組只有公開公告；私訊依身分顯示隊內、幹部公告，與網站共用 `visibleNotices()`。
@@ -221,14 +221,14 @@ Migration 為 `drizzle/0031`；wrangler.jsonc 新增 Durable Object 綁定 `REAL
 - **已接入**：加入賽事名單、繳費登記完成（註明不代表財務已核對入帳）。
 - **即時服務**：全站共用 `/ws`，每帳號一個 Durable Object，使用 Hibernation；只傳更新信號，內容由 API 取得。失效的登入在送出前即被排除。
 - **不可用時**：通知以 HTTP 照常運作，不影響其他功能。
-- 其他模組接入方式見 [notifications](../modules/notifications/README.md) 與 [realtime](../modules/realtime/README.md)，內含範例。
+- 其他模組接入方式見 [notifications](../../modules/notifications/README.md) 與 [realtime](../../modules/realtime/README.md)，內含範例。
 - 本階段不含聊天、Web Push（第 5.6 階段完成）與 LINE 推播。通知目前不自動清除。
 
 待阿水實機驗收：手機鈴鐺版面、兩台裝置同步、Safari／iPhone 即時更新。
 
 ## 第 5.6 階段：Web Push 背景推播與基礎 PWA（Claude，2026/12/22）
 
-Migration 為 `drizzle/0032`；新增 Secret `VAPID_PRIVATE_KEY`。通知中心、WebSocket 與 Web Push 正式定位為 2.0 共用基礎設施，用法見 [notifications](../modules/notifications/README.md)。
+Migration 為 `drizzle/0032`；新增 Secret `VAPID_PRIVATE_KEY`。通知中心、WebSocket 與 Web Push 正式定位為 2.0 共用基礎設施，用法見 [notifications](../../modules/notifications/README.md)。
 
 - **四種機制分開**：站內通知是正式紀錄；WebSocket 供網站開著時更新；Web Push 供網站關閉時提醒；LINE Bot 推播可能收費，不採用。
 - **隱私（阿水指定）**：系統通知只寫是哪一類（例如「繳費紀錄有更新，點開看看。」），不含隊名、姓名、金額或內容，推播服務什麼都收不到；主畫面名稱「Punch」、隊徽拳頭的單色圖示（2026/12/24 更新）。未加入主畫面就啟用時，系統仍可能顯示含隊名英文的網址，啟用畫面已提醒；徹底解決需改用中性網域，待阿水決定。
@@ -242,11 +242,11 @@ Migration 為 `drizzle/0032`；新增 Secret `VAPID_PRIVATE_KEY`。通知中心�
 
 沒有新增 migration。
 
-- **公測合成資料**：100 名隊員（80 已註冊、20 未註冊）、各種權限組合，以及少量公告、賽事、繳費與排船。工具可重跑、預覽與依批次清除，見 [scripts/synthetic](../scripts/synthetic/README.md)。**1/17 導入真實資料前必須清除**：合成幹部具有真實的功能權限。
+- **公測合成資料**：100 名隊員（80 已註冊、20 未註冊）、各種權限組合，以及少量公告、賽事、繳費與排船。工具可重跑、預覽與依批次清除，見 [scripts/synthetic](../../scripts/synthetic/README.md)。**1/17 導入真實資料前必須清除**：合成幹部具有真實的功能權限。
 - **正式站已建立（2026/12/22）**：寫入前匯出正式 D1 全部 32 張表並驗證可還原，同時記錄 Time Travel 回復點 `0000014e-00000000-00005149-f67a4945932c49e9b3b31e8a517caeee`；寫入後逐列比對，既有帳號、LINE 綁定、設定與業務資料沒有變動，外鍵檢查無異常。清除流程只在本機演練過，尚未在正式站執行。
 - **導覽**：依登入身分顯示。訪客只有首頁、登入／註冊、河道與外部連結；隊員有完整個人入口；幹部另有隊務管理。入口只是顯示，權限仍由伺服器判斷。
 - **公開排船**：7-4 已移除，見下方。
-- **交接文件**：[系統架構](v2-architecture.md)、[驗收清單](v2-acceptance-checklist.md)、[第七階段現況](v2-stage7-handoff.md)。
+- **交接文件**：[系統架構](../v2-architecture.md)、[驗收清單](../v2-acceptance-checklist.md)、[第七階段現況](v2-stage7-handoff.md)。
 - **實機驗收**：阿水已於 2026/12/22 以 Samsung Internet 成功安裝 PWA（細節在驗收清單）；背景推播與其他裝置仍待驗。
 
 ## 第七階段 7-1：賽季與練習意願（Claude，2026/12/22）
@@ -261,7 +261,7 @@ Migration 為 `drizzle/0033`（只新增四張表）。開發前先審查第七�
 
 ## 第七階段 7-2：活動、賽事自主報名與公告分類（Claude，2026/12/22）
 
-Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../modules/activities/README.md)。
+Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../../modules/activities/README.md)。
 
 - **活動** `/activities`：隊員看活動、報名、取消、重新報名；後台「活動管理」建立、上傳封面、發布、取消、代為報名。分類由幹部自訂。
 - **賽事自主報名**：賽事可連結活動開放報名，不需審核；缺件補齊才能送出，不要求證號與組別。報名與賽事名單在同一交易更新，所有入口共用同一個寫入函式。既有賽事不自動上架。
@@ -271,7 +271,7 @@ Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../modules/
 
 ## 第七階段 7-3：個人行事曆（Claude，2026/12/23）
 
-沒有新增 migration，見 [calendar](../modules/calendar/README.md)。
+沒有新增 migration，見 [calendar](../../modules/calendar/README.md)。
 
 - **月曆** `/calendar`：本人的練習（四種意願）、已報名的活動與賽事；點日期看全部事項，開放期間可直接改意願。
 - **加入自己的行事曆**：Google 日曆連結與 ICS，單次匯出、不同步。標題只寫「練習」或「活動」，時段未公布時標示時間待公布。
@@ -281,7 +281,7 @@ Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../modules/
 
 ## 第七階段 7-4：拖曳排船與整船公布（Claude，2026/12/23）
 
-沒有新增 migration，見 [dispatch](../modules/dispatch/README.md)。
+沒有新增 migration，見 [dispatch](../../modules/dispatch/README.md)。
 
 - **排船板**：依意願、槳側、體重、是否已排篩選；拖曳或點選排入、移動、互換、跨船、移出。多艘船一次儲存，版本過期就全部不變。
 - **對應**：姓名不自動認定，由幹部確認；教練與舵手也可對應隊員。
@@ -291,7 +291,7 @@ Migration 為 `drizzle/0034`。細節與接手說明見 [activities](../modules/
 
 ## 第七階段 7-5：當日出席（Claude，2026/12/23）
 
-Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/training/README.md)。
+Migration 為 `drizzle/0035`，見 [training 的「出席」](../../modules/training/README.md)。
 
 - **登記**：應到名單為填參加的人與已公布船次的人，同日多船只算一次；教練只標記未到、請假、不需出席與臨時參加者。
 - **完成**：預設有到。按下「完成當日出席紀錄」或練習隔天中午自動完成後列入出席率，之後改船不影響，修改一律走更正並留紀錄。
@@ -300,7 +300,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 
 ## 第七階段 7-6：出席率統計（Claude，2026/12/23）
 
-沒有新增 migration，見 [training 的「出席率」](../modules/training/README.md)。
+沒有新增 migration，見 [training 的「出席率」](../../modules/training/README.md)。
 
 - **公式（暫定）**：賽季出席率＝實際出席 ÷ 已確認且未取消的練習日；應到出席率＝應到且出席 ÷ 應到。請假留在分母，另外列出天數。
 - **本人** `/attendance`：兩種出席率、各項天數、歷史紀錄與算法說明；可選單季、多季或自訂日期。
@@ -309,7 +309,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 
 ## 第七階段 7-7：隊員首頁與導覽整理（Claude，2026/12/23）
 
-沒有新增 migration，見 [home README](../modules/home/README.md)。
+沒有新增 migration，見 [home README](../../modules/home/README.md)。
 
 - **首頁**：下一次練習（含天氣預報與河道監控入口）、待確認賽事、未繳費用、待辦提醒、近期活動、隊內公告、本週船次、行事曆、本季出席率。
 - **導覽**：登入後頁首只留隊員專區、幹部後台、鈴鐺與個人選單；訪客與公開首頁不變，沒有移除功能頁。
@@ -318,7 +318,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 
 ## 第七階段 7-8：LINE Bot 訓練整合與群組點名（Claude，2026/12/23）
 
-沒有新增 migration，見 [line README](../modules/line/README.md)。
+沒有新增 migration，見 [line README](../../modules/line/README.md)。
 
 - **私訊**：我的練習、我的活動、我的出席、我的行事曆，附前往網站的按鈕；沿用網站的查詢與身分判斷。
 - **群組點名**：教練傳「阿水未到」「阿水請假」「阿水到了」登記例外；完成當日紀錄後視為正式更正，並留稽核。
@@ -329,22 +329,22 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 
 - **排程**：同一個 Worker 每 15 分鐘檢查一次，練習與活動／賽事到達開放時間、截止前 24 小時自動通知。去重、推播與紀錄沿用通知中心。
 - **控制**：超管可選停用、測試、正式啟用，部署後為停用。個別練習日與活動會記住幹部是否勾選「通知隊員」（migration `0036`）。
-- **接入**：其他模組寫一個來源函式即可，見 [notifications](../modules/notifications/README.md#排程通知)。
+- **接入**：其他模組寫一個來源函式即可，見 [notifications](../../modules/notifications/README.md#排程通知)。
 - **吉祥物**：正式頁面移除競選時期的六個吉祥物與貼圖入口，保留隊徽與 AI 協作署名。
 
 ## 第七階段 7-9：整合、移除競選主題與交接（Claude，2026/12/23）
 
-沒有新增 migration。核心開發到此告一段落，接手入口為 [2.0 核心開發交接](v2-handoff.md)。
+沒有新增 migration。核心開發到此告一段落，接手入口為 [2.0 核心開發交接](../v2-handoff.md)。
 
 - **整合**：同一批隊員由賽季走到統計，比對網站、行事曆、LINE 與通知一致；停用、移除權限、改綁後各入口同時失效。
 - **資源**：150 人負載測試發現全隊通知可能超過免費方案 CPU，已改為由 Durable Object 轉送。
 - **移除**：`/campaign`、首頁切換、後台設定與未使用素材；隊徽與 AI 協作署名保留，歷史資料未刪。
-- **文件**：自動產生的 [ER 圖](v2-er-diagram.md)、四位負責人的交接、Sites 待同步清單、公測前必辦與可延後事項。
+- **文件**：自動產生的 [ER 圖](../v2-er-diagram.md)、四位負責人的交接、Sites 待同步清單、公測前必辦與可延後事項。
 - **正式站**：自動通知維持停用；合成資料未清除、未重建；沒有發送任何測試通知。
 
 ## 第七階段 7-10：基礎計費串接（Claude，2026/12/23）
 
-公測展示用的追加功能，migration `0037`。見 [fees](../modules/fees/README.md#自動應收7-100037)。
+公測展示用的追加功能，migration `0037`。見 [fees](../../modules/fees/README.md#自動應收7-100037)。
 
 - **活動與賽事**：免費、單一費用、多方案、待定；報名即列入本人待繳，取消、重新報名與整場取消同步更新，不重複計費。
 - **練習費（暫定）**：填「參加」的日數 × 每日費率，封頂於賽季上限，由財務設定；預設不啟用。
@@ -355,7 +355,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 
 ## 第七階段 7-11：五語系介面（Claude，2026/12/23）
 
-繁體中文、English、日本語、ไทย、한국어，沒有 migration。架構、維護方式與術語見 [i18n.md](i18n.md)。
+繁體中文、English、日本語、ไทย、한국어，沒有 migration。架構、維護方式與術語見 [i18n.md](../i18n.md)。
 
 - **範圍**：公開頁面、登入註冊、隊員端全部頁面、幹部後台、表單驗證與 API 錯誤。使用者輸入、已儲存的通知、LINE Bot、MCP、CSV 與鎖定畫面推播維持原樣。
 - **切換**：訪客與後台在頁首，隊員在個人選單；同一瀏覽器記住，登入登出後保留。
@@ -376,7 +376,7 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 - 幹部可選擇把公告、活動與賽事的標題和內文翻成英、日、泰、韓；隊員切換語言時顯示譯文並可查看原文。
 - 使用 Cloudflare Workers AI 免費額度的 `gemma-4-26b-a4b-it`；原先評估的 `m2m100-1.2b` 會翻錯星期與地點，不採用。
 - 譯文存 D1，原文一改就自動失效；日期、時間、金額、網址不符的結果不採用。失敗不影響原文發布。
-- 不自動翻譯既有內容；正式站尚未翻譯任何公告。見 [內容翻譯](../modules/translation/README.md)。
+- 不自動翻譯既有內容；正式站尚未翻譯任何公告。見 [內容翻譯](../../modules/translation/README.md)。
 - 同批調整：LINE ID 改為選填。
 
 ## 第七階段 7-13：工程品質、資安、備份與交接（2026/12/23）
@@ -387,11 +387,11 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 - 正式 D1 備份完成並驗證還原；R2 檔案本體、定期備份與保留期限待阿水。
 - 陳龍帳號 `AlvinLiang0310` 納入分工；裝備採購需求、Demo 流程、GPT 同步清單已記錄。
 
-細節見 [審查報告](v2-stage7-13-review.md)、[交接](v2-handoff.md)。集中開發期到此結束，後續由 GPT 同步 ChatGPT 平台、各負責人接手。
+細節見 [審查報告](v2-stage7-13-review.md)、[交接](../v2-handoff.md)。集中開發期到此結束，後續由 GPT 同步 ChatGPT 平台、各負責人接手。
 
 ## 後續與未完成事項
 
-完整清單見 [交接文件](v2-handoff.md#公測前必須處理)，下表記錄負責人與狀態。
+完整清單見 [交接文件](v2-handoff-2026-12.md#公測前必須處理)，下表記錄負責人與狀態。
 
 | 項目 | 負責 | 說明 |
 |---|---|---|
@@ -400,28 +400,28 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 | 教練能否查看緊急聯絡人 | 隊長／阿水 | 目前不行 |
 | 公告翻譯的用語與地名寫法 | 母語者、子賢 | 改 `modules/translation/glossary.js` |
 | 各賽事需要的文件、主辦單位匯出格式 | 陳龍 | 7-11.5 只提供全站設定 |
-| 英、日、泰、韓介面校對 | 阿水安排母語者 | [待人工校對](i18n.md#待人工校對) |
+| 英、日、泰、韓介面校對 | 阿水安排母語者 | [待人工校對](../i18n.md#待人工校對) |
 | 清除公測合成資料 | 阿水／Claude | 1/17 導入真實資料前 |
-| 裝置與真實 LINE 操作驗收 | 阿水 | [驗收清單](v2-acceptance-checklist.md) |
+| 裝置與真實 LINE 操作驗收 | 阿水 | [驗收清單](../v2-acceptance-checklist.md) |
 | 欠費名單與催繳規則 | Tom、隊長 | 未定案 |
-| 正式費率、個別收費資格、退款、折抵、分次繳款與欠費限制 | Tom | 基礎應收已於 7-10 完成（暫定規則），見 [fees](../modules/fees/README.md#自動應收7-100037) |
+| 正式費率、個別收費資格、退款、折抵、分次繳款與欠費限制 | Tom | 基礎應收已於 7-10 完成（暫定規則），見 [fees](../../modules/fees/README.md#自動應收7-100037) |
 | 行政與首頁新功能、招募 | 子賢 | 未定案 |
-| 裝備採購與團購（多選商品與數量） | 子賢、Tom | 第一版完成（0043），規則待確認，見 [需求](equipment-purchase-requirements.md) |
-| 定期備份頻率、保留期限與 R2 完整備份 | 阿水 | 建議已寫入 [備份還原](backup-restore.md#定期備份規劃尚未啟用)，未啟用 |
+| 裝備採購與團購（多選商品與數量） | 子賢、Tom | 第一版完成（0043），規則待確認，見 [需求](../equipment-purchase-requirements.md) |
+| 定期備份頻率、保留期限與 R2 完整備份 | 阿水 | 建議已寫入 [備份還原](../backup-restore.md#定期備份沿用現況)，未啟用 |
 | 幹部密碼最短長度 | 阿水 | 目前 4 個字元，建議幹部 8 個以上 |
 | 其他隊員設計的新網站介面 | 阿水與資訊組 | 待取得 Figma 或原始碼 |
-| ChatGPT Sites 轉接站與外掛同步 MCP schema | GPT | 程式端已完成，項目見 [待同步清單](v2-handoff.md#sitesmcp外掛待同步gpt) |
+| ChatGPT Sites 轉接站與外掛同步 MCP schema | GPT | 程式端已完成，項目見 [待同步清單](v2-handoff-2026-12.md#sitesmcp外掛待同步gpt) |
 | 是否更換不含隊名的中性網域 | 阿水 | 目前網址含隊名英文，系統通知可能顯示；更換時需同步 LINE Callback／Webhook、`publicSiteOrigin`、MCP 轉接，已安裝的 PWA 與推播須重新設定 |
 | 啟用自動通知 | 阿水 | 7-8.5 已完成，驗收後由後台「自動通知」開啟 |
 | LINE 官方帳號名稱、頭像與圖文選單 | 阿水 | 仍為「歐噴槳」品牌，是否更換未決定 |
-| 通知保留期限 | 各業務負責人 | 測試通知 7 天（2026/12/23）；其餘不自動清除，需要時見 [notifications](../modules/notifications/README.md#通知保留期限) |
+| 通知保留期限 | 各業務負責人 | 測試通知 7 天（2026/12/23）；其餘不自動清除，需要時見 [notifications](../../modules/notifications/README.md#通知保留期限) |
 | 重複隊員主檔 | 超管人工 | 尚無合併工具 |
 | 停用資料表與欄位清理 | 待排入 | `line_bindings`、`notices.audience`、`site_settings.home_theme`、`social_type`、`social_account`、舊賽事欄位表 |
 | 停用隊員的活動限制 | 各模組 | 繳費登記、練習意願與活動報名已限制 |
 
 ## 接手入口
 
-先同步最新 main，依序讀 [AGENTS.md](../AGENTS.md)、[系統架構與接手指南](v2-architecture.md)、[模組索引](module-map.md)、[2.0 核心開發交接](v2-handoff.md)、負責模組的 README。第七階段的規則來源另見 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1～7-10 已完成；後續依阿水當次指示進行；1/10 公測、1/17 幹部發表為建議日期，待阿水與幹部確認，確認前維持測試資料。
+先同步最新 main，依序讀 [AGENTS.md](../../AGENTS.md)、[系統架構與接手指南](../v2-architecture.md)、[模組索引](../module-map.md)、[2.0 核心開發交接](../v2-handoff.md)、負責模組的 README。第七階段的規則來源另見 [技術現況](v2-stage7-handoff.md)、[需求規格](v2-stage7-requirements.md)、[資料庫及契約](v2-stage7-database.md)、[逐階段開發計畫](v2-stage7-development-plan.md)、[原始介面草圖](v2-interface-reference.md)。7-1～7-10 已完成；後續依阿水當次指示進行；1/10 公測、1/17 幹部發表為建議日期，待阿水與幹部確認，確認前維持測試資料。
 
 
 ## 第 3 項完成交接（GPT，2026/12/22）
@@ -435,5 +435,5 @@ Migration 為 `drizzle/0035`，見 [training 的「出席」](../modules/trainin
 - 正式 LINE Bot 連結 `https://line.me/R/ti/p/@838rusyp` 實查 HTTP 200（Add LINE friend），保留入口與原圖文選單素材，未移植正式 webhook 或憑證。LINE Login、Google Sheets、河道真實影像未設定；天氣保留 Open-Meteo，實際前端出圖由阿水驗收。
 - MCP：Sites 已確認 v3 具 MCP，原 13 工具 schema 保留；站主 Email 設為獨立 runtime secret，未設 relay。匿名 HTTP MCP 401；本機展示 Worker 模擬授權站主 overview 查詢通過且忽略 relay；目前對話尚未取得新站已授權工具，雲端 OAuth 後工具實呼未驗證。不另製私人外掛或 Skill。
 - 重設及可重建步驟見 [demo/README.md](https://github.com/SoowiiXie/rainbow-punch/blob/demo/sites-port/demo/README.md)，下次使用新標籤 `v0004`。原生 Sites 備份介面可分頁讀取 D1，沒有一鍵完整 DDL+DML 與 BLOB 還原工具；原始碼、migrations、初始 seed、合成附件足以完整重建展示初始狀態。不保證保存訪客異動；本展示版沒有 R2 物件。
-- 待阿水自行驗收：手機／瀏覽器畫面、六色卡片、六角色、頁尾 AI 署名與各前端操作、實際 LINE App 跳轉、天氣資料。[`v1.0.0` Release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) 已由阿水建立。2.0 尚未開始，待阿水在新對話提出需求。（2026/12/22 當時狀態；2.0 其後已開發，現況見 [v2-handoff.md](v2-handoff.md)。）
+- 待阿水自行驗收：手機／瀏覽器畫面、六色卡片、六角色、頁尾 AI 署名與各前端操作、實際 LINE App 跳轉、天氣資料。[`v1.0.0` Release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) 已由阿水建立。2.0 尚未開始，待阿水在新對話提出需求。（2026/12/22 當時狀態；2.0 其後已開發，現況見 [v2-handoff.md](../v2-handoff.md)。）
 - 展示分支交接 commit `1a5a375`；展示分支程式未併入 main。

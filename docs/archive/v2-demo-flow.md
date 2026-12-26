@@ -1,6 +1,6 @@
 # 2026/12/25 隊長 Demo 流程
 
-> **歷史紀錄（2026/12/26 標示）**：Demo 已進行；下文「註冊已開放」等狀態是當時狀況，現行註冊為邀請模式，現況見 [v2-handoff.md](v2-handoff.md)。
+> **歷史紀錄（2026/12/26 標示）**：Demo 已進行；下文「註冊已開放」等狀態是當時狀況，現行註冊為邀請模式，現況見 [v2-handoff.md](../v2-handoff.md)。
 
 給阿水操作，向隊長 Travis 展示他提供的[隊員首頁草圖](v2-interface-reference.md)如何實際運作。手機操作為主，必展示約 23 分鐘。只用合成帳號與【模擬】資料；這是展示，**不是正式上線，也不是全隊公測**。
 
@@ -10,9 +10,9 @@
 
 ## 流程圖
 
-![Demo 操作流程圖](images/v2-demo-flow.png)
+![Demo 操作流程圖](../images/v2-demo-flow.png)
 
-藍色為必展示，黃色為時間足夠才展示。圖片由 [`diagrams/v2-demo-flow.mmd`](diagrams/v2-demo-flow.mmd) 產生；修改流程時先改來源再重新輸出，兩個檔案一起提交：
+藍色為必展示，黃色為時間足夠才展示。圖片由 [`diagrams/v2-demo-flow.mmd`](../diagrams/v2-demo-flow.mmd) 產生；修改流程時先改來源再重新輸出，兩個檔案一起提交：
 
 ```sh
 npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/v2-demo-flow.png -s 2 -b white
@@ -179,7 +179,7 @@ npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/
 | 項目 | 結果 |
 |---|---|
 | 展示資料 | ✓ 12/24 傍晚清掉其他測試資料並還原阿海（另一個對話處理，阿水轉達） |
-| 四組展示幹部帳號 | ✓ 都啟用，權限與[職稱](../scripts/synthetic/README.md#幹部展示帳號demo-staff)相符；舊的 003～010 已停用。**新密碼尚未實際登入過** |
+| 四組展示幹部帳號 | ✓ 都啟用，權限與[職稱](../../scripts/synthetic/README.md#幹部展示帳號demo-staff)相符；舊的 003～010 已停用。**新密碼尚未實際登入過** |
 | 操作與數字 | ✓ 12/24 17:00 用版面凍結後的程式、本機模擬資料重走第 1～9、11 步，圖卡與公告順序、未讀 5、黃色「模」、畫面與金額都與手卡相同（第 8 步的公告譯文本機沒有，未驗證）。**正式站還沒有人照新版走過** |
 | 註冊 | ✓ 從登入頁按 LINE 到註冊完成；一般隊員讀不到後台資料。LINE 登入是模擬的，**正式站尚未用真的 LINE 註冊過** |
 | 活動封面 | ✓ 六張都正常顯示；採買沒有封面，是綠色圖卡 |
@@ -190,7 +190,7 @@ npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/
 ### 阿水：12/24 前
 
 - [ ] 四組展示幹部帳號用新密碼各登入一次，看得到各自的後台功能後登出：隊長（全部）、訓練及賽務、財務、行政及活動。
-- [ ] **採買展示資料**：「活動管理」有「【模擬】新人裝備採買」，統計是 12 人、23 件、NT$ 22,600。沒有的話，請 Claude 執行 [`demo-order.sql`](../scripts/synthetic/demo-order.sql)（或自己貼到 D1 Console）；已有但數字不同，先不要改，以畫面為準更新手卡。
+- [ ] **採買展示資料**：「活動管理」有「【模擬】新人裝備採買」，統計是 12 人、23 件、NT$ 22,600。沒有的話，請 Claude 執行 [`demo-order.sql`](../../scripts/synthetic/demo-order.sql)（或自己貼到 D1 Console）；已有但數字不同，先不要改，以畫面為準更新手卡。
 - [ ] 用 Samsung Internet 登入阿海，照手卡試走一次。
 - [ ] 主畫面「Punch」是阿水本人，按一次「傳送測試通知」有收到。
 - [ ] 試走後[還原](#還原與展示後)。
@@ -227,7 +227,7 @@ npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/
 手動取消報名**不能**完全還原：取消後的狀態是「不參加」，待確認賽事會停在 1。用以下任一方式：
 
 1. 請 Claude：「執行 `scripts/synthetic/demo-reset-001.sql`，還原 001 的 Demo 起始狀態」。
-2. 自己做：Cloudflare 後台 → D1 → `rainbow-punch` → Console，貼上 [`demo-reset-001.sql`](../scripts/synthetic/demo-reset-001.sql) 全文並執行。
+2. 自己做：Cloudflare 後台 → D1 → `rainbow-punch` → Console，貼上 [`demo-reset-001.sql`](../../scripts/synthetic/demo-reset-001.sql) 全文並執行。
 
 只動阿海一人在展示項目的意願、報名、採買登記、應收與未讀通知，可以重複執行。已在正式站資料的本機副本驗證：報名後、取消後都能完全回到起始狀態，其他隊員的資料不變；**尚未在正式站執行過**。完成後重新整理首頁，確認 2、NT$ 600。
 
@@ -241,7 +241,7 @@ npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/
 | 全部清除 | `cleanup`：導入真實資料前必須執行，時間由阿水決定 |
 | 重新準備 | 先 `home-demo-clear`，再 `home-demo`，最後執行 `demo-order.sql`。日期固定在 2026/12～2027/1，逾期要先改 `home-demo.mjs` |
 
-指令見 [scripts/synthetic](../scripts/synthetic/README.md#隊員首頁展示資料home-demo)。寫入前的 D1 回復點（2026/12/23）：`000001bb-00000000-0000514a-a46809e209d09cee7bf0a941f4051d06`；它會讓整個資料庫回到當時，只在清除工具無法處理時使用。
+指令見 [scripts/synthetic](../../scripts/synthetic/README.md#隊員首頁展示資料home-demo)。寫入前的 D1 回復點（2026/12/23）：`000001bb-00000000-0000514a-a46809e209d09cee7bf0a941f4051d06`；它會讓整個資料庫回到當時，只在清除工具無法處理時使用。
 
 ## 隊長討論事項
 
@@ -255,7 +255,7 @@ npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/
 
 ### 2. 個資告知
 
-[試用版](privacy-notice-draft.md)已用於註冊，沒有經過法律專業審查。**1/10 公測前要確認正式版**；內容改變時換新版本，已註冊的人要重新確認。待決定八項：
+[試用版](../privacy-notice-draft.md)已用於註冊，沒有經過法律專業審查。**1/10 公測前要確認正式版**；內容改變時換新版本，已註冊的人要重新確認。待決定八項：
 
 | # | 事項 | 目前建議 |
 |---|---|---|
@@ -278,7 +278,7 @@ npx -y @mermaid-js/mermaid-cli -i docs/diagrams/v2-demo-flow.mmd -o docs/images/
 
 ### 4. 後續各模組負責人
 
-依[功能負責人](module-ownership.md)，請隊長確認：
+依[功能負責人](../module-ownership.md)，請隊長確認：
 
 | 功能 | 負責人 | 待確認 |
 |---|---|---|

@@ -1,6 +1,6 @@
 # 彩虹重擊 2.0｜第七階段開發計畫與接手指令
 
-規劃：GPT／阿水，2026/12/22。目標：2027/1/10 公測，12/29 前優先運用 Claude Pro 完成核心工程。**7-1～7-13 已全部完成，本文件保留為開發紀錄；接手請先讀 [2.0 核心開發交接](v2-handoff.md)。** 先讀 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)，再按本文件逐階段工作；不重跑已完成六階段。進度見第 1 節表格。最新程式以 main 為準。
+規劃：GPT／阿水，2026/12/22。目標：2027/1/10 公測，12/29 前優先運用 Claude Pro 完成核心工程。**7-1～7-13 已全部完成，本文件保留為開發紀錄；接手請先讀 [2.0 核心開發交接](../v2-handoff.md)。** 先讀 [需求](v2-stage7-requirements.md)、[資料庫與契約](v2-stage7-database.md)，再按本文件逐階段工作；不重跑已完成六階段。進度見第 1 節表格。最新程式以 main 為準。
 
 ## 0. 接手及共通完成條件
 1. 同步 main，閱讀 AGENTS.md、docs/v2-architecture.md、docs/v2-stage7-handoff.md、docs/module-map.md、docs/module-ownership.md、docs/permissions.md、本規格三份及與當前任務相關 README/migration。確認最新 HEAD 及目前遷移號；不要重新審查 1.0 或全庫。
@@ -52,12 +52,12 @@
 
 ## 7-1｜賽季與練習意願（獨立可用）
 
-> **完成（2026/12/22，Claude）**。接手讀 [training README](../modules/training/README.md)。
+> **完成（2026/12/22，Claude）**。接手讀 [training README](../../modules/training/README.md)。
 > - 成果：賽季、日期批次產生與預覽、四種狀態、逐日與批次填寫、截止規則與單日覆寫、代填、個別限時開放、`training` 權限、待辦提醒與合併通知；隊員頁 `/training`，後台「訓練管理」。
 > - 給 7-3：`memberTrainingDays(db, memberId, from, to)`。給 7-4：`practiceCandidates(db, practiceDayId)`。
 > - 即將截止與「到了預設開放時間」的自動通知於 7-8.5 完成；代填不通知本人，只在本人頁面標示。
 > - 正式 D1 套用 `0033` 前的 Time Travel 回復點：`0000015e-00000000-00005149-2a935ac87b0141bdb2b2f4d6b8600cec`（2026/12/22 23:25）。它會讓整個資料庫回到當時；`0033` 只新增四張表，一般問題用 `git revert` 程式即可，不需回復資料庫。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 52–63。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 52–63。
 
 **目標**：先有可給排船與財務參考的日期級意願資料；本階段不做活動、拖曳船、出席或實際計費。
 - 建 seasons、practice_days、practice_intentions、practice_intention_exceptions（實際命名依 schema 設計；與舊排船場次關聯可在 7-4 實作）。建立 training 模組及權限、隊員僅本人 API、幹部維護日期及意願／例外。
@@ -68,15 +68,15 @@
 
 ## 7-2｜活動、公告分類與賽事自主報名（可依 7-2a/b/c 細分）
 
-> **完成（2026/12/22，Claude）**。接手讀 [activities README](../modules/activities/README.md)，內含財務契約、行事曆介面與子賢接手說明。
+> **完成（2026/12/22，Claude）**。接手讀 [activities README](../../modules/activities/README.md)，內含財務契約、行事曆介面與子賢接手說明。
 > - 7-2a：活動、自訂分類、封面、發布與取消、本人報名、異動紀錄、`activity` 權限、通知。
 > - 7-2b：先抽出 `saveRaceRoster()`，再接 `saveRegistrations()`；已連結賽事的名單由報名狀態在同一交易推導。舊賽事不自動上架。
 > - 7-2c：公告自訂分類；公告圖片依規格不做。
 > - 給 7-3：`memberActivityEvents(db, memberId, from, to)`，搭配 7-1 的 `memberTrainingDays()`。給 Tom：`activityRegistrationChanges()`、`activityRegistrationState()`。
 > - 批次勾選名單另加 `known_ids`，避免幹部存檔時蓋掉同時間自行報名的隊員。
-> - 待辦：GPT 同步 Sites 轉接站的 `content_manage` 分類欄位（見 [mcp](../mcp/README.md)）；活動是否收費與費用規則由 Tom 負責；正式站合成資料於後續整合階段統一處理；沒有排程，到達開放時間與即將截止不會自動通知；隊員首頁圖卡留 7-7。
+> - 待辦：GPT 同步 Sites 轉接站的 `content_manage` 分類欄位（見 [mcp](../../mcp/README.md)）；活動是否收費與費用規則由 Tom 負責；正式站合成資料於後續整合階段統一處理；沒有排程，到達開放時間與即將截止不會自動通知；隊員首頁圖卡留 7-7。
 > - 正式 D1 套用 `0034` 前的 Time Travel 回復點：`00000162-00000000-00005149-b578dea2f5c62d9c980948dbe08cea29`（2026/12/22 23:52），會讓整個資料庫回到當時。若只退回程式：7-1 版程式可在新 schema 上執行，但它直接寫 `race_entries`，**已連結活動的賽事名單會與報名不同步**，退版期間不要修改這些賽事的名單。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 64–75。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 64–75。
 **7-2a**：活動主表、自訂類別、基本管理、封面、發布取消／期限、本人參加／不參加／再次參加，活動登記狀態異動紀錄、通知、可供財務接入的 read contract、最小前台活動入口。共用活動後台可呈現一般活動與賽事入口，依 activity 權限；不直接實作財務規則。
 **7-2b**：連結 existing race_events 與活動，保留 race_entries 現有功能、單場賽務、舊資料、組別、補件與附件。同一份共同報名真相，舊手動名單／bulk／MCP 等渠道與 linked 新資料同交易一致，未連結賽事不自動上架。本人報名由現有賽務欄位與 nationalIdRequested 規則驗證，已填資料帶入，不要求未定的證號，不另設教練審核；組別留幹部。不把 sensitive 存活動表。
 **7-2c**：公告純文字列表及自訂類別管理，保持既有 notices viewer_scope、audience、MCP、LINE；圖片非第一版公告要求。活動圖卡基礎可用，首頁完整版留 7-7。
@@ -84,26 +84,26 @@
 
 ## 7-3｜共用個人行事曆
 
-> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [calendar README](../modules/calendar/README.md)。
+> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [calendar README](../../modules/calendar/README.md)。
 > - 成果：`/calendar` 月曆、點日期看當日全部事項、直接修改練習意願（沿用 7-1 API）、活動與賽事導向活動頁、Google 日曆連結與 ICS。
 > - 給 7-4：寫一個船次來源函式加進 `calendarProviders` 即可，步驟與範例在 README。給 7-7：`window.rpCalendar.mount(元素)`。
 > - 同批調整 7-2：參賽照片不再阻擋自主報名，改由既有缺件提醒追蹤。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 76–85；外部行事曆在各裝置的行為都**尚未實機確認**。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 76–85；外部行事曆在各裝置的行為都**尚未實機確認**。
 - 以 range query 與 provider 讀本人練習日、已參加活動及賽事；不保留複製事件主表。舊賽事沒有日期不編造行程。先建立骨架及練習點改意願、其他活動詳情導向報名頁；後續 7-4 加本人船。月曆顏色與文字、同日期多事件、跨月可看、合理空狀態。
 - 適當的日期詳情、Google Calendar 預填連結與 .ics 下載；無 OAuth、自動同步、負擔服務。已公布／未公布用合法時間，允許全天待定；不把名冊、體重、個資、敏感網址帶往外部。
 **測試**：跨月、不同使用者範圍、取消狀態、賽事不重複、同日多事件、日期正確 Asia/Taipei、.ics 格式與轉義、未來船 provider；外部工作流程只提供阿水 Android/iPhone 驗收，不能宣稱已實測。
 
 ## 7-4｜拖曳排船與整船公布
 
-> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [dispatch README](../modules/dispatch/README.md)。
+> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [dispatch README](../../modules/dispatch/README.md)。
 > - 成果：排船板（篩選、拖曳、點選、互換、跨船、移出）、多船同一交易儲存、重疊時段阻擋、教練與舵手的隊員對應、整船公布、`/dispatch` 改為本人船次、行事曆船次、公布異動通知。
 > - 移除匿名 `/api/dispatch`、`publicDispatch()`、`namesPublic`、`showRoster`；LINE 群組不回船次，私訊只回本人。
 > - 阿水、GPT 的決定：姓名不自動對應、由幹部確認；外聘教練與臨時參與者保留文字；體重告知文字已定稿並套用於註冊與個資頁；地點欄加提示；手機導覽留 7-7。
 > - 阿水、GPT 於 2026/12/23 確認：教練可同時帶多艘重疊的船，槳手與舵手維持限制；其他隊員換位不通知。練習取消的日期不能公布。
 > - 給 7-5：`practiceBoatRoster(db, date)`。給 7-7：`window.rpBoats.mount(元素, { days: 7, history: false })`。
 > - 正式站 1.0 時期的 7 艘已公布船次只有姓名，決定保留歷史，不補對應也不重新公布。
-> - 待辦：GPT 後續集中同步 Sites 轉接站的 `coachId`、`helmId` 欄位與公布說明（見 [mcp](../mcp/README.md)）。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 86–99。
+> - 待辦：GPT 後續集中同步 Sites 轉接站的 `coachId`、`helmId` 欄位與公布說明（見 [mcp](../../mcp/README.md)）。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 86–99。
 - 將既有 dispatch_practices 關聯到 practice_days；保留舊資料／來源／時間與船次發布快照。後台候選從每日意願取得，清楚顯示篩選／異動，支援拖曳到空位、交換／跨船／撤回、點選操作，既有匯入及手動編輯保持。版本衝突、重疊安排、配重正確；調整草稿不發通知。
 - 由單次整船發布及 memberId 判斷可見；移除舊 publicDispatch 的匿名／showRoster 跨船、namesPublic 的公開意義。包括 API 直接 URL、LINE 群組、前端、其他讀取入口。已發布快照可能缺 memberId；不按姓名猜測，明確請教練補對應。取消發布與異動通知受影響成員。 舊快照資料保留，不使其匿名公開。官方站 /dispatch 未登入導向登入。
 - 本人本週顯示所有自己的已發布船，按日期時段排序，預設最近；美觀的左右欄座位表，不畫龍舟；體重同船可見，醒目本人，教練／舵手及必要配重、日期。註冊／個資欄位更新安全用途及同船可見告知；通知不含體重。
@@ -111,56 +111,56 @@
 
 ## 7-5｜當日出席
 
-> **完成（2026/12/23，Claude）**，migration `0035`。接手讀 [training README 的「出席」](../modules/training/README.md)。
+> **完成（2026/12/23，Claude）**，migration `0035`。接手讀 [training README 的「出席」](../../modules/training/README.md)。
 > - 成果：應到名單、例外登記、臨時出席與陸訓、一次結案、逐筆更正與補登、本人出席紀錄；後台在「訓練管理」的練習日進入。
 > - 給 7-6：`attendanceRecords(db, { seasonId, from, to, memberId })`，分母只用 `countable` 的日期。給 Tom：`trainingAttendanceForFinance(db, { changedSince })`。給 7-8：`markAttendance(db, account, { date, memberId, status })`。
 > - 阿水、GPT 於 2026/12/23 確認：暫不提供整日重新開啟，維持逐筆更正與補登；備註只有 `training` 與超管看得到，不開放本人。未來日期可先登記請假；取消已結案的日期須再確認，紀錄保留但退出統計。
 > - 未做：缺席通知、LINE 點名（7-8）、出席率（7-6）、收費規則（Tom）。沒有回填任何歷史出席。
 > - 正式 D1 套用 `0035` 前的 Time Travel 回復點：`00000167-00000000-00005149-f70ce804aafc088a34d8605f4327ba6b`（2026/12/23），會讓整個資料庫回到當時。`0035` 只新增欄位與一張表，7-4 版程式可在新 schema 上執行，一般問題退回程式即可；退版期間取消練習不會提示已結案。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 100–111。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 100–111。
 - 從當日發布快照依 ID union 建工作名單，教練可手動補增及更正。例外標記應到未到／請假／未安排等；完成日才對正常應到者確認 present；同日多船一次。出席資料持久化，之後改排船不能改它。對非排船練習可手動登記。已完成日清楚更正／稽核，不自動反推史料。
 **測試**：兩船 5 人重複只算一人；未到、請假、補登、未安排、臨時出席；未完成與取消不算；已結案修改船次不改、出席明確更正版本變更；停用歷史保存，training 權限、隊員僅本人；備份／清除。交付 Tom 日期鍵、member_id、expected/status/version/finalized_at，未確認不計費。
 
 ## 7-6｜出席率
 
-> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [training README 的「出席率」](../modules/training/README.md)。
+> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [training README 的「出席率」](../../modules/training/README.md)。
 > - 成果：兩種出席率、單季／多季／自訂日期、本人頁 `/attendance`、後台「訓練管理 → 出席統計」（搜尋、排序、單一隊員歷史）。
 > - 給 7-7：`window.rpAttendance.mount(元素, { compact: true })` 或 `memberSeasonAttendance(db, memberId)`。
 > - 財務：`trainingAttendanceForFinance()` 已符合需求，欄位與版本、`changedSince` 契約不變，沒有另建 API。
 > - 未定案、不推定：新隊員起算日、請假是否扣除、參賽門檻。目前新隊員的賽季分母包含加入前的練習日，數字會偏低，畫面有說明。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 112–121。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 112–121。
 - 兩種暫定率及原始計數，單季、多季、日期範圍；分母為已確認可計日／應到日，詳資料庫規格。未登記數、請假、應到未到另顯示，追蹤暫定口徑；本人頁＋訓練幹部統計；財務服務只供必要資料，不制定費額或門檻。
 **測試**：同日去重、多季、查詢範圍端點、零分母、取消日、未結案、臨時參與、請假、歷史更正；兩種分子不大於分母；跨帳號、權限限制；不自動禁止參賽。
 
 ## 7-7｜隊員首頁
 
-> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [home README](../modules/home/README.md)，內有子賢修改介面的步驟。
+> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [home README](../../modules/home/README.md)，內有子賢修改介面的步驟。
 > - 首頁：個人摘要、待辦提醒、近期活動、隊內公告、本週船次、行事曆、本季出席率、其他功能。摘要一次由 `GET /api/me/home` 取得，其餘重用 7-3、7-4、7-6 元件。
 > - 導覽：登入後頁首只留隊員專區、幹部後台、鈴鐺與個人選單；其他功能都在首頁與個人選單，沒有移除任何頁面。訪客導覽與公開首頁不變。
 > - 天氣（阿水 2026/12/23 追加）：下一次練習沿用河道監控的地點與 Open-Meteo，有該日預報才顯示，並連到河道監控；首頁不嵌入攝影機。
 > - 待確認賽事與缺件提醒分開；未繳費用由財務模組計算。
 > - 決定：新隊員原則上在每年兩個賽季開始前集中加入，因此**不需要個人出席率起算日欄位，維持現有公式**（阿水，2026/12/23）。特殊中途入隊與請假扣除由隊長、陳龍後續決定。
 > - 未做：多語系、欠費限制、完整視覺改版。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 122–136。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 122–136。
 - 以草圖為參考，公開首頁不改成灰底入口、不全面重做視覺。/home 個人摘要、下一次本人練習、待確認賽事（未回覆且報名開放）、未繳（財務來源）、近期活動圖片最多六張每次兩張、另外文字公告列表、本週自身船、月曆、出席率。公告不要求圖；查看全部及專屬詳情頁。保留鈴鐺、PWA、帳號設定、幹部入口、現有個人提醒；中英文延後。390px 參考，不固定高度。
 **測試**：訪客／一般隊員／無權幹部／超管介面及 API、未連主檔、日期缺失、活動空狀態、圖卡缺圖、活動與公告分類、待確認計數（不是缺件）、己方船與資料範圍；提供阿水手機與桌面驗收項目。
 
 ## 7-8｜LINE Bot
 
-> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [line README](../modules/line/README.md)。
+> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [line README](../../modules/line/README.md)。
 > - 私訊：`我的練習`、`我的活動`、`我的出席`、`我的行事曆`，加上原有的 `我的排船`；都經過 `lineSelf()`，資料來自各模組既有函式。
 > - 群組點名：`阿水未到`、`阿水請假`、`阿水到了`，寫入只經過 `markAttendance()`。「到了」只更正既有例外，不會新增人員。
 > - 群組由超管在該群組內傳 `啟用點名`、`停用點名`，存在 `site_settings`；預設沒有任何群組啟用。
 > - LINE 重送的事件不執行寫入，避免舊訊息晚到而蓋掉後來的更正。
 > - 未做：主動推播、群組名單、請假原因、代填意願。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 137–148，含建立測試群組的步驟。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 137–148，含建立測試群組的步驟。
 - 本人私訊依網站共用驗權，提供我的練習／我的排船／我的活動等必要連結及提醒；群組不回意願名單/船位/財務/個資。
 - 教練群組例外操作：只有超管指定的群組＋綁定帳號具 training，決定當日唯一有效練習日及唯一對應會員 ID。支援「某人未到」「某人請假」並可更正已記例外（「某人到了」），不必逐人確認正常。拒絕模糊姓名、越權、無場次及重複異動；必要時提示隊員編號，不將全名單回群組。共用出席服務及稽核；沒有群組設定時停用。用本機模擬 LINE Webhook、阿水自選的測試群組，不替阿水任意指定真實群組。LINE 主動推播不做。
 **測試**：私訊身分／未綁／停用／權限降級、未授權群、唯一姓名、歧義、不同日期、重送、已結案更正；僅最小群組回覆；不繞過網站驗權。阿水實際驗收。
 
 ## 7-8.5｜共用排程通知服務
 
-> **完成（2026/12/23，Claude）**，migration `0036`。接手讀 [notifications README 的「排程通知」](../modules/notifications/README.md#排程通知)。
+> **完成（2026/12/23，Claude）**，migration `0036`。接手讀 [notifications README 的「排程通知」](../../modules/notifications/README.md#排程通知)。
 > - 架構：同一個 Worker 的 Cron Trigger，每 15 分鐘一次；沒有新增 Worker、Queue 或付費服務。通知仍統一由 `notify()` 發送。
 > - 事件：練習意願與活動／賽事報名的「到達預設開放時間」「截止前 24 小時」。
 > - `0036` 只為 `practice_days`、`activities` 各加一個可空欄位 `auto_notify_from`。原因：幹部取消勾選「通知隊員」的決定原本沒有保存，排程無從得知；同時用來判斷操作當下是否已立即通知過。既有資料一律為不自動通知。7-8 版程式可在新 schema 上執行。
@@ -168,11 +168,11 @@
 > - 開關：後台「自動通知」（超管）：停用、測試（只通知自己）、正式啟用。部署後為停用。
 > - 吉祥物：正式頁面的六張卡片改為功能名稱與圖示，移除貼圖入口與「歐噴槳」字樣。`/campaign` 競選主題頁於 7-9 移除。
 > - 未做：財務催繳、賽事補件期限、出席相關提醒（由負責人決定後接入）；行事曆只顯示已確認參加的活動與賽事（2026/12/23 阿水與隊長確認，維持現狀）。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 149–160。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 149–160。
 
 ## 7-9｜整合與交接
 
-> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [2.0 核心開發交接](v2-handoff.md)。
+> **完成（2026/12/23，Claude）**，沒有 migration。接手讀 [2.0 核心開發交接](../v2-handoff.md)。
 > - 測試：新增跨模組整合（`test:integration`）、150 人通知負載（`test:load`）、ER 圖一致（`test:schema`）；並用真實 workerd 量測排程 CPU。
 > - 修正：全隊通知改由轉送物件送出，避免超過免費方案每次 10ms CPU；合成資料測試改用固定時鐘，不會因日期經過而自行失敗。
 > - 移除：`/campaign`、首頁切換、後台「首頁主題」、公告「適用主題」、MCP `theme_manage` 與未使用的競選素材；歷史資料與 `v1.0.0` 不變。
@@ -183,38 +183,38 @@
 
 ## 7-10｜基礎計費串接與首頁金額連動（追加）
 
-> **完成（2026/12/23，Claude）**，migration `0037`。接手讀 [fees 的「自動應收」](../modules/fees/README.md#自動應收7-100037)；展示步驟見 [驗收清單](v2-acceptance-checklist.md#計費展示7-10)。
+> **完成（2026/12/23，Claude）**，migration `0037`。接手讀 [fees 的「自動應收」](../../modules/fees/README.md#自動應收7-100037)；展示步驟見 [驗收清單](../v2-acceptance-checklist.md#計費展示7-10)。
 > - 範圍：公測展示用的報名、練習意願與待繳金額連動，以及 Tom 的開發基礎；不是正式財務系統。
 > - 做法：每場收費活動、每個計費賽季對應一個既有收費項目，應收在報名或意願的同一交易內推導，不另建帳本，也不用排程或輪詢。
 > - 技術調整：沒有改用 `activityRegistrationChanges()` 逐筆處理，因為同一交易推導可避免「已報名但應收還沒產生」的空窗；該函式保留並多帶方案與金額。
 > - 限制：一筆應收只存一次繳款，登記後的差額列為待繳並交財務處理；分次繳款需要新的繳款表，留給 Tom。
 > - 正式 D1 套用 `0037` 前的 Time Travel 回復點：`00000197-00000000-0000514a-c37c3a2eca8c0055a0a8ddc1e1366522`（2026/12/23 09:25），會讓整個資料庫回到當時。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md) 165–176。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md) 165–176。
 
 ## 7-11｜五語系介面（追加）
 
-> **完成（2026/12/23，Claude）**，無 migration。接手讀 [i18n.md](i18n.md)。
+> **完成（2026/12/23，Claude）**，無 migration。接手讀 [i18n.md](../i18n.md)。
 > - 做法：翻譯集中在 `i18n/<模組>.json`，每則一列五個語言；建置依程式使用的代號產生各語言檔案，沒有使用翻譯 API、框架或新服務。
 > - API 錯誤沿用原本的 `error`，新增 `code`；移除一處依中文錯誤文字判斷的畫面邏輯。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md#多語系7-11) 177–188；待母語者校對。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md#多語系7-11) 177–188；待母語者校對。
 
 ## 7-11.5｜隊員資料、賽事報名前驗證與賽務個資（追加）
 
-> **完成（2026/12/23，Claude）**，migration `0038`。接手讀 [members](../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)（阿水）與 [races](../modules/races/README.md#報名前檢查與送件7-115)（陳龍）。
+> **完成（2026/12/23，Claude）**，migration `0038`。接手讀 [members](../../modules/members/README.md#註冊欄位賽務資料保留與清除7-1150038)（阿水）與 [races](../../modules/races/README.md#報名前檢查與送件7-115)（陳龍）。
 > - 沿用 `race_entries.processing_status` 作送件狀態，沒有另建送件系統；證號、地址、證件正反面仍為選填，未開啟強制收集。
 > - 規則變更：缺件者不能先加入名單（含幹部與 MCP），選手證照片由「可之後補」改為報名必要。補件連結因此開放給尚未加入名單的隊員。
 > - 驗證時發現並修正：註冊頁在 LINE 驗證逾時後的登入按鈕連結失效、隊員清單「複製 LINE 名稱」按了沒反應（都是舊問題）。已加測試防止後台按鈕漏登記。
 > - 正式 D1 套用 `0038` 前的 Time Travel 回復點：`000001a1-00000000-0000514a-ffc4a977f69daad6b332046f1ba82a25`（2026/12/23 套用前），會讓整個資料庫回到當時。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md#隊員資料與賽務個資7-115) 189–204。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md#隊員資料與賽務個資7-115) 189–204。
 
 ## 7-12｜公告、活動及賽事內容自動翻譯（追加）
 
-> **完成（2026/12/23，Claude）**，migration `0039`。接手讀 [內容翻譯](../modules/translation/README.md)。
+> **完成（2026/12/23，Claude）**，migration `0039`。接手讀 [內容翻譯](../../modules/translation/README.md)。
 > - 模型改用 `gemma-4-26b-a4b-it`：指定優先評估的 `m2m100-1.2b` 實測會翻錯星期、地點並漏字；兩者都在 Workers AI 免費額度內。
 > - 執行方式：儲存後由另一個請求翻譯，既有 15 分鐘排程負責中斷與重試；沒有新增佇列或其他服務。
 > - 併入隊長確認的調整：LINE ID 由註冊必填改為選填。
 > - 正式 D1 套用 `0039` 前的 Time Travel 回復點：`000001a8-00000000-0000514a-a3dc1a4fe9f9cd3150dc0072f6220e73`（2026/12/23 套用前），會讓整個資料庫回到當時。
-> - 待阿水驗收：[驗收清單](v2-acceptance-checklist.md#內容翻譯7-12) 205–216。
+> - 待阿水驗收：[驗收清單](../v2-acceptance-checklist.md#內容翻譯7-12) 205–216。
 
 ## 7-13｜工程品質、資安、效能、備份與交接（追加）
 

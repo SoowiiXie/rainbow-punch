@@ -10,7 +10,7 @@
 - 2026/12/23（7-10）：`race_manage` 的 `add_member` 新增可空的 `fee_option_id`（賽事有多種收費方案時必填）；`race_query` 的 races 新增 `fee`；`fee_query` 的 items 新增 `source`、`review_count`，entries 新增 `review_reason`。`source` 為 `activity`／`season` 的項目，`fee_manage` 不能改名稱、金額與名單。只增加欄位，舊參數相容；活動方案與練習費率沒有 MCP 寫入工具。
 - 2026/12/26（GPT）：既有 Sites relay v40（原始碼 `ec5617e`）已發布，12 項工具不變。`content_manage.fields.end_date`（YYYY-MM-DD，含當天；新增省略或 null 無期限、更新省略保留原期限、null 清除期限）、`dispatch_manage.items[].fields` 與 `dispatch_import.items[]` 的 `gatherAt`／`warmupAt`（HH:MM，可空白，暖身不早於集合；`warmup` 仍是帶暖身者姓名）已同步。`member_manage.items.nickname` 的說明補上正式站既有驗證：新增或變更限中文、英文字母、數字及中間空格，至少一個中文或英文字；原值不變免驗，後台可留空。業務驗證仍由正式站負責。
 - 本機 build、validate、test:relay（含模擬簽章、欄位透傳及拒絕非法請求）均通過；發布 `has_mcp=true`，原私人外掛 `site_query overview` 成功；額度恢復後重新取得私人外掛工具契約，確認 `end_date`、兩種船次工具的 `gatherAt`／`warmupAt` 與暱稱說明均已更新；正式外掛 `dispatch_import` 使用合成資料 `mode=preview`，正常時間通過、暖身早於集合回 400。未對正式 D1／R2 進行測試寫入；公告與暱稱正式寫入待實際使用驗證。
-- 同步項目總表見 [2.0 交接](../docs/v2-handoff.md#sitesmcp外掛待同步gpt)。
+- 同步項目總表見 [2.0 交接](../docs/v2-handoff.md#mcp-與外掛契約)。
 - 修改 schema 或工具契約須同步 Sites relay 與外掛；純路徑重構未改公開契約，不須另外同步版本。
 - 測試 npm run test:river、npm run test:races、npm run test:fees、npm run test:dispatch、npm run test:lineup。
 

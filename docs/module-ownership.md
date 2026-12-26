@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Tom | @chunyaocheng | 隊員繳費 `modules/fees/` | 出納、財務、會計（如 treasury、finance、accounting） |
 | 陳龍 | @AlvinLiang0310（邀請狀態見[下方](#github-權限實際狀態)） | 訓練與出席 `modules/training/`、排船 `modules/dispatch/`、賽事 `modules/races/`、行事曆 `modules/calendar/` | 固定船隊、比賽排船、賽季流程、主辦單位匯出格式 |
-| 阿水（站主） | @SoowiiXie | 架構與共用基礎設施、帳號與權限 `auth/`、隊員 `modules/members/`、LINE Bot `modules/line/`、通知 `modules/notifications/`、即時 `modules/realtime/`、翻譯機制 `modules/translation/` | 跨模組整合與站主交辦開發 |
+| 阿水（站主） | @SoowiiXie | 架構與共用基礎設施、帳號與權限 `auth/`、隊員 `modules/members/`、LINE Bot `modules/line/`、通知 `modules/notifications/`、即時 `modules/realtime/`、翻譯機制 `modules/translation/`、Grinder `modules/match/`、抽早餐 `modules/breakfast/`、划船路線 `modules/routes/`、意見信箱 `modules/feedback/`（尚未另外指派） | 跨模組整合與站主交辦開發 |
 | 子賢 | @kyletseng9681-alt | 行政與前端：公告 `modules/notices/`、活動 `modules/activities/`、首頁 `modules/home/`、河道與天氣 `modules/river/`、操作紀錄 `modules/audit/`、業務匯出 `modules/export/`、網站美術／頁尾與行政文件 | [裝備採購／團購](equipment-purchase-requirements.md)（協同 Tom）、招募、排房、會議紀錄等其他行政功能 |
 
 未來功能名稱僅用於分工，不預建空資料夾或資料表。

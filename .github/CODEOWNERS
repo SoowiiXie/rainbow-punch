@@ -10,7 +10,6 @@
 /modules/accounting/ @chunyaocheng
 /tests/fees.mjs @chunyaocheng
 /tests/billing.mjs @chunyaocheng
-/docs/fee-management-plan.md @chunyaocheng
 
 # 訓練、出席、排船、賽事、行事曆
 /modules/training/ @AlvinLiang0310 @SoowiiXie
@@ -25,7 +24,6 @@
 /tests/races.mjs @AlvinLiang0310 @SoowiiXie
 /tests/race-data.mjs @AlvinLiang0310 @SoowiiXie
 /tests/calendar.mjs @AlvinLiang0310 @SoowiiXie
-/docs/race-registration-*.md @AlvinLiang0310 @SoowiiXie
 
 # 站主：隊員、登入、LINE Bot、通知與即時
 /modules/members/ @SoowiiXie
@@ -37,7 +35,6 @@
 /modules/translation/display.js @kyletseng9681-alt
 /auth/ @SoowiiXie
 /tests/line.mjs @SoowiiXie
-/docs/line-bot-plan.md @SoowiiXie
 
 # 行政、公告、活動、首頁
 /modules/activities/ @kyletseng9681-alt
@@ -60,7 +57,6 @@
 /tests/site.mjs @kyletseng9681-alt
 /tests/river.mjs @kyletseng9681-alt
 /tests/river-weather.mjs @kyletseng9681-alt
-/docs/race-registration-meeting-proposal.md @kyletseng9681-alt
 /docs/meetings/ @kyletseng9681-alt
 /docs/brand-assets.md @kyletseng9681-alt
 /docs/images/ @kyletseng9681-alt

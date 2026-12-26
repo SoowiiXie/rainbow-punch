@@ -1,5 +1,5 @@
 # 推送 main 或目標為 main 的 PR 時自動建置、驗證並執行全部合成資料測試。
-# 只做檢查：不帶正式憑證、不執行正式 migration（build.sh 只在 Cloudflare Workers Builds 的 main 才套用）。
+# 只做檢查：不帶正式憑證、不執行正式 migration（由 Cloudflare Workers Builds 的 Deploy command 在測試通過後套用）。
 # 失敗只會通知，不會阻擋推送；也不保證 Cloudflare 會等這個檢查完成才部署。
 name: test
 

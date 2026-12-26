@@ -75,7 +75,7 @@ flowchart LR
 - **排程**：一個 Cron Trigger 處理提醒、檔案刪除重試與翻譯重試。
 - **翻譯**：Workers AI 的 `@cf/google/gemma-4-26b-a4b-it`，有每日用量上限與個資阻擋。
 - **整合**：LINE Login、LINE Messaging API（只被動回覆）、Google Sheets 唯讀匯入，以及只限站主的 MCP（12 項工具）。
-- **CI/CD**：推送 `main` 後，GitHub Actions 執行全部測試，Cloudflare Workers Builds 同時套用 migration 並部署；測試不阻擋部署。
+- **CI/CD**：推送 `main` 後，Cloudflare Workers Builds 先跑全部測試，通過才套用 migration 並部署；GitHub Actions 另外獨立回報。
 
 ### 多語系
 

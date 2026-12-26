@@ -144,6 +144,8 @@ async function feeScheduledNotices(db, window) {
 | `practice.opening`、`practice.closing` | 排程：到達預設開放時間；截止前 24 小時提醒未填寫與尚未確定者。同一時間開放、同一天截止的日期各合併一則 | modules/training/scheduled.js |
 | `activity.opening`、`activity.closing` | 排程：到達報名開放時間；截止前 24 小時提醒未回覆者。賽事與活動共用，只發一次 | modules/activities/scheduled.js |
 | `dispatch.published`、`dispatch.changed` | 船次公布、異動或取消公布，只通知該船已對應的隊員 | modules/dispatch/published.js |
+| `notice.published` | 新增或編輯公告時勾選發送，通知看得到該公告的人 | modules/notices/server.js |
+| `feedback.received` | 收到新意見，只通知負責意見信箱的人，不含內容與姓名 | modules/feedback/server.js |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
 | `push.test` | 使用者在通知面板按「傳送測試通知」，只通知本人 | modules/notifications/push-test.js |
 
@@ -154,7 +156,7 @@ async function feeScheduledNotices(db, window) {
 | 出席 | 出席紀錄及相關提醒 |
 | 賽事 | 缺件、比賽異動（加入名單已完成） |
 | 財務 | 入帳確認、適當催繳（繳費登記已完成；依時間觸發的接[排程通知](#排程通知)） |
-| 行政 | 重要公告、幹部事項 |
+| 行政 | 幹部事項（公告已完成） |
 
 ## API（須登入，收件人一律取自 session）
 

@@ -1,17 +1,16 @@
 # 彩虹重擊 2.0｜系統架構與接手指南
 
-更新：2026/12/23（第七階段 7-13）。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/27。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
 
-**接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。進度與決策見 [roadmap](ashui-v2-roadmap.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，各負責人的接手入口見 [2.0 核心開發交接](v2-handoff.md)。
+**接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。現況、決定與待辦見 [交接文件](v2-handoff.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，各負責人的接手入口見 [2.0 核心開發交接](v2-handoff.md)。
 
-> 第七階段（7-1～7-13）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 1. 整體架構
 
 ```mermaid
 flowchart TB
   subgraph Client["使用者端"]
-    Web["瀏覽器／主畫面 App（隊務）"]
+    Web["瀏覽器／主畫面 App（Punch）"]
     SW["Service Worker<br/>只處理推播，不快取"]
     LineApp["LINE App"]
   end
@@ -50,7 +49,7 @@ flowchart TB
 
 ## 2. 資料庫
 
-D1（SQLite，外鍵啟用）。目前 migration 到 `0052`（以 ER 圖為準）；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
+D1（SQLite，外鍵啟用）。目前 migration 到 `0053`（以 ER 圖為準）；`0015`、`0016` 不存在。**全部資料表、欄位、外鍵與索引見自動產生的 [ER 圖](v2-er-diagram.md)**；本節只說明重點關聯與容易誤解的地方，圖中只列主要欄位。時間欄位除 `sessions`、`login_limits`、`line_registrations`、`account_password_resets` 的到期時間為毫秒整數外，都是 ISO 字串。
 
 ### 帳號與隊員
 
@@ -295,7 +294,7 @@ erDiagram
   accounts |o--o{ practice_intentions : "最後修改者，SET NULL"
   seasons {
     TEXT id PK
-    TEXT status "draft active closed"
+    TEXT status "active closed（draft 已停用）"
     TEXT deadline_rule_json "截止規則"
   }
   practice_days {
@@ -332,7 +331,7 @@ erDiagram
 
 與 `dispatch_practices` 以日期對應，沒有外鍵。規則見 [training](../modules/training/README.md)。
 
-排船細節見 [第七階段技術現況](v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
+排船細節見 [第七階段技術現況](archive/v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
 
 **沒有外鍵、靠程式維持的對應**：練習日與排船場次以日期對應；座位、教練、舵手的隊員 id 在 JSON 內；公告以名稱對應分類；`dispatch_boats.snapshot_id` 指向發布快照；R2 物件以 `*_key` 欄位記錄。刪除前的檢查寫在各模組。
 
@@ -340,7 +339,7 @@ erDiagram
 
 | 流程 | 步驟 | 程式 |
 |---|---|---|
-| 新隊員註冊 | LINE 登入 → callback 驗證 → 身分暫存 30 分鐘 → `/register` 設帳密與基本資料 → 同一批次建立主檔、帳號、LINE 綁定 | auth/line-login.js、registration.js |
+| 新隊員註冊 | 開啟全隊註冊連結 → LINE 登入 → callback 驗證 → 身分暫存 30 分鐘 → `/register` 設帳密與基本資料 → 同一批次建立主檔、帳號、LINE 綁定 | auth/line-login.js、registration.js |
 | 既有隊員認領 | 超管對主檔產生一次性連結（7 天）→ 本人開啟並用 LINE 驗證 → 註冊時連到該主檔，保留編號、繳費、賽事 | modules/members/claims.js |
 | 登入 | LINE 或帳密 → 同一種 session；隊員進 `/home`、幹部進 `/central`；返回頁只接受 `shared/return-path.js` 列出的頁面 | auth/login.js、line-login.js |
 | 報名與應收 | 報名寫入 → 保存方案與金額 → 同一交易推導應收與異動紀錄；已登記繳款者只標記待財務處理 | activities/registrations.js、fees/charges.js |
@@ -470,6 +469,8 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 | 0049 | 划船路線可一天多趟、對應船次（重建 0048 的表，資料保留） |
 | 0050 | 全隊共用的註冊連結 |
 | 0051 | 意見信箱；匿名沒有任何身分欄位，只存日期 |
+| 0052 | 賽季取消草稿狀態，既有草稿轉為進行中 |
+| 0053 | 刪除三個已搬走的舊欄位（合併緊急聯絡人、舊社群帳號） |
 
 ### 設定與 Secret（只列名稱）
 
@@ -477,7 +478,7 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 |---|---|---|
 | `AI` | Workers AI 綁定（內容翻譯）；不設定時其他功能照常 | wrangler.jsonc |
 | `DB`、`ATTACHMENTS`、`REALTIME` | D1、R2、Durable Object 綁定 | wrangler.jsonc |
-| `triggers.crons` | 共用排程通知、賽務資料清除與內容翻譯的重試、練習隔天中午自動完成出席，每 15 分鐘 | wrangler.jsonc |
+| `triggers.crons` | 共用排程通知、賽務資料清除與內容翻譯的重試、練習隔天中午自動完成出席、到期通知與意見刪除，每 15 分鐘 | wrangler.jsonc |
 | `LINE_LOGIN_CHANNEL_ID` | LINE Login（非機密） | wrangler.jsonc |
 | `LINE_LOGIN_CHANNEL_SECRET` | LINE Login | Secret |
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | LINE Bot | Secret |
@@ -512,7 +513,7 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 
 | 項目 | 上限 | 目前情況 |
 |---|---|---|
-| D1 查詢數 | 每次請求 50 個，`batch()` 整批算一個 | 一般請求最多 13 個；逐筆匯入用 `shared/query-budget.js` 控制，見 [7-13 審查](v2-stage7-13-review.md) |
+| D1 查詢數 | 每次請求 50 個，`batch()` 整批算一個 | 一般請求最多 13 個；逐筆匯入用 `shared/query-budget.js` 控制，見 [7-13 審查](archive/v2-stage7-13-review.md) |
 | Worker CPU | 每次 HTTP 或 Cron 10ms | 停用狀態的 Cron 正式站約 3.7ms；全隊通知由轉送物件扇出，見 [notifications](../modules/notifications/README.md#百人規模與免費方案) |
 | 子請求 | 每次對外 50、Cloudflare 服務 1,000 | 排程單次約 10 多個；推播由各帳號物件分別送出 |
 | Cron Trigger | 每帳號 5 個 | 使用 1 個 |
