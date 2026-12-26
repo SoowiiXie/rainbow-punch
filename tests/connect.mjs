@@ -96,7 +96,7 @@ assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bea
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
 const names = async name => (await rpc(access(name), 'tools/list')).result.tools;
 const expected = { admin: ['site_query', 'content_manage'], coach: ['site_query', 'dispatch_manage', 'dispatch_import'], money: ['site_query', 'fee_query', 'fee_manage'], officer: ['site_query', 'race_query', 'race_manage'], plain: ['site_query'],
-  boss: ['site_query', 'content_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'site_export'] };
+  boss: ['site_query', 'content_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'site_export'] };
 for (const [name, tools] of Object.entries(expected)) {
   const list = await names(name);
   assert.deepEqual(list.map(tool => tool.name), tools, name);
@@ -106,7 +106,26 @@ assert.deepEqual((await names('plain'))[0].inputSchema.properties.section.enum, 
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
 for (const section of ['settings', 'notices', 'boats']) assert.ok((await callTool('plain', 'site_query', { section })).failed, section);
-for (const [name, tool, args] of [['plain', 'fee_query', { section: 'items' }], ['coach', 'content_manage', { kind: 'notice', action: 'delete', id: 'x' }], ['money', 'site_export', { action: 'download' }], ['boss', 'account_manage', { action: 'reset', id: idOf('money'), version: 1, generatePassword: true }]]) assert.match((await callTool(name, tool, args)).denied, /沒有使用這項工具的權限/, name + tool);
+for (const [name, tool, args] of [['plain', 'fee_query', { section: 'items' }], ['coach', 'content_manage', { kind: 'notice', action: 'delete', id: 'x' }], ['money', 'site_export', { action: 'download' }], ['admin', 'account_manage', { action: 'reset', id: idOf('money'), version: 1, generatePassword: true }]]) assert.match((await callTool(name, tool, args)).denied, /沒有使用這項工具的權限/, name + tool);
+for (const name of ['coach','money','plain','officer']) assert.match((await callTool(name, 'account_manage', {action:'create', username:'forbidden',role:'super',generatePassword:true})).denied,/沒有使用這項工具的權限/);
+assert.equal(row("SELECT count(*) n FROM accounts WHERE username='forbidden'").n,0);
+const createdAccount = await callTool('boss','account_manage',{action:'create',username:'synthetic-ai-account',position:'合成職位',role:'admin',generatePassword:true});
+assert.ok(!createdAccount.failed);
+const createdId = createdAccount.data.id;
+assert.equal(row('SELECT username FROM accounts WHERE id=?',createdId).username,'synthetic-ai-account');
+assert.ok(createdAccount.data.temporaryPassword);
+const queriedAccount = await callTool('boss','account_query',{id:createdId});
+assert.equal(queriedAccount.data.items[0].version,1);
+assert.doesNotMatch(JSON.stringify(queriedAccount.data),/password_hash|temporaryPassword/);
+assert.ok(!(await callTool('boss','account_manage',{action:'update',id:createdId,version:1,position:'合成異動',role:'super'})).failed);
+assert.equal(row('SELECT role FROM accounts WHERE id=?',createdId).role,'super');
+assert.equal((await callTool('boss','account_manage',{action:'update',id:createdId,version:1,active:false})).data.status,409);
+const resetAccount = await callTool('boss','account_manage',{action:'reset',id:createdId,version:2,generatePassword:true});
+assert.ok(!resetAccount.failed && resetAccount.data.temporaryPassword);
+assert.equal(row('SELECT version FROM accounts WHERE id=?',createdId).version,3);
+assert.ok(!(await callTool('boss','account_manage',{action:'update',id:createdId,version:3,active:false})).failed);
+assert.equal(row('SELECT active FROM accounts WHERE id=?',createdId).active,0);
+assert.equal(row("SELECT count(*) n FROM audit_log WHERE actor='user-boss' AND action='account.password_reset' AND target='synthetic-ai-account'").n,1);
 assert.match((await callTool('boss', 'nothing', {})).denied, /找不到/);
 assert.deepEqual((await callTool('officer', 'race_query', { section: 'races' })).data.items.map(item => item.name), ['甲賽'], '單場賽務只看得到自己的');
 assert.ok((await callTool('officer', 'race_query', { section: 'entries', race_id: uuid(71) })).failed);

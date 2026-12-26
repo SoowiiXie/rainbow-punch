@@ -194,7 +194,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 
 ## MCP 與外掛契約
 
-工具以 `mcp/schema.js` 為準。幹部與站主使用本人帳號走通用入口 `/mcp`，依本人權限（[說明](../mcp/README.md)）。2026/12/27 GPT 已確認 ChatGPT 幹部版唯讀查詢並解除舊外掛安裝；正式 Sites 轉接路徑已移除，2.X Sites 原始碼備份與 Google JSON 備份保留。工具參數直接由通用 MCP 提供，不需另同步 Sites 轉接。
+工具以 `mcp/schema.js` 為準。幹部與站主使用本人帳號走通用入口 `/mcp`，依本人權限（[說明](../mcp/README.md)）。2026/12/27 GPT 已確認 ChatGPT 幹部版唯讀查詢並解除舊外掛安裝；正式 Sites 轉接路徑已移除，2.X Sites 原始碼備份與 Google JSON 備份保留。工具參數直接由通用 MCP 提供，不需另同步 Sites 轉接。站主確認保留第 12 項 `account_manage`，僅限超管，沿用後台帳號管理驗權。
 
 外掛說明要保留的注意事項：
 
