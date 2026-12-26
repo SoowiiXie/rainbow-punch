@@ -17,6 +17,9 @@ function aiRedirect(value) {
   return typeof value === 'string' && value.length <= 500 && (url.protocol === 'https:' || aiLoopback(url)) && !url.hash && !url.username && !url.password ? url : null;
 }
 
+// Muse 的表單會要求自己填用戶端編號，因此說明頁直接給一個（不是秘密）。網址為實測所得，Meta 未正式公布。
+const aiMuseCallbacks = ['https://agent.meta.ai/api/hatch/oauth/callback', 'https://muse.ai/api/hatch/oauth/callback'];
+
 function aiClient(id) {
   try {
     const [name, uris] = JSON.parse(aiDecode(id));
@@ -118,7 +121,7 @@ async function aiConnectionApi(request, env, url, method, account) {
   }
   if (method === 'GET') {
     const { results } = await sql(db, 'SELECT id,client_name,redirect_uri,created_at,last_used_at FROM ai_connections WHERE account_id=? AND refresh_hash IS NOT NULL AND auth_version=? ORDER BY created_at DESC', account.id, account.auth_version).all();
-    return json({ endpoint: url.origin + '/mcp', connections: results.map(({ redirect_uri, ...row }) => ({ ...row, host: new URL(redirect_uri).host })) });
+    return json({ endpoint: url.origin + '/mcp', muse_client_id: aiEncode(JSON.stringify(['Muse', aiMuseCallbacks])), connections: results.map(({ redirect_uri, ...row }) => ({ ...row, host: new URL(redirect_uri).host })) });
   }
   requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);

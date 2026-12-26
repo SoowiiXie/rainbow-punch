@@ -34,14 +34,27 @@
     root.querySelector('[data-deny]').addEventListener('click', () => answer(true));
   }
 
+  // 每家 AI 的步驟；步驟文字在 i18n/connect.json，一行一步。
+  const museInvite = 'K6KSW0'; // 站主的邀請碼，雙方都有獎勵，畫面上有寫明
+  const steps = text => `<ol>${text.split('\n').map(line => `<li>${line}</li>`).join('')}</ol>`;
+  const shot = (name, width, height, text) => `<figure class="connect-shot"><img src="/brand/connect-${name}.webp" width="${width}" height="${height}" loading="lazy" alt="${esc(text)}"><figcaption><small>${text}</small></figcaption></figure>`;
+  const guide = (name, note, content) => `<details class="member-optional"><summary>${name}${punct.pipe}${note}</summary>${content}</details>`;
+
   async function list() {
-    const { endpoint, connections } = await api('');
-    root.innerHTML = `<section class="admin-card"><h2>${t('connect.how')}</h2><p>${t('connect.intro')}</p><p><code>${esc(endpoint)}</code></p><div class="admin-actions"><button type="button" data-copy>${t('connect.copy')}</button></div>
-<p data-status role="status"></p><p><small>${t('connect.data_leaves')}</small></p></section>
+    const { endpoint, muse_client_id: museId, connections } = await api('');
+    const texts = { endpoint, invite: museInvite, museId, prompt: t('connect.muse_prompt', { url: endpoint, id: museId }) };
+    const copy = (key, label) => `<button type="button" class="subtle" data-copy="${key}">${label}</button>`;
+    root.innerHTML = `<section class="admin-card"><h2>${t('connect.how')}</h2><p>${t('connect.intro')}</p><p><code class="connect-code">${esc(endpoint)}</code></p><div class="admin-actions"><button type="button" data-copy="endpoint">${t('connect.copy')}</button></div>
+<p data-status role="status"></p><p><small>${t('connect.data_leaves')}</small></p>
+${guide('Claude', t('connect.claude_note'), steps(t('connect.claude_steps')) + shot('claude', 720, 250, t('connect.claude_shot')))}
+${guide('ChatGPT', t('connect.chatgpt_note'), steps(t('connect.chatgpt_steps')) + shot('chatgpt', 662, 1054, t('connect.chatgpt_shot')))}
+${guide('Muse', t('connect.muse_note'), steps(t('connect.muse_steps', { code: museInvite })) + `<div class="admin-actions">${copy('invite', t('connect.muse_copy_invite'))}${copy('prompt', t('connect.muse_copy_prompt'))}${copy('museId', t('connect.muse_copy_id'))}</div>` + shot('muse', 720, 980, t('connect.muse_shot')))}
+${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`)}</section>
 <section class="admin-card"><h2>${t('connect.mine')}</h2>${connections.length ? `<ul class="admin-list">${connections.map(item => `<li><strong>${esc(item.client_name)}</strong><p><small>${esc(item.host)}${punct.pipe}${item.last_used_at ? t('connect.last_used', { time: i18nDateTime(item.last_used_at) }) : t('connect.never_used')}</small></p><div class="admin-actions"><button type="button" class="subtle" data-remove="${esc(item.id)}">${t('connect.disconnect')}</button></div></li>`).join('')}</ul>` : `<p>${t('connect.none')}</p>`}</section>`;
     const status = root.querySelector('[data-status]');
-    root.querySelector('[data-copy]').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(endpoint); status.textContent = t('connect.copied'); } catch { prompt(t('connect.copy'), endpoint); }
+    for (const button of root.querySelectorAll('[data-copy]')) button.addEventListener('click', async () => {
+      const label = button.textContent;
+      try { await navigator.clipboard.writeText(texts[button.dataset.copy]); button.textContent = t('connect.copied'); setTimeout(() => { button.textContent = label; }, 2000); } catch { prompt(label, texts[button.dataset.copy]); }
     });
     for (const button of root.querySelectorAll('[data-remove]')) button.addEventListener('click', async () => {
       button.disabled = true;

@@ -156,7 +156,8 @@ await rpc(third.access_token, 'ping', {}, 401);
 assert.equal((await refresh(third.refresh_token)).status, 400, '舊權杖再次出現就整個作廢');
 
 const boss = await connect('boss');
-const mine = (await site('boss', '/api/ai-connections')).connections;
+const { connections: mine, muse_client_id: museId } = await site('boss', '/api/ai-connections');
+assert.deepEqual(await site('boss', '/api/ai-connections', 'POST', { ...request, client_id: museId, redirect_uri: 'https://agent.meta.ai/api/hatch/oauth/callback', preview: true }), { client_name: 'Muse', host: 'agent.meta.ai' });
 assert.deepEqual([mine.length, mine[0].client_name, mine[0].host], [2, '合成 AI', 'ai.invalid']);
 await site('money', '/api/ai-connections/' + mine[0].id, 'DELETE', undefined, 409);
 await site('boss', '/api/ai-connections/' + mine[0].id, 'DELETE');

@@ -473,3 +473,5 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 #race-member-picker,#fee-member-picker{max-height:24rem;overflow-y:auto;overscroll-behavior:contain;padding:.3rem .7rem;border:1px solid var(--line);border-radius:.4rem}#race-member-picker small{margin-inline-start:auto;white-space:nowrap}
 .fee-edit>summary{min-height:44px;padding-block:.6rem;cursor:pointer}.activity-cover{margin-bottom:.7rem}.admin-form+.admin-actions{margin-top:.8rem}
 .member-facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:1rem 0}.member-facts dt{color:#5a6b7d}.member-facts dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+/* 連接 AI（/connect） */
+.connect-code{overflow-wrap:anywhere}.connect-shot{margin:1rem 0}.connect-shot img{display:block;width:100%;max-width:22rem;height:auto;border:1px solid var(--line);border-radius:8px}.connect-shot figcaption{margin-top:.35rem;color:var(--muted)}
