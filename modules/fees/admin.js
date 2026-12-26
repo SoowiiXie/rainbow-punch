@@ -5,7 +5,7 @@ function feeShareLink(id){const url=new URL('/fees',location.origin);url.searchP
 const feeMoney = n => 'NT$ '+Number(n).toLocaleString('en-US');
 const feeSourceLabel = {activity:t('fees.charged_by_activity_registration'),season:t('fees.charged_by_practice_answers_provisional')};
 const feeReviewLabel = {cancelled:t('fees.cancelled_after_payment_was_reported_needs'),amount_changed:t('fees.amount_changed_after_payment_was_reported')};
-const feeReasonLabel = {registration:t('fees.registration_changed'),activity_status:t('fees.activity_cancelled_restored'),confirmed:t('fees.charge_confirmed_by_staff'),intention:t('fees.practice_answer_changed'),practice_day:t('fees.practice_cancelled_restored'),season_rule:t('fees.practice_fee_settings')};
+const feeReasonLabel = {registration:t('fees.registration_changed'),activity_status:t('fees.activity_cancelled_restored'),confirmed:t('fees.charge_confirmed_by_staff'),intention:t('fees.practice_answer_changed'),practice_day:t('fees.practice_cancelled_restored'),season_rule:t('fees.practice_fee_settings'),fee_mode:t('fees.activity_fee_settings_changed')};
 // 賽季練習費：沒有設定的賽季不計費。欄位不預填金額，避免把展示用的數字套到正式賽季。
 function feeSeasonCard(s) {
   return `<details class="member-optional"><summary>${esc(s.name)}${punct.pipe}${{draft:t('common.draft'),active:t('common.in_progress'),closed:t('common.ended')}[s.status]}${punct.pipe}${!s.version?t('common.not_set'):s.active?t('fees.daily_rate_day_capped_at_season_cap_member_count', { daily_rate: feeMoney(s.daily_rate), season_cap: feeMoney(s.season_cap), member_count: s.member_count, total_amount: feeMoney(s.total_amount) }):t('common.inactive')}</summary>

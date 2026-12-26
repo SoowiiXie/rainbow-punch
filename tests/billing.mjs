@@ -174,6 +174,14 @@ await charge(['m1']);
 await charge(['m1'], 409);
 assert.equal(await owed('one'), 1200);
 
+// 收費改免費：既有應收同步清掉並留異動；改回收費依原快照恢復
+await settings('events', pending.id, { mode: 'free' });
+assert.equal(await owed('one'), 1000, '改免費後待繳消失');
+assert.equal(count('fee_entries', "fee_id=(SELECT fee_id FROM fee_activities WHERE activity_id='" + pending.id + "')"), 0, '未繳應收被刪除');
+assert.deepEqual(db.prepare("SELECT previous_amount,next_amount,reason FROM fee_entry_changes WHERE member_id='m1' AND reason='fee_mode' ORDER BY id").all().map(item => Object.values(item)), [[200, 0, 'fee_mode']]);
+await settings('events', pending.id, { mode: 'priced', options: [{ name: '報名費', amount: 200 }] });
+assert.equal(await owed('one'), 1200, '改回收費依原快照恢復應收');
+
 // 幹部代為報名、取消：多方案時一定要選
 const staffRegister = async (member, next, option, code = 200) => { const { members, activity } = await call('events', admin + '/' + trip.id); return call('events', admin + '/' + trip.id + '/registrations', code, { member_id: member, status: next, version: members.find(item => item.member_id === member).version, fee_option_id: activity.fee.options.find(item => item.name === option)?.id }, 'PUT'); };
 await staffRegister('m3', 'joined', undefined, 400);

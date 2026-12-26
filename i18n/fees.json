@@ -2,6 +2,7 @@
   "fees.activity_cancelled_restored": ["活動取消或恢復", "Activity cancelled or restored", "イベントの中止・再開", "กิจกรรมยกเลิกหรือเปิดอีกครั้ง", "활동 취소 또는 재개"],
   "fees.activity_cancelled_so_charges_cant_created": ["活動已取消，不能建立應收。", "This activity is cancelled, so charges can't be created.", "イベントは中止されたため、請求を作成できません。", "กิจกรรมถูกยกเลิกแล้ว สร้างยอดเรียกเก็บไม่ได้", "취소된 활동이라 청구를 만들 수 없습니다."],
   "fees.activity_cancelled_so_its_fee_settings": ["活動已取消，不能再修改收費方式。", "This activity is cancelled, so its fee settings can't be changed.", "イベントは中止されたため、料金設定は変更できません。", "กิจกรรมถูกยกเลิกแล้ว แก้ไขวิธีคิดค่าใช้จ่ายไม่ได้", "취소된 활동이라 비용 방식을 바꿀 수 없습니다."],
+  "fees.activity_fee_settings_changed": ["活動收費方式變更", "Activity fee settings changed", "イベントの料金設定の変更", "การเปลี่ยนวิธีคิดค่าใช้จ่ายของกิจกรรม", "활동 비용 방식 변경"],
   "fees.activity_has_several_fee_options_choose": ["這個活動有多種收費方案，請先選擇方案。", "This activity has several fee options. Please choose one first.", "このイベントには複数の料金プランがあります。先に選択してください。", "กิจกรรมนี้มีหลายแพ็กเกจ กรุณาเลือกก่อน", "이 활동에는 비용 옵션이 여러 개 있습니다. 먼저 선택해 주세요."],
   "fees.add_at_least_one_fee_option": ["請至少填寫一個收費方案，最多 20 個。", "Add at least one fee option (20 at most).", "料金プランを 1 つ以上、20 個以内で入力してください。", "กรุณาเพิ่มแพ็กเกจอย่างน้อยหนึ่งรายการ ไม่เกิน 20", "비용 옵션을 하나 이상, 최대 20개까지 입력해 주세요."],
   "fees.add_members": ["加入隊員", "Add members", "メンバーを追加", "เพิ่มสมาชิก", "팀원 추가"],

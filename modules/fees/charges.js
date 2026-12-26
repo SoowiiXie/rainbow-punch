@@ -24,7 +24,7 @@ function activityFeeChoice(activity, optionId) {
 }
 
 // 每位報名者目前應有的應收。整場取消、取消報名、免費與待定都是 0。
-const activityCharges = 'SELECT f.fee_id,g.member_id,CASE WHEN g.status=\'joined\' AND a.status<>\'cancelled\' THEN COALESCE(g.fee_amount,0) ELSE 0 END AS amount,g.fee_option_name AS detail ' +
+const activityCharges = 'SELECT f.fee_id,g.member_id,CASE WHEN f.mode=\'priced\' AND g.status=\'joined\' AND a.status<>\'cancelled\' THEN COALESCE(g.fee_amount,0) ELSE 0 END AS amount,g.fee_option_name AS detail ' +
   'FROM fee_activities f JOIN activities a ON a.id=f.activity_id JOIN activity_registrations g ON g.activity_id=f.activity_id WHERE f.activity_id=? AND f.fee_id IS NOT NULL';
 // 有效參加意願日數：填「參加」且練習未取消。
 const seasonFeeDays = (season, member) => `(SELECT count(*) FROM practice_days d JOIN practice_intentions i ON i.practice_day_id=d.id AND i.member_id=${member} AND i.response='yes' WHERE d.season_id=${season} AND d.status='scheduled')`;
@@ -92,6 +92,9 @@ async function saveActivityFees(db, activity, body, account) {
     sql(db, 'UPDATE fee_activity_options SET active=0 WHERE activity_id=? AND ' + saved, activity.id, ...savedBindings),
     sql(db, "INSERT INTO fee_activity_options (id,activity_id,name,amount,sort_order,created_at,updated_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.name'),json_extract(value,'$.amount'),json_extract(value,'$.sort'),?,? FROM json_each(?) WHERE " + saved +
       ' ON CONFLICT(id) DO UPDATE SET name=excluded.name,amount=excluded.amount,sort_order=excluded.sort_order,active=1,updated_at=excluded.updated_at', activity.id, now, now, JSON.stringify(options), ...savedBindings),
+    // 改成免費／待定要同步清掉既有應收（未繳刪除、已繳標待處理）；改回收費且收費項目已存在時依原快照恢復。
+    // 第一次改為收費（尚無收費項目）不自動追溯，仍由幹部明確建立應收。
+    ...(!priced || prior?.fee_id ? activityFeeSync(db, activity.id, { reason: 'fee_mode', account, now }) : []),
   ]);
   requireValue(results[1].meta.changes === 1, 409, msg('fees.fee_settings_have_been_changed_refresh'));
 }
