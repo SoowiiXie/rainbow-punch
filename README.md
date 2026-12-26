@@ -74,7 +74,7 @@ flowchart LR
 - **即時與推播**：每個帳號一個 Durable Object，以 WebSocket Hibernation 維持連線；Web Push 只送中性提醒。
 - **排程**：一個 Cron Trigger 處理提醒、檔案刪除重試與翻譯重試。
 - **翻譯**：Workers AI 的 `@cf/google/gemma-4-26b-a4b-it`，有每日用量上限與個資阻擋。
-- **整合**：LINE Login、LINE Messaging API（只被動回覆）、Google Sheets 唯讀匯入，以及只限站主的 MCP（12 項工具）。
+- **整合**：LINE Login、LINE Messaging API（只被動回覆）、Google Sheets 唯讀匯入，以及 MCP：幹部可用自己的 AI 依本身權限管理隊務，另有只限站主的 ChatGPT 轉接。
 - **CI/CD**：推送 `main` 後，Cloudflare Workers Builds 先跑全部測試，通過才套用 migration 並部署；GitHub Actions 另外獨立回報。
 
 ### 多語系

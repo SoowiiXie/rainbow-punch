@@ -1,10 +1,10 @@
 # 私人完整備份與還原
 
-更新：2026/12/26。
+更新：2026/12/27。
 
 | 項目 | 狀態 |
 |---|---|
-| 工具演練（本機、合成資料） | 通過，涵蓋至 migration 0053：`node scripts/backup/test-backup.mjs`（12/26 [GitHub Actions 隔離演練](https://github.com/SoowiiXie/rainbow-punch/actions/runs/51950853703)，以本機 D1／R2 執行：64 表、6 有效附件比對一致、3 待刪／已刪附件未還原） |
+| 工具演練（本機、合成資料） | 通過，涵蓋至 migration 0054：`node scripts/backup/test-backup.mjs`（2026/12/27，本機 D1／R2：65 表、6 個有效附件往返一致，待刪與已刪附件未還原） |
 | 正式 D1 | **2026/12/23 已完整匯出並驗證還原** |
 | 正式 R2 | 已核對清單與校驗碼；**檔案本體尚未備份**，需由阿水在自己的電腦執行（見下） |
 | `full-backup.mjs --remote` | 尚未對正式站執行過 |

@@ -12,7 +12,7 @@ async function login(db, request, body) {
   const username = usernameOf(body.username);
   const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
   const scope = 'account:' + username;
-  await rateLimit(db, [[scope, 8], ['ip:' + ip, 40]]);
+  await rateLimit(db, [[scope, 8], ['ip:' + ip, 300]]);
   requireValue(typeof body.password === 'string' && body.password.length <= 128, 401, msg('auth.wrong_username_password'));
   const account = await sql(db, 'SELECT * FROM accounts WHERE username = ?', username).first();
   const [, rounds, salt] = (account?.password_hash ?? 'pbkdf2-sha256$100000$00000000000000000000000000000000').split('$');

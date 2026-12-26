@@ -21,7 +21,7 @@
 
 - registration.js：未綁定的 LINE 經 callback 驗證後，身分存 `line_registrations`（30 分鐘，Cookie 只有隨機 token），轉到 /register；`GET/POST /api/register`。前端送 role、member_id、LINE ID 等欄位一律 400。
 - 建立主檔、帳號、LINE 綁定、賽務資料、標記認領與稽核在同一個 D1 batch；任何唯一鍵衝突整批回復，暫存身分保留，可改帳號名稱重試。
-- 註冊以「同一次 LINE 驗證」限流（10 分鐘 20 次），不用 IP。帳密登入仍有每 IP 10 分鐘 40 次限制，隊員大會同一網路請多用 LINE 登入。
+- 註冊以「同一次 LINE 驗證」限流（10 分鐘 20 次），不用 IP。帳密登入每個帳號 10 分鐘 8 次、每個 IP 10 分鐘 300 次（2026/12/27 由 40 放寬，讓全隊在同一個 Wi-Fi 也能登入）。
 - accounts.js `manageAccountLinks()`（僅超管）：`PUT/DELETE /api/admin/accounts/:id/member` 連結／取消主檔，`DELETE /api/admin/accounts/:id/line` 解除 LINE 並登出該帳號（自己的除外）。隊員帳號不可取消主檔。
 - line-messages.js：LINE 導回訊息，後台與隊員頁面共用。
 - 狀態：`accounts.active=0` 禁止登入並使 session 失效；`dispatch_members.active=0` 仍可登入及維護本人資料，活動資格由各業務模組日後判斷。
