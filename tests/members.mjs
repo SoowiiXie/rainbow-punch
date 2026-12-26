@@ -377,7 +377,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   assert.ok(!wrangler.RP_PRIVACY_NOTICE || (wrangler.RP_PRIVACY_NOTICE === privacyVersion && !texts.some(([, values]) => values.some(value => value.includes('待確認')))), '還有待確認內容時不可生效');
   assert.equal(wrangler.RP_REGISTRATION, 'invite', '正式站要有連結才能註冊');
   const draft = readFileSync(new URL('docs/privacy-notice-draft.md', root), 'utf8');
-  for (const [key, [text]] of texts) assert.ok(draft.includes(text), '草案文件與程式文字一致：' + key);
+  assert.ok(!texts.some(([, [text]]) => text.length > 80 && draft.includes(text)), '告知全文只留 i18n/privacy.json 一份，文件不抄錄');
   assert.ok(draft.includes(privacyVersion));
 
   // 既有註冊都留下當時的版本；沒有確認、確認錯版本都不能註冊。

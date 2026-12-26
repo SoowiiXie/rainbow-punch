@@ -115,6 +115,9 @@ async function membersAdminClick(action, id, button) {
       case 'edit-member-profile':
         await editMemberProfile(session.memberProfiles.find(member => member.member_id === id));
         break;
+      case 'view-member-profile':
+        await viewMemberProfile(session.memberProfiles.find(member => member.member_id === id));
+        break;
       case 'clear-member-profile':
         if (session.tab === 'member-list') await showMemberList();
         else await showMembers();

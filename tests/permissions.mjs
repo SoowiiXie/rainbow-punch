@@ -92,8 +92,8 @@ const matrix = [
   [fee + '/export', ['finance']], [fee + '/entries/m1/proof', ['finance']],
   [race + '/entries', ['race', 'officer']], [race + '/export', ['race', 'officer']], [race + '/links', ['race', 'officer']], [race + '/fields', ['race', 'officer']],
   [race + '/attachments/' + uuid(90), ['race', 'officer']], ['/api/admin/races/' + uuid(71) + '/entries', ['race']], ['/api/admin/races/' + uuid(71) + '/export', ['race']],
-  [race + '/officers', []], ['/api/admin/member-profiles', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1', ['race']],
-  ['/api/admin/member-profiles/m1/attachments', ['race']], ['/api/admin/member-profiles/m1/attachments/' + uuid(90), ['race']], ['/api/admin/member-profiles/m1/races', ['race']],
+  [race + '/officers', []], ['/api/admin/member-profiles', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1', Object.keys(people).filter(name => name !== 'member')],
+  ['/api/admin/member-profiles/m1/attachments', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1/attachments/' + uuid(90), Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1/races', ['race']],
   ['/api/admin/accounts', []], ['/api/admin/audit', []], ['/api/admin/export', []],
 ];
 for (const [path, allowed] of matrix) {
@@ -138,16 +138,24 @@ for (const name of ['race', 'officer', 'member_management', 'plain', 'finance'])
 const members = async name => (await call(name, '/api/admin/member-profiles', { status: 200 })).text;
 for (const name of ['dispatch', 'member_management']) assert.doesNotMatch(await members(name), new RegExp([secret.national, secret.phone, secret.note, '1990-01-01', 'has_national_id', uuid(90), 'user-', '合成 LINE'].join('|')), name);
 assert.doesNotMatch(await members('dispatch'), new RegExp(secret.contact));
-// 所有有效幹部都能看基本清單，但只有四項；體重、槳側與其他資料仍依功能權限。
+// 所有有效幹部都能看基本清單（含全隊可見的體重、槳側）；賽務資料不在清單裡，點開單一隊員才讀取。
 for (const name of ['plain', 'officer', 'finance', 'administration', 'training', 'activity']) {
   const list = JSON.parse(await members(name)).members;
   assert.equal(list.length, row('SELECT count(*) n FROM dispatch_members').n, name);
-  for (const member of list) assert.deepEqual(Object.keys(member).sort(), ['active', 'member_id', 'name', 'nickname', 'serial_no'], name);
+  for (const member of list) assert.deepEqual(Object.keys(member).sort(), ['active', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], name);
 }
 assert.deepEqual(Object.keys(JSON.parse(await members('dispatch')).members[0]).sort(), ['active', 'member_id', 'member_updated_at', 'member_version', 'name', 'nickname', 'preference', 'serial_no', 'weight']);
 assert.match(await members('member_management'), new RegExp(secret.contact));
 assert.doesNotMatch(await members('race'), new RegExp(secret.national + '|' + secret.contact), '清單不含證號與社群');
 assert.equal((await call('race', '/api/admin/member-profiles/m1')).data.national_id, secret.national);
+// 全體幹部可查看單一隊員的賽務資料，但不能修改或刪除照片（阿水 2026/12/26 決定）。
+for (const name of ['plain', 'officer', 'finance', 'administration', 'training', 'activity', 'dispatch', 'member_management']) {
+  const { data, text } = await call(name, '/api/admin/member-profiles/m1');
+  assert.deepEqual([data.national_id, data.contact], [secret.national, secret.phone + 1], name);
+  assert.doesNotMatch(text, new RegExp(secret.contact + '|line_|claim|username'), '不含社群、LINE 與帳號資料');
+  await call(name, '/api/admin/member-profiles/m1', { method: 'PUT', body: { version: 1 }, status: 403 });
+  await call(name, '/api/admin/member-profiles/m1/attachments/' + uuid(90), { method: 'DELETE', status: 403 });
+}
 for (const path of ['/api/admin/dispatch/state', '/api/admin/dispatch/export']) assert.doesNotMatch((await call('dispatch', path)).text, new RegExp([secret.national, secret.phone, secret.contact, secret.real].join('|')), path);
 for (const path of [fee + '/entries', fee + '/export']) assert.doesNotMatch((await call('finance', path)).text, new RegExp([secret.national, secret.phone, secret.contact].join('|')), path);
 const roster = (await call('officer', race + '/entries')).data.members;

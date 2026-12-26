@@ -248,6 +248,7 @@ app.addEventListener('click', async event => {
       'member-contact-line': membersAdminClick,
       'clear-member': membersAdminClick,
       'edit-member-profile': membersAdminClick,
+      'view-member-profile': membersAdminClick,
       'clear-member-profile': membersAdminClick,
       'member-list-page': membersAdminClick,
       'activity-open': activitiesAdminClick,

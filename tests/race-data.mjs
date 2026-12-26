@@ -225,9 +225,12 @@ await call('officer', '/api/admin/races/' + spring.race_id + '/attachments/' + f
 await call('officer', '/api/admin/races/' + spring.race_id + '/attachments/' + front, 404, undefined, 'DELETE');
 assert.ok(!(await call('officer', '/api/admin/races/' + spring.race_id + '/entries/' + entry.id + '/attachments')).attachments.some(item => item.id === front));
 await call('race', '/api/admin/races/' + spring.race_id + '/attachments/' + front);
-for (const actor of ['activity', 'finance', 'members', 'coach', 'one', 'officer']) {
-  await call(actor, '/api/admin/member-profiles/m1', 403);
-  await call(actor, '/api/admin/member-profiles/m1/attachments/' + front, 403);
+for (const path of ['', '/attachments/' + front]) await call('one', '/api/admin/member-profiles/m1' + path, 403);
+// 全體幹部可在隊員清單查看，但不能修改或刪除。
+for (const actor of ['activity', 'finance', 'members', 'coach', 'officer']) {
+  assert.equal((await call(actor, '/api/admin/member-profiles/m1')).address, secret.address);
+  await call(actor, '/api/admin/member-profiles/m1/attachments/' + front);
+  await call(actor, '/api/admin/member-profiles/m1/attachments/' + front, 403, undefined, 'DELETE');
 }
 for (const actor of ['members', 'coach']) assert.doesNotMatch(JSON.stringify(await call(actor, '/api/admin/member-profiles')), /nationality|"sex"|address|birthday|national_id/);
 const memberList = JSON.stringify(await call('race', '/api/admin/member-profiles'));

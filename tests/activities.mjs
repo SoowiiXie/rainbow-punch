@@ -216,7 +216,7 @@ assert.throws(() => db.prepare('INSERT INTO race_events(id,name,activity_id,crea
 assert.deepEqual((await call('activity', admin, 200)).activities.map(item => item.id), [party.id]);
 assert.deepEqual((await call('officer', admin, 200)).activities.map(item => item.id), [regatta.id]);
 for (const [method, path, body] of [['GET', ''], ['PATCH', '', {}], ['POST', '/status', { status: 'published' }], ['PUT', '/registrations', {}]]) await call('activity', admin + '/' + regatta.id + path, 403, method, body);
-for (const path of [races + '/' + oldRace + '/entries', races + '/' + oldRace + '/export', '/api/admin/member-profiles/m1']) await call('activity', path, 403);
+for (const path of [races + '/' + oldRace + '/entries', races + '/' + oldRace + '/export']) await call('activity', path, 403);
 await status('officer', regatta.id, 'published');
 
 // ---- 一致性：每個入口都讓報名狀態與名單相同 ----

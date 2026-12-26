@@ -112,7 +112,7 @@ ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li 
 <span class="member-meta">${member.active ? t('common.active') : t('common.inactive_2')}${member.weight === undefined ? '' : `·${member.weight === null ? t('members.weight_unknown') : esc(member.weight) + 'kg'}·${esc(memberPreferenceName(member.preference))}`}${race ? (member.has_profile ? t('members.race_details_added') : t('members.no_race_details')) : ''}${member.contact ? t('members.phone_2') : ''}${member.emergency_contact_name && member.emergency_contact_phone ? t('members.emergency') : member.emergency_contact_name || member.emergency_contact_phone ? t('members.emergency_2') : ''}${member.birthday ? t('members.birthday') : ''}${member.has_national_id ? t('members.id') : ''}${member.registered === undefined ? '' : member.registered ? t('members.registered') : t('members.not_registered')}</span>
 ${memberContactLinks(member)}
 <span class="member-row-actions">${basic ? `<button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">${t('members.edit_basic_details')}</button>` : ''}
-${race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? t('members.edit_race_details') : t('members.add_race_details')}</button>` : ''}</span>
+${race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? t('members.edit_race_details') : t('members.add_race_details')}</button>` : `<button class="subtle" type="button" data-action="view-member-profile" data-id="${esc(member.member_id)}">${t('members.view_race_details')}</button>`}</span>
 ${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${t('members.preview_race_member_names_race_photo', { race_member_name: esc(raceMemberName(member)) })}" loading="lazy"></a>` : !race ? '' : `<span class="member-thumb-link member-thumb-placeholder" role="img" aria-label="${member.has_attachment ? t('members.race_photo_pdf_cant_previewed') : t('members.no_race_photo_yet')}">${member.has_attachment ? 'PDF' : t('members.no_photo')}</span>`}</li>`).join('')}</ul>` : '<p>' + t('common.no_matching_members') + '</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('common.previous')}</button>
 <span>${t('common.page_page_pages', { page, pages })}</span>
@@ -135,8 +135,8 @@ async function showMemberList() {
   `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div></div>
 <div id="member-list-results">${memberListResults()}</div></section>
 <div id="member-editor"></div>
-${can('race') ? `<section class="admin-card" id="member-profile-editor"><h2>${t('members.member_race_details')}</h2>
-<p>${t('members.race_details_kept_long_term_arent')}</p></section>` : ''}`;
+<section class="admin-card" id="member-profile-editor"><h2>${t('members.member_race_details')}</h2>
+<p>${can('race') ? t('members.race_details_kept_long_term_arent') : t('members.pick_member_view_race_details')}</p></section>`;
 }
 
 function editMember(member = {}) {
@@ -150,7 +150,7 @@ function memberAttachmentList(attachments) {
   return `<ul class="admin-list">${attachments.map(item => `<li><h3>${{ id_front: t('common.id_front'), id_back: t('common.id_back') }[item.kind] ?? t('members.race_photo')}</h3><p><small>${esc(item.filename)}<br>${esc(item.content_type)} · ${Math.max(1, Math.round(item.size / 1024))} KB · ${t('members.uploaded_by_uploaded_by', { uploaded_by: esc(item.uploaded_by) })}</p>
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}?inline=1" alt="${t('common.preview_filename', { filename: esc(item.filename) })}" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/member-profiles/${encodeURIComponent(session.profileAttachmentMemberId)}/attachments/${esc(item.id)}" download>${t('common.download_race_photo')}</a>
-<button class="danger" type="button" data-action="delete-member-attachment" data-id="${esc(item.id)}" data-member-id="${esc(session.profileAttachmentMemberId)}">${t('common.delete_race_photo')}</button></div></li>`).join('')}</ul>`;
+${can('race') ? `<button class="danger" type="button" data-action="delete-member-attachment" data-id="${esc(item.id)}" data-member-id="${esc(session.profileAttachmentMemberId)}">${t('common.delete_race_photo')}</button>` : ''}</div></li>`).join('')}</ul>`;
 }
 
 async function loadMemberAttachments(memberId) {
@@ -181,6 +181,23 @@ async function loadMemberRaces(memberId) {
   } catch (error) {
     if (target.isConnected) target.innerHTML = '<p>' + t('members.couldnt_load_info_links') + '</p>';
   }
+}
+
+// 沒有賽務管理的幹部：同一位置只供查看。
+async function viewMemberProfile(member) {
+  const viewer = document.querySelector('#member-profile-editor');
+  session.profileAttachmentMemberId = member.member_id;
+  const profile = await api('/admin/member-profiles/' + encodeURIComponent(member.member_id));
+  if (!viewer.isConnected || session.profileAttachmentMemberId !== member.member_id) return;
+  const rows = [[t('common.full_name'), member.name], [t('common.nationality'), profile.nationality && nationalityName(profile.nationality, i18nLanguage())],
+    [t('common.sex'), { male: t('common.male'), female: t('common.female') }[profile.sex]], [t('common.national_id_arc_number'), profile.national_id], [t('common.phone'), profile.contact],
+    [t('common.emergency_contact'), profile.emergency_contact_name], [t('common.emergency_contact_phone'), profile.emergency_contact_phone],
+    [t('common.date_birth'), profile.birthday], [t('common.address'), profile.address], [t('common.notes'), profile.notes]];
+  viewer.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>
+<dl class="member-facts">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value ? esc(value) : t('common.not_set')}</dd>`).join('')}</dl>
+<div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>`;
+  viewer.scrollIntoView({ block: 'start' });
+  loadMemberAttachments(member.member_id);
 }
 
 // 證號與地址只在開啟單一隊員時讀取，不隨清單下載。

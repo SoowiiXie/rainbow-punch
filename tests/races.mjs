@@ -318,7 +318,7 @@ try {
   assert.equal(mineProfile.has_national_id, true);
   assert.doesNotMatch(JSON.stringify(profileData), /A200000000/);
   assert.equal((await request(profilesPath + '/synthetic-member', 200, superActor)).national_id, 'A200000000');
-  await request(profilesPath + '/synthetic-member', 403, 'synthetic-admin');
+  assert.equal((await request(profilesPath + '/synthetic-member', 200, 'synthetic-admin')).national_id, 'A200000000', '全體幹部可查看單一隊員');
   for (const bad of ['A300000000', '1234567890', 'A20000000', 'AE00000000']) {
     const rejected = await request(profilesPath + '/synthetic-member', 400, superActor, 'PUT', { national_id: bad, version: 2 });
     assert.ok(!rejected.error.includes(bad), '錯誤訊息不帶出證號');
@@ -328,7 +328,7 @@ try {
   assert.ok(!('notice_version' in mineProfile) && !('notice_confirmed_at' in mineProfile));
   assert.equal(profileData.members.find(m => m.member_id === 'synthetic-member-2').version, 0);
   for (const [actor, status] of [[undefined, 401], ['synthetic-admin', 403], ['synthetic-pending', 403]]) {
-    // 有效幹部可看基本清單，但不能讀寫賽務資料。
+    // 有效幹部可看清單與單一隊員，但不能修改賽務資料。
     await request(profilesPath, actor === 'synthetic-admin' ? 200 : status, actor);
     await request(profilesPath + '/synthetic-member', status, actor, 'PUT', { ...profileBody, version: 2 });
   }
@@ -940,8 +940,8 @@ try {
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'PATCH', { label: '不可修改', version: 1 });
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'DELETE', { version: 1 });
   await request(aPath + '/officers', 403, officer, 'PUT', { account_ids: [] });
-  assert.deepEqual(Object.keys((await request(profilesPath, 200, officer)).members[0]).sort(), ['active', 'member_id', 'name', 'nickname', 'serial_no'], '單場賽務只看得到基本清單');
-  await request(profilesPath + '/synthetic-member', 403, officer);
+  assert.deepEqual(Object.keys((await request(profilesPath, 200, officer)).members[0]).sort(), ['active', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], '單場賽務只看得到基本清單');
+  await request(profilesPath + '/synthetic-member', 200, officer);
   await request(aPath, 403, officer, 'PATCH', { name: '不可修改', version: 1 });
   await request(path, 403, officer, 'POST', { name: '不可建立' });
   // Cross-race access stays blocked.
@@ -1051,10 +1051,11 @@ try {
   assert.equal(profileAttachments.attachments[0].race_id, undefined);
   const memberPhotoPath = memberAttachmentsPath + '/' + attachment.id;
   assert.equal((await raw(memberPhotoPath + '?inline=1', { cookie: cookies[superActor] })).status, 200);
-  await request(memberPhotoPath, 403, officer);
+  assert.equal((await raw(memberPhotoPath, { cookie: cookies[officer] })).status, 200, '全體幹部可查看照片');
+  await request(memberPhotoPath, 403, officer, 'DELETE');
   await request(profilesPath + '/synthetic-member-2/attachments/' + attachment.id, 404, superActor);
   assert.equal(profileAttachments.attachments[0].object_key, undefined);
-  await request(memberAttachmentsPath, 403, officer);
+  assert.equal((await request(memberAttachmentsPath, 200, officer)).attachments.length, 1);
   await request('/api/admin/member-profiles/no-such-member/attachments', 404, superActor);
   // Super-only member list carries each member's latest image attachment for
   // the row thumbnail; members without one get null, and the public list

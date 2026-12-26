@@ -34,10 +34,10 @@ function raceIdentity(body) {
 const raceProfileFieldOf = { emergency_contact_name: 'emergency_name', emergency_contact_phone: 'emergency_phone' };
 const raceBlanks = (current, next) => Object.keys(next).filter(key => (raceProfileFieldOf[key] ?? key) in raceDataColumns && raceNeeds(raceProfileFieldOf[key] ?? key) && current?.[key] && !next[key]);
 
-// Member-profile photo route is super-only and has no race dependency.
+// 全體幹部可查看賽務資料與照片（阿水 2026/12/26 決定）；修改、刪除仍需 race。
 async function memberAttachmentsApi(request, env, method, memberId, account, attachmentId) {
   const db = env.DB;
-  requirePermission(account, 'race');
+  if (method === 'GET') requireStaff(account); else requirePermission(account, 'race');
   requireValue(await sql(db, 'SELECT id FROM dispatch_members WHERE id=?', memberId).first(),
     404, msg('common.member_not_found'));
   if (!attachmentId && method === 'GET') {
@@ -84,11 +84,12 @@ async function memberLineUnbindApi(db, method, memberId, account) {
   return json({ ok: true });
 }
 
-// 基本清單給所有有效幹部（2026/12/23 定案）：編號、姓名、暱稱、啟用狀態，只供查看。
+// 基本清單給所有有效幹部，只供查看：編號、姓名、暱稱、啟用狀態，以及全隊都看得到的體重、槳側。
+// 賽務資料不隨清單下載，全體幹部都能開啟單一隊員查看（阿水 2026/12/26 決定）。
 // 其他欄位依權限加上：排船為體重、槳側；隊員管理再加社群與註冊狀態；賽務再加賽務資料。
 // 登入帳號名稱、LINE 身分與認領連結僅超級管理員。
 const memberListFields = {
-  base: ['member_id', 'serial_no', 'name', 'nickname', 'active'],
+  base: ['member_id', 'serial_no', 'name', 'nickname', 'active', 'weight', 'preference'],
   dispatch: ['weight', 'preference', 'member_version', 'member_updated_at'],
   member_management: ['weight', 'preference', 'member_version', 'member_updated_at', 'line_contact_id', 'instagram_account', 'registered'],
   race: ['weight', 'preference', 'member_version', 'member_updated_at', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'nationality', 'sex', 'has_national_id', 'has_address', 'notes', 'version', 'created_at', 'updated_at',
@@ -101,9 +102,9 @@ function memberListView(row, account) {
 }
 
 async function memberProfileApi(request, db, method, memberId, account) {
-  if (memberId || method !== 'GET') requirePermission(account, 'race');
-  else {
-    requireStaff(account);
+  if (method !== 'GET') requirePermission(account, 'race');
+  else requireStaff(account);
+  if (!memberId && method === 'GET') {
     const rows = await sql(db,
       'SELECT m.id AS member_id,m.serial_no,m.name,m.nickname,m.weight,m.preference,m.active,m.line_contact_id,m.instagram_account,' +
       'm.updated_at AS member_updated_at,m.version AS member_version,' +
@@ -139,7 +140,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
   }
   // 清單只回報證號與地址有無；內容在開啟單一隊員的賽務資料時才讀取。
   if (memberId && method === 'GET') {
-    const row = await sql(db, 'SELECT m.id AS member_id,p.national_id,p.address FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
+    const row = await sql(db, 'SELECT m.id AS member_id,p.national_id,p.address,p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.nationality,p.sex,p.notes,p.updated_at FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
     requireValue(row, 404, msg('common.member_not_found'));
     return json(row);
   }

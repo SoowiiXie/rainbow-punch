@@ -234,7 +234,7 @@ const demo = { usernames: ['show-one', 'show-two', 'show-three', 'show-four'], p
   assert.deepEqual([row('SELECT count(*) n FROM accounts').n, real()], [total, untouched], '沿用既有合成帳號，不新增、不動真實帳號與 LINE、不發通知');
   const [captain, training, finance, activity] = await Promise.all(demo.usernames.map((name, index) => login(name, demo.passwords[index])));
   const access = { '/api/admin/accounts': [1, 0, 0, 0], '/api/admin/export': [1, 0, 0, 0], '/api/admin/audit': [1, 0, 0, 0], '/api/admin/schedule': [1, 0, 0, 0], '/api/admin/fees': [1, 0, 1, 0], '/api/admin/fees/seasons': [1, 0, 1, 0],
-    '/api/admin/training/seasons': [1, 1, 0, 0], '/api/admin/training/stats': [1, 1, 0, 0], '/api/admin/dispatch/state': [1, 1, 0, 0], [races(1)]: [1, 1, 0, 0], ['/api/admin/member-profiles/' + syntheticId('member', 1)]: [1, 1, 0, 0],
+    '/api/admin/training/seasons': [1, 1, 0, 0], '/api/admin/training/stats': [1, 1, 0, 0], '/api/admin/dispatch/state': [1, 1, 0, 0], [races(1)]: [1, 1, 0, 0], ['/api/admin/member-profiles/' + syntheticId('member', 1)]: [1, 1, 1, 1],
     '/api/admin/activities': [1, 1, 0, 1], '/api/admin/notices': [1, 0, 0, 1], '/api/admin/river': [1, 0, 0, 1], '/api/admin/member-profiles': [1, 1, 1, 1] };
   for (const [path, allowed] of Object.entries(access)) for (const [index, cookie] of [captain, training, finance, activity].entries()) assert.equal((await call(cookie, path)).status, allowed[index] ? 200 : 403, demo.usernames[index] + ' ' + path);
   for (const [index, cookie] of [captain, training, finance, activity].entries()) {
