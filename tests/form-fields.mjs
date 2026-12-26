@@ -16,8 +16,8 @@ for (const entry of readdirSync(root, { recursive: true })) {
   else back.push(text);
 }
 const backend = back.join('\n');
-// 不是送給後端的欄位：meta 標籤，以及只在前端讀取的勾選框。
-const frontendOnly = new Set(['apple-mobile-web-app-title', 'theme-color', 'viewport', 'fee_member_ids']);
+// 不是送給後端的欄位：meta 標籤、只在前端讀取的勾選框，以及 details 的互斥展開群組名。
+const frontendOnly = new Set(['apple-mobile-web-app-title', 'theme-color', 'viewport', 'fee_member_ids', 'account-group']);
 const fields = new Map();
 for (const [path, text] of front) {
   for (const match of text.matchAll(/name="([a-z][a-z0-9_-]*)"|\b(?:input|select|textarea|field)\('([a-z][a-z0-9_-]*)'/g)) {
