@@ -146,8 +146,8 @@ async function memberProfileApi(request, db, method, memberId, account) {
   if (memberId && method === 'PUT') {
     const body = await bodyOf(request);
     const { notes, ...checked } = validatedMemberProfile(body);
-    // 未送出國籍、性別、地址、證號的呼叫端不變更原內容；其餘欄位未送視為留空（既有行為）。
-    const values = { ...Object.fromEntries(Object.entries(checked).filter(([key]) => !['nationality', 'sex', 'address', 'national_id'].includes(key) || Object.hasOwn(body, key))), notes };
+    // 未送出的欄位不變更原內容；明確送空字串或 null 才清空。
+    const values = Object.fromEntries(Object.entries({ ...checked, notes }).filter(([key]) => Object.hasOwn(body, key)));
     const keys = Object.keys(values);
     const member = await sql(db, 'SELECT id,name,nickname,version FROM dispatch_members WHERE id=?', memberId).first();
     requireValue(member, 404, msg('common.member_not_found'));
@@ -180,7 +180,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
         ...Object.values(values), now, memberId, prior.version, ...keptBindings, ...actor,
         ...(nameChange === null ? [] : [memberId, member.version + 1, nameChange]))
       : sql(db,
-        'INSERT INTO member_profiles (member_id,' + keys.join(',') + ',created_at,updated_at) ' +
+        'INSERT INTO member_profiles (member_id' + (keys.length ? ',' + keys.join(',') : '') + ',created_at,updated_at) ' +
         'SELECT ?,' + '?,'.repeat(keys.length) + '?,? WHERE ' + actorGuard +
         (nameChange === null
           ? ' AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=?)'

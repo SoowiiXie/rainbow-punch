@@ -373,6 +373,14 @@ try {
     { name: '合成隊員乙', member_version: member2Version + 1, version: 1 });
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member-2').name, '合成隊員乙');
   assert.ok(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='dispatch.member' AND target='synthetic-member-2'").get().n >= 2);
+  // 部分更新：未送的欄位保留原值，明確送空字串才清空。
+  await request(profilesPath + '/synthetic-member', 200, superActor, 'PUT', { notes: '合成賽務備註', version: 2 });
+  assert.deepEqual({ ...sqlite.prepare('SELECT contact,birthday,emergency_contact_name,notes FROM member_profiles WHERE member_id=?').get('synthetic-member') },
+    { contact: 'synthetic-contact-111', birthday: '1990-01-02', emergency_contact_name: '合成緊急聯絡人', notes: '合成賽務備註' }, '未送欄位不清空');
+  await request(profilesPath + '/synthetic-member', 200, superActor, 'PUT', { notes: '', version: 3 });
+  assert.deepEqual({ ...sqlite.prepare('SELECT contact,notes FROM member_profiles WHERE member_id=?').get('synthetic-member') },
+    { contact: 'synthetic-contact-111', notes: null }, '送空字串只清該欄');
+  await request(profilesPath + '/synthetic-member', 200, superActor, 'PUT', { notes: '合成賽務備註', version: 4 });
 
   // R2/R3: profile carries in directly; legacy values are ignored.
   entryData = await request(entriesPath, 200, superActor);

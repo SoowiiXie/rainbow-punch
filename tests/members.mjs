@@ -194,6 +194,8 @@ for (const nickname of [...goodNicknames, '乙員改']) await patch(b2, 200, { n
   const save = (status, body) => owner.json('/api/admin/dispatch/member', status, body);
   const current = () => { const { id, name, version, weight } = row('SELECT * FROM dispatch_members WHERE id=?', bId); return { id, name, version, weight, preference: 'L>R', active: true }; };
   await save(200, { ...current(), nickname: legacy });
+  await save(409, { ...current(), name: '一般資料改名', nickname: legacy }); // 姓名只能在賽務資料改
+  assert.notEqual(row('SELECT name FROM dispatch_members WHERE id=?', bId).name, '一般資料改名');
   assert.equal((await save(400, { ...current(), nickname: '丙🚣' })).code, 'members.nickname_rule');
   await save(400, { nickname: '新人！' });
   const load = async items => (await owner.json('/api/admin/dispatch/members/import', 200, { items })).results.map(item => item.id ? 'ok' : item.error);
