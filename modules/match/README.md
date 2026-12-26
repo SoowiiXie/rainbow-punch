@@ -120,7 +120,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 
 ### 選單
 
-`/api/notifications/count` 有 `match: true` 時，`modules/notifications/client.js` 才動態載入 `/match.js`，由它在個人選單「LINE Bot」下面加一行（`data-extra-link`）。登出或標記消失時移除。沒開放的人不會載入任何東西，手動載入也是 404。公用檔案不能寫出功能名稱或 `/match`，測試會檢查。`/match` 頁本身已載入 `/match.js`，再載入一次不會重複執行。
+`/api/notifications/count` 有 `match: true` 時，`modules/notifications/client.js` 才動態載入 `/match.js`，由它在個人選單「小工具」裡「LINE Bot」下面加一行（`data-extra-link`）。登出或標記消失時移除。沒開放的人不會載入任何東西，手動載入也是 404。公用檔案不能寫出功能名稱或 `/match`，測試會檢查。`/match` 頁本身已載入 `/match.js`，再載入一次不會重複執行。
 
 ### 畫面
 

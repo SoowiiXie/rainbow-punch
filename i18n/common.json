@@ -92,6 +92,7 @@
   "common.entered_by_staff": ["幹部代填", "Entered by staff", "運営が代理入力", "ทีมงานกรอกให้", "운영진 대리 입력"],
   "common.extended_for_by_staff": ["（幹部已為你延長）", " (extended for you by the staff)", "（運営があなたの期限を延長しました）", " (ทีมงานขยายเวลาให้คุณแล้ว)", " (운영진이 기한을 연장함)"],
   "common.external_link": ["外部連結", "External link", "外部リンク", "ลิงก์ภายนอก", "외부 링크"],
+  "common.extras": ["小工具", "Extras", "その他のツール", "เครื่องมืออื่น ๆ", "기타 도구"],
   "common.feature_wasnt_found": ["找不到此功能。", "This feature wasn't found.", "この機能は見つかりません。", "ไม่พบฟังก์ชันนี้", "기능을 찾을 수 없습니다."],
   "common.female": ["女", "Female", "女性", "หญิง", "여성"],
   "common.finalize_days_attendance": ["完成當日出席紀錄", "Finalize the day's attendance", "当日の出席記録を確定", "ปิดบันทึกการเข้าซ้อมของวัน", "당일 출석 기록 확정"],
