@@ -44,6 +44,7 @@ app.addEventListener('submit', async event => {
       'account-member': authAdminSubmit,
       'registration-link': authAdminSubmit,
       'schedule': scheduleAdminSubmit,
+      'marquee': staffTickerSubmit,
       'notice': noticesAdminSubmit,
       'fee-item': feesAdminSubmit,
       'fee-method': feesAdminSubmit,
