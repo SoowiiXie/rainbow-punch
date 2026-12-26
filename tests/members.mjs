@@ -109,7 +109,7 @@ let before = totals();
 for (const extra of [{ role: 'super' }, { member_id: 'old-line' }, { line_sub: 'U-x' }, { notes: 'x' }, { active: false }, { serial_no: 1 }]) {
   await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', ...basic, ...extra });
 }
-await a.json('/api/register', 400, { username: 'member-a', password: 'abc', ...basic });
+await a.json('/api/register', 400, { username: 'member-a', password: 'bad1234', ...basic });
 await a.json('/api/register', 400, { username: '1a', password: 'abcd1234', ...basic });
 await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', nickname: '新隊員', preference: '', ...required });
 for (const key of Object.keys(required)) {

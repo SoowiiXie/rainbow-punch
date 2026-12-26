@@ -265,7 +265,7 @@ const grantCookie = forgot.jar.get('__Host-rp_reset');
 assert.ok(!JSON.stringify(db.prepare('SELECT * FROM account_password_resets').all()).includes(grantCookie), '只存雜湊');
 assert.deepEqual((await forgot.json('/api/password-reset', 200)).pending, { username: 'user-member', name: '合成 LINE', picture: null });
 for (const extra of [{ username: 'user-owner' }, { account_id: uuid(1) }]) await forgot.json('/api/password-reset', 400, { password: 'new-pass', ...extra });
-await forgot.json('/api/password-reset', 400, { password: 'abc' });
+await forgot.json('/api/password-reset', 400, { password: 'bad1234' });
 assert.equal((await forgot.json('/api/password-reset', 200, { password: 'new-pass' })).account.username, 'user-member');
 assert.equal((await forgot.json('/api/me', 200)).member.serial_no, 1);
 await member.json('/api/session', 401); // 原有登入全部失效

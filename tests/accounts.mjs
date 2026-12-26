@@ -21,7 +21,7 @@ migrations.slice(0, split).forEach(apply);
 const hash = passwordHashOf('legacy-password');
 for (const [id, role] of [['old-super', 'super'], ['old-admin', 'admin']]) {
   db.prepare('INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,auth_version,version) VALUES (?,?,?,?,1,?,0,3,5)')
-    .run(id, id, '合成職位', role, hash);
+    .run(id, id, '合成職位', role, role === 'admin' ? passwordHashOf('old1234') : hash);
   db.prepare('INSERT INTO sessions VALUES (?,?,3,?)').run('token-' + id, id, Date.now() + 100000);
 }
 db.prepare("INSERT INTO account_line_logins(account_id,line_sub,line_name,linked_at) VALUES ('old-super','U-old','舊','t')").run();
@@ -68,10 +68,24 @@ async function signIn(username, password) {
   return response.headers.get('Set-Cookie').split(';')[0];
 }
 const owner = await signIn('old-super', 'legacy-password');
-const staff = await signIn('old-admin', 'legacy-password');
+const staff = await signIn('old-admin', 'old1234'); // 既有 7 字元密碼不強制更換
 assert.equal((await call('/api/admin/accounts', { cookie: owner })).status, 200);
 assert.equal((await call('/api/session', { cookie: staff })).status, 200);
 assert.equal((await call('/api/admin/dispatch/state', { cookie: staff })).status, 403, '既有一般幹部不自動取得功能權限');
+// 舊短密碼仍可登入；異動時必須符合新的 8–128 字元規則。
+const oldAdmin = () => db.prepare("SELECT password_hash,auth_version,version FROM accounts WHERE id='old-admin'").get();
+const oldAdminBefore = oldAdmin();
+for (const password of ['bad1234', 'x'.repeat(129)]) {
+  assert.equal((await call('/api/password', { cookie: staff, body: { current: 'old1234', password } })).status, 400);
+  assert.deepEqual(oldAdmin(), oldAdminBefore);
+  assert.equal((await call('/api/session', { cookie: staff })).status, 200);
+}
+assert.equal((await call('/api/password', { cookie: staff, body: { current: 'old1234', password: 'good1234' } })).status, 200);
+assert.equal((await call('/api/session', { cookie: staff })).status, 401);
+assert.equal((await call('/api/session', { body: { username: 'old-admin', password: 'old1234' } })).status, 401);
+const changedStaff = await signIn('old-admin', 'good1234');
+assert.equal((await call('/api/admin/dispatch/state', { cookie: changedStaff })).status, 403);
+
 
 // 合成資料：2 位已註冊、1 位僅有主檔。
 db.exec(seedSql({ registered: 2, unregistered: 1, password: 'synthetic-password' }));

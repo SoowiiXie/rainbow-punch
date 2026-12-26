@@ -10,7 +10,7 @@
 |---|---|
 | 自動 | 自動測試已通過：`npm test` 以合成資料與模擬的 LINE、推播服務執行 |
 | 本機 | 本機模擬已通過：在本機 Workers／D1（wrangler）與模擬瀏覽器實際操作過 |
-| 正式站 | 正式站已驗證：部署後由 Claude 以未登入的唯讀請求確認，沒有登入任何帳號、沒有寫入資料。「—」表示只確認已部署，沒有個別驗證 |
+| 正式站 | 正式站已驗證：部署後由 AI 以未登入的唯讀請求確認，沒有登入任何帳號、沒有寫入資料。「—」表示只確認已部署，沒有個別驗證 |
 | 實機 | 由阿水在真實裝置或帳號確認。「待驗」表示**尚未確認** |
 
 **真實 LINE Login、LINE Bot、Web Push 與手機操作只看「實機」欄**；自動與本機使用假的 LINE 身分與假的推播服務，通過不代表真實服務可用。
@@ -33,6 +33,13 @@
 | 7 | [忘記密碼](https://rainbow-punch.e64009117.workers.dev/reset-password) | 登入頁「忘記密碼？」→ LINE 驗證 → 設新密碼 | 已綁定 LINE | LINE 要求重新登入；設定後其他裝置登出 | 真實帳號 | ✓ | ✓ | — | 待驗 |
 | 8 | [停用帳號](https://rainbow-punch.e64009117.workers.dev/home) | 用 011 登入 | — | 顯示帳號或密碼有誤，不能登入 | 011 | ✓ | ✓ | — | 待驗 |
 | 9 | [LINE 內建瀏覽器登入](https://rainbow-punch.e64009117.workers.dev/home) | 從 LINE 聊天室點網址登入 | — | 可完成登入 | 真實帳號 | — | — | — | 待驗 |
+
+### 12/26 GPT 帳號、認領及權限複驗
+
+- 基礎 commit `347fda3` 的 GitHub Actions 與 Workers Builds 皆成功。本機 build、validate 及六組合成測試（accounts、members、line-login、permissions、portal、river）全部通過，並補上密碼 8 字元規則的邊界回歸。舊 7 字元仍可登入，改密碼時拒絕 7 或 129 字元；8 字元成功後舊 session 失效。首次設定、幹部帳號建立／重設、註冊、LINE 忘記密碼、MCP 重設皆拒絕 7 字元；失敗的幹部重設保留 LINE 綁定與帳號版本。
+- 既有 LINE 模擬、邀請／認領有效性和原子性、本人資料隔離、幹部角色與敏感附件隔離、即時撤權、LINE 忘記密碼授權失效均通過。
+- 正式站未帶登入 Cookie 的唯讀 GET：`/api/session`、`/api/me`、`/api/admin/accounts`、`/api/admin/member-profiles`、`/api/admin/registration-link` 均回 401。未登入正式帳號、未測寫入、未接觸真實 LINE 或正式 R2。不可把此結果標記為實機驗收通過。
+- 第 1–9 項及 RC1-4、RC1-5 的實機待驗狀態保留；建議先用未註冊過的真實 LINE 及有效邀請／認領連結，再驗證既有帳號的登入、登出與忘記密碼。
 
 ## 導覽與隊員功能
 

@@ -78,11 +78,16 @@ async function authorize({ cookie, mode, query, state } = {}) {
 const location = response => response.headers.get('Location');
 const bindings = () => db.prepare('SELECT * FROM account_line_logins ORDER BY line_sub').all();
 
+// 12/26 最低密碼長度改為 8：首次設定及幹部帳號建立都應拒絕 7 字元。
+assert.equal((await call('/api/setup', { body: { code: 'SYNTHETIC_ONLY', username: 'test-owner', password: 'bad1234' } })).status, 400);
+assert.equal(db.prepare('SELECT count(*) n FROM accounts').get().n, 0);
 assert.equal((await call('/api/setup', { body: { code: 'SYNTHETIC_ONLY', username: 'test-owner', password: 'owner-initial' } })).status, 201);
 let owner = await signIn('test-owner', 'owner-initial');
 assert.equal(location(await call('/line/login?mode=link', { cookie: owner })), '/central?line=session');
 await call('/api/password', { cookie: owner, body: { current: 'owner-initial', password: 'owner-changed' } });
 owner = await signIn('test-owner', 'owner-changed');
+assert.equal((await call('/api/admin/accounts', { cookie: owner, body: { username: 'test-staff', position: '合成職位', role: 'admin', password: 'bad1234' } })).status, 400);
+assert.equal(db.prepare("SELECT count(*) n FROM accounts WHERE username='test-staff'").get().n, 0);
 assert.equal((await call('/api/admin/accounts', { cookie: owner, body: { username: 'test-staff', position: '合成職位', role: 'admin', password: 'staff-initial' } })).status, 201);
 let staff = await signIn('test-staff', 'staff-initial');
 await call('/api/password', { cookie: staff, body: { current: 'staff-initial', password: 'staff-changed' } });
@@ -201,6 +206,11 @@ db.prepare('UPDATE accounts SET active=0 WHERE id=?').run(staffId);
 subject = 'U-staff';
 assert.equal(location(await authorize()), '/central?line=inactive');
 db.prepare('UPDATE accounts SET active=1 WHERE id=?').run(staffId);
+const priorStaff = db.prepare('SELECT password_hash,auth_version,version FROM accounts WHERE id=?').get(staffId);
+const priorBindings = bindings();
+assert.equal((await call('/api/admin/accounts/' + staffId + '/reset', { cookie: owner, body: { password: 'bad1234' } })).status, 400);
+assert.deepEqual(db.prepare('SELECT password_hash,auth_version,version FROM accounts WHERE id=?').get(staffId), priorStaff);
+assert.deepEqual(bindings(), priorBindings, '無效的重設不解除 LINE 綁定');
 assert.equal((await call('/api/admin/accounts/' + staffId + '/reset', { cookie: owner, body: { password: 'staff-reset' } })).status, 200);
 assert.deepEqual(bindings().map(b => b.line_sub), ['U-owner'], '只解除被重設的帳號');
 assert.equal(location(await authorize()), '/register');

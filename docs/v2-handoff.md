@@ -152,6 +152,8 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 - GPT 完成備份修復：有效附件才進備份，已刪／待刪鍵記入 manifest，舊備份亦不還原這些物件；還原前確認 D1 與 R2 均空白。隔離 [GitHub Actions #51950853703](https://github.com/SoowiiXie/rainbow-punch/actions/runs/51950853703) 的全套測試及本機 Wrangler 合成 D1/R2 演練通過（migration 0053、64 表、6 有效附件一致，3 略過物件不在還原端；非空 R2 阻止任何 D1 寫入）。未操作正式 D1/R2、阿海帳號、cleanup 或 home-demo-clear。遠端完整備份／還原未驗。既有 12/26 完成的七個私人系統 Google Apps Script 每月 JSON 備份保留；彩虹重擊獨立唯讀 Worker 的受限業務 JSON 並非完整 D1/R2 備份。GPT 完成本次兩件後停止，其他待辦等站主指示。
 
+- GPT 公測前帳號與權限複驗：以 main `347fda3` 為基礎（GitHub Actions／Workers Builds 均成功），本機 build、validate 及 accounts、members、line-login、permissions、portal、river 六組合成資料測試通過。補上既有 7 字元密碼仍可登入、新密碼最低 8 字元的各入口回歸、失敗重設不解除 LINE 綁定、成功改密碼撤銷舊 session；沿用邀請、認領、身分隔離及權限矩陣。正式站五項受保護 API 均以未登入 GET 確認 401。未操作任何正式帳號、未執行正式資料清理、未新增業務規則。真實 LINE 註冊／認領、登入、忘記密碼與裝置驗收仍待站主，細節見 [公測驗收清單](v2-acceptance-checklist.md#1226-gpt-帳號認領及權限複驗)。
+
 ## 各階段 commit
 
 | 階段 | 內容 | commit | migration |

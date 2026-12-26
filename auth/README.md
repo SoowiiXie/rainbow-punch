@@ -80,3 +80,7 @@ avatar.js。本人在「我的資料」選擇：LINE 照片（預設）、選手
 - 選手證照片原檔可達 5 MB，瀏覽器只在該分頁的 sessionStorage 留一張小縮圖；改選、刪除、換照片或登出就移除。
 - 呈現：直式照片偏上裁切（縮圖與 `site.css` 用同一比例）、外圈細白邊、約 0.15 秒淡入（尊重減少動態）。「我的資料」的「目前的樣子」（`data-avatar-preview`）由 navigation.js 跟著頁首更新。
 - API：`GET`／`PUT /api/me/avatar { choice }`；`GET /api/notifications/count` 的 `picture` 為目前要顯示的網址，沒有就不帶。測試在 `tests/race-data.mjs`。
+
+## 12/26 公測前帳號與權限複驗
+
+在本機建置的 Worker、記憶體 SQLite（套用全部 migration）與模擬 LINE 端點，補驗 7 字元舊密碼仍可登入、修改密碼須符合 8–128 字元且成功後舊 session 失效；首次設定、幹部建立／重設、隊員註冊、LINE 忘記密碼、MCP 重設的 7 字元均須拒絕。無效的幹部重設不得改變帳號版本、密碼或 LINE 綁定。沿用既有認領、權限矩陣及資料隔離測試。真實 LINE OAuth／裝置操作仍由站主驗收，未操作正式登入帳號。
