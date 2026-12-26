@@ -9,6 +9,13 @@
 | 正式 R2 | 已核對清單與校驗碼；**檔案本體尚未備份**，需由阿水在自己的電腦執行（見下） |
 | `full-backup.mjs --remote` | 尚未對正式站執行過 |
 
+## 已知問題（Muse 2026/12/26 審查發現，尚未修）
+
+居披踢正在改備份，阿水決定先不要動這塊，等它改完再處理。發現兩件事：
+
+1. **備份會收待刪除的附件**：`scripts/backup/common.mjs` 的 `referencedObjects()` 列出資料庫引用的全部 R2 物件，含狀態已刪除（`member_race_attachments`／`race_attachments` 非 active、`match_photos` 已解除綁定）的列，只標 `expectedMissing`，沒有查 `race_file_deletions` 待刪清單。`full-backup.mjs` 對每一列都嘗試下載，物件還在（刪除排程還沒跑或失敗）就會收進備份；還原時 `restore.mjs` 照 manifest 全部放回 bucket，本來要刪的照片／證件檔就復活了。建議修法：備份只收 active 且不在待刪清單的物件，manifest 記錄略過的待刪鍵值；測試補「待刪物件還在 bucket 時不進備份」案例。
+2. **還原不檢查目標 bucket 是否為空**：`restore.mjs` 只確認目標 D1 沒有資料表、且不是正式資源，沒有確認目標 R2 bucket 是空的。bucket 裡若有舊物件，會與還原的附件混在一起，之後分不清哪些是還原帶回來的。建議修法：寫入前列出目標 bucket 物件，非空就停下來報錯。
+
 ## 2026/12/23 正式備份（7-13）
 
 | 項目 | 結果 |
