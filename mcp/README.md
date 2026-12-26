@@ -4,11 +4,13 @@
 - worker/index.js：/_sites/mcp relay 入口；正式 Cloudflare 與私人 Sites 既有連線不改。
 - 各工具呼叫既有業務模組、版本守衛與資料庫，不複製業務規則。賽事／繳費 MCP 不提供私密附件及個資值；匯出不等於完整備份。
 - 不回傳證號、賽務個資與社群聯絡帳號。
-- 2026/12/22（7-2）：`content_manage` 的 `fields.category` 由五個固定選項改為文字（最長 40 字），由伺服器依後台啟用中的公告分類檢查，不符時錯誤訊息列出可用名稱。**Sites relay 尚待 GPT 同步**；同步前仍只能使用原本五個名稱。
-- 2026/12/23（7-4）：`dispatch_manage` 的 `fields` 與 `dispatch_import` 的船次新增可空的 `coachId`、`helmId`；回傳新增 `unlinked`（姓名未對應隊員者與候選），**姓名不再自動對應**。`visible=true` 改為公布給同船隊員並會通知，`false` 只保存快照。同一人排在重疊時段回 409；連續的 publish／unpublish 視為同一批一起生效；內容沒變時回 `unchanged`。`site_query` 的設定不再含 `dispatch.namesPublic`。舊參數全部相容，**欄位與說明尚待 GPT 同步 Sites relay**。
-- 2026/12/23（7-9）：移除 `theme_manage`；`site_query` 與 `site_export` 的設定不再含首頁主題。`content_manage` 公告的 `audience` 仍可送出但會忽略，讓尚未同步的 Sites relay 繼續可用；同步後可從 schema 移除。
+- 2026/12/22（7-2）：`content_manage` 的 `fields.category` 由五個固定選項改為文字（最長 40 字），由伺服器依後台啟用中的公告分類檢查，不符時錯誤訊息列出可用名稱。Sites relay 已於 v39 同步。
+- 2026/12/23（7-4）：`dispatch_manage` 的 `fields` 與 `dispatch_import` 的船次新增可空的 `coachId`、`helmId`；回傳新增 `unlinked`（姓名未對應隊員者與候選），**姓名不再自動對應**。`visible=true` 改為公布給同船隊員並會通知，`false` 只保存快照。同一人排在重疊時段回 409；連續的 publish／unpublish 視為同一批一起生效；內容沒變時回 `unchanged`。`site_query` 的設定不再含 `dispatch.namesPublic`。舊參數全部相容，欄位與說明已於 Sites relay v39 同步。
+- 2026/12/23（7-9）：移除 `theme_manage`；`site_query` 與 `site_export` 的設定不再含首頁主題。`content_manage` 公告的 `audience` 仍可送出但會忽略，讓尚未同步的 Sites relay 繼續可用；Sites v40 保留舊參數以相容既有呼叫，標記為忽略；請改用 `viewer_scope`。
 - 2026/12/23（7-10）：`race_manage` 的 `add_member` 新增可空的 `fee_option_id`（賽事有多種收費方案時必填）；`race_query` 的 races 新增 `fee`；`fee_query` 的 items 新增 `source`、`review_count`，entries 新增 `review_reason`。`source` 為 `activity`／`season` 的項目，`fee_manage` 不能改名稱、金額與名單。只增加欄位，舊參數相容；活動方案與練習費率沒有 MCP 寫入工具。
-- 待同步項目總表見 [2.0 交接](../docs/v2-handoff.md#sitesmcp外掛待同步gpt)。
+- 2026/12/26（GPT）：既有 Sites relay v40（原始碼 `ec5617e`）已發布，12 項工具不變。`content_manage.fields.end_date`（YYYY-MM-DD，含當天；新增省略或 null 無期限、更新省略保留原期限、null 清除期限）、`dispatch_manage.fields` 與 `dispatch_import.boats` 的 `gatherAt`／`warmupAt`（HH:MM，可空白，暖身不早於集合；`warmup` 仍是帶暖身者姓名）已同步。`member_manage.items.nickname` 的說明補上正式站既有驗證：新增或變更限中文、英文字母、數字及中間空格，至少一個中文或英文字；原值不變免驗，後台可留空。業務驗證仍由正式站負責。
+- 本機 build、validate、test:relay（含模擬簽章、欄位透傳及拒絕非法請求）均通過；發布 `has_mcp=true`，原私人外掛 `site_query overview` 成功；舊對話仍快取舊參數，須開新對話確認工具 schema。未對正式 D1／R2 進行測試寫入。
+- 同步項目總表見 [2.0 交接](../docs/v2-handoff.md#sitesmcp外掛待同步gpt)。
 - 修改 schema 或工具契約須同步 Sites relay 與外掛；純路徑重構未改公開契約，不須另外同步版本。
 - 測試 npm run test:river、npm run test:races、npm run test:fees、npm run test:dispatch、npm run test:lineup。
 
