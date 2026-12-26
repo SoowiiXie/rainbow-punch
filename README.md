@@ -6,14 +6,14 @@
 
 | 版本 Version | 連結 Link | 說明 Notes |
 |---|---|---|
-| **2.4.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.4.0) | 2026/12/25，阿水實作 Grinder 趣味交友、抽早餐、划船路線、公告搜尋與意見信箱功能上線 |
+| **2.5.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0) | 2026/12/27，幹部可用自己的 Claude、ChatGPT、Muse 管理隊務；LINE 臨時補位、幹部跑馬燈、選單與後台整理、個資告知正式版 |
 | **2.0.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0) | 2026/12/24，核心功能完成，由阿水使用 GPT 規劃、Claude 開發 |
 | **1.0** | [公開展示站 Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) | 展示帳號列於登入頁；訪客共用合成資料，請勿填寫真實資料 |
 | **1.0** | [原始碼封存 Source release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) | 2026/12/22 封存的 `v1.0.0` 程式碼 |
 
 ## English Overview
 
-**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 2.4 is deployed and being prepared for its team beta.
+**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 2.5 is deployed and being prepared for its team beta.
 
 **What it does**
 
@@ -25,7 +25,7 @@
 
 - **Platform:** a single Cloudflare Worker with no web framework, using D1, private R2 storage and Durable Objects.
 - **Access:** LINE Login, with administration limited by permission.
-- **ChatGPT:** a private MCP bridge through ChatGPT Sites, with 12 tools, for the site owner only.
+- **Bring your own AI:** officers can connect Claude, ChatGPT or Muse through a standard MCP endpoint with OAuth 2.1 and 12 tools. Each AI gets only the permissions of the person who connected it.
 - **Translation:** announcements and events can be translated by an open model on Workers AI, with staff review.
 - **AI collaboration:** ChatGPT (GPT) led the architecture, lineups and fees in 1.0, alongside Muse, Claude and other AI tools. Version 2.0 is planned with GPT and developed by Claude.
 
@@ -48,9 +48,10 @@ The code is [MIT licensed](LICENSE); the team crest and artwork are not.
 | 財務與繳費 | 應繳與登記、證明、對帳；活動費與練習費自動列入應收 | [fees](modules/fees/README.md) |
 | 隊員首頁與行事曆 | 下一次練習、待辦、待繳金額；行事曆可加入 Google 日曆或下載 ICS | [home](modules/home/README.md)、[calendar](modules/calendar/README.md) |
 | 通知與即時更新 | 站內通知、WebSocket、背景推播（不含隊名與內容）、排程提醒 | [notifications](modules/notifications/README.md)、[realtime](modules/realtime/README.md) |
-| LINE Bot 歐噴槳 | 私訊查自己的練習、船次、繳費；授權群組點名 | [line](modules/line/README.md) |
+| LINE Bot 歐噴槳 | 私訊查自己的練習、船次、繳費；授權群組點名與臨時補位 | [line](modules/line/README.md) |
 | 多語系與翻譯 | 五語介面；公告與活動由 AI 翻譯、幹部可修正 | [i18n](docs/i18n.md)、[translation](modules/translation/README.md) |
 | 河道與天氣 | 練習地點即時影像、天氣與下一次練習預報 | [river](modules/river/README.md) |
+| 連接 AI | 幹部用自己的 Claude、ChatGPT、Muse 查詢與管理公告、隊員、排船、賽事、繳費，依本人權限 | [mcp](mcp/README.md) |
 | 隊內趣味與意見 | Grinder 趣味交友、抽早餐、划船路線與里程、意見信箱（可匿名） | [match](modules/match/README.md)、[breakfast](modules/breakfast/README.md)、[routes](modules/routes/README.md)、[feedback](modules/feedback/README.md) |
 
 ## 技術架構 Architecture
@@ -59,7 +60,7 @@ The code is [MIT licensed](LICENSE); the team crest and artwork are not.
 flowchart LR
   Web["隊員與幹部"] <--->|HTTPS、WebSocket| Worker
   LINE["LINE"] <---> Worker
-  GPT["ChatGPT Sites"] --->|MCP| Worker
+  Helper["幹部自己的 AI"] --->|MCP、OAuth| Worker
   subgraph CF["Cloudflare"]
     Cron["Cron Trigger"] --> Worker["Worker"]
     Worker --> D1[("D1")]
@@ -74,7 +75,7 @@ flowchart LR
 - **即時與推播**：每個帳號一個 Durable Object，以 WebSocket Hibernation 維持連線；Web Push 只送中性提醒。
 - **排程**：一個 Cron Trigger 處理提醒、檔案刪除重試與翻譯重試。
 - **翻譯**：Workers AI 的 `@cf/google/gemma-4-26b-a4b-it`，有每日用量上限與個資阻擋。
-- **整合**：LINE Login、LINE Messaging API（只被動回覆）、Google Sheets 唯讀匯入，以及 MCP：幹部可用自己的 AI 依本身權限管理隊務，另有只限站主的 ChatGPT 轉接。
+- **整合**：LINE Login、LINE Messaging API（只被動回覆）、Google Sheets 唯讀匯入，以及通用 MCP（OAuth 2.1）：幹部可用自己的 AI 依本身權限管理隊務。
 - **CI/CD**：推送 `main` 後，Cloudflare Workers Builds 先跑全部測試，通過才套用 migration 並部署；GitHub Actions 另外獨立回報。
 
 ### 多語系
