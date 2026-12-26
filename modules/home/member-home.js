@@ -89,8 +89,16 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
   }
 
   // 固定選單（shared/layout.js 的 memberBarItems）已有的頁面不重複列；這一區是給不知道可以點頭像的人。
+  // 圖示與個人選單（shared/layout.js 的 navIcons）同一組，改圖示時兩邊一起改。
+  const featureIcons = {
+    '/training': icon('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13"/>'),
+    '/attendance': icon('<circle cx="12" cy="12" r="8.5"/><path d="m8 12.3 2.7 2.7L16 9.5"/>'),
+    '/race-entry': icon('<path d="M6 21V4m0 1c4-2.4 7 2 12 0v9c-5 2-8-2.4-12 0"/>'),
+    '/members': icon('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/>'),
+    '/feedback': icon('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>'),
+  };
   const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/feedback', t('feedback.title')]]
-    .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
+    .map(([url, label]) => `<a class="button subtle" href="${url}">${featureIcons[url]}${label}</a>`).join('')}</div>`;
 
   let shownNotices = [];
   async function mount(root) {
