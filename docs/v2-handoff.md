@@ -154,6 +154,34 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 - GPT 公測前帳號與權限複驗：以 main `347fda3` 為基礎（GitHub Actions／Workers Builds 均成功），本機 build、validate 及 accounts、members、line-login、permissions、portal、river 六組合成資料測試通過。補上既有 7 字元密碼仍可登入、新密碼最低 8 字元的各入口回歸、失敗重設不解除 LINE 綁定、成功改密碼撤銷舊 session；沿用邀請、認領、身分隔離及權限矩陣。正式站五項受保護 API 均以未登入 GET 確認 401。未操作任何正式帳號、未執行正式資料清理、未新增業務規則。真實 LINE 註冊／認領、登入、忘記密碼與裝置驗收仍待站主，細節見 [公測驗收清單](v2-acceptance-checklist.md#1226-gpt-帳號認領及權限複驗)。
 
+- 阿水 2026/12/26 追加里程碑：2027/1/5 前處理帳號實機驗收與行政組第一次開會前的準備。子賢會出席行政組第一次會議，阿水可能不出席；會議準備與待決事項見下節。前述 `d40e018` 的 GitHub Actions／Workers Builds 已確認成功。
+
+## 2027/1/5 前：行政組首次會議準備
+
+**已知安排**：1/5 前完成準備；子賢會出席行政組第一次會議，阿水可能不出席。1/10 公測與 1/17 發表會／導入資料仍依原計畫確認，不把行政會議視為正式上線。以下為會議準備建議，不是新增權限或已通過的業務決議。
+
+### 會前驗收與展示
+
+| 項目 | 入口／既有規格 | 待處理 |
+|---|---|---|
+| 帳號與身分 | [入口](https://rainbow-punch.e64009117.workers.dev/)；[驗收清單](v2-acceptance-checklist.md#帳號與登入) 第 1～9、RC1-4／5 | 1/5 前以真實 LINE 確認邀請註冊、認領、忘記密碼及手機登入；由阿水或經同意的實際使用者操作；不使用他人的 LINE 或正式帳號做人工模擬 |
+| 公告、分類、河道 | [公告管理](https://rainbow-punch.e64009117.workers.dev/central?admin=notices)、[notices](../modules/notices/README.md) | 公告範圍、置頂、結束日、分類、選擇通知；權限 `administration`；驗收第 20、21、74、75、230、234 項 |
+| 一般活動與採買 | [活動管理](https://rainbow-punch.e64009117.workers.dev/central?admin=activities)、[activities](../modules/activities/README.md) | 活動草稿、報名、取消、名單、採買及 CSV；需 `activity`，不等於賽務或財務權限；驗收第 64～68、72～73、231～232 項 |
+| 意見信箱 | [意見信箱](https://rainbow-punch.e64009117.workers.dev/feedback)、[feedback](../modules/feedback/README.md) | 匿名／具名、收件與標記已處理；後台需獨立 `feedback` 權限，行政組歸屬與收件人由隊長／阿水確認 |
+| 首頁、語系與翻譯 | [隊員首頁](https://rainbow-punch.e64009117.workers.dev/home)、[home](../modules/home/README.md)、[translation](../modules/translation/README.md) | 手機操作和行政介面由子賢／幹部實機確認；翻譯按需觸發，原文仍是正式來源 |
+
+程式化測試以既有完整 CI 及模組測試為證據，不把它們標成實機通過。會前由阿水確認子賢自己的帳號是否可用、是否具備本次所需已授權權限；不替子賢指派未確認功能、超管或真實幹部角色。展示以既有合成資料及草稿為主；若在正式站操作示範，避免發送全隊通知、不填真實個資、不操作正式應收，且不自行執行資料清理。若阿水缺席，子賢可展示既有功能、收集行政需求與決議，再與負責人協調；未定規則不視為已授權上線。
+
+### 會議建議議程（待確認）
+
+1. 公告／一般活動實際作業流程：誰可建稿、誰發布、誰負責翻譯、哪些情境通知隊員。
+2. 1/10 公測前必要的帳號／行政操作驗收，確認問題的負責人與回報方式。
+3. [個資正式告知](privacy-notice-draft.md#需要決定的事項)：對外聯絡窗口、離隊資料處理、備份保留期限（完整 D1/R2 與每月受限 JSON 分開）、既有隊員補確認、未成年人及資料存取範圍。隊長、阿水、財務／賽務／訓練依原分工確認，行政會議可提出意見但不代為定案。
+4. [裝備採購／團購](equipment-purchase-requirements.md)：第一版已完成，商品、尺寸、上限、取消／退款等政策由子賢與 Tom 確認。
+5. 尚未開發或尚未定案的招募、排房、會議紀錄與正式視覺需求，建議排優先順序；不承諾在 1/5 前全部開發完成。
+
+會後將決議、負責人、預計完成日及待阿水確認項目記入 GitHub 交接或對應模組規劃；只在明確授權範圍進行開發。
+
 ## 各階段 commit
 
 | 階段 | 內容 | commit | migration |
