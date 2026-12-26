@@ -41,7 +41,6 @@
   "home.quick_links": ["常用頁面", "Quick links", "よく使うページ", "หน้าที่ใช้บ่อย", "자주 쓰는 페이지"],
   "home.races_answer": ["待確認賽事", "Races to answer", "未回答の大会", "การแข่งขันที่รอตอบ", "응답할 대회"],
   "home.rain_rain": ["降雨 {rain}%", "Rain {rain}%", "降水確率 {rain}%", "ฝน {rain}%", "강수확률 {rain}%"],
-  "home.river_cams_weather": ["河道監控與天氣", "River cams & weather", "河川カメラと天気", "กล้องดูแม่น้ำและสภาพอากาศ", "하천 카메라와 날씨"],
   "home.seasons_attendance": ["本季出席率", "This season's attendance", "今シーズンの出席率", "อัตราเข้าซ้อมฤดูกาลนี้", "이번 시즌 출석률"],
   "home.see_all_notices": ["查看全部公告（共 {count} 則）", "See all notices ({count})", "お知らせをすべて見る（{count} 件）", "ดูประกาศทั้งหมด ({count})", "전체 공지 보기({count}건)"],
   "home.sign_me_up": ["我要報名", "Sign me up", "申し込む", "สมัครเข้าร่วม", "신청하기"],
