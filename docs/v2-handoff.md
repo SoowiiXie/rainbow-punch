@@ -105,7 +105,13 @@
 ### 待 GPT
 
 - 公告 `end_date`、暱稱規則與船次時間的 MCP **實際寫入**各驗一次（schema 與唯讀預覽 12/26 已完成）。
-- **自動備份加入繳費、改為每週**（阿水 12/27 同意加入繳費；每週待他確認）。Worker `rainbow-punch-business-backup` 加 `fee_items`、`fee_entries`（不含末五碼、備註、證明），Apps Script 的 `runRainbowBackup()` 會檢查資料表清單，**兩邊要一起改**，否則備份會失敗。每週一次可接上 Time Travel 的 7 天，不留空窗。
+- **自動備份加入繳費、改為每週**（阿水 12/27 同意，1/17 前完成；只改彩虹重擊）。三種備份互不相干：Apps Script 自動備份營運資料、ChatGPT 每月 25 日確認狀態並備份原始碼（不改每週）、完整 D1／R2 備份。GPT 修改時注意：
+  - Worker `rainbow-punch-business-backup` 加 `fee_items`、`fee_entries` 的必要欄位，不含末五碼、備註、證明。`runRainbowBackup()` 固定檢查 9 張表，要同時改，否則整份備份失敗。
+  - 彩虹重擊改用自己的每週觸發器，並從每月的 `runSmallBackups()` 移除，避免兩邊同時執行產生同名檔案。
+  - **保留份數待阿水決定，Claude 建議 12 份（約 3 個月）。** 目前 3 份是全系統共用的常數 `BACKUP_RETENTION_LIMIT`，沒有找到其他依據；相同內容不重複存、也不佔份數，所以與去重不衝突，但改每週後最舊只剩約兩週前。要改成可各系統分開設定。
+  - 12/26 那次用掉 6.8 ms CPU（免費方案每次上限 10 ms），資料變多可能失敗。改完再看一次，接近上限就減少 Worker 內的 JSON 解析，或分兩次讀取。
+  - Worker 的程式不在本 Repository，migration 改到它讀的欄位時不會有測試提醒；建議把程式（不含金鑰）放進 `scripts/backup/`。
+  - 改完手動跑一次，確認檔案有繳費紀錄。
 - 工具說明補兩句：`member_manage` 不能改既有隊員的姓名（要到賽務資料改）；活動改成免費時應收會自動清掉。
 
 ### 可延後
