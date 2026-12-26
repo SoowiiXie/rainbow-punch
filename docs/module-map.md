@@ -34,6 +34,7 @@
 | 多語系介面 | [i18n](i18n.md) | 全站、/language、/i18n/* | tests/i18n.mjs |
 | 跨模組整合、併發與負載 | [7-13 審查](v2-stage7-13-review.md) | — | tests/integration.mjs、tests/scale.mjs、tests/load.mjs |
 | 資料表 ER 圖 | [ER 圖](v2-er-diagram.md)（由 `scripts/schema/er-diagram.mjs` 產生） | 指令列 | npm run test:schema |
+| 完整備份及還原 | [備份文件](backup-restore.md) | 指令列 | node scripts/backup/test-backup.mjs（隔離本機 D1/R2） |
 | 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs、tests/home-demo.mjs |
 
 ## 架構與分工

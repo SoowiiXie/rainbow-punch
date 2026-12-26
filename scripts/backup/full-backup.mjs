@@ -22,9 +22,9 @@ const db = openDump(dump);
 const counts = tableCounts(db);
 
 // 附件鍵值取自資料庫。
-const saved = [], missing = [], mismatched = [];
+const saved = [], missing = [], mismatched = [], skipped = [];
 let index = 0;
-for (const { key, type, size, source, expectedMissing } of referencedObjects(db)) {
+for (const { key, type, size, source, expectedMissing } of referencedObjects(db, skipped)) {
   const file = `r2/${String(++index).padStart(5, '0')}`; // 不用物件鍵當檔名，避免路徑問題
   try {
     wrangler(['r2', 'object', 'get', bucket + '/' + key, '--file', join(out, file), where, '--config', config]);
@@ -46,7 +46,7 @@ let commit = null;
 try { commit = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* 非 git 目錄 */ }
 writeFileSync(join(out, 'manifest.json'), JSON.stringify({ createdAt: new Date().toISOString(), mode: where.slice(2),
   commit, database: database.database_name, bucket, d1: { file: 'd1.sql', sha256: sha256(dump), counts },
-  objects: saved, missing, mismatched, secretNames }, null, 2));
+  objects: saved, missing, mismatched, skipped, secretNames }, null, 2));
 const unexpected = missing.filter(item => !item.expected);
-console.log(`資料表 ${Object.keys(counts).length} 個、附件 ${saved.length} 個、缺 ${missing.length} 個（非預期 ${unexpected.length}）、大小不符 ${mismatched.length} 個。輸出：${out}`);
+console.log(`資料表 ${Object.keys(counts).length} 個、附件 ${saved.length} 個、略過待刪／已刪 ${skipped.length} 個、缺 ${missing.length} 個（非預期 ${unexpected.length}）、大小不符 ${mismatched.length} 個。輸出：${out}`);
 if (unexpected.length || mismatched.length) process.exitCode = 1;

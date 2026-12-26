@@ -37,6 +37,14 @@ export function wrangler(args, { capture = false } = {}) {
     encoding: 'utf8', stdio: ['ignore', capture ? 'pipe' : 'ignore', 'inherit'], maxBuffer: 64 * 1024 * 1024 });
 }
 
+// Wrangler 沒有 r2 object list CLI；用同一套 Wrangler 的公開 Node API 查詢實際 bucket。
+export function checkBucketEmpty(config, where) {
+  const args = ['--yes', '--package=wrangler@4', 'node', join(repo, 'scripts/backup/r2-empty.mjs'), config, where];
+  const [command, commandArgs] = process.platform === 'win32'
+    ? [process.execPath, [join(dirname(process.execPath), 'node_modules/npm/bin/npx-cli.js'), ...args]] : ['npx', args];
+  execFileSync(command, commandArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
 export function insideRepo(path) {
   return (resolve(path) + sep).startsWith(resolve(repo) + sep);
 }
@@ -86,8 +94,8 @@ export function orderedDump(db) {
   return statements.map(line => line + ';').join('\n') + '\n';
 }
 
-// 資料庫引用的全部 R2 物件。expectedMissing：依資料庫狀態，物件本來就可能已刪除。
-export function referencedObjects(db) {
+// 僅回傳仍有效且未排入刪除的 R2 物件；略過鍵另記錄於 manifest。
+export function referencedObjects(db, skipped = []) {
   // 7-2 之前的備份沒有活動表。
   const hasActivities = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='activities'").get();
   const hasMatch = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='match_photos'").get(); // 0045 起
@@ -95,12 +103,20 @@ export function referencedObjects(db) {
     SELECT object_key AS key, content_type AS type, size, status, 'member_race_attachments' AS source FROM member_race_attachments
     UNION ALL SELECT object_key, content_type, size, status, 'race_attachments' FROM race_attachments
     UNION ALL SELECT proof_key, proof_content_type, proof_size, 'active', 'fee_entries' FROM fee_entries WHERE proof_key IS NOT NULL${hasActivities ? "\n    UNION ALL SELECT cover_key, cover_type, cover_size, 'active', 'activities' FROM activities WHERE cover_key IS NOT NULL" : ''}${hasMatch ? "\n    UNION ALL SELECT object_key, content_type, size, CASE WHEN account_id IS NULL THEN 'deleted' ELSE 'active' END, 'match_photos' FROM match_photos" : ''}`).all();
-  const removed = new Set(rows.filter(row => row.source === 'member_race_attachments' && row.status !== 'active').map(row => row.key));
-  const objects = new Map();
+  const removed = new Map();
   for (const row of rows) {
-    const prior = objects.get(row.key);
-    const active = row.status === 'active' || Boolean(prior?.active);
-    objects.set(row.key, { ...row, active });
+    if (row.status !== 'active') removed.set(row.key, { key: row.key, source: row.source, reason: 'deleted' });
   }
-  return [...objects.values()].map(({ active, status, ...row }) => ({ ...row, expectedMissing: !active || removed.has(row.key) }));
+  // 舊備份可能尚無刪除佇列；新備份一律以佇列優先，即使另有 active 引用。
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='race_file_deletions'").get()) {
+    for (const row of db.prepare('SELECT object_key AS key FROM race_file_deletions').all()) {
+      removed.set(row.key, { key: row.key, source: 'race_file_deletions', reason: 'pendingDeletion' });
+    }
+  }
+  skipped.push(...removed.values());
+  const objects = new Map();
+  for (const { status, ...row } of rows) {
+    if (status === 'active' && !removed.has(row.key)) objects.set(row.key, { ...row, expectedMissing: false });
+  }
+  return [...objects.values()];
 }

@@ -1,20 +1,20 @@
 # 私人完整備份與還原
 
-更新：2026/12/23（7-13）。
+更新：2026/12/26。
 
 | 項目 | 狀態 |
 |---|---|
-| 工具演練（本機、合成資料） | 通過，涵蓋至 migration 0040：`node scripts/backup/test-backup.mjs` |
+| 工具演練（本機、合成資料） | 通過，涵蓋至 migration 0053：`node scripts/backup/test-backup.mjs`（12/26 [GitHub Actions 隔離演練](https://github.com/SoowiiXie/rainbow-punch/actions/runs/51950853703)，以本機 D1／R2 執行：64 表、6 有效附件比對一致、3 待刪／已刪附件未還原） |
 | 正式 D1 | **2026/12/23 已完整匯出並驗證還原** |
 | 正式 R2 | 已核對清單與校驗碼；**檔案本體尚未備份**，需由阿水在自己的電腦執行（見下） |
 | `full-backup.mjs --remote` | 尚未對正式站執行過 |
 
-## 已知問題（Muse 2026/12/26 審查發現，尚未修）
+## 2026/12/26 備份修復
 
-居披踢正在改備份，阿水決定先不要動這塊，等它改完再處理。發現兩件事：
-
-1. **備份會收待刪除的附件**：`scripts/backup/common.mjs` 的 `referencedObjects()` 列出資料庫引用的全部 R2 物件，含狀態已刪除（`member_race_attachments`／`race_attachments` 非 active、`match_photos` 已解除綁定）的列，只標 `expectedMissing`，沒有查 `race_file_deletions` 待刪清單。`full-backup.mjs` 對每一列都嘗試下載，物件還在（刪除排程還沒跑或失敗）就會收進備份；還原時 `restore.mjs` 照 manifest 全部放回 bucket，本來要刪的照片／證件檔就復活了。建議修法：備份只收 active 且不在待刪清單的物件，manifest 記錄略過的待刪鍵值；測試補「待刪物件還在 bucket 時不進備份」案例。
-2. **還原不檢查目標 bucket 是否為空**：`restore.mjs` 只確認目標 D1 沒有資料表、且不是正式資源，沒有確認目標 R2 bucket 是空的。bucket 裡若有舊物件，會與還原的附件混在一起，之後分不清哪些是還原帶回來的。建議修法：寫入前列出目標 bucket 物件，非空就停下來報錯。
+- `referencedObjects()` 只列仍有效且未進入 `race_file_deletions` 的附件；已刪除、解除綁定及待刪鍵即使仍在 R2 也不下載。manifest 的 `skipped` 列出略過鍵與原因，缺少有效附件仍視為失敗。D1 原樣保留刪除標記及佇列。
+- 還原依 D1 重新核對有效附件；舊 manifest 即使收錄待刪附件也不寫回。
+- 實際寫入前確認目標 D1 與 R2 都為空。Wrangler CLI 沒有物件 list 指令，工具透過既有 Wrangler 4 的 `getPlatformProxy()` 與 R2 `list({limit:1})` 查詢指定 bucket；本機沿用 Wrangler 的本機持久化路徑，遠端僅使用目標 bucket 的 remote binding。無法確認即拒絕還原，不增加專案依賴。
+- 演練使用合成資料與隔離的本機 D1／R2，未操作正式 D1／R2。已驗證非空 bucket 拒絕且 D1 仍空白、三個略過鍵在還原端 R2 不存在、缺檔／毀損／清單漏列／筆數不符均拒絕。遠端完整備份與遠端還原仍待站主實際操作。
 
 ## 2026/12/23 正式備份（7-13）
 
@@ -31,7 +31,7 @@ R2 檔案沒有交付的原因：開發環境的連接器每次只能帶出約 2
 
 ## 定期備份規劃（尚未啟用）
 
-以下是建議，**沒有建立任何排程或服務**，由阿水決定後再執行。
+以下是完整 D1／R2 災難復原備份的建議，**尚未建立該類排程**，由阿水決定後再執行。另有已於 12/26 驗證的每月 25 日 Google Apps Script 自動 JSON 備份，彩虹重擊使用獨立唯讀 Worker 匯出受限業務資料；它不是完整 D1／R2 備份，兩者獨立、不重建或覆蓋。
 
 | 方式 | 頻率 | 保留 | 說明 |
 |---|---|---|---|
@@ -115,12 +115,12 @@ npx --yes wrangler@4 logout
 | 輸出 | 內容 |
 |---|---|
 | `d1.sql` | 全部資料表的結構與資料（含 `d1_migrations`） |
-| `r2/00001…` | 資料庫所列的照片、舊賽事附件、繳費證明 |
-| `manifest.json` | commit、各表筆數、物件鍵值與 SHA-256、缺少清單、secret **名稱** |
+| `r2/00001…` | 資料庫所列仍有效且非待刪除的照片、舊賽事附件、繳費證明 |
+| `manifest.json` | commit、各表筆數、物件鍵值與 SHA-256、缺少清單、略過已刪／待刪物件 `skipped`、secret **名稱** |
 | `wrangler.config.json` | 當時的部署設定 |
 
 `missing` 中 `expected: false`（資料庫說應存在但讀不到）或 `mismatched`（大小與資料庫紀錄不同）時結束碼為 1，封存前要查清楚。校驗碼只能發現備份後的變動，不是簽章。
-工具只抓資料庫有紀錄的物件；刪除失敗或舊版重複留下的孤兒檔案不在內。若要整桶保存，另用 R2 的 S3 API（例如 rclone，需另建 R2 API token）同步一份。
+工具只抓資料庫仍有效且未待刪除的物件；刪除失敗、已刪除或舊版重複留下的孤兒檔案不在內。若要整桶保存，另用 R2 的 S3 API（例如 rclone，需另建 R2 API token）同步一份。
 
 ## 另外手動保存（工具讀不到）
 
@@ -140,7 +140,7 @@ Cloudflare 無法讀回 secret 值，請從原始來源存進密碼管理器：
 
 ## 還原
 
-只還原到**全新空白**的資源；工具拒絕寫入正式 D1／R2 與非空資料庫。
+只還原到**全新空白**的資源；工具拒絕寫入正式 D1／R2、非空資料庫或非空 bucket。若查詢失敗也拒絕寫入。還原期間不得有其他程序寫入目標資源。
 
 ```bash
 node scripts/backup/restore.mjs --from ~/rp-private-backup      # 只驗證：缺檔、校驗碼、筆數、附件是否齊全、外鍵
