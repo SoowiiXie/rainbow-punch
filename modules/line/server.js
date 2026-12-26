@@ -250,7 +250,7 @@ const lineFees = (env, event) => lineSelf(env, event, '我的繳費', '/fees', a
 });
 
 // ---- 我的賽事與提醒 ----
-// 沿用網站的 ownRaces()、selfReminders()：只有缺件名稱，沒有內容；尚未開放收集的項目（raceCollects）不列出。
+// 沿用網站的 ownRaces()、selfReminders()：只有缺件名稱，沒有內容；必填項目與網站相同（raceCollects）。
 const lineRaceLimit = 10;
 const lineRaces = (env, event) => lineSelf(env, event, '我的賽事', '/race-entry', async account => {
   const races = await ownRaces(env.DB, account.member_id);

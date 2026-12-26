@@ -119,7 +119,8 @@ async function downloadRaceAttachment(env, attachment, inline = false) {
 async function deleteRaceAttachment(env, db, attachment, actor, auditTarget) {
   requireAttachmentBucket(env);
   requireValue(attachment.status === 'active', 404, msg('common.race_photo_not_found'));
-  const needed = raceNeeds(attachment.kind);
+  // 證件正反面隨時可以刪（隊長的規則），刪了只會列為缺件；選手證照片在送件前要留著。
+  const needed = attachment.kind === 'athlete';
   if (needed) await requireNoPendingRace(db, attachment.member_id);
   const now = timestamp();
   const results = await db.batch([

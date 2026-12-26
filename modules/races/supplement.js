@@ -64,7 +64,7 @@ async function raceLinkApi(request, db, method, raceId, linkId, account) {
 }
 
 // 本人被選入的賽事與尚缺項目；沿用名單的缺件計算，只回傳欄位名稱，不回傳內容。
-// 本人的賽事缺件，與名單的缺件計算相同；組別由幹部設定，需另外定案的項目依 raceCollects。只回傳欄位名稱。
+// 本人的賽事缺件，與名單的缺件計算相同；組別由幹部設定，證號、地址與證件依 raceCollects。只回傳欄位名稱。
 const ownMissing = (fields, files) => [...fields.filter(field => !field.value && field.profile_source && raceNeeds(field.field_id)).map(field => field.label), ...requiredRaceFiles.filter(kind => !files.includes(kind)).map(kind => raceFileLabels[kind])];
 const memberRaceFiles = async (db, memberId) => (await sql(db, "SELECT kind FROM member_race_attachments WHERE member_id=? AND status='active'", memberId).all()).results.map(row => row.kind);
 // 本人的資料齊全程度，供活動報名頁顯示；報名時另由 requireRaceReady() 把關。

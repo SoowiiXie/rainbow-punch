@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { seedSql, cleanupSql, objectsSql, previewSql, syntheticId, passwordHashOf } from '../scripts/synthetic/members.mjs';
 import { demoImages, homeDemoSql, homeDemoClearSql, homeDemoObjectsSql } from '../scripts/synthetic/home-demo.mjs';
+import { completeRaceData } from './race-ready.mjs';
 import { demoImage } from '../scripts/synthetic/covers.mjs';
 
 const RealDate = Date;
@@ -126,7 +127,8 @@ const trip = titled('兩天一夜隊遊');
 const join = async (activity, status, option) => { const { activity: current } = await data(me, '/api/activities/' + activity.id); await data(me, '/api/me/activities/' + activity.id + '/registration', { status, version: current.my_version, ...(option ? { fee_option_id: option.id, fee_amount: option.amount } : {}) }, 'PUT'); view = await home(); entries = await calendar(); return [view.fees.total, view.pending_races, entries.some(item => item.key === 'activity:' + activity.id)]; };
 assert.deepEqual(await join(trip, 'joined', trip.fee.options.find(item => item.amount === 2400)), [3200, 2, true], '四人房 2,400 並進入行事曆');
 assert.deepEqual(await join(trip, 'declined'), [800, 2, false]);
-assert.deepEqual((await data(me, '/api/activities/' + titled('春季龍舟錦標賽').id)).activity.race.missing, [], '001 參賽資料齊全');
+assert.deepEqual((await data(me, '/api/activities/' + titled('春季龍舟錦標賽').id)).activity.race.missing, ['居住地址', '身分證件正面', '身分證件反面'], '001 有證號與選手證照片，報名前還要補地址與證件');
+completeRaceData(db, "id='" + db.prepare("SELECT member_id FROM accounts WHERE username='syn-member-001'").get().member_id + "'");
 const race = titled('春季龍舟錦標賽');
 assert.deepEqual((await join(race, 'joined', race.fee.options[0])).slice(0, 2), [1300, 1], '賽事報名後待確認減一');
 await join(race, 'declined');
@@ -187,7 +189,7 @@ if (!existing) {
   assert.deepEqual(await signUp(trip.id, { status: 'joined', fee_option_id: plan.id, fee_amount: plan.amount }), [3, 1000 + plan.amount, 1]);
   // 報名賽事要先有完整參賽資料。
   db.exec("INSERT INTO member_profiles(member_id,contact,created_at,updated_at) VALUES ('real-1','','t','t') ON CONFLICT DO NOTHING; UPDATE member_profiles SET contact='0000000009',nationality='TW',sex='male',birthday='1990-01-01',emergency_contact_name='合成',emergency_contact_phone='0000000008' WHERE member_id='real-1'");
-  db.exec("INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('real-photo','real-1','race-attachments/real','p.png','image/png',9,'t','t','t')");
+  completeRaceData(db, "id='real-1'");
   assert.deepEqual(await signUp(race.id, { status: 'joined', fee_option_id: raceFee.id, fee_amount: raceFee.amount }), [4, 1000 + plan.amount + raceFee.amount, 1], '賽事');
   assert.deepEqual(await signUp(race.id, { status: 'declined' }), [3, 1000 + plan.amount, 1]);
   const gearId = 'ffff2026-0006-4000-8013-000000000907', [shirt] = (await data(person, '/api/activities/' + gearId)).activity.fee.items;

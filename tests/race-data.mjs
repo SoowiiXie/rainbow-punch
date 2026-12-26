@@ -157,7 +157,7 @@ const enrolled = member => all('SELECT r.name FROM race_entries e JOIN race_even
 const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()).result;
 const refused = await reply('two', spring, 'joined', 400);
-assert.equal(refused.error, '報名賽事前請先補齊：姓名、國籍、生理性別、聯絡電話、緊急聯絡人、緊急聯絡人電話、生日、選手證照片。', '證號、地址與證件照片尚未開放收集，不列入');
+assert.equal(refused.error, '報名賽事前請先補齊：姓名、國籍、生理性別、身分證字號／居留證號碼、聯絡電話、緊急聯絡人、緊急聯絡人電話、生日、居住地址、選手證照片、身分證件正面、身分證件反面。', '參賽前個人資料要全部填完');
 await call('race', '/api/admin/races/' + spring.race_id + '/entries', 400, { member_id: 'm2' });
 await call('race', '/api/admin/races/' + spring.race_id + '/entries', 400, { member_ids: ['m1', 'm2'], known_ids: [] });
 await call('race', admin + '/' + spring.id + '/registrations', 400, { member_id: 'm2', status: 'joined', version: 0 }, 'PUT');
@@ -184,11 +184,11 @@ await retain('one', 'all');
 assert.match((await patch('one', { nationality: '' }, 409)).error, /春季賽、夏季賽/);
 for (const key of ['name', 'sex', 'birthday', 'emergency_contact_name']) await patch('one', { [key]: '' }, 409);
 await patch('one', { nationality: 'TW', birthday: '1990-02-04' });
-await patch('one', { address: '' }); // 非必要欄位可以留空
-await patch('one', { address: secret.address });
+await patch('one', { address: '' }, 409);
 await call('one', '/api/me/photo/' + mine.photo.id, 409, undefined, 'DELETE');
 await upload('one', 'athlete');
-await call('one', '/api/me/photo/' + (await me('one')).id_back.id, 200, undefined, 'DELETE'); // 尚未要求的證件可自行刪除
+await call('one', '/api/me/photo/' + (await me('one')).id_back.id, 200, undefined, 'DELETE'); // 證件照片隨時可刪，刪了列為缺件
+assert.deepEqual((await call('one', '/api/activities/' + spring.id)).activity.race.missing, ['身分證件反面']);
 await upload('one', 'id_back');
 for (const scope of ['files', 'all']) assert.match((await clear('one', scope, 409)).error, /春季賽、夏季賽/);
 await clear('one', 'nope', 400);
@@ -208,22 +208,22 @@ assert.equal(raceFields('m3')[2], 'female');
 db.prepare('DELETE FROM race_entries WHERE id=?').run(uuid(800));
 beforeBatch = () => db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'m3','t','t')").run(uuid(800), loose);
 await clear('three', 'all', 409);
-assert.deepEqual([active('m3'), raceFields('m3')[0], row("SELECT race_data_clear_due_at d FROM member_profiles WHERE member_id='m3'").d], [['athlete'], '合成姓名', null], '清除同時報名：資料不會消失');
+assert.deepEqual([active('m3'), raceFields('m3')[0], row("SELECT race_data_clear_due_at d FROM member_profiles WHERE member_id='m3'").d], [['athlete', 'id_back', 'id_front'], '合成姓名', null], '清除同時報名：資料不會消失');
 db.prepare('DELETE FROM race_entries WHERE id=?').run(uuid(800));
 
-// ---- 權限：地址與證件附件不擴大可見範圍 ----
+// ---- 權限：單場賽務只看得到該場需要的資料 ----
 await call('race', '/api/admin/races/' + spring.race_id + '/entries/' + row('SELECT id FROM race_entries WHERE race_id=?', spring.race_id).id, 200, { group_name: '公開組', version: 1 }, 'PATCH');
 const listOf = async (actor, id = spring.race_id) => (await call(actor, '/api/admin/races/' + id + '/entries')).entries;
 const kinds = entry => entry.attachments.map(item => item.kind).sort();
 let [entry] = await listOf('race');
 assert.deepEqual([kinds(entry), entry.fields.find(field => field.field_id === 'address').value, entry.clears_data], [['athlete', 'id_back', 'id_front'], '•••••', false], '還有另一場待送件，這場送件不會清除');
 const [limited] = await listOf('officer');
-assert.deepEqual([kinds(limited), limited.fields.find(field => field.field_id === 'address').value], [['athlete'], null], '單場賽務看不到尚未開放收集的證件與地址');
+assert.deepEqual([kinds(limited), limited.fields.find(field => field.field_id === 'address').value], [['athlete', 'id_back', 'id_front'], '•••••'], '單場賽務看得到該場需要的證件，名單上地址遮罩');
 for (const list of [entry, limited]) assert.doesNotMatch(JSON.stringify(list), new RegExp(secret.address + '|' + secret.national));
 const front = (await me('one')).id_front.id;
-await call('officer', '/api/admin/races/' + spring.race_id + '/attachments/' + front, 404);
-await call('officer', '/api/admin/races/' + spring.race_id + '/attachments/' + front, 404, undefined, 'DELETE');
-assert.ok(!(await call('officer', '/api/admin/races/' + spring.race_id + '/entries/' + entry.id + '/attachments')).attachments.some(item => item.id === front));
+await call('officer', '/api/admin/races/' + spring.race_id + '/attachments/' + front);
+await call('officer', '/api/admin/races/' + summer.race_id + '/attachments/' + front, 403);
+assert.ok((await call('officer', '/api/admin/races/' + spring.race_id + '/entries/' + entry.id + '/attachments')).attachments.some(item => item.id === front));
 await call('race', '/api/admin/races/' + spring.race_id + '/attachments/' + front);
 for (const path of ['', '/attachments/' + front]) await call('one', '/api/admin/member-profiles/m1' + path, 403);
 // 全體幹部可在隊員清單查看，但不能修改或刪除。
@@ -235,7 +235,7 @@ for (const actor of ['activity', 'finance', 'members', 'coach', 'officer']) {
 for (const actor of ['members', 'coach']) assert.doesNotMatch(JSON.stringify(await call(actor, '/api/admin/member-profiles')), /nationality|"sex"|address|birthday|national_id/);
 const memberList = JSON.stringify(await call('race', '/api/admin/member-profiles'));
 assert.ok(memberList.includes('"has_address":true') && !memberList.includes(secret.address), '清單只回報地址有無');
-assert.deepEqual([(await call('race', '/api/admin/races/' + spring.race_id + '/export')).includes(secret.address), (await call('officer', '/api/admin/races/' + spring.race_id + '/export')).includes(secret.address)], [true, false]);
+assert.deepEqual([(await call('race', '/api/admin/races/' + spring.race_id + '/export')).includes(secret.address), (await call('officer', '/api/admin/races/' + spring.race_id + '/export')).includes(secret.address)], [true, true]);
 assert.match(await call('race', '/api/admin/races/' + spring.race_id + '/export'), /"台灣","男"/);
 for (const [name, args] of [['race_query', { section: 'entries', race_id: spring.race_id }], ['site_query', { section: 'members' }], ['site_export', { action: 'download' }]]) {
   assert.doesNotMatch(JSON.stringify(await mcp(name, args)), new RegExp([secret.address, secret.national, secret.phone, secret.name + '\\.png', 'nationality\\\\*":'].join('|')), name);
@@ -299,9 +299,9 @@ db.exec('UPDATE sessions SET expires_at=9999999999999');
 for (const path of ['/api/me', '/api/me/home', '/api/me/training', '/api/me/boats', '/api/me/calendar?from=2027-01-01&to=2027-03-01', '/api/fees']) await call('one', path);
 await patch('one', { weight: '61' });
 const autumn = await race('秋季賽');
-assert.match((await reply('one', autumn, 'joined', 400)).error, /補齊：姓名、國籍、生理性別、生日、選手證照片。/, '聯絡資料仍在');
+assert.match((await reply('one', autumn, 'joined', 400)).error, /補齊：姓名、國籍、生理性別、身分證字號／居留證號碼、生日、居住地址、選手證照片、身分證件正面、身分證件反面。/, '聯絡資料仍在');
 await patch('one', { ...identity });
-await upload('one');
+for (const kind of ['athlete', 'id_front', 'id_back']) await upload('one', kind);
 await reply('one', autumn, 'joined');
 await patch('one', { sex: '' }, 409);
 await cron();
@@ -316,21 +316,21 @@ await upload('three', 'id_front');
 await retain('two', 'keep');
 for (const name of ['two', 'three', 'four']) await reply(name, autumn, 'joined');
 assert.equal((await submit('race', autumn, ['m2', 'm3', 'm4'])).clearing, 1, '批次送件，只有選擇清除的人會清除');
-assert.deepEqual([active('m2'), active('m3'), active('m4')], [['athlete'], [], ['athlete']], '選擇保留或還沒選擇的都保留');
+assert.deepEqual([active('m2'), active('m3'), active('m4')], [['athlete', 'id_back', 'id_front'], [], ['athlete', 'id_back', 'id_front']], '選擇保留或還沒選擇的都保留');
 assert.deepEqual(raceFields('m3').slice(0, 4), ['合成姓名', 'TW', 'female', '1990-01-01'], '只清附件，文字資料保留');
 // 選擇清除但沒有待送件賽事時不會立即清除，等下一次送件或取消，或本人按立即清除。
 await retain('four', 'all');
 await cron();
-assert.deepEqual(active('m4'), ['athlete']);
+assert.deepEqual(active('m4'), ['athlete', 'id_back', 'id_front']);
 // 沒報名過、只回覆不參加，不算取消，不會清除。
 await reply('four', await race('不參加的比賽'), 'declined');
-assert.deepEqual(active('m4'), ['athlete']);
+assert.deepEqual(active('m4'), ['athlete', 'id_back', 'id_front']);
 // 清除作業在執行前中斷：排程接手。中途又報名則取消這次清除。
 db.exec("UPDATE member_profiles SET race_data_clear_scope='all',race_data_clear_due_at='t' WHERE member_id IN ('m2','m4')");
 db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'m2','t','t')").run(uuid(801), loose);
 assert.equal((await me('four')).race_data.clearing, true);
 await cron();
-assert.deepEqual([raceFields('m2')[0], active('m2'), raceFields('m4')[0], active('m4')], ['合成姓名', ['athlete'], '', []]);
+assert.deepEqual([raceFields('m2')[0], active('m2'), raceFields('m4')[0], active('m4')], ['合成姓名', ['athlete', 'id_back', 'id_front'], '', []]);
 assert.equal(row('SELECT count(*) n FROM member_profiles WHERE race_data_clear_due_at IS NOT NULL').n, 0);
 // 手動清除：沒有待送件即可執行；版本不符不執行。
 await call('three', '/api/me/race-data/clear', 409, { scope: 'all', profile_version: 1 });
@@ -358,11 +358,10 @@ for (const value of [secret.name, secret.national, secret.address, secret.phone,
 assert.deepEqual([raceFields('old')[0], active('old'), files.has('old-key')], ['舊隊員', ['athlete'], true], '沒有選擇的既有隊員完全不受影響');
 assert.deepEqual(all('PRAGMA foreign_key_check'), []);
 
-// ---- 政策定案後開啟收集：同一份設定同時影響檢查、頁面說明與單場賽務可見範圍 ----
-const collecting = await load(bundle.replace('const raceCollects = { national_id: false, address: false, id_front: false, id_back: false };', 'const raceCollects = { national_id: true, address: true, id_front: true, id_back: true };'));
-db.prepare('DELETE FROM race_entries WHERE id=?').run(uuid(801));
-const strict = await call('race', '/api/admin/races/' + loose + '/entries', 400, { member_id: 'm2' }, 'POST', { app: collecting });
-assert.match(strict.error, /缺身分證字號／居留證號碼、居住地址、身分證件正面、身分證件反面/);
-await call('race', '/api/admin/races/' + loose + '/entries', 201, { member_id: 'm2' });
+// ---- 證號、地址與證件是參賽必填；同一份設定改成 false 就只剩選填 ----
+const optional = await load(bundle.replace('const raceCollects = { national_id: true, address: true, id_front: true, id_back: true };', 'const raceCollects = { national_id: false, address: false, id_front: false, id_back: false };'));
+db.exec("DELETE FROM race_entries WHERE member_id='m2'; UPDATE member_profiles SET address=NULL WHERE member_id='m2'; DELETE FROM member_race_attachments WHERE member_id='m2' AND kind='id_back'");
+assert.match((await call('race', '/api/admin/races/' + loose + '/entries', 400, { member_id: 'm2' })).error, /缺居住地址、身分證件反面/);
+await call('race', '/api/admin/races/' + loose + '/entries', 201, { member_id: 'm2' }, 'POST', { app: optional });
 
 console.log('通過：報名前資料檢查（本人、幹部、批次、MCP）與不產生應收、國籍等新欄位、證件附件與權限、個別與批次送件、多場同時報名、依選擇清除與保留、手動清除、報名／編輯／清除競態、R2 失敗重試、歷史資料不受影響與稽核。');

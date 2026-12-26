@@ -200,12 +200,12 @@ const half = entries.slice(0, Math.min(200, Math.floor(people / 2))).map(({ id, 
 storageDown = true;
 const submitted = await timed(`${half.length} 人送件並清除`, () => all(['events', 'events'], actor => request(actor, '/api/admin/races/' + race + '/submissions', { method: 'PUT', body: { submitted: true, entries: half } })));
 assert.equal(count('race_entries', "race_id=? AND processing_status='confirmed'", race), half.length, JSON.stringify(submitted.map(({ status, data }) => [status, data.error])));
-assert.deepEqual([count('race_file_deletions'), files.size, count('member_profiles', 'birthday IS NULL')], [half.length, people, half.length], 'R2 失敗時留下待刪紀錄，尚未送件的人不受影響');
+assert.deepEqual([count('race_file_deletions'), files.size, count('member_profiles', 'birthday IS NULL')], [half.length * 3, people * 3, half.length], 'R2 失敗時留下待刪紀錄，尚未送件的人不受影響');
 storageDown = false;
 const jobs = [], cron = { queries: 0 };
 await scope.run(cron, async () => { await worker.scheduled({}, env, { waitUntil: job => jobs.push(job) }); await Promise.all(jobs); });
 assert.ok(cron.queries <= queryLimit);
-assert.deepEqual([count('race_file_deletions'), files.size], [0, people - half.length], '排程補刪，不留下私人檔案');
+assert.deepEqual([count('race_file_deletions'), files.size], [0, (people - half.length) * 3], '排程補刪，不留下私人檔案');
 
 // ---- 撤權競態：讀取後、寫入前失去權限，寫入不成立 ----
 const revoke = name => { db.prepare('UPDATE accounts SET auth_version=auth_version+1 WHERE id=?').run(ids.get(name)); };

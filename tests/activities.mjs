@@ -230,16 +230,16 @@ const consistent = label => {
   return joined.map(item => item.member_id);
 };
 assert.deepEqual(consistent('連結後'), ['m1', 'm2', 'm4']);
-// 本人：缺件不能報名，補齊後才行；不要求證號，也不要求選組別。
+// 本人：缺件不能報名，補齊後才行；不要求選組別。
 let view = (await call('three', '/api/activities/' + regatta.id, 200)).activity;
-assert.deepEqual({ ...view.race, ready: view.race.ready.map(item => item.label) }, { submitted: false, ready: ['姓名', '國籍', '生理性別', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '選手證照片'], missing: [] });
-assert.doesNotMatch(JSON.stringify(view), new RegExp(secret.phone + '|' + secret.name + '|證號|組別'));
+assert.deepEqual({ ...view.race, ready: view.race.ready.map(item => item.label) }, { submitted: false, ready: ['姓名', '國籍', '生理性別', '身分證字號／居留證號碼', '聯絡電話', '緊急聯絡人', '緊急聯絡人電話', '生日', '居住地址', '選手證照片', '身分證件正面', '身分證件反面'], missing: [] });
+assert.doesNotMatch(JSON.stringify(view), new RegExp(secret.phone + '|' + secret.name + '|組別'));
 await reply('four', 200, regatta.id, 'declined', 1);
-assert.match((await reply('four', 400, regatta.id, 'joined', 2)).error, /補齊：聯絡電話、選手證照片。/);
+assert.match((await reply('four', 400, regatta.id, 'joined', 2)).error, /補齊：聯絡電話、選手證照片、身分證件正面、身分證件反面。/);
 assert.deepEqual(consistent('缺件未報名'), ['m1', 'm2']);
 // 只缺照片也不能報名（2026/12/23 起）；補上後才成立。
 db.exec("UPDATE member_profiles SET contact='0900' WHERE member_id='m4'");
-assert.deepEqual((await call('four', '/api/activities/' + regatta.id, 200)).activity.race.missing, ['選手證照片']);
+assert.deepEqual((await call('four', '/api/activities/' + regatta.id, 200)).activity.race.missing, ['選手證照片', '身分證件正面', '身分證件反面']);
 await reply('four', 400, regatta.id, 'joined', 2);
 completeRaceData(db, "id='m4'");
 await reply('four', 200, regatta.id, 'joined', 2);

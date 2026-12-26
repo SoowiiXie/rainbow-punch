@@ -209,8 +209,8 @@ db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at)
 db.prepare("INSERT INTO member_profiles(member_id,contact,national_id,created_at,updated_at) VALUES ('m1','0900111222','A100000000','t','t')").run();
 let personal = await reminders(member);
 assert.deepEqual(personal.reminders.map(item => item.key), ['fees', 'races']);
-assert.match(personal.reminders[1].items[0], /^合成賽事：尚缺.*選手證照片$/);
-assert.doesNotMatch(JSON.stringify(personal), /0900111222|A100000000|證號|證件|他人費用/);
+assert.match(personal.reminders[1].items[0], /^合成賽事：尚缺.*選手證照片、身分證件正面、身分證件反面$/);
+assert.doesNotMatch(JSON.stringify(personal), /0900111222|A100000000|證號|他人費用/);
 assert.deepEqual((await reminders(plain)).reminders.map(item => item.items), [['他人費用：NT$ 500']], '各自只看到自己的提醒');
 // 停用隊員保留登入與歷史資料。
 db.exec("UPDATE dispatch_members SET active=0 WHERE id='m1'");

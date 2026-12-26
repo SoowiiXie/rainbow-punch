@@ -119,7 +119,7 @@ assert.deepEqual((await reminders(as.one)).map(item => item.key), ['races'], '00
 const two = await reminders(as.two);
 assert.deepEqual(two.map(item => item.key), ['training', 'fees', 'races']);
 assert.match(JSON.stringify(two), /年度隊費：NT\$ 1,200/);
-assert.doesNotMatch(JSON.stringify(two), /證號|身分證|停用項目|自願/);
+assert.doesNotMatch(JSON.stringify(two), /[A-Z][12]\d{8}|停用項目|自願/);
 assert.equal((await data(as.two, '/api/me/races')).races.length, 2);
 assert.equal((await data(as.two, '/api/fees')).items.length, 2);
 assert.equal((await data(as.paused, '/api/fees')).registration_enabled, false, '停用隊員不能登記');

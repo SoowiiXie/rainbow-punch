@@ -57,8 +57,7 @@ ${input('emergency_contact_phone', t('common.emergency_contact_phone') + optiona
 ${select('nationality', t('common.nationality'), member.nationality, nationalities(), need(needed('nationality')))}
 ${select('sex', t('common.sex'), member.sex, [['male', t('common.male')], ['female', t('common.female')]], need(needed('sex')))}
 ${input('birthday', t('members.date_birth'), member.birthday, 'type="date" autocomplete="bday" ' + need(needed('birthday')))}`;
-  // 個資告知與賽事需求定案前（raceCollects），證號、地址與證件都只是選填。
-  const identityNote = () => Object.values(raceCollects).some(Boolean) ? '' : '<p><small>' + t('members.dont_need_enter_id_number_for') + '</small></p>';
+  const identityNote = () => Object.values(raceCollects).some(Boolean) ? '<p><small>' + t('members.identity_needed_for_races') + '</small></p>' : '';
   const identityFields = member => `${identityNote()}
 ${input('national_id', t('common.national_id_arc_number') + optional, member.national_id, 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
 ${input('address', t('common.address') + optional, member.address, 'maxlength="300" autocomplete="street-address"')}`;

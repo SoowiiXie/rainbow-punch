@@ -10,8 +10,8 @@
   "preview_urls": false,
   "vars": {
     "RP_CLOUDFLARE_HOSTED": "1",
-    // 填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表關閉。目前是試用版。
-    "RP_PRIVACY_NOTICE": "2026-12-trial-6",
+    // 填入 modules/members/privacy-notice.js 的版本才會開放註冊；空白代表關閉。
+    "RP_PRIVACY_NOTICE": "2026-12-27",
     // invite：只開放持有效註冊連結（後台產生，全隊共用）或個人認領連結的人；open：開放所有人，Grinder 會自動退回指定帳號。
     "RP_REGISTRATION": "invite",
     "LINE_LOGIN_CHANNEL_ID": "2013335477",

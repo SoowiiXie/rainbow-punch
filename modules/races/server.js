@@ -68,7 +68,7 @@ async function raceFieldApi(request, db, method, raceId, fieldId, account) {
   return json({ fields: raceFieldViews(race) });
 }
 
-// 單場賽務指派者只看得到該場需要的資料：地址與證件附件在 raceCollects 開放收集前，只有 race 權限與超管可看；證號依 2026/12/22 同意的範圍。
+// 單場賽務指派者只看得到該場需要的資料：地址與證件附件依 raceCollects，關閉時只有 race 權限與超管可看。
 const canSeeRaceItem = (account, id) => can(account, 'race') || id === 'national_id' || raceNeeds(id);
 const raceSubmitted = entry => entry.processing_status === 'confirmed';
 

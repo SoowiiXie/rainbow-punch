@@ -90,6 +90,9 @@ function raceGroupInput(entry, groups) {
 
 const raceFieldText = ({ field_id, value }) => value === null ? t('races.not_filled_in') : field_id === 'nationality' ? nationalityName(value, i18nLanguage()) : field_id === 'sex' ? { male: t('common.male'), female: t('common.female') }[value] ?? value : value;
 
+// 名單上還缺的欄位與證件照片；選手證照片另有提示。
+const raceEntryMissing = entry => [...entry.missing, ...[['id_front', t('common.id_front')], ['id_back', t('common.id_back')]].filter(([kind]) => raceCollects[kind] && !entry.attachments?.some(item => item.kind === kind)).map(([, label]) => label)];
+
 async function showRaceEntries(raceId = session.raceEntryRaceId) {
   const panel = document.querySelector('#panel');
   const race = session.races.find(item => item.id === raceId);
@@ -108,7 +111,7 @@ ${race?.activity_id ? '<p>' + t('races.members_can_register_for_race_themselves'
 <div class="admin-actions"><button class="subtle" type="button" data-action="select-unsubmitted">${t('races.select_all_unsubmitted')}</button><button type="button" data-action="mark-submitted">${t('races.mark_submitted')}</button><button class="subtle" type="button" data-action="unmark-submitted">${t('races.unmark_submitted')}</button></div><ul class="admin-list">${entries.map(entry => `<li>
 <strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong>
 <label class="check"><input type="checkbox" data-submission="${esc(entry.id)}">${entry.submitted ? t('races.submitted_at', { time: i18nDateTime(entry.submitted_at) }) : t('races.not_submitted')}</label>
-<p>${entry.submitted ? '' : entry.missing.length ? t('races.incomplete_missing_missing', { missing: esc(entry.missing.join(punct.list)) }) : t('races.all_required_fields_complete')}${entry.submitted || entry.attachments?.some(item => item.kind === 'athlete') ? '' : ' ' + t('races.no_race_photo')}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
+<p>${entry.submitted ? '' : raceEntryMissing(entry).length ? t('races.incomplete_missing_missing', { missing: esc(raceEntryMissing(entry).join(punct.list)) }) : t('races.all_required_fields_complete')}${entry.submitted || entry.attachments?.some(item => item.kind === 'athlete') ? '' : ' ' + t('races.no_race_photo')}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
 <p>${t('races.saved_details')}${[[t('common.phone'), entry.profile.contact], [t('common.emergency_contact'), entry.profile.emergency_contact_name], [t('common.emergency_contact_phone'), entry.profile.emergency_contact_phone], [t('common.date_birth'), entry.profile.birthday]].map(([label, value]) => label + ' ' + (value ? t('races.yes') : t('common.not_filled_in'))).join(' · ')}</p>
 ${entry.fields.filter(field => field.field_id !== 'group_name').map(field => `<p>${esc(field.label)}${punct.colon}${esc(raceFieldText(field))}</p>`).join('')}
 <form class="admin-form" data-form="race-entry-group" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}"><label>${t('races.race_division_chosen_by_staff_race_group_input', { race_group_input: raceGroupInput(entry, groups ?? []) })}${!entry.group_name && entry.previous_group ? `<small>${t('races.registered_again_previous_division_previous_grou', { previous_group: esc(entry.previous_group) })}</small>` : ''}</label></form>
