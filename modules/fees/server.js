@@ -1,4 +1,4 @@
-// 後台繳費功能需要 finance 權限；唯一例外是 /status，全體幹部看得到誰還沒繳（阿水 2026/12/27 決定）。
+// 後台繳費功能需要 finance 權限；唯一例外是 /status，全體幹部都能讀取誰還沒繳（阿水 2026/12/27 決定）；目前刻意不做介面，留給日後適合展示的地方。
 function feeAmount(value, optional = false) {
   if (optional && value === null) return null;
   requireValue(Number.isSafeInteger(value) && value >= 0, 400, msg('fees.amount_due_must_whole_number_nt'));

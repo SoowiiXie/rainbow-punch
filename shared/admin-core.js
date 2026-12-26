@@ -216,8 +216,7 @@ function adminTabs(account) {
     [allowed('administration'), ['river', t('admin.cameras'), 'M3 6h12v12H3zM15 10l6-3v10l-6-3']],
     [allowed('activity', 'race') || account.raceOfficer, ['activities', t('common.activity_management'), 'M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Zm10-3v2m0 3v2m0 3v2']],
     [allowed('race') || account.raceOfficer, ['races', t('admin.races'), 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5']],
-    // 財務權限可管理；其他幹部只看得到誰還沒繳。
-    [true, ['fees', t('admin.payments'), 'M4 6h16v12H4zM4 10h16M8 14h4']],
+    [allowed('finance'), ['fees', t('admin.payments'), 'M4 6h16v12H4zM4 10h16M8 14h4']],
     [allowed('member_management'), ['members', t('common.member_records'), 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],
     [true, ['member-list', t('common.member_list'), 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
     [allowed(), ['accounts', t('common.accounts_permissions'), 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2']],

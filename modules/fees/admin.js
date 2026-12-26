@@ -37,15 +37,7 @@ function editFeeMethod(m={}) {
   if (target) target.innerHTML = m.id ? '<h2>' + t('fees.edit_payment_method') + '</h2>' + feeMethodForm(m) : adminAdd(t('common.add_payment_method'), feeMethodForm());
   target?.scrollIntoView({block:'nearest'});
 }
-// 沒有財務權限的幹部：只看得到誰還沒繳。
-async function showFeeStatus() {
-  const panel = document.querySelector('#panel');
-  const {items} = await api('/admin/fees/status');
-  if (!panel.isConnected || session.tab !== 'fees') return;
-  panel.innerHTML = `<section class="admin-card"><h2>${t('fees.status_title')}</h2><p><small>${t('fees.status_note')}</small></p>${items.length ? items.map(item=>`<details class="member-optional"><summary>${esc(item.name)}${punct.pipe}${item.unpaid.length ? t('fees.status_unpaid', { count: item.unpaid.length, total: item.member_count }) : t('fees.status_all_paid')}</summary>${item.unpaid.length ? `<ul class="admin-list">${item.unpaid.map(m=>`<li>${esc(feeMemberLabel(m))}${punct.pipe}${feeMoney(m.due)}</li>`).join('')}</ul>` : ''}</details>`).join('') : '<p>' + t('fees.status_none') + '</p>'}</section>`;
-}
 async function showFees() {
-  if (!can('finance')) return showFeeStatus();
   const panel = document.querySelector('#panel');
   const [{items,registration_enabled},{methods},{seasons}] = await Promise.all([api('/admin/fees'),api('/admin/fees/methods'),api('/admin/fees/seasons')]);
   if (!panel.isConnected || session.tab !== 'fees') return;
