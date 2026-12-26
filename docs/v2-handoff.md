@@ -270,7 +270,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 
 **GPT 後續紀錄（2026/12/24）**：正式 MCP 第 49 項新增隱藏隊內合成公告、讀回可見範圍、依版本刪除並確認零筆，已通過（見驗收清單）。站主自行操作仍待驗。0042 新增的公告 `end_date`（12/25 起新增未帶時預設不自動下架，不再是一個月），以及 12/24 新增的船次 `gatherAt`、`warmupAt`，當時仍待同步至 Sites 與外掛；其餘既有 12 項工具不需要重做。
 
-**GPT 後續紀錄（2026/12/26）**：既有 [Sites 轉接站](https://rainbow-punch.shapedfrond3.chatgpt.site) v40 已發布成功（Sites 原始碼 `ec5617eeec85d18f141f6e91c0f40ce548218d8c`），保留相同私人外掛、12 項工具、站主授權、正式端簽章及 1.0 展示版。同步公告 `end_date`、船次 `gatherAt`／`warmupAt`（手動管理與匯入），並補充隊員暱稱規則；`audience` 僅保留向下相容、正式站忽略。未新增 Skill（既有外掛沒有獨立 Skill），未變更正式站業務規則或備份。`npm run build`、`npm run validate`、`npm run test:relay` 均通過；以合成資料／模擬上游核對新增欄位、簽章與拒絕不合法輸入；正式發布 `has_mcp=true`、原私人外掛 `site_query overview` 成功。此對話仍快取舊工具 schema；新對話的參數可見性與正式端新欄位操作待驗，未對正式 D1／R2 做測試寫入。Sites 原始碼由既有 Sites Git 儲存庫保管，正式 GitHub 僅記錄交接，不另建儲存庫。
+**GPT 後續紀錄（2026/12/26）**：既有 [Sites 轉接站](https://rainbow-punch.shapedfrond3.chatgpt.site) v40 已發布成功（Sites 原始碼 `ec5617eeec85d18f141f6e91c0f40ce548218d8c`），保留相同私人外掛、12 項工具、站主授權、正式端簽章及 1.0 展示版。同步公告 `end_date`、船次 `gatherAt`／`warmupAt`（手動管理與匯入），並補充隊員暱稱規則；`audience` 僅保留向下相容、正式站忽略。未新增 Skill（既有外掛沒有獨立 Skill），未變更正式站業務規則或備份。`npm run build`、`npm run validate`、`npm run test:relay` 均通過；以合成資料／模擬上游核對新增欄位、簽章與拒絕不合法輸入；正式發布 `has_mcp=true`、原私人外掛 `site_query overview` 成功。額度恢復後重新取得工具契約，確認三項新欄位及暱稱說明已出現在原私人外掛；正式外掛 `dispatch_import` 合成資料唯讀 preview 驗證正常集合與暖身時間通過、暖身早於集合回 400；未對正式 D1／R2 做測試寫入。公告期限與暱稱正式寫入待實際使用驗證。Sites 原始碼由既有 Sites Git 儲存庫保管，正式 GitHub 僅記錄交接，不另建儲存庫。
 
 ### 工具對照
 
@@ -299,7 +299,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 | 7-13 | `member_manage`、`dispatch_manage`、`dispatch_import` 一次請求處理不完時，未處理的項目回 `status: 429`、`unprocessed: true`。**請只把這些項目再送一次**；建議外掛說明寫「隊員每次 15 位以內、船次每次 8 艘以內」 |
 | 權限 | MCP 只限站主，不適用一般幹部權限 |
 
-正式 MCP 查詢、合成公告新增與刪除已於 12/24 驗證（[驗收清單](v2-acceptance-checklist.md) 第 49 項）；12/26 已同步並以合成資料驗證 `end_date`、`gatherAt` 與 `warmupAt` 轉接；新對話工具參數可見性、正式端新欄位操作與站主自行操作另待驗。
+正式 MCP 查詢、合成公告新增與刪除已於 12/24 驗證（[驗收清單](v2-acceptance-checklist.md) 第 49 項）；12/26 已同步並以合成資料驗證 `end_date`、`gatherAt` 與 `warmupAt` 轉接；外掛新參數可見性與船次正式唯讀預覽已驗證；公告期限、暱稱及船次實際寫入與站主自行操作另待驗。
 
 ## 公測前必須處理
 
