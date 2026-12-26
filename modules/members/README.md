@@ -67,7 +67,7 @@
 5. 本人可隨時按「立即清除」（`POST /api/me/race-data/clear`）。還有待送件賽事時拒絕並列出賽事，請本人先取消報名或聯絡賽務。
 6. 待送件期間，必要欄位與選手證照片可以更正或換檔，不能改成空白或刪除；幹部修改也相同。
 
-保留的內容：帳號、LINE 登入、編號、暱稱、LINE ID、Instagram、體重、槳側、聯絡電話、緊急聯絡人、賽務備註，以及參賽、出席、排船、繳費與稽核紀錄。清除不刪除 `member_profiles` 整筆。
+保留的內容：帳號、LINE 登入、編號、暱稱、LINE ID、Instagram、體重、槳側、聯絡電話、緊急聯絡人、賽務備註，以及參賽、出席、排船、繳費與稽核紀錄。清除不刪除 `member_profiles` 整筆。清除時一併清掉舊欄位複本：0017 拆分前的合併 `emergency_contact` 與 0029 前的 `social_type`／`social_account`（2026/12/26 補上）。
 
 **檔案刪除**：附件標記刪除時，物件名稱同時寫入 `race_file_deletions`；R2 真的刪除成功才移除該列。失敗會累計 `attempts` 並由排程重試，畫面顯示「還有幾個檔案尚未刪除」，不會顯示已全部清除。查詢未完成的項目：`SELECT count(*), max(attempts) FROM race_file_deletions`。清除會連同舊表 `race_attachments` 的檔案一起處理，檔名也會移除。
 
