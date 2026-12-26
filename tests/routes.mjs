@@ -216,7 +216,7 @@ assert.ok(!JSON.stringify(await call('rower', '/api/routes')).includes('boat_id'
 db.exec('DELETE FROM row_routes'); clearLimits();
 const season = (id, name, from, to, status) => db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,?,?,?,'{}','t','t')").run(id, name, from, to, status);
 const day = (seasonId, date, status = 'scheduled') => db.prepare("INSERT INTO practice_days(id,season_id,practice_date,status,closes_at,created_at,updated_at) VALUES (?,?,?,?,'t','t','t')").run('day-' + date, seasonId, date, status);
-season('old', '合成上一季', '2026-11-01', '2026-12-31', 'closed'); season('now', '合成本季', '2027-01-01', '2027-03-31', 'active'); season('draft', '合成草稿', '2027-01-01', '2027-06-30', 'draft');
+season('old', '合成上一季', '2026-11-01', '2026-12-31', 'closed'); season('now', '合成本季', '2027-01-01', '2027-03-31', 'active'); season('draft', '合成已結束', '2027-01-01', '2027-06-30', 'closed');
 day('old', '2026-12-27'); day('now', '2027-01-02'); day('now', '2027-01-03', 'cancelled'); day('now', '2027-01-09');
 const row = async (date, label, legs, time = '06:30') => (await call('rower', '/api/routes', 201, { date, label, started_at: `${date}T${time}:00+08:00`, points: steady(legs) })).distance_m;
 assert.deepEqual((await call('other', '/api/routes')).season, { name: '合成本季', distance_m: 0 });

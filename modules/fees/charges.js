@@ -29,7 +29,7 @@ const activityCharges = 'SELECT f.fee_id,g.member_id,CASE WHEN f.mode=\'priced\'
 // 有效參加意願日數：填「參加」且練習未取消。
 const seasonFeeDays = (season, member) => `(SELECT count(*) FROM practice_days d JOIN practice_intentions i ON i.practice_day_id=d.id AND i.member_id=${member} AND i.response='yes' WHERE d.season_id=${season} AND d.status='scheduled')`;
 // 暫定公式：min(有效參加意願日數 × 每日費率, 賽季上限)。全隊普通練習每天只有一筆 practice_days，二刷不會重複計算。rule 供預覽時代入尚未儲存的設定。
-const seasonCharges = (rule = 'fee_seasons') => "SELECT f.fee_id,m.id AS member_id,CASE WHEN f.active=1 AND s.status<>'draft' THEN MIN(m.days*f.daily_rate,f.season_cap) ELSE 0 END AS amount,m.days||' 日' AS detail,m.days " +
+const seasonCharges = (rule = 'fee_seasons') => "SELECT f.fee_id,m.id AS member_id,CASE WHEN f.active=1 THEN MIN(m.days*f.daily_rate,f.season_cap) ELSE 0 END AS amount,m.days||' 日' AS detail,m.days " +
   `FROM ${rule} f JOIN seasons s ON s.id=f.season_id JOIN (SELECT p.id,${seasonFeeDays('?', 'p.id')} AS days FROM` +
   " dispatch_members p WHERE ? IS NULL OR p.id=?) m WHERE f.season_id=?";
 const seasonChargeBindings = (seasonId, memberId = null) => [seasonId, memberId, memberId, seasonId];

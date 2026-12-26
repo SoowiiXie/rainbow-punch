@@ -181,7 +181,6 @@ const day = days => new Date(Date.parse(today) + days * 86400000).toISOString().
 await use('owner', 'th');
 let season = (await call('owner', '/api/admin/training/seasons', 201, { name: '取消', start_date: day(0), end_date: day(40), deadline_rule: { mode: 'days_before', days: 0, time: '23:59' } })).data;
 season = (await call('owner', '/api/admin/training/seasons/' + season.season.id + '/days', 200, { version: season.season.version, dates: [day(5), day(6), day(7), day(8), day(9), day(10)], venue: '通知', notify: false })).data;
-season = (await call('owner', '/api/admin/training/seasons/' + season.season.id + '/status', 200, { status: 'active', version: season.season.version, notify: false })).data;
 await call('owner', '/api/admin/fees/seasons/' + season.season.id, 200, { version: 0, daily_rate: 200, season_cap: 1000, active: true }, 'PUT');
 const days = (await call('one', '/api/me/training')).data.days;
 const expected = [200, 400, 600, 800, 1000, 1000];

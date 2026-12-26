@@ -42,9 +42,9 @@ const people = { one: ['member', 'm1'], two: ['member', 'm2'], paused: ['member'
 const hash = passwordHashOf('synthetic-pass');
 Object.entries(people).forEach(([name, [role, member]], index) => db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(uuid(index + 1), 'user-' + name, role, hash, member));
 
-// 練習：1/9 開放、1/10 已由幹部關閉、1/16 尚未開放、1/3 已過、2/6 開放；另有草稿賽季 1/23。
+// 練習：1/9 開放、1/10 已由幹部關閉、1/16 尚未開放、1/3 已過、2/6 開放；另有已結束賽季 1/23。
 const day = (n, date, closes, { opens = null, status = 'scheduled', mode = 'auto', season = 's1' } = {}) => db.prepare("INSERT INTO practice_days(id,season_id,practice_date,venue,notes,status,registration_mode,opens_at,closes_at,created_at,updated_at) VALUES (?,?,?,'大佳','帶水',?,?,?,?,'t','t')").run(uuid(100 + n), season, date, status, mode, opens && utc(opens), utc(closes));
-for (const [id, status] of [['s1', 'active'], ['s2', 'draft']]) db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,'2027-01-01','2027-03-31',?,'{}','t','t')").run(id, '合成賽季' + id, status);
+for (const [id, status] of [['s1', 'active'], ['s2', 'closed']]) db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,'2027-01-01','2027-03-31',?,'{}','t','t')").run(id, '合成賽季' + id, status);
 day(1, '2027-01-03', '2027-01-01T00:00'); day(2, '2027-01-09', '2027-01-06T23:59'); day(3, '2027-01-10', '2027-01-06T23:59', { mode: 'closed' }); day(4, '2027-01-16', '2027-01-13T23:59', { opens: '2027-01-10T09:00' });
 day(5, '2027-02-06', '2027-02-03T23:59'); day(6, '2027-01-17', '2027-01-13T23:59', { status: 'cancelled' }); day(7, '2027-01-23', '2027-01-20T23:59', { season: 's2' });
 const activity = (n, kind, title, fields) => { const row = { id: uuid(200 + n), kind, title, venue: '集合,地點;甲\\乙', status: 'published', registration_closes_at: utc('2027-01-08T23:59'), created_at: 't', updated_at: 't', ...fields };
@@ -85,11 +85,11 @@ assert.ok(visitor.entries.length > 0 && visitor.entries.every(entry => entry.sou
 assert.deepEqual(visitor.entries.map(entry => entry.date), (await calendar('one')).entries.filter(entry => entry.source === 'practice').map(entry => entry.date));
 await call('plain', '/api/me/training/intentions', 403, 'PUT', { items: [{ day_id: visitor.entries[0].intention.day_id, response: 'yes', version: 0 }] });
 
-// ---- 合併：草稿、未報名、沒有日期與未連結舊賽事都不出現 ----
+// ---- 合併：未報名、沒有日期與未連結舊賽事都不出現 ----
 let view = await calendar('one');
 assert.equal(view.today, '2027-01-05', '以台灣日期為今天');
 assert.deepEqual(view.entries.map(entry => [entry.date, entry.source, entry.intention.state, entry.canEdit]), [['2027-01-03', 'practice', 'expired', false], ['2027-01-09', 'practice', 'open', true], ['2027-01-10', 'practice', 'closed', false],
-  ['2027-01-16', 'practice', 'not_open', false], ['2027-01-17', 'practice', 'cancelled', false], ['2027-02-06', 'practice', 'open', true]]);
+  ['2027-01-16', 'practice', 'not_open', false], ['2027-01-17', 'practice', 'cancelled', false], ['2027-01-23', 'practice', 'season_closed', false], ['2027-02-06', 'practice', 'open', true]]);
 completeRaceData(db, "id='m1'");
 for (const [id, version] of [[party, 0], [camp, 0], [race, 0]]) await reply('one', id, 'joined', version);
 view = await calendar('one');

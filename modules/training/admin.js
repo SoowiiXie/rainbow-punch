@@ -3,7 +3,7 @@ const trainingState = { season: null, plan: null, day: null, filter: 'all', quer
 const resetTrainingView = () => Object.assign(trainingState, { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null, stats: false });
 const trainingLabels = { yes: t('common.going'), no: t('common.not_going'), maybe: t('common.maybe'), none: t('common.no_answer') };
 const trainingStates = { open: t('training.open_for_answers'), not_open: t('training.not_open_yet_2'), expired: t('training.closed'), closed: t('training.answers_closed'), cancelled: t('common.cancelled'), season_closed: t('training.season_not_open') };
-const trainingSeasonStates = { draft: t('common.draft'), active: t('common.in_progress'), closed: t('common.ended') };
+const trainingSeasonStates = { active: t('common.in_progress'), closed: t('common.ended') };
 const trainingSkips = { past: t('training.past'), cancelled: t('common.cancelled'), expired: t('training.closed'), unchanged: t('training.no_change') };
 const trainingChip = (response, text = trainingLabels[response]) => `<span class="training-chip" data-response="${response}">${text}</span>`;
 const trainingRuleText = rule => (rule.mode === 'weekly' ? t('training.last_i18n_weekday_before_practice', { i18n_weekday: i18nWeekday(rule.weekday) }) : rule.days ? t('training.days_day_before_practice', { days: rule.days }) : t('training.on_practice_day')) + ' ' + rule.time;
@@ -36,7 +36,7 @@ async function showTraining() {
   if (!panel.isConnected || session.tab !== 'training') return;
   panel.innerHTML = `<section class="admin-card"><h2>${t('training.seasons_practice_days')}</h2>${can('training') ? '<div class="admin-actions"><button type="button" class="subtle" data-action="attendance-stats-open">' + t('training.attendance_statistics') + '</button></div>' : ''}${seasons.length ? `<ul class="admin-list">${seasons.map(season => `<li><strong>${esc(season.name)}</strong> <span class="admin-tag">${trainingSeasonStates[season.status]}</span>
 <p>${t('training.start_date_end_date_day_count_practice_day_close', { start_date: season.start_date, end_date: season.end_date, day_count: season.day_count, training_rule_text: trainingRuleText(season.deadline_rule) })}</p><div class="admin-actions"><button type="button" data-action="training-open" data-id="${season.id}">${t('training.view_practice_days_answers')}</button></div></li>`).join('')}</ul>` : '<p>' + t('training.there_no_seasons') + '</p>'}</section>
-${can('training') ? `<section class="admin-card">${adminAdd(t('common.add_season'), `<p>${t('training.create_draft_add_practice_days_first')}</p>${trainingSeasonForm()}`)}</section>` : ''}`;
+${can('training') ? `<section class="admin-card">${adminAdd(t('common.add_season'), `<p>${t('training.create_season_add_practice_days_members')}</p>${trainingSeasonForm()}`)}</section>` : ''}`;
 }
 
 const trainingCounts = counts => ['yes', 'maybe', 'no', 'none'].map(key => trainingChip(key, trainingLabels[key] + ' ' + counts[key])).join(' ');
@@ -75,7 +75,7 @@ function renderTrainingSeason() {
   document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="training-back">${t('training.all_seasons')}</button></p>
 <h2>${esc(season.name)} <span class="admin-tag">${trainingSeasonStates[season.status]}</span></h2><p>${t('training.start_date_end_date_closing_rule_training_rule_t', { start_date: season.start_date, end_date: season.end_date, training_rule_text: trainingRuleText(season.deadline_rule) })}${season.default_open_at ? ' ' + t('training.opens_default_open_at', { default_open_at: momentText(season.default_open_at) }) : ''}</p>
 ${edit ? `${season.status === 'active' ? '' : '<div class="admin-form">' + trainingNotifyBox + '</div>'}<div class="admin-actions">${season.status === 'active' ? '<button type="button" class="subtle" data-action="training-status" data-id="closed">' + t('common.end_season') + '</button>'
-    : `<button type="button" data-action="training-status" data-id="active">${season.status === 'draft' ? t('training.activate_open_for_answers') : t('training.reopen_season')}</button>`}
+    : `<button type="button" data-action="training-status" data-id="active">${t('training.reopen_season')}</button>`}
 ${days.length ? '' : '<button type="button" class="danger" data-action="training-season-delete">' + t('common.delete_season') + '</button>'}</div>
 <details class="member-optional"><summary>${t('training.edit_season_settings')}</summary>${trainingSeasonForm(season)}</details>` : '<p><small>' + t('training.have_lineup_permission_so_can_view') + '</small></p>'}</section>
 ${edit && season.status !== 'closed' ? `<section class="admin-card"><details class="member-optional" ${days.length && !trainingState.plan ? '' : 'open'}><summary>${t('training.add_practice_dates')}</summary>

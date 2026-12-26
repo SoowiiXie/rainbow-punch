@@ -65,7 +65,7 @@ async function saveTrainingSeason(db, body, account, prior) {
   const id = prior?.id ?? crypto.randomUUID();
   const columns = Object.keys(data);
   if (!prior) {
-    await commitChange(db, sql(db, 'INSERT INTO seasons (id,' + columns.join(',') + ',created_at,updated_at) SELECT ?,' + '?,'.repeat(columns.length) + '?,? WHERE ' + actorGuard,
+    await commitChange(db, sql(db, 'INSERT INTO seasons (id,status,' + columns.join(',') + ',created_at,updated_at) SELECT ?,\'active\',' + '?,'.repeat(columns.length) + '?,? WHERE ' + actorGuard,
       id, ...Object.values(data), now, now, ...actorBindings(account)), account, ['training.season_created'], id);
     return id;
   }
@@ -118,7 +118,7 @@ async function notifyTrainingDayChanges(env, season, pairs, now) {
 async function changeTrainingSeasonStatus(env, season, body, account) {
   const db = env.DB;
   const wanted = notifyWanted(body);
-  requireValue({ draft: ['active'], active: ['closed'], closed: ['active'] }[season.status].includes(body.status), 409, msg('training.season_status_has_changed_refresh'));
+  requireValue({ active: ['closed'], closed: ['active'] }[season.status]?.includes(body.status), 409, msg('training.season_status_has_changed_refresh'));
   const now = timestamp();
   await commitChange(db, sql(db, 'UPDATE seasons SET status=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND ' + actorGuard, body.status, now, season.id, body.version ?? 0, ...actorBindings(account)),
     account, [body.status === 'active' ? 'training.season_opened' : 'training.season_closed'], season.id, undefined,

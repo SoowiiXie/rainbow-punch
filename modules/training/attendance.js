@@ -11,14 +11,13 @@ async function attendanceDay(db, id) {
   return day;
 }
 
-// 目前能做什麼：finalized 已完成、open 可登記並結案、upcoming 尚未到（只能預先登記請假等）、cancelled、draft。
+// 目前能做什麼：finalized 已完成、open 可登記並結案、upcoming 尚未到（只能預先登記請假等）、cancelled。
 function attendanceState(day, today) {
   if (day.status === 'cancelled') return 'cancelled';
   if (day.attendance_finalized_at) return 'finalized';
-  if (day.season_status === 'draft') return 'draft';
   return day.practice_date > today ? 'upcoming' : 'open';
 }
-const attendanceBlocked = { cancelled: msg('training.practice_cancelled_so_attendance_cant_recorded'), draft: msg('training.season_isnt_active_yet') };
+const attendanceBlocked = { cancelled: msg('training.practice_cancelled_so_attendance_cant_recorded') };
 
 // 名單的識別：有效快照的 id，加上填「參加」的人數與最後修改時間。結案時在同一交易內比對，避免以沒看過的名單結案。
 const attendanceRosterKey = `(SELECT COALESCE(group_concat(id),'') FROM (SELECT p.id FROM ${effectivePublication} WHERE ${publicationDate}=? ORDER BY p.id))||'|'||(SELECT count(*)||':'||COALESCE(max(updated_at),'') FROM practice_intentions WHERE practice_day_id=? AND response='yes')`;
@@ -172,7 +171,7 @@ async function autoFinalizeAttendance(env) {
   const db = env.DB;
   const now = timestamp();
   const through = taipeiToday(hoursFrom(now, -attendanceAuto.hours));
-  const { results } = await sql(db, `SELECT d.id FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.status='scheduled' AND d.attendance_finalized_at IS NULL AND s.status<>'draft' AND d.practice_date BETWEEN ? AND ? AND (EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=d.id AND i.response='yes') OR EXISTS (SELECT 1 FROM ${effectivePublication} WHERE ${publicationDate}=d.practice_date)) ORDER BY d.practice_date`, dateAdd(through, -attendanceAuto.days), through).all();
+  const { results } = await sql(db, `SELECT d.id FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.status='scheduled' AND d.attendance_finalized_at IS NULL AND d.practice_date BETWEEN ? AND ? AND (EXISTS (SELECT 1 FROM practice_intentions i WHERE i.practice_day_id=d.id AND i.response='yes') OR EXISTS (SELECT 1 FROM ${effectivePublication} WHERE ${publicationDate}=d.practice_date)) ORDER BY d.practice_date`, dateAdd(through, -attendanceAuto.days), through).all();
   for (const { id } of results) {
     const day = await attendanceDay(db, id);
     const current = await attendanceList(db, day);
@@ -204,7 +203,7 @@ async function attendanceRecords(db, { seasonId = null, seasonIds = seasonId ===
   const seasons = seasonIds && JSON.stringify(seasonIds);
   const bindings = [seasons, seasons, from, from, to, to];
   const [days, records] = await db.batch([
-    sql(db, "SELECT d.id AS practice_day_id,d.season_id,d.practice_date,d.status='cancelled' AS cancelled,d.attendance_finalized_at AS finalized_at,d.attendance_version AS version,d.version AS day_version,d.updated_at FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE s.status<>'draft' AND " + filter + ' ORDER BY d.practice_date', ...bindings),
+    sql(db, "SELECT d.id AS practice_day_id,d.season_id,d.practice_date,d.status='cancelled' AS cancelled,d.attendance_finalized_at AS finalized_at,d.attendance_version AS version,d.version AS day_version,d.updated_at FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE " + filter + ' ORDER BY d.practice_date', ...bindings),
     sql(db, 'SELECT t.practice_day_id,t.member_id,t.expected,t.status,t.version,t.updated_at,t.updated_at>d.attendance_finalized_at AS corrected FROM practice_attendance t JOIN practice_days d ON d.id=t.practice_day_id WHERE d.attendance_finalized_at IS NOT NULL AND (? IS NULL OR t.member_id=?) AND ' + filter + ' ORDER BY d.practice_date,t.member_id', memberId, memberId, ...bindings),
   ]);
   return { days: days.results.map(day => ({ ...day, cancelled: Boolean(day.cancelled), finalized: Boolean(day.finalized_at), countable: Boolean(day.finalized_at) && !day.cancelled })),
@@ -227,7 +226,7 @@ async function trainingAttendanceForFinance(db, { changedSince = null, ...range 
 async function markAttendance(db, account, { date, memberId, status, note, via = 'line' }) {
   requirePermission(account, 'training');
   requireValue(['no_show', 'excused', 'present'].includes(status), 400, msg('training.can_only_record_no_show_excused'));
-  const found = await sql(db, "SELECT d.id FROM practice_days d JOIN seasons s ON s.id=d.season_id WHERE d.practice_date=? AND s.status<>'draft'", date).first();
+  const found = await sql(db, "SELECT d.id FROM practice_days d WHERE d.practice_date=?", date).first();
   requireValue(found, 404, msg('training.theres_no_practice_day_on_date', { date: msgDate(date) }));
   const day = await attendanceDay(db, found.id);
   const { list } = await attendanceList(db, day);
@@ -248,7 +247,7 @@ async function memberAttendance(db, memberId, from, to, seasonIds = null) {
   const seasons = seasonIds && JSON.stringify(seasonIds);
   const today = taipeiToday(timestamp());
   const { results } = await sql(db, "SELECT d.id,d.practice_date,d.venue,d.status='cancelled' AS cancelled,d.attendance_finalized_at AS finalized_at,s.name AS season_name,t.expected,t.status,t.updated_at>d.attendance_finalized_at AS corrected " +
-    "FROM practice_days d JOIN seasons s ON s.id=d.season_id LEFT JOIN practice_attendance t ON t.practice_day_id=d.id AND t.member_id=? AND d.attendance_finalized_at IS NOT NULL WHERE s.status<>'draft' AND (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?) AND (? IS NULL OR d.season_id IN (SELECT value FROM json_each(?))) AND d.practice_date<=? ORDER BY d.practice_date DESC", memberId, from, from, to, to, seasons, seasons, today).all();
+    "FROM practice_days d JOIN seasons s ON s.id=d.season_id LEFT JOIN practice_attendance t ON t.practice_day_id=d.id AND t.member_id=? AND d.attendance_finalized_at IS NOT NULL WHERE (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?) AND (? IS NULL OR d.season_id IN (SELECT value FROM json_each(?))) AND d.practice_date<=? ORDER BY d.practice_date DESC", memberId, from, from, to, to, seasons, seasons, today).all();
   return results.map(({ finalized_at, cancelled, expected, status, corrected, ...day }) => {
     const shown = cancelled ? null : status;
     return { ...day, cancelled: Boolean(cancelled), confirmed: Boolean(finalized_at) && !cancelled, status: shown, expected: shown ? Boolean(expected) : null, corrected: Boolean(shown && corrected) };

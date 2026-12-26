@@ -67,7 +67,7 @@ for (const bad of [{ name: '' }, { start_date: '2027-02-30' }, { end_date: '2026
   { deadline_rule: { mode: 'days_before', days: -1, time: '10:00' } }, { deadline_rule: { mode: 'days_before', days: 1, time: '25:00' } }, { default_open_at: '2027-01-01' }]) await call('coach', admin + 'seasons', 400, 'POST', { ...settings, ...bad });
 let detail = await call('coach', admin + 'seasons', 201, 'POST', settings);
 const seasonPath = admin + 'seasons/' + detail.season.id;
-assert.deepEqual([detail.season.status, detail.season.deadline_rule, detail.days, detail.unchecked_years], ['draft', settings.deadline_rule, [], []]);
+assert.deepEqual([detail.season.status, detail.season.deadline_rule, detail.days, detail.unchecked_years], ['active', settings.deadline_rule, [], []]);
 
 // ---- 日期產生：週六日、排除、加開、補班資料、截止試算 ----
 let plan = await call('coach', seasonPath + '/preview', 200, 'POST', {});
@@ -111,17 +111,12 @@ const item = (date, response, version = 0, note = '') => ({ day_id: idOf(date), 
 const fill = (name, status, items) => call(name, '/api/me/training/intentions', status, 'PUT', { items });
 const patch = (status, list, change, extra = {}) => call('coach', seasonPath + '/days', status, 'PATCH', { items: list.map(date => ({ id: idOf(date), version: versionOf(date) })), change, ...extra });
 
-// ---- 草稿不開放；啟用時合併成一則通知 ----
-assert.deepEqual((await call('one', '/api/me/training', 200)).days, []);
-await fill('one', 404, [item('2027-01-09', 'yes')]);
-assert.deepEqual((await call('one', '/api/me/reminders', 200)).reminders, []);
-assert.equal(count('notifications'), 0);
-await call('coach', seasonPath + '/status', 409, 'POST', { status: 'closed', version: 3 });
-await call('coach', seasonPath + '/status', 409, 'POST', { status: 'active', version: 1 });
-await call('coach', seasonPath + '/status', 200, 'POST', { status: 'active', version: 3 });
-assert.deepEqual(notices('one'), [{ type: 'practice.signup_opened', title: '練習意願開放填寫', body: '「2027 春季」1/9（六）、1/10（日）、1/16（六）、1/17（日）等 5 日。最早於 1/6（三）23:59 截止。', target_url: '/training' }], '整季只通知一次');
+// ---- 無草稿：建賽季直接進行中，加日期時合併成一則通知 ----
+assert.equal((await call('one', '/api/me/training', 200)).days.length, 6, '加日期後隊員直接看得到');
+assert.deepEqual(notices('one').map(notice => [notice.type, notice.title]), [['practice.signup_opened', '新增練習日，請填寫意願']], '加日期時整批只通知一次');
 assert.deepEqual([notices('paused').length, notices('coach').length, notices('owner').length], [0, 1, 0], '停用隊員與沒有主檔的帳號不通知');
 await call('coach', seasonPath + '/status', 409, 'POST', { status: 'active', version: 3 });
+await call('coach', seasonPath + '/status', 409, 'POST', { status: 'draft', version: 3 });
 assert.equal(count('notifications'), 3, '重送不重複通知');
 
 // ---- 本人填寫 ----

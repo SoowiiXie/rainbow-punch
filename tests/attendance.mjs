@@ -57,8 +57,8 @@ async function call(actor, path, status = 200, method = 'GET', body) {
 const signIn = async () => { for (const name of Object.keys(people)) { await call(null, '/api/session', 200, 'POST', { username: 'user-' + name, password: 'synthetic-pass' }); cookies[name] = cookies.last; } };
 await signIn();
 
-// ---- 練習日與船次：1/9 兩艘（m1 二刷、m6 舵手、m7 教練）、1/10 沒有船、1/3 已取消、1/16 未來、1/2 過去未登記、草稿賽季 1/8 ----
-for (const [id, status] of [['s1', 'active'], ['s2', 'draft']]) db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,'2027-01-01','2027-03-31',?,'{\"mode\":\"weekly\",\"weekday\":3,\"time\":\"23:59\"}','t','t')").run(uuid(id === 's1' ? 90 : 91), '合成賽季' + id, status);
+// ---- 練習日與船次：1/9 兩艘（m1 二刷、m6 舵手、m7 教練）、1/10 沒有船、1/3 已取消、1/16 未來、1/2 過去未登記、已結束賽季 1/8 ----
+for (const [id, status] of [['s1', 'active'], ['s2', 'closed']]) db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,'2027-01-01','2027-03-31',?,'{\"mode\":\"weekly\",\"weekday\":3,\"time\":\"23:59\"}','t','t')").run(uuid(id === 's1' ? 90 : 91), '合成賽季' + id, status);
 const addDay = (n, date, { status = 'scheduled', season = 90 } = {}) => db.prepare("INSERT INTO practice_days(id,season_id,practice_date,venue,status,closes_at,created_at,updated_at) VALUES (?,?,?,'合成碼頭',?,?,'2027-01-01T00:00:00.000Z','2027-01-01T00:00:00.000Z')").run(uuid(100 + n), uuid(season), date, status, date + 'T00:00:00.000Z');
 addDay(1, '2027-01-09'); addDay(2, '2027-01-10'); addDay(3, '2027-01-03', { status: 'cancelled' }); addDay(4, '2027-01-16'); addDay(5, '2027-01-02'); addDay(6, '2027-01-08', { season: 91 });
 const seat = (side, rowNumber, n) => ({ side, row: rowNumber, name: '暱稱' + n, nameKey: '暱稱' + n, memberId: 'm' + n, weight: 60, preference: side, other: false, notes: '' });
@@ -154,10 +154,9 @@ assert.deepEqual(await trainingAttendanceForFinance(env.DB), []);
 // ---- 結案限制 ----
 await finalize(3, 409); // 已取消
 await finalize(4, 409); // 未來
-await finalize(6, 409); // 草稿賽季
+await finalize(6, 409); // 已結束賽季、沒有名單
 await finalize(2, 409); // 沒有任何人
 await mark(3, 'm1', { status: 'present' }, { status: 409 });
-await mark(6, 'm1', { status: 'present' }, { status: 409 });
 await mark(4, 'm1', { status: 'no_show' }, { status: 409 });
 await mark(4, 'm2', { status: 'excused', note: '出國' }); // 未來可預先請假
 beforeBatch = () => boat('乙船', '2027-01-09', '10:00', [seat('L', 1, 1), seat('R', 1, 4)], { coach: '外聘教練' }); // 讀取後、寫入前重新公布
@@ -184,7 +183,7 @@ let own = (await mine('a2')).get('2027-01-09');
 assert.deepEqual([own.confirmed, own.status, own.expected], [true, 'no_show', true]);
 assert.deepEqual([(await mine('a8')).get('2027-01-09').status, (await mine('a8')).get('2027-01-09').expected], ['present', false], '臨時出席');
 assert.deepEqual([(await mine('a11')).get('2027-01-09').status, (await mine('a11')).get('2027-01-09').confirmed], [null, true], '未安排不算缺席');
-assert.deepEqual([...(await mine('a1')).keys()], ['2027-01-10', '2027-01-09', '2027-01-03', '2027-01-02'], '不含未來與草稿賽季');
+assert.deepEqual([...(await mine('a1')).keys()], ['2027-01-10', '2027-01-09', '2027-01-08', '2027-01-03', '2027-01-02'], '不含未來');
 assert.equal((await mine('a1')).get('2027-01-02').confirmed, false, '過去未完成的日期不自動算出席或缺席');
 const ownText = JSON.stringify([...(await mine('a2')).values()]) + JSON.stringify(await call('a11', '/api/me/training/attendance?member_id=m3'));
 assert.doesNotMatch(ownText, /感冒|出國|note|暱稱|m3|excused/, '不含備註與其他人');
@@ -214,7 +213,7 @@ assert.doesNotMatch(audits.map(item => item.detail).join(), /感冒|出國/, '�
 
 // ---- 統計與財務契約 ----
 let { days, records } = await attendanceRecords(env.DB, { from: '2027-01-01', to: '2027-01-31' });
-assert.deepEqual(days.map(item => [item.practice_date, item.finalized, item.cancelled, item.countable]), [['2027-01-02', false, false, false], ['2027-01-03', false, true, false], ['2027-01-09', true, false, true], ['2027-01-10', false, false, false], ['2027-01-16', false, false, false]]);
+assert.deepEqual(days.map(item => [item.practice_date, item.finalized, item.cancelled, item.countable]), [['2027-01-02', false, false, false], ['2027-01-03', false, true, false], ['2027-01-08', false, false, false], ['2027-01-09', true, false, true], ['2027-01-10', false, false, false], ['2027-01-16', false, false, false]]);
 assert.equal(records.length, 10);
 assert.equal(new Set(records.map(item => item.practice_day_id + item.member_id)).size, 10);
 assert.deepEqual((await attendanceRecords(env.DB, { memberId: 'm2' })).records.map(item => [item.member_id, item.status, item.corrected]), [['m2', 'present', true]]);
@@ -298,7 +297,7 @@ assert.deepEqual([view.day.state, view.day.auto_finalized, view.day.finalized_by
 assert.deepEqual(view.entries.map(entry => [entry.member_id, entry.status, entry.note, entry.corrected]), [['m1', 'present', '', false], ['m2', 'no_show', '睡過頭', false], ['m3', 'present', '', false]]);
 const auto = row("SELECT actor,target,detail FROM audit_log WHERE action='training.attendance_finalized' ORDER BY id DESC");
 assert.deepEqual([auto.actor, auto.target, JSON.parse(auto.detail).auto, JSON.parse(auto.detail).present], ['system', '2027-01-17', true, 2]);
-assert.deepEqual([finalizedOf(10), finalizedOf(11), finalizedOf(6)], [0, 0, 0], '超過 14 天、沒有名單、草稿賽季都不自動完成');
+assert.deepEqual([finalizedOf(10), finalizedOf(11), finalizedOf(6)], [0, 0, 0], '超過 14 天、沒有名單都不自動完成');
 assert.deepEqual((await call('coach2', path(12))).entries.map(entry => [entry.member_id, entry.status]), [['m5', 'present']], '沒有船次時，填參加的人照樣自動算有到');
 const closedDay = JSON.stringify(row('SELECT * FROM practice_days WHERE id=?', uuid(107)));
 at('2027-01-19T12:15'); await cron();

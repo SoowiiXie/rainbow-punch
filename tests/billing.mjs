@@ -231,7 +231,7 @@ const dates = ['2027-01-09', '2027-01-10', '2027-01-16', '2027-01-17', '2027-01-
 async function createSeason(name, start, end, list) {
   let season = await call('coach', seasons, 201, { name, start_date: start, end_date: end, deadline_rule: { mode: 'days_before', days: 1, time: '23:59' } });
   season = await call('coach', seasons + '/' + season.season.id + '/days', 200, { version: season.season.version, dates: list, notify: false });
-  return call('coach', seasons + '/' + season.season.id + '/status', 200, { status: 'active', version: season.season.version, notify: false });
+  return season;
 }
 const winter = await createSeason('冬季', '2027-01-01', '2027-01-31', dates);
 const spring = await createSeason('春季', '2027-02-01', '2027-02-28', ['2027-02-06', '2027-02-07']);

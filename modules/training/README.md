@@ -16,7 +16,7 @@
 
 | 表 | 內容 |
 |---|---|
-| `seasons` | 名稱、起訖、狀態 draft／active／closed、預設開放時間、截止規則 JSON、備註（只有幹部看得到） |
+| `seasons` | 名稱、起訖、狀態 active／closed（無草稿，建賽季直接進行中，阿水 2026/12/26 決定）、預設開放時間、截止規則 JSON、備註（只有幹部看得到） |
 | `practice_days` | 日期全站唯一，只屬一個賽季；地點、備註（隊員看得到）、scheduled／cancelled、`registration_mode` auto／closed、`opens_at`（空＝啟用即開放）、`closes_at` |
 | `practice_intentions` | 主鍵（練習日、隊員）；yes／no／maybe、備註、版本、最後修改帳號 |
 | `practice_intention_exceptions` | 對單一隊員限時開放；撤銷即刪除，歷程在 audit_log |
@@ -51,7 +51,7 @@
 ```js
 // 排船板候選（dispatch 的 `GET candidates` 使用）：全部啟用隊員與當日意願；response 為 null 即未填寫。呼叫前先驗 training 或 dispatch
 const members = await practiceCandidates(db, practiceDayId);
-// 行事曆（7-3 已接入，見 modules/calendar）：只含本人；state、closes_at 已算好，草稿賽季不會出現
+// 行事曆（7-3 已接入，見 modules/calendar）：只含本人；state、closes_at 已算好
 const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
 ```
 
@@ -76,8 +76,8 @@ const days = await memberTrainingDays(db, memberId, '2027-01-01', '2027-01-31');
 | 0 | `not_expected` | 原在名單上，確認不需出席 |
 
 - **結案前的名單**＝填「參加」的啟用隊員＋`practiceBoatRoster()` 的隊員（即時計算，槳手、舵手、教練都預設應到）＋已儲存的例外與手動加入者。沒有船位的人 `places` 為空陣列。改船重新公布後名單自動更新；已登記的例外不會被覆蓋，人已不在船上時會標示。資料表在結案前只存例外與手動加入者。
-- **自動完成**：`autoFinalizeAttendance()` 由 worker 的 Cron 每 15 分鐘檢查，練習隔天 12:00（台灣時間）起執行，與自動通知的開關無關、不發通知。已取消、草稿賽季、名單是空的與超過 14 天的日期不處理，留給幹部；臨時停練不用操作，填參加的人照樣算有到（阿水，2026/12/24）；按「取消練習」則整天不計。操作者記為 `system`，畫面顯示「系統自動」；同時有人登記或改船時不寫入，下次再做。
-- **結案**：預設有到者轉為已出席，整份名單、完成時間、操作者與版本在同一交易寫入。須帶畫面上看到的 `version` 與 `roster_key`，名單或船次有變就拒絕。未來、已取消、草稿賽季與空名單不能結案；每天只能結案一次；整日重新開啟暫不提供（阿水、GPT 2026/12/23 確認）。
+- **自動完成**：`autoFinalizeAttendance()` 由 worker 的 Cron 每 15 分鐘檢查，練習隔天 12:00（台灣時間）起執行，與自動通知的開關無關、不發通知。已取消、名單是空的與超過 14 天的日期不處理，留給幹部；臨時停練不用操作，填參加的人照樣算有到（阿水，2026/12/24）；按「取消練習」則整天不計。操作者記為 `system`，畫面顯示「系統自動」；同時有人登記或改船時不寫入，下次再做。
+- **結案**：預設有到者轉為已出席，整份名單、完成時間、操作者與版本在同一交易寫入。須帶畫面上看到的 `version` 與 `roster_key`，名單或船次有變就拒絕。未來、已取消與空名單不能結案；每天只能結案一次；整日重新開啟暫不提供（阿水、GPT 2026/12/23 確認）。
 - **結案後**只看儲存的紀錄，改船、取消公布、改體重、停用隊員都不影響。修改一律走更正：須帶 `correction: true`，版本遞增並寫稽核（前後狀態，不含備註）。不能改回待確認或刪除，誤加的人改為「不需出席」。
 - **取消已結案的練習日**須帶 `confirm_finalized: true`。紀錄保留但退出統計，恢復後還原。
 - 停用隊員不能新加入，已在名單上的可以繼續登記與更正。只有文字姓名的人不列入，後台會提示核對。

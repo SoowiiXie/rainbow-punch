@@ -4,12 +4,12 @@ const trainingClosedReasons = { cancelled: msg('common.practice_cancelled'), sea
 // 由幹部代填：最後修改者不是本人。
 const trainingByStaff = '(i.updated_by_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts u WHERE u.id=i.updated_by_account_id AND u.member_id=i.member_id)) AS by_staff';
 
-// 某位隊員在日期範圍內的練習日與本人意願；草稿賽季不列。共用行事曆（modules/calendar）使用。
+// 某位隊員在日期範圍內的練習日與本人意願。共用行事曆（modules/calendar）使用。
 async function memberTrainingDays(db, memberId, from, to, now = timestamp()) {
   const { results } = await sql(db, 'SELECT d.id,d.practice_date,d.venue,d.notes,d.status,d.registration_mode,d.opens_at,d.closes_at,s.name AS season_name,s.status AS season_status,' +
     'i.response,i.note,i.version,i.updated_at,' + trainingByStaff + ',x.expires_at FROM practice_days d JOIN seasons s ON s.id=d.season_id ' +
     'LEFT JOIN practice_intentions i ON i.practice_day_id=d.id AND i.member_id=? LEFT JOIN practice_intention_exceptions x ON x.practice_day_id=d.id AND x.member_id=? ' +
-    "WHERE s.status<>'draft' AND d.practice_date BETWEEN ? AND ? ORDER BY d.practice_date", memberId, memberId, from, to).all();
+    "WHERE d.practice_date BETWEEN ? AND ? ORDER BY d.practice_date", memberId, memberId, from, to).all();
   return results.map(({ expires_at, registration_mode, season_status, ...day }) => {
     const state = trainingDayState({ ...day, registration_mode, season_status }, now, expires_at);
     const extended = state === 'open' && expires_at > now && (registration_mode === 'closed' || day.closes_at < expires_at);
@@ -47,14 +47,14 @@ async function saveTrainingIntentions(db, account, memberId, rawItems, staff = f
   const days = new Map(current.results.map(day => [day.id, day]));
   for (const item of items) {
     const day = days.get(item.id);
-    requireValue(day && (staff || day.season_status !== 'draft'), 404, msg('training.practice_day_not_found_refresh'));
+    requireValue(day, 404, msg('training.practice_day_not_found_refresh'));
     const state = trainingDayState(day, now, day.expires_at);
-    const blocked = staff ? (day.status === 'cancelled' ? trainingClosedReasons.cancelled : day.season_status === 'draft' ? msg('training.season_not_started') : null) : state === 'open' ? null : trainingClosedReasons[state];
+    const blocked = staff ? (day.status === 'cancelled' ? trainingClosedReasons.cancelled : null) : state === 'open' ? null : trainingClosedReasons[state];
     requireValue(!blocked, 409, msg('training.date_reason_nothing_was_saved_refresh', { date: msgDate(day.practice_date), reason: blocked }));
     requireValue(day.intention_version === item.version, 409, msg('training.answer_for_date_was_updated_somewhere', { date: msgDate(day.practice_date) }));
     requireValue(item.response || day.response, 400, msg('training.date_had_no_answer_clear', { date: msgDate(day.practice_date) }));
   }
-  const allowed = staff ? "(d.status='scheduled' AND s.status<>'draft')" : trainingOpenSql;
+  const allowed = staff ? "(d.status='scheduled')" : trainingOpenSql;
   const guard = `NOT EXISTS (SELECT 1 FROM json_each(?) r LEFT JOIN practice_days d ON d.id=json_extract(r.value,'$.id') LEFT JOIN seasons s ON s.id=d.season_id
     LEFT JOIN practice_intentions p ON p.practice_day_id=d.id AND p.member_id=? WHERE d.id IS NULL OR COALESCE(p.version,0)<>json_extract(r.value,'$.version') OR NOT ${allowed})
     AND EXISTS (SELECT 1 FROM dispatch_members WHERE id=? AND active=1) ${staff ? '' : 'AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND member_id=?) '}AND ${actorGuard}`;

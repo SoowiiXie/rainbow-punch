@@ -54,9 +54,9 @@ let view = await mine('a1');
 assert.deepEqual([view.period, view.stats, view.seasons, view.history], [null, null, [], []]);
 assert.equal(await memberSeasonAttendance(env.DB, 'm1'), null);
 
-// ---- 三個賽季（A 與 B 期間重疊）與草稿 ----
+// ---- 三個賽季（A 與 B 期間重疊） ----
 const season = (n, name, from, to, status) => { db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,?,?,?,'{\"mode\":\"weekly\",\"weekday\":3,\"time\":\"23:59\"}','t','t')").run(uuid(90 + n), name, from, to, status); return uuid(90 + n); };
-const A = season(1, '冬季', '2027-01-01', '2027-02-28', 'closed'), B = season(2, '春季', '2027-02-15', '2027-05-31', 'active'), D = season(3, '草稿季', '2027-03-01', '2027-04-30', 'draft');
+const A = season(1, '冬季', '2027-01-01', '2027-02-28', 'closed'), B = season(2, '春季', '2027-02-15', '2027-05-31', 'active'), D = season(3, '已結束季', '2027-03-01', '2027-04-30', 'closed');
 let serial = 0;
 // marks：{ 隊員: [expected, status] }；finalized 為 false 代表尚未完成。
 function day(seasonId, date, marks, { finalized = true, status = 'scheduled' } = {}) {
@@ -80,7 +80,7 @@ day(D, '2027-03-08', {}, { finalized: false });
 // ---- 預設為進行中的賽季；兩種公式 ----
 view = await mine('a1');
 assert.deepEqual([view.period.season_ids, view.is_default, view.provisional, view.today], [[B], true, true, '2027-03-10']);
-assert.deepEqual(view.seasons.map(item => item.name), ['春季', '冬季'], '不列草稿');
+assert.deepEqual(view.seasons.map(item => item.name), ['已結束季', '春季', '冬季']);
 assert.deepEqual(view.days, { held: 4, pending: 1, cancelled: 1 }, '未完成另列，取消與未來不計');
 assert.deepEqual(view.stats, { present: 2, extra: 1, expected: 2, no_show: 0, excused: 1, season_rate: { count: 2, days: 4, percent: 50 }, expected_rate: { count: 1, days: 2, percent: 50 } });
 assert.deepEqual(view.history.map(item => [item.practice_date, item.confirmed, item.status]), [['2027-03-07', false, null], ['2027-03-06', false, null], ['2027-02-28', true, 'not_expected'], ['2027-02-27', true, 'present'], ['2027-02-21', true, 'excused'], ['2027-02-20', true, 'present']]);
@@ -94,7 +94,7 @@ assert.deepEqual(rates(await mine('a1', 'season=' + A + '&season=' + B + '&seaso
 assert.deepEqual(rates(await mine('a1', 'from=2027-01-01&to=2027-12-31')), [[3, 6, 50], [2, 4, 50]], '期間重疊的賽季，同一日期只算一次');
 assert.deepEqual(rates(await mine('a1', 'from=2027-01-03&to=2027-02-20')), [[1, 2, 50], [1, 2, 50]], '含起訖日');
 assert.deepEqual(rates(await mine('a1', 'season=' + B + '&from=2027-02-01&to=2027-02-20')), [[1, 1, 100], [1, 1, 100]], '賽季與日期取交集');
-for (const [query, status] of [['from=2027-01-01', 400], ['to=2027-01-01', 400], ['from=2027-02-30&to=2027-03-01', 400], ['from=2027-03-02&to=2027-03-01', 400], ['from=2020-01-01&to=2027-01-01', 400], ['season=' + D, 404], ['season=nope', 404]]) await call('a1', '/api/me/training/stats?' + query, status);
+for (const [query, status] of [['from=2027-01-01', 400], ['to=2027-01-01', 400], ['from=2027-02-30&to=2027-03-01', 400], ['from=2027-03-02&to=2027-03-01', 400], ['from=2020-01-01&to=2027-01-01', 400], ['season=nope', 404]]) await call('a1', '/api/me/training/stats?' + query, status);
 
 // ---- 零分母、臨時出席、沒有紀錄 ----
 assert.deepEqual(rates(await mine('a3', 'season=' + A)), [[1, 2, 50], [0, 0, null]], '只有臨時出席：應到分母為零');
@@ -146,7 +146,7 @@ const summary = await memberSeasonAttendance(env.DB, 'm1');
 assert.deepEqual([summary.season.name, summary.season_rate, summary.provisional], ['春季', (await mine('a1')).stats.season_rate, true]);
 db.exec(`UPDATE seasons SET status='closed' WHERE id='${B}'`);
 view = await mine('a1');
-assert.deepEqual([view.period, view.stats, view.seasons.length], [null, null, 2], '沒有進行中的賽季時可自行選擇');
+assert.deepEqual([view.period, view.stats, view.seasons.length], [null, null, 3], '沒有進行中的賽季時可自行選擇');
 const finance = await trainingAttendanceForFinance(env.DB, { seasonId: B });
 assert.deepEqual(Object.keys(finance[0]).sort(), ['cancelled', 'corrected', 'countable', 'day_version', 'expected', 'finalized', 'finalized_at', 'member_id', 'practice_date', 'practice_day_id', 'season_id', 'status', 'updated_at', 'version'], '欄位不變');
 assert.ok(finance.every(item => item.season_id === B && item.finalized));

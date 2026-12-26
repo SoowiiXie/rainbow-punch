@@ -39,7 +39,7 @@ async function memberLiveAttendance(db, memberId, { seasonIds = null, from = nul
   const range = [from, from, to, to];
   const [days, boats] = await db.batch([
     sql(db, "SELECT d.practice_date,d.attendance_finalized_at IS NOT NULL AS finalized,t.status,i.response FROM practice_days d JOIN seasons s ON s.id=d.season_id LEFT JOIN practice_attendance t ON t.practice_day_id=d.id AND t.member_id=? LEFT JOIN practice_intentions i ON i.practice_day_id=d.id AND i.member_id=? " +
-      "WHERE d.status='scheduled' AND s.status<>'draft' AND (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?) AND (? IS NULL OR d.season_id IN (SELECT value FROM json_each(?)))", memberId, memberId, ...range, seasons, seasons),
+      "WHERE d.status='scheduled' AND (? IS NULL OR d.practice_date>=?) AND (? IS NULL OR d.practice_date<=?) AND (? IS NULL OR d.season_id IN (SELECT value FROM json_each(?)))", memberId, memberId, ...range, seasons, seasons),
     sql(db, `SELECT DISTINCT ${publicationDate} AS date FROM ${effectivePublication} WHERE EXISTS (SELECT 1 FROM practice_days d WHERE d.practice_date=${publicationDate} AND d.attendance_finalized_at IS NULL AND d.status='scheduled') AND ${publicationHasMember}`, memberId, memberId, memberId),
   ]);
   const assigned = new Set(boats.results.map(row => row.date));
@@ -57,7 +57,7 @@ async function memberLiveAttendance(db, memberId, { seasonIds = null, from = nul
 
 // 進行中的賽季：已啟用且今天在期間內；有重疊時取較晚開始的。沒有就回傳 undefined，由畫面請使用者自行選擇期間。
 const currentAttendanceSeason = (seasons, today) => seasons.filter(season => season.status === 'active' && season.start_date <= today && today <= season.end_date).sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
-const attendanceSeasons = async db => (await sql(db, "SELECT id,name,start_date,end_date,status FROM seasons WHERE status<>'draft' ORDER BY start_date DESC,name").all()).results;
+const attendanceSeasons = async db => (await sql(db, "SELECT id,name,start_date,end_date,status FROM seasons ORDER BY start_date DESC,name").all()).results;
 
 // ?season=（可重複）、?from=&to=；都沒帶時為進行中的賽季。賽季與日期同時指定時取交集。period 為 null 代表沒有可顯示的期間。
 async function attendancePeriod(db, params) {

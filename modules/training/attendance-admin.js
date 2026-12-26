@@ -2,7 +2,7 @@
 const attendanceView = { detail: null, query: '', filter: 'all', editing: null, addQuery: '' };
 const attendanceLabels = { pending: t('training.confirm'), present: t('training.present'), no_show: t('training.no_show'), excused: t('training.excused'), not_expected: t('training.not_expected'), extra: t('training.walk_in') };
 const attendanceTones = { pending: 'none', present: 'yes', no_show: 'no', excused: 'maybe', not_expected: 'none', extra: 'yes' };
-const attendanceDayTags = { finalized: t('training.attendance_final'), open: t('training.attendance_not_final'), upcoming: t('training.upcoming'), cancelled: t('common.cancelled'), draft: t('training.season_not_active') };
+const attendanceDayTags = { finalized: t('training.attendance_final'), open: t('training.attendance_not_final'), upcoming: t('training.upcoming'), cancelled: t('common.cancelled') };
 const attendanceKind = entry => entry.status === 'present' && !entry.expected ? 'extra' : entry.status;
 const attendanceChip = kind => `<span class="training-chip" data-response="${attendanceTones[kind]}">${attendanceLabels[kind]}</span>`;
 const attendanceName = member => '#' + String(member.serial_no).padStart(3, '0') + ' ' + esc(member.nickname || member.name);
@@ -25,7 +25,7 @@ function renderAttendance() {
   const unlinked = boats.flatMap(boat => boat.unlinked.map(person => boat.name + ' ' + attendanceRoles[person.role] + '「' + person.name + '」'));
   const done = day.state === 'finalized';
   const intro = { open: t('training.list_comes_from_days_published_boats'), upcoming: t('training.practice_day_hasnt_come_yet_can_2'),
-    finalized: t('training.official_attendance_record_later_boat_changes'), cancelled: t('training.practice_cancelled_isnt_counted_attendance_cant'), draft: t('training.season_isnt_active_yet_so_attendance') }[day.state];
+    finalized: t('training.official_attendance_record_later_boat_changes'), cancelled: t('training.practice_cancelled_isnt_counted_attendance_cant') }[day.state];
   document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="attendance-back">← ${esc(day.season_name)}</button></p>
 <h2>${t('training.attendance_for_practice_date', { practice_date: dateText(day.practice_date) })} <span class="admin-tag">${attendanceDayTags[day.state]}</span></h2>${day.venue ? `<p>${esc(day.venue)}</p>` : ''}<p>${intro}</p>
 ${done ? `<p><small>${t('training.finalized_finalized_at_by_finalized_by', { finalized_at: momentText(day.finalized_at), finalized_by: day.auto_finalized ? t('training.attendance_system') : esc(day.finalized_by ?? t('training.deleted_account')) })}</small></p>` : ''}

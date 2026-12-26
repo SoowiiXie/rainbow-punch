@@ -83,12 +83,11 @@ await call('owner', '/api/admin/schedule', 409, 'PUT', { mode: 'on', version: 3 
 
 // ---- 賽季：1/9–1/31 週六日，週三 23:59 截止，1/6 20:00 開放 ----
 const training = '/api/admin/training/seasons';
-async function season(name, start, end, opens, { notify = true, activate = true } = {}) {
+async function season(name, start, end, opens, { notify = true } = {}) {
   let detail = await call('coach', training, 201, 'POST', { name, start_date: start, end_date: end, default_open_at: opens, deadline_rule: { mode: 'weekly', weekday: 3, time: '23:59' } });
   const path = training + '/' + detail.season.id;
   const plan = await call('coach', path + '/preview', 200, 'POST', { weekdays: [6, 0] });
-  detail = await call('coach', path + '/days', 200, 'POST', { version: plan.version, dates: plan.days.filter(day => !day.used_by).map(day => day.date), venue: '合成碼頭' });
-  if (activate) detail = await call('coach', path + '/status', 200, 'POST', { status: 'active', version: detail.season.version, notify });
+  detail = await call('coach', path + '/days', 200, 'POST', { version: plan.version, dates: plan.days.filter(day => !day.used_by).map(day => day.date), venue: '合成碼頭', notify });
   return { path, detail };
 }
 const spring = await season('春季', '2027-01-09', '2027-01-31', '2027-01-06T20:00');

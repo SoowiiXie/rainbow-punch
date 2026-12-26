@@ -10,7 +10,7 @@ async function trainingAdminSubmit(form, data, id) {
       trainingState.season = id ? await api(trainingSeasonPath(), 'PATCH', { ...payload, version: Number(form.dataset.version) }) : await api('/admin/training/seasons', 'POST', payload);
       trainingState.plan = null;
       renderTrainingSeason();
-      message(id ? t('training.season_settings_saved_existing_practice_days') : t('training.draft_created_next_add_practice_dates'));
+      message(id ? t('training.season_settings_saved_existing_practice_days') : t('training.season_created_next_add_practice_dates'));
       break;
     }
     case 'training-plan':
@@ -23,7 +23,7 @@ async function trainingAdminSubmit(form, data, id) {
       trainingState.season = await api(trainingSeasonPath('/days'), 'POST', { version: trainingState.plan.version, dates, venue: data.venue, notify: Boolean(data.notify) });
       trainingState.plan = null;
       renderTrainingSeason();
-      message(t('training.created_count_practice_day', { count: dates.length }) + (trainingState.season.season.status === 'draft' ? t('training.once_checked_press_activate_open_for') : ''));
+      message(t('training.created_count_practice_day', { count: dates.length }));
       break;
     }
     case 'training-change': {

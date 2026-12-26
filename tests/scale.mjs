@@ -123,7 +123,6 @@ const seasons = '/api/admin/training/seasons';
 const dates = ['2027-01-09', '2027-01-10', '2027-01-16', '2027-01-17', '2027-01-23', '2027-01-24', '2027-01-30'];
 let plan = await ok('coachA', seasons, { name: '冬季', start_date: '2027-01-01', end_date: '2027-01-31', deadline_rule: { mode: 'weekly', weekday: 3, time: '23:59' } });
 plan = await ok('coachA', seasons + '/' + plan.season.id + '/days', { version: plan.season.version, dates, venue: '碼頭' });
-plan = await ok('coachA', seasons + '/' + plan.season.id + '/status', { status: 'active', version: plan.season.version, notify: false });
 await ok('finance', '/api/admin/fees/seasons/' + plan.season.id, { version: 0, active: true, daily_rate: 200, season_cap: 1000 }, 'PUT');
 const dayOf = date => plan.days.find(day => day.practice_date === date);
 const answer = (id, items) => request(id, '/api/me/training/intentions', { method: 'PUT', body: { items: items.map(([date, response, version = 0]) => ({ day_id: dayOf(date).id, response, version, note: '' })) } });

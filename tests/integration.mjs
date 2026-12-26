@@ -73,7 +73,6 @@ const calendar = async (name, from = '2027-01-01', to = '2027-03-31') => (await 
 const seasons = '/api/admin/training/seasons';
 let season = await call('coach', seasons, 201, { name: '冬季', start_date: '2027-01-01', end_date: '2027-01-31', deadline_rule: { mode: 'weekly', weekday: 3, time: '23:59' } });
 season = await call('coach', seasons + '/' + season.season.id + '/days', 200, { version: season.season.version, dates: ['2027-01-09', '2027-01-10', '2027-01-16'], venue: '百齡碼頭' });
-season = await call('coach', seasons + '/' + season.season.id + '/status', 200, { status: 'active', version: season.season.version });
 assert.deepEqual(['one', 'race'].map(name => received(name, 'practice.signup_opened')), [1, 0], '沒有隊員主檔的幹部不收練習通知');
 const day = date => season.days.find(item => item.practice_date === date);
 const answer = (name, date, response, version = 0) => call(name, '/api/me/training/intentions', 200, { items: [{ day_id: day(date).id, response, version, note: '' }] }, 'PUT').catch(error => { throw new Error(name + error.message); });
