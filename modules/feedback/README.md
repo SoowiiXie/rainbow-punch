@@ -30,6 +30,6 @@
 | `GET /api/admin/feedback?status=open&page=1` | 需要 `feedback` 權限。`status=all` 看全部；每頁 30 則，日期新的在前 |
 | `PATCH /api/admin/feedback/:id` | `{ handled }` |
 
-新意見用 `notify()` 通知具 `feedback` 權限的幹部與超級管理員，只寫「收到一則新意見」，站內與推播點了都直接打開後台分頁。
+新意見用 `notify()` 通知具 `feedback` 權限的幹部與超級管理員，只寫「收到一則新意見」，站內與推播點了都直接打開後台分頁。即時通知是阿水 2026/12/26 的決定：審查曾建議改延遲彙總（防灌爆推播與時間相關性推測），阿水選擇維持即時，不要自行改成彙總。
 
 不進 MCP、LINE Bot 與完整資料匯出；D1 備份是整個資料庫，會包含。
