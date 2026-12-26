@@ -13,13 +13,13 @@
 
 ## English Overview
 
-**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 2.0 is deployed and being prepared for its team beta.
+**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 2.4 is deployed and being prepared for its team beta.
 
 **What it does**
 
 - **Members** say when they can practise, see which boat they are in, sign up for events and races, and report payments from their phones.
 - **Volunteer officers** build lineups on a drag and drop board with weight balancing, take attendance and prepare race entries.
-- **Everyone** gets an installable web app in five languages, with live updates, push notifications that carry no team name or content, and a LINE bot.
+- **Everyone** gets an installable web app in five languages, with live updates, push notifications that carry no team name or content, a LINE bot, rowing routes with mileage, a breakfast draw, and an anonymous feedback box.
 
 **How it is built**
 
@@ -43,7 +43,7 @@ The code is [MIT licensed](LICENSE); the team crest and artwork are not.
 | 帳號與隊員 | LINE 註冊與登入、認領既有主檔、本人資料與照片、賽務個資保留或清除 | [auth](auth/README.md)、[members](modules/members/README.md) |
 | 訓練與出席 | 賽季、練習意願、截止與個別開放、當日點名、出席率 | [training](modules/training/README.md) |
 | 排船 | 拖曳座位、左右配重、教練與舵手、重疊檢查、只公布給同船隊員 | [dispatch](modules/dispatch/README.md) |
-| 公告與活動 | 三種可見範圍、自訂分類、封面、報名期限、多種收費方案 | [notices](modules/notices/README.md)、[activities](modules/activities/README.md) |
+| 公告與活動 | 三種可見範圍、自訂分類、封面、搜尋與通知、報名期限、多種收費方案 | [notices](modules/notices/README.md)、[activities](modules/activities/README.md) |
 | 賽事 | 資料登錄一次每場帶出、報名前檢查缺件、送件狀態、CSV | [races](modules/races/README.md) |
 | 財務與繳費 | 應繳與登記、證明、對帳；活動費與練習費自動列入應收 | [fees](modules/fees/README.md) |
 | 隊員首頁與行事曆 | 下一次練習、待辦、待繳金額；行事曆可加入 Google 日曆或下載 ICS | [home](modules/home/README.md)、[calendar](modules/calendar/README.md) |
@@ -51,6 +51,7 @@ The code is [MIT licensed](LICENSE); the team crest and artwork are not.
 | LINE Bot 歐噴槳 | 私訊查自己的練習、船次、繳費；授權群組點名 | [line](modules/line/README.md) |
 | 多語系與翻譯 | 五語介面；公告與活動由 AI 翻譯、幹部可修正 | [i18n](docs/i18n.md)、[translation](modules/translation/README.md) |
 | 河道與天氣 | 練習地點即時影像、天氣與下一次練習預報 | [river](modules/river/README.md) |
+| 隊內趣味與意見 | Grinder 趣味交友、抽早餐、划船路線與里程、意見信箱（可匿名） | [match](modules/match/README.md)、[breakfast](modules/breakfast/README.md)、[routes](modules/routes/README.md)、[feedback](modules/feedback/README.md) |
 
 ## 技術架構 Architecture
 
@@ -74,7 +75,7 @@ flowchart LR
 - **排程**：一個 Cron Trigger 處理提醒、檔案刪除重試與翻譯重試。
 - **翻譯**：Workers AI 的 `@cf/google/gemma-4-26b-a4b-it`，有每日用量上限與個資阻擋。
 - **整合**：LINE Login、LINE Messaging API（只被動回覆）、Google Sheets 唯讀匯入，以及只限站主的 MCP（12 項工具）。
-- **CI/CD**：推送 `main` 後，GitHub Actions 執行全部測試；Cloudflare Workers Builds 套用 migration 並部署。
+- **CI/CD**：推送 `main` 後，GitHub Actions 執行全部測試，Cloudflare Workers Builds 同時套用 migration 並部署；測試不阻擋部署。
 
 ### 多語系
 
@@ -97,7 +98,7 @@ npm run build && npm test   # 需 Node.js 24 與 Bash；全部使用合成資料
 | 測試與實機驗收狀態 | [驗收清單](docs/v2-acceptance-checklist.md) |
 | 備份與還原 | [備份還原](docs/backup-restore.md) |
 
-自動測試通過、已部署與實機驗收是三件不同的事，各項目前狀態以驗收清單為準。
+自動測試通過、已部署與實機驗收是三件不同的事，各項目前狀態以驗收清單與核心開發交接的最新進度為準。
 
 ## 團隊與歷史 Team
 
