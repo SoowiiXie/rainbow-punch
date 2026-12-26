@@ -47,6 +47,8 @@ const form = (path, values) => raw(path, { method: 'POST', headers: { 'Content-T
 // ---- 探索與註冊 ----
 const challenge = await raw('/mcp', { method: 'POST', body: '{}' });
 assert.deepEqual([challenge.status, challenge.headers.get('WWW-Authenticate')], [401, `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`]);
+assert.equal((await raw('/mcp', { headers: { Accept: 'text/html,*/*' } })).headers.get('Location'), '/connect', '用瀏覽器打開時帶到說明頁');
+assert.equal((await raw('/mcp', { headers: { Accept: 'text/event-stream' } })).status, 401);
 for (const suffix of ['', '/mcp']) assert.deepEqual([(await (await raw('/.well-known/oauth-protected-resource' + suffix)).json()).resource, (await (await raw('/.well-known/oauth-authorization-server' + suffix)).json()).authorization_endpoint], [origin + '/mcp', origin + '/connect']);
 const callback = 'https://ai.invalid/callback?keep=1';
 const register = async (body, status = 201) => { const response = await raw('/oauth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); assert.equal(response.status, status); return response.json(); };

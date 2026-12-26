@@ -169,6 +169,8 @@ async function aiAccount(db, request) {
 
 async function aiMcp(request, env, url) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: aiHeaders });
+  // 有人用瀏覽器直接打開這個網址：帶到說明頁。AI 不會要求 text/html。
+  if (request.method === 'GET' && request.headers.get('Accept')?.includes('text/html')) return new Response(null, { status: 302, headers: { ...privateHeaders, Location: '/connect' } });
   const db = env.DB;
   const account = await aiAccount(db, request);
   if (!account) return aiJson({ error: 'invalid_token' }, 401, { 'WWW-Authenticate': 'Bearer ' + (request.headers.has('Authorization') ? 'error="invalid_token", ' : '') + 'resource_metadata="' + url.origin + '/.well-known/oauth-protected-resource/mcp"' });
