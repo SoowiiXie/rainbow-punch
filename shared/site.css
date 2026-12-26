@@ -147,7 +147,9 @@ body>footer{background:var(--deep);color:#fff;padding-block:1rem}
 .footer-credits-label{color:#b9c9d6}
 /* 標題自己一行。名稱永遠同一行，字與圖示一起縮小（連圖示與間距約 62 個字寬）。 */
 .footer-credits-label{flex:1 0 100%}
-.footer-credits-row{display:flex;flex-wrap:nowrap;align-items:center;width:100%;min-width:0;gap:.35em;font-size:min(.75rem,calc((100vw - 3rem)/62))}
+.footer-credits-row{display:flex;align-items:center;width:100%;gap:1rem;font-size:.75rem}
+/* 手機上九個名稱佔滿一行，字與圖示隨畫面寬度縮放（連圖示約 47 個字寬）；再加名稱時把 47 調大 */
+@media(max-width:510px){.footer-credits-row{justify-content:space-between;gap:0;font-size:min(.75rem,calc((100vw - 2rem)/47))}}
 .footer-identity{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem 1.25rem}.footer-identity .footer-links:not(.footer-credits){margin:0;font-size:.9rem}.footer-identity .footer-credits{flex:1 0 100%}
 @media(max-width:510px){.footer-identity{justify-content:space-between;gap:.2rem .5rem;width:100%}.footer-identity .brand{flex:1;gap:.4rem;font-size:.75rem;line-height:1.35}.footer-identity .brand-mark{width:24px;height:auto}.footer-identity .footer-links:not(.footer-credits){flex:none;gap:.6rem;font-size:.75rem}.footer-links:not(.footer-credits) a{gap:.25rem}.footer-links:not(.footer-credits) svg{width:14px;height:14px}}
 .footer-links a:focus-visible{outline-color:#ffda25}
