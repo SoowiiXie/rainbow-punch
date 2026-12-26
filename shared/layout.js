@@ -74,14 +74,14 @@ const languageMenu = (path, viewer, t) => `<details class="language-menu" data-m
 const extrasIcon = navIcon('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 3.5v7.5M13 7.25h7.5"/>');
 // 個人選單：所有隊員功能與登出（公開首頁入口已移除，阿水 2026/12/26）。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
 function accountMenu(path, viewer, t) {
-  // 手機下方固定選單已有的頁面，在手機的個人選單不重複列，登出才不用捲動（site.css）。
+  // 固定選單已有的頁面，個人選單不重複列（site.css，幹部後台沒有固定選單時仍列出）。
   const inBar = memberBarItems.map(([url]) => url);
   const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${navIcons[href] ?? ''}${label}</a>`;
   // 不是隊務的功能收在「小工具」，點了才展開；正在看其中一頁時先展開。Grinder 由 match/client.js 補在 LINE Bot 後面。
   const extras = `<details class="account-extras"${['/river', '/breakfast', '/routes'].includes(path) ? ' open' : ''}><summary>${extrasIcon}${t('common.extras')}</summary><div>${link('/river', t('common.river_cams'), path === '/river')}<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineNavIcon}LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}</div></details>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
-<div class="account-panel">${languageLinks(path, t)}${routes.filter(route => route.viewer === 'member').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
-${extras}${link('/feedback', t('feedback.title'), path === '/feedback')}<button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
+<div class="account-panel">${routes.filter(route => route.viewer === 'member').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
+${extras}${link('/feedback', t('feedback.title'), path === '/feedback')}${languageLinks(path, t)}<button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。

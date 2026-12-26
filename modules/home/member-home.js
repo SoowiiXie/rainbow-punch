@@ -88,18 +88,6 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
       (notices?.total > 0 ? `<a class="home-notice-all" href="/notices">${t('home.see_all_notices', { count: notices.total })}</a>` : '');
   }
 
-  // 固定選單（shared/layout.js 的 memberBarItems）已有的頁面不重複列；這一區是給不知道可以點頭像的人。
-  // 圖示與個人選單（shared/layout.js 的 navIcons）同一組，改圖示時兩邊一起改。
-  const featureIcons = {
-    '/training': icon('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13"/>'),
-    '/attendance': icon('<circle cx="12" cy="12" r="8.5"/><path d="m8 12.3 2.7 2.7L16 9.5"/>'),
-    '/race-entry': icon('<path d="M6 21V4m0 1c4-2.4 7 2 12 0v9c-5 2-8-2.4-12 0"/>'),
-    '/members': icon('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/>'),
-    '/feedback': icon('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>'),
-  };
-  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('common.my_races')], ['/members', t('common.profile_account_settings')], ['/feedback', t('feedback.title')]]
-    .map(([url, label]) => `<a class="button subtle" href="${url}">${featureIcons[url]}${label}</a>`).join('')}</div>`;
-
   let shownNotices = [];
   async function mount(root) {
     const data = await load();
@@ -111,7 +99,7 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
     root.innerHTML = `<div data-home-hero>${hero(data)}</div><div class="home-columns"><div class="home-main">${card('notices', notices(data))}
 ${card('news', events(data))}
 ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all_boats') + '</a>') + '<div data-home-boats></div>') + '<div class="home-calendar">' + head(t('home.my_calendar'), '<a href="/calendar">' + t('home.open_full_page') + '</a>') + '<div data-home-calendar></div></div>'}</div>
-<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('attendance', '<div data-home-attendance></div>')}${card('features', features(member))}</div></div><dialog class="sheet" data-home-dialog></dialog>`;
+<div class="home-side">${card('reminders', member ? reminders(data) : `<h2>${t('common.practice_availability')}</h2><p>${t('common.link_member_record_first')}</p><a class="button dark" href="/training">${t('home.view_practice_days')}</a>`)}${card('attendance', '<div data-home-attendance></div>')}</div></div><dialog class="sheet" data-home-dialog></dialog>`;
     shownNotices = data.notices?.items ?? [];
     // 從通知點進來：直接打開那則公告。不在首頁五則內的（較舊或已結束）只另外取那一則；已刪除、停用或看不到的停在首頁。
     const wanted = new URLSearchParams(globalThis.location?.search).get('notice');

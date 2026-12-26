@@ -123,7 +123,7 @@ const guest = (await call(null, '/feedback')).text;
 assert.match(guest, /next=\/feedback/); assert.doesNotMatch(guest, /feedback\.js/);
 const page = (await call('one', '/feedback')).text;
 assert.match(page, /id="feedback-app"/); assert.match(page, /\/feedback\.js/);
-assert.match(page.replace(/<svg[^]*?<\/svg>/g, ''), /<a href="\/feedback"[^>]*>意見信箱<\/a><button[^>]*data-account-logout/, '在登出的上面');
+assert.match(page.replace(/<svg[^]*?<\/svg>/g, ''), /<a href="\/feedback"[^>]*>意見信箱<\/a><div class="language-links"[\s\S]*<button[^>]*data-account-logout/, '意見信箱在語言上面、登出在最下面');
 const client = (await call(null, '/feedback.js')).text;
 const texts = JSON.parse(read('i18n/feedback.json'));
 for (const [key, text] of [['anonymous_text', '系統不會記錄是誰寫的，幹部和管理員都查不到。'], ['named_text', '幹部會看到你的暱稱。'], ['send_anonymous', '匿名送出'], ['send_named', '具名送出']]) {

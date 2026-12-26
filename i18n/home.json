@@ -31,7 +31,6 @@
   "home.nothing_waiting_for": ["沒有待回覆的賽事", "Nothing waiting for you", "未回答の大会はありません", "ไม่มีการแข่งขันที่รอตอบ", "응답할 대회 없음"],
   "home.open_full_page": ["單獨開啟", "Open full page", "単独で開く", "เปิดเต็มหน้า", "따로 열기"],
   "home.open_not_answered": ["報名中，還沒回覆", "Open and not answered", "受付中・未回答", "เปิดรับอยู่ ยังไม่ได้ตอบ", "신청 중, 아직 응답 안 함"],
-  "home.other_features": ["其他功能", "More", "その他の機能", "ฟังก์ชันอื่น", "기타 기능"],
   "home.paddle_together_move_forward_together": ["一起划槳，一起前進。", "Paddle together, move forward together.", "ともに漕ぎ、ともに進む。", "พายไปด้วยกัน ก้าวไปด้วยกัน", "함께 노 젓고, 함께 나아갑니다."],
   "home.permissions_permissions": ["功能權限：{permissions}", "Permissions: {permissions}", "権限：{permissions}", "สิทธิ์: {permissions}", "권한: {permissions}"],
   "home.previous_items": ["上一組", "Previous", "前へ", "ก่อนหน้า", "이전"],

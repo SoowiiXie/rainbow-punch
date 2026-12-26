@@ -1,7 +1,7 @@
 # 首頁
 
 - **進站畫面**（`officialHome()` 的 `.landing`）：手機佔滿第一個畫面，入口在下方，寬螢幕在右下。背景 `web/brand/landing.svg` 是自製示意圖；換成船隊照片時改 `shared/site.css` 的 `.landing` 兩處檔名，深色漸層要保留，字才看得清楚。沒登入只有一個主要入口，「幹部後台」登入後才出現；登入後不需要每次選身分。
-- **隊員固定選單**（`shared/layout.js` 的 `memberBar()`）：首頁、行事曆、活動、船次、繳費。手機在下方，寬螢幕在頁首下；後台沒有。貼在畫面底部的元件要用 `var(--bar,0px)` 避開。
+- **隊員固定選單**（`shared/layout.js` 的 `memberBar()`）：首頁、繳費、活動、船次、行事曆（2026/12/26 阿水決定，照首頁由上到下）。手機在下方，寬螢幕在頁首下；後台沒有。貼在畫面底部的元件要用 `var(--bar,0px)` 避開。個人選單不重複列固定選單已有的頁面（所有寬度，後台沒有固定選單時仍列出）；語言在個人選單下方、登出之前；首頁不再放「其他功能」區，入口都在個人選單（2026/12/26）。
 - **配色**（`shared/site.css` 最上方）：前後台共用深藍；前台暖白配黃，後台淡紫灰配紫。狀態色兩邊相同。
 - public.js：公開首頁 `officialHome()`，**只有進站畫面**：不放公告與隊務服務（2026/12/24 隊長與阿水決定，避免隊員誤以為公告都在外面）。外面只留登入、河道監控、語言與 Instagram。「公開公告」仍會出現在隊員首頁與 LINE Bot。LINE Bot 入口在登入後的個人選單。之後要招募，在 `.landing-entry` 加一顆按鈕。
 - 入口 /、/official、/home；共用導覽、連結配置在 shared/page-shell.js、shared/layout.js；樣式 shared/site.css，素材 web/brand/（[說明](../../docs/brand-assets.md)）。修改頁尾也在 shared/layout.js。
