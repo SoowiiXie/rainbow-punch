@@ -2,7 +2,7 @@
 // node scripts/backup/restore.mjs --from <備份目錄> --config <指向新資源的 wrangler 設定> (--remote | --local) [--apply]
 import { readFileSync, writeFileSync, rmSync, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { options, readConfig, wrangler, sha256, openDump, tableCounts, orderedDump, referencedObjects, repo } from './common.mjs';
+import { options, readConfig, wrangler, sha256, openDump, tableCounts, orderedDump, referencedObjects, checkBucketEmpty, repo } from './common.mjs';
 
 const args = options({ from: true, config: true, remote: false, local: false, apply: false });
 if (!args.from) throw new Error('需要 --from。');
@@ -21,7 +21,8 @@ const counts = tableCounts(dump);
 if (JSON.stringify(counts) !== JSON.stringify(manifest.d1.counts)) problems.push('資料表筆數與清單不符。');
 // 以資料庫內容反查附件，清單漏列也要發現。
 const saved = new Map(manifest.objects.map(item => [item.key, item]));
-for (const { key, size, expectedMissing } of referencedObjects(dump)) {
+const required = referencedObjects(dump);
+for (const { key, size, expectedMissing } of required) {
   const item = saved.get(key);
   if (!item) { if (!expectedMissing) problems.push('資料庫引用的附件不在備份中：' + key); }
   else if (statSync(join(from, item.file)).size !== size) problems.push('附件大小與資料庫紀錄不符：' + key);
@@ -43,13 +44,15 @@ if (args.remote && (target.database.database_id === production.database.database
 const existing = JSON.parse(wrangler(['d1', 'execute', target.database.database_name, where, '--json', '--config', config,
   '--command', "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"], { capture: true }));
 if (existing[0].results[0].n !== 0) throw new Error('目標資料庫不是空的。');
+checkBucketEmpty(config, where); // D1 與 R2 都確認空白才寫入
 process.umask(0o077);
 const ordered = join(from, 'restore.sql');
 writeFileSync(ordered, orderedDump(openDump(join(from, manifest.d1.file))));
 try {
   wrangler(['d1', 'execute', target.database.database_name, where, '--yes', '--config', config, '--file', ordered]);
 } finally { rmSync(ordered); }
-for (const item of manifest.objects) {
+for (const { key } of required) {
+  const item = saved.get(key); // 舊 manifest 即使含待刪附件，也不寫回 R2。
   wrangler(['r2', 'object', 'put', target.bucket + '/' + item.key, '--file', join(from, item.file),
     '--content-type', item.type, where, '--config', config]);
 }

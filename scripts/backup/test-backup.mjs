@@ -24,6 +24,7 @@ const password = 'synthetic-only-password';
 const hash = `pbkdf2-sha256$100000$${salt}$${pbkdf2Sync(password, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex')}`;
 const bytes = text => Buffer.from('synthetic object ' + text);
 const keys = { front: 'race-attachments/members/front.png', photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png', match: 'match-photos/e.jpg' };
+const excluded = { deleted: 'race-attachments/members/gone.png', pending: 'race-attachments/members/pending.png', matchGone: 'match-photos/gone.jpg' };
 const sql = [
   `INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('a1','drill','演練 O''Hara','super',1,'${hash}',0)`,
   `INSERT INTO account_roles VALUES ('a1','captain')`,
@@ -48,6 +49,8 @@ const sql = [
   `INSERT INTO content_translations(notice_id,language,source_title,source_body,title,body,origin,status,requested_by,created_at,updated_at) VALUES ('n1','en','多行','第一行\n第二行；含分號','Lines','It''s line 1\nline 2','staff','done','a1','${now}','${now}')`,
   `INSERT INTO race_file_deletions(object_key,member_id,requested_at,attempts,last_failed_at) VALUES ('race-attachments/members/gone.png','m1','${now}',2,'${now}')`,
   `INSERT INTO member_race_attachments(id,member_id,kind,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('mf','m1','id_front','${keys.front}','f.png','image/png',${bytes('front').length},'a','${now}','${now}')`,
+  `INSERT INTO member_race_attachments(id,member_id,kind,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('mp','m1','id_back','${excluded.pending}','p.png','image/png',${bytes('pending').length},'a','${now}','${now}')`,
+  `INSERT INTO race_file_deletions(object_key,member_id,requested_at) VALUES ('${excluded.pending}','m1','${now}')`,
   `INSERT INTO race_links(id,token_hash,race_id,member_id,expires_at,created_by,created_at) VALUES ('l1','${'a'.repeat(64)}','r1','m1','${now}','a','${now}')`,
   `INSERT INTO race_officers VALUES ('r1','a1','drill','${now}')`,
   `INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('ra','e1','f1','${keys.legacy}','b.pdf','application/pdf',${bytes('legacy').length},'a','${now}','${now}')`,
@@ -103,13 +106,24 @@ try {
   wrangler(['d1', 'migrations', 'apply', 'drill-src', '--local', '--config', source]);
   writeFileSync(join(work, 'data.sql'), sql.join(';\n') + ';\n');
   wrangler(['d1', 'execute', 'drill-src', '--local', '--config', source, '--yes', '--file', join(work, 'data.sql')]);
-  for (const [name, key] of Object.entries(keys)) {
+  for (const [name, key] of Object.entries({...keys, ...excluded})) {
     writeFileSync(join(work, name), bytes(name));
     wrangler(['r2', 'object', 'put', 'drill-src/' + key, '--local', '--config', source, '--file', join(work, name)]);
   }
   const first = join(work, 'backup'), second = join(work, 'backup2');
   run('full-backup.mjs', '--local', '--config', source, '--out', first);
+  // 非空 R2、空 D1：必須在任何 D1/R2 寫入前拒絕。
+  const dirty = side('dirty', 3);
+  wrangler(['r2', 'object', 'put', 'drill-dirty/existing.txt', '--local', '--config', dirty, '--file', join(work, 'front')]);
+  assert.throws(() => run('restore.mjs', '--from', first, '--local', '--config', dirty, '--apply'), error => /R2 bucket 不是空的/.test(error.stderr));
+  const existing = JSON.parse(wrangler(['d1', 'execute', 'drill-dirty', '--local', '--json', '--config', dirty,
+    '--command', "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"], { capture: true }));
+  assert.equal(existing[0].results[0].n, 0, '不得先寫入 D1');
+  console.log('通過：非空 R2 在任何 D1 寫入前拒絕');
   run('restore.mjs', '--from', first, '--local', '--config', target, '--apply');
+  for (const key of Object.values(excluded)) {
+    assert.throws(() => wrangler(['r2', 'object', 'get', 'drill-dst/' + key, '--local', '--config', target, '--file', join(work, 'unexpected')]));
+  }
   run('full-backup.mjs', '--local', '--config', target, '--out', second);
 
   // 結構、欄位、索引、外鍵與每列資料逐一比對（登入階段與限流依設計不還原）。
@@ -136,7 +150,9 @@ try {
   const objects = dir => manifest(dir).objects.map(item => [item.key, item.type, item.sha256]).sort();
   assert.deepEqual(objects(second), objects(first));
   assert.deepEqual(objects(first).map(item => item[0]), Object.values(keys).sort());
-  assert.equal(referencedObjects(b.db).length, 8);
+  assert.equal(referencedObjects(b.db).length, 6);
+  assert.deepEqual(manifest(first).skipped.map(item => item.key).sort(), Object.values(excluded).sort());
+  assert.deepEqual(manifest(first).missing, []);
   console.log(`通過：${a.names.length} 個資料表的欄位、索引、外鍵、資料列與 6 個附件往返一致，密碼雜湊保留。`);
 
   // 驗證必須能發現缺檔、毀損、不一致。
