@@ -1,6 +1,5 @@
 const navIcon = (paths) => `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const lineBotUrl = 'https://line.me/R/ti/p/@838rusyp';
-const lineNavIcon = `<svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>`;
 const navIcons = {
   home: navIcon(
     '<path d="M3.3 21.2c-1.1-1.7.1-6.1 2.2-10 1.9-3.5 4.4-6.8 7.2-8.4l5.7 1.5 3.5 6.7-4.1 2.9-2-.5-1.2 1.4-3.1-.3c-1.3 1.9-2.2 4.2-2.7 6.6l-4.2.8z"/>' +
@@ -28,7 +27,7 @@ const navIcons = {
     '<g transform="rotate(40 12 12)"><path d="M9.7 3.3h4.6M12 3.3v9"/>' +
     '<path d="M12 12.3c1.3 0 2.1 1 2.25 2.45l.45 4.25c.12 1.2-.85 1.7-2.7 1.7s-2.82-.5-2.7-1.7l.45-4.25c.15-1.45.95-2.45 2.25-2.45Z"/></g>',
   ),
-  '/breakfast': navIcon('<path d="M8.2 4.6c2.2-1.7 5-1.3 6.7.6 1.3 1.4 3.3 1.3 4.7 3 1.8 2.2 1.3 5.3-.4 7-1.5 1.5-3.2 1.3-4.7 2.9-1.9 2-5.5 2.2-7.6.2-1.4-1.3-1.2-3-2.6-4.5-1.8-2-1.5-4.7.3-6.2 1.3-1.1 2.3-1.9 3.6-3Z"/><circle cx="11.8" cy="11.6" r="3.2"/>'),
+  '/breakfast': navIcon('<path d="M5 9h11.5v5.5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM16.5 10.5h1a2.5 2.5 0 0 1 0 5h-1M8.5 3.5V6M13 3.5V6"/>'),
   '/routes': navIcon('<circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="5.5" r="2.2"/><path d="M8.2 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h6.8"/>'),
   '/official': navIcon('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5S9.6 5.9 12 3.5Z"/>'),
   '/feedback': navIcon('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>'),
@@ -71,17 +70,19 @@ const languageIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none
 // 訪客的語言選單；登入後改放在個人選單內，幹部後台也用同一個個人選單。
 const languageMenu = (path, viewer, t) => `<details class="language-menu" data-menu${viewerAttribute(viewer, 'guest', true)}><summary aria-label="${t('common.language')}">${languageIcon}</summary><div class="account-panel">${languageLinks(path, t)}</div></details>`;
 
-const extrasIcon = navIcon('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 3.5v7.5M13 7.25h7.5"/>');
+const extrasIcon = navIcon('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.75" cy="7.25" r="3.25"/>');
+// 選單裡都用線條圖示，所以不放 LINE 的實心標誌，改畫同形狀的對話框。
+const lineBotIcon = navIcon('<path d="M12 4c-4.9 0-8.5 3-8.5 6.9 0 3.5 2.9 6.2 7 6.8.6.1.6.5.5 1.1l-.2 1.3c0 .5.3.6.8.3 2.6-1.4 8.7-4.9 8.7-9.5C20.5 7 16.9 4 12 4ZM8.5 11h.01M12 11h.01M15.5 11h.01"/>');
 // 個人選單：所有隊員功能與登出（公開首頁入口已移除，阿水 2026/12/26）。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
 function accountMenu(path, viewer, t) {
   // 固定選單已有的頁面，個人選單不重複列（site.css，幹部後台沒有固定選單時仍列出）。
   const inBar = memberBarItems.map(([url]) => url);
   const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${navIcons[href] ?? ''}${label}</a>`;
   // 不是隊務的功能收在「小工具」，點了才展開；正在看其中一頁時先展開。Grinder 由 match/client.js 補在 LINE Bot 後面。
-  const extras = `<details class="account-extras"${['/river', '/breakfast', '/routes'].includes(path) ? ' open' : ''}><summary>${extrasIcon}${t('common.extras')}</summary><div>${link('/river', t('common.river_cams'), path === '/river')}<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineNavIcon}LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}</div></details>`;
+  const extras = `<details class="account-extras" name="account-group"${['/river', '/breakfast', '/routes'].includes(path) ? ' open' : ''}><summary>${extrasIcon}${t('common.extras')}</summary><div>${link('/river', t('common.river_cams'), path === '/river')}<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineBotIcon}LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}</div></details>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${routes.filter(route => route.viewer === 'member').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
-${link('/feedback', t('feedback.title'), path === '/feedback')}${extras}<details class="account-extras account-language"><summary>${languageIcon}${t.language.name} · Language</summary>${languageLinks(path, t)}</details><button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
+${link('/feedback', t('feedback.title'), path === '/feedback')}${extras}<details class="account-extras" name="account-group"><summary>${navIcons['/official']}${t('common.language')}<small>${t.language.name}</small></summary>${languageLinks(path, t)}</details><button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。
