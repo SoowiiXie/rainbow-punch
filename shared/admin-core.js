@@ -264,7 +264,7 @@ function showShell() {
       return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
       <span>${title}</span></a>`;
-    }).join('')}</nav></details>`}
+    }).join('')}<a href="/connect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>${t('connect.title')}</span></a></nav></details>`}
     </div>`;
   app.innerHTML = toolbar + '<div id="panel"></div>';
 }

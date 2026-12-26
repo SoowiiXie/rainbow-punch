@@ -202,7 +202,6 @@
   "common.preview_filename": ["{filename} 預覽", "Preview of {filename}", "{filename} のプレビュー", "ตัวอย่าง {filename}", "{filename} 미리보기"],
   "common.previous": ["上一頁", "Previous", "前へ", "ก่อนหน้า", "이전"],
   "common.profile_account_settings": ["個人資料與帳號設定", "Profile & account settings", "プロフィール・アカウント設定", "ข้อมูลส่วนตัวและการตั้งค่าบัญชี", "내 정보 및 계정 설정"],
-  "common.public_home_page": ["公開首頁", "Public home page", "公開ホーム", "หน้าแรกสาธารณะ", "공개 홈"],
   "common.publish_boats": ["公布船次", "Publish boats", "配艇を公開", "เผยแพร่เรือ", "배 편성 공개"],
   "common.published": ["已發布", "Published", "公開済み", "เผยแพร่แล้ว", "게시됨"],
   "common.race": ["賽事", "Race", "大会", "การแข่งขัน", "대회"],

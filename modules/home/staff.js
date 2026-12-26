@@ -77,13 +77,11 @@ async function staffTickerSubmit(form, data, id, feedback) {
 }
 async function showStaffHome() {
   const { account } = session;
-  const tabs = adminTabs(account).filter(([key]) => key !== 'home');
   const permissions = account.role === 'super' ? t('home.all_management_features') : account.permissions.map(code => permissionLabels[code]).join(punct.list) || t('common.not_assigned');
   const tracked = account.role === 'super' || ['training', 'dispatch', 'finance'].some(code => account.permissions.includes(code));
-  document.querySelector('#panel').innerHTML = `<div data-staff-ticker></div>${tracked ? `<section class="admin-card staff-today"><h2>${t('home.today_title')}</h2><div data-staff-today role="status"><p>${t('common.loading')}</p></div></section>` : ''}<section class="admin-card">
+  // 功能都在上方選單，這裡只放共用訊息、待辦與自己的權限。
+  document.querySelector('#panel').innerHTML = `<div data-staff-ticker></div>${tracked ? `<section class="admin-card staff-today"><h2>${t('home.today_title')}</h2><div data-staff-today role="status"><p>${t('common.loading')}</p></div></section>` : ''}<div class="staff-self">
 <p><strong>${esc(accountTitle(account))}</strong>${punct.open}${roleName(account.role)}${punct.close}</p><p>${t('home.permissions_permissions', { permissions: esc(permissions) })}${account.raceOfficer ? punct.semicolon + t('home.also_assigned_race') : ''}</p>
-${account.role === 'super' || account.permissions.length || account.raceOfficer ? '' : '<p>' + t('home.can_use_staff_console_but_no') + '</p>'}
-<div class="admin-actions staff-tabs">${tabs.map(([key, title]) => `<a class="button subtle" data-admin-tab="${key}" href="${adminHref(key)}">${title}</a>`).join('')}</div></section>
-<section class="admin-card"><h2>${t('home.quick_links')}</h2><div class="admin-actions"><a class="button subtle" href="/official">${t('common.public_home_page')}</a><a class="button subtle" href="/dispatch">${t('common.my_boats')}</a><a class="button subtle" href="/river">${t('common.river_cams')}</a><a class="button subtle" href="/home">${t('home.my_member_home')}</a><a class="button subtle" href="/connect">${t('connect.title')}</a></div></section>`;
+${account.role === 'super' || account.permissions.length || account.raceOfficer ? '' : '<p>' + t('home.can_use_staff_console_but_no') + '</p>'}</div>`;
   await Promise.all([loadStaffTicker(), loadStaffToday()]);
 }
