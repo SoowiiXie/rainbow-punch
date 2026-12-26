@@ -176,8 +176,7 @@ async function submitFeePayment(request,env,account,memberId) {
   requireSameOrigin(request);
   requireValue(await feeRegistrationEnabled(db),403,msg('fees.payment_reporting_isnt_open_yet'));
   requireValue(request.headers.get('Content-Type')?.split(';')[0]==='multipart/form-data',415,msg('fees.upload_proof_payment'));
-  const length=Number(request.headers.get('Content-Length')||0);
-  requireValue(length<=raceAttachmentMaxSize+32768,413,msg('fees.proof_file_must_5_mb_smaller'));
+  requireDeclaredLength(request,raceAttachmentMaxSize+32768,msg('fees.proof_file_must_5_mb_smaller'));
   let form;
   try{form=await request.formData();}catch{throw new RequestError(400,msg('common.invalid_upload_format'));}
   requireValue(!form.has('member'),400,msg('fees.payments_page_has_been_updated_refresh'));
@@ -288,7 +287,7 @@ async function feeFinanceApi(request,env,account,method,id,memberId) {
   }
   requireSameOrigin(request);
   requireValue(request.headers.get('Content-Type')?.split(';')[0]==='multipart/form-data',415,msg('fees.payment_form_required'));
-  requireValue(Number(request.headers.get('Content-Length')||0)<=raceAttachmentMaxSize+32768,413,msg('fees.proof_file_must_5_mb_smaller'));
+  requireDeclaredLength(request,raceAttachmentMaxSize+32768,msg('fees.proof_file_must_5_mb_smaller'));
   let form;
   try{form=await request.formData();}catch{throw new RequestError(400,msg('common.invalid_upload_format'));}
   const version=form.get('version');

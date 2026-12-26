@@ -20,9 +20,16 @@ function requireSameOrigin(request) {
   requireValue(allowed, 403, msg('common.do_from_website_origin_clean_sec', { clean: clean(origin), clean2: clean(secFetchSite) }));
 }
 
+// 讀取前先看宣告的 Content-Length，超限或缺失直接拒絕，不把整個內容讀進記憶體才驗大小。
+function requireDeclaredLength(request, maxBytes, message) {
+  const length = Number(request.headers.get('Content-Length'));
+  requireValue(Number.isInteger(length) && length >= 0 && length <= maxBytes, 413, message);
+}
+
 async function bodyOf(request, maxLength = 16000) {
   requireSameOrigin(request);
   requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', 415, msg('common.json_request_required'));
+  requireDeclaredLength(request, maxLength * 4, msg('common.content_too_long')); // 位元組數上限放寬到字元數的 4 倍（UTF-8）
   const raw = await request.text();
   requireValue(raw.length <= maxLength, 413, msg('common.content_too_long'));
   let body;

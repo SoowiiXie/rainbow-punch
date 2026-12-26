@@ -36,6 +36,7 @@ async function validatedAttachmentUpload(request, { label = msg('members.race_ph
   requireSameOrigin(request);
   requireValue(request.headers.get('Content-Type')?.split(';')[0] === 'multipart/form-data',
     415, msg('members.multipart_upload_required'));
+  requireDeclaredLength(request, raceAttachmentMaxSize + 32768, msg('members.label_must_5_mb_smaller', { label }));
   let form;
   try { form = await request.formData(); } catch { throw new RequestError(400, msg('common.invalid_upload_format')); }
   const file = form.get('file');

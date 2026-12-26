@@ -104,6 +104,8 @@ async function relayMcp(request, env) {
   const parts = /^(\d{13})\.([a-f0-9]{32})\.([A-Za-z0-9+/]{86}==)$/.exec(proof);
   if (request.method !== 'POST' || request.url !== relayAudience || !parts ||
       Math.abs(Date.now() - Number(parts[1])) > 60_000) return fail(401, '需要有效的 Sites 轉接授權。');
+  const declared = Number(request.headers.get('Content-Length'));
+  if (!Number.isInteger(declared) || declared < 0 || declared > 350000 * 4) return fail(413, 'MCP 請求過大。');
   const raw = await request.text();
   if (raw.length > 350000) return fail(413, 'MCP 請求過大。');
   const key = await crypto.subtle.importKey('spki', decodeRelayBase64(env.RP_MCP_RELAY_PUBLIC_KEY),
