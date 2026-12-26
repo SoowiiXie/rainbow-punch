@@ -19,7 +19,7 @@ function usernameOf(value) {
 }
 
 function validatePassword(value) {
-  requireValue(typeof value === 'string' && value.length >= 4 && value.length <= 128, 400, msg('auth.passwords_must_4_128_characters'));
+  requireValue(typeof value === 'string' && value.length >= 8 && value.length <= 128, 400, msg('auth.passwords_must_8_128_characters'));
   return value;
 }
 

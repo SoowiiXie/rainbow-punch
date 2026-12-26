@@ -125,24 +125,24 @@ async function query(path, status, data, actor, capture) {
   return response.headers.get('Content-Type').includes('application/json') ? JSON.parse(text) : text;
 }
 const admin = '/api/admin/dispatch/';
-await query('/api/setup', 201, { code: 'synthetic-boot', username: 'qa-admin', password: '測試長密碼' });
-await query('/api/session', 200, { username: 'qa-admin', password: '測試長密碼' }, null, 'first');
-await query('/api/password', 200, { current: '測試長密碼', password: '甲乙丙丁' }, 'first');
+await query('/api/setup', 201, { code: 'synthetic-boot', username: 'qa-admin', password: '測試長密碼八八八' });
+await query('/api/session', 200, { username: 'qa-admin', password: '測試長密碼八八八' }, null, 'first');
+await query('/api/password', 200, { current: '測試長密碼八八八', password: '甲乙丙丁戊己庚辛' }, 'first');
 await query('/api/session', 401, undefined, 'first');
-const superadmin = await query('/api/session', 200, { username: 'qa-admin', password: '甲乙丙丁' }, null, 'super');
+const superadmin = await query('/api/session', 200, { username: 'qa-admin', password: '甲乙丙丁戊己庚辛' }, null, 'super');
 await query('/api/admin/accounts', 400, { username: 'qa-short', position: '合成', role: 'admin', password: 'abc' }, 'super');
-const staff = await query('/api/admin/accounts', 201, { username: 'qa-staff', position: '合成訓練長', role: 'admin', password: '甲乙丙丁', permissions: ['dispatch', 'member_management'] }, 'super');
-await query('/api/session', 200, { username: 'qa-staff', password: '甲乙丙丁' }, null, 'pending');
+const staff = await query('/api/admin/accounts', 201, { username: 'qa-staff', position: '合成訓練長', role: 'admin', password: '甲乙丙丁戊己庚辛', permissions: ['dispatch', 'member_management'] }, 'super');
+await query('/api/session', 200, { username: 'qa-staff', password: '甲乙丙丁戊己庚辛' }, null, 'pending');
 await query(admin + 'state', 403, undefined, 'pending');
-await query('/api/password', 400, { current: '甲乙丙丁', password: 'abc' }, 'pending');
-await query('/api/password', 200, { current: '甲乙丙丁', password: 'abcd' }, 'pending');
-await query('/api/session', 200, { username: 'qa-staff', password: 'abcd' }, null, 'staff');
+await query('/api/password', 400, { current: '甲乙丙丁戊己庚辛', password: 'abc' }, 'pending');
+await query('/api/password', 200, { current: '甲乙丙丁戊己庚辛', password: 'abcd1234' }, 'pending');
+await query('/api/session', 200, { username: 'qa-staff', password: 'abcd1234' }, null, 'staff');
 await query('/api/admin/accounts/' + staff.id + '/reset', 400, { password: 'abc' }, 'super');
-await query('/api/admin/accounts/' + staff.id + '/reset', 200, { password: 'wxyz' }, 'super');
+await query('/api/admin/accounts/' + staff.id + '/reset', 200, { password: 'wxyz1234' }, 'super');
 await query(admin + 'state', 401, undefined, 'staff');
-await query('/api/session', 200, { username: 'qa-staff', password: 'wxyz' }, null, 'pending');
-await query('/api/password', 200, { current: 'wxyz', password: 'abcd' }, 'pending');
-await query('/api/session', 200, { username: 'qa-staff', password: 'abcd' }, null, 'staff');
+await query('/api/session', 200, { username: 'qa-staff', password: 'wxyz1234' }, null, 'pending');
+await query('/api/password', 200, { current: 'wxyz1234', password: 'abcd1234' }, 'pending');
+await query('/api/session', 200, { username: 'qa-staff', password: 'abcd1234' }, null, 'staff');
 await query('/api/session', 200, undefined, 'super');
 
 await query(admin + 'state', 401);

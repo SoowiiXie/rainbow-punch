@@ -97,8 +97,8 @@ assert.equal((await call('/api/line-login/unlink', { cookie: member, body: {} })
 assert.equal((await call('/api/line-login', { cookie: member })).status, 200);
 
 // 帳號管理：不能經由 API 新增 member 帳號。
-assert.equal((await call('/api/admin/accounts', { cookie: owner, body: { username: 'x-member', position: 'x', role: 'member', password: 'abcd' } })).status, 400);
-const created = await (await call('/api/admin/accounts', { cookie: owner, body: { username: 'new-admin', position: '合成', role: 'admin', password: 'abcd' } })).json();
+assert.equal((await call('/api/admin/accounts', { cookie: owner, body: { username: 'x-member', position: 'x', role: 'member', password: 'abcd1234' } })).status, 400);
+const created = await (await call('/api/admin/accounts', { cookie: owner, body: { username: 'new-admin', position: '合成', role: 'admin', password: 'abcd1234' } })).json();
 assert.equal((await call('/api/admin/accounts/' + created.id, { cookie: owner, method: 'PATCH', body: { role: 'member' } })).status, 400, '幹部不可改為 member');
 assert.equal(db.prepare('SELECT role FROM accounts WHERE id=?').get(created.id).role, 'admin');
 

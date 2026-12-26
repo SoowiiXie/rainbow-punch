@@ -1,6 +1,6 @@
 # 登入、帳號與權限
 
-- validation.js：密碼雜湊、帳號及密碼驗證；session.js：Cookie、session 與資料庫讀回。登入維持 400 天（瀏覽器上限），有在用就由 `renewedSession()` 每天延長，等於不會過期；登出、改密碼、重設密碼與停用帳號仍立即失效。
+- validation.js：密碼雜湊、帳號及密碼驗證；session.js：Cookie、session 與資料庫讀回。密碼最低 8 字元（2026/12/26 阿水決定，舊密碼不強制更換）；登入維持 400 天（瀏覽器上限，2026/12/26 阿水決定不改），有在用就由 `renewedSession()` 每天延長，等於不會過期；登出、改密碼、重設密碼與停用帳號仍立即失效。
 - login.js：限流、登入、初始化及改密碼；accounts.js / account-fields.js：職位帳號管理。
 - admin.js / admin-actions.js：帳號表單及登入、密碼、登出操作；登入畫面與共用 session 位於 shared/admin-core.js。
 - worker/index.js 中央 API 驗權；shared/actor.js、shared/write.js 維護寫入守衛；shared/manage-router.js 管理入口。

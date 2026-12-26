@@ -175,8 +175,8 @@ for (const name of ['dispatch', 'race']) await call(name, '/api/admin/dispatch/d
 for (const name of ['plain', 'member_management', 'race', 'member']) {
   const id = uuid(people[name][1]);
   for (const body of [{ role: 'super' }, { permissions: ['race', 'finance'] }, { active: true }]) await call(name, accounts + id, { method: 'PATCH', body, status: 403 });
-  await call(name, '/api/admin/accounts', { body: { username: 'evil', role: 'super', password: 'abcd' }, status: 403 });
-  await call(name, accounts + uuid(2) + '/reset', { body: { password: 'abcd' }, status: 403 });
+  await call(name, '/api/admin/accounts', { body: { username: 'evil', role: 'super', password: 'abcd1234' }, status: 403 });
+  await call(name, accounts + uuid(2) + '/reset', { body: { password: 'abcd1234' }, status: 403 });
   await call(name, accounts + uuid(2) + '/line', { method: 'DELETE', body: {}, status: 403 });
   await call(name, accounts + id + '/member', { method: 'PUT', body: { member_id: 'm3', version: 1 }, status: 403 });
   await call(name, '/api/admin/member-profiles/m3/claim', { body: {}, status: 403 });
@@ -228,7 +228,7 @@ for (const body of [{ role: 'admin' }, { active: false }]) await update('owner',
 assert.equal(row('SELECT role FROM accounts WHERE id=?', uuid(1)).role, 'super');
 await call('owner', accounts + uuid(4), { method: 'PATCH', body: { version: 99, permissions: [] }, status: 409 });
 assert.equal(row('SELECT count(*) n FROM account_roles WHERE account_id=?', uuid(4)).n, 1);
-await call('owner', '/api/admin/accounts', { body: { username: 'new-staff', role: 'admin', password: 'abcd', permissions: ['race', 'dispatch'] }, status: 201 });
+await call('owner', '/api/admin/accounts', { body: { username: 'new-staff', role: 'admin', password: 'abcd1234', permissions: ['race', 'dispatch'] }, status: 201 });
 assert.deepEqual((await call('owner', '/api/admin/accounts')).data.accounts.find(a => a.username === 'new-staff').permissions, ['dispatch', 'race']);
 
 // ---- 舊公開介面 ----

@@ -100,45 +100,45 @@ const required = { contact: '0900000000', name: '合成姓名', nationality: 'TW
 const basic = { nickname: '新隊員', weight: '62', preference: '', privacy_version: privacyVersion, ...required };
 const a = browser();
 assert.equal((await a.json('/api/register', 200)).pending, null);
-await a.json('/api/register', 401, { username: 'member-a', password: 'abcd', ...basic });
+await a.json('/api/register', 401, { username: 'member-a', password: 'abcd1234', ...basic });
 assert.equal(await a.line('U-a'), '/register');
 const pending = await a.json('/api/register', 200);
 assert.equal(pending.pending.name, '合成 U-a');
 assert.ok(!JSON.stringify(pending).includes('"U-a"'), '不輸出 LINE user ID');
 let before = totals();
 for (const extra of [{ role: 'super' }, { member_id: 'old-line' }, { line_sub: 'U-x' }, { notes: 'x' }, { active: false }, { serial_no: 1 }]) {
-  await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, ...extra });
+  await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', ...basic, ...extra });
 }
 await a.json('/api/register', 400, { username: 'member-a', password: 'abc', ...basic });
-await a.json('/api/register', 400, { username: '1a', password: 'abcd', ...basic });
-await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', preference: '', ...required });
+await a.json('/api/register', 400, { username: '1a', password: 'abcd1234', ...basic });
+await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', nickname: '新隊員', preference: '', ...required });
 for (const key of Object.keys(required)) {
-  assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, [key]: ' ' })).code, 'auth.registration_missing_fields', key + ' 註冊必填');
+  assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', ...basic, [key]: ' ' })).code, 'auth.registration_missing_fields', key + ' 註冊必填');
 }
-assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', nickname: '新隊員', weight: '62', preference: '' })).error, '註冊還缺少：聯絡電話、證件姓名、國籍、生理性別、生日。');
-for (const bad of [{ nationality: 'XX' }, { nationality: '台灣' }, { sex: 'x' }]) await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, ...bad });
-await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, weight: '' });
+assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', nickname: '新隊員', weight: '62', preference: '' })).error, '註冊還缺少：聯絡電話、證件姓名、國籍、生理性別、生日。');
+for (const bad of [{ nationality: 'XX' }, { nationality: '台灣' }, { sex: 'x' }]) await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', ...basic, ...bad });
+await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', ...basic, weight: '' });
 // 暱稱規則：每個寫入的地方都用同一個檢查。
 const badNicknames = ['阿水🚣', '123', '1 2', 'สมชาย', '철수', 'さくら', 'サクラ', '阿水！', '阿-水', 'A.J', '阿水_1', 'José', 'ㄚ水', '阿\n水', '阿水　海'];
 const goodNicknames = ['阿水', 'Alvin', '阿水 2', '2號阿水', '𠮷田', 'A1'];
-for (const nickname of badNicknames) assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd', ...basic, nickname })).code, 'members.nickname_rule', nickname);
-assert.match((await a.json('/api/register', 409, { username: 'OWNER', password: 'abcd', ...basic })).error, /已被使用/);
-assert.equal((await a.raw('/api/register', { body: { username: 'member-a', password: 'abcd', ...basic }, from: 'https://other.invalid' })).status, 403);
+for (const nickname of badNicknames) assert.equal((await a.json('/api/register', 400, { username: 'member-a', password: 'abcd1234', ...basic, nickname })).code, 'members.nickname_rule', nickname);
+assert.match((await a.json('/api/register', 409, { username: 'OWNER', password: 'abcd1234', ...basic })).error, /已被使用/);
+assert.equal((await a.raw('/api/register', { body: { username: 'member-a', password: 'abcd1234', ...basic }, from: 'https://other.invalid' })).status, 403);
 assert.deepEqual(totals(), before, '失敗不留下任何資料');
 // 檢查通過後、寫入前帳號被搶走：整批回復，仍可換名重試。
 beforeBatch = () => { beforeBatch = () => insertStaff.run('race-account', 'member-a', 'admin', 'x'); };
-assert.match((await a.json('/api/register', 409, { username: 'member-a', password: 'abcd', ...basic })).error, /已被使用/);
+assert.match((await a.json('/api/register', 409, { username: 'member-a', password: 'abcd1234', ...basic })).error, /已被使用/);
 db.exec("DELETE FROM accounts WHERE id='race-account'");
 assert.deepEqual(totals(), before);
 
-await a.json('/api/register', 200, { username: ' Member-A ', password: 'AbCd', ...basic });
+await a.json('/api/register', 200, { username: ' Member-A ', password: 'AbCd1234', ...basic });
 let view = await a.json('/api/me', 200);
 assert.equal(view.account.username, 'member-a', '帳號統一小寫');
 assert.equal(view.member.line_contact_id, null, 'LINE ID 選填，留空可以註冊');
 assert.deepEqual([view.member.serial_no, view.member.name, view.member.preference, view.member.national_id, view.member.address, view.member.emergency_contact_name, view.member.nationality], [4, '合成姓名', '', null, null, null, 'TW'], '選填全部留空仍可註冊');
 const memberA = row("SELECT * FROM accounts WHERE username='member-a'");
 assert.deepEqual([memberA.role, memberA.must_change, memberA.active], ['member', 0, 1]);
-await a.json('/api/register', 401, { username: 'member-a2', password: 'abcd', ...basic });
+await a.json('/api/register', 401, { username: 'member-a2', password: 'abcd1234', ...basic });
 assert.deepEqual(totals(), [3, 4, 1, 1, 0]);
 
 // LINE 與帳密登入；已綁定者不重複註冊。
@@ -146,17 +146,17 @@ const again = browser();
 assert.equal(await again.line('U-a'), '/home');
 assert.equal((await again.json('/api/me', 200)).member.serial_no, 4);
 assert.equal(await browser().line('U-a', ''), '/home', '從隊務管理登入的隊員也導到隊員首頁');
-await browser().login('MEMBER-A', 'AbCd');
+await browser().login('MEMBER-A', 'AbCd1234');
 await browser().login('member-a', 'abcd', 401);
 
 // 同一 LINE 兩個未完成的註冊：只有一個能成功。
 const b = browser(), b2 = browser();
 await b.line('U-b');
 await b2.line('U-b');
-await b.json('/api/register', 401, { username: 'member-b', password: 'abcd', ...basic });
+await b.json('/api/register', 401, { username: 'member-b', password: 'abcd1234', ...basic });
 const optional = { line_contact_id: 'synthetic-b', instagram_account: '@synthetic.b', name: '合成姓名', contact: '0900000000', birthday: '1995-05-05',
   emergency_contact_name: '合成聯絡人', emergency_contact_phone: '0911000000', national_id: syntheticNationalId(7).toLowerCase() };
-await b2.json('/api/register', 200, { username: 'member-b', password: 'abcd', ...basic, nickname: '乙員', preference: 'L>R', ...optional });
+await b2.json('/api/register', 200, { username: 'member-b', password: 'abcd1234', ...basic, nickname: '乙員', preference: 'L>R', ...optional });
 view = (await b2.json('/api/me', 200)).member;
 assert.deepEqual([view.line_contact_id, view.instagram_account, view.name, view.national_id, view.birthday], ['synthetic-b', 'synthetic.b', '合成姓名', syntheticNationalId(7), '1995-05-05']);
 assert.equal(row("SELECT line_sub FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE a.username='member-b'").line_sub, 'U-b', 'LINE 身分與聯絡 ID 分開');
@@ -258,7 +258,7 @@ assert.deepEqual([claim.serial_no, claim.nickname], [1, '甲']);
 assert.deepEqual(claim.on_file, ['line_contact_id', 'contact', 'name'], '只說明主檔已有哪些欄位');
 assert.ok(!('member_id' in claim) && !JSON.stringify(claim).includes('0933'), '註冊前不顯示既有個資');
 before = totals();
-const claimBody = { privacy_version: privacyVersion, username: 'member-c', password: 'abcd', nickname: '甲改', weight: '70', preference: 'R', nationality: 'JP', sex: 'male', birthday: '1991-01-01', member_version: claim.member_version };
+const claimBody = { privacy_version: privacyVersion, username: 'member-c', password: 'abcd1234', nickname: '甲改', weight: '70', preference: 'R', nationality: 'JP', sex: 'male', birthday: '1991-01-01', member_version: claim.member_version };
 assert.equal((await c.json('/api/register', 400, { ...claimBody, nationality: '', birthday: '' })).error, '註冊還缺少：國籍、生日。', '主檔沒有的才需要填');
 await c.json('/api/register', 400, { ...claimBody, member_id: 'old-ig' });
 await c.json('/api/register', 400, { ...claimBody, claim_id: 'x' });
@@ -287,7 +287,7 @@ assert.ok((await owner.json('/api/admin/member-profiles', 200)).members.find(m =
 await owner.json('/api/admin/member-profiles/old-ig/claim', 200, {}, 'DELETE');
 assert.equal((await d.json('/api/register', 200)).claim_invalid, true);
 before = totals();
-await d.json('/api/register', 409, { username: 'member-d', password: 'abcd', ...basic, member_version: claim.member_version });
+await d.json('/api/register', 409, { username: 'member-d', password: 'abcd1234', ...basic, member_version: claim.member_version });
 assert.deepEqual(totals(), before);
 const fourth = await owner.json('/api/admin/member-profiles/old-ig/claim', 201, {});
 const e = browser();
@@ -327,7 +327,7 @@ await owner.json('/api/admin/accounts/' + memberA.id + '/line', 200, {}, 'DELETE
 assert.equal(row('SELECT count(*) n FROM push_subscriptions WHERE account_id=?', memberA.id).n, 0, '遺失的手機不再收到推播');
 await owner.json('/api/admin/accounts/' + memberA.id + '/line', 409, {}, 'DELETE');
 await a.json('/api/me', 401);
-await a.login('member-a', 'AbCd');
+await a.login('member-a', 'AbCd1234');
 assert.equal((await a.json('/api/me', 200)).member.serial_no, 4, '帳號與主檔保留');
 assert.equal(await a.line('U-b', 'mode=link&next=/members'), '/members?line=taken', '不覆蓋他人綁定');
 assert.equal(await a.line('U-a-new', 'mode=link&next=/members'), '/members?line=linked');
@@ -341,7 +341,7 @@ await patch(a, 200, { weight: '61' });
 assert.equal(row('SELECT active FROM dispatch_members WHERE id=?', aMember).active, 0, '本人更新不改變停用狀態');
 await owner.json('/api/admin/accounts/' + memberA.id, 200, { active: false }, 'PATCH');
 await a.json('/api/me', 401);
-await browser().login('member-a', 'AbCd', 401);
+await browser().login('member-a', 'AbCd1234', 401);
 assert.equal(await browser().line('U-a-new'), '/home?line=inactive');
 assert.ok(row('SELECT 1 FROM dispatch_members WHERE id=?', aMember));
 
@@ -387,12 +387,12 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   assert.equal(await f.line('U-f'), '/register');
   const view = await f.json('/api/register', 200);
   assert.deepEqual([view.privacy.version, view.privacy.sections.length], [privacyVersion, 15]);
-  for (const privacy_version of [undefined, 'old']) assert.equal((await f.json('/api/register', 400, { username: 'member-f', password: 'abcd', ...basic, privacy_version })).code, 'auth.privacy_notice_must_be_confirmed');
+  for (const privacy_version of [undefined, 'old']) assert.equal((await f.json('/api/register', 400, { username: 'member-f', password: 'abcd1234', ...basic, privacy_version })).code, 'auth.privacy_notice_must_be_confirmed');
 
   // 等待期間改為只限受邀：已暫存的身分不能繼續；新的 LINE 身分完全不暫存。
   env.RP_REGISTRATION = 'invite';
   assert.deepEqual(await f.json('/api/register', 200), { pending: null, invited_only: true });
-  assert.equal((await f.json('/api/register', 403, { username: 'member-f', password: 'abcd', ...basic })).code, 'auth.registration_not_open');
+  assert.equal((await f.json('/api/register', 403, { username: 'member-f', password: 'abcd1234', ...basic })).code, 'auth.registration_not_open');
   const before = totals();
   assert.equal(await browser().line('U-g'), '/home?line=registration_closed');
   assert.deepEqual(totals(), before, '不留下 LINE 名稱、頭像或任何資料');
@@ -403,13 +403,13 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   await g.raw(invite);
   for (const value of ['', undefined, 'other-version']) { env.RP_PRIVACY_NOTICE = value; assert.equal(await g.line('U-g'), '/home?line=registration_closed'); }
   const h = browser();
-  await h.login('member-b', 'abcd'); // 既有帳號的登入不受影響
+  await h.login('member-b', 'abcd1234'); // 既有帳號的登入不受影響
   assert.deepEqual(await h.json('/api/me/privacy', 200), { notice: null, acknowledged_at: null }, '草案不提供給隊員');
   await h.json('/api/me/privacy', 409, { version: privacyVersion });
   assert.equal(await browser().line('U-b'), '/home', '既有帳號的 LINE 登入不受影響');
   env.RP_PRIVACY_NOTICE = privacyVersion;
   assert.equal(await g.line('U-g'), '/register');
-  await g.json('/api/register', 200, { username: 'member-g', password: 'abcd', ...basic, member_version: (await g.json('/api/register', 200)).claim.member_version });
+  await g.json('/api/register', 200, { username: 'member-g', password: 'abcd1234', ...basic, member_version: (await g.json('/api/register', 200)).claim.member_version });
   assert.ok(records().some(item => item.username === 'member-g'));
 
   // ---- 全隊共用的註冊連結 ----
@@ -437,7 +437,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   const signUp = async (client, sub, username) => {
     assert.equal(await client.line(sub), '/register');
     assert.equal((await client.json('/api/register', 200)).claim, null);
-    return client.json('/api/register', 200, { username, password: 'abcd', ...basic });
+    return client.json('/api/register', 200, { username, password: 'abcd1234', ...basic });
   };
   const preview = await browser().raw(join);
   assert.deepEqual([preview.status, preview.headers.get('Referrer-Policy')], [200, 'no-referrer']);
@@ -499,7 +499,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   // 換新：舊連結與正在填寫的人都失效；停用與到期也是。
   const renewed = await owner.json(linkApi, 201, { days: 7 });
   assert.equal((await browser().raw(join)).status, 404);
-  assert.equal((await cleared.json('/api/register', 403, { username: 'member-j4', password: 'abcd', ...basic })).code, 'auth.registration_not_open');
+  assert.equal((await cleared.json('/api/register', 403, { username: 'member-j4', password: 'abcd1234', ...basic })).code, 'auth.registration_not_open');
   assert.equal(await cleared.line('U-j4'), '/home?line=registration_closed');
   const late = browser(), next = new URL(renewed.url).pathname;
   await late.raw(next);
@@ -507,7 +507,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   // 送出的同一刻被停用：不會留下任何資料。
   const counts = totals();
   beforeBatch = () => { beforeBatch = () => db.exec("UPDATE registration_links SET revoked_at='t'"); };
-  await late.json('/api/register', 409, { username: 'member-j5', password: 'abcd', ...basic });
+  await late.json('/api/register', 409, { username: 'member-j5', password: 'abcd1234', ...basic });
   assert.deepEqual(totals(), counts);
   const last = new URL((await owner.json(linkApi, 201, { days: 1 })).url).pathname;
   db.exec("UPDATE registration_links SET expires_at='2020-01-01T00:00:00.000Z' WHERE revoked_at IS NULL");
