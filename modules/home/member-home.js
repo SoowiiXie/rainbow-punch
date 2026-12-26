@@ -85,11 +85,11 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
   }
   function notices({ notices }) {
     return head(t('common.team_notice')) + (!notices ? '<p>' + t('home.couldnt_load_notices_refresh_later') + '</p>' : notices.items.length ? `<ul class="home-notice-rows">${notices.items.map(noticeRow).join('')}</ul>` : '<p>' + t('home.no_notices_right_now') + '</p>') +
-      (notices?.total > notices?.items.length ? `<a class="home-notice-all" href="/notices">${t('home.see_all_notices', { count: notices.total })}</a>` : '');
+      (notices?.total > 0 ? `<a class="home-notice-all" href="/notices">${t('home.see_all_notices', { count: notices.total })}</a>` : '');
   }
 
   // 固定選單（shared/layout.js 的 memberBarItems）已有的頁面不重複列；這一區是給不知道可以點頭像的人。
-  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')]]
+  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')], ['/feedback', t('feedback.title')]]
     .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
 
   let shownNotices = [];
