@@ -442,7 +442,7 @@ npx wrangler@4 dev                         # http://localhost:8787，本機 D1�
 
 1. `drizzle/` 編號由站主或站主授權的 AI 統一處理（最大號加一）。`accounts` 不可用「重建資料表」的方式修改，會觸發 CASCADE 刪除登入與權限。
 2. 新增資料表時，在 `scripts/backup/test-backup.mjs` 補一列合成資料並執行該演練；在 `scripts/schema/er-diagram.mjs` 的 `groups` 加上資料表後重新產生 ER 圖（`npm test` 會檢查）。
-3. 推送 `main` 後，GitHub Actions 執行 `npm test`（只通知，不阻擋）；Cloudflare Workers Builds 同時建置、套用 migration 並 `wrangler deploy`。只有 `main` 會部署。
+3. 推送 `main` 後，GitHub Actions 執行 `npm test`（獨立回報，不阻擋推送）。Cloudflare Workers Builds 的 Build command 為 `WORKERS_CI=0 npm test`（Node.js 24，含建置、驗證與合成資料測試）；測試成功才執行 Deploy command：`npx wrangler d1 migrations apply DB --remote && npx wrangler deploy`。`WORKERS_CI=0` 使既有 build.sh 不會提前套用正式 migration，避免重複執行。只有 `main` 會部署。Wrangler 暫不精確鎖版，維持零依賴；若實際發生版本相容性問題再評估鎖版。
 4. 沒有強制 PR。功能負責人可直推自己的模組，見 [功能分工](module-ownership.md)。
 
 Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：

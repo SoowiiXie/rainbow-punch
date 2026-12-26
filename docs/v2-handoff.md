@@ -136,7 +136,7 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 **展示後待辦**
 
 - 停用幹部展示帳號：隊長組於展示當天，其他三組於 1/10 前。
-- CI 測試沒過時不部署；目前推 `main` 會直接部署，不等測試。
+- CI 測試沒過時不部署（12/26 已設定 Workers Builds 測試閘門，見最新進度）。
 - 新增公告儲存前的確認視窗，避免誤發通知。
 - LINE Bot 縮小範圍：**先不做，等阿水通知**（12/25）。目的是讓隊員習慣用網頁，只減少隊員的查詢功能；群組點名等幹部功能一律保留。要做時，圖文選單必須同時換，圖片由阿水在 LINE 後台更新，兩邊約好時間一起上線。
 - 3.0 構想（未定案）：標準 MCP 入口與 OAuth，讓其他 AI 工具也能連線。
@@ -146,7 +146,9 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 - 個資告知升 `2026-12-trial-5`：暱稱、槳側、體重全隊看得到（隊長與阿水確認），告知與欄位提示文字統一；Grinder 基本卡可關閉、維持藏在加入頁。活動改免費／待定同步清掉既有應收，改回收費依快照恢復。賽務資料未送欄位不清空，姓名只剩賽務資料一個入口（一般資料與匯入改名被拒），備註與主檔同批守衛。賽季取消草稿狀態（migration 0052 既有草稿轉進行中），建賽季直接進行中、加練習日時勾選通知。備份已知問題（收待刪附件、還原不檢查 bucket 為空）已寫入 [backup-restore.md](backup-restore.md)，居披踢改備份中，先不要動。頁尾「開發協作」九個名稱固定為 Antigravity、ChatGPT、Claude、Cloudflare、Copilot、Gemini、Grok、LINE、Muse，全部同一行是阿水要求（炫耀用、不求好點）；Google 已移除、不要加回；答答狗圖示不在頁尾，阿水 12/26 決定不加。文件清理：賽事三份文件加已被 2.0 定版取代橫幅，1/10 與 1/17 改標建議待確認，驗收清單與交接文件日期和過時說法修正，歷史文件加橫幅。路線同船取代別人的軌跡是刻意設計，不修。
 - 進站頁尾的開發協作加入 Grok（https://grok.com/），與既有名稱一樣附上標誌與外部連結，依英文字母排序，整列名稱維持同一行。
 - 12/26 晚審查後續（Muse）：公告卡永遠顯示全部公告連結；首頁「其他功能」區移除，入口都在個人選單；意見信箱維持即時通知、排在小工具上方；賽務照片原檔保存不清 EXIF；README 對外版更新；權限文件與賽事 CSV 範圍對齊程式（單場賽務 CSV 含證號完整號碼、不含地址與證件）；模組索引補 match／routes／feedback／breakfast 相依。新增兩支靜態檢查進 npm test：表單欄位名必須在後端出現（tests/form-fields.mjs，details 群組名 account-group 已放行）、bundle 頂層宣告不重複（tests/bundle-names.mjs）。清除賽務資料一併清舊欄位複本，之後三個舊欄位直接刪除（migration 0053）。讀取請求內容前先檢查宣告大小，超限或缺 Content-Length 回 413。通知與意見信箱保留 365 天到期自動刪除（測試通知 7 天，retention 清單在 modules/notifications/retention.js）；個資告知未寫保留期限，要寫須升版本。密碼最低改 8 字元（舊密碼不強制更換），session 400 天阿水決定不改。個人選單：固定選單已有的頁面不重複列（所有寬度，後台仍列出）；語系收進可展開列，標題寫死「語言 · Language」加小字目前語言（刻意不做多語系，i18n 測試已豁免此字串）；底部固定選單順序首頁、繳費、活動、船次、行事曆。
-- 待居披踢評估決定（阿水 12/26 交辦）：(1) wrangler 是否鎖版、CI 測試失敗是否擋部署。目前專案零依賴、無 package-lock，部署用 Cloudflare Workers Builds 自己的 wrangler，文件與備份腳本用 `npx wrangler@4`；GitHub Actions 合成資料測試不阻擋推送與部署，12/26 已發生測試紅仍部署。鎖版等於加 devDependency 與 package-lock、每次部署多 npm install。(2) 備份修復：已知問題見 backup-restore.md（referencedObjects 收待刪附件還原會復活、restore 不檢查目標 bucket 為空），居披踢改備份改到一半，先不要動，等他改完再處理。
+- 阿水 12/26 交辦（原始待辦；部署項已於下方處理）：(1) wrangler 是否鎖版、CI 測試失敗是否擋部署。目前專案零依賴、無 package-lock，部署用 Cloudflare Workers Builds 自己的 wrangler，文件與備份腳本用 `npx wrangler@4`；GitHub Actions 合成資料測試不阻擋推送與部署，12/26 已發生測試紅仍部署。鎖版等於加 devDependency 與 package-lock、每次部署多 npm install。(2) 備份修復：已知問題見 backup-restore.md（referencedObjects 收待刪附件還原會復活、restore 不檢查目標 bucket 為空），居披踢改備份改到一半，先不要動，等他改完再處理。
+
+- GPT 接手部署：12/26 已查核 main `0a96839` 的 GitHub Actions 全套測試成功與 Cloudflare 既有部署紀錄（Node.js 24.22.1、Wrangler 4.177.0）。原先 build.sh 與 Deploy command 重複執行正式 migration；已將 Workers Builds 的 Build command 設為 `WORKERS_CI=0 npm test`，保留原 Deploy command。測試不過不進入正式 migration／部署，GitHub Actions 保留獨立回報，直推 main 不變、不新增依賴、不鎖版。新設定的實際建置結果另查 Cloudflare build 紀錄；不靠 GitHub 分支保護。
 
 ## 各階段 commit
 
