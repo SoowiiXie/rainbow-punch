@@ -93,46 +93,6 @@ async function api(request, env, url) {
 }
 
 
-const decodeRelayBase64 = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
-
-async function relayMcp(request, env) {
-  const fail = (status, message) => json({ error: message }, status);
-  if (env.RP_CLOUDFLARE_HOSTED !== '1' || !env.RP_MCP_RELAY_ORIGIN || !env.RP_MCP_RELAY_PUBLIC_KEY) {
-    return fail(404, '未啟用 Sites 轉接。');
-  }
-  const relayAudience = new URL('/_sites/mcp', env.RP_MCP_RELAY_ORIGIN).href;
-  const proof = request.headers.get('X-RP-Relay-Proof') ?? '';
-  const parts = /^(\d{13})\.([a-f0-9]{32})\.([A-Za-z0-9+/]{86}==)$/.exec(proof);
-  if (request.method !== 'POST' || request.url !== relayAudience || !parts ||
-      Math.abs(Date.now() - Number(parts[1])) > 60_000) return fail(401, '需要有效的 Sites 轉接授權。');
-  const declared = Number(request.headers.get('Content-Length'));
-  if (!Number.isInteger(declared) || declared < 0 || declared > 350000 * 4) return fail(413, 'MCP 請求過大。');
-  const raw = await request.text();
-  if (raw.length > 350000) return fail(413, 'MCP 請求過大。');
-  const key = await crypto.subtle.importKey('spki', decodeRelayBase64(env.RP_MCP_RELAY_PUBLIC_KEY),
-    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-  const message = [relayAudience, parts[1], parts[2], raw].join('\n');
-  if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key,
-      decodeRelayBase64(parts[3]), encoder.encode(message))) return fail(401, 'Sites 轉接簽章無效。');
-  let input;
-  try { input = JSON.parse(raw); } catch { return fail(400, 'MCP 請求格式無效。'); }
-  if (input?.jsonrpc !== '2.0' || input.method !== 'tools/call') return fail(400, '只接受 Sites MCP 工具呼叫。');
-  const tool = siteMcpTools.find(item => item.name === input.params?.name);
-  if (!tool) return fail(400, '沒有指定的 MCP 工具。');
-  const args = input.params.arguments ?? {};
-  validateMcpValue(tool.inputSchema, args);
-  const settings = env.DB;
-  const now = Date.now();
-  const [seen] = await settings.batch([
-    sql(settings, 'INSERT OR IGNORE INTO site_settings(key,value) VALUES (?,?)',
-      '__relay_proof.' + parts[2], String(now + 120_000)),
-    sql(settings, "DELETE FROM site_settings WHERE key GLOB '__relay_proof.*' AND CAST(value AS INTEGER) < ?", now),
-  ]);
-  if (!seen.meta.changes) return fail(409, '這次轉接請求已使用。');
-  const result = await callSiteTool(tool.name, args, env);
-  return mcpResult(input.id ?? null, { content: result?.mcpContent ?? [{ type: 'text', text: JSON.stringify(result) }] });
-}
-
 export default {
   // Cron Trigger（wrangler.jsonc）：共用排程通知（預設停用），以及中斷的賽務資料清除、R2 刪除與內容翻譯的重試、到期通知的每日清除、練習隔天中午自動完成出席。失敗會拋出，Cloudflare 的 Cron 記錄才看得到。
   async scheduled(event, bindings, ctx) {
@@ -145,8 +105,9 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.pathname === realtimePath) return await realtimeConnect(request, env, url);
-      if (url.pathname === '/_sites/mcp') return await relayMcp(request, env);
-      if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1') return await siteMcp(request, env);
+      if (url.pathname === '/_sites/mcp') return new Response(null, { status: 404 });
+      // 舊合成測試入口不對正式站開放；一般環境一律使用本人帳號 OAuth。
+      if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1' && env.RP_MCP_OWNER_EMAIL) return await siteMcp(request, env);
       if (url.pathname === '/mcp') return await aiMcp(request, env, url);
       const oauth = await aiOauth(request, env, url);
       if (oauth) return oauth;

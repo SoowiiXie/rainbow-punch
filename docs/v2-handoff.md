@@ -109,7 +109,7 @@
 
 ### 可延後
 
-母語校對；中性網域（會影響 LINE 登入、MCP 轉接、已安裝的 App 與推播）；重複主檔合併；清理 `line_bindings`、`notices.audience`、`home_theme` 與舊賽事欄位表；確認通用 MCP 入口穩定後，移除 Sites 轉接。
+母語校對；中性網域（會影響 LINE 登入、MCP 連接、已安裝的 App 與推播）；重複主檔合併；清理 `line_bindings`、`notices.audience`、`home_theme` 與舊賽事欄位表。
 
 ## 多語系（所有負責人）
 
@@ -181,7 +181,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 | 隊員主檔 | [members](../modules/members/README.md) | `dispatch_members`、`member_profiles`、`member_race_attachments`、`race_file_deletions`、`member_claim_links` | `/api/me`、`/api/me/race-data`、`/api/admin/member-profiles/*` |
 | LINE Bot | [line](../modules/line/README.md) | `site_settings` 的 `line.attendance_group:*` | `/line/webhook` |
 | 通知、排程、推播、WebSocket | [notifications](../modules/notifications/README.md)、[realtime](../modules/realtime/README.md) | `notifications`、`push_subscriptions` | `/api/notifications`、`/api/push`、`/api/admin/schedule`、`/ws` |
-| 共用、MCP、部署、備份 | [shared](../shared/README.md)、[mcp](../mcp/README.md)、[備份](backup-restore.md) | `site_settings`、`audit_log` | `/_sites/mcp` |
+| 共用、MCP、部署、備份 | [shared](../shared/README.md)、[mcp](../mcp/README.md)、[備份](backup-restore.md) | `site_settings`、`audit_log` | `/mcp`、`/connect` |
 
 - **共用函式**：`requireMemberId()`、`requirePermission()`、`can()`、`commitChange()`、`notify()`、`realtimePublish()`、`scheduledNotices`、`reminderProviders`、`safeReturnPath()`。
 - 其他人要新增權限代碼、資料表、排程來源以外的共用介面時由阿水協調；修改 `notify()`、session 或 `auth/access.js` 後一律跑 `npm test`。
@@ -193,7 +193,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 
 ## MCP 與外掛契約
 
-工具以 `mcp/schema.js` 為準。幹部用自己的 AI 走通用入口 `/mcp`，依本人權限（[說明](../mcp/README.md)）；以下是只限站主的 ChatGPT Sites 轉接。Sites 轉接站 v40 與私人外掛 12/26 已同步，不另建轉接站。改到工具參數或回傳時，在上方「待 GPT」加一行，並通知阿水。
+工具以 `mcp/schema.js` 為準。幹部與站主使用本人帳號走通用入口 `/mcp`，依本人權限（[說明](../mcp/README.md)）。2026/12/27 GPT 已確認 ChatGPT 幹部版唯讀查詢並解除舊外掛安裝；正式 Sites 轉接路徑已移除，2.X Sites 原始碼備份與 Google JSON 備份保留。工具參數直接由通用 MCP 提供，不需另同步 Sites 轉接。
 
 外掛說明要保留的注意事項：
 

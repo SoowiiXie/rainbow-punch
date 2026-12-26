@@ -29,7 +29,7 @@
 | 意見信箱 | [feedback](../modules/feedback/README.md) | /feedback、/api/feedback、/central | tests/feedback.mjs |
 | 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
-| MCP | [mcp](../mcp/README.md) | /connect、/mcp、/_sites/mcp | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
+| MCP | [mcp](../mcp/README.md) | /connect、/mcp | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/site.mjs、tests/beta-data.mjs |
 | 多語系介面 | [i18n](i18n.md) | 全站、/language、/i18n/* | tests/i18n.mjs |
 | 跨模組整合、併發與負載 | [7-13 審查](archive/v2-stage7-13-review.md) | — | tests/integration.mjs、tests/scale.mjs、tests/load.mjs；靜態檢查 tests/form-fields.mjs、tests/bundle-names.mjs |
@@ -43,7 +43,7 @@
 
 - 模組化單體：仍是單一 Cloudflare Worker、原有 D1、私人 R2。
 - `modules/<功能>/` 集中伺服器、頁面、後台表單及操作；`auth/`、`mcp/` 和 `shared/` 是跨功能共用範圍。
-- `worker/index.js` 仍是 HTTP、MCP relay 與 Worker fetch 入口；`shared/page-router.js` 及 `shared/admin-router.js` 保留共用路由。新增介面時可能需協調這些檔。
+- `worker/index.js` 仍是 HTTP、通用 MCP 與 Worker fetch 入口；`shared/page-router.js` 及 `shared/admin-router.js` 保留共用路由。新增介面時可能需協調這些檔。
 - `scripts/source-manifest.json` 定義後端與前端組裝順序。維持現有串接式建置，並非各檔獨立 ES module；同一 bundle 的共用函式／常數不可重複命名。新增 JS 檔須放入相應 manifest 清單；不要直接修改生成的 dist。
 - 正式部署：Workers Builds 先執行 `WORKERS_CI=0 npm test`，通過才執行遠端 migration 與部署；GitHub Actions 回報獨立，不限制直推。見 [系統架構](v2-architecture.md#migration-與部署)。
 - `scripts/backup/` 為站主私人完整備份與還原工具（不進建置結果），見 [備份與還原](backup-restore.md)。展示版建置在分支 `demo/sites-port`，不併入 main。

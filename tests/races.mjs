@@ -1149,8 +1149,8 @@ try {
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 401)), secretPattern);
   assert.doesNotMatch((await raw('/members')).text, secretPattern);
   assert.doesNotMatch(JSON.stringify(await request('/api/admin/export', 200, superActor)), secretPattern);
+  env.RP_MCP_OWNER_EMAIL = 'owner@test.invalid';
   const mcpCall = async (name, args) => {
-    env.RP_MCP_OWNER_EMAIL = 'owner@test.invalid';
     const response = await worker.fetch(new Request('https://test.invalid/mcp', {
       method: 'POST', headers: { 'Content-Type': 'application/json',
         'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'synthetic-owner' },
@@ -1205,30 +1205,11 @@ try {
   const mcpAudit = sqlite.prepare("SELECT action FROM audit_log WHERE actor='site-mcp' AND target=?").all(mcpRace.id).map(row=>row.action);
   for (const action of ['race.created','race.updated','race_entry.created','race_entry.group_updated','race_entry.removed']) assert.ok(mcpAudit.includes(action),action);
   await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member',name:'不應接受'},400);
-  // Exercise the actual Sites signer and Cloudflare verifier with synthetic keys and DB.
-  const pair = await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
-  const relayEnv = {...env,RP_CLOUDFLARE_HOSTED:'1',RP_MCP_RELAY_ORIGIN:'https://relay.test.invalid',
-    RP_MCP_RELAY_PUBLIC_KEY:Buffer.from(await crypto.subtle.exportKey('spki',pair.publicKey)).toString('base64')};
-  env.RP_MCP_RELAY_URL = 'https://relay.test.invalid/_sites/mcp';
-  env.RP_MCP_RELAY_PRIVATE_KEY = Buffer.from(await crypto.subtle.exportKey('pkcs8',pair.privateKey)).toString('base64');
-  const originalFetch = globalThis.fetch;
-  let signedRequest;
-  try {
-    globalThis.fetch = async (url,init) => {
-      signedRequest = new Request(url,init);
-      return worker.fetch(signedRequest.clone(),relayEnv);
-    };
-    const forwarded = await raceMcp('race_query',{section:'races',race_id:mcpRace.id});
-    assert.equal(forwarded.items[0].id,mcpRace.id);
-    const relayUpdate = await raceMcp('race_manage',{action:'update_race',race_id:mcpRace.id,version:2,name:'MCP 轉接更新'});
-    assert.equal(relayUpdate.version,3);
-    assert.equal((await worker.fetch(signedRequest.clone(),relayEnv)).status,409);
-    assert.equal((await worker.fetch(new Request(env.RP_MCP_RELAY_URL,{method:'POST',body:'{}'}),relayEnv)).status,401);
-  } finally {
-    globalThis.fetch = originalFetch;
-    delete env.RP_MCP_RELAY_URL;
-    delete env.RP_MCP_RELAY_PRIVATE_KEY;
-  }
+  // 退休的站主轉接路徑在正式環境即使殘留舊設定也不得進入工具。
+  const relayEnv = {...env, RP_CLOUDFLARE_HOSTED:'1', RP_MCP_RELAY_ORIGIN:'https://relay.test.invalid', RP_MCP_RELAY_PUBLIC_KEY:'obsolete'};
+  assert.equal((await worker.fetch(new Request('https://relay.test.invalid/_sites/mcp',{method:'POST',body:'{}'}),relayEnv)).status,404);
+  const retired = await worker.fetch(new Request('https://relay.test.invalid/mcp',{method:'POST',headers:{'Content-Type':'application/json','oai-authenticated-user-id':'fixture-owner','oai-authenticated-user-email':env.RP_MCP_OWNER_EMAIL},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})}),relayEnv);
+  assert.equal(retired.status,401);
   assert.doesNotMatch(await mcpCall('site_query', { section: 'members', limit: 50 }), secretPattern);
   assert.doesNotMatch(await mcpCall('site_export', { action: 'download' }), secretPattern);
   // Officer re-uploads after the member deleted theirs, for admin UI checks.
@@ -1308,7 +1289,7 @@ try {
   assert.equal((await upload(entryAttachmentsPath, { actor: superActor })).status, 503);
   assert.match((await upload('/api/me/photo', { actor: 'member-one' })).text, /選手證照片儲存尚未開通/);
 
-  console.log('通過：賽事 MCP 查詢、管理、授權、簽章轉接與防重送、照片共用、舊清除與送件功能停用、固定六欄、組別搬移與分場設定、全名單 CSV、既有資料保留、賽務授權、補件與主檔一致、版本衝突、稽核及公開隔離、後台渲染、流水號與公開隊員清單。');
+  console.log('通過：賽事 MCP 查詢、管理、授權、舊轉接停用與 OAuth 驗權、照片共用、舊清除與送件功能停用、固定六欄、組別搬移與分場設定、全名單 CSV、既有資料保留、賽務授權、補件與主檔一致、版本衝突、稽核及公開隔離、後台渲染、流水號與公開隊員清單。');
 } finally {
   sqlite.close();
   rmSync(directory, { recursive: true, force: true });

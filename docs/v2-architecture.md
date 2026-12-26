@@ -15,7 +15,7 @@ flowchart TB
     LineApp["LINE App"]
   end
   subgraph CF["Cloudflare（單一 Worker）"]
-    W["worker/index.js<br/>頁面、/api、/ws、/line、/_sites/mcp"]
+    W["worker/index.js<br/>頁面、/api、/ws、/line、/mcp"]
     DO["Durable Object AccountRealtime<br/>每個帳號一個"]
     D1[("D1 rainbow-punch")]
     R2[("R2 私人附件")]
@@ -33,8 +33,7 @@ flowchart TB
   LineApp -->|Webhook，簽章| W
   W -->|Reply API，只被動回覆| LineApp
   W <-->|LINE Login OAuth| LL["LINE Login"]
-  GPT["ChatGPT 外掛"] --> Sites["Sites 轉接站（MCP）"]
-  Sites -->|ECDSA 簽章轉送| W
+  GPT["ChatGPT／Claude 等 AI"] -->|OAuth 2.1，/mcp| W
   W -->|唯讀| GS["Google Sheets"]
   Web --> OM["Open-Meteo、河道影像"]
 ```
@@ -44,7 +43,7 @@ flowchart TB
 - **Session**：Cookie `__Host-rp_session`（HttpOnly、SameSite=Strict、400 天，有在用就每天自動延長，等於不會過期），D1 只存雜湊。從 LINE 等外站導回的第一個請求不帶這個 Cookie，所以頁面一律由前端再確認登入狀態。
 - **R2**：選手證照片、證件附件與繳款證明，只能經 Worker 驗權後讀取。賽務附件的刪除排在 `race_file_deletions`，刪除成功才移除，失敗由排程重試。
 - **Workers AI**：只用於幹部要求的公告與活動翻譯，免費額度用完會停止、不收費，見 [translation](../modules/translation/README.md)。
-- **MCP**：站主專用。正式路徑是 Sites 轉接站簽章後打 `/_sites/mcp`；Worker 驗簽、防重送後執行 `mcp/server.js`。修改工具 schema 需同步 Sites 轉接站（GPT 負責）。
+- **MCP**：幹部與站主均使用本人網站帳號走通用 `/mcp`（OAuth 2.1＋PKCE），依本人權限執行 `mcp/server.js`；舊 Sites 專用轉接已退休。
 - **Service Worker 與 PWA**：`/sw.js` 沒有 fetch 事件、不用 Cache；只有使用者啟用推播時才安裝。詳見 [notifications](../modules/notifications/README.md)。
 
 ## 2. 資料庫
@@ -485,7 +484,7 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | LINE Bot | Secret |
 | `VAPID_PRIVATE_KEY` | 背景推播 | Secret |
 | `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 排船試算表唯讀 | Secret |
-| `RP_CLOUDFLARE_HOSTED`、`RP_MCP_RELAY_ORIGIN`、`RP_MCP_RELAY_PUBLIC_KEY` | 驗證 Sites 轉接 | wrangler.jsonc |
+| `RP_CLOUDFLARE_HOSTED` | 正式 Cloudflare 環境標記（不開放舊合成測試入口） | wrangler.jsonc |
 | `RP_PRIVACY_NOTICE`、`RP_REGISTRATION` | 個資告知已確認的版本、開放註冊的對象（`invite`／`open`），見 [個資告知草案](privacy-notice-draft.md) | wrangler.jsonc |
 | `preview_urls` | 必須為 `false`：歷史版本的網址會連到正式 D1 | wrangler.jsonc |
 | `BOOTSTRAP_CODE` | 只在全新資料庫建立第一位超管時需要 | Secret，平時不設 |

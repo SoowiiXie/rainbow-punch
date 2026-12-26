@@ -1,4 +1,4 @@
-// 通用 MCP 入口：幹部用網站帳號授權自己的 AI 助理，權限與登入網站相同。與 ChatGPT Sites 轉接（worker/index.js 的 relayMcp()）互不影響。
+// 通用 MCP 入口：幹部用網站帳號授權自己的 AI 助理，權限與登入網站相同。
 // 流程（OAuth 2.1＋PKCE）：AI 打 /mcp 得到 401 → 讀 /.well-known → /oauth/register → 開 /connect 請本人同意 → /oauth/token 換權杖。
 const aiVersions = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 const aiAccessLifetime = 60 * 60 * 1000;

@@ -120,8 +120,8 @@ Cloudflare 無法讀回 secret 值，請從原始來源存進密碼管理器：
 - [ ] `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`
 - [ ] `LINE_LOGIN_CHANNEL_SECRET`（Channel ID 在 `wrangler.jsonc`）
 - `VAPID_PRIVATE_KEY`（背景推播）**不需備份**：遺失時重新產生，並清空 `push_subscriptions`，使用者重新啟用即可
-- [ ] `RIVER_INITIAL_CAMERAS`、`RP_MCP_OWNER_EMAIL` 等有設定的其他變數
-- [ ] MCP 轉送的 Sites 專案、`RP_MCP_RELAY_URL` 與 `RP_MCP_RELAY_PRIVATE_KEY`
+- [ ] `RIVER_INITIAL_CAMERAS` 等有設定的其他變數
+- ChatGPT Sites 2.X 原始碼備份分支與獨立唯讀 Worker 的 Google JSON 備份不依賴 MCP；舊轉接及其金鑰無須還原。
 - [ ] LINE Developers：Provider／Channel、Callback URL、Webhook URL、連結的官方帳號
 - [ ] Cloudflare：Workers Builds 的 Git 連線與分支設定、D1／R2 名稱
 
@@ -140,7 +140,7 @@ node scripts/backup/restore.mjs --from ~/rp-private-backup --config restore.json
 ```
 
 之後設定 secrets、`npm run build`、`npx wrangler@4 deploy --config restore.json`。`restore.json` 放在 Repository 根目錄才能對到 `dist/`。
-網域改變時，另需更新 LINE 的 Callback／Webhook URL、`publicSiteOrigin` 與 `RP_MCP_RELAY_ORIGIN`。
+網域改變時，另需更新 LINE 的 Callback／Webhook URL 及 `publicSiteOrigin`；通用 MCP 須以新網址重新連接。
 `wrangler.jsonc` 內的 Durable Object 設定（`REALTIME`）會隨部署自動建立，沒有資料需要還原。
 備份含 `push_subscriptions`（裝置推播位址，請與其他個資同樣保密）。還原成另一個網站時請先清空這張表，且不要沿用正式站的推播金鑰，避免兩邊重複推播。還原成另一個網站時，也請刪除 `site_settings` 的 `schedule.notifications`，讓自動通知回到停用。
 **賽務資料清除**：備份保留備份當下的內容，還原會讓之後才清除的賽務資料與檔案重新出現。還原後先比對備份時間之後的稽核 `member_race_data.purged`（正式站或較新的備份），把這些隊員重新清除，再開放使用；過期備份請照保留期限刪除。
