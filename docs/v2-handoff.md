@@ -105,12 +105,10 @@
 ### 待 GPT
 
 - 公告 `end_date`、暱稱規則與船次時間的 MCP **實際寫入**各驗一次（schema 與唯讀預覽 12/26 已完成）。
-- **自動備份加入繳費、改為每週**（1/17 前完成，決定見[備份還原](backup-restore.md#自動備份的決定2026-12-27)）：
-  - Worker `rainbow-punch-business-backup` 加 `fee_items`、`fee_entries`；Apps Script 的 `runRainbowBackup()` 固定檢查 9 張表，**兩邊要一起改**，否則整份備份失敗。
-  - 把彩虹重擊從每月的 `runSmallBackups()` 移除，另建每週觸發器直接執行 `runRainbowBackup()`。兩邊都留著，同時執行可能產生同名檔案，之後就會一直報錯。
-  - Worker 原始碼與測試放進 `scripts/backup/`（不含金鑰）。測試至少確認：套完全部 migration 後每個查詢都能執行、欄位含末五碼與備註、不含 `proof_*`。
-  - 不需要分頁或分段。CPU 目前 6.8 ms；本站其他請求常有 25～57 ms 仍成功。日後真的失敗，再改成由 D1 用 `json_group_array` 組好字串。
-  - 驗收：手動跑一次，檔案有 11 張表、筆數與資料庫相同；同內容再跑一次不新增檔案。
+- **每週自動備份只差 Google 平台操作**（1/17 前；Worker 已上線，見 [scripts/backup](../scripts/backup/README.md#每週自動-json)）：
+  - 換上 Claude 交給阿水的新版 Apps Script，並新增每週觸發器 `runRainbowBackup`。更新前後都不會中斷，沒有先後限制。
+  - 驗收：手動執行 `runRainbowBackup`，紀錄有 11 張表；再執行一次為 `reused: true`，不新增檔案。
+  - 成功後移除 Worker 的舊格式網址。
 
 ### 可延後
 

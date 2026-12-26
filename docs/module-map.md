@@ -35,6 +35,7 @@
 | 跨模組整合、併發與負載 | [7-13 審查](archive/v2-stage7-13-review.md) | — | tests/integration.mjs、tests/scale.mjs、tests/load.mjs；靜態檢查 tests/form-fields.mjs、tests/bundle-names.mjs |
 | 資料表 ER 圖 | [ER 圖](v2-er-diagram.md)（由 `scripts/schema/er-diagram.mjs` 產生） | 指令列 | npm run test:schema |
 | 完整備份及還原 | [備份文件](backup-restore.md) | 指令列 | node scripts/backup/test-backup.mjs（隔離本機 D1/R2） |
+| 每週自動 JSON 備份 | [scripts/backup](../scripts/backup/README.md) | 獨立 Worker | tests/business-backup.mjs |
 | 公測合成資料 | [scripts/synthetic](../scripts/synthetic/README.md) | 指令列 | tests/beta-data.mjs、tests/home-demo.mjs、tests/cleanup.mjs |
 
 ## 架構與分工
@@ -46,7 +47,7 @@
 - `worker/index.js` 仍是 HTTP、通用 MCP 與 Worker fetch 入口；`shared/page-router.js` 及 `shared/admin-router.js` 保留共用路由。新增介面時可能需協調這些檔。
 - `scripts/source-manifest.json` 定義後端與前端組裝順序。維持現有串接式建置，並非各檔獨立 ES module；同一 bundle 的共用函式／常數不可重複命名。新增 JS 檔須放入相應 manifest 清單；不要直接修改生成的 dist。
 - 正式部署：Workers Builds 先執行 `WORKERS_CI=0 npm test`，通過才執行遠端 migration 與部署；GitHub Actions 回報獨立，不限制直推。見 [系統架構](v2-architecture.md#migration-與部署)。
-- `scripts/backup/` 為站主私人完整備份與還原工具（不進建置結果），見 [備份與還原](backup-restore.md)。展示版建置在分支 `demo/sites-port`，不併入 main。
+- `scripts/backup/` 為站主私人完整備份與還原工具，以及每週自動 JSON 的獨立 Worker（都不進建置結果），見 [備份工具](../scripts/backup/README.md)。展示版建置在分支 `demo/sites-port`，不併入 main。
 - `web/app/` 為加入主畫面與系統通知用的中性圖示，不得放入隊名、彩虹或吉祥物。
 - `web/brand/` 為隊徽與載入圖示，不在 MIT 授權範圍；只能放 PNG、SVG、WebP，建置會掃描整個資料夾，放入 README.md 等其他格式會使建置失敗，素材說明見 [brand-assets.md](brand-assets.md)。`shared/site.css` 為全站共用 CSS。公開靜態資源 URL 如 /admin.js、/fees.js、/site.css 不變。
 - `drizzle/` 仍集中保存依序執行的 DDL；不得將已部署 migration 移入模組或改號。新增 migration 由站主統一處理，見 [功能負責人與直推規範](module-ownership.md)。資料表與 R2 跨功能關聯見各模組說明。

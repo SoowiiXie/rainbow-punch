@@ -36,12 +36,12 @@ R2 檔案沒有交付的原因：開發環境的連接器每次只能帶出約 2
 | 方式 | 頻率 | 用途 |
 |---|---|---|
 | D1 Time Travel | 自動，免費方案 7 天 | 剛發生的誤刪。會**覆蓋整個資料庫**，不能取代備份檔 |
-| 每月 JSON | 每月 25 日，Google Apps Script 自動匯出 | 受限的業務資料，不是完整備份：不含真實姓名、賽務、繳費、意見與任何檔案。讀取來源是獨立的 Worker `rainbow-punch-business-backup`（程式不在本 Repository），**與網站的 `/api/admin/export` 無關**，改網站匯出不會影響它。GPT 維護，不要重建或覆蓋；1/17 前改為每週並加入繳費，見[下方決定](#自動備份的決定2026-12-27) |
+| 自動 JSON | 每週，Google Apps Script 自動匯出（觸發器改好前仍是每月 25 日，見[待辦](v2-handoff.md#待-gpt)） | 受限的業務資料，不是完整備份：不含真實姓名、賽務、意見與任何檔案。來源是獨立的 Worker `rainbow-punch-business-backup`，程式與部署見 [scripts/backup](../scripts/backup/README.md)，**與網站的 `/api/admin/export` 無關**。決定見[下方](#自動備份的決定2026-12-27) |
 | 完整備份（D1＋R2） | 需要時由阿水在自己的電腦執行，見下方步驟 | 導入真實資料前至少一次；修改或刪除既有資料的 migration 前建議再做一次 |
 
 ### 自動備份的決定（2026-12-27）
 
-阿水決定，由 GPT 實作（[待辦](v2-handoff.md#待-gpt)）：
+Worker 已於 12/27 上線並同時提供新舊格式；Apps Script 與每週觸發器待更新（[待辦](v2-handoff.md#待-gpt)）。阿水的決定：
 
 - 加入 `fee_items`、`fee_entries` 的完整文字資料，**包含匯款末五碼與備註**；只排除繳費證明等圖片附件（`proof_*`）。
 - 改為每週一次，內容相同不重複存，保留最新 3 份不同內容。移除的舊檔在 Google 垃圾桶還會留 30 天。
