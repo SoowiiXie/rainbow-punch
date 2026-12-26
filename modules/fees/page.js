@@ -1,13 +1,12 @@
 function feePage(t) {
-  return `<main id="main" class="section wrap member-page fee-page"><h1 id="fee-title">${t('common.member_payments')}</h1>
+  return `<main id="main" class="section wrap member-page fee-page"><h1 id="fee-title">${t('common.bar_fees')}</h1>
+<p class="fee-closed" id="fee-closed" role="note" hidden>${t('fees.preview_for_checking_only_payment_reporting')}</p>
 <section class="admin-card fee-card"><div class="admin-form">
-<p id="fee-member"></p>
 <p id="fee-status" role="status" aria-live="polite">${t('common.loading')}</p>
 <div id="fee-login" class="admin-actions" hidden><a class="button" href="/home">${t('common.log_in_sign_up_2')}</a></div>
 <div id="fee-summary" class="fee-summary" hidden></div>
-<div id="fee-items" hidden><div class="admin-form">
-<label>${t('fees.item_pay')}<select id="fee-item"><option value="">${t('common.select')}</option></select></label>
-<div id="fee-details" hidden><div class="admin-form">
+<div id="fee-items" hidden>
+<div id="fee-details" class="fee-details" hidden><div class="admin-form">
 <div class="fee-amount"><span>${t('fees.amount_due')}</span><strong id="fee-amount"></strong></div>
 <p id="fee-source-note" hidden></p>
 <p id="fee-adjusted" role="status" hidden></p>
@@ -28,7 +27,6 @@ function feePage(t) {
 <button id="fee-submit" type="submit">${t('fees.report_payment')}</button>
 <p id="fee-submit-status" role="status" aria-live="polite"></p>
 </form></div></div>
-</div></div></div></div>
-<p class="fee-preview-note" id="fee-closed" hidden>${t('fees.preview_for_checking_only_payment_reporting')}</p>
+</div></div></div>
 </div></section></main>`;
 }

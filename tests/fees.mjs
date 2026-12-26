@@ -103,7 +103,7 @@ assert.deepEqual((await publicCall(1)).items,[]);
 const page=await worker.fetch(new Request('https://example.test/fees'),env);
 assert.equal(page.status,200);
 const html=await page.text();
-for(const name of ['fee-member','fee-login','fee-item','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5','fee-paid-amount'])
+for(const name of ['fee-summary','fee-details','fee-closed','fee-login','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5','fee-paid-amount'])
   assert.ok(html.includes('id="'+name+'"'),name);
 assert.ok(html.includes('src="/fees.js"'));
 assert.ok(html.includes('尚未開放繳費登記及上傳證明'));
