@@ -721,7 +721,7 @@ try {
   assert.equal(vm.runInContext("paginateMembers([], 1).pages", context), 1);
   vm.runInContext("session.tab = 'member-list'", context);
   await vm.runInContext('showMemberList()', context);
-  assert.match(panel.innerHTML, /隊員清單/);
+  assert.match(panel.innerHTML, /id="member-list-query"/);
   assert.match(panel.innerHTML, /id="member-list-query"/);
   assert.match(panel.innerHTML, /id="member-list-status"/);
   assert.match(panel.innerHTML, /符合條件 \d+ 位/);

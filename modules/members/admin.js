@@ -129,7 +129,7 @@ async function showMemberList() {
   const { members } = await api('/admin/member-profiles');
   if (!panel.isConnected || session.tab !== 'member-list') return;
   session.memberProfiles = members;
-  panel.innerHTML = `<section class="admin-card"><h2>${t('common.member_list')}</h2>
+  panel.innerHTML = `<section class="admin-card">
 <div class="admin-form"><div class="form-grid"><label>${t('members.search_by_name_nickname_number')}<input id="member-list-query" type="search" value="${esc(session.memberListQuery)}" placeholder="${t('members.filters_as_type')}"></label>
 <label>${t('members.status')}<select id="member-list-status">${[['all',t('common.all')],['active',t('common.active')],['inactive',t('common.inactive_2')]].map(([value,label]) =>
   `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div></div>

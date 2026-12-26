@@ -50,7 +50,7 @@ async function showAudit(before) {
 ${summary ? `<p>${esc(summary)}</p>` : ''}<p class="audit-by">${esc(log.actor === 'system' ? t('audit.system') : names[log.actor] ?? log.actor)} · <time datetime="${esc(log.occurred_at)}">${esc(logDate.format(new Date(log.occurred_at)))}</time></p>
 <details class="audit-raw"><summary>${t('audit.raw_entry')}</summary><p>${[log.action, log.actor, log.target, log.detail].filter(Boolean).map(esc).join('<br>')}</p></details></li>`;
   };
-  panel.innerHTML = `<section class="admin-card"><h2>${t('common.activity_log')}</h2>
+  panel.innerHTML = `<section class="admin-card">
 ${page.entries.length ? `<ul class="admin-list">${page.entries.map(row).join('')}</ul>` : '<p>' + t('audit.no_activity_recorded_yet') + '</p>'}
 <div class="admin-actions">${before ? '<button class="subtle" type="button" data-action="audit-page">' + t('audit.back_latest') + '</button>' : ''}
 ${page.next ? `<button type="button" data-action="audit-page" data-id="${page.next}">${t('audit.older_entries')}</button>` : ''}</div></section>`;

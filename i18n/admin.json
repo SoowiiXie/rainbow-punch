@@ -1,5 +1,4 @@
 {
-  "admin.account_menu": ["帳號選單", "Account menu", "アカウントメニュー", "เมนูบัญชี", "계정 메뉴"],
   "admin.activity_registration_changed": ["活動報名異動", "Activity registration changed", "イベントの申込を変更", "เปลี่ยนแปลงการสมัครกิจกรรม", "활동 신청 변경"],
   "admin.add": ["新增", "Add", "追加", "เพิ่ม", "추가"],
   "admin.add_account": ["新增帳號", "Add account", "アカウントを追加", "เพิ่มบัญชี", "계정 추가"],
@@ -30,7 +29,6 @@
   "admin.create_charges_for_registered_members": ["為已報名者建立應收", "Create charges for registered members", "申込済みメンバーへの請求を作成", "สร้างยอดเรียกเก็บสำหรับผู้ที่สมัครแล้ว", "신청자 청구 생성"],
   "admin.create_super_admin": ["建立超級管理員", "Create super admin", "スーパー管理者を作成", "สร้างผู้ดูแลระบบสูงสุด", "최고 관리자 만들기"],
   "admin.create_timed_link_for_member": ["產生隊員限時連結", "Create timed link for member", "メンバーの期限付きリンクを作成", "สร้างลิงก์มีกำหนดเวลาให้สมาชิก", "팀원용 기한 링크 만들기"],
-  "admin.current_name": ["目前：{name}", "Now: {name}", "現在：{name}", "ตอนนี้: {name}", "현재: {name}"],
   "admin.deactivate_account": ["停用帳號", "Deactivate account", "アカウントを無効化", "ปิดใช้งานบัญชี", "계정 사용 중지"],
   "admin.delete_activity_draft": ["刪除活動草稿", "Delete activity draft", "イベントの下書きを削除", "ลบร่างกิจกรรม", "활동 초안 삭제"],
   "admin.delete_lineup_draft": ["刪除排船草稿資料", "Delete lineup draft", "配艇の下書きを削除", "ลบร่างการจัดเรือ", "배 편성 초안 삭제"],
@@ -78,6 +76,7 @@
   "admin.member_updated_payment": ["隊員更新繳費", "Member updated a payment", "メンバーが支払い内容を更新", "สมาชิกแก้ไขการชำระเงิน", "팀원이 납부 정보 수정"],
   "admin.member_updated_practice_availability": ["隊員更新練習意願", "Member updated practice availability", "メンバーが練習の参加予定を更新", "สมาชิกอัปเดตการแจ้งเข้าซ้อม", "팀원이 훈련 참가 의사 수정"],
   "admin.members_go_linkmember_home_log_in": ["一般隊員請到{link}隊員首頁</a>登入或註冊。", "Members, please go to the {link}member home</a> to log in or sign up.", "一般メンバーの方は{link}メンバーホーム</a>でログインまたは登録してください。", "สมาชิกทั่วไปกรุณาไปที่{link}หน้าหลักสมาชิก</a>เพื่อเข้าสู่ระบบหรือลงทะเบียน", "일반 팀원은 {link}팀원 홈</a>에서 로그인하거나 가입해 주세요."],
+  "admin.menu": ["功能", "Menu", "メニュー", "เมนู", "메뉴"],
   "admin.noteinactive_categories_cant_picked_any_more": ["{note}停用後不能再選，原有內容照常顯示。", "{note}Inactive categories can't be picked any more, but existing content still shows them.", "{note}無効にすると選べなくなりますが、既存の内容にはそのまま表示されます。", "{note}เมื่อปิดใช้งานจะเลือกไม่ได้อีก แต่เนื้อหาเดิมยังแสดงตามปกติ", "{note}사용을 중지하면 더 이상 선택할 수 없지만 기존 내용에는 그대로 표시됩니다."],
   "admin.notices": ["公告管理", "Notices", "お知らせ管理", "จัดการประกาศ", "공지 관리"],
   "admin.one_time_setup_code": ["一次性設定碼", "One-time setup code", "1回限りの設定コード", "รหัสตั้งค่าแบบใช้ครั้งเดียว", "일회용 설정 코드"],

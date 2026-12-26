@@ -8,7 +8,7 @@ async function showSchedule(updated) {
   if (!panel.isConnected || session.tab !== 'schedule') return;
   const { mode, since, version, last_run: run } = state;
   const sent = run?.sent;
-  panel.innerHTML = `<section class="admin-card"><h2>${t('common.automatic_notifications')}</h2>
+  panel.innerHTML = `<section class="admin-card">
 <p>${t('notifications.checks_every_every_minutes_minute_notifies_when', { every_minutes: state.every_minutes, reminder_hours: state.reminder_hours })}</p>
 <form class="admin-form" data-form="schedule" data-version="${version}"><label>${t('notifications.mode')}<select name="mode">${Object.entries(scheduleLabels).map(([key, label]) => `<option value="${key}" ${key === mode ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
 <p><small>${t('notifications.test_notifies_no_one_else_message')}</small></p>

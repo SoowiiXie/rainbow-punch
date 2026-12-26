@@ -23,6 +23,7 @@ const events = {
   'race_link.created': t('admin.create_timed_link_for_member'), 'race_link.revoked': t('admin.revoke_timed_link'),
   'race_demo.seeded': t('common.create_test_race_members'), 'race_officers.updated': t('admin.assign_race_manager'),
   'race_export.created': t('admin.export_race_list'), 'race_attachment.uploaded': t('admin.upload_race_photo'), 'race_attachment.deleted': t('common.delete_race_photo'), 'race_supplements.purged': t('admin.clear_race_supplementary_data'), 'member_race_data.purged': t('admin.clear_member_race_details'), 'member_race_data.retention_updated': t('admin.member_chose_race_data_retention'), 'member_race_data.clear_requested': t('admin.member_requested_race_data_clearing'), 'race.submitted': t('admin.mark_race_as_submitted'), 'race.submission_cleared': t('admin.unmark_race_as_submitted'),
+  'staff.marquee_updated': t('home.marquee_edit'),
   'notice.created': t('common.add_notice'), 'notice.updated': t('admin.edit_notice'), 'notice.deleted': t('admin.delete_notice'),
   'dispatch.member': t('common.save_member'), 'dispatch.practice': t('admin.save_practice_session'), 'dispatch.boat': t('admin.save_boat'),
   'dispatch.import': t('admin.import_boats'), 'dispatch.publish': t('common.publish_boats'), 'dispatch.unpublish': t('admin.unpublish_boat'),
@@ -255,13 +256,11 @@ function showShell() {
   const current = tabs.find(([key]) => key === tab)?.[1] ?? t('admin.password_line_login');
   // 手機先收合，只顯示目前功能；寬螢幕直接展開。
   const wide = matchMedia('(min-width:601px)').matches;
-  const toolbar = `<div class="admin-navigation">
-    <div class="admin-navigation-heading"><strong>${account.mustChange ? t('admin.change_initial_password') : tab === 'password' ? t('admin.password_line_login') : t('admin.management')}</strong>
-    <details class="admin-account"><summary><span>${esc(accountTitle(account))}</span><span class="sr-only">${t('admin.account_menu')}</span></summary>
-    <div class="admin-account-menu"><p>${roleName(account.role)}</p>
-    ${account.mustChange ? '' : `<a data-admin-tab="password" href="${adminHref('password')}"${tab === 'password' ? ' aria-current="page"' : ''}>${t('admin.password_line_login')}</a>`}
-    <button type="button" data-action="logout">${t('common.log_out')}</button></div></details></div>
-    ${account.mustChange ? '' : `<details class="admin-menu"${wide ? ' open' : ''}><summary><span>${t('admin.current_name', { name: esc(current) })}</span></summary><nav class="admin-sections" aria-label="${t('admin.management')}">${tabs.map(([key,title,icon]) => {
+  const title = account.mustChange ? t('admin.change_initial_password') : current;
+  const sections = [...tabs, ['password', t('admin.password_line_login'), 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2']];
+  // 頁面標題就是目前的功能；登出與個人資料在右上角的個人選單。
+  const toolbar = `<div class="admin-navigation"><h1>${esc(title)}</h1>
+    ${account.mustChange ? `<button type="button" class="subtle" data-action="logout">${t('common.log_out')}</button>` : `<details class="admin-menu"${wide ? ' open' : ''}><summary>${t('admin.menu')}</summary><nav class="admin-sections" aria-label="${t('admin.management')}">${sections.map(([key,title,icon]) => {
       return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
       <span>${title}</span></a>`;
@@ -278,7 +277,7 @@ async function changeAdminTab(next) {
   session.tab = next;
   history.pushState(null, '', adminLocation(next));
   const loading = refresh();
-  document.querySelector(next === 'password' ? '.admin-account summary' : document.querySelector('.admin-menu')?.open ? '.admin-sections [aria-current="page"]' : '.admin-menu summary')?.focus({ preventScroll:true });
+  document.querySelector(document.querySelector('.admin-menu')?.open ? '.admin-sections [aria-current="page"]' : '.admin-menu summary')?.focus({ preventScroll:true });
   await loading;
 }
 
