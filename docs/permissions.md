@@ -45,7 +45,7 @@
 |---|---|
 | 新增、匯入、啟用／停用 | `member_management`、超管 |
 | 修改既有隊員的姓名（在賽務資料） | `race`、超管；本人可改自己的 |
-| 改既有隊員的暱稱、體重、槳側 | 上列，以及 `dispatch`（既有規則，供排船使用） |
+| 改既有隊員的暱稱、體重、槳側 | `member_management`、`dispatch`（既有規則，供排船使用）、超管 |
 | 修改賽務資料、刪除照片 | `race`、超管 |
 
 欄位定義在 `modules/members/profiles.js` 的 `memberListFields`。隊員、待改密碼與停用的帳號都不能查看。
