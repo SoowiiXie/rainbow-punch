@@ -86,7 +86,8 @@ ${extras}${link('/feedback', t('feedback.title'), path === '/feedback')}<button 
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。
 // 每格除了自己的頁面，也代表同類的頁面，例如練習意願與出席都算行事曆。
-const memberBarItems = [['/home', msg('common.home'), ['/home']], ['/calendar', msg('common.calendar'), ['/calendar', '/training', '/attendance']], ['/activities', msg('common.bar_events'), ['/activities', '/race-entry']], ['/dispatch', msg('common.bar_boats'), ['/dispatch']], ['/fees', msg('common.bar_fees'), ['/fees']]];
+// 順序照隊員首頁由上到下：繳費在行事曆之前（阿水 2026/12/26）。
+const memberBarItems = [['/home', msg('common.home'), ['/home']], ['/fees', msg('common.bar_fees'), ['/fees']], ['/activities', msg('common.bar_events'), ['/activities', '/race-entry']], ['/dispatch', msg('common.bar_boats'), ['/dispatch']], ['/calendar', msg('common.calendar'), ['/calendar', '/training', '/attendance']]];
 const barHomeIcon = navIcon('<path d="m3.5 11 8.5-7 8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>');
 const memberBar = (path, viewer, t) => path === '/central' ? '' : `<nav class="member-bar" aria-label="${t('common.member_menu')}"${viewerAttribute(viewer, 'member')}><div class="wrap">${memberBarItems.map(([url, label, group]) => `<a href="${url}"${group.includes(path) ? ` aria-current="${url === path ? 'page' : 'true'}"` : ''}>${url === '/home' ? barHomeIcon : navIcons[url]}<span>${t(label)}</span></a>`).join('')}</div></nav>`;
 
