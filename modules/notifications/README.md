@@ -122,12 +122,14 @@ async function feeScheduledNotices(db, window) {
 
 ## 通知保留期限
 
-預設永久保留。只有 retention.js 的 `notificationRetention` 列出的才會到期刪除，已讀、未讀都一樣，刪除後無法復原。
+全部通知保留 365 天到期刪除（阿水 2026/12/26），測試通知 7 天。清單在 retention.js 的 `notificationRetention`，已讀、未讀都一樣，刪除後無法復原。意見信箱同樣保留 365 天，同一支排程以 `feedback_date` 刪除。
 
 | 通知 | 保留 | 判斷方式 |
 |---|---|---|
 | 使用者按「傳送測試通知」 | 7 天 | `type` 為 `push.test` |
 | 後台「自動通知」的測試模式 | 7 天 | `event_key` 以 `schedule.test:` 開頭 |
+| 其餘全部通知 | 365 天 | 全部 |
+| 意見信箱 | 365 天 | `feedback_date` |
 
 - 沿用每 15 分鐘的 Cron，只在台灣時間 04:00 那一次執行，與自動通知是否啟用無關。
 - 其他業務需要期限時，由負責人決定天數，在清單加一筆並更新上表，例如 `{ days: 90, where: "type='dispatch.published'" }`。條件請用 `type` 或 `event_key`，不要用標題文字。
