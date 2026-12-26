@@ -29,7 +29,7 @@
 | 意見信箱 | [feedback](../modules/feedback/README.md) | /feedback、/api/feedback、/central | tests/feedback.mjs |
 | 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
-| MCP | [mcp](../mcp/README.md) | /connect、/mcp | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
+| MCP | [mcp](../mcp/README.md)（訓練與活動工具在 `mcp/schedule.js`） | /connect、/mcp | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/site.mjs、tests/beta-data.mjs |
 | 多語系介面 | [i18n](i18n.md) | 全站、/language、/i18n/* | tests/i18n.mjs |
 | 跨模組整合、併發與負載 | [7-13 審查](archive/v2-stage7-13-review.md) | — | tests/integration.mjs、tests/scale.mjs、tests/load.mjs；靜態檢查 tests/form-fields.mjs、tests/bundle-names.mjs |

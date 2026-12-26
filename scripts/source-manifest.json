@@ -84,6 +84,7 @@
     "modules/export/server.js",
     "mcp/schema.js",
     "mcp/server.js",
+    "mcp/schedule.js",
     "mcp/connect.js",
     "mcp/connect-page.js",
     "modules/line/server.js",

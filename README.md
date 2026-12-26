@@ -25,7 +25,7 @@
 
 - **Platform:** a single Cloudflare Worker with no web framework, using D1, private R2 storage and Durable Objects.
 - **Access:** LINE Login, with administration limited by permission.
-- **Bring your own AI:** officers can connect Claude, ChatGPT or Muse through a standard MCP endpoint with OAuth 2.1 and 12 tools. Each AI gets only the permissions of the person who connected it.
+- **Bring your own AI:** officers can connect Claude, ChatGPT or Muse through a standard MCP endpoint with OAuth 2.1 and 16 tools. Each AI gets only the permissions of the person who connected it.
 - **Translation:** announcements and events can be translated by an open model on Workers AI, with staff review.
 - **AI collaboration:** ChatGPT (GPT) led the architecture, lineups and fees in 1.0, alongside Muse, Claude and other AI tools. Version 2.0 is planned with GPT and developed by Claude.
 
@@ -51,7 +51,7 @@ The code is [MIT licensed](LICENSE); the team crest and artwork are not.
 | LINE Bot 歐噴槳 | 私訊查自己的練習、船次、繳費；授權群組點名與臨時補位 | [line](modules/line/README.md) |
 | 多語系與翻譯 | 五語介面；公告與活動由 AI 翻譯、幹部可修正 | [i18n](docs/i18n.md)、[translation](modules/translation/README.md) |
 | 河道與天氣 | 練習地點即時影像、天氣與下一次練習預報 | [river](modules/river/README.md) |
-| 連接 AI | 幹部用自己的 Claude、ChatGPT、Muse 查詢與管理公告、隊員、排船、賽事、繳費，依本人權限 | [mcp](mcp/README.md) |
+| 連接 AI | 幹部用自己的 Claude、ChatGPT、Muse 查詢與管理公告、隊員、訓練與出席、排船、活動、賽事、繳費，依本人權限 | [mcp](mcp/README.md) |
 | 隊內趣味與意見 | Grinder 趣味交友、抽早餐、划船路線與里程、意見信箱（可匿名） | [match](modules/match/README.md)、[breakfast](modules/breakfast/README.md)、[routes](modules/routes/README.md)、[feedback](modules/feedback/README.md) |
 
 ## 技術架構 Architecture

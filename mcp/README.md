@@ -1,6 +1,6 @@
 # MCP
 
-正式站僅提供通用入口 `/mcp`，幹部與站主均以本人網站帳號連接 AI。超管有 12 項工具。
+正式站僅提供通用入口 `/mcp`，幹部與站主均以本人網站帳號連接 AI。超管有 16 項工具。
 
 ## 通用入口
 
@@ -10,7 +10,7 @@
 - **紀錄**：修改記在本人名下；另記一筆「透過 AI 操作」（哪個 AI、哪項工具）。連接與中斷也有紀錄。
 - **失效**：改密碼、停用、移除權限後立即失效，要重新連接。權杖一小時到期，由 AI 自動換發；400 天沒用就清掉。資料表 `ai_connections` 只存雜湊。
 - **協定**：OAuth 2.1＋PKCE（S256）、動態註冊（`client_id` 自帶名稱與返回網址，不存資料）；MCP 2025-03-26～2026-07-28，無狀態、只回 JSON。
-- **實測（2026/12/27，都只做過查詢，寫入還沒在正式站試過）**：Claude（站主帳號；官方說明免費版可加一個，尚未用免費帳號試）、ChatGPT（付費方案，在網頁版 `chatgpt.com/plugins` 新增）、Muse 都已連上。Gemini 的自訂應用程式目前限美國。
+- **實測（2026/12/27）**：公告已由站主用 AI 改成功；排船、繳費、訓練與活動的寫入還沒在正式站試過。Claude（站主帳號；官方說明免費版可加一個，尚未用免費帳號試）、ChatGPT（付費方案，在網頁版 `chatgpt.com/plugins` 新增）、Muse 都已連上。Gemini 的自訂應用程式目前限美國。
 - 各家 AI 的步驟寫在「連接 AI」頁（`connect-client.js`、`i18n/connect.json`），介面改版時改那裡。Muse 步驟含站主的邀請碼（站主決定，畫面寫明雙方都有獎勵）。
 - **Muse**：在聊天裡請它新增自訂連接器。若表單要求「用戶端編號」，對 `/oauth/register` 註冊 `https://agent.meta.ai/api/hatch/oauth/callback` 與 `https://muse.ai/api/hatch/oauth/callback` 取得（不是秘密）。它的 Python 程式會被 Cloudflare 擋（error 1010），要加固定的 User-Agent。Meta 預設會用互動內容改善 AI，**連接前先到 Muse 的「設定 → Data controls」關掉「Help improve our AI models」**（Meta 說明關閉後也適用先前的互動）。
 - 新增工具時，要在 `aiToolAccess` 登記，否則通用入口不會出現。測試 `npm run test:connect`。
@@ -38,7 +38,17 @@
 | `account_manage` | 超管限定；建立、改登入名稱、職位、角色、啟停、重設密碼。個別功能權限仍由後台設定。 |
 | `race_query` / `race_manage` | 賽事及報名名單查詢與管理，不傳賽務個資或附件 |
 | `fee_query` / `fee_manage` | 查詢收費、名單、已登記金額與方式；建立、編輯款項、加入／移出未繳名單與應繳額，不傳證明、末五碼或更改付款狀態 |
+| `training_query` | 賽季、練習日、某日誰會來、某日出席名單、出席率（`training`；只有 `dispatch` 的人看得到賽季與意願，看不到出席） |
+| `training_manage` | 賽季、練習日、取消或恢復練習、代填與延長意願、點名與臨時補位、完成出席（`training`） |
+| `activity_query` / `activity_manage` | 活動、採買與賽事報名：建立、修改、收費、公布、取消、代為報名（`activity`；賽事為 `race` 或該場賽務） |
 | `site_export` | 查詢匯出範圍、操作紀錄或單一 MCP `application/json` 內嵌資源 |
+
+訓練與活動工具在 `schedule.js`，全部呼叫後台既有的介面，規則與後台相同。差別只有：
+
+- 日期直接用 `YYYY-MM-DD`，不必先查練習日編號；`update_days` 自動使用目前版本。
+- 時間一律是台灣時間；`update_season`、活動 `update` 沒提到的欄位沿用目前內容。
+- 會發通知的操作必須明確帶 `notify`，由 AI 先問使用者。後台沒帶時預設會通知，這裡沒帶就退回。
+- 意願與請假的備註不回傳，只標示有沒有寫；名單只有編號與顯示名稱，不含真實姓名（沒有暱稱時才用姓名）。
 
 寫入操作均須先查詢最新識別碼與版本（`version` 或 `updated_at`）再執行。
 

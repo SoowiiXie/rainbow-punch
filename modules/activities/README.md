@@ -88,7 +88,7 @@ flowchart LR
 - 明細存 `activity_order_lines`（送出當下的品名、尺寸、單價、數量），只留目前報名版本；歷史在 `activity_registration_changes.items_json`。
 - 改數量是 joined → joined，異動的 `change_type` 為 `items`，**不是重新報名**。明細與單價都沒變視為重複送出，不留紀錄。
 - 首頁與活動頁用 `list_date`（採買為截止日）排序、`ended` 判斷結束。
-- 幹部代為登記不受期限限制，會通知本人。站主 MCP 只能處理賽事名單，不能登記採買；沒有明細的寫入會被 `saveRegistrations()` 拒絕。
+- 幹部代為登記不受期限限制，會通知本人。用 AI 登記採買走 `activity_manage`，須帶明細；`race_manage` 只處理賽事名單，沒有明細的寫入會被 `saveRegistrations()` 拒絕。
 - 統計、每人明細與是否已登記繳費：`GET /api/admin/activities/:id`（`orders`、`members[].lines`、`members[].paid`）；CSV：`GET /api/admin/activities/:id/orders`。不含繳款方式、末五碼與證明。
 
 ## 給財務（Tom）

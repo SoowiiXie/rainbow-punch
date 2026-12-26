@@ -71,6 +71,10 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
     case 'race_manage': return siteMcpRaceManage(env, args, actor);
     case 'fee_query': return siteMcpFeeQuery(env,args, actor);
     case 'fee_manage': return siteMcpFeeManage(env,args, actor);
+    case 'training_query': return siteMcpTrainingQuery(env, args, actor);
+    case 'training_manage': return siteMcpTrainingManage(env, args, actor);
+    case 'activity_query': return siteMcpActivityQuery(env, args, actor);
+    case 'activity_manage': return siteMcpActivityManage(env, args, actor);
     case 'site_export': return siteMcpExport(env, args, actor);
   }
 }

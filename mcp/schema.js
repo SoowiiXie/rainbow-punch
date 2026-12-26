@@ -3,6 +3,7 @@ const mcpString = (maxLength = 150, description) => ({ type: 'string', maxLength
 const mcpEnum = (...values) => ({ type: 'string', enum: values });
 const mcpInt = (minimum, maximum) => ({ type: 'integer', minimum, maximum });
 const mcpBool = { type: 'boolean' };
+const mcpNullable = maxLength => ({ type: ['string', 'null'], maxLength });
 const mcpWeight = { type: ['number', 'null'], minimum: 0, maximum: 500 };
 const mcpId = mcpString(60);
 const mcpDate = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
@@ -33,7 +34,7 @@ const siteMcpTools = [
   { name: 'content_manage', description: '新增或更新公告／攝影機，或刪除公告。公告帶 updated_at 作為 expectedUpdatedAt；攝影機帶 version。fields 只填要改的業務欄位。' + mcpRules,
     inputSchema: mcpObject({ kind: mcpEnum('notice','camera'), action: mcpEnum('create','update','delete'), id: mcpId, version: mcpVersion,
       expectedUpdatedAt: mcpString(32), fields: mcpObject(mcpContent) }, ['kind','action']), annotations: { destructiveHint: true } },
-  { name: 'member_manage', description: '批次新增或更新隊員主檔。更新使用 id、version；名稱重複會列候選，勿自行合併。' + mcpRules,
+  { name: 'member_manage', description: '批次新增或更新隊員主檔。更新使用 id、version；名稱重複會列候選，勿自行合併。既有隊員的姓名不能在這裡改，要到網站的賽務資料修改。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject(mcpMember), 60) }, ['items']), annotations: { destructiveHint: false } },
   { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；舵手體重及槳側使用 fields.helmWeight、fields.helmPreference；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。姓名不會自動對應隊員：回傳的 unlinked 列出未對應者與候選，須與站主確認後才填 memberId、coachId、helmId；未對應的人看不到自己的船。同一人不能排在重疊時段。publish/unpublish 需船次和場次 version；publish 須明確指定 visible：true 為公布給同船隊員並通知受影響的人，false 只保存快照、隊員看不到。跨船調整後，把相關船次放在同一批連續 publish。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject({ action: mcpEnum('savePractice','saveBoat','copyBoat','publish','unpublish','deleteDraft'),
@@ -67,6 +68,26 @@ const siteMcpTools = [
       fee_id:mcpId, version:mcpVersion, name:mcpString(120), default_amount:mcpInt(0,Number.MAX_SAFE_INTEGER),
       fee_kind:mcpEnum('required','voluntary'), active:mcpBool, member_ids:mcpItems(mcpString(160),500),
       member_id:mcpString(160), amount_override:{type:['integer','null'],minimum:0,maximum:Number.MAX_SAFE_INTEGER} },['action']), annotations:{destructiveHint:true} },
+  { name: 'training_query', description: '查詢練習：seasons 賽季；season 某賽季的練習日與每日意願人數；day 某日誰會來（date，預設列出已回覆的人，response 可篩 yes 參加、maybe 不確定、no 不參加、none 未填）；attendance 某日出席名單；stats 出席率（可指定賽季、日期或 member_id）。時間皆為台灣時間。備註不回傳，只標示有沒有寫。',
+    inputSchema: mcpObject({ section: mcpEnum('seasons','season','day','attendance','stats'), season_id: mcpId, date: mcpDate, response: mcpEnum('yes','maybe','no','none'), member_id: mcpString(160), ...mcpDates }, ['section']), annotations: { readOnlyHint: true } },
+  { name: 'training_manage', description: '管理練習與出席。create_season／update_season（season_id、version）；set_season_status（status active 或 closed）；add_days（season_id、version、dates、venue）；update_days（dates、change：取消練習為 status=cancelled，恢復為 scheduled，也可改 venue、notes、mode auto／closed、deadline 與 opens 台灣時間，可先 preview）；delete_day（沒有任何資料的日子，version）；set_intention 幹部代填意願（member_id、response，none 為清除）；grant_extension 為個人延長填寫（expires_at）、revoke_extension 收回；mark_attendance 點名（items：no_show 未到、excused 請假、present 已到、substitute 臨時補位；名單上的人預設有到，不用逐一登記）；finalize_attendance 完成當日出席（version 與 roster_key 取自 attendance 查詢；隔天中午也會自動完成）。notify 為 true 會立刻通知隊員，須先問使用者；新增練習日、啟用賽季或改開放、截止時間時選 false，之後的自動提醒也會關閉（可用 change.auto_notify 重新開啟），請一併告訴使用者。member_id 用 site_query 的 members 查。' + mcpRules,
+    inputSchema: mcpObject({ action: mcpEnum('create_season','update_season','set_season_status','add_days','update_days','delete_day','set_intention','grant_extension','revoke_extension','mark_attendance','finalize_attendance'),
+      season_id: mcpId, version: mcpInt(0, Number.MAX_SAFE_INTEGER), name: mcpString(60), start_date: mcpDate, end_date: mcpDate, default_open_at: { type: ['string','null'], maxLength: 16, description: '開放填寫的台灣時間 YYYY-MM-DDTHH:MM，null 為立即開放。' }, notes: mcpString(1000),
+      deadline_rule: { ...mcpObject({ mode: mcpEnum('weekly','days_before'), weekday: mcpInt(0,6), days: mcpInt(0,60), time: mcpString(5) }, ['mode','time']), description: '新賽季預設為練習前的週四 12:00（weekday 0 為週日）。' }, status: mcpEnum('active','closed'),
+      dates: mcpItems(mcpDate, 40), date: mcpDate, venue: mcpString(100), notify: mcpBool, preview: mcpBool, confirm_finalized: { type: 'boolean', description: '取消已完成出席的日期時，須先向使用者確認再設為 true。' },
+      change: mcpObject({ status: mcpEnum('scheduled','cancelled'), venue: mcpString(100), notes: mcpString(500), mode: mcpEnum('auto','closed'), deadline: mcpString(16, "台灣時間 YYYY-MM-DDTHH:MM，或 'rule' 套用賽季規則。"), opens: mcpString(16, "台灣時間 YYYY-MM-DDTHH:MM，或 'now'。"), auto_notify: mcpBool }),
+      member_id: mcpString(160), response: mcpEnum('yes','maybe','no','none'), note: mcpString(200), expires_at: mcpString(16, '台灣時間 YYYY-MM-DDTHH:MM。'), roster_key: mcpString(20000),
+      items: mcpItems(mcpObject({ member_id: mcpString(160), status: mcpEnum('present','no_show','excused','substitute'), note: mcpString(200) }, ['member_id','status']), 100) }, ['action']), annotations: { destructiveHint: true } },
+  { name: 'activity_query', description: '查詢活動、採買與賽事報名。activities 列出可管理的活動；activity 看單一活動的內容、收費與名單（activity_id，registration 可選 joined 參加、declined 不參加、none 未回覆，預設 joined）。時間皆為台灣時間。',
+    inputSchema: mcpObject({ section: mcpEnum('activities','activity'), activity_id: mcpId, q: mcpString(120), status: mcpEnum('draft','published','cancelled'), registration: mcpEnum('joined','declined','none'), limit: mcpLimit, offset: mcpInt(0,100000) }, ['section']), annotations: { readOnlyHint: true } },
+  { name: 'activity_manage', description: '管理活動。create 建立草稿（kind general 一般、race 賽事、order 採買；order 不填日期地點）；update 只填要改的欄位（version）；set_status 公布 published 或取消 cancelled（取消的可再公布）；delete_draft 刪除沒有人報名的草稿；set_fees 設定收費（fee_version，首次為 0；一般與賽事用 mode 與 options，採買用 products；改成 free 時未繳的應收會自動清掉）；charge 為設定收費前就報名的人建立應收；set_registration 代為報名或取消（member_id、version 取自名單，沒回覆過為 0；多個方案須帶 fee_option_id，採買須帶 lines 與合計 fee_amount；會通知本人）。隊員要等公布後才看得到。建立收費活動的順序：create → set_fees → 使用者確認內容 → set_status。notify 為 true 會立刻通知隊員，須先問使用者；公布時選 false，截止前的自動提醒也不會發，請一併告訴使用者。' + mcpRules,
+    inputSchema: mcpObject({ action: mcpEnum('create','update','set_status','delete_draft','set_fees','charge','set_registration'), activity_id: mcpId, version: mcpInt(0, Number.MAX_SAFE_INTEGER), kind: mcpEnum('general','race','order'), title: mcpString(120), description: mcpString(3000),
+      category: mcpString(40, '活動分類名稱，空字串為不分類；不符時錯誤訊息會列出可用名稱。'), venue: mcpString(200), start_date: mcpNullable(10), start_time: mcpNullable(5), end_date: mcpNullable(10), end_time: mcpNullable(5),
+      registration_opens_at: mcpNullable(16), registration_closes_at: mcpNullable(16), modification_closes_at: mcpNullable(16), race_id: mcpId, status: mcpEnum('published','cancelled'), notify: mcpBool,
+      fee_version: mcpInt(0, Number.MAX_SAFE_INTEGER), mode: mcpEnum('free','priced','pending'), options: mcpItems(mcpObject({ id: mcpId, name: mcpString(60), amount: mcpInt(0, Number.MAX_SAFE_INTEGER) }, ['name','amount']), 20),
+      products: mcpItems(mcpObject({ id: mcpId, name: mcpString(60), amount: mcpInt(0, Number.MAX_SAFE_INTEGER), max: { type: ['integer','null'], minimum: 1 }, sold_out: mcpBool, sizes: { type: 'array', maxItems: 50, items: mcpObject({ id: mcpId, name: mcpString(30), sold_out: mcpBool }, ['name']) } }, ['name','amount']), 50),
+      member_ids: mcpItems(mcpString(160), 500), fee_option_id: mcpId, member_id: mcpString(160), registration: mcpEnum('joined','declined'),
+      lines: mcpItems(mcpObject({ item_id: mcpId, size_id: { type: ['string','null'], maxLength: 60 }, quantity: mcpInt(1, 1000) }, ['item_id','size_id','quantity']), 100), fee_amount: mcpInt(0, Number.MAX_SAFE_INTEGER) }, ['action']), annotations: { destructiveHint: true } },
   { name: 'site_export', description: '查詢匯出範圍、下載單一完整業務 JSON，或按日期、操作類型、對象分頁查操作紀錄。僅在站主明確要求完整匯出時取得私人備份。',
     inputSchema: mcpObject({ action: mcpEnum('scope','download','audit'), ...mcpDates, event: mcpString(100),
       target: mcpString(), actor: mcpString(), limit: mcpLimit, offset: mcpInt(0,100000) }, ['action']), annotations: { readOnlyHint: true } },

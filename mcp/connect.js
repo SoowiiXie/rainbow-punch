@@ -148,7 +148,8 @@ async function aiConnectionApi(request, env, url, method, account) {
 // 每項工具需要的功能權限；'staff' 為全體幹部，'super' 為超級管理員。底層寫入仍會再驗一次。
 // account_manage 依站主決定僅開放超級管理員；既有 manageAccounts 再驗權、版本並保留稽核。
 const aiToolAccess = { site_query: ['staff'], content_manage: ['administration'], member_manage: ['member_management'], dispatch_manage: ['dispatch'], dispatch_import: ['dispatch'],
-  account_query: ['super'], account_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['finance'], fee_manage: ['finance'], site_export: ['super'] };
+  account_query: ['super'], account_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['finance'], fee_manage: ['finance'],
+  training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], site_export: ['super'] };
 const aiQueryAccess = { overview: ['staff'], members: ['staff'], notices: ['administration'], cameras: ['administration'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'] };
 const aiAllowed = (account, codes = []) => account.role === 'super' || codes.includes('staff') || codes.includes('officer') && Boolean(account.race_officer) || can(account, ...codes);
 

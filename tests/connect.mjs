@@ -22,7 +22,7 @@ const env = { DB: { prepare: statement, batch }, RP_CLOUDFLARE_HOSTED: '1' };
 const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const origin = 'https://rp.invalid';
-const people = { boss: ['super'], admin: ['admin', 'administration'], coach: ['admin', 'training', 'dispatch'], money: ['admin', 'finance'], officer: ['admin'], plain: ['admin'], member: ['member'] };
+const people = { boss: ['super'], admin: ['admin', 'administration'], coach: ['admin', 'training', 'dispatch'], money: ['admin', 'finance'], officer: ['admin'], fun: ['admin', 'activity'], plain: ['admin'], member: ['member'] };
 const hash = passwordHashOf('synthetic-pass');
 const idOf = name => uuid(Object.keys(people).indexOf(name) + 1);
 for (const [name, [role, ...codes]] of Object.entries(people)) {
@@ -95,8 +95,8 @@ assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelconte
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
 const names = async name => (await rpc(access(name), 'tools/list')).result.tools;
-const expected = { admin: ['site_query', 'content_manage'], coach: ['site_query', 'dispatch_manage', 'dispatch_import'], money: ['site_query', 'fee_query', 'fee_manage'], officer: ['site_query', 'race_query', 'race_manage'], plain: ['site_query'],
-  boss: ['site_query', 'content_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'site_export'] };
+const expected = { admin: ['site_query', 'content_manage'], coach: ['site_query', 'dispatch_manage', 'dispatch_import', 'training_query', 'training_manage'], money: ['site_query', 'fee_query', 'fee_manage'], officer: ['site_query', 'race_query', 'race_manage', 'activity_query', 'activity_manage'], fun: ['site_query', 'activity_query', 'activity_manage'], plain: ['site_query'],
+  boss: ['site_query', 'content_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'site_export'] };
 for (const [name, tools] of Object.entries(expected)) {
   const list = await names(name);
   assert.deepEqual(list.map(tool => tool.name), tools, name);
@@ -141,6 +141,91 @@ assert.ok(!(await callTool('boss', 'member_manage', { items: [{ nickname: '合�
 assert.ok((await callTool('boss', 'member_manage', { items: [{ nickname: '合成甲' }] })).data.results[0].error, '同名不自動更新');
 assert.ok(!(await callTool('boss', 'site_export', { action: 'download' })).failed);
 
+// ---- 練習、出席與活動 ----
+db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('m2','合成真名二','合成丙',60,'R',1,'',22),('m3','合成真名三','合成丁',60,'R',1,'',23)");
+const ok = async (name, tool, args) => { const result = await callTool(name, tool, args); assert.ok(!result.failed && !result.denied, JSON.stringify([tool, args, result])); return result.data; };
+const fails = async (name, tool, args, status) => { const result = await callTool(name, tool, args); assert.ok(result.failed || result.denied, JSON.stringify([tool, args, result])); if (status) assert.equal(result.data.status, status, JSON.stringify(result)); };
+const day = offset => new Date(Date.now() + 8 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
+const [today, next, later] = [day(0), day(20), day(27)];
+const season = (await ok('coach', 'training_manage', { action: 'create_season', name: '合成賽季', start_date: day(-1), end_date: day(60) })).season;
+assert.deepEqual(season.deadline_rule, { mode: 'weekly', weekday: 4, time: '12:00' });
+const season_id = season.id;
+let current = (await ok('coach', 'training_manage', { action: 'update_season', season_id, version: season.version, notes: '只改備註' })).season;
+assert.deepEqual([current.name, current.notes, current.end_date], ['合成賽季', '只改備註', day(60)], '沒提到的欄位不變');
+await fails('coach', 'training_manage', { action: 'update_season', season_id, version: season.version, notes: '舊版本' }, 409);
+for (const status of ['closed', 'active']) current = (await ok('coach', 'training_manage', { action: 'set_season_status', season_id, version: current.version, status, notify: false })).season;
+await fails('coach', 'training_manage', { action: 'add_days', season_id, version: current.version, dates: [next] }, 400);
+let added = await ok('coach', 'training_manage', { action: 'add_days', season_id, version: current.version, dates: [today, next, later], venue: '合成碼頭', notify: false });
+assert.deepEqual(added.days.map(item => item.date), [today, next, later]);
+await fails('coach', 'training_manage', { action: 'set_intention', date: day(21), member_id: 'm1', response: 'yes' }, 404);
+await ok('coach', 'training_manage', { action: 'set_intention', date: next, member_id: 'm1', response: 'yes', note: '合成私事' });
+await ok('coach', 'training_manage', { action: 'set_intention', date: next, member_id: 'm2', response: 'no' });
+await ok('coach', 'training_manage', { action: 'set_intention', date: next, member_id: 'm2', response: 'maybe' });
+const going = await ok('coach', 'training_query', { section: 'day', date: next, response: 'yes' });
+assert.deepEqual(going.members, [{ member_id: 'm1', serial_no: 1, name: '合成甲', response: 'yes', by_staff: true, has_note: true }]);
+assert.deepEqual([going.counts.yes, going.counts.maybe, going.counts.no], [1, 1, 0]);
+assert.doesNotMatch(JSON.stringify(going), /合成私事|合成真名/);
+assert.equal((await ok('coach', 'training_query', { section: 'day', date: next })).members.length, 2);
+await ok('coach', 'training_manage', { action: 'set_intention', date: next, member_id: 'm2', response: 'none' });
+assert.equal((await ok('coach', 'training_query', { section: 'day', date: next })).members.length, 1);
+const preview = await ok('coach', 'training_manage', { action: 'update_days', dates: [next, later], change: { status: 'cancelled' }, notify: false, preview: true });
+assert.equal((await ok('coach', 'training_query', { section: 'season', season_id, from: next, to: next })).days[0].status, 'scheduled', JSON.stringify(preview));
+await ok('coach', 'training_manage', { action: 'update_days', dates: [later], change: { status: 'cancelled' }, notify: false });
+assert.equal((await ok('coach', 'training_query', { section: 'season', season_id, from: later })).days[0].status, 'cancelled');
+db.exec(`UPDATE accounts SET member_id='m3' WHERE id='${idOf('member')}'`);
+await ok('coach', 'training_manage', { action: 'grant_extension', date: next, member_id: 'm3', expires_at: next + 'T06:00', notify: false });
+await ok('coach', 'training_manage', { action: 'revoke_extension', date: next, member_id: 'm3' });
+// 當天：甲有填、丙臨時補位、甲改為未到再改回。
+db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,note,version,updated_at,responded_at) SELECT id,'m1','yes','',1,'t','t' FROM practice_days WHERE practice_date=?").run(today);
+const roll = items => ok('coach', 'training_manage', { action: 'mark_attendance', date: today, items });
+await roll([{ member_id: 'm2', status: 'substitute' }, { member_id: 'm1', status: 'no_show', note: '合成原因' }]);
+await fails('coach', 'training_manage', { action: 'mark_attendance', date: today, items: [{ member_id: 'm3', status: 'present' }] }, 409);
+await roll([{ member_id: 'm1', status: 'present' }]);
+await fails('coach', 'training_manage', { action: 'mark_attendance', date: next, items: [{ member_id: 'm1', status: 'no_show' }] });
+let sheet = await ok('coach', 'training_query', { section: 'attendance', date: today });
+assert.deepEqual(sheet.entries.map(entry => [entry.member_id, entry.status]).sort(), [['m1', 'present'], ['m2', 'present']]);
+assert.doesNotMatch(JSON.stringify(sheet), /合成原因|合成真名/);
+await ok('coach', 'training_manage', { action: 'finalize_attendance', date: today, version: sheet.day.version, roster_key: sheet.day.roster_key });
+assert.equal((await roll([{ member_id: 'm2', status: 'excused' }])).corrected, true);
+const stats = await ok('coach', 'training_query', { section: 'stats', season_id });
+assert.ok(stats.members.some(member => member.name === '合成甲'));
+assert.doesNotMatch(JSON.stringify(stats), /合成真名/);
+await ok('coach', 'training_query', { section: 'stats', season_id, member_id: 'm1' });
+assert.ok((await ok('coach', 'training_query', { section: 'seasons' })).seasons.some(item => item.id === season_id));
+
+const dinner = (await ok('fun', 'activity_manage', { action: 'create', kind: 'general', title: '合成聚餐', venue: '合成餐廳', start_date: next, start_time: '18:30', registration_closes_at: day(15) + 'T12:00' })).activity;
+assert.deepEqual([dinner.status, dinner.registration_closes_at], ['draft', day(15) + 'T12:00']);
+const activity_id = dinner.id;
+let party = (await ok('fun', 'activity_manage', { action: 'set_fees', activity_id, fee_version: 0, mode: 'priced', options: [{ name: '餐費', amount: 500 }] })).activity;
+assert.equal(party.fee.options[0].amount, 500);
+party = (await ok('fun', 'activity_manage', { action: 'update', activity_id, version: party.version, title: '合成大聚餐', notify: false })).activity;
+assert.deepEqual([party.title, party.venue, party.start_time, party.registration_closes_at], ['合成大聚餐', '合成餐廳', '18:30', day(15) + 'T12:00'], '沒提到的欄位不變');
+await fails('fun', 'activity_manage', { action: 'update', activity_id, version: party.version, category: '沒有的分類', notify: false }, 400);
+await fails('fun', 'activity_manage', { action: 'set_status', activity_id, version: party.version, status: 'published' }, 400);
+party = (await ok('fun', 'activity_manage', { action: 'set_status', activity_id, version: party.version, status: 'published', notify: false })).activity;
+await ok('fun', 'activity_manage', { action: 'set_registration', activity_id, version: 0, member_id: 'm1', registration: 'joined' });
+const joined = await ok('fun', 'activity_query', { section: 'activity', activity_id });
+assert.deepEqual(joined.members.map(member => [member.member_id, member.name, member.fee, member.amount]), [['m1', '合成甲', '餐費', 500]]);
+assert.equal(row("SELECT count(*) n FROM fee_entries WHERE member_id='m1' AND fee_id=(SELECT fee_id FROM fee_activities WHERE activity_id=?)", activity_id).n, 1, '報名就有應收');
+await fails('fun', 'activity_manage', { action: 'set_registration', activity_id, version: 0, member_id: 'm1', registration: 'declined' }, 409);
+await ok('fun', 'activity_manage', { action: 'set_registration', activity_id, version: joined.members[0].version, member_id: 'm1', registration: 'declined' });
+assert.ok((await ok('fun', 'activity_query', { section: 'activities', q: '大聚餐' })).items[0].id === activity_id);
+const shop = (await ok('fun', 'activity_manage', { action: 'create', kind: 'order', title: '合成團購', registration_closes_at: day(15) + 'T12:00' })).activity;
+assert.equal(shop.kind, 'order');
+const priced = (await ok('fun', 'activity_manage', { action: 'set_fees', activity_id: shop.id, fee_version: 0, products: [{ name: '隊服', amount: 300, sizes: [{ name: 'M' }] }] })).activity;
+await ok('fun', 'activity_manage', { action: 'set_status', activity_id: shop.id, version: priced.version, status: 'published', notify: false });
+const [item] = priced.fee.items;
+await ok('fun', 'activity_manage', { action: 'set_registration', activity_id: shop.id, version: 0, member_id: 'm2', registration: 'joined', lines: [{ item_id: item.id, size_id: item.sizes[0].id, quantity: 2 }], fee_amount: 600 });
+assert.equal((await ok('fun', 'activity_query', { section: 'activity', activity_id: shop.id })).orders.total, 600);
+const draft = (await ok('fun', 'activity_manage', { action: 'create', kind: 'general', title: '合成草稿' })).activity;
+await ok('fun', 'activity_manage', { action: 'delete_draft', activity_id: draft.id, version: draft.version });
+await fails('fun', 'activity_manage', { action: 'create', kind: 'race', title: '不可建立賽事' });
+await fails('officer', 'activity_query', { section: 'activity', activity_id });
+await fails('officer', 'activity_manage', { action: 'create', kind: 'general', title: '不可建立' });
+assert.deepEqual((await ok('officer', 'activity_query', { section: 'activities' })).items, []);
+await fails('fun', 'training_query', { section: 'seasons' });
+await fails('money', 'activity_query', { section: 'activities' });
+
 // ---- 到期、換發、外流與失效 ----
 const refresh = (token, extra = {}) => form('/oauth/token', { grant_type: 'refresh_token', refresh_token: token, client_id: client.client_id, ...extra });
 shift += 61 * 60000;
@@ -179,4 +264,4 @@ db.exec(`DELETE FROM account_roles WHERE account_id='${idOf('plain')}'; DELETE F
 assert.equal(row('SELECT count(*) n FROM ai_connections WHERE account_id=?', idOf('plain')).n, 0);
 assert.match(await (await raw('/connect')).text(), /connect-app/);
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-console.log('通過：授權流程、PKCE 與一次性代碼、權杖換發與作廢、依帳號權限列出與使用工具、本人紀錄與中斷連線。');
+console.log('通過：授權流程、PKCE 與一次性代碼、權杖換發與作廢、依帳號權限列出與使用工具、練習出席與活動的查詢和修改、本人紀錄與中斷連線。');
