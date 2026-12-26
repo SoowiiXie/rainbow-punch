@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0052_season_no_draft.sql`，共 62 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0053_drop_legacy_columns.sql`，共 62 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -211,8 +211,6 @@ erDiagram
     text notes
     integer version
     integer serial_no UK "可空"
-    text social_type "可空"
-    text social_account "可空"
     text updated_at "可空"
     text line_contact_id "可空"
     text instagram_account "可空"
@@ -220,7 +218,6 @@ erDiagram
   member_profiles {
     text member_id PK, FK
     text contact "可空"
-    text emergency_contact "可空"
     text emergency_contact_name "可空"
     text emergency_contact_phone "可空"
     text birthday "可空"

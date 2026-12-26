@@ -84,18 +84,14 @@ function maskedFieldState(entry, race, views) {
 const raceProfileColumns = 'm.name AS member_name,' +
   'm.nickname AS member_nickname,m.active AS member_active,m.weight AS member_weight,' +
   'm.preference AS member_preference,p.contact AS profile_contact,' +
-  'p.emergency_contact AS profile_emergency_contact,' +
   'p.emergency_contact_name AS profile_emergency_name,' +
   'p.emergency_contact_phone AS profile_emergency_phone,p.birthday AS profile_birthday,' +
   'p.national_id AS profile_national_id,p.nationality AS profile_nationality,p.sex AS profile_sex,p.address AS profile_address,p.updated_at AS profile_updated_at,m.version AS member_version,COALESCE(p.version,0) AS profile_version';
 const raceEntryColumns = 'e.id,e.race_id,e.member_id,e.group_name,e.processing_status,e.confirmed_at,e.version,e.created_at,e.updated_at,' + raceProfileColumns;
 
 function profileSourceValue(entry, source) {
-  // Legacy combined source: name and phone joined, falling back to the
-  // pre-split text when neither split column was filled in.
   const emergencyCombined = [entry.profile_emergency_name, entry.profile_emergency_phone]
-    .filter(value => value !== null && value !== undefined && value !== '').join(' ')
-    || entry.profile_emergency_contact;
+    .filter(value => value !== null && value !== undefined && value !== '').join(' ');
   const value = { name: entry.member_name, nickname: entry.member_nickname,
     contact: entry.profile_contact, emergency_contact: emergencyCombined,
     emergency_name: entry.profile_emergency_name,

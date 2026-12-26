@@ -27,9 +27,6 @@ async function runRaceDataClears(env, { memberId = null, actor = 'race-data-clea
       sql(db, 'UPDATE member_profiles SET ' + raceDataFields.map(key => key + "=CASE race_data_clear_scope WHEN 'all' THEN NULL ELSE " + key + ' END,').join('') +
         'race_data_cleared_at=?,race_data_clear_due_at=NULL,updated_at=?,version=version+1 WHERE race_data_clear_due_at IS NOT NULL AND ' + mine, now, now, memberId, memberId),
       sql(db, "UPDATE dispatch_members SET name='',updated_at=?,version=version+1 WHERE name<>'' AND nickname<>'' AND id IN (SELECT member_id FROM member_profiles WHERE race_data_clear_scope='all' AND member_id IN " + cleared + ')', now, ...bindings),
-      // 舊欄位複本一併清掉：0017 拆分前的合併緊急聯絡人、0029 前的社群帳號，內容停在移轉當下，留著會與清除宣稱衝突。
-      sql(db, 'UPDATE member_profiles SET emergency_contact=NULL WHERE emergency_contact IS NOT NULL AND member_id IN ' + cleared, ...bindings),
-      sql(db, 'UPDATE dispatch_members SET social_type=NULL,social_account=NULL WHERE (social_type IS NOT NULL OR social_account IS NOT NULL) AND id IN ' + cleared, ...bindings),
       // 連同以前刪除、但不確定物件是否真的刪掉的舊檔一起排入；重複刪除沒有副作用。
       sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) SELECT object_key,member_id,? FROM member_race_attachments WHERE member_id IN ' + cleared + ' ON CONFLICT DO NOTHING', now, ...bindings),
       sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) SELECT object_key,(SELECT member_id FROM race_entries e WHERE e.id=entry_id),? FROM ' + legacy + ' ON CONFLICT DO NOTHING', now, ...bindings),

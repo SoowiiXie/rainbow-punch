@@ -20,8 +20,8 @@ oldMember.run('old-line', '合成甲', '甲', 1, 'line', 'synthetic-old-line');
 oldMember.run('old-ig', '合成乙', '乙', 2, 'instagram', 'synthetic.old.ig');
 oldMember.run('old-none', '合成丙', '丙', 3, null, null);
 migrations.slice(split).forEach(apply);
-assert.deepEqual(db.prepare('SELECT id,line_contact_id,instagram_account,social_account,version FROM dispatch_members ORDER BY serial_no').all().map(row => Object.values(row)), [
-  ['old-line', 'synthetic-old-line', null, 'synthetic-old-line', 4], ['old-ig', null, 'synthetic.old.ig', 'synthetic.old.ig', 4], ['old-none', null, null, null, 4]]);
+assert.deepEqual(db.prepare('SELECT id,line_contact_id,instagram_account,version FROM dispatch_members ORDER BY serial_no').all().map(row => Object.values(row)), [
+  ['old-line', 'synthetic-old-line', null, 4], ['old-ig', null, 'synthetic.old.ig', 4], ['old-none', null, null, 4]]);
 
 const statement = (query, args = []) => {
   const run = () => {

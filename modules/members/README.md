@@ -11,7 +11,7 @@
 - privacy.js：`raceCollects`，證號、地址、證件正反面是否開始收集；定案前都是 false。見[下方](#註冊欄位賽務資料保留與清除7-1150038)。
 - privacy-notice.js：個資告知版本、確認紀錄與註冊限制，見 [auth](../../auth/README.md#個資告知與註冊限制rc10041)；文字在 `i18n/privacy.json`。
 - claims.js：`POST/DELETE /api/admin/member-profiles/:id/claim`（僅超管）與 /claim/<token>。連結預設 7 天、一次性、只存雜湊；開啟不消耗，完成註冊才標記使用。
-- 社群帳號：`line_contact_id`（好友搜尋 ID，與登入用的 `line_sub` 無關）與 `instagram_account`。舊 `social_type`／`social_account` 保留 0029 移轉當下內容，程式不再讀寫；API 仍接受舊格式輸入，只更新對應的一種。LINE 官方沒有開啟個人好友頁的連結，後台採複製 ID 並開啟加好友畫面。
+- 社群帳號：`line_contact_id`（好友搜尋 ID，與登入用的 `line_sub` 無關）與 `instagram_account`。舊 `social_type`／`social_account` 欄位已於 0053 刪除；API 仍接受舊格式輸入，只更新對應的一種。LINE 官方沒有開啟個人好友頁的連結，後台採複製 ID 並開啟加好友畫面。
 - 證號 `member_profiles.national_id`：身分證與新舊式居留證共用，只檢查 10 碼格式，不驗檢查碼。完整號碼只出現在本人頁、超管單一隊員賽務資料與賽事 CSV；賽事名單遮罩、隊員清單只有有無、提醒只列欄位名稱，不進 MCP、業務匯出與稽核。
 - 查詢主檔給排船等一般幹部功能時用 `dispatchMemberColumns`，不要用 `SELECT *`，避免帶出社群帳號。
 - 賽務資料更新（`PUT /api/admin/member-profiles/:id`）只寫有送出的欄位，未送不變更，明確送空字串或 null 才清空。姓名只能在此編輯（帶 member_version 與待送件保護）；一般資料與匯入更新既有隊員時姓名不同會被拒絕，備註與主檔同批寫入並守衛版本。
@@ -67,7 +67,7 @@
 5. 本人可隨時按「立即清除」（`POST /api/me/race-data/clear`）。還有待送件賽事時拒絕並列出賽事，請本人先取消報名或聯絡賽務。
 6. 待送件期間，必要欄位與選手證照片可以更正或換檔，不能改成空白或刪除；幹部修改也相同。
 
-保留的內容：帳號、LINE 登入、編號、暱稱、LINE ID、Instagram、體重、槳側、聯絡電話、緊急聯絡人、賽務備註，以及參賽、出席、排船、繳費與稽核紀錄。清除不刪除 `member_profiles` 整筆。清除時一併清掉舊欄位複本：0017 拆分前的合併 `emergency_contact` 與 0029 前的 `social_type`／`social_account`（2026/12/26 補上）。
+保留的內容：帳號、LINE 登入、編號、暱稱、LINE ID、Instagram、體重、槳側、聯絡電話、緊急聯絡人、賽務備註，以及參賽、出席、排船、繳費與稽核紀錄。清除不刪除 `member_profiles` 整筆。舊欄位複本（0017 前的合併 `emergency_contact`、0029 前的 `social_type`／`social_account`）已於 0053 刪除（2026/12/26）。
 
 **檔案刪除**：附件標記刪除時，物件名稱同時寫入 `race_file_deletions`；R2 真的刪除成功才移除該列。失敗會累計 `attempts` 並由排程重試，畫面顯示「還有幾個檔案尚未刪除」，不會顯示已全部清除。查詢未完成的項目：`SELECT count(*), max(attempts) FROM race_file_deletions`。清除會連同舊表 `race_attachments` 的檔案一起處理，檔名也會移除。
 
