@@ -2,7 +2,7 @@
 
 先讀 [系統架構與接手指南](v2-architecture.md) 了解整體，再由下表找到負責的模組。驗收狀態見 [驗收清單](v2-acceptance-checklist.md)。
 
-> 第七階段（7-1～7-13）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站的合成幹部仍具真實功能權限，training、activity 尚未授權任何真人；教練／舵手長可組合 training + dispatch，不自動取得 race。
+> 第七階段（7-1～7-13）核心開發已完成（2026/12/23）。接手入口與四位負責人的交接見 [2.0 核心開發交接](v2-handoff.md)，完整資料表關聯見 [ER 圖](v2-er-diagram.md)。正式站合成幹部與展示帳號的啟停狀態以交接文件最新進度為準，不在此寫死；教練／舵手長可組合 training + dispatch，不自動取得 race。
 
 ## 從哪裡開始
 
@@ -24,7 +24,7 @@
 | 站內通知、排程通知、背景推播與 PWA | [notifications](../modules/notifications/README.md) | 全站頁首鈴鐺、/api/notifications、/api/push、/sw.js、/manifest.webmanifest、/central（自動通知） | tests/notifications.mjs、tests/push.mjs、tests/schedule.mjs |
 | 即時事件 WebSocket | [realtime](../modules/realtime/README.md) | /ws | tests/notifications.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/river.mjs |
-| 配對（指定帳號） | [match](../modules/match/README.md) | /match、/api/match | tests/match.mjs |
+| 配對 Grinder | [match](../modules/match/README.md) | /match、/api/match | tests/match.mjs |
 | 划船路線 | [routes](../modules/routes/README.md) | /routes、/api/routes | tests/routes.mjs、tests/routes-view.mjs |
 | 意見信箱 | [feedback](../modules/feedback/README.md) | /feedback、/api/feedback、/central | tests/feedback.mjs |
 | 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs |
@@ -72,6 +72,10 @@
 | 即時事件 realtime | `realtimePublish()`、`realtimeRecheck()`、`background()`；前端事件 `rp:realtime`、`rp:session`；wrangler.jsonc 的 `REALTIME` 綁定 | 通知、登入（登出、改密碼、帳號管理）、日後排船與公告 | test:notifications |
 | 登入與權限 auth | `auth/access.js` 身分與功能權限判斷（全部後台 API，見 [權限說明](permissions.md)）、`auth/registration.js`（使用 members 的 self.js、claims.js）、`accounts.member_id`、`account_roles`、`accounts`、`sessions`、`account_line_logins`、`shared/actor.js`、`worker/index.js` 驗權 | 全部後台功能、MCP | `npm test` |
 | 共用介面 shared | `shared/time.js`（台灣日期時間）、`shared/query-budget.js` 的 `meteredDb()` 與前端 `apiBatch()`（批次不超過免費方案查詢上限，排船、隊員匯入與 MCP 使用）、`shared/categories.js` 與 `category-admin.js`（公告、活動分類）、`shared/return-path.js`（登入返回頁白名單，新增可返回的頁面時更新）、`shared/page-shell.js`（`routes` 導覽與卡片、`viewerOf()`、`viewerAttribute()`）、`layout.js`、`navigation.js`（`rp:viewer`）、`site.css`、`admin-router.js` | 全站 | 樣式與文案：build、validate；函式或介面：`npm test` |
+| 配對 match | `match_profiles`、`match_swipes`、`match_pairs`、`match_photos` 等資料表；使用 members 的隊員主檔（暱稱、槳側、體重）、notifications 的 `notify()`、`flushMatchPhotos()`（排程）；個資告知版本與註冊模式連動（wrangler.jsonc） | 隊員、通知、註冊 | test:match、test:notifications |
+| 划船路線 routes | `row_routes`；使用 dispatch 的 `practiceBoatRoster()` 對應船次、training 的 `currentAttendanceSeason()` 算本季公里數；取代同趟軌跡的規則見 routes README | 排船、訓練 | test:routes、test:routes-view、test:dispatch、test:training |
+| 意見信箱 feedback | `feedback` 資料表；使用 notifications 的 `notify()` 與 `permissionAccounts()` 即時通知具 `feedback` 權限者；匿名設計與 `invocation_logs: false` 連動，改通知或記錄設定前先讀 feedback README | 通知、權限 | test:feedback、test:notifications |
+| 抽早餐 breakfast | `places.js` 的 `drawBreakfast()` 供 LINE Bot「抽早餐」共用；不查資料庫、不記錄 | LINE | test:breakfast、test:line |
 | Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
 
 此表由站主統籌（`module-map.md` 屬站主管理）。功能負責人發現相依變更時，通知站主更新，或經站主授權後與功能程式同批修改。此表依各模組 README 與程式引用整理，若發現遺漏請回報。
