@@ -89,7 +89,7 @@ ${pages > 1 ? `<div class="home-dots" aria-hidden="true">${Array.from({ length: 
   }
 
   // 固定選單（shared/layout.js 的 memberBarItems）已有的頁面不重複列；這一區是給不知道可以點頭像的人。
-  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/river', t('home.river_cams_weather')], ['/feedback', t('feedback.title')]]
+  const features = member => `<h2>${t('home.other_features')}</h2><div class="admin-actions">${[['/training', t('common.practice_availability')], ['/attendance', t('common.my_attendance')], ['/race-entry', t('home.my_races_missing_info')], ['/members', member ? t('home.profile_account') : t('common.account_settings')], ['/feedback', t('feedback.title')]]
     .map(([url, label]) => `<a class="button subtle" href="${url}">${label}</a>`).join('')}</div>`;
 
   let shownNotices = [];
