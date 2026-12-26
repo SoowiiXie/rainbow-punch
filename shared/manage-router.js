@@ -5,6 +5,7 @@ async function manage(request, env, path, method, account) {
   const notices = path.match(/^\/api\/admin\/notices(?:\/([a-f0-9-]{36}))?$/);
   if (notices) return manageNotices(db, method, notices[1], account, method === 'GET' ? undefined : await bodyOf(request), env);
   if (path === '/api/admin/today' && method === 'GET') return json(await staffToday(db, account));
+  if (path === '/api/admin/marquee') return staffMarquee(request, db, method, account);
   const links = path.match(/^\/api\/admin\/accounts\/([a-f0-9-]{36})\/(line|member)$/);
   if (links) return manageAccountLinks(request, db, method, links[1], links[2], account);
   const accounts = path.match(/^\/api\/admin\/accounts(?:\/([a-f0-9-]{36})(\/reset)?)?$/);

@@ -124,6 +124,15 @@ assert.match(await say('99未到', group('coach')), /找不到這位隊員/);
 for (const word of ['未到', '請假', '到了']) { answer = await say('沒排到' + word, group('coach')); assert.match(answer, /沒有登記。[\s\S]*不在當日/); privacy(answer); }
 answer = await say('退隊請假', group('coach')); assert.match(answer, /沒有登記。[\s\S]*停用/);
 assert.deepEqual([mark(3), mark(7), mark(8)], [null, null, null]);
+// 遞補：沒填參加的人臨時來，加入名單並算有出席；已在名單上的人不寫入，停用的人不能加。
+assert.match(await say('小海遞補', group('coach')), /已經在今天的名單上/); assert.equal(mark(2), null);
+answer = await say('沒排到補位', group('coach')); assert.match(answer, /已登記：[^\n]*沒排到　遞補，算有出席（1\/9（六））/); privacy(answer);
+const joined = row("SELECT a.status,a.expected,a.source,(SELECT count(*) FROM practice_intentions i WHERE i.member_id=a.member_id AND i.practice_day_id=a.practice_day_id) intentions FROM practice_attendance a JOIN dispatch_members m ON m.id=a.member_id WHERE m.nickname='沒排到'");
+assert.deepEqual({ ...joined }, { status: 'present', expected: 0, source: 'manual', intentions: 0 });
+assert.match(await say('沒排到遞補', group('coach')), /沒有變更/);
+assert.match(await say('不存在遞補', group('coach')), /找不到這位隊員/); assert.match(await say('退隊遞補', group('coach')), /停用/);
+for (const chat of ['阿水遞補嗎', '遞補']) assert.equal(await say(chat, group('coach')), null, chat);
+db.exec("DELETE FROM practice_attendance WHERE member_id=(SELECT id FROM dispatch_members WHERE nickname='沒排到')");
 
 // ---- 權限移除、同時異動 ----
 db.exec("DELETE FROM account_roles WHERE account_id='coach'");

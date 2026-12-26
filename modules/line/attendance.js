@@ -1,10 +1,11 @@
-// LINE 群組點名：「阿水未到」「阿水請假」「阿水到了」或「阿水已到」。寫入只經過 markAttendance()，與網站使用相同的驗證、版本與稽核。
+// LINE 群組點名：「阿水未到」「阿水請假」「阿水到了」「阿水已到」或「阿水遞補」（也可以說補位）。寫入只經過 markAttendance()，與網站使用相同的驗證、版本與稽核。
 // 必須同時符合：群組由超管啟用、發話者的 LINE 已連結網站帳號、帳號有效且具 training 或為超管。每則訊息都重新查詢。
 // 回覆只含被點名者的編號、暱稱與結果，不列名單、原因或其他資料。
 const lineGroupKey = 'line.attendance_group:';
-const lineAttendanceWords = { 未到: 'no_show', 請假: 'excused', 到了: 'present', 已到: 'present' };
+const lineAttendanceWords = { 未到: 'no_show', 請假: 'excused', 到了: 'present', 已到: 'present', 遞補: 'present', 補位: 'present' };
+const lineSubstituteWords = ['遞補', '補位'];
 const lineAttendanceLabels = { no_show: '未到', excused: '請假', present: '已到' };
-const lineAttendancePattern = /^#?(\S(?:.*\S)?)\s*(未到|請假|到了|已到)$/;
+const lineAttendancePattern = /^#?(\S(?:.*\S)?)\s*(未到|請假|到了|已到|遞補|補位)$/;
 
 const lineGroupId = event => event.source?.type === 'group' && typeof event.source.groupId === 'string' && event.source.groupId.length <= 64 ? event.source.groupId : null;
 const lineGroupEnabled = async (db, groupId) => Boolean(await sql(db, 'SELECT 1 AS found FROM site_settings WHERE key=?', lineGroupKey + groupId).first());
@@ -19,7 +20,7 @@ async function lineOperator(env, event) {
 }
 
 const lineAttendanceDenied = '點名只限具有「訓練管理」權限的幹部，並需先用 LINE 登入網站。這次沒有登記。';
-const lineAttendanceUsage = '點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」或「已更正」才算完成。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
+const lineAttendanceUsage = '點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n・阿水遞補（沒填參加、臨時來補位，算有出席）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」或「已更正」才算完成。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
 
 // 以唯一暱稱或隊員編號找人；純數字同時比對編號與暱稱，加 # 只看編號。不比對真實姓名。
 async function lineAttendanceTargets(db, text) {
@@ -38,20 +39,22 @@ async function lineAttendance(env, event, text) {
   const groupId = lineGroupId(event);
   if (!groupId || !await lineGroupEnabled(db, groupId)) return null;
   const status = lineAttendanceWords[match[2]];
+  const substitute = lineSubstituteWords.includes(match[2]);
   const [account, targets] = [await lineOperator(env, event), await lineAttendanceTargets(db, text.slice(0, -match[2].length).trim())];
   // 沒有權限時只在確實像點名（對得上隊員）時提醒，避免打斷「我請假」這類聊天。
   if (!can(account, 'training')) return targets.length ? lineText(lineAttendanceDenied) : null;
-  if (!targets.length) return status === 'present' ? null : lineText('找不到這位隊員，沒有登記。請確認暱稱，或改用隊員編號，例如：#12 ' + match[2]);
+  if (!targets.length) return status === 'present' && !substitute ? null : lineText('找不到這位隊員，沒有登記。請確認暱稱，或改用隊員編號，例如：#12 ' + match[2]);
   if (targets.length > 1) return lineText('有不只一位符合，沒有登記。請改用隊員編號，例如：#12 ' + match[2]);
   const [member] = targets;
   const label = lineMemberLabel(member);
   await rateLimit(db, [['line-attendance:' + account.id, 120]]);
   try {
-    const result = await markAttendance(db, account, { date: taipeiToday(timestamp()), memberId: member.id, status });
+    const result = await markAttendance(db, account, { date: taipeiToday(timestamp()), memberId: member.id, status, substitute });
     const day = '（' + dateLabel(result.practice_date) + '）';
+    if (result.pending && substitute) return lineText(label + ' 已經在今天的名單上，本來就算出席，不用遞補。');
     if (result.pending) return lineText(label + ' 沒有未到或請假的登記，不用更正。');
     if (!result.changed) return lineText(label + ' 已經是「' + lineAttendanceLabels[status] + '」，沒有變更。');
-    return lineText((result.finalized ? '已更正：' : '已登記：') + label + '　' + lineAttendanceLabels[status] + day + (result.finalized ? '\n當日紀錄先前已完成，這次會留下更正紀錄。' : ''));
+    return lineText((result.finalized ? '已更正：' : '已登記：') + label + '　' + (substitute ? '遞補，算有出席' : lineAttendanceLabels[status]) + day + (result.finalized ? '\n當日紀錄先前已完成，這次會留下更正紀錄。' : ''));
   } catch (error) {
     if (!(error instanceof RequestError)) throw error;
     // 沒有暱稱的隊員在網站訊息中會顯示姓名，群組改用編號。

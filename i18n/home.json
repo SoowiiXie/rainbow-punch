@@ -18,6 +18,7 @@
   "home.hi_name": ["嗨，{name}", "Hi, {name}", "こんにちは、{name}さん", "สวัสดี {name}", "안녕하세요, {name}님"],
   "home.live_view": ["現場", "Live", "現地", "ดูสด", "현장"],
   "home.loading_weather": ["正在載入天氣…", "Loading weather…", "天気を読み込み中…", "กำลังโหลดสภาพอากาศ…", "날씨 불러오는 중…"],
+  "home.marquee": ["跑馬燈", "Ticker", "テロップ", "ข้อความวิ่ง", "전광판 문구"],
   "home.member_status_currently_inactive_can_still": ["你的隊員狀態目前是停用。仍可查看及更新自己的資料；如需參加練習或賽事，請聯絡幹部。", "Your member status is currently inactive. You can still view and update your details. To join practices or races, please contact the staff.", "現在、あなたのメンバー状態は無効です。自分の情報の確認と更新はできます。練習や大会に参加したい場合は運営に連絡してください。", "สถานะสมาชิกของคุณถูกปิดใช้งานอยู่ ยังดูและแก้ไขข้อมูลตัวเองได้ หากต้องการเข้าซ้อมหรือแข่งขันกรุณาติดต่อทีมงาน", "현재 팀원 상태가 비활성입니다. 본인 정보는 계속 보고 수정할 수 있습니다. 훈련이나 대회에 참가하려면 운영진에게 문의해 주세요."],
   "home.more_items": ["下一組", "Next", "次へ", "ถัดไป", "다음"],
   "home.my_calendar": ["個人行事曆", "My calendar", "マイカレンダー", "ปฏิทินของฉัน", "내 일정"],

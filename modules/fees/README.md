@@ -85,6 +85,7 @@ flowchart LR
 
 | API | 權限 |
 |---|---|
+| `GET /api/admin/fees/status` | 全體幹部；每個必繳項目還沒繳的人與差額，不含繳款方式、末五碼與證明 |
 | `GET /api/admin/fees/seasons`、`PUT /api/admin/fees/seasons/:id` `{ daily_rate, season_cap, active, version, preview? }` | finance；`preview: true` 只回影響人數與金額 |
 | `PATCH /api/admin/fees/:id/entries/:member/payment` `{ version, reviewed: true }` | finance；只清除待處理標記 |
 | `PUT /api/admin/activities/:id/fees` `{ mode, options: [{ id?, name, amount }], version }` | 一般活動 activity；賽事 race 或該場賽務 |

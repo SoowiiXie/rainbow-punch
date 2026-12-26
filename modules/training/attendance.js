@@ -222,8 +222,9 @@ async function trainingAttendanceForFinance(db, { changedSince = null, ...range 
 
 // LINE Bot（7-8）使用：以日期與隊員 id 登記單一例外，status 為 'no_show'、'excused' 或 'present'（到了）。
 // 找不到練習日、已取消、未來日期等限制與網站相同；已結案則視為更正。姓名轉成隊員 id 與群組授權由呼叫端處理。
-// 「到了」只更正名單上既有的例外：不在名單的人不會因此加入，仍是預設（待確認）的人不需寫入，回傳 pending: true。
-async function markAttendance(db, account, { date, memberId, status, note, via = 'line' }) {
+// substitute：「阿水遞補」，沒填參加的人臨時來補位，與網站的「臨時參加」相同，算有出席；不改意願，也不影響練習費。
+// 「到了」只更正名單上既有的例外：不在名單的人不會因此加入（要加入請用 substitute），仍是預設（待確認）的人不需寫入，回傳 pending: true。
+async function markAttendance(db, account, { date, memberId, status, note, substitute = false, via = 'line' }) {
   requirePermission(account, 'training');
   requireValue(['no_show', 'excused', 'present'].includes(status), 400, msg('training.can_only_record_no_show_excused'));
   const found = await sql(db, "SELECT d.id FROM practice_days d WHERE d.practice_date=?", date).first();
@@ -235,8 +236,8 @@ async function markAttendance(db, account, { date, memberId, status, note, via =
   if (status === 'present') {
     const blocked = attendanceBlocked[attendanceState(day, taipeiToday(timestamp()))];
     requireValue(!blocked, 409, blocked);
-    requireValue(current, 409, msg('training.member_isnt_on_days_attendance_list'));
-    if (current.status === 'pending') return { ...result, changed: false, pending: true };
+    requireValue(current || substitute, 409, msg('training.member_isnt_on_days_attendance_list'));
+    if (current?.status === 'pending') return { ...result, changed: false, pending: true };
   }
   const changed = await saveAttendance(db, account, day.id, [{ member_id: memberId, status, note, version: current?.version ?? 0 }], { correction: Boolean(day.attendance_finalized_at), via });
   return { ...result, changed };

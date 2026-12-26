@@ -10,7 +10,7 @@ const trainingRuleText = rule => (rule.mode === 'weekly' ? t('training.last_i18n
 const trainingNotifyBox = '<label class="check"><input type="checkbox" name="notify" checked>' + t('common.notify_members_in_app_enabled_push') + '</label><p><small>' + t('training.when_create_open_restore_days_change') + '</small></p>';
 
 function trainingSeasonForm(season = {}) {
-  const rule = season.deadline_rule ?? { mode: 'weekly', weekday: 3, time: '23:59' };
+  const rule = season.deadline_rule ?? { mode: 'weekly', weekday: 4, time: '12:00' };
   const weekly = rule.mode === 'weekly';
   return `<form class="admin-form" data-form="training-season" data-id="${esc(season.id)}" data-version="${esc(season.version)}">
 <label>${t('training.season_name')}<input name="name" maxlength="60" required value="${esc(season.name)}" placeholder="${t('training.e_g_spring_2027')}"></label>
@@ -18,7 +18,7 @@ function trainingSeasonForm(season = {}) {
 <label>${t('common.end_date')}<input type="date" name="end_date" required value="${esc(season.end_date)}"></label></div>
 <label>${t('training.opening_time_optional_blank_opens_as')}<input type="datetime-local" name="default_open_at" value="${localInput(season.default_open_at)}"></label>
 <div class="form-grid"><label>${t('training.closing_rule')}<select name="mode"><option value="weekly">${t('training.weekday_before_each_practice')}</option><option value="days_before" ${weekly ? '' : 'selected'}>${t('training.n_days_before_each_practice')}</option></select></label>
-<label data-training-rule="weekly" ${weekly ? '' : 'hidden'}>${t('training.weekday')}<select name="weekday">${[1, 2, 3, 4, 5, 6, 0].map(day => `<option value="${day}" ${(weekly ? rule.weekday : 3) === day ? 'selected' : ''}>${i18nWeekday(day)}</option>`).join('')}</select></label>
+<label data-training-rule="weekly" ${weekly ? '' : 'hidden'}>${t('training.weekday')}<select name="weekday">${[1, 2, 3, 4, 5, 6, 0].map(day => `<option value="${day}" ${(weekly ? rule.weekday : 4) === day ? 'selected' : ''}>${i18nWeekday(day)}</option>`).join('')}</select></label>
 <label data-training-rule="days_before" ${weekly ? 'hidden' : ''}>${t('training.days')}<input type="number" name="days" min="0" max="60" value="${weekly ? 3 : rule.days}"></label>
 <label>${t('training.closing_time')}<input type="time" name="time" required value="${esc(rule.time)}"></label></div>
 <label>${t('training.notes_staff_only')}<textarea name="notes" maxlength="1000" rows="2">${esc(season.notes)}</textarea></label>

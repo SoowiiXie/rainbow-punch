@@ -351,6 +351,13 @@ assert.deepEqual([count('fee_items'), count('fee_activities', `activity_id='${dr
 // 欠費不影響報名與填意願
 await register('three', trip.id, 'joined', { option: '露營' });
 await answer('three', { '2027-01-10': 'yes' });
+// 全體幹部的繳費狀況：金額與本人看到的一致，不含繳款方式與證明；隊員不能看。
+const feeOverview = (await call('events', '/api/admin/fees/status', 200)).items;
+const owedBy = member => feeOverview.flatMap(item => item.unpaid.filter(row => row.member_id === member)).reduce((sum, row) => sum + row.due, 0);
+for (const name of ['one', 'two', 'three']) { const own = await call(name, '/api/fees', 200); assert.equal(owedBy({ one: 'm1', two: 'm2', three: 'm3' }[name]), own.summary.total, name); }
+assert.ok(feeOverview.some(item => item.unpaid.length));
+assert.doesNotMatch(JSON.stringify(feeOverview), /method|proof|last_five|note/);
+await call('one', '/api/admin/fees/status', 403);
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 assert.equal(count('fee_entries', 'paid_at IS NULL AND amount_override=0'), 0);
 console.log('通過：免費／固定／多方案／待定、報名與意願連動、上限與跨賽季、重複與取消、已繳款保留與差額、權限，以及首頁／繳費頁／LINE 金額一致。');

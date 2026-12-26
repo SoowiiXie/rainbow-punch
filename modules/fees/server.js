@@ -1,4 +1,4 @@
-// 後台繳費功能一律需要 finance 權限。
+// 後台繳費功能需要 finance 權限；唯一例外是 /status，全體幹部看得到誰還沒繳（阿水 2026/12/27 決定）。
 function feeAmount(value, optional = false) {
   if (optional && value === null) return null;
   requireValue(Number.isSafeInteger(value) && value >= 0, 400, msg('fees.amount_due_must_whole_number_nt'));
@@ -21,6 +21,11 @@ async function requireManualFee(db,id) {
 }
 async function feeManageApi(request,env,method,account,id,section,memberId) {
   const db=env.DB;
+  if (id === 'status' && !section && !memberId) {
+    requireValue(method==='GET',405,msg('common.action_isnt_available_here'));
+    requireStaff(account);
+    return json({items:await feeStatus(db)});
+  }
   requirePermission(account,'finance');
   if (id === 'seasons') return seasonFeeApi(request,db,method,account,memberId ? '' : section);
   if (id === 'settings' && !section && !memberId) {
@@ -140,6 +145,19 @@ async function memberFees(db,memberId,feeId=null) {
 const feeDue=({fee_kind,paid,amount,paid_amount,source})=>fee_kind!=='required'?0:!paid?amount:source?Math.max(0,amount-paid_amount):0;
 const feeOwed=item=>item.due>0;
 const feeTotals=items=>({count:items.filter(feeOwed).length,total:items.reduce((sum,item)=>sum+item.due,0)});
+// 全體幹部的唯讀繳費狀況：每個必繳項目還有誰沒繳、差多少。不含繳款方式、末五碼、備註與證明。
+async function feeStatus(db) {
+  const {results}=await sql(db,'SELECT f.id,f.name,f.fee_kind,COALESCE(e.amount_override,f.default_amount) AS amount,(e.paid_at IS NOT NULL) AS paid,e.paid_amount,'+feeSourceColumn+',m.id AS member_id,m.serial_no,m.nickname,m.name AS member_name FROM fee_items f JOIN fee_entries e ON e.fee_id=f.id JOIN dispatch_members m ON m.id=e.member_id '+
+    "WHERE f.active=1 AND f.fee_kind='required' ORDER BY f.created_at DESC,f.id,m.serial_no").all();
+  const items=new Map();
+  for(const row of results) {
+    if(!items.has(row.id)) items.set(row.id,{id:row.id,name:row.name,member_count:0,unpaid:[]});
+    const item=items.get(row.id),due=feeDue(row);
+    item.member_count++;
+    if(due>0) item.unpaid.push({member_id:row.member_id,serial_no:row.serial_no,nickname:row.nickname,name:row.member_name,due});
+  }
+  return [...items.values()];
+}
 async function memberFeeApi(request,env,url,method,account) {
   const db=env.DB;
   const memberId=requireMemberId(account);
