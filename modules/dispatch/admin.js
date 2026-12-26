@@ -226,11 +226,11 @@ function boatsTab() {
   if (dispatch.board) return boardMarkup(); // 排船時只顯示排船板，避免與單船表單同時修改
   return `<section class="admin-card"><h2>${t('dispatch.practices_boats')}</h2><div class="admin-actions">
   <button type="button" data-d="new-practice">${t('dispatch.add_practice_session')}</button>
-  <button type="button" data-d="new-boat">${t('dispatch.create_boat')}</button>
+  <button type="button" class="subtle" data-d="new-boat">${t('dispatch.create_boat')}</button>
   <a class="button subtle" href="/dispatch">${t('common.my_boats')}</a></div></section>
   <div data-d-editor>${dispatch.editor ?? ''}</div>
   ${dispatch.data.practices.length ? `<section class="admin-card"><h2>${t('dispatch.saved_sessions')}</h2><div class="admin-actions">
-  <button type="button" data-d="batch-publish">${t('dispatch.publish_ticked_boats')}</button></div>
+  <button type="button" class="subtle" data-d="batch-publish">${t('dispatch.publish_ticked_boats')}</button></div>
   <ul class="admin-list">${dispatch.data.practices.map(p => {
     const boats = dispatch.data.boats.filter(boat => boat.practiceId === p.id);
     return `<li><strong>${d(practiceCaption(p))}</strong>${p.cancelled ? ' <span class="admin-tag" data-tone="warning">' + t('common.practice_cancelled') + '</span>' : ''}${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}

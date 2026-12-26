@@ -29,8 +29,8 @@ async function showCameras() {
   if (!panel.isConnected) return;
   session.cameras = cameras;
   panel.innerHTML = `<section class="admin-card" id="camera-editor">${cameraForm()}</section>
-  <section class="admin-card"><div class="section-head"><h2>${t('river.current_cameras')}</h2>
-  <a href="/river">${t('river.view_public_river_page')}</a></div>
+  <section class="admin-card"><h2>${t('river.current_cameras')}</h2>
+  <p><a href="/river">${t('river.view_public_river_page')}</a></p>
   ${session.cameras.length ? '<ul class="admin-list">' + session.cameras.map(camera =>
     `<li><strong>${esc(camera.location)} · ${esc(camera.name)}</strong>
     <p>${camera.active ? t('common.active') : t('common.inactive_2')} ${t('river.camera_mode_labels_order_sort_order', { camera_mode_labels: esc(cameraModeLabels[camera.mode]), sort_order: camera.sort_order })}</p>

@@ -147,7 +147,9 @@ function message(text = '', error = false, target) {
     return;
   }
   const panel = document.querySelector('#panel');
-  inlineStatus(target?.isConnected ? target : statusIn(panel?.querySelector('.admin-card') ?? panel), text, error ? 'error' : 'success');
+  const status = target?.isConnected ? target : statusIn(panel?.querySelector('.admin-card') ?? panel);
+  inlineStatus(status, text, error ? 'error' : 'success');
+  status?.scrollIntoView?.({ block: 'nearest' }); // 表單收起後，結果可能在畫面外
 }
 
 function passwordInput(name, label, type = 'new-password') {
