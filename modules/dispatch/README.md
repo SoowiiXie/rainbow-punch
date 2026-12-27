@@ -8,7 +8,7 @@
 | boats.js | 座位驗證、隊員對應建議、重疊時段規則（JS 與 SQL 各一份，須一起改） |
 | published.js | 已公布船次的讀取：本人船次、行事曆來源、7-5 名單、公布通知 |
 | board.js | 排船板的資料操作，不碰畫面，可單獨測試 |
-| board-view.js、admin.js | 排船板畫面；場次、單船表單、匯入與公布 |
+| board-view.js、admin.js | 排船板畫面（操作提示、失敗原因與儲存鈕都在底部固定列）；場次、單船表單、匯入與公布 |
 | member-boats.js、page.js | 可重用的本人船次元件；`/dispatch` 外框 |
 | practice.js、sheets.js、table.js | 場次欄位；Google Sheets 唯讀；貼上解析、配重與後台船圖 |
 

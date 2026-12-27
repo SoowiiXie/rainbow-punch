@@ -26,17 +26,18 @@ function renderAttendance() {
   const done = day.state === 'finalized';
   const intro = { open: t('training.list_comes_from_days_published_boats'), upcoming: t('training.practice_day_hasnt_come_yet_can_2'),
     finalized: t('training.official_attendance_record_later_boat_changes'), cancelled: t('training.practice_cancelled_isnt_counted_attendance_cant') }[day.state];
+  const summary = `<p>${t('training.expected_expected_attendance_summary', { expected: counts.expected, attendance_summary: attendanceSummary(counts) })}</p>`;
   document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="attendance-back">← ${esc(day.season_name)}</button></p>
 <h2>${t('training.attendance_for_practice_date', { practice_date: dateText(day.practice_date) })} <span class="admin-tag">${attendanceDayTags[day.state]}</span></h2>${day.venue ? `<p>${esc(day.venue)}</p>` : ''}<p>${intro}</p>
 ${done ? `<p><small>${t('training.finalized_finalized_at_by_finalized_by', { finalized_at: momentText(day.finalized_at), finalized_by: day.auto_finalized ? t('training.attendance_system') : esc(day.finalized_by ?? t('training.deleted_account')) })}</small></p>` : ''}
-<p>${t('training.expected_expected_attendance_summary', { expected: counts.expected, attendance_summary: attendanceSummary(counts) })}</p>
-${unlinked.length ? `<div class="dispatch-warning"><p>${t('training.these_people_arent_matched_member_record')}</p><p>${unlinked.map(esc).join(punct.list)}</p></div>` : ''}
+${day.state === 'open' ? '' : summary}
+${unlinked.length ? `<details class="dispatch-warning"><summary>${t('training.unmatched_count', { count: unlinked.length })}</summary><p>${t('training.these_people_arent_matched_member_record')}</p><p>${unlinked.map(esc).join(punct.list)}</p></details>` : ''}
 ${!done && !detail.entries.length && ['open', 'upcoming'].includes(day.state) ? '<p>' + t('training.no_boats_were_published_for_day') + '</p>' : ''}
 <div class="admin-actions"><button type="button" class="subtle" data-action="attendance-reload">${t('training.reload_list')}</button></div></section>
-<section class="admin-card"><h2>${done ? t('training.attendance_record') : t('training.todays_list')}</h2><div class="admin-form"><label>${t('common.search_by_number_nickname')}<input id="attendance-query" type="search" value="${esc(attendanceView.query)}" autocomplete="off"></label>
+<section class="admin-card"><h2>${done ? t('training.attendance_record') : t('training.todays_list')}</h2><div class="admin-form form-pair"><label>${t('common.search_by_number_nickname')}<input id="attendance-query" type="search" value="${esc(attendanceView.query)}" autocomplete="off"></label>
 <label>${t('common.show')}<select id="attendance-filter">${Object.entries({ all: t('common.all'), exception: t('training.exceptions_walk_ins_only'), ...attendanceLabels }).map(([key, label]) => `<option value="${key}" ${attendanceView.filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div id="attendance-entries"></div></section>
 ${['open', 'upcoming', 'finalized'].includes(day.state) ? `<section class="admin-card"><h2>${done ? t('training.add_missed_member') : t('training.add_someone_not_on_list')}</h2><p><small>${done ? t('training.late_additions_recorded_in_activity_log') : t('training.for_walk_ins_members_who_came')}</small></p><div class="admin-form"><label>${t('common.search_by_number_nickname')}<input id="attendance-add-query" type="search" value="${esc(attendanceView.addQuery)}" autocomplete="off"></label></div><div id="attendance-others"></div></section>` : ''}
-${day.state === 'open' ? `<section class="admin-card attendance-finish"><h2>${t('common.finalize_days_attendance')}</h2><p>${t('training.after_finalize_pending_still_confirm_will', { pending: counts.pending })}</p><div class="admin-actions"><button type="button" data-action="attendance-finalize">${t('common.finalize_days_attendance')}</button></div></section>` : ''}`;
+${day.state === 'open' ? `<div class="training-bar attendance-finish">${summary}<button type="button" data-action="attendance-finalize">${t('common.finalize_days_attendance')}</button></div>` : ''}`;
   renderAttendanceEntries();
   renderAttendanceOthers();
 }
@@ -58,9 +59,9 @@ function renderAttendanceEntries() {
   const query = attendanceView.query.trim().toLowerCase();
   const shown = entries.filter(entry => attendanceMatch(entry, query) && (attendanceView.filter === 'all' || (attendanceView.filter === 'exception' ? !['pending', 'present'].includes(attendanceKind(entry)) : attendanceKind(entry) === attendanceView.filter)));
   const mark = (entry, status, label) => `<button type="button" class="subtle" data-action="attendance-mark" data-id="${esc(entry.member_id)}" data-status="${status}" aria-pressed="${entry.status === status}">${label}</button>`;
-  target.innerHTML = shown.length ? `<p>${t('common.count_person', { count: shown.length })}</p><ul class="admin-list attendance-list">${shown.map(entry => `<li><div class="attendance-head"><strong>${attendanceName(entry)}</strong> ${attendanceChip(attendanceKind(entry))}${[!entry.active && t('common.inactive'), entry.source === 'manual' && t('training.added_manually'), editable && entry.on_roster && !entry.places.length && t('common.going'), entry.corrected && t('training.corrected'), !entry.on_roster && entry.source === 'roster' && editable && t('training.no_longer_in_published_boat')].filter(Boolean).map(text => `<span class="admin-tag">${text}</span>`).join('')}</div>
-${entry.places.length && editable ? `<p><small>${entry.places.map(place => place.starts + ' ' + esc(place.boat) + ' ' + attendanceRoles[place.role]).join(punct.list)}</small></p>` : ''}${entry.note ? `<p><small>${t('common.note_note', { note: esc(entry.note) })}</small></p>` : ''}
-${attendanceView.editing === entry.member_id ? attendanceEditor(entry) : editable ? `<div class="attendance-marks" role="group" aria-label="${t('training.attendance_for_attendance_name', { attendance_name: attendanceName(entry) })}">${day.state === 'open' ? mark(entry, 'no_show', t('training.no_show')) : ''}${mark(entry, 'excused', t('training.excused'))}${mark(entry, 'not_expected', t('training.not_expected'))}${entry.on_roster || ['no_show', 'excused', 'not_expected'].includes(entry.status) ? `<button type="button" class="subtle" data-action="attendance-mark" data-id="${esc(entry.member_id)}" data-status="pending" ${entry.status === 'pending' ? 'disabled' : ''}>${t('training.undo')}</button>` : ''}
+  target.innerHTML = shown.length ? `<p>${t('common.count_person', { count: shown.length })}</p><ul class="admin-list attendance-list">${shown.map(entry => `<li><div class="attendance-head"><strong>${attendanceName(entry)}</strong>${entry.status === 'pending' && editable ? '' : ' ' + attendanceChip(attendanceKind(entry))}${[!entry.active && t('common.inactive'), entry.source === 'manual' && t('training.added_manually'), editable && entry.on_roster && !entry.places.length && t('common.going'), entry.corrected && t('training.corrected'), !entry.on_roster && entry.source === 'roster' && editable && t('training.no_longer_in_published_boat')].filter(Boolean).map(text => `<span class="admin-tag">${text}</span>`).join('')}${entry.places.length && editable ? `<small>${entry.places.map(place => place.starts + ' ' + esc(place.boat) + ' ' + attendanceRoles[place.role]).join(punct.list)}</small>` : ''}</div>
+${entry.note ? `<p><small>${t('common.note_note', { note: esc(entry.note) })}</small></p>` : ''}
+${attendanceView.editing === entry.member_id ? attendanceEditor(entry) : editable ? `<div class="attendance-marks" role="group" aria-label="${t('training.attendance_for_attendance_name', { attendance_name: attendanceName(entry) })}">${day.state === 'open' ? mark(entry, 'no_show', t('training.no_show')) : ''}${mark(entry, 'excused', t('training.excused'))}${mark(entry, 'not_expected', t('training.not_expected'))}${entry.status !== 'pending' && (entry.on_roster || ['no_show', 'excused', 'not_expected'].includes(entry.status)) ? `<button type="button" class="subtle" data-action="attendance-mark" data-id="${esc(entry.member_id)}" data-status="pending">${t('training.undo')}</button>` : ''}
 ${entry.on_roster ? '' : `<button type="button" class="subtle" data-action="attendance-remove" data-id="${esc(entry.member_id)}">${t('common.remove_from_list')}</button>`}<button type="button" class="subtle" data-action="attendance-edit" data-id="${esc(entry.member_id)}">${t('common.notes')}</button></div>`
     : day.state === 'finalized' ? `<div class="attendance-marks"><button type="button" class="subtle" data-action="attendance-edit" data-id="${esc(entry.member_id)}">${t('training.correct_2')}</button></div>` : ''}</li>`).join('')}</ul>` : `<p>${entries.length ? t('training.no_matching_members') : t('training.list_empty')}</p>`;
 }
@@ -96,13 +97,7 @@ async function saveAttendanceItem(id, change, text) {
   message((member.nickname || member.name) + punct.colon + text);
 }
 
-// 名單很長時頁首的訊息可能在畫面外：失敗時捲回頁首，成功時由該列的標籤直接反映。
 async function attendanceAdminClick(action, id, button) {
-  try { await attendanceAction(action, id, button); }
-  catch (error) { document.querySelector('#panel')?.scrollIntoView({ block: 'start' }); throw error; }
-}
-
-async function attendanceAction(action, id, button) {
   const { detail } = attendanceView;
   const entry = detail?.entries.find(item => item.member_id === id);
   switch (action) {
@@ -133,6 +128,7 @@ async function attendanceAction(action, id, button) {
       try { attendanceView.detail = await api(attendancePath('/finalize'), 'POST', { version: day.version, roster_key: detail.roster_key }); }
       catch (error) { if (error.status === 409) await showAttendance(day.id); throw error; }
       renderAttendance();
+      globalThis.scrollTo?.(0, 0);
       message(t('training.days_attendance_final'));
       break;
     }

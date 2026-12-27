@@ -9,7 +9,7 @@
 - server.js：幹部 API、`practiceCandidates()`、通知。
 - attendance.js、attendance-admin.js：出席（見下方「出席」）。
 - stats.js：出席率統計；stats-view.js 共用畫面片段；stats-client.js 本人元件與 `/attendance` 頁；live-rate.js 即時出席率的畫面與動畫；stats-admin.js 後台統計（見下方「出席率」）。
-- page.js、client.js：隊員頁 `/training`；admin.js、admin-actions.js：後台「訓練管理」。
+- page.js、client.js：隊員頁 `/training`；admin.js、admin-actions.js：後台「訓練管理」。只有一個進行中的賽季時直接打開（按「全部賽季」才回列表）；待完成的出席紀錄排最前，批次修改與賽季設定收合。
 - 測試 `npm run test:training`、`npm run test:attendance`、`npm run test:attendance-stats`（固定時鐘，全部合成資料）。
 
 ## 資料表（0033）

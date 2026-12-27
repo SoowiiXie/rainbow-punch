@@ -1,6 +1,6 @@
 // 訓練管理：賽季 → 練習日 → 當日意願。只有 dispatch 權限時唯讀。
-const trainingState = { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null, stats: false };
-const resetTrainingView = () => Object.assign(trainingState, { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null, stats: false });
+const trainingState = { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null, stats: false, list: false };
+const resetTrainingView = () => Object.assign(trainingState, { season: null, plan: null, day: null, filter: 'all', query: '', editing: null, picked: new Set(), attendance: null, stats: false, list: false });
 const trainingLabels = { yes: t('common.going'), no: t('common.not_going'), maybe: t('common.maybe'), none: t('common.no_answer') };
 const trainingStates = { open: t('training.open_for_answers'), not_open: t('training.not_open_yet_2'), expired: t('training.closed'), closed: t('training.answers_closed'), cancelled: t('common.cancelled'), season_closed: t('training.season_not_open') };
 const trainingSeasonStates = { active: t('common.in_progress'), closed: t('common.ended') };
@@ -34,6 +34,9 @@ async function showTraining() {
   const panel = document.querySelector('#panel');
   const { seasons } = await api('/admin/training/seasons');
   if (!panel.isConnected || session.tab !== 'training') return;
+  // 平常只有一個進行中的賽季，直接打開；按「全部賽季」才停在列表。
+  const active = seasons.filter(season => season.status === 'active');
+  if (!trainingState.list && active.length === 1) return showTrainingSeason(active[0].id);
   panel.innerHTML = `${can('training') ? `<section class="admin-card">${adminAdd(t('common.add_season'), `<p>${t('training.create_season_add_practice_days_members')}</p>${trainingSeasonForm()}`)}</section>` : ''}
 <section class="admin-card"><h2>${t('training.seasons_practice_days')}</h2>${can('training') ? '<div class="admin-actions"><button type="button" class="subtle" data-action="attendance-stats-open">' + t('training.attendance_statistics') + '</button></div>' : ''}${seasons.length ? `<ul class="admin-list">${seasons.map(season => `<li><strong>${esc(season.name)}</strong> <span class="admin-tag">${trainingSeasonStates[season.status]}</span>
 <p>${t('training.start_date_end_date_day_count_practice_day_close', { start_date: season.start_date, end_date: season.end_date, day_count: season.day_count, training_rule_text: trainingRuleText(season.deadline_rule) })}</p><div class="admin-actions"><button type="button" data-action="training-open" data-id="${season.id}">${t('training.view_practice_days_answers')}</button></div></li>`).join('')}</ul>` : '<p>' + t('training.there_no_seasons') + '</p>'}</section>`;
@@ -72,24 +75,27 @@ function renderTrainingSeason() {
 <p>${[day.venue && esc(day.venue), day.state === 'not_open' && t('training.opens_opens_at', { opens_at: momentText(day.opens_at) }), t('common.closes_closes_at', { closes_at: momentText(day.closes_at) }), ['not_open', 'open'].includes(day.state) && !day.auto_notify_from && t('training.no_automatic_notifications'), day.exception_count && t('training.exception_count_individual_extension', { exception_count: day.exception_count }), day.notes && esc(day.notes)].filter(Boolean).join(' · ')}</p>
 <p>${trainingCounts(day.counts)}</p><div class="admin-actions"><button type="button" class="subtle" data-action="training-day" data-id="${day.id}">${t('training.view_answers')}</button>${edit && ['open', 'upcoming', 'finalized'].includes(day.attendance_state) ? `<button type="button" class="subtle" data-action="attendance-open" data-id="${day.id}">${{ open: t('common.record_attendance'), upcoming: t('training.pre_record_attendance'), finalized: t('training.view_attendance') }[day.attendance_state]}</button>` : ''}</div></li>`;
   const list = items => `<ul class="admin-list">${items.map(row).join('')}</ul>`;
-  document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="training-back">${t('training.all_seasons')}</button></p>
-<h2>${esc(season.name)} <span class="admin-tag">${trainingSeasonStates[season.status]}</span></h2><p>${t('training.start_date_end_date_closing_rule_training_rule_t', { start_date: season.start_date, end_date: season.end_date, training_rule_text: trainingRuleText(season.deadline_rule) })}${season.default_open_at ? ' ' + t('training.opens_default_open_at', { default_open_at: momentText(season.default_open_at) }) : ''}</p>
-${edit ? `${season.status === 'active' ? '' : '<div class="admin-form">' + trainingNotifyBox + '</div>'}<div class="admin-actions">${season.status === 'active' ? '<button type="button" class="subtle" data-action="training-status" data-id="closed">' + t('common.end_season') + '</button>'
+  const notes = edit ? '' : '<p><small>' + t('training.have_lineup_permission_so_can_view') + '</small></p>';
+  const head = `<section class="admin-card"><p><button type="button" class="subtle" data-action="training-back">${t('training.all_seasons')}</button></p>
+<h2>${esc(season.name)} <span class="admin-tag">${trainingSeasonStates[season.status]}</span></h2><p>${t('training.start_date_end_date_closing_rule_training_rule_t', { start_date: season.start_date, end_date: season.end_date, training_rule_text: trainingRuleText(season.deadline_rule) })}${season.default_open_at ? ' ' + t('training.opens_default_open_at', { default_open_at: momentText(season.default_open_at) }) : ''}</p>${notes}</section>`;
+  const settings = edit ? `<section class="admin-card"><h2>${t('training.season_settings')}</h2>${season.status === 'active' ? '' : '<div class="admin-form">' + trainingNotifyBox + '</div>'}<div class="admin-actions">${season.status === 'active' ? '<button type="button" class="subtle" data-action="training-status" data-id="closed">' + t('common.end_season') + '</button>'
     : `<button type="button" data-action="training-status" data-id="active">${t('training.reopen_season')}</button>`}
 ${days.length ? '' : '<button type="button" class="danger" data-action="training-season-delete">' + t('common.delete_season') + '</button>'}</div>
-<details class="member-optional"><summary>${t('training.edit_season_settings')}</summary>${trainingSeasonForm(season)}</details>` : '<p><small>' + t('training.have_lineup_permission_so_can_view') + '</small></p>'}</section>
-${edit && season.status !== 'closed' ? `<section class="admin-card"><details class="member-optional" ${days.length && !trainingState.plan ? '' : 'open'}><summary>${t('training.add_practice_dates')}</summary>
+<details class="member-optional"><summary>${t('training.edit_season_settings')}</summary>${trainingSeasonForm(season)}</details>
+${season.status !== 'closed' ? `<details class="member-optional" ${days.length && !trainingState.plan ? '' : 'open'}><summary>${t('training.add_practice_dates')}</summary>
 <form class="admin-form" data-form="training-plan"><fieldset><legend>${t('training.every_week_on')}</legend><div class="admin-actions">${[6, 0, 1, 2, 3, 4, 5].map(day => `<label class="check"><input type="checkbox" name="weekdays" value="${day}" ${[6, 0].includes(day) ? 'checked' : ''}>${i18nWeekday(day)}</label>`).join('')}</div></fieldset>
 <label>${t('training.extra_dates_optional_one_per_line')}<textarea name="add" rows="2" placeholder="2027-03-01"></textarea></label>
 <label>${t('training.dates_leave_out_e_g_make')}<textarea name="skip" rows="2" placeholder="2027-02-06"></textarea></label>
 ${years.length ? `<p class="dispatch-warning">${t('training.make_up_workdays_for_years_havent_2', { years: years.join(punct.list) })}</p>` : ''}<p><small>${t('training.public_holidays_on_weekdays_arent_added')}</small></p>
-<div class="admin-actions"><button>${t('training.preview_dates')}</button></div></form>${trainingState.plan ? trainingPlanCard(trainingState.plan) : ''}</details></section>` : ''}
+<div class="admin-actions"><button>${t('training.preview_dates')}</button></div></form>${trainingState.plan ? trainingPlanCard(trainingState.plan) : ''}</details>` : ''}</section>` : '';
+  const first = !days.length || trainingState.plan; // 還沒有練習日，或正在預覽要加入的日期
+  document.querySelector('#panel').innerHTML = `${head}${first ? settings : ''}
 ${edit ? attendanceDue(days) : ''}
-<section class="admin-card"><h2>${t('training.practice_days_count', { count: days.length })}</h2>${days.length ? `${edit ? `<form class="admin-form" data-form="training-change"><div class="admin-actions"><button type="button" class="subtle" data-action="training-pick" data-id="future">${t('training.select_upcoming')}</button><button type="button" class="subtle" data-action="training-pick" data-id="none">${t('training.clear_selection')}</button><span>${t('training.strongsize_selected', { strong: '<strong data-training-picked>', size: trainingState.picked.size })}</span></div>
+<section class="admin-card"><h2>${t('training.practice_days_count', { count: days.length })}</h2>${days.length ? `${edit ? `<details class="member-optional" data-training-batch${trainingState.picked.size ? ' open' : ''}><summary>${t('training.change_several_days')}</summary><form class="admin-form" data-form="training-change"><div class="admin-actions"><button type="button" class="subtle" data-action="training-pick" data-id="future">${t('training.select_upcoming')}</button><button type="button" class="subtle" data-action="training-pick" data-id="none">${t('training.clear_selection')}</button><span>${t('training.strongsize_selected', { strong: '<strong data-training-picked>', size: trainingState.picked.size })}</span></div>
 <label>${t('training.for_selected_dates')}<select name="kind">${Object.entries(trainingChanges).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
 <label data-training-value="moment" hidden>${t('training.time')}<input type="datetime-local" name="moment"></label><label data-training-value="text" hidden>${t('training.text_blank_clear')}<input name="text" maxlength="500" list="training-venues"></label>
-${trainingNotifyBox}<div class="admin-actions"><button>${t('training.preview_apply')}</button></div></form>` : ''}
-${upcoming.length ? list(upcoming) : ''}${past.length ? `<details class="member-optional"${upcoming.length ? '' : ' open'}><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${list(past)}</details>` : ''}` : '<p>' + t('training.no_practice_days_yet') + '</p>'}</section>
+${trainingNotifyBox}<div class="admin-actions"><button>${t('training.preview_apply')}</button></div></form></details>` : ''}
+${upcoming.length ? list(upcoming) : ''}${past.length ? `<details class="member-optional"${upcoming.length ? '' : ' open'}><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${list(past)}</details>` : ''}` : '<p>' + t('training.no_practice_days_yet') + '</p>'}</section>${first ? '' : settings}
 <datalist id="training-venues"><option value="大佳"><option value="三腳渡"><option value="百齡碼頭"></datalist>`;
 }
 
@@ -146,6 +152,7 @@ function trainingAdminChange(target) {
   if (target.dataset.trainingRow) {
     if (target.checked) trainingState.picked.add(target.dataset.trainingRow); else trainingState.picked.delete(target.dataset.trainingRow);
     document.querySelector('[data-training-picked]').textContent = trainingState.picked.size;
+    if (trainingState.picked.size) document.querySelector('[data-training-batch]').open = true;
   }
   const form = target.closest?.('form[data-form]');
   if (form?.dataset.form === 'training-season' && target.name === 'mode') for (const field of form.querySelectorAll('[data-training-rule]')) field.hidden = field.dataset.trainingRule !== target.value;

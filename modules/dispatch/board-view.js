@@ -94,8 +94,10 @@ function boardAlerts() {
   return list.length ? '<ul class="dispatch-warning">' + list.map(text => '<li>' + text + '</li>').join('') + '</ul>' : '';
 }
 
+// 底部固定列一直看得到：放不進座位的原因、儲存結果、儲存鈕與操作提示都在這裡。
 function boardBar() {
   const { picked, boats } = dispatch.board;
+  if (!picked && boardDirty()) return `<div class="section-head"><strong>${t('dispatch.not_saved')}</strong><button type="button" data-d="board-save">${t('dispatch.save_lineup')}</button></div>`; // 改完座位時人在船次那邊，不用捲回最上面儲存
   if (!picked) return '<p>' + t('dispatch.drag_members_seats_on_phone_tap') + '</p>';
   const person = picked.member ? boardMemberPerson(boardMember(picked.member)) : boardPerson(boats.find(boat => boat.id === picked.boat), picked.slot);
   return `<p>${person ? (picked.slot ? t('dispatch.name_selected_tap_seat_tapping_occupied', { name: d(person.name) }) : t('dispatch.name_selected_tap_seat', { name: d(person.name) })) : t('dispatch.empty_seat_board_slot_name_selected_tap_member', { board_slot_name: boardSlotName(picked.slot) })}</p>
@@ -107,7 +109,7 @@ function boardMarkup() {
   const { filter, boats } = dispatch.board;
   const choose = (name, label, options) => `<label>${label}<select name="board-${name}">${options.map(([value, text]) => option(value, text, filter[name] === value)).join('')}</select></label>`;
   return `<section class="admin-card board" data-board><div class="section-head"><h2>${t('dispatch.lineup_d', { d: d(practiceCaption(practice)) })}</h2></div>
-<div data-board-status data-inline-status role="status"></div><div data-board-alerts></div><div data-board-links></div>
+<div data-board-alerts></div><div data-board-links></div>
 <div class="admin-actions"><button type="button" data-d="board-save">${t('dispatch.save_lineup')}</button><button type="button" class="subtle" data-d="board-publish">${t('dispatch.publish')}</button><button type="button" class="subtle" data-d="board-refresh">${t('dispatch.use_latest_weights_sides')}</button>
 <button type="button" class="subtle" data-d="board-reload">${t('dispatch.reload')}</button><button type="button" class="subtle" data-d="board-close">${t('common.close')}</button></div>
 ${boats.length ? '' : '<p>' + t('dispatch.session_has_no_boats_yet_close') + '</p>'}
@@ -115,7 +117,7 @@ ${boats.length ? '' : '<p>' + t('dispatch.session_has_no_boats_yet_close') + '</
 ${choose('response', t('dispatch.answer_for_day'), [['', t('common.all')], ['yes', t('common.going')], ['maybe', t('common.maybe')], ['no', t('common.not_going')], ['none', t('common.no_answer')]])}${choose('seated', t('dispatch.seat_in_session'), [['', t('common.all')], ['no', t('dispatch.not_seated')], ['yes', t('dispatch.seated')]])}
 ${choose('side', t('dispatch.side'), [['', t('common.all')], ['left', t('dispatch.left_left_right')], ['right', t('dispatch.right_right_left')], ['both', t('common.either')], ['unset', t('common.not_set')]])}${choose('sort', t('common.order'), [['serial', t('common.no')], ['weight', t('dispatch.heaviest_first')]])}
 <label>${t('dispatch.min_weight')}<input name="board-min" inputmode="decimal" value="${d(filter.min)}" placeholder="kg"></label><label>${t('dispatch.max_weight')}<input name="board-max" inputmode="decimal" value="${d(filter.max)}" placeholder="kg"></label></div><div class="board-list" data-board-list data-drop-out></div></div>
-<div class="board-boats" data-board-boats></div></div><div class="board-bar" data-board-bar aria-live="polite"></div></section>`;
+<div class="board-boats" data-board-boats></div></div><div class="board-bar" aria-live="polite"><div data-board-status data-inline-status role="status"></div><div data-board-bar></div></div></section>`;
 }
 
 function drawBoard() {

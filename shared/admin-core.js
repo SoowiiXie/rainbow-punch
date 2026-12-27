@@ -149,7 +149,22 @@ function message(text = '', error = false, target) {
   const panel = document.querySelector('#panel');
   const status = target?.isConnected ? target : statusIn(panel?.querySelector('.admin-card') ?? panel);
   inlineStatus(status, text, error ? 'error' : 'success');
-  status?.scrollIntoView?.({ block: 'nearest' }); // 表單收起後，結果可能在畫面外
+  // 結果在畫面外時用浮動提示，不捲動：在長名單中間點名或登記時才不會被帶離原位。
+  const box = status?.getBoundingClientRect?.();
+  if (box && (box.bottom < 0 || box.top > innerHeight)) adminToast(text, error);
+}
+
+let adminToastTimer;
+function adminToast(text, error) {
+  document.querySelector('.admin-toast')?.remove();
+  const toast = document.createElement('div');
+  toast.className = 'admin-toast';
+  toast.setAttribute('aria-hidden', 'true'); // 內容已由原本的 role="status" 讀出
+  toast.dataset.tone = error ? 'error' : 'success';
+  toast.textContent = text;
+  document.body.append(toast);
+  clearTimeout(adminToastTimer);
+  adminToastTimer = setTimeout(() => toast.remove(), error ? 8000 : 3000);
 }
 
 function passwordInput(name, label, type = 'new-password') {

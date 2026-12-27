@@ -218,6 +218,7 @@ app.addEventListener('click', async event => {
       'fee-method-clear': feesAdminClick,
       'fee-roster': feesAdminClick,
       'fee-back': feesAdminClick,
+      'fee-filter': feesAdminClick,
       'fee-select-all': feesAdminClick,
       'fee-select-none': feesAdminClick,
       'fee-payment-revoke': feesAdminClick,
@@ -299,6 +300,8 @@ app.addEventListener('click', async event => {
       'feedback-handle': feedbackAdminClick
     };
     if (Object.hasOwn(handlers, action)) await handlers[action](action, id, button);
+    // 換到另一層畫面時從最上面看起，不停在前一頁的捲動位置。
+    if (['fee-roster', 'fee-back', 'training-open', 'training-back', 'training-day', 'training-day-back', 'attendance-open', 'attendance-back', 'attendance-stats-open', 'attendance-stats-back'].includes(action)) globalThis.scrollTo?.(0, 0);
   } catch (error) {
     await handleError(error);
   } finally {

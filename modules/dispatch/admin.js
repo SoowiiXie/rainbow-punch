@@ -240,7 +240,7 @@ function boatsTab() {
     <div class="section-head"><h3>${d(boat.name)}</h3><span>${t('dispatch.boat_status_rows_row', { boat_status: boatStatus(boat), rows: boat.rows })}</span></div>
     <div class="admin-actions"><button type="button" class="subtle" data-d="edit-boat" data-id="${boat.id}">${t('common.edit')}</button>
     <button type="button" class="subtle" data-d="copy-boat" data-id="${boat.id}">${t('dispatch.copy')}</button>
-    <button type="button" data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? t('dispatch.publish_again') : t('dispatch.publish_2')}</button>
+    <button type="button"${boat.snapshotId && boat.visible && !boat.changed ? ' class="subtle"' : ''} data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? t('dispatch.publish_again') : t('dispatch.publish_2')}</button>
     ${boat.snapshotId ? `<button type="button" class="subtle" data-d="unpublish" data-id="${boat.id}">${t('dispatch.unpublish')}</button>` :
       `<button type="button" class="subtle" data-d="delete-boat" data-id="${boat.id}">${t('common.delete_draft')}</button>`}
     <label class="check"><input type="checkbox" name="batchBoat" value="${boat.id}" ${dispatch.selection.has(boat.id) ? 'checked' : ''}>${t('dispatch.add_batch')}</label></div>

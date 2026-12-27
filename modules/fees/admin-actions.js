@@ -37,6 +37,10 @@ async function feesAdminSubmit(form, data, id, feedback) {
 
 async function feesAdminClick(action, id, button) {
   switch (action) {
+      case 'fee-filter':
+        feeState.filter=feeState.filter===id?'all':id;
+        document.querySelector('#fee-entry-filter').value=feeState.filter;
+        filterFeeEntries(); break;
       case 'fee-registration':
         if(id==='1'&&!confirm(t('fees.ready_start_collecting_proof_payment_for')))break;
         await api('/admin/fees/settings','PATCH',{registration_enabled:id==='1'});

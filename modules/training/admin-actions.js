@@ -64,7 +64,7 @@ async function trainingAdminClick(action, id, button) {
   const { season } = trainingState.season ?? {};
   switch (action) {
     case 'training-open': Object.assign(trainingState, { plan: null, picked: new Set() }); await showTrainingSeason(id); break;
-    case 'training-back': resetTrainingView(); await showTraining(); break;
+    case 'training-back': resetTrainingView(); trainingState.list = true; await showTraining(); break;
     case 'training-status': {
       const notify = Boolean(button.closest('section').querySelector('input[name="notify"]')?.checked);
       const text = id === 'closed' ? t('training.once_ended_members_cant_answer_any') : t('training.once_active_every_active_member_can') + (notify ? t('training.all_registered_members_will_get_in') : t('common.no_notification_will_sent')) + t('training.activate_now');
