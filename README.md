@@ -6,6 +6,9 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.<
 **Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.0 alone, working with several AI tools.<br>
 **作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.0（包含 3.0）都由阿水獨立完成，搭配多個 AI 協作。
 
+**ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.<br>
+**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
+
 [Public demo 展示站 (1.0)](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central) ｜ [Live site 正式站 (3.0)](https://rainbow-punch.e64009117.workers.dev) ｜ [Development 開發](#development-開發) ｜ [License 授權](#license-授權)
 
 ![Three phone screens in English: a member's overview, a boat lineup with left and right weights, and the page for connecting an AI assistant](docs/images/readme-screens.webp)
