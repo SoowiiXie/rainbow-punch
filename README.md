@@ -23,7 +23,7 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.<
 ### Try it
 
 - **[Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
-- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.0, in five languages (only the Traditional Chinese has been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
+- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.0, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
 - **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
 
 ### What it does
