@@ -73,6 +73,7 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
     case 'dispatch_import': return siteMcpImport(env, args, actor);
     case 'account_query': return siteMcpAccounts(env.DB, args);
     case 'account_manage': return siteMcpAccountWrite(env, args, actor);
+    case 'system_manage': return siteMcpSystem(env, args, actor);
     case 'race_query': return siteMcpRaceQuery(env, args, actor);
     case 'race_manage': return siteMcpRaceManage(env, args, actor);
     case 'fee_query': return siteMcpFeeQuery(env,args, actor);
@@ -221,7 +222,7 @@ async function siteMcpQuery(env, args, actor) {
     const googleSheetsConfigured = googleSheetsCredentialPresent &&
       results.some(row => row.key === sheetDefaultKey || row.key.startsWith(sheetAlternatePrefix));
     const link = (await mcpResponse(await registrationLinkApi(null, env, 'GET', actor))).link;
-    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, automaticNotifications: (await scheduleState(db)).setting.mode, registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
+    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, automaticNotifications: await mcpResponse(await scheduleApi(null, db, 'GET', actor)), registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
   }
   if (section === 'calendar') return siteMcpCalendar(env, args, actor);
   if (section === 'translations') return siteMcpTranslations(env, args, actor);
@@ -520,6 +521,26 @@ async function siteMcpAccountWrite(env, args, actor) {
   const result = await mcpResponse(await manageAccounts(db, action === 'update' ? 'PATCH' : 'POST', id, action === 'reset', actor, body));
   const saved = await sql(db, 'SELECT ' + accountAccessFields + ' FROM accounts a WHERE a.id=?', id ?? result.id).first();
   return done({ ...result, role: saved.role, permissions: permissionsOf(saved), ...(generatePassword ? { temporaryPassword:initial, mustChange:true } : {}) });
+}
+
+// 註冊與認領連結、全隊自動通知；都呼叫後台的介面，限超級管理員。網站會先跳出確認的，這裡要帶 confirm。
+async function siteMcpSystem(env, args, actor) {
+  const { action, days, member_id, confirm, mode, version } = args;
+  mcpFields(args, { create_registration_link: ['days', 'confirm'], revoke_registration_link: ['confirm'], create_claim_link: ['member_id', 'days'], revoke_claim_link: ['member_id'], set_notifications: ['mode', 'version'] }[action]);
+  const request = (method, body) => new Request((env.mcpOrigin ?? 'https://internal.invalid') + '/api', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (action === 'set_notifications') {
+    mcpNeed(args, 'mode', 'version');
+    return mcpResponse(await scheduleApi(request('PUT', { mode, version }), env.DB, 'PUT', actor));
+  }
+  if (action.endsWith('claim_link')) {
+    mcpNeed(args, 'member_id');
+    const method = action === 'create_claim_link' ? 'POST' : 'DELETE';
+    return mcpResponse(await memberClaimApi(request(method, { days }), env.DB, method, member_id, actor));
+  }
+  const { link } = await mcpResponse(await registrationLinkApi(null, env, 'GET', actor));
+  const method = action === 'create_registration_link' ? 'POST' : 'DELETE';
+  requireValue(!link || confirm === true, 409, '目前的註冊連結有效到 ' + mcpLocalTime(link?.expires_at) + '，' + (method === 'POST' ? '產生新的之後舊連結會立刻失效' : '停用後沒註冊完的人都不能再用') + '。請先問使用者，同意後帶 confirm=true。');
+  return mcpResponse(await registrationLinkApi(request(method, { days }), env, method, actor));
 }
 
 async function siteMcpExport(env, args, actor) {

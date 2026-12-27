@@ -98,7 +98,7 @@ assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bea
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
 const names = async name => (await rpc(access(name), 'tools/list')).result.tools;
 const expected = { admin: ['site_query', 'my_query', 'my_manage', 'content_manage', 'shared_manage', 'fee_query', 'translation_manage'], coach: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'fee_query', 'training_query', 'training_manage'], money: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query', 'fee_manage'], officer: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'race_query', 'race_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], fun: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], plain: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query'],
-  boss: ['site_query', 'my_query', 'my_manage', 'feedback_query', 'feedback_manage', 'content_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'translation_manage', 'site_export'] };
+  boss: ['site_query', 'my_query', 'my_manage', 'feedback_query', 'feedback_manage', 'content_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'system_manage', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'translation_manage', 'site_export'] };
 for (const [name, tools] of Object.entries(expected)) {
   const list = await names(name);
   assert.deepEqual(list.map(tool => tool.name), tools, name);
@@ -590,6 +590,29 @@ assert.equal(row("SELECT count(*) n FROM audit_log WHERE target LIKE '%合成匿
 db.exec(`DELETE FROM account_roles WHERE account_id='${idOf('plain')}' AND role_code='feedback'`);
 assert.match((await callTool('plain', 'feedback_query', {})).denied, /沒有使用這項工具的權限/, '網站收回權限，AI 立刻不能用');
 
+// ---- 註冊與認領連結、自動通知：限超級管理員（阿水 2026/12/28） ----
+const settingsOf = () => ok('boss', 'site_query', { section: 'settings' });
+assert.match((await callTool('admin', 'system_manage', { action: 'create_registration_link' })).denied, /沒有使用這項工具的權限/);
+const join = await ok('boss', 'system_manage', { action: 'create_registration_link', days: 10 });
+assert.match(join.url, new RegExp('^' + origin + '/join/[a-f0-9]{40}$'), '網址要能直接開');
+assert.equal((await raw(new URL(join.url).pathname)).status, 200);
+for (const action of ['create_registration_link', 'revoke_registration_link']) await fails('boss', 'system_manage', { action }, 409);
+assert.equal((await raw(new URL(join.url).pathname)).status, 200, '沒確認就不換掉使用中的連結');
+const renewed = await ok('boss', 'system_manage', { action: 'create_registration_link', confirm: true });
+assert.deepEqual([(await raw(new URL(join.url).pathname)).status, (await raw(new URL(renewed.url).pathname)).status], [404, 200]);
+assert.ok((await settingsOf()).registrationLinkExpiresAt);
+await ok('boss', 'system_manage', { action: 'revoke_registration_link', confirm: true });
+assert.equal((await settingsOf()).registrationLinkExpiresAt, null);
+assert.match((await ok('boss', 'system_manage', { action: 'create_claim_link', member_id: 'm8' })).url, new RegExp('^' + origin + '/claim/'));
+await ok('boss', 'system_manage', { action: 'revoke_claim_link', member_id: 'm8' });
+await fails('boss', 'system_manage', { action: 'create_claim_link', member_id: 'm3' }, 409);
+assert.ok(![join.url, renewed.url].some(url => JSON.stringify(db.prepare('SELECT * FROM audit_log').all()).includes(url.split('/').at(-1))), '連結不進操作紀錄');
+const automatic = async () => (await settingsOf()).automaticNotifications;
+assert.equal((await automatic()).mode, 'off');
+assert.equal((await ok('boss', 'system_manage', { action: 'set_notifications', mode: 'test', version: (await automatic()).version })).mode, 'test');
+await fails('boss', 'system_manage', { action: 'set_notifications', mode: 'on', version: 0 }, 409);
+await ok('boss', 'system_manage', { action: 'set_notifications', mode: 'off', version: (await automatic()).version });
+
 // ---- 證件與賽務個資不給 AI：個資告知寫明不傳給 AI 公司（阿水 2026/12/27） ----
 // 這裡失敗時不要改測試或直接接上：先問阿水，改個資告知（modules/members/privacy-notice.js），並請已註冊的人重新確認。
 const promise = '證件與賽務個資依個資告知不給 AI，這是刻意的決定，不是還沒做；要改先問阿水';
@@ -645,7 +668,7 @@ assert.ok('automaticNotifications' in await ok('boss', 'site_query', { section: 
 
 // ---- 後台每一種修改都要決定給不給 AI ----
 // 清單取自操作紀錄的事件（shared/admin-core.js 的 events）。新增後台功能時會在這裡失敗：接上 AI 工具就填工具名稱，不接就寫原因。
-const personal = '隊員本人的操作', privateData = '證件與賽務個資', payment = '收款、繳款登記與費率，由財務決定', files = 'AI 不能傳檔案', link = '含一次性或公開連結，外流就能註冊', retired = '已停用的舊功能';
+const personal = '隊員本人的操作', privateData = '證件與賽務個資', payment = '收款、繳款登記與費率，由財務決定', files = 'AI 不能傳檔案', retired = '已停用的舊功能';
 const coverage = {
   account_manage: ['account.created', 'account.username_changed', 'account.position_changed', 'account.role_changed', 'account.permissions_changed', 'account.enabled', 'account.disabled', 'account.password_reset', 'account.member_linked', 'account.member_unlinked', 'account.line_unlinked'],
   race_manage: ['race.created', 'race.updated', 'race_entry.created', 'race_entry.updated', 'race_entry.removed', 'race_entry.group_updated', 'race_officers.updated'],
@@ -654,18 +677,17 @@ const coverage = {
   member_manage: ['dispatch.member'], dispatch_manage: ['dispatch.practice', 'dispatch.boat', 'dispatch.publish', 'dispatch.unpublish', 'dispatch.privacy', 'dispatch.delete'], dispatch_import: ['dispatch.import'],
   activity_manage: ['activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
   training_manage: ['training.season_created', 'training.season_updated', 'training.season_opened', 'training.season_closed', 'training.season_deleted', 'training.days_added', 'training.days_updated', 'training.day_deleted', 'training.intention_proxied', 'training.exception_granted', 'training.exception_revoked', 'training.attendance_marked', 'training.attendance_finalized', 'training.attendance_corrected'],
-  my_manage: ['training.intention_updated'],
+  my_manage: ['training.intention_updated'], system_manage: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'schedule.updated'],
   translation_manage: ['translation.requested', 'translation.edited', 'translation.removed'],
 };
 const excluded = {
   [personal]: ['account.password_changed', 'account.password_reset_line', 'account.line_linked', 'member.registered', 'privacy.acknowledged', 'member.claimed', 'member.self_updated', 'fee.payment_submitted', 'fee.payment_updated', 'member_race_data.retention_updated', 'member_race_data.clear_requested', 'route.created', 'route.replaced', 'route.deleted', 'ai.connected', 'ai.disconnected', 'ai.tool_used'],
   [privateData]: ['member_profile.updated', 'race_export.created', 'race_attachment.uploaded', 'race_attachment.deleted', 'race_supplements.purged', 'member_race_data.purged', 'race.submitted', 'race.submission_cleared'],
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
-  [link]: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'race_link.created', 'race_link.revoked'],
   [files]: ['activity.cover_updated', 'activity.orders_exported', 'fee.exported'],
-  '全隊設定，只在後台改': ['schedule.updated', 'dispatch.sheet'],
+  '設定一次就好，在後台改': ['dispatch.sheet'],
   '只在 LINE 群組內操作': ['line.attendance_enabled', 'line.attendance_disabled'],
-  [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],
+  [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_link.created', 'race_link.revoked', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],
   '系統或測試用': ['account.bootstrap', 'race_demo.seeded', 'river.seeded'],
 };
 const eventSource = readFileSync(new URL('shared/admin-core.js', root), 'utf8').match(/const events = \{([\s\S]*?)\n\};/)[1];

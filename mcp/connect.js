@@ -151,7 +151,7 @@ async function aiConnectionApi(request, env, url, method, account) {
 // 每項工具需要的功能權限；'staff' 為全體幹部，'super' 為超級管理員。底層寫入仍會再驗一次。
 // account_manage 依站主決定僅開放超級管理員；既有 manageAccounts 再驗權、版本並保留稽核。
 const aiToolAccess = { site_query: ['staff'], my_query: ['staff'], my_manage: ['staff'], feedback_query: ['feedback'], feedback_manage: ['feedback'], content_manage: ['administration'], shared_manage: ['staff'], member_manage: ['member_management', 'dispatch'], dispatch_manage: ['dispatch'], dispatch_import: ['dispatch'],
-  account_query: ['super'], account_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['staff'], fee_manage: ['finance'],
+  account_query: ['super'], account_manage: ['super'], system_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['staff'], fee_manage: ['finance'],
   training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], translation_manage: ['administration', 'activity', 'race', 'officer'], site_export: ['super'] };
 // 同一個工具裡各區段的權限不同時列在這裡，只給本人看得到的 section。
 const aiQueryAccess = {
@@ -218,7 +218,7 @@ async function aiMcp(request, env, url) {
     validateMcpValue(tool.inputSchema, args);
     // 每次異動另記是哪個 AI；各模組照常以帳號名稱記錄改了什麼。
     if (!tool.annotations?.readOnlyHint) await audit(db, account.username, 'ai.tool_used', account.client_name + '：' + tool.name).run();
-    return answer(await callSiteTool(tool.name, args, env, account));
+    return answer(await callSiteTool(tool.name, args, { ...env, mcpOrigin: url.origin }, account));
   } catch (error) {
     if (!(error instanceof RequestError)) console.error('MCP operation failed', tool.name, error.name);
     // 後台的訊息是寫給看畫面的人，版本衝突時另外告訴 AI 怎麼做。

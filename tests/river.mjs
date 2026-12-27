@@ -138,7 +138,7 @@ const toolRequest = (name, args) => ({ jsonrpc:'2.0', id:1, method:'tools/call',
 await call('/mcp', 401, toolRequest('site_query', { section:'overview' }));
 await call('/mcp', 403, toolRequest('site_query', { section:'overview' }), null, null, 'other@example.invalid');
 const listed = await call('/mcp', 200, { jsonrpc:'2.0', id:1, method:'tools/list' });
-assert.equal(listed.result.result.tools.length, 22);
+assert.equal(listed.result.result.tools.length, 23);
 for (const name of ['race_query', 'race_manage', 'fee_query', 'fee_manage']) assert.ok(listed.result.result.tools.some(tool => tool.name === name));
 async function mcp(name, args, errorStatus) {
   const { result: rpc } = await call('/mcp', 200, toolRequest(name, args), null, null, env.RP_MCP_OWNER_EMAIL);
