@@ -143,9 +143,9 @@ assert.equal(shown[0][1].body, '收到一則新意見。');
 listeners.notificationclick({ notification: { close() {}, data: shown[0][1].data }, waitUntil: promise => { work = promise; } }); await work;
 assert.deepEqual(opened, ['/central?admin=feedback']);
 
-// ---- 不進匯出、MCP 與 LINE Bot ----
+// ---- 不進匯出與 LINE Bot；AI 只有具權限的人能用，見 tests/connect.mjs ----
 assert.doesNotMatch((await call('owner', '/api/admin/export')).text, /合成匿名意見|合成具名意見|較早的合成意見|"feedback"/);
-for (const folder of ['mcp', 'modules/line', 'modules/export'])
+for (const folder of ['modules/line', 'modules/export'])
   for (const file of readdirSync(new URL(folder + '/', root), { recursive: true }).filter(name => name.endsWith('.js'))) assert.doesNotMatch(read(folder + '/' + file), /feedback/, folder + '/' + file);
 
-console.log('通過：匿名不留任何身分與時刻、具名只留暱稱、權限與標記、通知與推播、頁面入口、不進匯出、MCP 與 LINE。');
+console.log('通過：匿名不留任何身分與時刻、具名只留暱稱、權限與標記、通知與推播、頁面入口、不進匯出與 LINE。');
