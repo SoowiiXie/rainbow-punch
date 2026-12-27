@@ -96,15 +96,15 @@ assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelconte
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
 const names = async name => (await rpc(access(name), 'tools/list')).result.tools;
-const expected = { admin: ['site_query', 'content_manage', 'marquee_manage', 'fee_query', 'translation_manage'], coach: ['site_query', 'marquee_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'fee_query', 'training_query', 'training_manage'], money: ['site_query', 'marquee_manage', 'fee_query', 'fee_manage'], officer: ['site_query', 'marquee_manage', 'race_query', 'race_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], fun: ['site_query', 'marquee_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], plain: ['site_query', 'marquee_manage', 'fee_query'],
-  boss: ['site_query', 'content_manage', 'marquee_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'translation_manage', 'site_export'] };
+const expected = { admin: ['site_query', 'content_manage', 'shared_manage', 'fee_query', 'translation_manage'], coach: ['site_query', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'fee_query', 'training_query', 'training_manage'], money: ['site_query', 'shared_manage', 'fee_query', 'fee_manage'], officer: ['site_query', 'shared_manage', 'race_query', 'race_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], fun: ['site_query', 'shared_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], plain: ['site_query', 'shared_manage', 'fee_query'],
+  boss: ['site_query', 'content_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'translation_manage', 'site_export'] };
 for (const [name, tools] of Object.entries(expected)) {
   const list = await names(name);
   assert.deepEqual(list.map(tool => tool.name), tools, name);
   assert.doesNotMatch(JSON.stringify(list), /站主/);
 }
 const sections = async (name, tool) => (await names(name)).find(item => item.name === tool).inputSchema.properties.section.enum;
-assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'members', 'marquee'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee']]);
+assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'members', 'marquee', 'breakfast'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast']]);
 assert.equal((await sections('money', 'fee_query')).length, 5);
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
@@ -413,9 +413,21 @@ assert.ok(unregistered.some(item => item.id === 'm8') && unregistered.every(item
 await fails('plain', 'site_query', { section: 'members', status: 'unregistered' }, 403);
 assert.ok(!('registered' in (await ok('plain', 'site_query', { section: 'members' })).items[0]));
 
-assert.deepEqual((await ok('plain', 'marquee_manage', { text: '甲事\n乙事' })).items, ['甲事', '乙事']);
+assert.deepEqual((await ok('plain', 'shared_manage', { action: 'set_marquee', text: '甲事\n乙事' })).items, ['甲事', '乙事']);
 assert.deepEqual((await ok('money', 'site_query', { section: 'marquee' })).items, ['甲事', '乙事']);
-await ok('plain', 'marquee_manage', { text: '' });
+await ok('plain', 'shared_manage', { action: 'set_marquee', text: '' });
+const shops = async () => (await ok('money', 'site_query', { section: 'breakfast' })).items;
+const before = (await shops()).length;
+const eatery = { name: '合成早餐', address: '合成路1號', map: 'https://maps.app.goo.gl/synthetic', opens_at: '08:30', closed_days: [1] };
+assert.equal((await ok('plain', 'shared_manage', { action: 'add_breakfast', fields: eatery })).items.length, before + 1, '沒有任何功能權限的幹部也能改');
+await ok('coach', 'shared_manage', { action: 'update_breakfast', name: '合成早餐', fields: { address: '合成路2號', opens_at: null } });
+assert.deepEqual((await shops()).at(-1), { name: '合成早餐', address: '合成路2號', map: eatery.map, note: '', opens_at: null, closed_days: [1] }, '沒提到的欄位不變');
+await fails('plain', 'shared_manage', { action: 'add_breakfast', fields: eatery }, 409);
+await fails('plain', 'shared_manage', { action: 'add_breakfast', fields: { name: '沒地圖', address: '合成路' } }, 400);
+await fails('plain', 'shared_manage', { action: 'remove_breakfast', name: '不存在' }, 404);
+await fails('plain', 'shared_manage', { action: 'set_marquee', text: 'x', name: 'x' }, 400);
+await ok('plain', 'shared_manage', { action: 'remove_breakfast', name: '合成早餐' });
+assert.equal((await shops()).length, before);
 
 const kind = (await ok('admin', 'content_manage', { kind: 'notice_category', action: 'create', fields: { name: '合成分類' } })).id;
 await ok('admin', 'content_manage', { kind: 'notice_category', action: 'update', id: kind, version: 1, fields: { active: false } });
@@ -455,7 +467,7 @@ const coverage = {
   account_manage: ['account.created', 'account.username_changed', 'account.position_changed', 'account.role_changed', 'account.permissions_changed', 'account.enabled', 'account.disabled', 'account.password_reset', 'account.member_linked', 'account.member_unlinked', 'account.line_unlinked'],
   race_manage: ['race.created', 'race.updated', 'race_entry.created', 'race_entry.updated', 'race_entry.removed', 'race_entry.group_updated', 'race_officers.updated'],
   fee_manage: ['fee.created', 'fee.updated', 'fee_entry.added', 'fee_entry.updated', 'fee_entry.removed', 'fee.reviewed'],
-  marquee_manage: ['staff.marquee_updated'], content_manage: ['notice.created', 'notice.updated', 'notice.deleted', 'notice.published', 'notice.hidden', 'notice_category.created', 'notice_category.updated', 'river.created', 'river.updated'],
+  shared_manage: ['staff.marquee_updated', 'breakfast.saved', 'breakfast.removed'], content_manage: ['notice.created', 'notice.updated', 'notice.deleted', 'notice.published', 'notice.hidden', 'notice_category.created', 'notice_category.updated', 'river.created', 'river.updated'],
   member_manage: ['dispatch.member'], dispatch_manage: ['dispatch.practice', 'dispatch.boat', 'dispatch.publish', 'dispatch.unpublish', 'dispatch.privacy', 'dispatch.delete'], dispatch_import: ['dispatch.import'],
   activity_manage: ['activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
   training_manage: ['training.season_created', 'training.season_updated', 'training.season_opened', 'training.season_closed', 'training.season_deleted', 'training.days_added', 'training.days_updated', 'training.day_deleted', 'training.intention_proxied', 'training.exception_granted', 'training.exception_revoked', 'training.attendance_marked', 'training.attendance_finalized', 'training.attendance_corrected'],
@@ -468,7 +480,6 @@ const excluded = {
   [link]: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'race_link.created', 'race_link.revoked'],
   [files]: ['activity.cover_updated', 'activity.orders_exported', 'fee.exported'],
   '全隊設定，只在後台改': ['schedule.updated', 'dispatch.sheet'],
-  '小工具，在抽早餐頁直接改': ['breakfast.saved', 'breakfast.removed'],
   '只在 LINE 群組內操作': ['line.attendance_enabled', 'line.attendance_disabled'],
   [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],
   '系統或測試用': ['account.bootstrap', 'race_demo.seeded', 'river.seeded'],

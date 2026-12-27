@@ -13,7 +13,7 @@
 
 全體幹部都能改：抽早餐頁最下面「編輯早餐店（幹部）」，可新增、修改、刪除，網頁和 LINE Bot 立刻用新的（阿水 12/27）。隊員只看得到抽籤。
 
-整份存在 `site_settings` 的 `breakfast.places`；還沒改過時用 `places.js` 的 `breakfastPlaces`，改過後以資料庫為準，再改程式裡的名單不會生效。店名不可重複。有操作紀錄；AI 工具沒有接。
+整份存在 `site_settings` 的 `breakfast.places`；還沒改過時用 `places.js` 的 `breakfastPlaces`，改過後以資料庫為準，再改程式裡的名單不會生效。店名不可重複。有操作紀錄。AI 用 `shared_manage` 修改、`site_query` 的 `breakfast` 查詢。
 
 `opensAt` 是幾點後才開，沒有就 `null`；`closedDays` 是公休日（0＝週日～6＝週六），可以多天；`note` 是一句備註，留空不顯示。
 

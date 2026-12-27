@@ -63,7 +63,7 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
   switch (name) {
     case 'site_query': return siteMcpQuery(env, args, actor);
     case 'content_manage': return siteMcpContent(env, args, actor);
-    case 'marquee_manage': return mcpResponse(await staffMarquee(mcpRequest('PUT', args), env.DB, 'PUT', actor));
+    case 'shared_manage': return siteMcpShared(env.DB, args, actor);
     case 'member_manage': return siteMcpMembers(env, args.items, actor);
     case 'dispatch_manage': return siteMcpDispatch(env, args.items, actor);
     case 'dispatch_import': return siteMcpImport(env, args, actor);
@@ -80,6 +80,21 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
     case 'translation_manage': return siteMcpTranslationManage(env, args, actor);
     case 'site_export': return siteMcpExport(env, args, actor);
   }
+}
+
+// 共用功能：跑馬燈與早餐店，全體幹部都能改，不屬於任何一項功能權限。
+const mcpBreakfast = ({ opensAt, closedDays, ...place }) => ({ ...place, opens_at: opensAt, closed_days: closedDays });
+async function siteMcpShared(db, args, actor) {
+  const { action, text, name, fields } = args;
+  mcpFields(args, { set_marquee: ['text'], add_breakfast: ['fields'], update_breakfast: ['name', 'fields'], remove_breakfast: ['name'] }[action]);
+  mcpNeed(args, ...{ set_marquee: ['text'], add_breakfast: ['fields'], update_breakfast: ['name', 'fields'], remove_breakfast: ['name'] }[action]);
+  if (action === 'set_marquee') return mcpResponse(await staffMarquee(mcpRequest('PUT', { text }), db, 'PUT', actor));
+  const prior = action === 'add_breakfast' ? null : (await breakfastList(db)).find(place => place.name === name);
+  requireValue(action === 'add_breakfast' || prior, 404, '名單裡沒有這間店，請用 site_query 的 breakfast 查店名。');
+  const { opens_at, closed_days, ...rest } = fields ?? {};
+  const body = action === 'remove_breakfast' ? { name } : { ...prior, ...rest, ...(opens_at === undefined ? {} : { opensAt: opens_at }), ...(closed_days ? { closedDays: closed_days } : {}), ...(prior ? { original: name } : {}) };
+  const method = action === 'remove_breakfast' ? 'DELETE' : 'PUT';
+  return { items: (await mcpResponse(await breakfastApi(mcpRequest(method, body), db, method, actor))).places.map(mcpBreakfast) };
 }
 
 // 有隊員管理權限時沿用批次匯入；刪除，以及只有排船權限時的修改，逐筆走後台單筆的介面。
@@ -135,7 +150,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -179,6 +194,7 @@ async function siteMcpQuery(env, args, actor) {
   if (section === 'translations') return siteMcpTranslations(env, args, actor);
   if (section === 'notice_categories') return mcpResponse(await noticeCategoryApi(db, 'GET', undefined, undefined, actor));
   if (section === 'marquee') return mcpResponse(await staffMarquee(null, db, 'GET', actor));
+  if (section === 'breakfast') return { items: (await breakfastList(db)).map(mcpBreakfast) };
   if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
     [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));
   if (section === 'cameras') {

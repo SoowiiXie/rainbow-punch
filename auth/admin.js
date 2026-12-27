@@ -7,7 +7,8 @@ ${usernameInput('off', account?.username)}
 <label>${t('auth.title_optional_display_only')}<input name="position" maxlength="60" value="${esc(account?.position)}"></label>
 <label>${t('auth.account_level')}<select name="role">${levels.map(([value, label]) => `<option value="${value}" ${role === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
 <fieldset data-permissions ${role === 'admin' ? '' : 'hidden'}><legend>${t('auth.permissions_choose_any_number_none')}</legend>${Object.entries(permissionLabels).map(([code, label]) =>
-  `<label class="check"><input type="checkbox" name="permissions" value="${code}" ${account?.role === 'admin' && account.permissions.includes(code) ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
+  `<label class="check"><input type="checkbox" name="permissions" value="${code}" ${account?.role === 'admin' && account.permissions.includes(code) ? 'checked' : ''}>${label}</label>`).join('')}
+<label class="check"><input type="checkbox" checked disabled>${t('auth.shared_permission')}</label></fieldset>
 <small>${t('auth.super_admins_always_have_every_permission')}</small>
 ${editing ? `<label class="check"><input type="checkbox" name="active" ${account.active ? 'checked' : ''}>${t('common.activate_account')}</label>` : passwordInput('password', t('common.initial_password_at_least_4_characters'))}
 <div class="admin-actions"><button>${editing ? t('common.save_changes') : t('auth.create_account')}</button>
