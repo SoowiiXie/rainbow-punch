@@ -202,14 +202,14 @@ async function siteMcpMemberNotices(db, args, actor) {
     .map(notice => ({ ...notice, pinned: Boolean(notice.pinned) })), args);
 }
 
-// 找不到人時的模糊搜尋：字面相近的排前面；完全不像的（大比／Bigbe）程式比不出來，把其他人的暱稱也給 AI 判斷，再由使用者確認。
+// 找不到人時的模糊搜尋：字面相近的排前面；完全不像的（雨天／Rainy）程式比不出來，把其他人的暱稱也給 AI 判斷，再由使用者確認。
 const mcpNameParts = text => { const name = [...normalizeName(text).toLowerCase()]; return new Set([...name.filter(letter => /\p{Script=Han}/u.test(letter)), ...name.slice(1).map((letter, index) => name[index] + letter)]); };
 async function mcpSimilarMembers(db, wanted) {
   const parts = mcpNameParts(wanted);
   const { results } = await sql(db, 'SELECT serial_no,nickname,name FROM dispatch_members WHERE active=1 ORDER BY serial_no LIMIT 300').all();
   const scored = results.map(row => { const label = row.nickname || row.name, own = mcpNameParts(label); return { text: '#' + String(row.serial_no).padStart(3, '0') + ' ' + label, score: [...parts].filter(part => own.has(part)).length / Math.max(1, Math.min(parts.size, own.size)) }; }).sort((a, b) => b.score - a.score);
   const similar = scored.filter(row => row.score >= .3).slice(0, 8);
-  return { hint: '沒有完全符合的隊員。similar 是字面相近的，others 是其他啟用中隊員的暱稱；使用者說的可能是別名、諧音或中英文不同寫法（例如「大比」可能是 Bigbe）。挑出最可能的一兩位，先問使用者是不是，同意後用編號再查；都不像就說找不到，不要自己認定。',
+  return { hint: '沒有完全符合的隊員。similar 是字面相近的，others 是其他啟用中隊員的暱稱；使用者說的可能是別名、諧音或中英文不同寫法（例如「雨天」可能是 Rainy）。挑出最可能的一兩位，先問使用者是不是，同意後用編號再查；都不像就說找不到，不要自己認定。',
     similar: similar.map(row => row.text), others: scored.filter(row => !similar.includes(row)).map(row => row.text) };
 }
 
