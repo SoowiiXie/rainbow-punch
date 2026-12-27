@@ -83,7 +83,7 @@ ${input('address', t('common.address') + optionalMark(), member.address, 'maxlen
 
   // ---- 個資告知：內容與版本由伺服器提供 ----
   const privacyText = notice => `<div class="privacy-notice" tabindex="0" role="region" aria-label="${t('members.privacy_notice')}">${notice.sections.map(item => `<h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>`).join('')}<p><small>${t('members.privacy_version', { version: esc(notice.version) })}</small></p></div>`;
-  const privacyBody = ({ notice, acknowledged_at }) => `${acknowledged_at ? `<p>${t('members.privacy_confirmed', { time: when(acknowledged_at) })}</p>` : ''}<details class="member-optional"${acknowledged_at ? '' : ' open'}><summary>${t('members.privacy_read')}</summary>${privacyText(notice)}</details>${acknowledged_at ? '' : `<div data-status="privacy" role="status" aria-live="polite"></div><div class="admin-actions"><button type="button" data-member-action="privacy" data-version="${esc(notice.version)}">${t('members.privacy_agree')}</button></div>`}`;
+  const privacyBody = ({ notice, acknowledged_at, updates }) => `${updates.length ? `<p><strong>${t('members.privacy_changed')}</strong></p><ul>${updates.map(text => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}${acknowledged_at ? `<p>${t('members.privacy_confirmed', { time: when(acknowledged_at) })}</p>` : ''}<details class="member-optional"${acknowledged_at || updates.length ? '' : ' open'}><summary>${t('members.privacy_read')}</summary>${privacyText(notice)}</details>${acknowledged_at ? '' : `<div data-status="privacy" role="status" aria-live="polite"></div><div class="admin-actions"><button type="button" data-member-action="privacy" data-version="${esc(notice.version)}">${updates.length ? t('members.privacy_ok') : t('members.privacy_agree')}</button></div>`}`;
 
   // ---- 註冊 ----
   async function showRegister() {
@@ -329,6 +329,9 @@ ${part('line', t('common.line_login'), linked ? `<div class="member-line">${pict
       : '<p>' + t('members.once_linked_can_log_in_with') + '</p><div class="admin-actions"><a class="button line-button" href="/line/login?mode=link&amp;next=/members">' + t('common.link_line') + '</a></div>', { status: `<small data-done="${linked}">${linked ? t('common.linked') : t('members.line_not_linked')}</small>` })}
 ${part('password', t('common.change_password'), passwordBody(false))}
 ${privacy?.notice ? part('privacy', t('members.privacy_notice'), `<div data-privacy>${privacyBody(privacy)}</div>`, { open: !privacy.acknowledged_at }) : ''}${accountCard(account)}`;
+    // 從提醒點進來（/members?part=privacy）：直接打開並捲到那一段。
+    const wanted = root.querySelector(`[data-part="${CSS.escape(new URLSearchParams(location.search).get('part') ?? '')}"]`);
+    if (wanted) { wanted.open = true; wanted.scrollIntoView({ block: 'start' }); }
     void refreshAvatar().catch(() => {});
   }
 

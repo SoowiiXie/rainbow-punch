@@ -509,6 +509,17 @@ assert.match(JSON.stringify(await own('money', 'notifications')), /合成我的�
 assert.ok((await own('money', 'notifications')).unread > 0, '查詢不標為已讀');
 assert.deepEqual((await own('coach', 'notifications')).items.filter(item => /合成我的船/.test(JSON.stringify(item))), [], '只看得到自己的');
 const rate = await own('money', 'attendance', { season_id });
+for (const [id, nickname, no] of [['z1', 'Bigbe', 306], ['z2', '王小明明', 307]]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,'合成真名四',?,60,'L',1,'',?)").run(id, nickname, no);
+const look = async name => ok('plain', 'site_query', { section: 'members', name });
+let near = await look('大比');
+assert.deepEqual([near.items, near.similar, near.others.includes('#306 Bigbe')], [[], [], true], '字面不像的，把暱稱交給 AI 判斷');
+assert.match(near.hint, /先問使用者/);
+assert.deepEqual([(await look('小明')).items.length, (await look('小明')).others], [1, undefined], '找得到時不附其他人');
+assert.equal((await look('王大明')).similar[0], '#307 王小明明');
+assert.equal((await look('bigbee')).similar[0], '#306 Bigbe');
+near = await look('查無');
+assert.doesNotMatch(JSON.stringify(near), /合成真名/);
+db.exec("DELETE FROM dispatch_members WHERE id IN ('z1','z2')");
 assert.ok(rate.stats && rate.live && rate.history.some(item => item.date === today && item.status === 'excused'));
 const bills = await own('money', 'fees');
 assert.deepEqual([bills.owed, bills.items.map(item => item.name).sort()], [(await site('money', '/api/fees')).summary, (await site('money', '/api/fees')).items.map(item => item.name).sort()]);

@@ -123,6 +123,9 @@ async function registrationApi(request, env, method) {
     await conflict();
     throw new RequestError(409, msg('auth.data_has_changed_registration_already_done'));
   }
+  // 只有超管能給權限，所以通知超管；連結直接打開這個人的帳號。通知失敗不影響註冊。
+  await superAccounts(db).then(accounts => notify(env, { accounts, type: 'member.registered', title: '有人註冊了', body: (member.nickname ?? claim?.nickname ?? username) + '。要當幹部的話，點這裡加權限。',
+    url: '/central?admin=accounts&account=' + accountId, key: 'member.registered:' + accountId })).catch(error => console.error('Registration notice failed', error?.name));
   const response = await issueSession(db, await sql(db, 'SELECT * FROM accounts WHERE id=?', accountId).first());
   for (const cookie of [registerCookieHeader('', 0), inviteCookieHeader('', 0)]) response.headers.append('Set-Cookie', cookie);
   return response;

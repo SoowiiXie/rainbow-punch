@@ -77,6 +77,10 @@ async function showAccounts() {
 <details class="member-optional"><summary>${t('auth.open_form')}</summary>${accountForm()}</details></section>
 <section class="admin-card"><h2>${t('common.accounts_permissions')}</h2><div class="admin-form"><label>${t('auth.search_accounts')}<input id="account-query" type="search" value="${esc(session.accountQuery)}" placeholder="${t('auth.username_title_nickname_number_line_name')}"></label></div>
 <div id="account-results">${accountResults()}</div></section>`;
+  // 從「有人註冊了」的通知點進來：直接打開那個帳號，只開一次。
+  const opened = accounts.find(account => account.id === session.accountOpen);
+  session.accountOpen = null;
+  if (opened) editAccount(opened);
 }
 
 // 只列出尚未被任何帳號連結的隊員。

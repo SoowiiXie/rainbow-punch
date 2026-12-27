@@ -8,6 +8,9 @@ const activeMemberAccounts = db => accountIds(sql(db, 'SELECT a.id FROM accounts
 // 全體幹部（超級管理員與一般幹部）。
 const staffAccounts = db => accountIds(sql(db, "SELECT id FROM accounts WHERE active=1 AND role IN ('super','admin')"));
 
+// 超級管理員。
+const superAccounts = db => accountIds(sql(db, "SELECT id FROM accounts WHERE active=1 AND role='super'"));
+
 // 具備任一指定功能權限的幹部；超級管理員具備全部權限。代碼見 docs/permissions.md。
 function permissionAccounts(db, ...codes) {
   if (!codes.length || !codes.every(code => permissionCodes.includes(code))) throw new TypeError('Unknown permission code');

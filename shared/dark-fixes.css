@@ -15,6 +15,8 @@ html:root body .boat-seat[data-mine],html:root body .boat-seat[data-mine] *,html
 html:root body .staff-ticker{background:linear-gradient(#1b4468,#0d1c2e)}
 html:root body .ticker-train li::before{background:#ffffff99}
 html:root body .ticker-train li span{background:var(--flag);color:#0d1c2e}
+/* 出席率圓圈：沒出席的部分退到後面，不要比出席的還亮。 */
+html:root body .live-rate circle:not([data-live-ring]){stroke:#33465a}
 html:root body .match-scale u{background:#ffffff70}
 html:root .live-rate circle:not([data-live-ring]){stroke:#3b4a5a}
 html:root .routes-map svg{background:#c9d0d2}

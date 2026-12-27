@@ -33,6 +33,7 @@
   "notifications.kind_practice_restored": ["練習恢復舉行", "Practice is back on", "練習再開", "กลับมาซ้อมตามเดิม", "훈련 재개"],
   "notifications.kind_push_test": ["測試通知", "Test notification", "テスト通知", "การแจ้งเตือนทดสอบ", "테스트 알림"],
   "notifications.kind_race_list": ["已加入賽事名單", "Added to a race list", "大会名簿に追加", "เพิ่มในรายชื่อการแข่งขัน", "대회 명단에 추가됨"],
+  "notifications.kind_registered": ["有人註冊", "New registration", "新規登録", "มีผู้ลงทะเบียนใหม่", "새 가입"],
   "notifications.kind_registration_changed": ["報名異動", "Your registration changed", "申込内容の変更", "การสมัครของคุณเปลี่ยนแปลง", "내 신청 변경"],
   "notifications.last_record_checked_at_recorded_about_once": ["最近一次紀錄：{checked_at}（沒有事件時約每小時記一次）", "Last record: {checked_at} (recorded about once an hour when nothing happens)", "最新の記録：{checked_at}（何もない場合は約 1 時間ごとに記録）", "บันทึกล่าสุด: {checked_at} (หากไม่มีเหตุการณ์จะบันทึกประมาณชั่วโมงละครั้ง)", "최근 기록: {checked_at}(이벤트가 없으면 약 1시간마다 기록)"],
   "notifications.last_sent": ["最近一次發送：", "Last sent: ", "最新の送信：", "ส่งล่าสุด: ", "최근 발송: "],

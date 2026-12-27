@@ -1,5 +1,6 @@
 // 2.0 第二階段：LINE 首次註冊、認領、本人資料、帳號連結主檔與解除 LINE。全部使用合成資料。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
@@ -406,7 +407,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   for (const value of ['', undefined, 'other-version']) { env.RP_PRIVACY_NOTICE = value; assert.equal(await g.line('U-g'), '/home?line=registration_closed'); }
   const h = browser();
   await h.login('member-b', 'abcd1234'); // 既有帳號的登入不受影響
-  assert.deepEqual(await h.json('/api/me/privacy', 200), { notice: null, acknowledged_at: null }, '草案不提供給隊員');
+  assert.deepEqual(await h.json('/api/me/privacy', 200), { notice: null, acknowledged_at: null, updates: [] }, '草案不提供給隊員');
   await h.json('/api/me/privacy', 409, { version: privacyVersion });
   assert.equal(await browser().line('U-b'), '/home', '既有帳號的 LINE 登入不受影響');
   env.RP_PRIVACY_NOTICE = privacyVersion;
@@ -527,6 +528,31 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   assert.equal((await staff.json('/api/me/privacy', 200, { version: privacyVersion })).acknowledged_at, first.acknowledged_at);
   await staff.json('/api/me/privacy', 400, { version: 'old' });
   assert.equal(row("SELECT count(*) n FROM audit_log WHERE action='privacy.acknowledged'").n, 1);
+
+  // 告知改版：小修改自動算看過；列在 privacyUpdates 的，只有在那之前確認過的人看得到改了什麼，連結直接到那一段。
+  const [member] = db.prepare("SELECT a.id,a.username FROM accounts a WHERE a.username='member-a'").all();
+  db.prepare('UPDATE accounts SET active=1 WHERE id=?').run(member.id); // 前面的測試停用過
+  const token = 'c'.repeat(64);
+  db.prepare('INSERT INTO sessions VALUES(?,?,(SELECT auth_version FROM accounts WHERE id=?),?)').run(createHash('sha256').update(token).digest('hex'), member.id, member.id, Date.now() + 600000);
+  const ask = async (path, body) => (await worker.fetch(new Request('https://test.example' + path, { method: body ? 'POST' : 'GET', headers: { Cookie: '__Host-rp_session=' + token, ...(body ? { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' } : {}) }, body: body && JSON.stringify(body) }), env)).json();
+  const reminded = async () => (await ask('/api/me/reminders')).reminders.find(item => item.key === 'privacy');
+  const confirmed = (version, at) => { db.prepare('DELETE FROM privacy_acknowledgements WHERE account_id=?').run(member.id); if (version) db.prepare("INSERT INTO privacy_acknowledgements(account_id,version,language,acknowledged_at) VALUES (?,?,'zh-TW',?)").run(member.id, version, at); };
+  confirmed('old-minor', '2099-01-01T00:00:00.000Z');
+  assert.deepEqual([await reminded(), (await ask('/api/me/privacy')).acknowledged_at], [undefined, '2099-01-01T00:00:00.000Z'], '只換版本代號時不提醒、不必再確認');
+  confirmed(null);
+  assert.equal(await reminded(), undefined, '從沒確認過的不算有更新');
+  confirmed('2026-12-27g', '2026-12-27T10:00:00.000Z');
+  const notice = await reminded();
+  assert.match(notice.items[0], /意見信箱.*AI/);
+  assert.equal(notice.action.url, '/members?part=privacy');
+  assert.deepEqual((await ask('/api/me/privacy')).updates, notice.items);
+  const settled = await ask('/api/me/privacy', { version: privacyVersion });
+  assert.deepEqual([settled.updates, Boolean(settled.acknowledged_at), await reminded()], [[], true, undefined], '看過就不再提醒');
+
+  // 有人註冊時只通知超管，連結直接打開那個帳號。
+  const told = db.prepare("SELECT n.title,n.body,n.target_url,a.role FROM notifications n JOIN accounts a ON a.id=n.account_id WHERE n.type='member.registered'").all();
+  assert.ok(told.length && told.every(item => item.role === 'super'));
+  assert.ok(told.some(item => item.target_url === '/central?admin=accounts&account=' + member.id && item.body.startsWith('新隊員')), JSON.stringify(told));
 }
 {
   // 設定新密碼的第二格：只在畫面比對，不一樣就不送出，改成一致後提示馬上收掉。

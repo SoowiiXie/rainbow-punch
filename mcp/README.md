@@ -17,6 +17,7 @@
 - **Muse**：在聊天裡請它新增自訂連接器。若表單要求「用戶端編號」，對 `/oauth/register` 註冊 `https://agent.meta.ai/api/hatch/oauth/callback` 與 `https://muse.ai/api/hatch/oauth/callback` 取得（不是秘密）。它的 Python 程式會被 Cloudflare 擋（error 1010），要加固定的 User-Agent。Meta 預設會用互動內容改善 AI，**連接前先到 Muse 的「設定 → Data controls」關掉「Help improve our AI models」**（Meta 說明關閉後也適用先前的互動）。
 - 還沒有幹部權限的帳號打開 `/connect`，會看到自己的登入帳號和要告訴誰（`needStaff()`），不顯示步驟。
 - 「可以這樣問」第一句（`connect.try_basic`）所有幹部都能用，用來確認有連上；其他依本人權限顯示（`aiTries`），一類一段收合，句子在 `i18n/connect.json` 的 `connect.try_*`，一行一句，點了就複製。
+- **找不到隊員時**：`site_query` 的 `members` 會附字面相近的（`similar`）與其他啟用中隊員的暱稱（`others`），像「大比」登記成 Bigbe 這種字面不像的由 AI 判斷，並先問使用者是不是（阿水 12/28）。
 - **圖片**：工具不收檔案，AI 只能看圖後代為操作，不能上傳附件；「連接 AI」頁已寫明，並提醒核對結果（阿水 12/27）。
 - **查詢次數**：免費方案每次請求最多 50 個 D1 查詢，工具不要逐筆查；一次多天、多人的用一句查完，或用 `meteredDb()` 分批。
 - **參數與錯誤**：用不到的參數一律退回，不默默忽略；錯誤訊息要列出可用的選項或欄位，讓 AI 自己改對。版本衝突（409）另附 `hint` 請它重新查詢。

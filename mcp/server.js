@@ -202,6 +202,17 @@ async function siteMcpMemberNotices(db, args, actor) {
     .map(notice => ({ ...notice, pinned: Boolean(notice.pinned) })), args);
 }
 
+// 找不到人時的模糊搜尋：字面相近的排前面；完全不像的（大比／Bigbe）程式比不出來，把其他人的暱稱也給 AI 判斷，再由使用者確認。
+const mcpNameParts = text => { const name = [...normalizeName(text).toLowerCase()]; return new Set([...name.filter(letter => /\p{Script=Han}/u.test(letter)), ...name.slice(1).map((letter, index) => name[index] + letter)]); };
+async function mcpSimilarMembers(db, wanted) {
+  const parts = mcpNameParts(wanted);
+  const { results } = await sql(db, 'SELECT serial_no,nickname,name FROM dispatch_members WHERE active=1 ORDER BY serial_no LIMIT 300').all();
+  const scored = results.map(row => { const label = row.nickname || row.name, own = mcpNameParts(label); return { text: '#' + String(row.serial_no).padStart(3, '0') + ' ' + label, score: [...parts].filter(part => own.has(part)).length / Math.max(1, Math.min(parts.size, own.size)) }; }).sort((a, b) => b.score - a.score);
+  const similar = scored.filter(row => row.score >= .3).slice(0, 8);
+  return { hint: '沒有完全符合的隊員。similar 是字面相近的，others 是其他啟用中隊員的暱稱；使用者說的可能是別名、諧音或中英文不同寫法（例如「大比」可能是 Bigbe）。挑出最可能的一兩位，先問使用者是不是，同意後用編號再查；都不像就說找不到，不要自己認定。',
+    similar: similar.map(row => row.text), others: scored.filter(row => !similar.includes(row)).map(row => row.text) };
+}
+
 async function siteMcpQuery(env, args, actor) {
   const db = env.DB;
   mcpFields(args, mcpQueryFields[args.section]);
@@ -247,8 +258,11 @@ async function siteMcpQuery(env, args, actor) {
   const manager = can(actor, 'member_management');
   requireValue(manager || !['registered','unregistered'].includes(args.status), 403, '需要隊員管理權限才能查誰還沒註冊。');
   const registered = 'EXISTS (SELECT 1 FROM accounts a WHERE a.member_id=dispatch_members.id)';
-  if (section === 'members') return { privacy: mcpPrivacyNote, ...await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
-    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) })) };
+  if (section === 'members') {
+    const page = await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
+    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
+    return { privacy: mcpPrivacyNote, ...page, ...(args.name && !page.items.length && !args.offset ? await mcpSimilarMembers(db, args.name) : {}) };
+  }
   if (section === 'practices') return mcpRows(db, { select:'SELECT *,' + practiceCancelled('dispatch_practices.date') + ' AS cancelled FROM dispatch_practices', order:'date DESC,starts,id' }, args,
     [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')], row => ({ ...row, cancelled:Boolean(row.cancelled) }));
   if (section === 'snapshots') {
