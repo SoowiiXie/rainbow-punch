@@ -104,17 +104,22 @@ npm run build && npm test   # 需 Node.js 24 與 Bash；全部使用合成資料
 
 ## 團隊與歷史 Team
 
-| 資訊組 | GitHub | 負責 |
+**3.0 以前都由阿水獨立完成**，搭配多個 AI 協作：
+
+| 版本 | 重點 | AI 協作 |
+|---|---|---|
+| 1.0 | 排船、賽事報名、繳費與 LINE Bot，2026/12/22 封存並發布展示站 | GPT 主導架構、排船與財務，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與 |
+| 2.0 | 重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯 | GPT 規劃、Claude 開發 |
+| 3.0 | 幹部可以用自己的 AI 操作隊務 | Claude 規劃與開發，GPT 參與 |
+
+**之後由資訊組分工維護**：
+
+| 成員 | GitHub | 負責 |
 |---|---|---|
 | 阿水 | [@SoowiiXie](https://github.com/SoowiiXie) | 站主、架構、帳號、隊員、LINE、通知 |
 | Tom | [@chunyaocheng](https://github.com/chunyaocheng) | 財務 |
 | 陳龍 | [@AlvinLiang0310](https://github.com/AlvinLiang0310) | 訓練、排船、賽事、行事曆 |
 | 子賢 | [@kyletseng9681-alt](https://github.com/kyletseng9681-alt) | 行政、公告、活動、前端 |
-
-- **3.0 以前都由阿水獨立完成**，搭配以下 AI 協作。
-- **1.0 的 AI 協作**：ChatGPT（GPT）主導系統架構、排船與財務，Muse 主導賽事報名與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 共同參與。
-- **2.0 的 AI 協作**：GPT 規劃、Claude 開發。
-- **歷程**：1.0 於 2026/12/22 封存並發布展示站；2.0 重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯。
 
 ## 授權 License
 
