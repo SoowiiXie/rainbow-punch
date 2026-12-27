@@ -726,6 +726,10 @@ assert.deepEqual([paths.filter(path => !settled.includes(path)), settled.filter(
 const everyone = (await names('plain')).flatMap(tool => (tool.inputSchema.properties.section?.enum ?? []).map(section => tool.name + '.' + section));
 assert.deepEqual(Object.values(readable).filter(target => !everyone.includes(target)), [], '沒有任何功能權限的幹部也要查得到');
 
+// 不給 AI 的事，「連接 AI」頁也要寫原因，幹部才不會以為是壞掉或還沒做。
+const connectPage = readFileSync(new URL('mcp/connect-client.js', root), 'utf8');
+for (const key of ['private_data', 'site_submission', 'site_payment']) assert.ok(connectPage.includes("t('connect." + key + "')"), key);
+
 // ---- 到期、換發、外流與失效 ----
 const refresh = (token, extra = {}) => form('/oauth/token', { grant_type: 'refresh_token', refresh_token: token, client_id: client.client_id, ...extra });
 shift += 61 * 60000;

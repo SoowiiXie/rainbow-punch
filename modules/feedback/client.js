@@ -10,6 +10,7 @@
   function showForm() {
     root.innerHTML = `<section class="admin-card"><form class="admin-form"><label>${t('feedback.label')}<textarea name="text" rows="8" maxlength="${limit}" required></textarea></label>
 <p class="feedback-count"><small data-count></small></p>
+<p class="feedback-note"><small>${t('feedback.ai_note')}</small></p>
 <fieldset><legend>${t('feedback.how')}</legend>${choice('anonymous', t('feedback.anonymous'), t('feedback.anonymous_text'))}${choice('named', t('feedback.named'), t('feedback.named_text'))}</fieldset>
 <p class="feedback-status" data-status role="status" aria-live="polite"></p><div class="admin-actions"><button>${t('feedback.send')}</button></div></form></section>`;
     const form = root.querySelector('form'), button = form.querySelector('button'), status = form.querySelector('[data-status]');

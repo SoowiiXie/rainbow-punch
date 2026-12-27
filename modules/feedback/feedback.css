@@ -3,4 +3,4 @@
 .feedback-page .feedback-choice{display:grid;grid-template-columns:auto 1fr;gap:.8rem;align-items:start;padding:.9rem 1rem;border:2px solid #c9d3dc;border-radius:.7rem;font-weight:400;cursor:pointer}
 .feedback-choice input{width:1.35rem;height:1.35rem;margin:.15rem 0 0;accent-color:var(--deep)}.feedback-choice span{display:grid;gap:.2rem}.feedback-choice strong{font-size:1.08rem}
 .feedback-page .feedback-choice:has(:checked){border-color:var(--deep);background:#e6f0f9}.feedback-choice:focus-within{outline:3px solid #0055c7;outline-offset:2px}
-.feedback-page textarea{width:100%;min-height:11rem;resize:vertical}.feedback-count{margin:0;text-align:end}.feedback-status{margin:0;color:#a8342e;font-weight:700}.feedback-status:empty{display:none}
+.feedback-page textarea{width:100%;min-height:11rem;resize:vertical}.feedback-count,.feedback-note{margin:0}.feedback-count{text-align:end}.feedback-status{margin:0;color:#a8342e;font-weight:700}.feedback-status:empty{display:none}

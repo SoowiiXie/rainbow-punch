@@ -59,7 +59,7 @@ ${guide('ChatGPT', t('connect.chatgpt_note'), steps(t('connect.chatgpt_steps', {
 ${guide('Muse', t('connect.muse_note'), steps(t('connect.muse_steps', { code: museInvite, invite: copy('invite', t('connect.muse_copy_invite'), 'subtle'), prompt: copy('prompt', t('connect.muse_copy_prompt')), id: copy('museId', t('connect.muse_copy_id')) })) + shot('muse', 720, 980, t('connect.muse_shot')))}
 ${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`)}</section>`;
     const uses = `<section class="admin-card connect-try"><h2>${t('connect.try')}</h2><p>${t('connect.try_note')}</p><h3>${examples.basic[0]}</h3>${lines('basic')}${tries.map(example).join('')}</section>
-<section class="admin-card"><h2>${t('connect.private_title')}</h2><p>${t('connect.private_data')}</p></section>
+<section class="admin-card"><h2>${t('connect.private_title')}</h2><ul class="connect-list"><li>${t('connect.private_data')}</li><li>${t('connect.site_submission')}</li><li>${t('connect.site_payment')}</li></ul></section>
 <section class="admin-card"><h2>${t('connect.images')}</h2><ul class="connect-list">${t('connect.images_text').split('\n').map(line => `<li>${line}</li>`).join('')}</ul></section>`;
     // 已經連好的人先看到自己的連線和範例句，連接步驟放最後。
     root.innerHTML = connections.length ? mine + uses + how : how + uses;

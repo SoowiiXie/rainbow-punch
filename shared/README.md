@@ -13,3 +13,16 @@
 - scripts/source-manifest.json 決定組裝順序，同一 bundle 共用作用域，不直接在 dist 改程式。公開 URL 不變。
 - 共用改動影響多項功能，至少 npm run build && npm run validate，並依影響範圍執行既有測試。
 - i18n.js、i18n-core.js、i18n-client.js：多語系；用法與維護見 [docs/i18n.md](../docs/i18n.md)。語系選單在 layout.js 的 `languageMenu()`、`languageLinks()`。
+
+## 前端刻意這樣做的
+
+不是漏掉，也不是還沒做。要改先看原因；只影響單一功能的寫在該模組 README。
+
+| 做法 | 原因 |
+|---|---|
+| 後台操作結果在畫面外時用浮動提示（`message()` → `adminToast()`），**不要改成捲到結果位置** | 2026/12/27 改成捲動後，點名每點一人就被帶回最上面。`npm run test:site` 會擋 |
+| 打開、返回單一活動、賽事、賽季、練習日時從頂端看起（`admin-router.js` 結尾的清單） | 從長清單點進去時會停在原本的位置，看不到標題。在名單裡登記、儲存不放進這份清單 |
+| 名單先顯示狀態與常用操作，其他收進「展開」 | 58 人的點名、17 人的賽事名單全部攤開要滑一萬多像素。新增欄位時放進收合區 |
+| 收合標題寫出缺什麼；缺的那一段自動展開，不標「選填」 | 必填欄位藏在「選填」裡，隊員找不到 |
+| 只有淺色，沒有深色模式（`color-scheme: light`） | 還沒有人決定要做，不是阿水否決。顏色、插圖與照片遮罩都照淺色配，要做就整站一起，不要單頁加 |
+| Service Worker 不快取、不能離線看 | 部署後立即用新版，見 [service-worker.js](../modules/notifications/service-worker.js) |

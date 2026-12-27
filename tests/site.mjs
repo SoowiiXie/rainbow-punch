@@ -1,4 +1,5 @@
 // 公開首頁、共用頁首頁尾、公告顯示範圍，以及競選主題移除後的相容行為。
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -127,6 +128,21 @@ for (const role of ['admin', 'super']) {
   fixture.prepare('INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES(?,?,?,?,1,?,0)').run(role, role, role, role, 'fixture');
   fixture.prepare('INSERT INTO sessions VALUES(?,?,0,?)').run(createHash('sha256').update(token).digest('hex'), role, Date.now() + 60000);
   assert.equal((await request('/api/admin/theme', { headers: { Cookie: '__Host-rp_session=' + token } })).status, 404);
+}
+{
+  // 後台操作結果在畫面外時只用浮動提示，不捲動頁面：點名每點一人不能被帶回最上面（shared/README.md「前端刻意這樣做的」）。
+  const core = readFileSync(new URL('../shared/admin-core.js', import.meta.url), 'utf8');
+  const source = core.slice(core.indexOf('function message('), core.indexOf('function passwordInput('));
+  const toasts = [], scrolled = [];
+  const moved = () => scrolled.push(1);
+  const status = top => ({ isConnected: true, scrollIntoView: moved, focus: moved, getBoundingClientRect: () => ({ top, bottom: top + 40 }) });
+  const page = vm.createContext({ innerHeight: 800, scrollTo: moved, inlineStatus() {}, clearTimeout() {}, setTimeout() {},
+    document: { querySelector: () => null, createElement: () => ({ dataset: {}, setAttribute() {} }), body: { append: toast => toasts.push(toast.textContent) } } });
+  vm.runInContext(source, page);
+  page.message('已儲存', false, status(-3000));
+  assert.deepEqual([toasts, scrolled], [['已儲存'], []]);
+  page.message('已儲存', false, status(100));
+  assert.equal(toasts.length, 1, '看得到結果時不重複提示');
 }
 console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、競選主題移除與舊資料相容、隊徽與協作署名。');
 
