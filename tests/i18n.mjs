@@ -214,14 +214,14 @@ for (const code of others) {
 }
 
 // ---- LINE Bot 與 MCP 契約：不受語言 Cookie 影響 ----
-const body = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source: { type: 'user', userId: 'U-one' }, message: { type: 'text', text: '我的繳費' } }] });
+const body = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source: { type: 'user', userId: 'U-one' }, message: { type: 'text', text: '我的綁定' } }] });
 const say = async language => {
   replies = [];
   await worker.fetch(new Request('https://test.invalid/line/webhook', { method: 'POST', body, headers: { Cookie: 'rp_lang=' + language, 'x-line-signature': createHmac('sha256', 'synthetic').update(body).digest('base64') } }), env);
   return JSON.stringify(replies);
 };
 const chinese = await say('zh-TW');
-assert.match(chinese, /繳/);
+assert.match(chinese, /綁定/);
 assert.equal(await say('en'), chinese);
 assert.doesNotMatch(chinese, /[a-z]+\.[a-z]+_[a-z_]+"/, '不會出現翻譯代號');
 

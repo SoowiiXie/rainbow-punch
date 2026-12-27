@@ -57,7 +57,7 @@
 - 公告：首頁五則、其餘在 `/notices`；新增時預設顯示並通知、不自動下架。
 - 划船路線：不串 Strava、不限河道範圍，同一趟任何隊員都能取代。真實軌跡檔不得放進 Repository。
 - 抽早餐名單寫在程式，不存資料庫。Grinder 限 18 歲以上，重看與退出不限次數。
-- LINE Bot 縮小範圍進行中（阿水 12/27 同意）：只減少隊員查詢，群組點名一律保留。第一批（說明卡片、新圖文選單）已完成；**等阿水通知選單已換好**，再刪舊指令，範圍見 [line](../modules/line/README.md)。
+- LINE Bot 已縮小範圍（阿水 12/27）：個人查詢與修改改到網站，群組點名一律保留，見 [line](../modules/line/README.md)。
 
 **介面**
 - 非隊務功能都在個人選單「小工具」，不放首頁或固定選單；日後的成就系統排在划船路線下面。
@@ -134,7 +134,7 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 | 賽事名單、必要資料、送件狀態 | [races](../modules/races/README.md#報名前檢查與送件7-115) | `race_*` | `/api/me/races` | `/api/admin/races/*` |
 
 - **成就系統**：可使用划船路線的里程，資料與找到船上隊員的方式見 [routes 的「給成就系統」](../modules/routes/README.md#給成就系統)。
-- **共用函式**：`practiceCandidates()`（排船候選）、`practiceBoatRoster()`（應到名單）、`markAttendance()`（網站與 LINE 點名共用寫入）、`memberSeasonAttendance()`、`memberTrainingDays()`、`memberPublications()`、`calendarProviders`、`saveRaceRoster()`（名單唯一寫入入口）。
+- **共用函式**：`practiceCandidates()`（排船候選）、`practiceBoatRoster()`（應到名單）、`markAttendance()`（網站與 LINE 點名共用寫入）、`memberTrainingDays()`、`memberPublications()`、`calendarProviders`、`saveRaceRoster()`（名單唯一寫入入口）。
 - **可直接修改**：上列模組的畫面、文字、篩選、後台操作與測試；行事曆的顯示方式。
 - **先協調**：`trainingAttendanceForFinance()` 的欄位與 `seasonFeeSync()` 的呼叫（Tom）；出席率公式與請假是否扣除（隊長）；同船可見範圍、`training`／`dispatch` 權限（阿水）；LINE 點名指令（阿水）；活動與賽事名單的連動（子賢、阿水）。
 - **未完成**：賽季流程表、特殊計次課程、固定船隊、比賽排船與參賽資格、各賽事自訂必要文件與主辦單位格式匯出、中途入隊與請假扣除。沒有定案前不要寫成規則。

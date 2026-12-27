@@ -172,10 +172,6 @@ await markAttendance(db, account, { date: '2027-01-09', memberId, status: 'no_sh
 // 前端：另外載入 /attendance.js，把摘要放進指定元素。只顯示進行中賽季的即時出席率與 /attendance 連結
 void window.rpAttendance?.mount(root.querySelector('[data-home-attendance]'), { compact: true });
 // 或在 HTML 寫 <div data-my-attendance="compact"></div>，載入後自動顯示
-
-// 伺服器端要自己組畫面時：沒有進行中的賽季回傳 null
-const summary = await memberSeasonAttendance(db, memberId);
-// { season, days: { held, pending, cancelled }, present, extra, expected, no_show, excused, season_rate: { count, days, percent }, expected_rate, live, provisional }
 ```
 
 - 元件自己取資料、處理未登入與空狀態，不接受指定隊員；完整頁為 `/attendance`，目前由「練習意願」頁進入，導覽留 7-7 整理。

@@ -90,12 +90,6 @@ async function memberAttendanceStats(db, memberId, params) {
   return { ...attendancePeriodView(selection), linked: true, days: statistics.days, stats: statistics.of(memberId), live, history };
 }
 
-// 隊員首頁（7-7）使用：進行中賽季的本人摘要；沒有進行中的賽季時回傳 null。
-async function memberSeasonAttendance(db, memberId) {
-  const { seasons, period, days, stats, live } = await memberAttendanceStats(db, memberId, new URLSearchParams());
-  return period && { season: seasons.find(season => season.id === period.season_ids[0]), days, ...stats, live, provisional: true };
-}
-
 // 只要目前賽季的即時出席率：填寫意願的回應使用，畫面可立即更新。沒有進行中的賽季回傳 null。
 async function currentLiveAttendance(db, memberId) {
   const { period } = await attendancePeriod(db, new URLSearchParams());

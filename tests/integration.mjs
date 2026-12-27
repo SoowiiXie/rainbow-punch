@@ -78,7 +78,6 @@ const day = date => season.days.find(item => item.practice_date === date);
 const answer = (name, date, response, version = 0) => call(name, '/api/me/training/intentions', 200, { items: [{ day_id: day(date).id, response, version, note: '' }] }, 'PUT').catch(error => { throw new Error(name + error.message); });
 await answer('one', '2027-01-09', 'yes'); await answer('two', '2027-01-09', 'yes'); await answer('shore', '2027-01-09', 'no');
 assert.deepEqual([(await home('one')).next_practice.state, (await calendar('one')).find(item => item.date === '2027-01-09').timePending], ['pending', true]);
-assert.match(await say('我的練習', 'one'), /1\/9（六）[\s\S]*參加/);
 
 // ---- 排船 → 整船公布 → 只有同船看得到，各入口時間一致 ----
 const dispatch = '/api/admin/dispatch/';
@@ -94,8 +93,8 @@ for (const [name, boat, role] of [['one', '甲船', 'L1'], ['coach', '甲船', '
   const { next_practice: next } = await home(name);
   assert.deepEqual([next.state, next.starts, next.boat], ['published', '09:00', boat]);
   assert.deepEqual((await calendar(name)).filter(item => item.source === 'boat').map(item => [item.date, item.startsAt, item.location]), [['2027-01-09', '09:00', '百齡碼頭']]);
-  const text = await say('我的排船', name) + await say('我的行事曆', name) + await say('我的練習', name);
-  assert.match(text, new RegExp(boat)); assert.doesNotMatch(text, boat === '甲船' ? /乙船|大浪/ : /甲船|阿水|小海/);
+  const text = JSON.stringify([await calendar(name), next]);
+  assert.match(text, new RegExp(boat)); assert.doesNotMatch(text, boat === '甲船' ? /乙船/ : /甲船/);
   assert.equal(received(name, 'dispatch.published'), 1);
 }
 assert.deepEqual([(await call('shore', '/api/me/boats')).boats, received('shore', 'dispatch.published')], [[], 0]);
@@ -116,7 +115,6 @@ assert.match(await say('小海到了', 'coach', group), /已更正/);
 const stats = async name => (await call(name, '/api/me/training/stats')).stats;
 for (const name of ['one', 'two', 'three', 'coach']) {
   assert.deepEqual([(await stats(name)).present, (await stats(name)).season_rate.percent], [1, 100], name);
-  assert.match(await say('我的出席', name), /只看已完成的練習　100%（1／1 日）/);
 }
 assert.deepEqual([(await stats('shore')).present, (await stats('shore')).season_rate.percent, (await stats('shore')).expected_rate.percent], [0, 0, null]);
 assert.equal(db.prepare("SELECT count(*) n FROM audit_log WHERE action='training.attendance_corrected' AND target='2027-01-09'").get().n, 1);
@@ -145,7 +143,6 @@ db.exec("UPDATE member_profiles SET contact=NULL WHERE member_id='m1'"); // 舊�
 assert.ok((await home('one')).reminders.some(item => item.key === 'races' && /合成盃/.test(JSON.stringify(item))), '缺件提醒');
 assert.deepEqual((await calendar('one')).filter(item => ['activity', 'race'].includes(item.source)).map(item => item.title), ['春酒', '合成盃']);
 assert.equal((await calendar('two')).filter(item => ['activity', 'race'].includes(item.source)).length, 0, '未報名者的行事曆不顯示');
-assert.match(await say('我的活動', 'one'), /已報名 2 項/); assert.match(await say('我的賽事', 'one'), /合成盃/);
 await register('one', cup.id, 'declined', 1);
 assert.deepEqual([roster(), (await calendar('one')).some(item => item.title === '合成盃'), (await home('one')).reminders.some(item => item.key === 'races')], [[], false, false]);
 assert.deepEqual(db.prepare('SELECT previous_status,next_status FROM activity_registration_changes WHERE activity_id=? AND member_id=? ORDER BY id').all(cup.id, 'm1').map(item => ({ ...item })), [{ previous_status: null, next_status: 'joined' }, { previous_status: 'joined', next_status: 'declined' }]);
@@ -169,13 +166,13 @@ at('2027-01-16T09:00');
 assert.match(await say('阿水未到', 'coach', group), /訓練管理/, 'LINE 點名同時失去權限');
 await patch('three', { active: false });
 for (const path of ['/api/me', '/api/me/home', '/api/me/boats', '/api/me/calendar', '/api/notifications', '/api/fees']) await call('three', path, 401);
-for (const text of ['我的練習', '我的排船', '我的出席', '我的繳費']) assert.match(await say(text, 'three'), /帳號已停用/);
+assert.match(await say('我的綁定', 'three'), /帳號已停用/);
 db.prepare("UPDATE dispatch_members SET active=0,version=version+1 WHERE id='m5'").run();
 assert.equal((await call('shore', '/api/me')).member.active, false, '停用隊員仍可登入查看');
 await call('shore', '/api/me/activities/' + party.id + '/registration', 403, { status: 'joined', version: 0 }, 'PUT');
 at('2027-01-31T12:00'); await cron();
 assert.deepEqual(['one', 'two', 'three', 'shore'].map(name => received(name, 'activity.closing')), [0, 1, 0, 0], '已回覆者、停用帳號與停用隊員都不通知');
 db.exec("UPDATE account_line_logins SET line_sub='U-new' WHERE account_id='" + accountId('one') + "'");
-assert.match(await say('我的資料', 'one'), /還不認得你/); assert.match(await say('我的資料', 'new'), /阿水/);
+assert.match(await say('我的綁定', 'one'), /還不認得你/); assert.match(await say('我的綁定', 'new'), /阿水/);
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 console.log('通過：賽季至統計、活動與賽事的跨模組一致性，網站／行事曆／LINE／通知同步，以及停用、權限變更與改綁後的行為。');

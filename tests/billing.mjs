@@ -1,6 +1,5 @@
 // 2.0 第七階段 7-10：活動收費方案、報名與意願連動的應收、登記後的差額與取消、權限，以及首頁／繳費頁／LINE 金額一致。
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
@@ -27,9 +26,8 @@ const statement = (query, args = []) => {
 const batch = statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
 const objects = new Map();
 const ATTACHMENTS = { put: async (key, value) => { objects.set(key, value); }, get: async key => objects.has(key) ? { body: objects.get(key) } : null, delete: async key => { objects.delete(key); } };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, LINE_CHANNEL_SECRET: 'synthetic', LINE_CHANNEL_ACCESS_TOKEN: 'synthetic', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
-let replies = [];
-globalThis.fetch = async (url, init) => { assert.equal(String(url), 'https://api.line.me/v2/bot/message/reply'); replies.push(...JSON.parse(init.body).messages); return new Response('{}'); };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+globalThis.fetch = async url => assert.fail('不應連外：' + url);
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 for (let n = 1; n <= 6; n++) {
@@ -59,18 +57,11 @@ async function call(actor, path, status = 200, body, method = body === undefined
 }
 for (const name of Object.keys(people)) { await call(null, '/api/session', 200, { username: 'user-' + name, password: 'synthetic-pass' }); cookies[name] = cookies['#']; }
 db.exec('UPDATE sessions SET expires_at=9999999999999');
-async function line(name) {
-  const body = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source: { type: 'user', userId: 'U-' + name }, message: { type: 'text', text: '我的繳費' } }] });
-  replies = [];
-  await worker.fetch(new Request('https://test.invalid/line/webhook', { method: 'POST', body, headers: { 'x-line-signature': createHmac('sha256', 'synthetic').update(body).digest('base64') } }), env);
-  return JSON.stringify(replies);
-}
-// 同一位隊員在首頁、繳費頁、LINE 與提醒看到的待繳金額必須相同。
+// 同一位隊員在首頁、繳費頁與提醒看到的待繳金額必須相同。
 async function owed(name) {
-  const [home, fees, chat] = [await call(name, '/api/me/home'), await call(name, '/api/fees'), await line(name)];
+  const [home, fees] = [await call(name, '/api/me/home'), await call(name, '/api/fees')];
   assert.deepEqual(home.fees, fees.summary);
   assert.equal(fees.items.reduce((sum, item) => sum + item.due, 0), fees.summary.total);
-  if (fees.items.length) assert.match(chat, fees.summary.total ? new RegExp(fees.summary.count + ' 項待繳，共 NT\\$' + fees.summary.total + '[^0-9]') : /沒有待繳款項/);
   assert.equal(home.reminders.some(item => item.key === 'fees'), fees.summary.total > 0);
   return fees.summary.total;
 }
@@ -291,7 +282,6 @@ const after = await feeOf('four', '冬季 練習費');
 assert.deepEqual([await owed('four'), after.paid, after.due, after.adjusted, after.review], [200, true, 200, true, true]);
 assert.deepEqual(row(paidColumns.replace("'m1'", "'m4'"), practiceFee), practiceReceipt);
 await pay('four', practiceFee, 1000, 200, 409);
-assert.match(await line('four'), /補差額[\s\S]*尚差 NT\$200/);
 // 金額減少則不再待繳，溢繳交財務；財務標示已處理或更正金額後才清除標記
 await answer('four', { '2027-01-09': 'no', '2027-01-10': 'no' });
 assert.equal(await owed('four'), 0);

@@ -175,10 +175,8 @@ const bot = async (text, source) => {
   return JSON.stringify(replies);
 };
 const user = n => ({ type: 'user', userId: 'SYNTHETIC-U' + String(n).padStart(3, '0') });
-assert.match(await bot('我的資料', user(2)), /#004 模擬大海/);
-assert.match(await bot('我的繳費', user(2)), /1 項待繳/);
-assert.match(await bot('我的賽事', user(2)), /春季邀請賽[\s\S]*端午龍舟賽/);
-assert.match(await bot('我的資料', user(11)), /帳號已停用/);
+assert.match(await bot('我的綁定', user(2)), /#004 模擬大海/);
+assert.match(await bot('我的綁定', user(11)), /帳號已停用/);
 assert.match(await bot('公告', user(3)), /幹部公告/);
 assert.doesNotMatch(await bot('公告', { ...user(3), type: 'group', groupId: 'G' }), /幹部公告|隊內公告/);
 

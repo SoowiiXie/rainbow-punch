@@ -10,11 +10,11 @@
   - 每人上限是同一商品所有尺寸合計。已登記繳費後改數量，沿用「標記待財務處理」，不自動退款。
 - 指定應繳／自願報名、個別金額、實際繳款金額與轉帳末五碼；公開送出必須證明且同項目同隊員重新上傳取代。已登記不等於實收對帳完成；後台需要 finance 權限。
 - `/api/fees` 須登入，隊員取自帳號的 member_id，不提供隊員清單、不接受編號；停用隊員只能查看。收費連結只帶項目（`/fees?fee=`），未登入時登入後會回到同一項目。
-- `memberFees()`：本人項目查詢，網站、首頁提醒與 LINE Bot 共用；`feeDue()` 是唯一的待繳金額計算，`feeOwed()` 為是否待繳。
+- `memberFees()`：本人項目查詢，網站與首頁提醒共用；`feeDue()` 是唯一的待繳金額計算，`feeOwed()` 為是否待繳。
 - `feeSummary()`：隊員首頁的未繳筆數與合計，規則同 `feeOwed()`。
 - `feeReminder()`：隊員首頁的待繳提醒，只列啟用中、應繳且未登記、金額大於 0 的本人項目；自願報名不算欠費。
 - 未登記變成已登記時，本人會收到站內通知（`feeRegisteredNotice()`）；文字註明登記不代表財務已核對入帳。
-- LINE 我的繳費、MCP fee_query / fee_manage 使用受限查詢介面，不傳附件。測試 npm run test:fees。
+- MCP fee_query / fee_manage 使用受限查詢介面，不傳附件。測試 npm run test:fees。
 - 業務規劃：[繳費規劃](../../docs/archive/fee-management-plan.md)；AI 圖片識別尚未實作，不屬本次重構。
 
 ## 自動應收（7-10，`0037`）
@@ -39,7 +39,7 @@ flowchart LR
   S2 --> W
   W --> H[("fee_entry_changes<br/>異動紀錄")]
   W --> R[("fee_entries<br/>應收")]
-  R --> M["memberFees() / feeDue()"] --> V["隊員首頁、繳費頁、LINE Bot、提醒"]
+  R --> M["memberFees() / feeDue()"] --> V["隊員首頁、繳費頁、提醒"]
 ```
 
 - `feeSyncWrites()` 是自動應收的**唯一寫入入口**，附在報名或意願的同一個 D1 交易最後，依「寫入後的狀態」重新推導。重送、同時操作或重跑都不會重複計費，金額沒變就什麼都不寫。

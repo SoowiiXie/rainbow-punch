@@ -41,8 +41,8 @@ async function selfView(db, account) {
     member: { ...row, active: Boolean(row.active), photo: file('athlete'), id_front: file('id_front'), id_back: file('id_back'), race_data: raceData } };
 }
 
-// 本人更新的唯一入口：網站與 LINE Bot 共用驗證、版本檢查與稽核。source 只用來在稽核標示來源。
-async function writeSelf(db, account, body, source) {
+// 本人更新的唯一入口：驗證、版本檢查與稽核。
+async function writeSelf(db, account, body) {
   const memberId = requireMemberId(account);
   const { member_version, profile_version, ...changes } = body;
   requireValue(Object.keys(changes).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('members.some_these_fields_cant_changed_by'));
@@ -66,7 +66,7 @@ async function writeSelf(db, account, body, source) {
     : profileUpsert(db, memberId, profile, now, guard, bindings));
   // 稽核只記欄位名稱，不記內容。
   writes.push(sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,'member.self_updated',?,? WHERE changes()=1",
-    account.username, now, memberId, JSON.stringify({ fields: Object.keys(changes), ...(source ? { source } : {}) })));
+    account.username, now, memberId, JSON.stringify({ fields: Object.keys(changes) })));
   const results = await db.batch(writes);
   if (blanks && results[0].meta.changes !== 1) await requireNoPendingRace(db, memberId);
   requireValue(results[0].meta.changes === 1, 409, msg('members.details_were_updated_somewhere_else_refresh'));

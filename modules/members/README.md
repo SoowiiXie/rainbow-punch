@@ -7,7 +7,7 @@
 - /api/admin/member-profiles/*、/api/admin/dispatch/member、/api/admin/dispatch/members/import。相依 races、dispatch、fees、line。
 - 測試 npm run test:races、npm run test:dispatch、npm run test:line、npm run test:portal。正式個資的可見範圍及保留方式依站主會議決議。
 - `dispatch_members` 是全站共用隊員主檔；可沒有登入帳號。2.0 起帳號以 `accounts.member_id` 對應（見 [auth](../../auth/README.md)），已連結帳號的主檔不可刪除。
-- self.js：本人資料 `GET/PATCH /api/me`、`/api/me/photo`。隊員主鍵一律取自 session；只寫有送出的欄位，版本衝突回 409；稽核 `member.self_updated` 只記欄位名稱。讀寫為 `selfView()`、`writeSelf()`，LINE Bot 也用同一份。client.js 為上述頁面的前端（輸出 /members.js），一律登入後才向 API 取資料。
+- self.js：本人資料 `GET/PATCH /api/me`、`/api/me/photo`。隊員主鍵一律取自 session；只寫有送出的欄位，版本衝突回 409；稽核 `member.self_updated` 只記欄位名稱。讀寫為 `selfView()`、`writeSelf()`。client.js 為上述頁面的前端（輸出 /members.js），一律登入後才向 API 取資料。
 - privacy.js：`raceCollects`，證號、地址、證件正反面是否為參賽必填，目前都是 true。見[下方](#註冊欄位賽務資料保留與清除7-1150038)。
 - privacy-notice.js：個資告知版本、確認紀錄與註冊限制，見 [auth](../../auth/README.md#個資告知與註冊限制rc10041)；文字在 `i18n/privacy.json`。
 - claims.js：`POST/DELETE /api/admin/member-profiles/:id/claim`（僅超管）與 /claim/<token>。連結預設 7 天、一次性、只存雜湊；開啟不消耗，完成註冊才標記使用。

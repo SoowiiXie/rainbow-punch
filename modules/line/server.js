@@ -37,14 +37,6 @@ function lineAccountProblem(account) {
   return null;
 }
 
-// 個人功能的共同入口：限私人聊天、限本人。run 收到已確認可用的帳號。
-async function lineSelf(env, event, label, path, run) {
-  if (!linePrivate(event)) return lineText('「' + label + '」只能在私人聊天使用，請點我的頭像另開聊天室，或到網站查看：' + lineSite(path));
-  const account = await lineAccount(env, event);
-  const problem = lineAccountProblem(account);
-  return problem ? lineText(problem) : run(account);
-}
-
 // ---- 公告 ----
 // 可見範圍由 visibleNotices() 依帳號判斷，與網站相同；群組沒有帳號，只會拿到公開公告。
 const lineNoticeLimit = 4;
@@ -120,38 +112,6 @@ async function lineWeather(env) {
   ...lineText('河道監控：' + lineSite('/river'))];
 }
 
-// ---- 我的船次 ----
-// 沿用網站的 memberPublications()：只有本人所在、目前已公布的船。只列時段、地點、船名與自己的位置；同船名單與體重請到網站看。
-const lineBoatLimit = 10;
-
-function lineParseDate(text) {
-  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-  const shift = days => new Date(Date.parse(today) + days * 86400000).toISOString().slice(0, 10);
-  if (text === '今天') return today;
-  if (text === '明天') return shift(1);
-  if (text === '後天') return shift(2);
-  const match = /^(?:(\d{4})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?$/.exec(text);
-  if (!match) return null;
-  const pad = value => String(value).padStart(2, '0');
-  let year = Number(match[1] || today.slice(0, 4));
-  let date = year + '-' + pad(match[2]) + '-' + pad(match[3]);
-  if (!match[1] && Date.parse(date) < Date.parse(today) - 180 * 86400000) date = (++year) + date.slice(4);
-  return dateOk(date) ? date : '';
-}
-
-const lineRoleLabel = role => role === 'coach' ? '教練' : role === 'helm' ? '舵手' : (role[0] === 'L' ? '左槳第 ' : '右槳第 ') + role.slice(1) + ' 排';
-const lineBoats = (env, event, argument) => lineSelf(env, event, '我的船次', '/dispatch', async account => {
-  const date = lineParseDate(argument);
-  if (date === '') return lineText('日期格式看不懂，請輸入例如：排船 12/25 或 排船 2026-12-25。');
-  if (argument && argument !== '自己' && !date) return lineText('只能查詢自己的船次。可傳「我的船次」或「排船 12/25」。');
-  const today = taipeiToday(timestamp());
-  const boats = await memberPublications(env.DB, account.member_id, date ?? today, date ?? dateAdd(today, boatRangeLimit));
-  const site = '同船名單與配重：' + lineSite('/dispatch' + (date ? '?date=' + date : ''));
-  if (!boats.length) return lineText((date ? dateLabel(date) + ' 沒有你的已公布船次。' : '目前沒有你的已公布船次。') + '\n' + site);
-  return lineText(['我的船次（' + boats.length + ' 艘）', ...boats.slice(0, lineBoatLimit).map(item => '・' + publicationLabel(item) + '\n　' + (item.cancelled ? '練習已取消' : boatRoles(item, account.member_id).map(lineRoleLabel).join('、'))),
-    ...(boats.length > lineBoatLimit ? ['其餘請到網站查看。'] : []), site].join('\n'));
-});
-
 const lineMemberLabel = member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || '隊員#' + formatSerial(member.serial_no));
 
 // LINE Login 使用：頭像只收 LINE 官方圖床網址，頁面 CSP 也只開放該網域。
@@ -175,7 +135,7 @@ function lineUnbind() {
 }
 
 async function lineBindingStatus(env, event) {
-  if (!linePrivate(event)) return lineSelf(env, event, '我的綁定', '/members');
+  if (!linePrivate(event)) return lineText('「我的綁定」只能在私人聊天使用，請點我的頭像另開聊天室，或到網站查看：' + lineSite('/members'));
   const account = await lineAccount(env, event);
   if (!account) return lineText('LINE 綁定：尚未完成\n' + lineAccountProblem(account));
   const member = account.member_id && await currentMember(env.DB, account);
@@ -184,86 +144,13 @@ async function lineBindingStatus(env, event) {
     problem ?? '隊員首頁：' + lineSite('/home')].join('\n'));
 }
 
-// ---- 我的資料 ----
-// 只顯示編號、暱稱、體重、槳側；證號、聯絡方式、緊急聯絡人與照片一律到網站處理。
-const lineInactiveNote = '（你的隊員狀態目前是停用，如需參加練習或賽事請聯絡幹部）';
-const lineMemberSummary = member => [lineMemberLabel(member), '體重：' + (member.weight == null ? '未填' : member.weight + ' kg'),
-  '槳側：' + (publicPreferenceLabels[member.preference] ?? member.preference), ...(member.active ? [] : [lineInactiveNote])].join('\n');
-
-const lineOwnMember = (env, event) => lineSelf(env, event, '我的資料', '/members', async account =>
-  lineText('我的資料\n' + lineMemberSummary((await selfView(env.DB, account)).member) + '\n\n修改可傳：改體重 65、改槳側 左、改暱稱 新暱稱\n完整資料：' + lineSite('/members') + '\n隊員首頁：' + lineSite('/home')));
-
-// 修改與網站共用 writeSelf()：相同的欄位規則、帳號狀態與版本檢查，稽核記在本人帳號並標示來源為 line。
-const lineEditLabels = { weight: '體重', preference: '槳側', nickname: '暱稱' };
-const lineEditMember = (env, event, field, raw) => lineSelf(env, event, '修改資料', '/members', async account => {
-  if (!raw) return lineText('請在指令後面加上新的內容，例如：改體重 65、改槳側 左、改暱稱 新暱稱。');
-  await rateLimit(env.DB, [['line-member:' + account.id, 30]]);
-  let value = raw;
-  if (field === 'weight') value = raw.replace(/\s*(?:公斤|kg)$/i, '');
-  if (field === 'preference') {
-    value = paddlePreference(raw === '尚未確定' ? '' : raw);
-    if (value === null) return lineText('槳側請輸入：左、右、均可、左>右、左<右，或「未設定」。');
-  }
-  const { member } = await selfView(env.DB, account);
-  try {
-    const updated = await writeSelf(env.DB, account, { [field]: value, member_version: member.member_version, profile_version: member.profile_version }, 'line');
-    return lineText('已更新' + lineEditLabels[field] + '。\n' + lineMemberSummary(updated.member));
-  } catch (error) {
-    if (error instanceof RequestError && error.status === 409) return lineText('資料剛被更新，請再傳一次指令。');
-    throw error;
-  }
-});
-
-// ---- 我的繳費 ----
-// 只讀，項目與待繳判斷沿用網站的 memberFees()、feeOwed()；不顯示實繳金額、繳款方式、末五碼、備註或證明。
-// 登記與上傳證明仍在網站完成。
-const lineFeeLimit = 10;
-const lineFees = (env, event) => lineSelf(env, event, '我的繳費', '/fees', async account => {
-  const me = await currentMember(env.DB, account);
-  // 只列前幾項，待繳的排前面，避免被已繳項目擠掉。
-  const items = (await memberFees(env.DB, me.id)).sort((a, b) => Number(feeOwed(b)) - Number(feeOwed(a)));
-  if (!items.length) return lineText(lineMemberLabel(me) + ' 目前沒有繳費項目。\n' + lineSite('/fees'));
-  const open = Boolean(me.active) && await feeRegistrationEnabled(env.DB);
-  const { count: owed, total } = feeTotals(items);
-  const summary = owed ? owed + ' 項待繳，共 NT$' + total : '沒有待繳款項';
-  const row = item => {
-    const register = !item.paid && open;
-    const [status, color] = item.paid && feeOwed(item) ? ['補差額', '#a8342e'] : item.paid ? ['✓ 已繳', '#276d4c'] : feeOwed(item) ? ['未繳', '#a8342e'] : [item.fee_kind === 'voluntary' ? '未登記' : '免繳', '#666666'];
-    return { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', ...(register ? { action: { type: 'uri', label: '登記繳費', uri: lineSite('/fees?fee=' + encodeURIComponent(item.id)) } } : {}),
-      contents: [
-        { type: 'box', layout: 'horizontal', contents: [
-          { type: 'text', text: item.name, wrap: true, flex: 4, size: 'sm', weight: 'bold' },
-          { type: 'text', text: status, flex: 1, size: 'sm', align: 'end', weight: 'bold', color }] },
-        { type: 'text', size: 'xs', color: '#666666', text: (item.fee_kind === 'voluntary' ? '自願・報名　' : '必繳　') + '應繳 NT$' + item.amount + (item.paid && feeOwed(item) ? '　尚差 NT$' + item.due + '，請聯絡財務' : '') + (register ? '　點此登記 ›' : '') }] };
-  };
-  const notes = [];
-  if (items.length > lineFeeLimit) notes.push('另有項目未列出，請至網頁查看。');
-  if (!me.active) notes.push(lineInactiveNote);
-  else if (!open) notes.push('目前尚未開放繳費登記。');
-  return [{ type: 'flex', altText: '我的繳費：' + summary, contents: { type: 'bubble', size: 'mega',
-    header: { type: 'box', layout: 'vertical', contents: [
-      { type: 'text', text: '我的繳費', weight: 'bold', size: 'lg' },
-      { type: 'text', text: lineMemberLabel(me) + '　' + summary, size: 'xs', color: '#666666' }] },
-    body: { type: 'box', layout: 'vertical', contents: [...items.slice(0, lineFeeLimit).map(row),
-      ...notes.map(text => ({ type: 'text', text, size: 'xs', color: '#666666', wrap: true, margin: 'lg' }))] },
-    footer: { type: 'box', layout: 'vertical', contents: [{ type: 'button', style: 'primary', height: 'sm', action: { type: 'uri', label: '開啟繳費網頁', uri: lineSite('/fees') } }] } } }];
-});
-
-// ---- 我的賽事與提醒 ----
-// 沿用網站的 ownRaces()、selfReminders()：只有缺件名稱，沒有內容；必填項目與網站相同（raceCollects）。
-const lineRaceLimit = 10;
-const lineRaces = (env, event) => lineSelf(env, event, '我的賽事', '/race-entry', async account => {
-  const races = await ownRaces(env.DB, account.member_id);
-  if (!races.length) return lineText('你目前沒有被選入的賽事。\n我的賽事與補件：' + lineSite('/race-entry'));
-  return lineText(['我的賽事（' + races.length + ' 場）', ...races.slice(0, lineRaceLimit).map(race => '・' + race.race_name + (race.group_name ? '（' + race.group_name + '）' : '') + '\n　' +
-    (race.submitted ? '✓ 已送件' : race.missing.length ? '尚缺：' + race.missing.join('、') : '✓ 資料已齊全')), ...(races.length > lineRaceLimit ? ['其餘請到網站查看。'] : []), '我的賽事與補件：' + lineSite('/race-entry')].join('\n'));
-});
-
-const lineReminders = (env, event) => lineSelf(env, event, '我的提醒', '/home', async account => {
-  const { reminders, incomplete } = await selfReminders(env.DB, account);
-  return lineText([...reminders.map(({ title, items, action }) => title + '\n' + items.map(item => '・' + item).join('\n') + '\n' + action.label + '：' + lineSite(action.url)),
-    ...(incomplete ? ['部分提醒暫時無法取得，請稍後再試。'] : reminders.length ? [] : ['目前沒有待辦事項。']), '隊員首頁：' + lineSite('/home')].join('\n\n'));
-});
+// ---- 已改到網站的查詢與修改 ----
+// 個人資料、練習、船次、繳費、賽事等只在網站查看與修改（阿水 2026/12/27）。私訊傳舊指令只回頁面連結，不查資料；群組不回應。
+const lineMoved = [
+  ['/training', /^(?:我的)?練習$/], ['/activities', /^(?:我的)?活動$/], ['/attendance', /^(?:(?:我的)?出席|出席率)$/], ['/calendar', /^(?:我的)?行事曆$/],
+  ['/dispatch', /^(?:我的排船|我的船次|排船)/], ['/fees', /^(?:(?:我的)?繳費|繳費狀態)$/], ['/race-entry', /^(?:我的)?(?:賽事|補件|缺件)$/], ['/home', /^(?:我的提醒|提醒|待辦)$/],
+  ['/members', /^(?:我的資料|個人資料|改體重|改槳側|改暱稱|查隊員|隊員)/],
+];
 
 // 抽早餐：名單與抽籤都在 modules/breakfast/places.js，不查資料庫、不記錄。「再抽一次」等於再傳一次指令，所以可能抽到同一間。
 const lineBreakfastCommand = '抽早餐';
@@ -320,23 +207,6 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
     lineHelpNote('點下面的按鈕，用 LINE 登入就能看。訓練幹部的群組點名請傳「點名說明」。')], lineHelpLinks([['我的資料', lineSite('/members')], ['我的繳費', lineSite('/fees')]])),
 ] } }];
 
-// 指令與參數之間通常要空一格；沒空格時，只有參數形式明確（日期、數字等）才接受，避免群組閒聊被誤觸發。
-function lineArgument(text, name, loose) {
-  if (!text.startsWith(name)) return undefined;
-  const rest = text.slice(name.length);
-  if (!rest) return '';
-  if (/^\s/.test(rest)) return rest.trim();
-  return loose?.test(rest) ? rest.trim() : undefined;
-}
-
-const lineLoose = {
-  dispatch: /^(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}[-/.月]\d{1,2}日?|今天|明天|後天|自己)$/,
-  bind: /^#?\d+\s*\S/,
-  weight: /^\d+(?:\.\d+)?\s*(?:kg|公斤)?$/i,
-  side: /^(?:左|右|均可|左>右|左<右|未設定|尚未確定|l|r|both|l>r|r>l)$/i,
-  member: /^#?\d+$/,
-};
-
 // 指令分派：只在被明確呼叫時回覆。回傳 LINE 訊息陣列；null 代表不回覆（群組一般聊天不插話）。
 async function lineCommand(raw, event, env) {
   const text = raw.normalize('NFKC').trim();
@@ -346,35 +216,15 @@ async function lineCommand(raw, event, env) {
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env, event);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
   if ([lineBreakfastCommand, '早餐吃什麼'].includes(command)) return lineBreakfast();
-  const privateChat = linePrivate(event);
-  if (command === '我的練習' || (command === '練習' && privateChat)) return linePractices(env, event);
-  if (command === '我的活動' || (command === '活動' && privateChat)) return lineActivities(env, event);
-  if (command === '我的出席' || (['出席', '出席率'].includes(command) && privateChat)) return lineAttendanceSummary(env, event);
-  if (command === '我的行事曆' || (command === '行事曆' && privateChat)) return lineCalendar(env, event);
-  for (const [name, field, loose] of [['改體重', 'weight', lineLoose.weight], ['改槳側', 'preference', lineLoose.side],
-    ['改暱稱', 'nickname', privateChat ? /^\S/ : null]]) {
-    const argument = lineArgument(text, name, loose);
-    if (argument !== undefined) return lineEditMember(env, event, field, argument);
-  }
+  const moved = linePrivate(event) && lineMoved.find(([, words]) => words.test(text));
+  if (moved) return lineText('請到網站查看：' + lineSite(moved[0]));
   const attendance = await lineAttendanceCommand(env, event, text);
   if (attendance !== undefined) return attendance;
   if (command === '解除綁定') return lineUnbind();
   if (['我的綁定', '綁定狀態'].includes(command)) return lineBindingStatus(env, event);
-  if (['我的繳費', '繳費狀態'].includes(command) || (command === '繳費' && privateChat)) return lineFees(env, event);
-  if (['我的賽事', '我的補件', '我的缺件'].includes(command) || (['賽事', '補件', '缺件'].includes(command) && privateChat)) return lineRaces(env, event);
-  if (command === '我的提醒' || (['提醒', '待辦'].includes(command) && privateChat)) return lineReminders(env, event);
-  if (['我的資料', '個人資料'].includes(command)) return lineOwnMember(env, event);
-  if (['我的排船', '我的船次'].includes(command)) return lineBoats(env, event, '');
-  const bind = lineArgument(text, '綁定', lineLoose.bind);
-  if (bind !== undefined) return lineBind(env, event);
-  const dispatch = lineArgument(text, '排船', lineLoose.dispatch);
-  if (dispatch !== undefined) return lineBoats(env, event, dispatch);
-  for (const name of ['查隊員', '隊員清單', '隊員']) {
-    const member = lineArgument(text, name, lineLoose.member);
-    if (member !== undefined) return lineOwnMember(env, event);
-  }
+  if (/^綁定(?:$|\s|#?\d+\s*\S)/.test(text)) return lineBind(env, event);
   // 私人聊天中，看不懂時給提示；群組一律不插話。
-  return privateChat ? [{ type: 'text', text: '不太懂這句話。傳「說明」可以看所有指令。' }] : null;
+  return linePrivate(event) ? [{ type: 'text', text: '不太懂這句話。傳「說明」可以看所有指令。' }] : null;
 }
 
 async function lineReply(env, replyToken, messages) {

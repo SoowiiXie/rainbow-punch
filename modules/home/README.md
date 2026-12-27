@@ -19,7 +19,7 @@
 | 天氣與河道監控入口 | [river](../river/README.md) 的 `riverForecastPlace()`、`riverDayForecast()` | 日期在預報範圍（含今天共 16 天）且地點對得上監控地點才顯示；有船看練習時段，否則看全天。首頁不載入攝影機。只顯示天氣、溫度與降雨，右側「現場」按鈕進河道監控。Open-Meteo 授權要求在天氣旁附來源連結，**不能拿掉** |
 | 待確認賽事 | `memberActivities()` | 開放報名中且本人未回覆。已報名但缺資料屬於待辦提醒，兩者分開 |
 | 未繳費用 | fees 的 `feeSummary()` | 使用 `feeDue()`，含活動與練習費的自動應收，首頁不自行計算；點擊進入 `/fees` 明細 |
-| 待辦提醒 | reminders.js 的 `selfReminders()` | 與 LINE Bot 相同；每種一行，沒有待辦就不顯示。未繳費用已在摘要小卡，不重複列。點「練習意願待填」以月曆的小視窗逐日填（`rp:answer` 事件），不換頁 |
+| 待辦提醒 | reminders.js 的 `selfReminders()` | 每種一行，沒有待辦就不顯示。未繳費用已在摘要小卡，不重複列。點「練習意願待填」以月曆的小視窗逐日填（`rp:answer` 事件），不換頁 |
 | 活動與繳費（圖卡） | `memberActivities()`、fees 的 `memberDues()` | 要參加或要繳的都在這裡，最多八張：幹部指定而本人未登記的應繳款項（例如隊費）最前，其次還沒回覆的活動，再來其他活動。活動與練習費的自動應收不另做圖卡。已取消的活動只有報名過才顯示 |
 | 隊內公告 | notices 的 `homeNotices()` | 只要知道的事。置頂在前的五則，點開是小視窗；API 只回五則與總數，其餘與已結束的在 [/notices](../notices/README.md)，總數大於 0 就顯示「查看全部公告」（阿水 2026/12/26 決定） |
 | 本週船次、行事曆、本季出席率 | `rpBoats`、`rpCalendar`、`rpAttendance` 的 `mount()` | 各元件自行取資料與處理空狀態 |

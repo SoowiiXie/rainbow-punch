@@ -12,7 +12,7 @@ const lineGroupEnabled = async (db, groupId) => Boolean(await sql(db, 'SELECT 1 
 // 稽核只留群組識別的末六碼。
 const lineGroupLabel = groupId => '…' + groupId.slice(-6);
 
-// 群組內的發話者。只供點名與群組設定使用；個人功能仍限私人聊天（lineSelf）。
+// 群組內的發話者。只供點名與群組設定使用。
 async function lineOperator(env, event) {
   if (!event.source?.userId) return null;
   const account = await sql(env.DB, 'SELECT ' + accountAccessFields + ' FROM account_line_logins l JOIN accounts a ON a.id=l.account_id WHERE l.line_sub=?', event.source.userId).first();

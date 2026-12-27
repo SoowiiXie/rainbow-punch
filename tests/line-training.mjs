@@ -1,4 +1,4 @@
-// 2.0 第七階段 7-8：LINE Bot 私訊查詢（練習、活動、出席、行事曆）與群組點名。合成事件與固定時鐘，不連 LINE。
+// 2.0 第七階段 7-8：LINE Bot 群組點名。合成事件與固定時鐘，不連 LINE。
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -179,36 +179,10 @@ assert.match(await say('停用全部點名', group('boss')), /請在私人聊天
 assert.match(await say('停用全部點名', dm('boss')), /已停用 2 個群組/);
 assert.equal(count("site_settings WHERE key GLOB 'line.*'"), 0);
 
-// ---- 私訊查詢 ----
-at('2027-01-09T07:30');
-db.exec(`UPDATE practice_days SET attendance_finalized_at='2027-01-08T00:00:00.000Z' WHERE id='${uuid(101)}'`);
-db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES (?,'m1','yes','t','t')").run(uuid(103));
-db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,note,responded_at,updated_at) VALUES (?,'m2','no','別人的備註','t','t')").run(uuid(104));
-const activity = (n, title, date, status = 'published') => db.prepare("INSERT INTO activities(id,kind,title,venue,start_date,status,cancelled_at,registration_closes_at,created_at,updated_at) VALUES (?,'general',?,'集合地點',?,?,?,'2027-02-01T00:00:00.000Z','t','t')").run(uuid(200 + n), title, date, status, status === 'cancelled' ? 't' : null);
-activity(1, '春酒', '2027-01-20'); activity(2, '路跑', '2027-01-22'); activity(3, '草稿活動', '2027-01-23', 'draft'); activity(4, '舊活動', '2027-01-02');
-db.prepare("INSERT INTO activity_registrations(activity_id,member_id,status,responded_at,updated_at) VALUES (?,'m1','joined','t','t')").run(uuid(201));
-const queries = { 我的練習: ['/training', '練習'], 我的活動: ['/activities', '活動'], 我的出席: ['/attendance', '出席'], 我的行事曆: ['/calendar', '行事曆'] };
-for (const [command, [path, short]] of Object.entries(queries)) {
-  for (const [name, reason] of [['unknown', /還不認得你/], ['off', /帳號已停用/], ['fresh', /修改初始密碼/], ['boss', /還沒有連結隊員資料/]]) { answer = await say(command, dm(name)); assert.match(answer, reason, command); assert.doesNotMatch(answer, /春酒|1\/16|合成賽季/); }
-  for (const name of ['member', 'boss', null]) { answer = await say(command, group(name)); assert.match(answer, /只能在私人聊天使用/); assert.doesNotMatch(answer, /春酒|1\/16|阿水/); }
-  assert.equal(await say(short, group('member')), null, '群組單說不觸發');
-  answer = await say(command, dm('member'));
-  assert.ok(answer.includes('"uri":"https://rainbow-punch.e64009117.workers.dev' + path + '"'), path);
-  assert.equal(await say(short, dm('member')), answer);
-  assert.doesNotMatch(answer, /合成真名|61\.5|小海|別人的備註|乙船|草稿活動|舊活動|m1/, command);
-  assert.doesNotMatch(answer, /"text":""/, 'LINE 不接受空白文字');
+// ---- 舊查詢指令已改到網站，不影響點名 ----
+for (const [command, path] of [['我的練習', '/training'], ['我的活動', '/activities'], ['我的出席', '/attendance'], ['我的行事曆', '/calendar'], ['我的排船', '/dispatch'], ['改暱稱 春天到了', '/members']]) {
+  assert.deepEqual(JSON.parse(await say(command, dm('member'))), [{ type: 'text', text: '請到網站查看：https://rainbow-punch.e64009117.workers.dev' + path }], command);
+  for (const name of ['member', 'boss', null]) assert.equal(await say(command, group(name)), null, '群組不回應：' + command);
 }
-answer = await say('我的練習', dm('member'));
-assert.match(answer, /下一次 1\/9（六） 09:00–10:30/); assert.match(answer, /還有 1 日可以填寫/); assert.match(answer, /1\/10（日）　練習已取消/); assert.match(answer, /1\/16（六）　參加/); assert.match(answer, /1\/17（日）　未填寫"/);
-answer = await say('我的活動', dm('member'));
-assert.match(answer, /已報名 1 項/); assert.match(answer, /春酒/); assert.match(answer, /還沒回覆：路跑/);
-answer = await say('我的行事曆', dm('member'));
-for (const text of ['1\/9（六） 09:00　甲船', '船次・大佳', '1\/16（六）　練習', '參加・時間待公布', '春酒']) assert.ok(answer.includes(text.replace('\\', '')), text);
-answer = await say('我的出席', dm('member'));
-assert.match(answer, /合成賽季/); assert.match(answer, /只看已完成的練習　0%（0／1 日）/); assert.match(answer, /本季出席率　50%（1／2 日）/); assert.match(answer, /已出席 0 日＋會到 1 日/); assert.match(answer, /未到 1 日/); assert.match(answer, /只供訓練參考/);
-assert.match(await say('改暱稱 阿水🚣', dm('member')), /請用中文、英文或數字，教練點名時要打得出來。/);
-assert.match(await say('改暱稱 春天到了', dm('member')), /已更新暱稱。.*#001 春天到了/, '改暱稱不會被當成點名');
-assert.match(await say('我的排船', dm('member')), /甲船[\s\S]*左槳第 1 排/);
-db.exec("UPDATE seasons SET status='closed'");
-assert.match(await say('我的出席', dm('member')), /目前還沒有開始新的一季/);
-console.log('通過：LINE 私訊本人查詢與隔離、群組啟用停用、操作者權限、隊員辨識、台灣日期、例外與更正、重複與重送、群組回覆不含個資。');
+assert.equal(row("SELECT nickname FROM dispatch_members WHERE id='m1'").nickname, '阿水');
+console.log('通過：群組啟用停用、操作者權限、隊員辨識、台灣日期、例外與更正、重複與重送、群組回覆不含個資、舊查詢指令只回連結。');

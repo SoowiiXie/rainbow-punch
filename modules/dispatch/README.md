@@ -49,7 +49,7 @@
 
 `GET /api/me/boats?from=&to=`：只回本人在快照中有隊員 id 的船，最多 100 天。含同船暱稱、座位、體重、槳側與配重；不含隊員 id、真實姓名、備註、電話與熱身人員。體重取自快照，日後更新主檔不回改。已取消的練習只回時段與船名。
 
-沒有任何匿名或跨船的讀取入口：`GET /api/dispatch`、`publicDispatch()`、`namesPublic`、`showRoster` 都已移除。LINE Bot 只在私訊回本人船次。
+沒有任何匿名或跨船的讀取入口：`GET /api/dispatch`、`publicDispatch()`、`namesPublic`、`showRoster` 都已移除。LINE Bot 也不回船次。
 
 ## 通知
 

@@ -346,7 +346,7 @@ erDiagram
 | 幹部帳號連結主檔 | 超管在「帳號與權限」連結；帳號 ID、角色、密碼、LINE 不變 | auth/accounts.js `manageAccountLinks()` |
 | 權限指派 | 超管設定等級與功能權限；移除權限即登出，改變等級時清空舊權限 | auth/accounts.js、[權限說明](permissions.md) |
 | 忘記密碼 | 重新登入 LINE（核對 `auth_time`）→ 10 分鐘一次性授權 → 新密碼；原 session 全部失效 | auth/password-reset.js |
-| LINE Bot 身分 | 私訊 user ID → `account_line_logins` → 帳號 → 主檔，每次重新查詢；群組一律視為訪客，只有超管啟用的群組可由具 `training` 的幹部點名 | modules/line/server.js `lineSelf()`、attendance.js |
+| LINE Bot 身分 | 私訊 user ID → `account_line_logins` → 帳號 → 主檔，每次重新查詢；群組一律視為訪客，只有超管啟用的群組可由具 `training` 的幹部點名 | modules/line/server.js `lineAccount()`、attendance.js |
 
 通知：
 
@@ -388,7 +388,7 @@ await commitChange(db, sql(db, 'UPDATE t SET x=?,version=version+1 WHERE id=? AN
 
 **隊員主檔**：以 `dispatch_members.id` 關聯，不要用編號、暱稱或另建隊員表。查詢給一般幹部功能時用 `dispatchMemberColumns`，避免帶出敏感欄位。
 
-**待辦提醒**（目前還沒完成的事，即時計算）：寫一個 `(db, memberId) => 提醒或 null`，加進 `modules/home/reminders.js` 的 `reminderProviders`，隊員首頁與 LINE Bot 都會出現：
+**待辦提醒**（目前還沒完成的事，即時計算）：寫一個 `(db, memberId) => 提醒或 null`，加進 `modules/home/reminders.js` 的 `reminderProviders`，隊員首頁就會出現：
 
 ```js
 async function activityReminder(db, memberId) { // 完整實例見 modules/training/self.js 的 trainingReminder()

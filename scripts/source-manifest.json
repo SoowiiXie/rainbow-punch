@@ -89,7 +89,6 @@
     "mcp/connect.js",
     "mcp/connect-page.js",
     "modules/line/server.js",
-    "modules/line/personal.js",
     "modules/line/attendance.js",
     "modules/match/photo.js",
     "modules/match/bio.js",

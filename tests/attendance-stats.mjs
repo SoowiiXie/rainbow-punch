@@ -10,8 +10,8 @@ const RealDate = Date;
 let clock = RealDate.parse('2027-03-10T00:30:00+08:00'); // 台灣 3/10，UTC 仍是 3/9
 globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [clock++])); } static now() { return clock++; } };
 const root = new URL('../', import.meta.url);
-const source = readFileSync(new URL('dist/server/index.js', root), 'utf8') + '\nexport { trainingAttendanceForFinance, memberSeasonAttendance, attendanceStats };';
-const { default: worker, trainingAttendanceForFinance, memberSeasonAttendance, attendanceStats } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const source = readFileSync(new URL('dist/server/index.js', root), 'utf8') + '\nexport { trainingAttendanceForFinance, memberAttendanceStats, attendanceStats };';
+const { default: worker, trainingAttendanceForFinance, memberAttendanceStats, attendanceStats } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys=ON');
 for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
@@ -52,7 +52,9 @@ for (const name of Object.keys(people)) { await call(null, '/api/session', 200, 
 const mine = (name, query = '') => call(name, '/api/me/training/stats' + (query && '?' + query));
 let view = await mine('a1');
 assert.deepEqual([view.period, view.stats, view.seasons, view.history], [null, null, [], []]);
-assert.equal(await memberSeasonAttendance(env.DB, 'm1'), null);
+// 本人在目前賽季的摘要（網站出席頁的預設期間）；沒有進行中的賽季時沒有期間。
+const memberSeasonAttendance = async id => { const { seasons, period, days, stats, live } = await memberAttendanceStats(env.DB, id, new URLSearchParams()); return period && { season: seasons.find(season => season.id === period.season_ids[0]), days, ...stats, live, provisional: true }; };
+assert.equal(await memberSeasonAttendance('m1'), null);
 
 // ---- 三個賽季（A 與 B 期間重疊） ----
 const season = (n, name, from, to, status) => { db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,?,?,?,'{\"mode\":\"weekly\",\"weekday\":3,\"time\":\"23:59\"}','t','t')").run(uuid(90 + n), name, from, to, status); return uuid(90 + n); };
@@ -142,7 +144,7 @@ assert.doesNotMatch(JSON.stringify(single), /請假理由/);
 await call('coach', stats + '/members/nobody', 404);
 
 // ---- 首頁摘要、賽季結束後的空狀態、財務契約 ----
-const summary = await memberSeasonAttendance(env.DB, 'm1');
+const summary = await memberSeasonAttendance('m1');
 assert.deepEqual([summary.season.name, summary.season_rate, summary.provisional], ['春季', (await mine('a1')).stats.season_rate, true]);
 db.exec(`UPDATE seasons SET status='closed' WHERE id='${B}'`);
 view = await mine('a1');
