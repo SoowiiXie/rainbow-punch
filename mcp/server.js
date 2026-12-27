@@ -606,7 +606,7 @@ async function siteMcpRaceQuery(env, args, actor) {
     })).filter(e => (!status || (status === 'missing' ? e.missing.length > 0 : e.submitted === (status === 'submitted'))) && matches(e.member_id, e.nickname, ...serial(e.serial_no)));
   }
   return { items:items.slice(offset,offset + limit), total:items.length,
-    nextOffset:offset + limit < items.length ? offset + limit : null, ...(summary ? { privacy: mcpPrivacyNote, summary } : {}) };
+    nextOffset:offset + limit < items.length ? offset + limit : null, ...(summary ? { privacy: mcpPrivacyNote, submission: mcpSubmissionNote, summary } : {}) };
 }
 
 async function siteMcpRaceManage(env, args, actor) {

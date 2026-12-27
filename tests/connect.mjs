@@ -630,6 +630,12 @@ for (const name of ['boss', 'money']) for (const tool of await names(name)) {
   }
 }
 for (const file of readdirSync(new URL('mcp/', root)).filter(name => name.endsWith('.js'))) assert.doesNotMatch(readFileSync(new URL('mcp/' + file, root), 'utf8'), /national_id|birthday|emergency_contact|member_profiles|memberProfileApi|memberAttachmentsApi|memberRacesApi|raceExportApi|downloadRaceAttachment|selfView/, promise + '：' + file);
+// 標記送件也一樣（阿水 2026/12/28）：會讓選擇清除的隊員資料立刻永久刪除，且要先在網站下載報名資料。失敗時不要改測試，先問阿水。
+const submission = '標記送件刻意不給 AI，不是還沒做；要改先問阿水';
+for (const file of readdirSync(new URL('mcp/', root)).filter(name => name.endsWith('.js'))) assert.doesNotMatch(readFileSync(new URL('mcp/' + file, root), 'utf8'), /raceSubmissionApi|markRaceDataClear|type: ?'submissions?'/, submission + '：' + file);
+for (const name of ['race_query', 'race_manage']) assert.match((await names('officer')).find(tool => tool.name === name).description, /標記送件.*刻意不提供給 AI，不是做不到/, submission);
+assert.match((await ok('officer', 'race_query', { section: 'entries', race_id: uuid(70) })).submission, /永久刪除.*先下載報名資料/, 'AI 要會說明原因');
+assert.ok(!(await names('boss')).some(tool => tool.name === 'race_manage' && tool.inputSchema.properties.action.enum.some(action => /submi/.test(action))), submission);
 const greeting = (await rpc(access('plain'), 'initialize', { protocolVersion: '2025-06-18' })).result.instructions;
 for (const text of [greeting, (await names('plain')).find(tool => tool.name === 'site_query').description, (await names('officer')).find(tool => tool.name === 'race_query').description]) assert.match(text, /因為個資告知，不是網站做不到/, 'AI 要會說明原因');
 for (const [name, tool, args] of [['plain', 'site_query', { section: 'members', name: '查無此人' }], ['officer', 'race_query', { section: 'entries', race_id: uuid(70) }], ['officer', 'race_query', { section: 'readiness', race_id: uuid(70) }]]) assert.match((await ok(name, tool, args)).privacy, /照隊上的個資告知.*不是做不到/, '結果也附原因，查無此人時也要有');
@@ -682,7 +688,8 @@ const coverage = {
 };
 const excluded = {
   [personal]: ['account.password_changed', 'account.password_reset_line', 'account.line_linked', 'member.registered', 'privacy.acknowledged', 'member.claimed', 'member.self_updated', 'fee.payment_submitted', 'fee.payment_updated', 'member_race_data.retention_updated', 'member_race_data.clear_requested', 'route.created', 'route.replaced', 'route.deleted', 'ai.connected', 'ai.disconnected', 'ai.tool_used'],
-  [privateData]: ['member_profile.updated', 'race_export.created', 'race_attachment.uploaded', 'race_attachment.deleted', 'race_supplements.purged', 'member_race_data.purged', 'race.submitted', 'race.submission_cleared'],
+  [privateData]: ['member_profile.updated', 'race_export.created', 'race_attachment.uploaded', 'race_attachment.deleted', 'race_supplements.purged', 'member_race_data.purged'],
+  [submission]: ['race.submitted', 'race.submission_cleared'],
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
   [files]: ['activity.cover_updated', 'activity.orders_exported', 'fee.exported'],
   '設定一次就好，在後台改': ['dispatch.sheet'],
