@@ -16,8 +16,8 @@ flowchart LR
 
 - 內容是 `business-worker.mjs` 的 `tables`（現為 11 張表），取捨見[決定](../../docs/backup-restore.md#自動備份的決定2026-12-27)。繳費含末五碼與備註，不含 `proof_*`。
 - 每個欄位都要明列。`npm run test:business-backup`（含在 `npm test`）會核對所有 migration：新增資料表或欄位卻沒有決定要不要備份，測試就會失敗並說明加在哪裡。
-- `/api/service-backup.json` 是舊格式（9 張表），只為了讓更新前的 Apps Script 不中斷。Apps Script 改用 v2 並成功執行後，刪掉 `routes` 裡那一項與對應測試，再部署一次。
 - Apps Script 以 Worker 回傳的清單為準，加表時不用改 Apps Script。
+- 觸發器 `runRainbowBackup` 每週一上午 6～7 點執行，失敗會立即寄信給阿水（2026/12/27 GPT 設定並完成正式驗收）。
 
 **部署**：不隨 `main` 自動部署，改了 `business-worker.mjs` 才需要，由站主或站主授權的 AI 執行：
 

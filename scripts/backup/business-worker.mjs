@@ -13,8 +13,6 @@ const tables = [
  ['feeItems','fee_items','id,name,default_amount,active,version,created_at,updated_at,fee_kind','id'],
  ['feeEntries','fee_entries','fee_id,member_id,amount_override,version,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,payment_note,bank_last5,review_reason','fee_id,member_id']
 ];
-// v1 是 Apps Script 更新前的格式（前 9 張表）；確認 Apps Script 已改用 v2 後可刪。
-const routes={'/api/service-backup.json':['rainbow-punch-business-safe-v1',tables.slice(0,9)],'/api/service-backup-v2.json':['rainbow-punch-business-safe-v2',tables]};
 const pick=(obj,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(obj,k)).map(k=>[k,obj[k]]));
 const boatFields='id practiceId snapshotId version name kind rows coach coachId helm helmId helmWeight helmPreference training warmup gatherAt warmupAt notes'.split(' ');
 const seatFields='memberId name nameKey notes other paddler preference row side weight'.split(' ');
@@ -29,10 +27,9 @@ async function validKey(key,expected){if(typeof key!=='string'||!(/^[a-f0-9]{64}
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(!Object.hasOwn(routes,url.pathname)||url.search)return json({error:'Not found'},404);
+ if(url.pathname!=='/api/service-backup-v2.json'||url.search)return json({error:'Not found'},404);
  if(!(await validKey(request.headers.get('x-rainbow-backup-key'),env.BACKUP_KEY_HASH)))return json({error:'Unauthorized'},401);
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
- const [format,tables]=routes[url.pathname];
  try {
   const sql=tables.map(([,t,c,order,where])=>'SELECT '+c+' FROM '+t+(where?' WHERE '+where:'')+' ORDER BY '+order);
   const countSql=tables.map(([,t,,,where])=>'(SELECT COUNT(*) FROM '+t+(where?' WHERE '+where:'')+') AS '+t).join(',');
@@ -45,6 +42,6 @@ export default {async fetch(request,env){
    const safe=rows.map(r=>pick(r,c.split(',')));
    counts[k]=n;data[k]=safe.map(k==='boats'?backupBoat:k==='publications'?backupPublication:k==='settings'?backupSetting:x=>x);
   }
-  return json({format,complete:true,counts,tables:data});
+  return json({format:'rainbow-punch-business-safe-v2',complete:true,counts,tables:data});
  }catch(e){return json({error:'Backup unavailable'},503);}
 }};

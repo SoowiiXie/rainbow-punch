@@ -49,7 +49,7 @@ let executed = [], change = null;
 const statement = query => ({ run: () => { executed.push(query); const results = db.prepare(query).all().map(row => ({ ...row })); return { success: true, results: change?.(query, results) ?? results }; } });
 const env = { BACKUP_KEY_HASH: createHash('sha256').update(key).digest('hex'), DB: { prepare: statement, batch: async list => list.map(item => item.run()) } };
 const call = (path, options = {}) => worker.fetch(new Request('https://backup.invalid' + path, { headers: { 'x-rainbow-backup-key': key }, ...options }), env);
-const v2 = '/api/service-backup-v2.json', v1 = '/api/service-backup.json';
+const v2 = '/api/service-backup-v2.json';
 
 const response = await call(v2), text = await response.text(), snapshot = JSON.parse(text);
 assert.equal(response.status, 200);
@@ -68,18 +68,11 @@ assert.doesNotMatch(text, /proof|不可外流/);
 assert.equal(await (await call(v2)).text(), text, '內容沒變時輸出必須相同，才不會重複存檔');
 assert.ok(executed.every(query => query.startsWith('SELECT ')), '只能讀取');
 
-// 舊網址維持原格式，讓尚未更新的 Apps Script 繼續成功
-const old = await (await call(v1)).json();
-assert.equal(old.format, 'rainbow-punch-business-safe-v1');
-assert.deepEqual(Object.keys(old.tables), 'notices cameras members practices boats publications accounts auditLog settings'.split(' '));
-
-for (const path of [v1, v2]) {
-  assert.equal((await call(path, { headers: {} })).status, 401);
-  assert.equal((await call(path, { headers: { 'x-rainbow-backup-key': 'b'.repeat(64) } })).status, 401);
-  assert.equal((await call(path, { method: 'POST' })).status, 405);
-  assert.equal((await call(path + '?table=accounts')).status, 404);
-}
-assert.equal((await call('/api/constructor')).status, 404);
+assert.equal((await call(v2, { headers: {} })).status, 401);
+assert.equal((await call(v2, { headers: { 'x-rainbow-backup-key': 'b'.repeat(64) } })).status, 401);
+assert.equal((await call(v2, { method: 'POST' })).status, 405);
+assert.equal((await call(v2 + '?table=accounts')).status, 404);
+assert.equal((await call('/api/service-backup.json')).status, 404, '舊格式已移除');
 change = (query, results) => /FROM fee_entries ORDER/.test(query) ? results.slice(1) : results;
 assert.equal((await call(v2)).status, 503, '筆數不符不得當成完整備份');
 console.log('Business backup worker: PASS');
