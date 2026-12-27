@@ -84,6 +84,7 @@ npm run build && npm test
 - [連接 AI](mcp/README.md)：MCP 入口與工具
 - [驗收清單](docs/v2-acceptance-checklist.md)：哪些已實機驗收
 - [備份還原](docs/backup-restore.md)
+- [站主不在時怎麼接手](docs/takeover.md)
 
 ### 授權
 
@@ -127,7 +128,7 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
 **In the product**
 
-- Officers can connect their own Claude, ChatGPT or Muse (Meta's AI assistant). The app exposes 17 tools through the Model Context Protocol (MCP). Each AI gets only the permissions of the officer who connected it, and every change is logged under that officer's name.
+- Officers can connect their own Claude, ChatGPT or Muse (Meta's AI assistant). The app exposes 18 tools through the Model Context Protocol (MCP). Each AI gets only the permissions of the officer who connected it, and every change is logged under that officer's name.
 - Announcements and events are translated by an open model on Cloudflare Workers AI. Officers can correct the result.
 
 **In development**

@@ -81,7 +81,9 @@
 | 訓練行政 | `dispatch`、`race` |
 | 財務、出納 | `finance` |
 | 行政、活動、公關行銷、美編等 | 依實際需要；可不指派 |
-| 資訊組 阿水、Tom、Kyle | 維持 `super` |
+| 阿水 | `super`；另有一個平常不用的備用超管（阿水 12/27） |
+| Tom | `finance` |
+| 子賢 | `administration`、`activity` |
 
 不設副隊長預設職務。
 
