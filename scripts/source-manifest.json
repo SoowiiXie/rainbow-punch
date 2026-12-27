@@ -118,6 +118,7 @@
       "shared/site.css"
     ],
     "adminScript": [
+      "shared/new-password.js",
       "shared/admin-core.js",
       "shared/category-admin.js",
       "modules/translation/admin.js",
@@ -214,6 +215,7 @@
     ],
     "memberScript": [
       "shared/return-path.js",
+      "shared/new-password.js",
       "auth/line-messages.js",
       "modules/members/privacy.js",
       "modules/members/nationality.js",

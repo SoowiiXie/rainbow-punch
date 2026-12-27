@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import { seedSql, cleanupSql, passwordHashOf, syntheticNationalId } from '../scripts/synthetic/members.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -525,5 +527,26 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   assert.equal((await staff.json('/api/me/privacy', 200, { version: privacyVersion })).acknowledged_at, first.acknowledged_at);
   await staff.json('/api/me/privacy', 400, { version: 'old' });
   assert.equal(row("SELECT count(*) n FROM audit_log WHERE action='privacy.acknowledged'").n, 1);
+}
+{
+  // 設定新密碼的第二格：只在畫面比對，不一樣就不送出，改成一致後提示馬上收掉。
+  const heard = {};
+  const page = vm.createContext({ document: { addEventListener: (type, run) => { heard[type] = run; } } });
+  vm.runInContext(browserI18n(), page);
+  const html = vm.runInContext(readFileSync(new URL('shared/new-password.js', root), 'utf8') + ";newPasswordFields.again('再輸入一次')", page);
+  assert.match(html, /autocomplete="new-password"/);
+  assert.doesNotMatch(html, / name=/, '沒有 name 才不會送到伺服器');
+  const note = { textContent: '' };
+  const first = { value: 'abcd1234' }, second = { value: 'abcd1235', setAttribute() {}, removeAttribute() {}, focus() {} };
+  const form = { elements: { password: first }, querySelector: selector => selector === '[data-password-again]' ? second : note };
+  first.form = second.form = form;
+  const submit = () => { let stopped = false; heard.submit({ target: form, preventDefault() {}, stopImmediatePropagation() { stopped = true; } }); return stopped; };
+  assert.equal(submit(), true);
+  assert.equal(note.textContent, '兩次輸入的密碼不一樣');
+  first.value = 'abcd1235';
+  heard.input({ target: first });
+  assert.equal(note.textContent, '', '改第一格成一致也會收掉');
+  assert.equal(submit(), false);
+  assert.doesNotThrow(() => heard.submit({ target: { querySelector: () => null } }), '沒有第二格的表單不受影響');
 }
 console.log('通過：LINE 註冊、全隊註冊連結、認領、本人資料與照片隔離、帳號連結主檔、解除 LINE、停用、社群移轉、證號保護與合成資料。');

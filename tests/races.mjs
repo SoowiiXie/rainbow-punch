@@ -629,7 +629,7 @@ try {
   const source = await request('/admin.js', 200);
   assert.match(await request('/central?admin=races', 200), /src="\/admin\.js"/);
   const panel = { isConnected: true, innerHTML: '' };
-  const stub = { document: { querySelector: () => panel, body: { dataset: {} } },
+  const stub = { document: { querySelector: () => panel, addEventListener() {}, body: { dataset: {} } },
     location: { search: '?admin=races' }, URLSearchParams, Intl,
     fetch: (url, config) => worker.fetch(new Request('https://test.invalid' + url, {
       ...config, headers: { Cookie: cookies[superActor] },

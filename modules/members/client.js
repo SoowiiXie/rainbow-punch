@@ -79,7 +79,6 @@ ${input('address', t('common.address') + optionalMark(), member.address, 'maxlen
   }
   const picture = line => line.picture ? `<img class="member-thumb" src="${esc(line.picture)}" alt="" width="40" height="40" referrerpolicy="no-referrer">` : '';
   const password = (name, label, autocomplete) => `<label>${label}<input name="${name}" type="password" autocomplete="${autocomplete}" maxlength="128" ${autocomplete === 'new-password' ? 'minlength="8"' : ''} required></label>`;
-  const showPassword = '<label class="check"><input type="checkbox" data-show-password>' + t('members.show_password') + '</label>';
   const username = '<label>' + t('common.username') + '<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required></label>';
 
   // ---- 個資告知：內容與版本由伺服器提供 ----
@@ -105,7 +104,7 @@ ${claim ? `<p>${t('members.linked_member_record_staff_created_for', { serial: se
 <p><small>${t('members.already_have_account_dont_register_again', { link: '<a href="/members">' })}</small></p></section>
 <form data-member-form="register"><section class="admin-card"><h2>${t('common.account_settings')}</h2><div class="member-fields">${username}
 <p><small>${t('members.3_32_characters_starting_with_letter')}</small></p>
-${password('password', t('members.password_at_least_4_characters'), 'new-password')}${showPassword}</div></section>
+${password('password', t('members.password_at_least_4_characters'), 'new-password')}${newPasswordFields.again(t('members.password_again'))}${newPasswordFields.show()}</div></section>
 <section class="admin-card"><h2>${t('members.basic_details')}</h2><div class="member-fields">${basicFields(claim ?? {}, Boolean(claim))}</div></section>
 <section class="admin-card">${section(t('members.contact_details'), contactPurpose, phoneFields({}, needed))}
 ${optionalBlock(t('common.emergency_contact'), emergencyFields({}))}</section>
@@ -156,7 +155,7 @@ ${optionalBlock(t('common.race_photo'), `<p><small>${t('members.after_registerin
   // ---- 本人資料 ----
   const card = (title, body) => `<section class="admin-card"><h2>${title}</h2>${body}</section>`;
   const passwordBody = mandatory => `${mandatory ? '<p>' + t('common.change_initial_reset_password_then_log') + '</p>' : ''}
-<form data-member-form="password" class="member-fields">${password('current', t('common.current_password'), 'current-password')}${password('password', t('common.new_password_at_least_4_characters'), 'new-password')}${showPassword}
+<form data-member-form="password" class="member-fields">${password('current', t('common.current_password'), 'current-password')}${password('password', t('common.new_password_at_least_4_characters'), 'new-password')}${newPasswordFields.again(t('common.new_password_again'))}${newPasswordFields.show()}
 <div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${t('common.update_password')}</button></div></form>
 <p><a href="/reset-password">${t('common.forgot_current_password_verify_with_line')}</a></p>`;
   const editForm = (name, content, button) => `<form data-member-form="${name}"><div class="member-form-body">${content}</div>
@@ -277,7 +276,7 @@ ${part('retention', t('members.race_data_retention'), retentionBody())}${account
   async function showReset() {
     const { pending } = await api('/password-reset');
     root.innerHTML = pending ? `<section class="admin-card auth-card"><h2>${t('members.set_new_password')}</h2><div class="member-line">${picture(pending)}<span class="member-line-name">${t('members.line_verified')}${pending.name ? punct.colon + esc(pending.name) : ''}</span></div>
-<form data-member-form="reset" class="member-fields"><label>${t('common.username')}<input value="${esc(pending.username)}" autocomplete="username" readonly></label>${password('password', t('common.new_password_at_least_4_characters'), 'new-password')}${showPassword}
+<form data-member-form="reset" class="member-fields"><label>${t('common.username')}<input value="${esc(pending.username)}" autocomplete="username" readonly></label>${password('password', t('common.new_password_at_least_4_characters'), 'new-password')}${newPasswordFields.again(t('common.new_password_again'))}${newPasswordFields.show()}
 <p><small>${t('members.finish_within_10_minutes_other_devices')}</small></p>
 <div data-status role="status" aria-live="polite"></div><div class="admin-actions"><button>${t('members.set_new_password')}</button></div></form></section>`
       : `<section class="admin-card auth-card"><h2>${t('members.verify_its_with_line')}</h2><p>${t('members.if_account_linked_line_can_set')}</p>
@@ -380,10 +379,6 @@ ${privacy?.notice ? part('privacy', t('members.privacy_notice'), `<div data-priv
   });
 
   root.addEventListener('change', async event => {
-    if (event.target.matches('[data-show-password]')) {
-      for (const field of event.target.closest('form').querySelectorAll('input[name="password"],input[name="current"]')) field.type = event.target.checked ? 'text' : 'password';
-      return;
-    }
     if (event.target.matches('[data-avatar]')) {
       const status = root.querySelector('[data-status="avatar"]');
       const { value } = event.target;

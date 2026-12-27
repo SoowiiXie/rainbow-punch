@@ -216,7 +216,7 @@ function showPassword() {
   document.querySelector('#panel').innerHTML = `<section class="admin-card auth-card"><h2>${t('common.change_password')}</h2>
 ${mandatory ? '<p>' + t('common.change_initial_reset_password_then_log') + '</p>' : ''}
 <form data-form="password" class="admin-form">${passwordInput('current', t('common.current_password'), 'current-password')}
-${passwordInput('password', t('common.new_password_at_least_4_characters'))}${passwordInput('confirm', t('admin.enter_new_password_again'))}
+${passwordInput('password', t('common.new_password_at_least_4_characters'))}${newPasswordFields.again(t('common.new_password_again'))}${newPasswordFields.show()}
 <div><button>${t('common.update_password')}</button></div></form><p><a href="/reset-password">${t('common.forgot_current_password_verify_with_line')}</a></p></section>${mandatory ? '' : '<section class="admin-card auth-card" data-line-settings><h2>' + t('common.line_login') + '</h2></section>'}`;
   if (!mandatory) showLineSettings();
 }

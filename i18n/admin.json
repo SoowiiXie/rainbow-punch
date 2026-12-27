@@ -50,7 +50,6 @@
   "admin.edit_season_settings": ["修改賽季設定", "Edit season settings", "シーズン設定を編集", "แก้ไขการตั้งค่าฤดูกาล", "시즌 설정 수정"],
   "admin.edit_translation": ["修正內容翻譯", "Edit content translation", "内容の翻訳を修正", "แก้ไขคำแปลเนื้อหา", "콘텐츠 번역 수정"],
   "admin.enable_line_group_check_in": ["啟用 LINE 群組點名", "Enable LINE group check-in", "LINE グループでの点呼を有効化", "เปิดการเช็กชื่อในกลุ่ม LINE", "LINE 그룹 출석 체크 켜기"],
-  "admin.enter_new_password_again": ["再次輸入新密碼", "Enter the new password again", "新しいパスワードをもう一度入力", "กรอกรหัสผ่านใหม่อีกครั้ง", "새 비밀번호 다시 입력"],
   "admin.export_orders": ["匯出採買名單", "Export order list", "共同購入の一覧を書き出し", "ส่งออกรายการสั่งซื้อ", "공동 구매 명단 내보내기"],
   "admin.export_payments": ["匯出繳費名單", "Export payment list", "支払い一覧を書き出し", "ส่งออกรายการชำระเงิน", "납부 명단 내보내기"],
   "admin.export_race_list": ["匯出賽事名單", "Export race list", "大会名簿を出力", "ส่งออกรายชื่อการแข่งขัน", "대회 명단 내보내기"],

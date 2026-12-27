@@ -18,10 +18,6 @@ async function authAdminSubmit(form, data, id, feedback) {
         await refresh();
         break;
       case 'password':
-        if (data.password !== data.confirm) {
-          message(t('auth.two_new_passwords_dont_match'), true, feedback);
-          break;
-        }
         await api('/password', 'POST', { current: data.current, password: data.password });
         showLogin();
         message(t('common.password_updated_log_in_with_new'));
