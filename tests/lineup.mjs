@@ -286,10 +286,10 @@ all = await boats();
 all = await boats();
 assert.deepEqual([all.get('C船').coachId, all.get('C船').seats.map(entry => entry.memberId)], [null, ['m4']]);
 const mcpItem = (name, action, extra) => ({ action, id: all.get(name).id, version: all.get(name).version, practiceVersion: practiceVersion(all.get(name).practiceId), ...extra });
-const mixed = await mcp([mcpItem('C船', 'publish', { visible: true }), mcpItem('B船', 'publish'), mcpItem('A船', 'unpublish')]);
+const mixed = await mcp([mcpItem('C船', 'publish', { visible: true, notify: true }), mcpItem('B船', 'publish'), mcpItem('A船', 'unpublish', { notify: true })]);
 assert.deepEqual(mixed.map(entry => [entry.index, Boolean(entry.error)]).sort(), [[0, false], [1, true], [2, false]], '批次逐筆回報');
 assert.equal((await mine('a4'))[0].name, 'C船');
-assert.ok((await siteMcpImport(env, { source: 'structured', mode: 'publish', visible: true, items: [{ name: 'MCP船', rows: 3, practice: { ...early, date: '2027-01-10' }, seats: [seat('L', 1, 5)] }] }, siteMcpActor)).writes[0].published.snapshotId);
+assert.ok((await siteMcpImport(env, { source: 'structured', mode: 'publish', visible: true, notify: true, items: [{ name: 'MCP船', rows: 3, practice: { ...early, date: '2027-01-10' }, seats: [seat('L', 1, 5)] }] }, siteMcpActor)).writes[0].published.snapshotId);
 assert.equal((await mine('outsider'))[0].name, 'MCP船');
 await call('dispatch', admin + 'export').then(data => assert.equal(data.namesPublic, undefined));
 

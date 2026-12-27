@@ -19,7 +19,7 @@ async function notifyNotice(env, id) {
   return notify(env, { accounts, type: 'notice.published', title: '新公告', body: '「' + notice.title + '」', url: '/home?notice=' + id, key: 'notice.published:' + id + ':' + notice.updated_at });
 }
 
-// env 只有後台帶入；站主 MCP 不提供通知。
+// 有帶 env 且明確指定 notify 才通知。
 async function manageNotices(db, method, id, account, body, env = null) {
   requirePermission(account, 'administration');
   if (!id && method === 'GET') {

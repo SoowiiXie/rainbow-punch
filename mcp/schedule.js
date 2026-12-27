@@ -8,7 +8,7 @@ function mcpFields(args, allowed) {
   const extra = Object.keys(args).filter(key => key !== 'action' && key !== 'section' && !allowed.includes(key));
   requireValue(!extra.length, 400, '此操作不適用這些參數：' + extra.join('、') + '。');
 }
-const mcpNeed = (args, ...keys) => { for (const key of keys) requireValue(args[key] !== undefined, 400, '須提供 ' + key + '。'); };
+const mcpNeed = (args, ...keys) => { for (const key of keys) requireValue(args[key] !== undefined, 400, '須提供 ' + key + (key === 'notify' ? '：true 會立刻通知隊員，false 不通知，請先問使用者。' : '。')); };
 
 // 呼叫後台介面；path 與網站相同。
 const mcpAdmin = (api, base) => (env, actor, path, method = 'GET', body) => {
@@ -54,10 +54,17 @@ async function siteMcpTrainingQuery(env, args, actor) {
   }
   const detail = await mcpTraining(env, actor, '/days/' + id);
   const answer = member => member.response ?? 'none';
+  // 排船要的資料一次給齊：體重、槳側，以及當天已經在哪艘船（含草稿），避免重複排入。
+  const seating = can(actor, 'dispatch');
+  const placed = new Map();
+  if (seating) for (const row of (await sql(env.DB, 'SELECT b.* FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE p.date=? ORDER BY p.starts,b.name_key', date).all()).results) {
+    const boat = parseBoat(row);
+    for (const member of new Set([boat.coachId, boat.helmId, ...boat.seats.map(seat => seat.memberId)])) if (member) placed.set(member, [...(placed.get(member) ?? []), boat.name]);
+  }
   const counts = { yes: 0, maybe: 0, no: 0, none: 0 };
   for (const member of detail.members) if (member.active) counts[answer(member)]++;
   return { day: mcpDayView(detail.day), counts, members: detail.members.filter(member => response ? answer(member) === response : member.response)
-    .map(member => ({ ...mcpPerson(member), response: answer(member), by_staff: member.by_staff, has_note: Boolean(member.note), ...(member.active ? {} : { active: false }) })) };
+    .map(member => ({ ...mcpPerson(member), response: answer(member), by_staff: member.by_staff, has_note: Boolean(member.note), ...(seating ? { weight: member.weight, preference: member.preference, boats: placed.get(member.member_id) ?? [] } : {}), ...(member.active ? {} : { active: false }) })) };
 }
 
 const mcpTrainingActions = {
@@ -125,7 +132,7 @@ async function siteMcpTrainingManage(env, args, actor) {
   return { ok: true, date, member_id };
 }
 
-// 規則與 LINE 點名相同：預設有到，只需登記例外；substitute 為沒填參加的人臨時補位。已完成的日期視為更正。整批一起成功或失敗。
+// 規則與 LINE 點名相同：預設有到，只需登記例外；substitute 為沒填參加的人臨時補位，remove 為移出誤加的補位（status null）。已完成的日期視為更正。整批一起成功或失敗。
 async function mcpMarkAttendance(db, actor, dayId, items) {
   requirePermission(actor, 'training');
   const day = await attendanceDay(db, dayId);
@@ -134,9 +141,9 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
   const writes = items.flatMap(item => {
     const current = list.get(item.member_id);
     const substitute = item.status === 'substitute';
-    requireValue(current || substitute || item.status !== 'present', 409, item.member_id + ' 不在當日名單；臨時補位請用 substitute。');
+    requireValue(current || substitute || !['present', 'not_expected', 'remove'].includes(item.status), 409, item.member_id + ' 不在當日名單；臨時補位請用 substitute。');
     if (current?.status === 'pending' && ['present', 'substitute'].includes(item.status)) { unchanged.push(item.member_id); return []; }
-    return [{ member_id: item.member_id, status: substitute ? 'present' : item.status, note: item.note, version: current?.version ?? 0 }];
+    return [{ member_id: item.member_id, status: substitute ? 'present' : item.status === 'remove' ? null : item.status, note: item.note, version: current?.version ?? 0 }];
   });
   const changed = writes.length ? await saveAttendance(db, actor, dayId, writes, { correction: Boolean(day.attendance_finalized_at), via: 'mcp' }) : false;
   return { date: day.practice_date, changed, corrected: changed && Boolean(day.attendance_finalized_at), already_counted: unchanged };

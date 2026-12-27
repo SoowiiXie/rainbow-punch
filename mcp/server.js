@@ -58,7 +58,7 @@ function mcpRequireVersion(record) {
 // 合成測試可使用 siteMcpActor；正式通用入口傳入登入的幹部帳號。
 async function callSiteTool(name, args, env, actor = siteMcpActor) {
   switch (name) {
-    case 'site_query': return siteMcpQuery(env, args);
+    case 'site_query': return siteMcpQuery(env, args, actor);
     case 'content_manage': return siteMcpContent(env, args, actor);
     case 'member_manage':
       args.items.forEach(mcpRequireVersion);
@@ -75,6 +75,7 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
     case 'training_manage': return siteMcpTrainingManage(env, args, actor);
     case 'activity_query': return siteMcpActivityQuery(env, args, actor);
     case 'activity_manage': return siteMcpActivityManage(env, args, actor);
+    case 'translation_manage': return siteMcpTranslationManage(env, args, actor);
     case 'site_export': return siteMcpExport(env, args, actor);
   }
 }
@@ -99,8 +100,17 @@ const searchName = (args, column) => [args.name, 'instr(lower(' + column + '),lo
 const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [args.to, column + '<=?', args.to]];
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
-async function siteMcpQuery(env, args) {
+// 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
+const mcpQueryFields = { overview: [], settings: [], translations: ['kind', 'id'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+  notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
+mcpQueryFields.lineups = mcpQueryFields.boats;
+const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
+// 座位只留 saveBoat 能原樣送回的欄位，空白的不列。
+const mcpSeats = seats => seats.map(seat => Object.fromEntries(Object.entries(seat).filter(([key, value]) => Object.hasOwn(mcpSeat.properties, key) && value !== '' && value !== false)));
+
+async function siteMcpQuery(env, args, actor) {
   const db = env.DB;
+  mcpFields(args, mcpQueryFields[args.section]);
   mcpDateFilter(args);
   const section = args.section;
   const allowedStatus = { notices:['visible','hidden'], cameras:['active','inactive'], members:['active','inactive'],
@@ -109,7 +119,8 @@ async function siteMcpQuery(env, args) {
   if (section === 'overview') {
     await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
     const count = await sql(db, 'SELECT (SELECT count(*) FROM notices) AS notices,(SELECT count(*) FROM river_cameras) AS cameras,(SELECT count(*) FROM dispatch_members) AS members,(SELECT count(*) FROM dispatch_practices) AS practices,(SELECT count(*) FROM dispatch_boats) AS boats').first();
-    return { site: '彩虹重擊 Rainbow Punch', timeZone: 'Asia/Taipei', count };
+    const { items } = await staffToday(db, actor);
+    return { site: '彩虹重擊 Rainbow Punch', timeZone: 'Asia/Taipei', today: taipeiToday(timestamp()), todo: items.filter(item => item.count).map(({ key, count: waiting, date }) => ({ item: mcpTodo[key], count: waiting, ...(date ? { from: date } : {}) })), count };
   }
   if (section === 'settings') {
     const { results } = await sql(db, "SELECT key,value FROM site_settings WHERE " + businessSettingFilter).all();
@@ -118,6 +129,7 @@ async function siteMcpQuery(env, args) {
       results.some(row => row.key === sheetDefaultKey || row.key.startsWith(sheetAlternatePrefix));
     return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured };
   }
+  if (section === 'translations') return siteMcpTranslations(env, args, actor);
   if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
     [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));
   if (section === 'cameras') {
@@ -125,37 +137,38 @@ async function siteMcpQuery(env, args) {
     return mcpRows(db, { select:'SELECT id,' + cameraFields + ',version FROM river_cameras', order:'sort_order,id' }, args,
       [exactId(args), searchName(args,"name || ' ' || location || ' ' || source_code"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
   }
-  if (section === 'members') return mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,notes,version,serial_no,updated_at FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
-    [exactId(args), searchName(args,"name || ' ' || nickname"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
+  if (section === 'members') return mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
+    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
   if (section === 'practices') return mcpRows(db, { select:'SELECT * FROM dispatch_practices', order:'date DESC,starts,id' }, args,
     [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')]);
   if (section === 'snapshots') {
     const dateField = "json_extract(data,'$.practice.date')";
     return mcpRows(db, { select:'SELECT id,boat_id,created_at,visible,data FROM dispatch_publications', order:'created_at DESC,id' }, args,
       [exactId(args), [args.boatId,'boat_id=?',args.boatId], searchName(args,"json_extract(data,'$.boat.name')"), ...dateFilters(args,dateField),
-        ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), data:readPublication(row.data) }));
+        ...stateFilter(args,'visible','hidden','visible')], row => { const data = readPublication(row.data); return { ...row, visible:Boolean(row.visible), data:{ ...data, boat:{ ...data.boat, seats:mcpSeats(data.boat.seats) } } }; });
   }
   return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.version AS practice_version,pub.visible AS public_visible FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
     args, [exactId(args,'b.id'), [args.boatId,'b.id=?',args.boatId], [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
       ...dateFilters(args,'p.date'), ...stateFilter(args,'published','draft','(b.snapshot_id IS NOT NULL)')], row => {
       const { seats, weights, ...boat } = parseBoat(row);
       return { ...boat, practiceVersion:row.practice_version, date:row.date, venue:row.venue, starts:row.starts, ends:row.ends,
-        visible:Boolean(row.public_visible), ...(section === 'lineups' ? { seats, weights } : {}) };
+        visible:Boolean(row.public_visible), ...(section === 'lineups' ? { seats:mcpSeats(seats), weights } : {}) };
     });
 }
 
 async function siteMcpContent(env, args, actor) {
   const { kind, action, id, version, expectedUpdatedAt } = args;
-  // audience 是已移除的競選主題欄位；舊呼叫仍可能帶入，一律忽略。
-  const { audience, ...fields } = args.fields ?? {};
+  mcpFields(args, ['kind', 'id', ...(kind === 'notice' ? ['expectedUpdatedAt', ...(action === 'delete' ? [] : ['fields', 'notify'])] : ['version', 'fields'])]);
+  const fields = args.fields ?? {};
   const db = env.DB;
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，修改或刪除須提供 id。');
   if (kind === 'notice') {
     requireValue(action === 'create' || expectedUpdatedAt, 400, '修改或刪除前請查詢公告 updated_at。');
     const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','viewer_scope','end_date'];
-    requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符。');
+    requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符，可用：' + allowed.join('、') + '。');
+    if (action === 'update' || fields.visible) mcpNeed(args, 'notify');
     return mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
-      id, actor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt }));
+      id, actor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt, notify: args.notify }, env));
   }
   requireValue(action !== 'delete', 400, '攝影機可停用。');
   requireValue(Object.keys(fields).every(key => cameraFields.split(',').includes(key)), 400, '攝影機欄位不符。');
@@ -182,6 +195,9 @@ function applySeatChanges(existing, changes) {
   return [...seats.values()];
 }
 
+// 儲存後的最新版本，接著公布時不必再查一次。
+const boatVersions = async (db, ids) => new Map((await sql(db, 'SELECT b.id,b.version,p.version AS practiceVersion FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)).all()).results.map(({ id, ...versions }) => [id, versions]));
+
 async function siteMcpDispatch(bindings, items, actor) {
   const db = meteredDb(bindings.DB);
   const env = { ...bindings, DB: db };
@@ -194,15 +210,18 @@ async function siteMcpDispatch(bindings, items, actor) {
     try {
       const { action, id, version, target, fields = {}, seatChanges } = item;
       mcpRequireVersion(item);
+      if (!publishing(item)) mcpFields(item, ['id', 'version', ...{ savePractice:['fields'], saveBoat:['fields','seatChanges'], copyBoat:['fields','seatChanges'], deleteDraft:['target'] }[action]]);
       let outcome;
       if (publishing(item)) {
         const end = items.findIndex((next, position) => position > index && !publishing(next));
         const valid = [];
         for (const [offset, entry] of items.slice(index, end < 0 ? items.length : end).entries()) {
           const problem = !(entry.id && entry.version && entry.practiceVersion) ? '發布及取消發布須提供船次 id、version 與 practiceVersion。'
-            : entry.action === 'publish' && typeof entry.visible !== 'boolean' ? '公布須明確指定 visible。' : null;
+            : entry.fields || entry.seatChanges ? '公布與取消公布不會儲存修改，請先 saveBoat。'
+            : entry.action === 'publish' && typeof entry.visible !== 'boolean' ? '公布須明確指定 visible。'
+            : typeof entry.notify !== 'boolean' ? '公布及取消公布須指定 notify：是否立刻通知受影響的隊員，請先問使用者。' : null;
           if (problem) results.push({ index:index + offset, status:400, error:problem });
-          else valid.push({ position:index + offset, id:entry.id, version:entry.version, practiceVersion:entry.practiceVersion, visible:entry.visible, unpublish:entry.action === 'unpublish' });
+          else valid.push({ position:index + offset, id:entry.id, version:entry.version, practiceVersion:entry.practiceVersion, visible:entry.visible, notify:entry.notify, unpublish:entry.action === 'unpublish' });
         }
         if (valid.length) results.push(...(await publishBoats(env, valid, actor)).map(result => ({ ...result, index:valid[result.index].position })));
         continue;
@@ -228,6 +247,7 @@ async function siteMcpDispatch(bindings, items, actor) {
         for (const key of ['coach', 'helm']) if (fields[key] !== undefined && fields[key + 'Id'] === undefined && normalizeName(fields[key]) !== normalizeName(old[key] ?? '')) merged[key + 'Id'] = null;
         merged.seats = seatChanges ? applySeatChanges(old.seats ?? [], seatChanges) : merged.seats ?? [];
         outcome = await mcpResponse(await dispatchWrite(env, 'boat', merged, actor));
+        Object.assign(outcome, (await boatVersions(db, [outcome.id])).get(outcome.id));
       }
       results.push({ index, ...outcome });
     } catch (error) {
@@ -244,7 +264,8 @@ async function siteMcpImport(bindings, args, actor) {
   let items = args.items;
   const mode = args.mode ?? 'preview';
   requireValue(!args.sheet || (args.source === 'sheets' && mode === 'preview'), 400, '直接指定試算表只支援唯讀預覽。');
-  requireValue(mode !== 'publish' || typeof args.visible === 'boolean', 400, '發布匯入結果前須指定 visible。');
+  mcpFields(args, ['source', 'mode', ...{ structured:['items'], tsv:['tsv','year'], sheets:['sheet','year'] }[args.source], ...(mode === 'publish' ? ['visible','notify'] : [])]);
+  requireValue(mode !== 'publish' || typeof args.visible === 'boolean' && typeof args.notify === 'boolean', 400, '發布匯入結果前須指定 visible 與 notify（是否立刻通知受影響的隊員，請先問使用者）。');
   if (args.source === 'tsv' || args.source === 'sheets') {
     let parsed;
     try {
@@ -304,9 +325,10 @@ async function siteMcpImport(bindings, args, actor) {
     }
   }
   const saved = writes.filter(write => write.id);
+  const versions = saved.length ? await boatVersions(db, saved.map(write => write.id)) : null;
+  if (mode === 'save') for (const write of saved) Object.assign(write, versions.get(write.id));
   if (mode === 'publish' && saved.length) {
-    const versions = new Map((await sql(db, 'SELECT b.id,b.version,p.version AS practice_version FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id IN (SELECT value FROM json_each(?))', JSON.stringify(saved.map(write => write.id))).all()).results.map(row => [row.id, row]));
-    const published = await publishBoats(env, saved.map(({ id }) => ({ id, version:versions.get(id).version, practiceVersion:versions.get(id).practice_version, visible:args.visible })), actor);
+    const published = await publishBoats(env, saved.map(({ id }) => ({ id, ...versions.get(id), visible:args.visible, notify:args.notify })), actor);
     for (const { index, id, ...result } of published) saved[index].published = { id, ...result };
   }
   return { preview, writes };
@@ -319,6 +341,7 @@ async function siteMcpAccounts(db, args) {
 
 async function siteMcpAccountWrite(db, args, actor) {
   const { action, id, generatePassword, password, ...fields } = args;
+  mcpFields(args, { create:['username','position','role','active','password','generatePassword'], update:['id','version','username','position','role','active'], reset:['id','version','password','generatePassword'] }[action]);
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，更新或重設須有 id。');
   mcpRequireVersion(args);
   const credentialsNeeded = action !== 'update';
@@ -331,6 +354,7 @@ async function siteMcpAccountWrite(db, args, actor) {
 }
 
 async function siteMcpExport(env, args, actor) {
+  mcpFields(args, args.action === 'audit' ? ['from','to','event','target','actor','limit','offset'] : []);
   if (args.action === 'scope') return { schemaVersion:5, transport:'單一 application/json 內嵌資源',
     includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'], excludes:['賽務個資（含證號）及附件','社群聯絡帳號','繳費名單、金額、末五碼及證明內容（財務 CSV 另行授權匯出）'] };
   if (args.action === 'audit') {
@@ -418,10 +442,30 @@ async function siteMcpRaceManage(env, args, actor) {
 
 async function siteMcpFeeQuery(env,args, actor) {
   const {section,fee_id,q='',status,method_id,limit=20,offset=0}=args;
-  requireValue(section==='entries' ? feeIdValid(fee_id) : !status && !method_id,400,'狀態及方式篩選只適用名單，且名單須指定有效 fee_id。');
-  requireValue(section!=='methods' || !fee_id,400,'方式查詢不適用 fee_id。');
+  mcpFields(args,{status:['fee_id','q'],seasons:['season_id','daily_rate','season_cap'],items:['fee_id','q','limit','offset'],methods:['q','limit','offset'],entries:['fee_id','q','status','method_id','limit','offset']}[section]);
+  requireValue(section!=='entries' || feeIdValid(fee_id),400,'名單須指定有效 fee_id。');
   const query=(id,part)=>feeManageApi(null,env,'GET',actor,id,part).then(mcpResponse);
   const matches=(...values)=>values.some(v=>String(v??'').toLowerCase().includes(q.trim().toLowerCase()));
+  const serial=number=>'#'+String(number).padStart(3,'0')+' #'+number;
+  if(section==='status') {
+    // 查得到項目名稱時列出整個項目，否則只留符合的隊員。
+    const found=(await query('status')).items.filter(item=>!fee_id||item.id===fee_id)
+      .map(item=>({...item,unpaid:matches(item.name)?item.unpaid:item.unpaid.filter(e=>matches(e.member_id,e.nickname||e.name,serial(e.serial_no)))}))
+      .filter(item=>matches(item.name)||item.unpaid.length);
+    return {items:found.map(({id,name,member_count,unpaid})=>({fee_id:id,name,member_count,unpaid_count:unpaid.length,unpaid_total:unpaid.reduce((sum,e)=>sum+e.due,0),unpaid:unpaid.map(e=>({...mcpPerson(e),due:e.due}))}))};
+  }
+  if(section==='seasons') {
+    const {seasons}=await query('seasons');
+    const asked=['season_id','daily_rate','season_cap'].filter(key=>args[key]!==undefined);
+    if(!asked.length) return {seasons:seasons.map(({id,...season})=>({season_id:id,...season}))};
+    mcpNeed(args,'season_id','daily_rate','season_cap');
+    const current=seasons.find(season=>season.id===args.season_id);
+    requireValue(current,404,'找不到賽季，season_id 請從 seasons 查詢取得。');
+    const {members,total,changed,paid_changed}=await feeManageApi(new Request('https://internal.invalid/api/admin/fees/seasons',{method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({daily_rate:args.daily_rate,season_cap:args.season_cap,active:true,version:current.version,preview:true})}),env,'PUT',actor,'seasons',args.season_id).then(mcpResponse).then(result=>result.effect);
+    return {preview:true,season:current.name,now:{daily_rate:current.daily_rate,season_cap:current.season_cap,active:current.active,members:current.member_count,total:current.total_amount},
+      proposed:{daily_rate:args.daily_rate,season_cap:args.season_cap,members,total},difference:total-current.total_amount,changed_members:changed,already_paid_changed:paid_changed,note:'只是試算，沒有儲存；要套用請到後台的繳費頁。'};
+  }
   let items,summary;
   if(section==='items') {
     const data=await query();
@@ -432,12 +476,14 @@ async function siteMcpFeeQuery(env,args, actor) {
     items=(await query('methods')).methods.filter(m=>matches(m.id,m.name)).map(({id,name,active,version})=>({id,name,active,version}));
   } else {
     const data=await query(fee_id,'entries');
+    const lastChange=id=>{const change=data.changes.find(item=>item.member_id===id);return change?mcpPick(change,['previous_amount','next_amount','reason','detail','changed_at']):null;};
     items=data.entries.filter(e=>matches(e.member_id,e.nickname,e.serial_no,'#'+String(e.serial_no).padStart(3,'0'),String(e.serial_no).padStart(3,'0')) &&
-      (!status || (status==='paid'?!!e.paid_at:status==='unpaid'?!e.paid_at:!!e.paid_at&&e.paid_amount!==e.amount)) &&
+      (!status || (status==='paid'?!!e.paid_at:status==='unpaid'?!e.paid_at:status==='review'?!!e.review_reason:!!e.paid_at&&e.paid_amount!==e.amount)) &&
       (!method_id || e.payment_method_id===method_id))
       .map(({member_id,serial_no,nickname,active,amount,amount_override,version,paid_at,paid_amount,payment_method_id,payment_method_name,has_proof,payment_updated_at,review_reason})=>
         ({member_id,serial_no,nickname,active:Boolean(active),amount,amount_override,version,paid:Boolean(paid_at),paid_amount,
-          payment_method_id,payment_method_name,has_proof:Boolean(has_proof),payment_updated_at,review_reason}));
+          payment_method_id,payment_method_name,has_proof:Boolean(has_proof),payment_updated_at,review_reason,
+          ...(review_reason?{last_change:lastChange(member_id)}:{})}));
     summary={fee_kind:data.item.fee_kind,member_count:items.length,paid_count:items.filter(e=>e.paid).length,
       paid_total:items.reduce((sum,e)=>sum+(e.paid?e.paid_amount:0),0),
       mismatch_count:items.filter(e=>e.paid&&e.paid_amount!==e.amount).length};
@@ -448,7 +494,7 @@ async function siteMcpFeeManage(env,args, actor) {
   const {action,fee_id,member_id,member_ids,version,name,default_amount,fee_kind,active,amount_override}=args;
   const allowed={
     create_item:['name','default_amount','fee_kind','active'],update_item:['fee_id','version','name','default_amount','fee_kind','active'],
-    add_members:['fee_id','member_ids'],remove_member:['fee_id','member_id','version'],set_amount:['fee_id','member_id','version','amount_override']
+    add_members:['fee_id','member_ids'],remove_member:['fee_id','member_id','version'],set_amount:['fee_id','member_id','version','amount_override'],mark_reviewed:['fee_id','member_id','version']
   }[action];
   requireValue(Object.keys(args).every(k=>k==='action'||allowed.includes(k)),400,'此操作包含不適用的參數。');
   const write=(method,body,id,section,member)=>feeManageApi(new Request('https://internal.invalid/api/admin/fees',{
@@ -466,6 +512,7 @@ async function siteMcpFeeManage(env,args, actor) {
   }
   requireValue(member_id,400,'須提供 member_id。');
   if(action==='remove_member') return write('DELETE',{version},fee_id,'entries',member_id);
+  if(action==='mark_reviewed') return feeFinanceApi(new Request('https://internal.invalid/api/admin/fees',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,reviewed:true})}),env,actor,'PATCH',fee_id,member_id).then(mcpResponse);
   requireValue(Object.hasOwn(args,'amount_override'),400,'須指定 amount_override（null 還原預設）。');
   return write('PATCH',{version,amount_override},fee_id,'entries',member_id);
 }

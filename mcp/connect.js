@@ -108,7 +108,7 @@ async function aiRevoke(db, form) {
 }
 
 // 「連接 AI」頁的範例句，只列本人權限做得到的；句子在 i18n/connect.json。
-const aiTries = { coach: ['training'], notice: ['administration'], activity: ['activity'], race: ['race', 'officer'], finance: ['finance'] };
+const aiTries = { staff: ['staff'], coach: ['training'], notice: ['administration'], activity: ['activity'], race: ['race', 'officer'], finance: ['finance'] };
 
 // ---- 同意畫面與連線管理：/api/ai-connections（限幹部，用網站登入） ----
 // GET 自己的連線；POST 為同意（preview 時只回對方是誰）；DELETE 中斷。
@@ -151,15 +151,21 @@ async function aiConnectionApi(request, env, url, method, account) {
 // 每項工具需要的功能權限；'staff' 為全體幹部，'super' 為超級管理員。底層寫入仍會再驗一次。
 // account_manage 依站主決定僅開放超級管理員；既有 manageAccounts 再驗權、版本並保留稽核。
 const aiToolAccess = { site_query: ['staff'], content_manage: ['administration'], member_manage: ['member_management'], dispatch_manage: ['dispatch'], dispatch_import: ['dispatch'],
-  account_query: ['super'], account_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['finance'], fee_manage: ['finance'],
-  training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], site_export: ['super'] };
-const aiQueryAccess = { overview: ['staff'], members: ['staff'], notices: ['administration'], cameras: ['administration'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'] };
+  account_query: ['super'], account_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['staff'], fee_manage: ['finance'],
+  training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], translation_manage: ['administration', 'activity', 'race', 'officer'], site_export: ['super'] };
+// 同一個工具裡各區段的權限不同時列在這裡，只給本人看得到的 section。
+const aiQueryAccess = {
+  site_query: { overview: ['staff'], members: ['staff'], notices: ['administration'], cameras: ['administration'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'], translations: aiToolAccess.translation_manage },
+  fee_query: { status: ['staff'], items: ['finance'], entries: ['finance'], methods: ['finance'], seasons: ['finance'] },
+  training_query: { seasons: ['training', 'dispatch'], season: ['training', 'dispatch'], day: ['training', 'dispatch'], attendance: ['training'], stats: ['training'] },
+};
 const aiAllowed = (account, codes = []) => account.role === 'super' || codes.includes('staff') || codes.includes('officer') && Boolean(account.race_officer) || can(account, ...codes);
 
 function aiTools(account) {
   return siteMcpTools.filter(tool => aiToolAccess[tool.name] && aiAllowed(account, aiToolAccess[tool.name])).map(tool => {
     const { section } = tool.inputSchema.properties;
-    const inputSchema = tool.name !== 'site_query' ? tool.inputSchema : { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, section: { ...section, enum: section.enum.filter(name => aiAllowed(account, aiQueryAccess[name])) } } };
+    const access = aiQueryAccess[tool.name];
+    const inputSchema = !access ? tool.inputSchema : { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, section: { ...section, enum: section.enum.filter(name => aiAllowed(account, access[name])) } } };
     return { ...tool, description: tool.description.replaceAll('站主私人', '').replaceAll('站主', '使用者'), inputSchema };
   });
 }
@@ -214,6 +220,7 @@ async function aiMcp(request, env, url) {
     return answer(await callSiteTool(tool.name, args, env, account));
   } catch (error) {
     if (!(error instanceof RequestError)) console.error('MCP operation failed', tool.name, error.name);
-    return answer({ error: error instanceof RequestError ? error.message : '操作暫時無法完成。', status: error.status ?? 500 }, true);
+    // 後台的訊息是寫給看畫面的人，版本衝突時另外告訴 AI 怎麼做。
+    return answer({ error: error instanceof RequestError ? error.message : '操作暫時無法完成。', status: error.status ?? 500, ...(error.status === 409 ? { hint: '沒有寫入。請重新查詢最新內容與版本，和使用者確認後再決定要不要再送一次。' } : {}) }, true);
   }
 }

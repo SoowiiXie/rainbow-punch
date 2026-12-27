@@ -44,7 +44,7 @@
     const { endpoint, muse_client_id: museId, tries, connections } = await api('');
     const texts = { endpoint, invite: museInvite, museId, prompt: t('connect.muse_prompt', { url: endpoint, id: museId }) };
     // 範例句，一行一句，點了就複製。第一句所有幹部都能用；其他依權限，一類一段。
-    const examples = { basic: [t('connect.for_basic'), t('connect.try_basic')], coach: [t('connect.for_coach'), t('connect.try_coach')], notice: [t('connect.for_notice'), t('connect.try_notice')], activity: [t('connect.for_activity'), t('connect.try_activity')],
+    const examples = { basic: [t('connect.for_basic'), t('connect.try_basic')], staff: [t('connect.for_staff'), t('connect.try_staff')], coach: [t('connect.for_coach'), t('connect.try_coach')], notice: [t('connect.for_notice'), t('connect.try_notice')], activity: [t('connect.for_activity'), t('connect.try_activity')],
       race: [t('connect.for_race'), t('connect.try_race')], finance: [t('connect.for_finance'), t('connect.try_finance')] };
     const lines = key => examples[key][1].split('\n').map((line, index) => { texts[key + index] = line; return `<button type="button" class="subtle" data-copy="${key + index}"><span>${esc(line)}</span><small data-copy-label aria-live="polite">${t('connect.tap_copy')}</small></button>`; }).join('');
     const example = key => `<details class="member-part"${tries.length === 1 ? ' open' : ''}><summary><h3>${examples[key][0]}</h3></summary><div>${lines(key)}</div></details>`;

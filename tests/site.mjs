@@ -63,16 +63,17 @@ assert.deepEqual(await rpc('theme_manage', { action: 'get' }), { status: 200 }, 
 assert.equal('default_home_theme' in await rpc('site_query', { section: 'settings' }), false);
 assert.equal(fixture.prepare("SELECT value FROM site_settings WHERE key='home_theme'").get().value, settings, '歷史設定不刪除');
 
-// ---- 公告：舊的競選版公告不顯示；MCP 仍接受並忽略 audience ----
+// ---- 公告：舊的競選版公告不顯示；MCP 不再接受 audience ----
 const form = { viewer_scope: 'public', body: '測試', category: '新生招募', publish_date: '2025-01-01', visible: true, link_label: '報名' };
-for (const fields of [{ title: 'WithLink', link_url: 'https://example.com/form' }, { title: 'Relay', audience: 'campaign' }, { title: 'SharedActivity', category: '聚餐活動' }]) {
-  const result = await rpc('content_manage', { kind: 'notice', action: 'create', fields: { ...form, ...fields } });
+for (const fields of [{ title: 'WithLink', link_url: 'https://example.com/form' }, { title: 'Relay' }, { title: 'SharedActivity', category: '聚餐活動' }]) {
+  const result = await rpc('content_manage', { kind: 'notice', action: 'create', fields: { ...form, ...fields }, notify: false });
   assert.ok(result.id, JSON.stringify(result));
 }
+assert.match((await rpc('content_manage', { kind: 'notice', action: 'create', fields: { ...form, title: 'x', audience: 'campaign' }, notify: false })).error, /未支援欄位 audience/);
 fixture.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES ('old','CampaignOnly','舊','其他','2025-01-01',0,1,'t','t','t','t','campaign','public')").run();
 assert.deepEqual((await (await request('/api/notices?theme=campaign')).json()).notices.map(n => n.title).sort(), ['Relay', 'SharedActivity', 'WithLink']);
 const edit = fixture.prepare("SELECT * FROM notices WHERE title='WithLink'").get();
-assert.equal((await rpc('content_manage', { kind: 'notice', action: 'update', id: edit.id, expectedUpdatedAt: edit.updated_at, fields: { link_label: '更新報名' } })).ok, true);
+assert.equal((await rpc('content_manage', { kind: 'notice', action: 'update', id: edit.id, expectedUpdatedAt: edit.updated_at, fields: { link_label: '更新報名' }, notify: false })).ok, true);
 const home = await html('/official');
 // 外面只有進站畫面：公開公告也不顯示，沒有隊務服務；只留登入與河道監控。
 assert.doesNotMatch(home, /SharedActivity|WithLink|CampaignOnly|id="notices"|team-links|example\.com\/form/);

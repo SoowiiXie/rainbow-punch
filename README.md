@@ -26,7 +26,7 @@
 
 - **Platform:** a single Cloudflare Worker with no web framework, using D1, private R2 storage and Durable Objects.
 - **Access:** LINE Login, with administration limited by permission.
-- **Bring your own AI:** officers can connect Claude, ChatGPT or Muse through a standard MCP endpoint with OAuth 2.1 and 16 tools. Each AI gets only the permissions of the person who connected it.
+- **Bring your own AI:** officers can connect Claude, ChatGPT or Muse through a standard MCP endpoint with OAuth 2.1 and 17 tools. Each AI gets only the permissions of the person who connected it.
 - **Translation:** announcements and events can be translated by an open model on Workers AI, with staff review.
 - **AI collaboration:** Everything before 3.0 was built by one person, Soowii, working with AI tools. ChatGPT (GPT) led the architecture, lineups and fees in 1.0, alongside Muse, Claude and other AI tools. Version 2.0 is planned with GPT and developed by Claude.
 

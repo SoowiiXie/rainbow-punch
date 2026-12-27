@@ -138,7 +138,7 @@ const toolRequest = (name, args) => ({ jsonrpc:'2.0', id:1, method:'tools/call',
 await call('/mcp', 401, toolRequest('site_query', { section:'overview' }));
 await call('/mcp', 403, toolRequest('site_query', { section:'overview' }), null, null, 'other@example.invalid');
 const listed = await call('/mcp', 200, { jsonrpc:'2.0', id:1, method:'tools/list' });
-assert.equal(listed.result.result.tools.length, 16);
+assert.equal(listed.result.result.tools.length, 17);
 for (const name of ['race_query', 'race_manage', 'fee_query', 'fee_manage']) assert.ok(listed.result.result.tools.some(tool => tool.name === name));
 async function mcp(name, args, errorStatus) {
   const { result: rpc } = await call('/mcp', 200, toolRequest(name, args), null, null, env.RP_MCP_OWNER_EMAIL);
@@ -179,9 +179,9 @@ await mcp('account_manage', { action:'update', id:managedId, version:3, active:f
 await call('/api/session', 401, undefined, 'resetMcp');
 
 assert.equal((await mcp('member_manage', { items:[{ nickname:'合成🚣' }] })).results[0].error, '請用中文、英文或數字，教練點名時要打得出來。', 'MCP 用同一個暱稱檢查');
-const notice = await mcp('content_manage', { kind:'notice', action:'create', fields:{ title:'MCP 合成公告', body:'測試', category:'隊務公告', publish_date:'2026-12-16', visible:true, viewer_scope:'public' } });
+const notice = await mcp('content_manage', { kind:'notice', action:'create', fields:{ title:'MCP 合成公告', body:'測試', category:'隊務公告', publish_date:'2026-12-16', visible:true, viewer_scope:'public' }, notify:false });
 let item = (await mcp('site_query', { section:'notices', id:notice.id })).items[0];
-await mcp('content_manage', { kind:'notice', action:'update', id:notice.id, expectedUpdatedAt:item.updated_at, fields:{ title:'MCP 合成公告第二版', pinned:true } });
+await mcp('content_manage', { kind:'notice', action:'update', id:notice.id, expectedUpdatedAt:item.updated_at, fields:{ title:'MCP 合成公告第二版', pinned:true }, notify:false });
 assert.match(JSON.stringify(await call('/api/notices', 200)), /MCP 合成公告第二版/);
 await mcp('content_manage', { kind:'notice', action:'delete', id:notice.id, expectedUpdatedAt:item.updated_at }, 409);
 item = (await mcp('site_query', { section:'notices', id:notice.id })).items[0];
@@ -193,7 +193,7 @@ const candidate = (await mcp('member_manage', { items:[{ nickname:'測試', weig
 assert.equal(candidate.candidates[0].id, 'demo-member');
 const adjusted = await mcp('member_manage', { items:[{ id:'demo-member', version:1, weight:66 }] });
 assert.equal(adjusted.results[0].id, 'demo-member');
-const imported = await mcp('dispatch_import', { source:'structured', mode:'publish', visible:true, items:[{
+const imported = await mcp('dispatch_import', { source:'structured', mode:'publish', visible:true, notify:false, items:[{
   name:'MCP 合成船', rows:10, practice:{ date:'2026-12-17', venue:'合成碼頭', starts:'10:00', ends:'11:00' },
   seats:[{ row:1, side:'L', name:'測試甲', weight:62.5, preference:'L' }, { row:1, side:'R', name:'測試乙', weight:65 }],
 }] });

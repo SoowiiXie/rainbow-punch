@@ -185,13 +185,13 @@ const mcp = async (name, args) => {
   assert.ok(!response.result.isError, JSON.stringify(response));
   return JSON.parse(response.result.content[0].text);
 };
-const viaMcp = await mcp('content_manage', { kind: 'notice', action: 'create', fields: { title: 'MCP 公告', body: 'x', category: '其他', publish_date: today, visible: true } });
+const viaMcp = await mcp('content_manage', { kind: 'notice', action: 'create', fields: { title: 'MCP 公告', body: 'x', category: '其他', publish_date: today, visible: true }, notify: false });
 assert.ok(!(await titles(visitor)).includes('MCP 公告'), 'MCP 新增同樣預設隊內');
 assert.equal(noticeRow('MCP 公告').end_date, null, 'MCP 新增同樣預設不自動下架');
 assert.ok(JSON.stringify(await mcp('site_query', { section: 'notices' })).includes('"viewer_scope":"staff"'), '站主可查全部公告');
-await mcp('content_manage', { kind: 'notice', action: 'update', id: viaMcp.id, expectedUpdatedAt: noticeRow('MCP 公告').updated_at, fields: { viewer_scope: 'public' } });
+await mcp('content_manage', { kind: 'notice', action: 'update', id: viaMcp.id, expectedUpdatedAt: noticeRow('MCP 公告').updated_at, fields: { viewer_scope: 'public' }, notify: false });
 assert.ok((await titles(visitor)).includes('MCP 公告'));
-await mcp('content_manage', { kind: 'notice', action: 'update', id: viaMcp.id, expectedUpdatedAt: noticeRow('MCP 公告').updated_at, fields: { end_date: null } });
+await mcp('content_manage', { kind: 'notice', action: 'update', id: viaMcp.id, expectedUpdatedAt: noticeRow('MCP 公告').updated_at, fields: { end_date: null }, notify: false });
 assert.equal(noticeRow('MCP 公告').end_date, null);
 
 // ---- 個人提醒 ----
