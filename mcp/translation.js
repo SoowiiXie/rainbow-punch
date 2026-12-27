@@ -4,6 +4,13 @@ const mcpTranslation = mcpAdmin((...args) => translationApi(...args), '/api/admi
 const mcpSourceKey = async source => (await digest(JSON.stringify([source.title, source.body]))).slice(0, 16);
 const mcpTranslationView = async ({ type, id, source, translations }) => ({ kind: type, id, source_key: await mcpSourceKey(source), source, translations: translations.map(({ name, ...item }) => item) });
 
+// 改了原文後，已有的譯文會失效、隊員先看到中文；回傳哪些語言，讓 AI 提醒使用者要不要重新翻譯。
+async function mcpOutdatedTranslations(db, kind, id) {
+  const [table, body, column] = kind === 'notice' ? ['notices', 'body', 'notice_id'] : ['activities', 'description', 'activity_id'];
+  const { results } = await sql(db, `SELECT t.language FROM content_translations t JOIN ${table} s ON s.id=t.${column} WHERE s.id=? AND t.title IS NOT NULL AND (t.source_title IS NOT s.title OR t.source_body IS NOT s.${body}) ORDER BY t.language`, id).all();
+  return results.length ? { translations_outdated: results.map(row => row.language) } : {};
+}
+
 async function siteMcpTranslations(env, args, actor) {
   mcpNeed(args, 'kind', 'id');
   return mcpTranslationView(await mcpTranslation(env, actor, '/' + args.kind + '/' + args.id));

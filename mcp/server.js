@@ -135,7 +135,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { overview: [], settings: [], notice_categories: [], marquee: [], translations: ['kind', 'id'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -212,8 +212,9 @@ async function siteMcpContent(env, args, actor) {
     const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','viewer_scope','end_date'];
     requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符，可用：' + allowed.join('、') + '。');
     if (action === 'update' || fields.visible) mcpNeed(args, 'notify');
-    return mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
+    const saved = await mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
       id, actor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt, notify: args.notify }, env));
+    return { ...saved, ...(action === 'update' ? await mcpOutdatedTranslations(db, 'notice', id) : {}) };
   }
   requireValue(action !== 'delete', 400, kind === 'camera' ? '攝影機不能刪除，可停用。' : '分類不能刪除，可停用。');
   if (kind === 'notice_category') {
@@ -538,7 +539,7 @@ async function siteMcpFeeQuery(env,args, actor) {
     const data=await query();
     items=data.items.filter(f=>(!fee_id||f.id===fee_id)&&matches(f.id,f.name))
       .map(({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count,review_count,source})=>
-        ({id,name,default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count,review_count,source}));
+        ({id,name,default_amount:source?null:default_amount,fee_kind,active,version,member_count,total_amount,paid_count,paid_total,mismatch_count,review_count,source}));
   } else if(section==='methods') {
     items=(await query('methods')).methods.filter(m=>matches(m.id,m.name)).map(({id,name,active,version})=>({id,name,active,version}));
   } else {

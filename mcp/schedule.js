@@ -209,7 +209,7 @@ async function siteMcpActivityManage(env, args, actor) {
     const prior = await activityRow(db, activity_id);
     // 後台的編輯是整份送出；沒提到的欄位沿用目前內容，自動提醒也維持原狀。
     const current = { ...mcpPick(prior, mcpActivityFields), registration_opens_at: mcpLocalTime(prior.registration_opens_at), registration_closes_at: mcpLocalTime(prior.registration_closes_at), modification_closes_at: mcpLocalTime(prior.modification_closes_at) };
-    return mcpActivityResult(await mcpActivity(env, actor, path, 'PATCH', { ...current, ...mcpPick(args, mcpActivityFields), category_id: category === undefined ? prior.category_id : await categoryId(), auto_notify: args.auto_notify ?? Boolean(prior.auto_notify_from), notify: args.notify, version }));
+    return { ...mcpActivityResult(await mcpActivity(env, actor, path, 'PATCH', { ...current, ...mcpPick(args, mcpActivityFields), category_id: category === undefined ? prior.category_id : await categoryId(), auto_notify: args.auto_notify ?? Boolean(prior.auto_notify_from), notify: args.notify, version })), ...await mcpOutdatedTranslations(db, 'activity', activity_id) };
   }
   if (action === 'set_status') {
     mcpNeed(args, 'notify');

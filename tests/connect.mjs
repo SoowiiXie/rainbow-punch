@@ -343,7 +343,9 @@ assert.equal(aiCalls.length, 0, '沒確認個資前不送出');
 assert.equal((await ok('admin', 'translation_manage', { action: 'generate', ...words, languages: ['ko'], no_personal_data: true })).translations[3].status, 'pending', '服務沒回應時留待重試');
 assert.ok(aiCalls.length > 0);
 const old = (await ok('admin', 'site_query', { section: 'notices', id: noticeId })).items[0];
-await ok('admin', 'content_manage', { kind: 'notice', action: 'update', id: noticeId, expectedUpdatedAt: old.updated_at, fields: { body: '1/1、1/2 停練' }, notify: false });
+const edited = await ok('admin', 'content_manage', { kind: 'notice', action: 'update', id: noticeId, expectedUpdatedAt: old.updated_at, fields: { body: '1/1、1/2 停練' }, notify: false });
+assert.deepEqual(edited.translations_outdated, ['en'], '改了原文要提醒哪些譯文失效');
+await ok('admin', 'site_query', { section: 'translations', ...words, limit: 20 });
 await fails('admin', 'content_manage', { kind: 'notice', action: 'update', id: noticeId, expectedUpdatedAt: old.updated_at, fields: { body: 'x' }, notify: false }, 409);
 await fails('admin', 'translation_manage', { action: 'save', ...words, source_key: texts.source_key, items: [{ ...en, version: 1 }] }, 409);
 assert.equal((await ok('admin', 'site_query', { section: 'translations', ...words })).translations[0].status, 'outdated');
@@ -351,6 +353,9 @@ assert.equal((await ok('admin', 'translation_manage', { action: 'remove', ...wor
 const partyWords = { kind: 'activity', id: activity_id };
 const partyTexts = await ok('fun', 'site_query', { section: 'translations', ...partyWords });
 assert.ok((await ok('fun', 'translation_manage', { action: 'save', ...partyWords, source_key: partyTexts.source_key, items: [{ language: 'en', version: 0, title: 'Team dinner' }] })).results[0].status === 'done');
+const beforeRename = (await ok('fun', 'activity_query', { section: 'activity', activity_id })).activity;
+assert.deepEqual((await ok('fun', 'activity_manage', { action: 'update', activity_id, version: beforeRename.version, title: '合成改名聚餐', notify: false })).translations_outdated, ['en']);
+assert.ok((await ok('money', 'fee_query', { section: 'items' })).items.filter(item => item.source === 'activity').every(item => item.default_amount === null));
 await fails('admin', 'translation_manage', { action: 'save', ...partyWords, source_key: partyTexts.source_key, items: [{ language: 'th', version: 0, title: 'x' }] }, 403);
 
 // ---- 找人、錯誤訊息要讓 AI 自己改得對 ----
