@@ -11,9 +11,9 @@
 - **失效**：改密碼、停用、移除權限後立即失效，要重新連接。權杖一小時到期，由 AI 自動換發；400 天沒用就清掉。資料表 `ai_connections` 只存雜湊。
 - **協定**：OAuth 2.1＋PKCE（S256）、動態註冊（`client_id` 自帶名稱與返回網址，不存資料）；MCP 2025-03-26～2026-07-28，無狀態、只回 JSON。
 - **實測（2026/12/27）**：公告、排船（新增草稿、換座位、刪除）與繳費（調整應繳金額）已在正式站用 AI 改成功；訓練與活動在正式站只試過查詢，賽事還沒試，修改都以合成資料測過。Claude（站主帳號；官方說明免費版可加一個，尚未用免費帳號試）、ChatGPT（付費方案，在網頁版 `chatgpt.com/plugins` 新增）、Muse 都已連上。Gemini 的自訂應用程式目前限美國。
-- 各家 AI 的步驟寫在「連接 AI」頁（`connect-client.js`、`i18n/connect.json`），介面改版時改那裡。Muse 步驟含站主的邀請碼（站主決定，畫面寫明雙方都有獎勵）。
+- 各家 AI 的步驟寫在「連接 AI」頁（`connect-client.js`、`i18n/connect.json`），介面改版時改那裡。要複製的網址、邀請碼等直接放在用到的那一步（步驟文字裡的 `{url}`、`{prompt}` 等）。還沒連的人先看到步驟；已連好的人先看到「我的連線」和範例句，步驟在最後。Muse 步驟含站主的邀請碼（站主決定，畫面寫明雙方都有獎勵）。
 - **Muse**：在聊天裡請它新增自訂連接器。若表單要求「用戶端編號」，對 `/oauth/register` 註冊 `https://agent.meta.ai/api/hatch/oauth/callback` 與 `https://muse.ai/api/hatch/oauth/callback` 取得（不是秘密）。它的 Python 程式會被 Cloudflare 擋（error 1010），要加固定的 User-Agent。Meta 預設會用互動內容改善 AI，**連接前先到 Muse 的「設定 → Data controls」關掉「Help improve our AI models」**（Meta 說明關閉後也適用先前的互動）。
-- 「可以這樣問」的範例句依本人權限顯示（`aiTries`），句子在 `i18n/connect.json` 的 `connect.try_*`，一行一句，點了就複製。
+- 「可以這樣問」第一句（`connect.try_basic`）所有幹部都能用，用來確認有連上；其他依本人權限顯示（`aiTries`），一類一段收合，句子在 `i18n/connect.json` 的 `connect.try_*`，一行一句，點了就複製。
 - **圖片**：工具不收檔案，AI 只能看圖後代為操作，不能上傳附件；「連接 AI」頁已寫明，並提醒核對結果（阿水 12/27）。
 - 新增工具時，要在 `aiToolAccess` 登記，否則通用入口不會出現。測試 `npm run test:connect`。
 

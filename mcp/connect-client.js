@@ -19,7 +19,7 @@
     const values = Object.fromEntries(new URLSearchParams(query));
     const { client_name, host } = await api('', 'POST', { ...values, preview: true });
     card(`<h2>${t('connect.ask', { name: esc(client_name) })}</h2><p>${t('connect.goes_to')}<br><strong>${esc(host)}</strong></p>
-<ul><li>${t('connect.can')}</li><li>${t('connect.acts_as_you')}</li><li>${t('connect.data_leaves')}</li></ul><p><strong>${t('connect.only_if_you')}</strong></p>
+<ul class="connect-list"><li>${t('connect.can')}</li><li>${t('connect.acts_as_you')}</li><li>${t('connect.data_leaves')}</li></ul><p><strong>${t('connect.only_if_you')}</strong></p>
 <p data-status role="alert"></p><div class="admin-actions"><button type="button" data-allow>${t('connect.allow')}</button><button type="button" class="subtle" data-deny>${t('connect.deny')}</button></div>`);
     const buttons = root.querySelectorAll('button');
     const answer = async deny => {
@@ -38,29 +38,36 @@
   const museInvite = 'K6KSW0'; // 站主的邀請碼，雙方都有獎勵，畫面上有寫明
   const steps = text => `<ol>${text.split('\n').map(line => `<li>${line}</li>`).join('')}</ol>`;
   const shot = (name, width, height, text) => `<figure class="connect-shot"><img src="/brand/connect-${name}.webp" width="${width}" height="${height}" loading="lazy" alt="${esc(text)}"><figcaption><small>${text}</small></figcaption></figure>`;
-  const guide = (name, note, content) => `<details class="member-optional"><summary>${name}${punct.pipe}${note}</summary>${content}</details>`;
+  const guide = (name, note, content) => `<details class="member-part connect-ai"><summary><h3>${name}</h3><small>${note}</small></summary><div>${content}</div></details>`;
 
   async function list() {
     const { endpoint, muse_client_id: museId, tries, connections } = await api('');
     const texts = { endpoint, invite: museInvite, museId, prompt: t('connect.muse_prompt', { url: endpoint, id: museId }) };
-    // 範例句，一行一句，點了就複製。
-    const examples = { coach: [t('connect.for_coach'), t('connect.try_coach')], notice: [t('connect.for_notice'), t('connect.try_notice')], activity: [t('connect.for_activity'), t('connect.try_activity')],
+    // 範例句，一行一句，點了就複製。第一句所有幹部都能用；其他依權限，一類一段。
+    const examples = { basic: [t('connect.for_basic'), t('connect.try_basic')], coach: [t('connect.for_coach'), t('connect.try_coach')], notice: [t('connect.for_notice'), t('connect.try_notice')], activity: [t('connect.for_activity'), t('connect.try_activity')],
       race: [t('connect.for_race'), t('connect.try_race')], finance: [t('connect.for_finance'), t('connect.try_finance')] };
-    const example = key => `<h3>${examples[key][0]}</h3>` + examples[key][1].split('\n').map((line, index) => { texts[key + index] = line; return `<button type="button" class="subtle" data-copy="${key + index}">${esc(line)}</button>`; }).join('');
-    const copy = (key, label) => `<button type="button" class="subtle" data-copy="${key}">${label}</button>`;
-    root.innerHTML = `<section class="admin-card"><h2>${t('connect.how')}</h2><p>${t('connect.intro')}</p><p><code class="connect-code">${esc(endpoint)}</code></p><div class="admin-actions"><button type="button" data-copy="endpoint">${t('connect.copy')}</button></div>
-<p data-status role="status"></p><p><small>${t('connect.data_leaves')}</small></p>
-${guide('Claude', t('connect.claude_note'), steps(t('connect.claude_steps')) + shot('claude', 720, 250, t('connect.claude_shot')))}
-${guide('ChatGPT', t('connect.chatgpt_note'), steps(t('connect.chatgpt_steps')) + shot('chatgpt', 662, 1054, t('connect.chatgpt_shot')))}
-${guide('Muse', t('connect.muse_note'), steps(t('connect.muse_steps', { code: museInvite })) + `<div class="admin-actions">${copy('invite', t('connect.muse_copy_invite'))}${copy('prompt', t('connect.muse_copy_prompt'))}${copy('museId', t('connect.muse_copy_id'))}</div>` + shot('muse', 720, 980, t('connect.muse_shot')))}
-${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`)}</section>
-<section class="admin-card"><h2>${t('connect.images')}</h2><ul>${t('connect.images_text').split('\n').map(line => `<li>${line}</li>`).join('')}</ul></section>
-${tries.length ? `<section class="admin-card connect-try"><h2>${t('connect.try')}</h2><p>${t('connect.try_note')}</p>${tries.map(example).join('')}</section>` : ''}
-<section class="admin-card"><h2>${t('connect.mine')}</h2>${connections.length ? `<ul class="admin-list">${connections.map(item => `<li><strong>${esc(item.client_name)}</strong><p><small>${esc(item.host)}${punct.pipe}${item.last_used_at ? t('connect.last_used', { time: i18nDateTime(item.last_used_at) }) : t('connect.never_used')}</small></p><div class="admin-actions"><button type="button" class="subtle" data-remove="${esc(item.id)}">${t('connect.disconnect')}</button></div></li>`).join('')}</ul>` : `<p>${t('connect.none')}</p>`}</section>`;
+    const lines = key => examples[key][1].split('\n').map((line, index) => { texts[key + index] = line; return `<button type="button" class="subtle" data-copy="${key + index}"><span>${esc(line)}</span><small data-copy-label aria-live="polite">${t('connect.tap_copy')}</small></button>`; }).join('');
+    const example = key => `<details class="member-part"${tries.length === 1 ? ' open' : ''}><summary><h3>${examples[key][0]}</h3></summary><div>${lines(key)}</div></details>`;
+    // 要複製的東西直接放在用到的那一步。
+    const copy = (key, label, style = '') => `<span class="connect-copy"><button type="button" class="${style}" data-copy="${key}">${label}</button></span>`;
+    const url = `<code class="connect-code">${esc(endpoint)}</code>` + copy('endpoint', t('connect.copy'));
+    const question = t('connect.try_basic');
+    const mine = `<section class="admin-card"><h2>${t('connect.mine')}</h2><p data-status role="alert"></p><ul class="admin-list">${connections.map(item => `<li><strong>${esc(item.client_name)}</strong><p><small>${esc(item.host)}${punct.pipe}${item.last_used_at ? t('connect.last_used', { time: i18nDateTime(item.last_used_at) }) : t('connect.never_used')}</small></p><div class="admin-actions"><button type="button" class="subtle" data-remove="${esc(item.id)}">${t('connect.disconnect')}</button></div></li>`).join('')}</ul></section>`;
+    const how = `<section class="admin-card"><h2>${connections.length ? t('connect.how_more') : t('connect.how')}</h2>${connections.length ? '' : `<p>${t('connect.intro')}</p>`}<p>${t('connect.data_leaves')}</p>
+${guide('Claude', t('connect.claude_note'), steps(t('connect.claude_steps', { url, question })) + shot('claude', 720, 250, t('connect.claude_shot')))}
+${guide('ChatGPT', t('connect.chatgpt_note'), steps(t('connect.chatgpt_steps', { url, question })) + shot('chatgpt', 662, 1054, t('connect.chatgpt_shot')))}
+${guide('Muse', t('connect.muse_note'), steps(t('connect.muse_steps', { code: museInvite, invite: copy('invite', t('connect.muse_copy_invite'), 'subtle'), prompt: copy('prompt', t('connect.muse_copy_prompt')), id: copy('museId', t('connect.muse_copy_id')) })) + shot('muse', 720, 980, t('connect.muse_shot')))}
+${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`)}</section>`;
+    const uses = `<section class="admin-card connect-try"><h2>${t('connect.try')}</h2><p>${t('connect.try_note')}</p><h3>${examples.basic[0]}</h3>${lines('basic')}${tries.map(example).join('')}</section>
+<section class="admin-card"><h2>${t('connect.images')}</h2><ul class="connect-list">${t('connect.images_text').split('\n').map(line => `<li>${line}</li>`).join('')}</ul></section>`;
+    // 已經連好的人先看到自己的連線和範例句，連接步驟放最後。
+    root.innerHTML = connections.length ? mine + uses + how : how + uses;
     const status = root.querySelector('[data-status]');
     for (const button of root.querySelectorAll('[data-copy]')) button.addEventListener('click', async () => {
-      const label = button.textContent;
-      try { await navigator.clipboard.writeText(texts[button.dataset.copy]); button.textContent = t('connect.copied'); setTimeout(() => { button.textContent = label; }, 2000); } catch { prompt(label, texts[button.dataset.copy]); }
+      const sentence = button.querySelector('[data-copy-label]');
+      const target = sentence ?? button;
+      const label = target.dataset.label ??= target.textContent; // 連點時仍記得原本的字
+      try { await navigator.clipboard.writeText(texts[button.dataset.copy]); target.textContent = sentence ? t('connect.copied_paste') : t('connect.copied'); setTimeout(() => { target.textContent = label; }, sentence ? 4000 : 2000); } catch { prompt(label, texts[button.dataset.copy]); }
     });
     for (const button of root.querySelectorAll('[data-remove]')) button.addEventListener('click', async () => {
       button.disabled = true;
