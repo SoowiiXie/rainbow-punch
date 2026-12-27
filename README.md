@@ -3,8 +3,8 @@
 The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.<br>
 台灣性別友善龍舟隊「彩虹重擊」的隊務管理網站。
 
-**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version up to and including 3.0 alone, working with several AI tools.<br>
-**作者：[阿水](https://github.com/SoowiiXie)**。3.0 以前都由阿水獨立完成，搭配多個 AI 協作。
+**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.0 alone, working with several AI tools.<br>
+**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.0（包含 3.0）都由阿水獨立完成，搭配多個 AI 協作。
 
 **[English](#english)** ｜ **[中文](#中文)** ｜ [Development 開發](#development-開發) ｜ [License 授權](#license-授權)
 
@@ -14,7 +14,7 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.<
 
 ## English
 
-**The problem.** A dragon boat team of about a hundred people is run by volunteers. Who is coming to practice, who sits where, who has signed up and who has paid used to live in spreadsheets and group chats.
+**The problem.** A dragon boat team of more than a hundred people is run by volunteers. Who is coming to practice, who sits where, who has signed up and who has paid used to live in spreadsheets and group chats.
 
 **The app.** Members handle their own part on their phones, and volunteer officers see everything in one place. Officers can also connect their own AI assistant and run team tasks by chatting.
 
@@ -48,7 +48,7 @@ Soowii set the direction and made the final decisions. The AI tools' roles by ve
 - **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)** (Dec 22, 2026) – lineups, race sign-ups, payments and the LINE bot. **ChatGPT (GPT) led the architecture, lineups and payments.** Muse led races and member records. Claude built the LINE bot. Antigravity, Gemini and GitHub Copilot also contributed.
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)** (Dec 24, 2026) – rebuilt accounts and permissions; added practice, events, calendar and five languages. **GPT planned it** with Soowii; Claude developed it.
 - **[2.1 to 2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)** (Dec 25–27, 2026) – social features, rowing routes and the first AI connections. Claude, GPT, Muse, Grok and Copilot contributed.
-- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. Planned and developed by Claude, with contributions from GPT.
+- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. **GPT planned it** with Soowii; Claude developed it, building on the private ChatGPT connector that GPT had made earlier.
 
 ### Who maintains it
 
@@ -56,7 +56,7 @@ After 3.0, the team's tech group shares the work: [Soowii](https://github.com/So
 
 ## 中文
 
-**這是什麼**：約百人的龍舟隊，由志工幹部管理。誰會來練習、誰坐哪裡、誰報名、誰繳費，以前靠試算表和群組訊息追；現在隊員用手機完成自己的事，幹部在同一個地方看。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
+**這是什麼**：一百多人的龍舟隊，由志工幹部管理。誰會來練習、誰坐哪裡、誰報名、誰繳費，以前靠試算表和群組訊息追；現在隊員用手機完成自己的事，幹部在同一個地方看。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
 
 **目前狀態**：3.0 已上線，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
 
@@ -81,12 +81,12 @@ After 3.0, the team's tech group shares the work: [Soowii](https://github.com/So
 
 ### 版本與 AI 分工
 
-**3.0 以前都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
+**1.0 到 3.0（包含 3.0）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
 
 - **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)**（2026/12/22）：排船、賽事報名、繳費與 LINE Bot。**GPT 主導架構、排船與財務**，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與。
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯。**GPT 規劃**、Claude 開發。
 - **[2.1～2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)**（2026/12/25～27）：隊內小工具、開始可連接 AI。Claude、GPT、Muse、Grok、Copilot 協作。
-- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)**（2026/12/27）：幹部可以用自己的 AI 操作隊務。Claude 規劃與開發，GPT 參與。
+- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)**（2026/12/27）：幹部可以用自己的 AI 操作隊務。**GPT 規劃**、Claude 開發，由 GPT 先前做的 ChatGPT 私人 MCP 改造而來。
 
 ### 資訊組分工
 

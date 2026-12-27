@@ -61,7 +61,7 @@ Migration 不適用本節，見下一節。
 | 檔案 | 負責 |
 |---|---|
 | `web/brand/` 隊徽與圖示及[說明](brand-assets.md) | 子賢 |
-| `docs/images/` | 行政用圖由子賢；功能專屬圖片由該功能負責人（`dispatch-preview.jpg` 由陳龍） |
+| `docs/images/` | 行政用圖由子賢；功能專屬圖片由該功能負責人 |
 | `docs/assets/` | 依用途；LINE 圖文選單圖檔由阿水 |
 | 根目錄 `README.md` | 子賢維護一般介紹；阿水統籌架構、授權與協作說明（CODEOWNERS 無法拆段，列站主） |
 - 推送前同步最新 main，避免覆蓋其他隊員提交，不以他人的署名或 AI 名稱冒充授權。Commit 格式依 AGENTS.md。
