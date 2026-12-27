@@ -9,9 +9,9 @@
   | 格 | 類型 | 內容 |
   |---|---|---|
   | 公告 | 文字 | `公告` |
-  | 排船 | 連結 | `https://rainbow-punch.e64009117.workers.dev/dispatch` |
+  | 排船 | 連結 | `https://rainbow-punch.e64009117.workers.dev/dispatch?openExternalBrowser=1` |
   | 天氣 | 文字 | `天氣` |
-  | 隊員首頁 | 連結 | `https://rainbow-punch.e64009117.workers.dev/home` |
+  | 隊員首頁 | 連結 | `https://rainbow-punch.e64009117.workers.dev/home?openExternalBrowser=1` |
   | 抽早餐 | 文字 | `抽早餐` |
   | 說明 | 文字 | `說明` |
 
@@ -39,6 +39,7 @@
 | `點名說明` | 用法；未啟用時只回超管 | 具訓練管理權限者看到用法 |
 
 - 改指令時同步更新 `lineHelpMessage()`。
+- 選單與 Bot 回覆的網站連結都加 `openExternalBrowser=1`（`lineSite()`），跳出 LINE、用手機的瀏覽器開（阿水 2026/12/27 實機確認）。公告裡自訂的連結不改。
 - 除了「我的綁定」的編號與暱稱，Bot 不顯示也不修改隊員資料。
 
 ## 群組點名

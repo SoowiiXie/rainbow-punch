@@ -83,7 +83,7 @@ let texts = JSON.parse(sent[0].init.body).messages.map(m => m.text).join('\n');
 assert.match(texts, /合成置頂[\s\S]*置頂內容[\s\S]*報名：https:\/\/example.invalid\/a/);
 assert.ok(texts.indexOf('合成置頂') < texts.indexOf('合成一般'), '置頂排前');
 assert.doesNotMatch(texts, /不應出現|合成隱藏|合成未來|合成競選|合成隊內|合成幹部/);
-assert.match(texts, /完整公告：https:\/\/rainbow-punch[^\s]*\/notices$/);
+assert.match(texts, /完整公告：https:\/\/rainbow-punch[^\s]*\/notices\?openExternalBrowser=1$/);
 // 群組與已綁定 Bot 的使用者同樣只拿到公開公告。
 const inGroup = event('公告', { type: 'group', groupId: 'G1', userId: 'U9' });
 sent.length = 0;
@@ -137,7 +137,7 @@ const moved = { '/members': ['我的資料', '個人資料', '隊員', '隊員 �
   '/fees': ['我的繳費', '繳費', '繳費狀態'], '/race-entry': ['我的賽事', '我的補件', '我的缺件', '賽事', '補件', '缺件'], '/training': ['我的練習', '練習'], '/activities': ['我的活動', '活動'],
   '/attendance': ['我的出席', '出席', '出席率'], '/calendar': ['我的行事曆', '行事曆'], '/home': ['我的提醒', '提醒', '待辦'] };
 const movedAre = async source => {
-  for (const [path, words] of Object.entries(moved)) for (const text of words) assert.deepEqual(await as(text, source), [{ type: 'text', text: '請到網站查看：https://rainbow-punch.e64009117.workers.dev' + path }], text);
+  for (const [path, words] of Object.entries(moved)) for (const text of words) assert.deepEqual(await as(text, source), [{ type: 'text', text: '請到網站查看：https://rainbow-punch.e64009117.workers.dev' + path + '?openExternalBrowser=1' }], text);
 };
 {
   const { DB } = env;
@@ -175,7 +175,7 @@ for (const word of ['說明', 'help', '指令']) {
   assert.equal(message.contents.contents.length, 3, '說明三張卡片');
   const help = JSON.stringify(message);
   assert.ok(help.length < 50000);
-  assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
+  assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/?openExternalBrowser=1"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
   for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '只需要註冊一次', '/home', '/members', '/fees']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
   // 個人查詢與修改改到網站，說明不再教這些指令
   for (const key of ['我的船次', '我的排船', '我的賽事', '我的補件', '我的練習', '我的活動', '我的出席', '我的行事曆', '我的提醒', '改體重', '改槳側', '改暱稱']) assert.ok(!help.includes(key), word + ' 說明不含 ' + key);

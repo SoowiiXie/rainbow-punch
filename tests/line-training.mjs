@@ -181,7 +181,7 @@ assert.equal(count("site_settings WHERE key GLOB 'line.*'"), 0);
 
 // ---- 舊查詢指令已改到網站，不影響點名 ----
 for (const [command, path] of [['我的練習', '/training'], ['我的活動', '/activities'], ['我的出席', '/attendance'], ['我的行事曆', '/calendar'], ['我的排船', '/dispatch'], ['改暱稱 春天到了', '/members']]) {
-  assert.deepEqual(JSON.parse(await say(command, dm('member'))), [{ type: 'text', text: '請到網站查看：https://rainbow-punch.e64009117.workers.dev' + path }], command);
+  assert.deepEqual(JSON.parse(await say(command, dm('member'))), [{ type: 'text', text: '請到網站查看：https://rainbow-punch.e64009117.workers.dev' + path + '?openExternalBrowser=1' }], command);
   for (const name of ['member', 'boss', null]) assert.equal(await say(command, group(name)), null, '群組不回應：' + command);
 }
 assert.equal(row("SELECT nickname FROM dispatch_members WHERE id='m1'").nickname, '阿水');

@@ -26,7 +26,8 @@ async function lineAccount(env, event) {
 }
 
 const lineText = text => [{ type: 'text', text }];
-const lineSite = path => publicSiteOrigin + path;
+// openExternalBrowser 是 LINE 的參數：跳出 LINE 內建瀏覽器，改用手機的瀏覽器開，沿用平常的登入。
+const lineSite = path => publicSiteOrigin + path + (path.includes('?') ? '&' : '?') + 'openExternalBrowser=1';
 
 // 帳號不能使用個人功能的原因；可用時回傳 null。
 function lineAccountProblem(account) {
