@@ -13,6 +13,7 @@
 - **實測（2026/12/27）**：公告、排船（新增草稿、換座位、刪除）與繳費（調整應繳金額）已在正式站用 AI 改成功；訓練與活動在正式站只試過查詢，賽事還沒試，修改都以合成資料測過。Claude（站主帳號；官方說明免費版可加一個，尚未用免費帳號試）、ChatGPT（付費方案，在網頁版 `chatgpt.com/plugins` 新增）、Muse 都已連上。Gemini 的自訂應用程式目前限美國。
 - 各家 AI 的步驟寫在「連接 AI」頁（`connect-client.js`、`i18n/connect.json`），介面改版時改那裡。要複製的網址、邀請碼等直接放在用到的那一步（步驟文字裡的 `{url}`、`{prompt}` 等）。還沒連的人先看到步驟；已連好的人先看到「我的連線」和範例句，步驟在最後。Muse 步驟含站主的邀請碼（站主決定，畫面寫明雙方都有獎勵）。
 - **Muse**：在聊天裡請它新增自訂連接器。若表單要求「用戶端編號」，對 `/oauth/register` 註冊 `https://agent.meta.ai/api/hatch/oauth/callback` 與 `https://muse.ai/api/hatch/oauth/callback` 取得（不是秘密）。它的 Python 程式會被 Cloudflare 擋（error 1010），要加固定的 User-Agent。Meta 預設會用互動內容改善 AI，**連接前先到 Muse 的「設定 → Data controls」關掉「Help improve our AI models」**（Meta 說明關閉後也適用先前的互動）。
+- 還沒有幹部權限的帳號打開 `/connect`，會看到自己的登入帳號和要告訴誰（`needStaff()`），不顯示步驟。
 - 「可以這樣問」第一句（`connect.try_basic`）所有幹部都能用，用來確認有連上；其他依本人權限顯示（`aiTries`），一類一段收合，句子在 `i18n/connect.json` 的 `connect.try_*`，一行一句，點了就複製。
 - **圖片**：工具不收檔案，AI 只能看圖後代為操作，不能上傳附件；「連接 AI」頁已寫明，並提醒核對結果（阿水 12/27）。
 - **參數與錯誤**：用不到的參數一律退回，不默默忽略；錯誤訊息要列出可用的選項或欄位，讓 AI 自己改對。版本衝突（409）另附 `hint` 請它重新查詢。

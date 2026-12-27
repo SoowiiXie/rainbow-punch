@@ -75,11 +75,24 @@ ${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`
     });
   }
 
+  // 剛註冊、還沒加權限的人：說明要告訴誰，直接給他登入帳號可以複製。
+  async function needStaff() {
+    const { account } = await fetch('/api/session', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.json()).catch(() => ({}));
+    if (account?.role !== 'member') return false;
+    document.querySelector('.page-back')?.remove(); // 他進不去後台
+    card(`<h2>${t('connect.need_staff_title')}</h2><p>${t('connect.need_staff_text')}</p><p>${t('common.username')}${punct.colon}<strong>${esc(account.username)}</strong></p><div class="admin-actions"><button type="button">${t('connect.copy_username')}</button></div>`);
+    const button = root.querySelector('button');
+    button.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(account.username); button.textContent = t('connect.copied'); setTimeout(() => { button.textContent = t('connect.copy_username'); }, 2000); } catch { prompt(t('common.username'), account.username); }
+    });
+    return true;
+  }
+
   (async () => {
     const query = location.search.includes('client_id=') ? location.search : store.get();
     try { await (query ? ask(query) : list()); }
     catch (error) {
-      if (error.status !== 401) { store.set(null); card(`<p>${esc(error.message)}</p>`); return; }
+      if (error.status !== 401) { store.set(null); if (error.status !== 403 || !await needStaff()) card(`<p>${esc(error.message)}</p>`); return; }
       if (query) store.set(query);
       card(`<p>${t('connect.log_in')}</p><div class="admin-actions"><a class="button dark" href="/home?next=/connect">${t('common.log_in')}</a></div>`);
     }

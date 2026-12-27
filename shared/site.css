@@ -233,6 +233,8 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 /* 小字連結：外觀不變，可按的範圍放大到約 44px */
 :is(.home-next,.boat-when,.home-weather small,.activity-detail) a,.home-head>a{position:relative}:is(.home-next,.boat-when,.home-weather small) a::after,.home-head>a::after{content:"";position:absolute;inset:-.65rem -.4rem}.member-page .admin-card{margin-block:.9rem}.member-page .admin-card h2 small{font-weight:400;font-size:.8em}
 .member-fields{display:grid;gap:.8rem}.member-fields p{margin:0}.member-fields label{display:grid;gap:.3rem;min-width:0}.member-fields label.check{display:flex;align-items:center;gap:.5rem}
+.member-fields>p:has(>small:only-child){margin-top:-.4rem;color:var(--muted);line-height:1.5}[data-member-form="register"] label.check{display:flex;align-items:center;gap:.6rem;min-height:44px}[data-member-form="register"] section:last-child .admin-actions{margin-top:.8rem}[data-member-form="register"] section:last-child .admin-actions button{flex:1}
+.auth-card h1+p{margin-top:.8rem}.member-line+p{margin-top:.8rem}:is(.member-page,.auth-card) .admin-card>p:last-child,.auth-card>p:last-child{margin-bottom:0}
 .member-fields input:not([type="checkbox"]),.member-fields select{width:100%;min-height:44px;padding:.55rem;font:inherit;border:1px solid var(--edge);border-radius:.3rem;background:white;color:inherit}
 .privacy-notice{max-height:60vh;overflow:auto;padding:0 1rem;margin:.6rem 0 1rem;border:1px solid var(--line,#cfd8e3);border-radius:12px}.privacy-notice h3{margin:1rem 0 .2rem;font-size:1rem}.privacy-notice p{margin:.2rem 0}
 /* 幹部首頁跑馬燈：龍舟拖著布條划過水面 */

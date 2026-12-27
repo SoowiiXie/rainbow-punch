@@ -43,13 +43,14 @@
   `<option value="${esc(value || 'unset')}"${chosen && member.preference === value ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`;
   // needed(欄位)：註冊時必填；之後編輯時，只有原本有值的不能清空，不強迫既有隊員補填。
   const need = on => on ? 'required' : '';
-  const contactFields = (member, needed = key => Boolean(member[key])) => `${input('line_contact_id', 'LINE ID' + optional, member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
+  const phoneFields = (member, needed) => `${input('contact', t('members.mobile_number'), member.contact, 'type="tel" maxlength="200" autocomplete="tel" ' + need(needed('contact')))}
+${input('line_contact_id', 'LINE ID' + optional, member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
 <p><small>${t('members.id_used_for_friend_search_not')}<br>${t('members.how_to_set_line_id')}</small></p>
-${input('contact', t('members.mobile_number'), member.contact, 'type="tel" maxlength="200" autocomplete="tel" ' + need(needed('contact')))}
-${input('instagram_account', t('members.instagram_account') + optional, member.instagram_account, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
-${input('emergency_contact_name', t('members.emergency_contact_name') + optional, member.emergency_contact_name, 'maxlength="100" autocomplete="off"')}
+${input('instagram_account', t('members.instagram_account') + optional, member.instagram_account, 'maxlength="100" autocapitalize="none" autocomplete="off"')}`;
+  const emergencyFields = member => `${input('emergency_contact_name', t('members.emergency_contact_name') + optional, member.emergency_contact_name, 'maxlength="100" autocomplete="off"')}
 ${input('emergency_contact_phone', t('common.emergency_contact_phone') + optional, member.emergency_contact_phone, 'type="tel" maxlength="40" autocomplete="off"')}
 <p><small>${t('members.emergency_contact_needed_for_races')}</small></p>`;
+  const contactFields = (member, needed = key => Boolean(member[key])) => phoneFields(member, needed) + emergencyFields(member);
   const select = (name, label, value, options, attributes = '') => `<label>${label}<select name="${name}" ${attributes}><option value="">${t('common.select')}</option>${options.map(([key, text]) => `<option value="${key}"${key === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
   // 台灣排第一，其餘依目前語言的名稱排序。
   const nationalities = () => { const [first, ...rest] = nationalityCodes.map(code => [code, nationalityName(code, i18nLanguage())]); return [first, ...rest.sort((a, b) => a[1].localeCompare(b[1], i18nLanguage()))]; };
@@ -97,12 +98,14 @@ ${claim_invalid ? '' : `<div class="admin-actions"><a class="button line-button"
     const labels = { line_contact_id: 'LINE ID', contact: t('members.mobile_number'), name: t('members.legal_name'), nationality: t('common.nationality'), sex: t('common.sex'), birthday: t('members.date_birth') };
     root.innerHTML = `<section class="admin-card"><div class="member-line">${picture(pending)}<span class="member-line-name">LINE${punct.colon}${esc(pending.name || t('members.verified'))}</span></div>
 ${claim ? `<p>${t('members.linked_member_record_staff_created_for', { serial: serial(claim.serial_no), nickname: esc(claim.nickname) })}</p>${onFile.length ? `<p>${t('members.already_on_file_leave_blank', { fields: onFile.map(key => labels[key]) })}</p>` : ''}` : ''}
+<p>${t('members.register_intro')}</p>
 <p><small>${t('members.already_have_account_dont_register_again', { link: '<a href="/members">' })}</small></p></section>
 <form data-member-form="register"><section class="admin-card"><h2>${t('common.account_settings')}</h2><div class="member-fields">${username}
 <p><small>${t('members.3_32_characters_starting_with_letter')}</small></p>
 ${password('password', t('members.password_at_least_4_characters'), 'new-password')}${showPassword}</div></section>
 <section class="admin-card"><h2>${t('members.basic_details')}</h2><div class="member-fields">${basicFields(claim ?? {}, Boolean(claim))}</div></section>
-<section class="admin-card">${section(t('members.contact_details'), contactPurpose, contactFields({}, needed))}</section>
+<section class="admin-card">${section(t('members.contact_details'), contactPurpose, phoneFields({}, needed))}
+${optionalBlock(t('common.emergency_contact'), emergencyFields({}))}</section>
 <section class="admin-card">${section(t('common.race_details'), racePurpose, raceFields({}, needed))}
 ${optionalBlock(t('members.identity_documents'), identityFields({}) + fileKinds.slice(1).map(([kind, label]) => `<label>${label}${optional}<input type="file" data-register-file="${kind}" ${fileTypes}></label>`).join(''))}
 ${optionalBlock(t('common.race_photo'), `<p><small>${t('members.after_registering_can_upload_race_photo')}</small></p><label>${t('common.race_photo')}<input type="file" data-register-file="athlete" ${fileTypes}></label>`)}</section>
