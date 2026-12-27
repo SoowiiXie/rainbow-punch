@@ -76,7 +76,7 @@
 
 | 職務 | 建議 |
 |---|---|
-| 隊長 Travis | 暫時 `super`；須先確認本人帳號 |
+| 隊長 Travis | `admin`＋全部 8 項權限（阿水 12/27 設定）；帳號管理等超管功能由超管處理 |
 | 教練、舵手長 | `training`、`dispatch` |
 | 訓練行政 | `dispatch`、`race` |
 | 財務、出納 | `finance` |
