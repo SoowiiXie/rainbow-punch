@@ -130,6 +130,7 @@ assert.equal(row('SELECT version FROM accounts WHERE id=?',createdId).version,3)
 const grant = (version, args) => callTool('boss', 'account_manage', { action: 'update', id: idOf('member'), version, ...args });
 const memberVersion = row('SELECT version FROM accounts WHERE id=?', idOf('member')).version;
 const every = ['dispatch', 'training', 'race', 'activity', 'finance', 'administration', 'feedback', 'member_management'];
+assert.match((await names('boss')).find(tool => tool.name === 'account_manage').description, /dispatch 排船.*finance 財務/);
 const promoted = (await grant(memberVersion, { role: 'admin', position: '合成隊長', permissions: every })).data;
 assert.deepEqual([promoted.role, [...promoted.permissions].sort()], ['admin', [...every].sort()]);
 assert.equal((await callTool('boss', 'account_query', { id: idOf('member') })).data.items[0].permissions.length, 8);

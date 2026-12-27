@@ -50,10 +50,11 @@ const siteMcpTools = [
       items: mcpItems(mcpObject({ ...mcpBoat, id: mcpId, version: mcpVersion }, ['name','rows','seats']), 40) }, ['source']), annotations: { destructiveHint: true } },
   { name: 'account_query', description: '查詢帳號識別碼、登入名稱、職位、角色、功能權限（permissions）、啟用狀態、時間及版本；name 可用登入名稱搜尋。不含密碼。',
     inputSchema: mcpObject({ id: mcpId, name: mcpString(), status: mcpEnum('active','inactive'), limit: mcpLimit, offset: mcpInt(0,100000) }), annotations: { readOnlyHint: true } },
-  { name: 'account_manage', description: '新增、改登入名稱、改職位、啟用／停用、改角色、設定功能權限或重設密碼。role：super 為超級管理員，全部權限都有；admin 為一般幹部，只有 permissions 勾選的項目。permissions 只適用 admin，填完整清單、整份取代，要加一項時連原有的一起填，空陣列為全部取消：dispatch 排船、training 訓練與出席、race 賽務、activity 活動、finance 財務、administration 公告等行政、feedback 意見信箱、member_management 隊員管理。把隊員升為 admin 時要一起帶 permissions，沒帶就沒有任何權限；不確定要給哪幾項時先問使用者。改角色或移除權限會讓對方登出。更新／重設須先查 id、version；建立和重設可指定 password 或 generatePassword=true。只有隨機初始密碼可於該次結果取回一次，交接後須改密碼。' + mcpRules,
+  // 權限名稱是多語訊息，載入時還不能轉成文字，用到時才組。
+  { name: 'account_manage', get description() { return '新增、改登入名稱、改職位、啟用／停用、改角色、設定功能權限或重設密碼。role：super 為超級管理員，全部權限都有；admin 為一般幹部，只有 permissions 勾選的項目。permissions 只適用 admin，填完整清單、整份取代，要加一項時連原有的一起填，空陣列為全部取消：' + permissionCodes.map(code => code + ' ' + permissionNames[code]).join('、') + '。把隊員升為 admin 時要一起帶 permissions，沒帶就沒有任何權限；不確定要給哪幾項時先問使用者。改角色或移除權限會讓對方登出。更新／重設須先查 id、version；建立和重設可指定 password 或 generatePassword=true。只有隨機初始密碼可於該次結果取回一次，交接後須改密碼。' + mcpRules; },
     inputSchema: mcpObject({ action: mcpEnum('create','update','reset'), id: mcpId, version: mcpVersion,
       username: mcpString(32), position: mcpString(60), role: mcpEnum('super','admin'), active: mcpBool,
-      permissions: { type: 'array', items: mcpEnum('dispatch','training','race','activity','finance','administration','feedback','member_management'), maxItems: 8 },
+      permissions: { type: 'array', items: mcpEnum(...permissionCodes), maxItems: permissionCodes.length },
       password: mcpString(128), generatePassword: mcpBool }, ['action']), annotations: { destructiveHint: true } },
   { name: 'race_query', description: '站主私人查詢賽事及報名名單：races 列賽事，entries 須提供 race_id；可按隊員 ID、編號、綽號搜尋，回傳組別、版本、是否已送件、缺件項目及有無照片，status 可篩 submitted 已送件、unsubmitted 未送件、missing 有缺件；readiness（須提供 race_id）列出還沒報名且賽務資料沒填齊的隊員與缺哪些項目，沒填齊的人報不了名。都不含賽務個資值或附件，也不能用 AI 標記送件。先以 site_query members 找隊員 ID。',
     inputSchema: mcpObject({ section:mcpEnum('races','entries','readiness'), race_id:mcpId, q:mcpString(120), status:mcpEnum('submitted','unsubmitted','missing'),
