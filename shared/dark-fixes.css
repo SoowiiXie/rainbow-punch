@@ -11,3 +11,8 @@ html:root body:has(main.breakfast-page){background:#14597c}
 html:root .breakfast-scene [fill="#1d7fae"]{fill:#14597c}
 /* 黃底維持黃色，裡面的字要用深色。 */
 html:root body .boat-seat[data-mine],html:root body .boat-seat[data-mine] *,html:root body .boat-seat[data-mine] small,html:root body .notices-page mark{color:#102c49}
+/* 跑馬燈本來就是深色夜景：水面、連線與四種旗子維持原色，旗上的字用深色。 */
+html:root body .staff-ticker{background:linear-gradient(#1b4468,#0d1c2e)}
+html:root body .ticker-train li::before{background:#ffffff99}
+html:root body .ticker-train li span{background:var(--flag);color:#0d1c2e}
+html:root body .match-scale u{background:#ffffff70}
