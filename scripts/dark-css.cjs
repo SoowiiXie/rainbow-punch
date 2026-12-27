@@ -2,7 +2,7 @@
 // 只輸出和顏色有關的宣告，選擇器前面加 html:root，載入在原樣式之後，所以一定蓋得過、彼此的先後不變。
 // 算出來不理想時，在 shared/dark-fixes.css 補幾行就好；不要在原樣式裡寫深色。
 // 插圖與地圖路線的 fill、stroke 不換：地圖底圖在深色時仍是淺色。圖示用 currentColor，會跟著文字變。
-const colorProps = /^(?:color|background|border|outline|box-shadow|text-shadow|text-decoration|caret-color|accent-color|column-rule|scrollbar-color)/;
+const colorProps = /^(?:color|background|border|outline|box-shadow|text-decoration|caret-color|accent-color|column-rule|scrollbar-color)/;
 const notColor = /^(?:color-scheme|border-(?:radius|collapse|spacing)|border-.*-radius|outline-offset|text-decoration-(?:line|style|thickness))/;
 const roleOf = property => /^(?:background)/.test(property) ? 'bg' : /^(?:border|outline|box-shadow|column-rule)/.test(property) ? 'line' : 'text';
 const names = { white: '#fff', black: '#000' };

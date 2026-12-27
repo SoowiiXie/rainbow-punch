@@ -22,3 +22,8 @@ html:root .live-rate circle:not([data-live-ring]){stroke:#3b4a5a}
 html:root .routes-map svg{background:#c9d0d2}
 html:root .routes-map image{filter:brightness(.8)}
 html:root dialog{background:#1c2733}
+/* 訪客切換鈕換成太陽；進站畫面換成夜景。 */
+html:root .theme-moon{display:none}html:root .theme-sun{display:block}
+html:root body .landing{background:linear-gradient(180deg,#060c1880 0,#060c1840 30%,transparent 48%,transparent 76%,#060c18cc 97%),#0c1b33 url(/brand/landing-night.svg) 50% 62%/cover no-repeat}
+@media(max-width:760px){html:root body .landing{background:linear-gradient(180deg,#060c1880 0,#060c1833 26%,transparent 42%,transparent 60%,#070e1a 84%),#070e1a url(/brand/landing-night.svg) 95% -5rem/auto 100% no-repeat}}
+html:root body .landing-more{border-color:#ffffffb3}

@@ -114,6 +114,21 @@ document.addEventListener('error', ({ target }) => {
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary').focus(); } });
 })();
 
+// 訪客的深色切換：直接改樣式的 media，不重新載入；首頁先把另一張圖載好再換，才不會閃。
+document.querySelector('[data-dark-toggle]')?.addEventListener('click', async event => {
+  event.preventDefault();
+  const sheets = [...document.querySelectorAll('link[href^="/dark/"]')];
+  const dark = !matchMedia(sheets[0].media).matches;
+  const picture = Object.assign(new Image(), { src: dark ? '/brand/landing-night.svg' : '/brand/landing.svg' });
+  if (document.querySelector('.landing')) await Promise.race([picture.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);
+  const apply = () => {
+    for (const sheet of sheets) sheet.media = dark ? 'screen' : 'not all';
+    document.querySelector('meta[name="color-scheme"]').content = dark ? 'dark' : 'light';
+  };
+  document.cookie = 'rp_theme=' + (dark ? 'dark' : 'light') + '; Path=/; Max-Age=34560000; Secure; SameSite=Lax';
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else apply();
+});
+
 (() => {
   const loader = document.querySelector('#site-navigation-loading');
   if (!loader) return;

@@ -117,7 +117,7 @@ ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, view
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a></nav>
 <div class="notifications" data-notifications hidden><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="${t('common.notification_list')}" hidden></div></div>
-${languageMenu(path, viewer, t)}${accountMenu(path, viewer, t, theme)}</div></header>${memberBar(path, viewer, t)}
+${languageMenu(path, viewer, t)}${themeToggle(path, viewer, theme, t)}${accountMenu(path, viewer, t, theme)}</div></header>${memberBar(path, viewer, t)}
 ${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`, theme);
 }
 

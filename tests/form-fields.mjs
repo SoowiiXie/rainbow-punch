@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
-const skip = /^(dist|tests|scripts|node_modules)\//;
+const skip = /^(dist|tests|scripts|node_modules|\.wrangler)\//; // .wrangler 是本機預覽的暫存，含整份程式，掃進去就什麼都找得到
 const front = [];
 const back = [];
 for (const entry of readdirSync(root, { recursive: true })) {
@@ -17,7 +17,7 @@ for (const entry of readdirSync(root, { recursive: true })) {
 }
 const backend = back.join('\n');
 // 不是送給後端的欄位：meta 標籤、只在前端讀取的勾選框，以及 details 的互斥展開群組名。
-const frontendOnly = new Set(['apple-mobile-web-app-title', 'theme-color', 'viewport', 'fee_member_ids', 'account-group']);
+const frontendOnly = new Set(['apple-mobile-web-app-title', 'theme-color', 'color-scheme', 'viewport', 'fee_member_ids', 'account-group']);
 const fields = new Map();
 for (const [path, text] of front) {
   for (const match of text.matchAll(/name="([a-z][a-z0-9_-]*)"|\b(?:input|select|textarea|field)\('([a-z][a-z0-9_-]*)'/g)) {

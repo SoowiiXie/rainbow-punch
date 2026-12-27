@@ -160,6 +160,11 @@ for (const role of ['admin', 'super']) {
     assert.deepEqual([response.status, response.headers.get('Location')], [303, target]);
     assert.match(response.headers.get('Set-Cookie'), saved);
   }
+  // 訪客也能切換；沒有 JavaScript 時走連結，切完回到同一頁。
+  assert.match(await pageOf(''), /<a class="theme-toggle" href="\/theme\?to=dark&amp;next=%2Fofficial"[^>]*data-viewer="only-guest">/);
+  assert.match(await pageOf('rp_theme=dark'), /\/theme\?to=light&amp;/);
+  assert.equal((await change('to=dark&next=/official')).headers.get('Location'), '/official');
+  assert.equal((await worker.fetch(new Request('https://rainbow.test/brand/landing-night.svg'), env)).headers.get('Content-Type'), 'image/svg+xml');
   const { darkCss } = createRequire(import.meta.url)('../scripts/dark-css.cjs');
   const dark = await (await worker.fetch(new Request('https://rainbow.test/dark/site.css'), env)).text();
   assert.match(dark, /html:root\{color-scheme:dark/);
