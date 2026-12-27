@@ -63,6 +63,7 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
   switch (name) {
     case 'site_query': return siteMcpQuery(env, args, actor);
     case 'my_query': return siteMcpSelfQuery(env, args, actor);
+    case 'my_manage': return siteMcpSelfManage(env, args, actor);
     case 'content_manage': return siteMcpContent(env, args, actor);
     case 'shared_manage': return siteMcpShared(env.DB, args, actor);
     case 'member_manage': return siteMcpMembers(env, args.items, actor);
@@ -298,18 +299,64 @@ function applySeatChanges(existing, changes) {
 // 儲存後的最新版本，接著公布時不必再查一次。
 const boatVersions = async (db, ids) => new Map((await sql(db, 'SELECT b.id,b.version,p.version AS practiceVersion FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)).all()).results.map(({ id, ...versions }) => [id, versions]));
 
+// 船次要儲存的完整內容：沒提到的欄位沿用目前內容；改了教練或舵手的姓名而沒有指定隊員時，舊的對應不再適用。
+function mcpMergedBoat(old, fields, seatChanges) {
+  requireValue(Object.keys(fields).every(key => Object.hasOwn(mcpBoat, key)), 400, '船次欄位不符。');
+  requireValue(!seatChanges || !fields.seats, 400, '可指定 seats 或 seatChanges 其中一項。');
+  const merged = { rows:10, ...old, ...fields };
+  for (const key of ['coach', 'helm']) if (fields[key] !== undefined && fields[key + 'Id'] === undefined && normalizeName(fields[key]) !== normalizeName(old[key] ?? '')) merged[key + 'Id'] = null;
+  merged.seats = seatChanges ? applySeatChanges(old.seats ?? [], seatChanges) : merged.seats ?? [];
+  return merged;
+}
+
+// 連續修改既有船次（沒有改船名與場次）時，與網站的排船板相同，一起儲存：兩船對調不會因為先存的那艘重複排人而失敗。回傳這一批的項目數。
+function mcpBoatGroup(items, start) {
+  const seen = new Set();
+  let end = start;
+  while (end < items.length && seen.size < 20) {
+    const { action, id, version, fields = {} } = items[end];
+    if (action !== 'saveBoat' || !id || !Number.isInteger(version) || seen.has(id) || ['name', 'practiceId', 'practice'].some(key => Object.hasOwn(fields, key))) break;
+    seen.add(id);
+    end++;
+  }
+  return end - start;
+}
+async function mcpSaveBoatGroup(env, items, actor) {
+  const db = env.DB;
+  items.forEach(item => mcpFields(item, ['id', 'version', 'fields', 'seatChanges']));
+  const rows = new Map((await sql(db, 'SELECT * FROM dispatch_boats WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(items.map(item => item.id))).all()).results.map(row => [row.id, parseBoat(row)]));
+  const merged = items.map(({ id, version, fields = {}, seatChanges }) => {
+    requireValue(rows.has(id), 404, '找不到船次。');
+    return { ...mcpMergedBoat(rows.get(id), fields, seatChanges), id, version };
+  });
+  const { results } = await mcpResponse(await dispatchWrite(env, 'boats', { items: merged }, actor));
+  const versions = await boatVersions(db, results.map(result => result.id));
+  return results.map(result => ({ ...result, ...versions.get(result.id) }));
+}
+
 async function siteMcpDispatch(bindings, items, actor) {
   const db = meteredDb(bindings.DB);
   const env = { ...bindings, DB: db };
   const results = [];
   // 連續的公布與取消公布視為同一批，跨船調整才能一起生效。
   const publishing = item => ['publish', 'unpublish'].includes(item.action);
+  let grouped = 0;
   for (const [index, item] of items.entries()) {
-    if (publishing(item) && index && publishing(items[index - 1])) continue;
+    if (index < grouped || publishing(item) && index && publishing(items[index - 1])) continue;
     if (!db.hasRoom(10)) { results.push(...items.slice(index).map((_, offset) => unprocessed(index + offset))); break; }
     try {
       const { action, id, version, target, fields = {}, seatChanges } = item;
       mcpRequireVersion(item);
+      const together = mcpBoatGroup(items, index);
+      if (together > 1) {
+        grouped = index + together;
+        try { results.push(...(await mcpSaveBoatGroup(env, items.slice(index, grouped), actor)).map((result, offset) => ({ index:index + offset, ...result }))); }
+        catch (error) {
+          if (!(error instanceof RequestError)) throw error;
+          results.push(...items.slice(index, grouped).map((_, offset) => ({ index:index + offset, status:error.status, error:error.message + '（這 ' + together + ' 艘船要一起儲存，全部沒有寫入。）' })));
+        }
+        continue;
+      }
       if (!publishing(item)) mcpFields(item, ['id', 'version', ...{ savePractice:['fields'], saveBoat:['fields','seatChanges'], copyBoat:['fields','seatChanges'], deleteDraft:['target'] }[action]]);
       let outcome;
       if (publishing(item)) {
@@ -334,18 +381,14 @@ async function siteMcpDispatch(bindings, items, actor) {
         requireValue(!id || prior, 404, '找不到場次。');
         outcome = { id:await savePractice(db, { ...prior, ...fields, id, version }, actor) };
       } else {
-        requireValue(Object.keys(fields).every(key => Object.hasOwn(mcpBoat, key)), 400, '船次欄位不符。');
-        requireValue(!seatChanges || !fields.seats, 400, '可指定 seats 或 seatChanges 其中一項。');
         const prior = id ? await sql(db, 'SELECT * FROM dispatch_boats WHERE id=?', id).first() : null;
         requireValue(!id || prior, 404, '找不到船次。');
         const copy = action === 'copyBoat';
         requireValue(!copy || (prior && prior.version === version && fields.name && (fields.practiceId || fields.practice)),
           409, '複製須提供來源船次最新版本、新船名及目標場次。');
         const old = prior ? parseBoat(prior) : {};
-        const merged = { rows:10, ...old, ...fields, id:copy ? undefined : id, version:copy ? undefined : version };
+        const merged = { ...mcpMergedBoat(old, fields, seatChanges), id:copy ? undefined : id, version:copy ? undefined : version };
         if (fields.practice && !fields.practiceId) delete merged.practiceId;
-        for (const key of ['coach', 'helm']) if (fields[key] !== undefined && fields[key + 'Id'] === undefined && normalizeName(fields[key]) !== normalizeName(old[key] ?? '')) merged[key + 'Id'] = null;
-        merged.seats = seatChanges ? applySeatChanges(old.seats ?? [], seatChanges) : merged.seats ?? [];
         outcome = await mcpResponse(await dispatchWrite(env, 'boat', merged, actor));
         Object.assign(outcome, (await boatVersions(db, [outcome.id])).get(outcome.id));
       }
@@ -469,9 +512,11 @@ async function siteMcpExport(env, args, actor) {
     includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'], excludes:['賽務個資（含證號）及附件','社群聯絡帳號','繳費名單、金額、末五碼及證明內容（財務 CSV 另行授權匯出）'] };
   if (args.action === 'audit') {
     mcpDateFilter(args);
-    return mcpRows(env.DB, { select:'SELECT id,actor,occurred_at,action,target FROM audit_log', order:'id DESC' }, args,
+    const page = await mcpRows(env.DB, { select:'SELECT id,actor,occurred_at,action,target,detail FROM audit_log', order:'id DESC' }, args,
       [...dateFilters(args,"date(occurred_at,'+8 hours')"), [args.event,'action=?',args.event],
         [args.target,'instr(lower(target),lower(?))>0',args.target], [args.actor,'actor=?',args.actor]]);
+    // 紀錄只存編號；名稱與網站的操作紀錄頁用同一份對照。
+    return { names: await auditNames(env.DB, page.items), items: page.items.map(({ detail, ...row }) => ({ ...row, occurred_at: mcpLocalTime(row.occurred_at), ...(detail ? { detail: JSON.parse(detail) } : {}) })), nextOffset: page.nextOffset };
   }
   const data = await collectBusiness(env, actor);
   // 社群聯絡帳號只供幹部聯絡，不經 MCP 輸出。
@@ -487,6 +532,13 @@ async function siteMcpExport(env, args, actor) {
 async function siteMcpRaceQuery(env, args, actor) {
   const { section, race_id, q = '', status, limit = 20, offset = 0 } = args;
   requireValue(!status || section === 'entries', 400, 'status 只適用報名名單。');
+  requireValue((section === 'member_races') === (args.member_id !== undefined), 400, 'member_id 只用於 member_races，且必須提供。');
+  if (section === 'member_races') {
+    mcpFields(args, ['member_id']);
+    // 與本人在「我的賽事」看到的相同：只有組別、送件狀態與缺哪些項目，沒有內容。
+    requirePermission(actor, 'race');
+    return { privacy: mcpPrivacyNote, items: await ownRaces(env.DB, args.member_id) };
+  }
   const needle = q.trim().toLowerCase();
   const matches = (...values) => !needle || values.some(value => String(value ?? '').toLowerCase().includes(needle));
   const serial = number => ['#' + String(number).padStart(3,'0'), String(number)];
@@ -512,7 +564,7 @@ async function siteMcpRaceQuery(env, args, actor) {
     items = data.entries.map(e => ({
       id:e.id, race_id:e.race_id, member_id:e.member_id,
       serial_no:members.get(e.member_id)?.serial_no, nickname:e.member_nickname,
-      active:e.member_active, group_name:e.group_name, version:e.version,
+      active:e.member_active, group_name:e.group_name, ...(!e.group_name && e.previous_group ? { previous_group:e.previous_group } : {}), version:e.version,
       submitted:e.submitted, submitted_at:mcpLocalTime(e.submitted_at), missing:e.submitted ? [] : e.missing, has_photo:e.attachments.some(item => item.kind === 'athlete'),
     })).filter(e => (!status || (status === 'missing' ? e.missing.length > 0 : e.submitted === (status === 'submitted'))) && matches(e.member_id, e.nickname, ...serial(e.serial_no)));
   }

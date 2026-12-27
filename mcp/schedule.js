@@ -20,10 +20,16 @@ const mcpActivity = mcpAdmin((...args) => activityAdminApi(...args), '/api/admin
 
 // ---- 訓練與出席 ----
 async function mcpPracticeDay(db, date) {
-  requireValue(dateOk(date), 400, '練習日期格式錯誤，請用 YYYY-MM-DD。');
-  const day = await sql(db, 'SELECT * FROM practice_days WHERE practice_date=?', date).first();
-  requireValue(day, 404, date + ' 沒有練習日，請先用 training_query 查賽季的練習日。');
-  return day;
+  return (await mcpPracticeDays(db, [date]))[0];
+}
+// 一次查完：逐日查詢會超過每次請求的資料庫查詢上限。
+async function mcpPracticeDays(db, dates) {
+  const wanted = [...new Set(dates)];
+  requireValue(wanted.every(dateOk), 400, '練習日期格式錯誤，請用 YYYY-MM-DD。');
+  const { results } = await sql(db, 'SELECT * FROM practice_days WHERE practice_date IN (SELECT value FROM json_each(?)) ORDER BY practice_date', JSON.stringify(wanted)).all();
+  const missing = wanted.filter(date => !results.some(day => day.practice_date === date));
+  requireValue(!missing.length, 404, missing.slice(0, 5).join('、') + (missing.length > 5 ? ' 等 ' + missing.length + ' 天' : '') + ' 沒有練習日，請先查練習日的日期。');
+  return results;
 }
 const mcpSeasonView = season => ({ ...mcpPick(season, ['id', 'name', 'status', 'start_date', 'end_date', 'deadline_rule', 'notes', 'day_count', 'version']), default_open_at: mcpLocalTime(season.default_open_at) });
 const mcpDayView = day => ({ date: day.practice_date, ...mcpPick(day, ['venue', 'notes', 'status', 'state', 'attendance_state', 'counts', 'version']), opens_at: mcpLocalTime(day.opens_at), closes_at: mcpLocalTime(day.closes_at), auto_notify: Boolean(day.auto_notify_from) });
@@ -108,8 +114,7 @@ async function siteMcpTrainingManage(env, args, actor) {
   }
   if (action === 'update_days') {
     mcpNeed(args, 'dates', 'change', 'notify');
-    const days = [];
-    for (const item of [...new Set(dates)]) days.push(await mcpPracticeDay(db, item));
+    const days = await mcpPracticeDays(db, dates);
     requireValue(new Set(days.map(day => day.season_id)).size === 1, 400, '一次只能調整同一個賽季的練習日。');
     const { changed, changes, skipped } = await mcpTraining(env, actor, '/seasons/' + days[0].season_id + '/days', 'PATCH',
       { items: days.map(day => ({ id: day.id, version: day.version })), change: args.change, notify: notifying, preview: args.preview === true, confirm_finalized: args.confirm_finalized === true });
@@ -220,8 +225,9 @@ async function siteMcpActivityQuery(env, args, actor) {
   }
   mcpNeed(args, 'activity_id');
   const detail = await mcpActivity(env, actor, '/' + encodeURIComponent(activity_id));
+  const priced = detail.activity.fee?.mode === 'priced' && !detail.activity.collect;
   return { ...mcpActivityResult(detail), members: detail.members.filter(member => registration === 'none' ? !member.status : member.status === (registration ?? 'joined'))
-    .map(member => ({ ...mcpPerson(member), registration: member.status ?? 'none', version: member.version, ...(member.fee_option_name ? { fee: member.fee_option_name, amount: member.fee_amount } : {}), ...(member.lines ? { lines: member.lines, paid: member.paid } : {}) })) };
+    .map(member => ({ ...mcpPerson(member), registration: member.status ?? 'none', version: member.version, ...(member.fee_option_name ? { fee: member.fee_option_name, amount: member.fee_amount } : {}), ...(priced && member.status === 'joined' && member.fee_amount === null ? { charged: false } : {}), ...(member.registered || member.status ? {} : { registered: false }), ...(member.lines ? { lines: member.lines, paid: member.paid } : {}) })) };
 }
 
 const mcpActivityActions = {

@@ -32,3 +32,25 @@ async function siteMcpSelfQuery(env, args, actor) {
   const { reminders, incomplete } = await selfReminders(db, actor);
   return { incomplete, items: reminders.map(({ title, items, action }) => ({ title, details: items, url: action.url })) };
 }
+
+// 本人的練習意願與活動報名（my_manage）：呼叫隊員自己在網站用的介面，截止時間、費用與賽務資料的檢查都相同。
+async function siteMcpSelfManage(env, args, actor) {
+  const db = env.DB;
+  const { action, dates, response, note, activity_id, registration } = args;
+  mcpFields(args, { set_practice: ['dates', 'response', 'note'], set_activity: ['activity_id', 'registration', 'fee_option_id', 'fee_amount', 'lines'] }[action]);
+  const memberId = requireMemberId(actor);
+  if (action === 'set_practice') {
+    mcpNeed(args, 'dates', 'response');
+    const days = await mcpPracticeDays(db, dates);
+    const wanted = response === 'none' ? null : response;
+    const prior = new Map((await sql(db, 'SELECT practice_day_id,note,version FROM practice_intentions WHERE member_id=? AND practice_day_id IN (SELECT value FROM json_each(?))', memberId, JSON.stringify(days.map(day => day.id))).all()).results.map(row => [row.practice_day_id, row]));
+    const url = new URL('https://internal.invalid/api/me/training/intentions');
+    const { owed } = await mcpResponse(await trainingSelfApi(mcpRequest('PUT', { items: days.map(day => ({ day_id: day.id, response: wanted, note: wanted ? note ?? prior.get(day.id)?.note ?? '' : '', version: prior.get(day.id)?.version ?? 0 })) }), env, url, 'PUT', actor));
+    return { dates: days.map(day => day.practice_date), response, owed };
+  }
+  mcpNeed(args, 'activity_id', 'registration');
+  const prior = await sql(db, 'SELECT version FROM activity_registrations WHERE activity_id=? AND member_id=?', activity_id, memberId).first();
+  const { activity, owed } = await mcpResponse(await activityApi(mcpRequest('PUT', { status: registration, version: prior?.version ?? 0, ...mcpPick(args, ['fee_option_id', 'fee_amount', 'lines']) }),
+    env, '/api/me/activities/' + activity_id + '/registration', 'PUT', actor));
+  return { title: activity.title, my_registration: activity.my_status, my_fee: activity.my_fee, ...(activity.my_order ? { my_order: activity.my_order } : {}), owed };
+}

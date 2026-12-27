@@ -13,11 +13,12 @@ const { default: worker } = await import('data:text/javascript;base64,' + readFi
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys=ON');
 for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
+let queries = 0; // batch 整批算一個
 const statement = (query, args = []) => {
-  const run = () => { const handle = db.prepare(query); return handle.columns().length ? { results: handle.all(...args).map(row => ({ ...row })), meta: { changes: 0 } } : { results: [], meta: { changes: Number(handle.run(...args).changes) } }; };
+  const run = () => { queries++; const handle = db.prepare(query); return handle.columns().length ? { results: handle.all(...args).map(row => ({ ...row })), meta: { changes: 0 } } : { results: [], meta: { changes: Number(handle.run(...args).changes) } }; };
   return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
 };
-const batch = statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
+const batch = statements => { const before = queries; db.exec('BEGIN'); try { const result = statements.map(s => s.run()); queries = before + 1; db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
 const aiCalls = [];
 const env = { AI: { run: async (model, input) => { aiCalls.push(input); throw new Error('合成：翻譯服務沒有回應'); } }, DB: { prepare: statement, batch }, RP_CLOUDFLARE_HOSTED: '1' };
 const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
@@ -96,8 +97,8 @@ assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelconte
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
 const names = async name => (await rpc(access(name), 'tools/list')).result.tools;
-const expected = { admin: ['site_query', 'my_query', 'content_manage', 'shared_manage', 'fee_query', 'translation_manage'], coach: ['site_query', 'my_query', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'fee_query', 'training_query', 'training_manage'], money: ['site_query', 'my_query', 'shared_manage', 'fee_query', 'fee_manage'], officer: ['site_query', 'my_query', 'shared_manage', 'race_query', 'race_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], fun: ['site_query', 'my_query', 'shared_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], plain: ['site_query', 'my_query', 'shared_manage', 'fee_query'],
-  boss: ['site_query', 'my_query', 'content_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'translation_manage', 'site_export'] };
+const expected = { admin: ['site_query', 'my_query', 'my_manage', 'content_manage', 'shared_manage', 'fee_query', 'translation_manage'], coach: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'fee_query', 'training_query', 'training_manage'], money: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query', 'fee_manage'], officer: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'race_query', 'race_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], fun: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], plain: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query'],
+  boss: ['site_query', 'my_query', 'my_manage', 'content_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'translation_manage', 'site_export'] };
 for (const [name, tools] of Object.entries(expected)) {
   const list = await names(name);
   assert.deepEqual(list.map(tool => tool.name), tools, name);
@@ -518,13 +519,68 @@ assert.ok((await own('money', 'reminders')).items.some(item => /賽/.test(item.t
 for (const section of ['boats', 'attendance', 'fees', 'races', 'reminders']) await fails('plain', 'my_query', { section }, 403);
 await fails('money', 'my_query', { section: 'fees', from: today }, 400);
 
+// ---- 再對照一次後台欄位：對調、整季、操作紀錄內容、某人的賽事、本人填寫 ----
+const seats = (name, memberId, row = 1) => [{ row, side: 'L', name, memberId, weight: 60 }];
+const slot = { date: day(8), venue: '合成碼頭', starts: '09:00', ends: '10:30' };
+const pair = await boatItems([{ action: 'saveBoat', fields: { name: '對調甲船', rows: 3, practice: slot, seats: seats('合成甲', 'm1') } }, { action: 'saveBoat', fields: { name: '對調乙船', rows: 3, practice: slot, seats: seats('合成丙', 'm2') } }]);
+const swap = (versions, people) => pair.map(({ id }, index) => ({ action: 'saveBoat', id, version: versions[index], fields: { seats: seats(...people[index]) } }));
+const swapped = await boatItems(swap([1, 1], [['合成丙', 'm2'], ['合成甲', 'm1']]));
+assert.deepEqual(swapped.map(item => [item.index, item.id, item.version, item.error]), pair.map((item, index) => [index, item.id, 2, undefined]), '兩船對調一次完成');
+const seated = async () => (await ok('coach', 'site_query', { section: 'lineups', from: day(8), to: day(8) })).items.map(item => [item.version, item.seats[0].memberId]).sort();
+const settledSeats = await seated();
+const doubled = await boatItems(swap([2, 2], [['合成甲', 'm1'], ['合成甲', 'm1']]));
+assert.ok(doubled.every(item => item.status === 409 && /一起儲存，全部沒有寫入/.test(item.error)));
+assert.ok((await boatItems(swap([2, 1], [['合成甲', 'm1'], ['合成丙', 'm2']]))).every(item => item.status === 409));
+assert.deepEqual(await seated(), settledSeats, '一艘有問題就都不變');
+const changed = await boatItems([{ action: 'saveBoat', id: pair[0].id, version: 2, seatChanges: [{ row: 1, side: 'L', remove: true }] }, { action: 'saveBoat', id: pair[1].id, version: 2, seatChanges: [{ row: 2, side: 'R', name: '合成丙', memberId: 'm2' }] }, { action: 'publish', id: pair[1].id, version: 3, practiceVersion: 1, visible: true, notify: false }]);
+assert.ok(changed.every(item => !item.error) && changed[2].snapshotId, JSON.stringify(changed));
+
+// 一整季的練習日一次建立、一次修改；查詢次數不隨天數增加。
+const long = (await ok('coach', 'training_manage', { action: 'create_season', name: '合成長賽季', start_date: day(200), end_date: day(330) })).season;
+const many = Array.from({ length: 60 }, (_, index) => day(200 + index * 2));
+await ok('coach', 'training_manage', { action: 'add_days', season_id: long.id, version: long.version, dates: many, venue: '合成碼頭', notify: false });
+queries = 0;
+assert.equal((await ok('coach', 'training_manage', { action: 'update_days', dates: many, change: { notes: '帶水' }, notify: false })).changed, 60);
+assert.ok(queries < 30, '免費方案每次請求最多 50 個查詢：' + queries);
+await fails('coach', 'training_manage', { action: 'update_days', dates: [many[0], day(201)], change: { notes: 'x' }, notify: false }, 404);
+
+const log = await ok('boss', 'site_export', { action: 'audit', event: 'training.days_updated', limit: 1 });
+assert.deepEqual([log.items[0].detail.change, log.names[log.items[0].target], log.items[0].occurred_at.length], [{ notes: '帶水' }, '合成長賽季', 16], '看得出改了什麼、改的是哪個');
+
+const joinedRaces = (await ok('boss', 'race_query', { section: 'member_races', member_id: 'm2' })).items;
+assert.deepEqual(joinedRaces.map(item => [item.race_name, item.submitted, item.missing.includes('生日')]), [['甲賽', false, true]]);
+await fails('officer', 'race_query', { section: 'member_races', member_id: 'm2' }, 400); // 單場賽務看不到這個區段
+await fails('boss', 'race_query', { section: 'member_races' }, 400);
+await fails('boss', 'race_query', { section: 'races', member_id: 'm2' }, 400);
+
+const answerOf = date => row('SELECT i.response,i.note FROM practice_intentions i JOIN practice_days d ON d.id=i.practice_day_id WHERE i.member_id=? AND d.practice_date=?', 'm2', date);
+await ok('money', 'my_manage', { action: 'set_practice', dates: many.slice(0, 2), response: 'yes', note: '會晚到' });
+await ok('money', 'my_manage', { action: 'set_practice', dates: [many[0]], response: 'maybe' });
+assert.deepEqual([answerOf(many[0]), answerOf(many[1])], [{ response: 'maybe', note: '會晚到' }, { response: 'yes', note: '會晚到' }], '沒提到備註就保留');
+await ok('money', 'my_manage', { action: 'set_practice', dates: many.slice(0, 2), response: 'none' });
+assert.equal(answerOf(many[0]), undefined);
+await fails('money', 'my_manage', { action: 'set_practice', dates: [today], response: 'yes' }, 409);
+await fails('plain', 'my_manage', { action: 'set_practice', dates: [many[0]], response: 'yes' }, 403);
+await fails('money', 'my_manage', { action: 'set_practice', dates: [many[0]], response: 'yes', registration: 'joined' }, 400);
+const outing = (await ok('fun', 'activity_manage', { action: 'create', kind: 'general', title: '合成出遊', start_date: day(40), registration_closes_at: day(30) + 'T12:00' })).activity;
+await ok('fun', 'activity_manage', { action: 'set_status', activity_id: outing.id, version: outing.version, status: 'published', notify: false });
+assert.equal((await ok('money', 'my_manage', { action: 'set_activity', activity_id: outing.id, registration: 'joined' })).my_registration, 'joined');
+await ok('fun', 'activity_manage', { action: 'set_fees', activity_id: outing.id, fee_version: 0, mode: 'priced', options: [{ name: '全程', amount: 800 }] });
+const waitingList = await ok('fun', 'activity_query', { section: 'activity', activity_id: outing.id });
+assert.deepEqual(waitingList.members.map(item => [item.member_id, item.charged]), [['m2', false]], '看得出誰還沒有應收');
+assert.ok((await ok('fun', 'activity_query', { section: 'activity', activity_id: outing.id, registration: 'none' })).members.some(item => item.registered === false));
+assert.equal((await ok('money', 'my_manage', { action: 'set_activity', activity_id: outing.id, registration: 'declined' })).my_registration, 'declined');
+const trip = (await ok('money', 'site_query', { section: 'activities', id: outing.id })).items[0].fee.options[0];
+await fails('money', 'my_manage', { action: 'set_activity', activity_id: outing.id, registration: 'joined', fee_option_id: trip.id, fee_amount: 1 }, 409);
+assert.equal((await ok('money', 'my_manage', { action: 'set_activity', activity_id: outing.id, registration: 'joined', fee_option_id: trip.id, fee_amount: 800 })).my_fee.amount, 800);
+
 // ---- 證件與賽務個資不給 AI：個資告知寫明不傳給 AI 公司（阿水 2026/12/27） ----
 // 這裡失敗時不要改測試或直接接上：先問阿水，改個資告知（modules/members/privacy-notice.js），並請已註冊的人重新確認。
 const promise = '證件與賽務個資依個資告知不給 AI，這是刻意的決定，不是還沒做；要改先問阿水';
 const secrets = { contact: '0900-synthetic', emergency_contact_name: '合成緊急人', emergency_contact_phone: '0911-synthetic', birthday: '1991-02-03', national_id: 'A100000001', address: '合成居住地址' };
 for (const id of ['m1', 'm2', 'm3']) db.prepare('INSERT OR REPLACE INTO member_profiles(member_id,version,created_at,updated_at,' + Object.keys(secrets) + ") VALUES (?,1,'t','t'," + Object.keys(secrets).map(() => '?') + ')').run(id, ...Object.values(secrets));
 db.exec(`UPDATE accounts SET member_id='m2' WHERE id='${idOf('money')}'`);
-const inputs = { 'site_query.weather': { date: day(5) }, 'site_query.translations': words, 'race_query.entries': { race_id: uuid(70) }, 'race_query.readiness': { race_id: uuid(70) }, 'fee_query.entries': { fee_id: dues }, 'activity_query.activity': { activity_id },
+const inputs = { 'site_query.weather': { date: day(5) }, 'site_query.translations': words, 'race_query.entries': { race_id: uuid(70) }, 'race_query.readiness': { race_id: uuid(70) }, 'race_query.member_races': { member_id: 'm2' }, 'fee_query.entries': { fee_id: dues }, 'activity_query.activity': { activity_id },
   'training_query.season': { season_id }, 'training_query.day': { date: next }, 'training_query.attendance': { date: today }, 'training_query.preview_days': { season_id, weekdays: [6] } };
 for (const name of ['boss', 'money']) for (const tool of await names(name)) {
   const actions = tool.name === 'account_query' ? [{}] : tool.name === 'site_export' ? [{ action: 'download' }] : (tool.annotations.readOnlyHint ? tool.inputSchema.properties.section.enum.map(section => ({ section, ...inputs[tool.name + '.' + section] })) : []);
@@ -582,10 +638,11 @@ const coverage = {
   member_manage: ['dispatch.member'], dispatch_manage: ['dispatch.practice', 'dispatch.boat', 'dispatch.publish', 'dispatch.unpublish', 'dispatch.privacy', 'dispatch.delete'], dispatch_import: ['dispatch.import'],
   activity_manage: ['activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
   training_manage: ['training.season_created', 'training.season_updated', 'training.season_opened', 'training.season_closed', 'training.season_deleted', 'training.days_added', 'training.days_updated', 'training.day_deleted', 'training.intention_proxied', 'training.exception_granted', 'training.exception_revoked', 'training.attendance_marked', 'training.attendance_finalized', 'training.attendance_corrected'],
+  my_manage: ['training.intention_updated'],
   translation_manage: ['translation.requested', 'translation.edited', 'translation.removed'],
 };
 const excluded = {
-  [personal]: ['account.password_changed', 'account.password_reset_line', 'account.line_linked', 'member.registered', 'privacy.acknowledged', 'member.claimed', 'member.self_updated', 'fee.payment_submitted', 'fee.payment_updated', 'member_race_data.retention_updated', 'member_race_data.clear_requested', 'training.intention_updated', 'route.created', 'route.replaced', 'route.deleted', 'ai.connected', 'ai.disconnected', 'ai.tool_used'],
+  [personal]: ['account.password_changed', 'account.password_reset_line', 'account.line_linked', 'member.registered', 'privacy.acknowledged', 'member.claimed', 'member.self_updated', 'fee.payment_submitted', 'fee.payment_updated', 'member_race_data.retention_updated', 'member_race_data.clear_requested', 'route.created', 'route.replaced', 'route.deleted', 'ai.connected', 'ai.disconnected', 'ai.tool_used'],
   [privateData]: ['member_profile.updated', 'race_export.created', 'race_attachment.uploaded', 'race_attachment.deleted', 'race_supplements.purged', 'member_race_data.purged', 'race.submitted', 'race.submission_cleared'],
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
   [link]: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'race_link.created', 'race_link.revoked'],
