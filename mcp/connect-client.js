@@ -54,6 +54,7 @@ ${guide('Claude', t('connect.claude_note'), steps(t('connect.claude_steps')) + s
 ${guide('ChatGPT', t('connect.chatgpt_note'), steps(t('connect.chatgpt_steps')) + shot('chatgpt', 662, 1054, t('connect.chatgpt_shot')))}
 ${guide('Muse', t('connect.muse_note'), steps(t('connect.muse_steps', { code: museInvite })) + `<div class="admin-actions">${copy('invite', t('connect.muse_copy_invite'))}${copy('prompt', t('connect.muse_copy_prompt'))}${copy('museId', t('connect.muse_copy_id'))}</div>` + shot('muse', 720, 980, t('connect.muse_shot')))}
 ${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`)}</section>
+<section class="admin-card"><h2>${t('connect.images')}</h2><ul>${t('connect.images_text').split('\n').map(line => `<li>${line}</li>`).join('')}</ul></section>
 ${tries.length ? `<section class="admin-card connect-try"><h2>${t('connect.try')}</h2><p>${t('connect.try_note')}</p>${tries.map(example).join('')}</section>` : ''}
 <section class="admin-card"><h2>${t('connect.mine')}</h2>${connections.length ? `<ul class="admin-list">${connections.map(item => `<li><strong>${esc(item.client_name)}</strong><p><small>${esc(item.host)}${punct.pipe}${item.last_used_at ? t('connect.last_used', { time: i18nDateTime(item.last_used_at) }) : t('connect.never_used')}</small></p><div class="admin-actions"><button type="button" class="subtle" data-remove="${esc(item.id)}">${t('connect.disconnect')}</button></div></li>`).join('')}</ul>` : `<p>${t('connect.none')}</p>`}</section>`;
     const status = root.querySelector('[data-status]');

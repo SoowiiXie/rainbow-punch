@@ -14,6 +14,7 @@
 - 各家 AI 的步驟寫在「連接 AI」頁（`connect-client.js`、`i18n/connect.json`），介面改版時改那裡。Muse 步驟含站主的邀請碼（站主決定，畫面寫明雙方都有獎勵）。
 - **Muse**：在聊天裡請它新增自訂連接器。若表單要求「用戶端編號」，對 `/oauth/register` 註冊 `https://agent.meta.ai/api/hatch/oauth/callback` 與 `https://muse.ai/api/hatch/oauth/callback` 取得（不是秘密）。它的 Python 程式會被 Cloudflare 擋（error 1010），要加固定的 User-Agent。Meta 預設會用互動內容改善 AI，**連接前先到 Muse 的「設定 → Data controls」關掉「Help improve our AI models」**（Meta 說明關閉後也適用先前的互動）。
 - 「可以這樣問」的範例句依本人權限顯示（`aiTries`），句子在 `i18n/connect.json` 的 `connect.try_*`，一行一句，點了就複製。
+- **圖片**：工具不收檔案，AI 只能看圖後代為操作，不能上傳附件；「連接 AI」頁已寫明，並提醒核對結果（阿水 12/27）。
 - 新增工具時，要在 `aiToolAccess` 登記，否則通用入口不會出現。測試 `npm run test:connect`。
 
 ## 舊轉接退休
