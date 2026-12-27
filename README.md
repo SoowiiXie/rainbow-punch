@@ -53,6 +53,42 @@
 - **陳龍** [@AlvinLiang0310](https://github.com/AlvinLiang0310)：訓練、排船、賽事、行事曆
 - **子賢** [@kyletseng9681-alt](https://github.com/kyletseng9681-alt)：行政、公告、活動、前端
 
+### 開發
+
+單一 Cloudflare Worker、不用網頁框架。推送 `main` 後先跑完整測試，通過才部署。
+
+```mermaid
+flowchart LR
+  Web["隊員與幹部"] <--> Worker
+  LINE["LINE"] <--> Worker
+  Helper["幹部自己的 AI"] -->|MCP| Worker
+  subgraph CF["Cloudflare"]
+    Worker["Worker"] --> D1[("D1<br>資料庫")]
+    Worker --> R2[("R2<br>檔案")]
+    Worker --> AI["Workers AI<br>翻譯"]
+    Worker --> DO["Durable Objects<br>即時更新"]
+  end
+```
+
+需要 Node.js 24 與 Bash；測試全用合成資料，不需任何憑證。
+
+```bash
+npm run build && npm test
+```
+
+- [AGENTS.md](AGENTS.md)：提交與協作規範
+- [核心開發交接](docs/v2-handoff.md)：現況、決定與待辦
+- [系統架構](docs/v2-architecture.md)：設定、部署與回復
+- [模組索引](docs/module-map.md)、[ER 圖](docs/v2-er-diagram.md)：程式與資料表在哪
+- [權限說明](docs/permissions.md)：誰能看到什麼
+- [連接 AI](mcp/README.md)：MCP 入口與工具
+- [驗收清單](docs/v2-acceptance-checklist.md)：哪些已實機驗收
+- [備份還原](docs/backup-restore.md)
+
+### 授權
+
+程式碼與軟體文件採 [MIT License](LICENSE)，依現況提供。彩虹重擊隊徽、品牌識別、角色圖片、1.0 競選素材及其他美術素材（包括 `web/brand/`，以及 Git 歷史與 `v1.0.0` 中的 `web/campaign/`）**不在** MIT 授權範圍，權利歸各原權利人；使用程式碼不代表取得品牌使用許可或背書。第三方素材沿用原授權。
+
 </details>
 
 <details open>
@@ -107,46 +143,42 @@ Soowii set the direction and made the final decisions. The AI tools' roles by ve
 
 After 3.0, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [@AlvinLiang0310](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
 
-</details>
+### Development
 
-## Development 開發
-
-A single Cloudflare Worker with no web framework. Every push to `main` runs the full test suite before it deploys.<br>
-單一 Cloudflare Worker、不用網頁框架。推送 `main` 後先跑完整測試，通過才部署。
+A single Cloudflare Worker with no web framework. Every push to `main` runs the full test suite before it deploys.
 
 ```mermaid
 flowchart LR
-  Web["Members and officers<br>隊員與幹部"] <--> Worker
+  Web["Members and officers"] <--> Worker
   LINE["LINE"] <--> Worker
-  Helper["Officer's own AI<br>幹部自己的 AI"] -->|MCP| Worker
+  Helper["Officer's own AI"] -->|MCP| Worker
   subgraph CF["Cloudflare"]
-    Worker["Worker"] --> D1[("D1 database<br>資料庫")]
-    Worker --> R2[("R2 files<br>檔案")]
-    Worker --> AI["Workers AI<br>翻譯 translation"]
-    Worker --> DO["Durable Objects<br>即時 live updates"]
+    Worker["Worker"] --> D1[("D1<br>database")]
+    Worker --> R2[("R2<br>files")]
+    Worker --> AI["Workers AI<br>translation"]
+    Worker --> DO["Durable Objects<br>live updates"]
   end
 ```
 
-Requires Node.js 24 and Bash. Tests use synthetic data and need no credentials.<br>
-需要 Node.js 24 與 Bash；測試全用合成資料，不需任何憑證。
+Requires Node.js 24 and Bash. Tests use synthetic data and need no credentials.
 
 ```bash
 npm run build && npm test
 ```
 
-The documentation is in Chinese. 文件都是中文：
+The documentation is in Chinese:
 
-- [AGENTS.md](AGENTS.md)：提交與協作規範 · contribution rules, for people and AI
-- [核心開發交接](docs/v2-handoff.md)：現況、決定與待辦 · current status and to-do
-- [系統架構](docs/v2-architecture.md)：設定、部署與回復 · architecture and deployment
-- [模組索引](docs/module-map.md)、[ER 圖](docs/v2-er-diagram.md)：程式與資料表在哪 · code map and database diagram
-- [權限說明](docs/permissions.md)：誰能看到什麼 · who can see what
-- [連接 AI](mcp/README.md)：MCP 入口與工具 · MCP endpoint and tools
-- [驗收清單](docs/v2-acceptance-checklist.md)：哪些已實機驗收 · what has been tested by hand
-- [備份還原](docs/backup-restore.md) · backup and restore
+- [Contribution rules](AGENTS.md), for people and AI
+- [Current status and to-do](docs/v2-handoff.md)
+- [Architecture and deployment](docs/v2-architecture.md)
+- [Code map](docs/module-map.md) and [database diagram](docs/v2-er-diagram.md)
+- [Who can see what](docs/permissions.md)
+- [MCP endpoint and tools](mcp/README.md)
+- [What has been tested by hand](docs/v2-acceptance-checklist.md)
+- [Backup and restore](docs/backup-restore.md)
 
-## License 授權
+### License
 
 The source code and software documentation are [MIT licensed](LICENSE) and provided as is. The team crest, brand identity, character art, campaign material and other artwork, including `web/brand/` and the `web/campaign/` files in Git history and `v1.0.0`, are **not** covered. Those rights stay with their owners, and using the code does not grant brand permission or imply endorsement. Third-party assets keep their own licenses.
 
-程式碼與軟體文件採 [MIT License](LICENSE)，依現況提供。彩虹重擊隊徽、品牌識別、角色圖片、1.0 競選素材及其他美術素材（包括 `web/brand/`，以及 Git 歷史與 `v1.0.0` 中的 `web/campaign/`）**不在** MIT 授權範圍，權利歸各原權利人；使用程式碼不代表取得品牌使用許可或背書。第三方素材沿用原授權。
+</details>
