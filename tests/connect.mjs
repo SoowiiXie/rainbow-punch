@@ -537,6 +537,7 @@ for (const name of ['boss', 'money']) for (const tool of await names(name)) {
 for (const file of readdirSync(new URL('mcp/', root)).filter(name => name.endsWith('.js'))) assert.doesNotMatch(readFileSync(new URL('mcp/' + file, root), 'utf8'), /national_id|birthday|emergency_contact|member_profiles|memberProfileApi|memberAttachmentsApi|memberRacesApi|raceExportApi|downloadRaceAttachment|selfView/, promise + '：' + file);
 const greeting = (await rpc(access('plain'), 'initialize', { protocolVersion: '2025-06-18' })).result.instructions;
 for (const text of [greeting, (await names('plain')).find(tool => tool.name === 'site_query').description, (await names('officer')).find(tool => tool.name === 'race_query').description]) assert.match(text, /因為個資告知，不是網站做不到/, 'AI 要會說明原因');
+for (const [name, tool, args] of [['plain', 'site_query', { section: 'members', name: '查無此人' }], ['officer', 'race_query', { section: 'entries', race_id: uuid(70) }], ['officer', 'race_query', { section: 'readiness', race_id: uuid(70) }]]) assert.match((await ok(name, tool, args)).privacy, /照隊上的個資告知.*不是做不到/, '結果也附原因，查無此人時也要有');
 assert.match(JSON.parse(readFileSync(new URL('i18n/privacy.json', root), 'utf8'))['privacy.cloud'][0], /傳給該 AI 公司，不含電話、生日、緊急聯絡人、證號、地址、照片與證件/, '告知的承諾要和實際相同');
 
 const kind = (await ok('admin', 'content_manage', { kind: 'notice_category', action: 'create', fields: { name: '合成分類' } })).id;

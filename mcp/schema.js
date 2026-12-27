@@ -30,6 +30,8 @@ const mcpLanguage = mcpEnum('en','ja','th','ko');
 const mcpRules = '只在站主明確要求管理彩虹重擊時使用。查詢與寫入分開；先查 ID 及最新版本，討論或提議不觸發寫入。可依明確要求批次執行。非公開名單與體重及登入資訊不得對外分享。';
 // 阿水 2026/12/27 決定：證件與賽務個資不給 AI 是照個資告知，不是還沒做。要改須先問阿水、改個資告知，並請已註冊的人重新確認；tests/connect.mjs 會擋。
 const mcpPrivacy = '證號、生日、電話、地址、緊急聯絡人、證件與選手證照片，隊上刻意不提供給 AI：個資告知已向隊員說明不會傳給 AI 公司，避免被保存或拿去訓練模型。使用者問到這些時，請說明是因為個資告知，不是網站做不到，並請他到網站看；賽務可在網站匯出報名資料。也不要請使用者把這些資料貼到對話裡。';
+// 跟著隊員與賽事的查詢結果一起回傳：AI 多半照結果回答，只寫在工具說明裡它不一定會講原因。
+const mcpPrivacyNote = '沒有證號、生日、電話、地址、緊急聯絡人與證件照片：這是照隊上的個資告知刻意不給 AI，避免被 AI 公司保存或拿去訓練模型，不是做不到。使用者問到這些時，要把這個原因告訴他，並請他到網站看。';
 
 const siteMcpTools = [
   { name: 'site_query', description: '查詢網站資料，可分頁。overview 為使用者本人的帳號與權限（me）、權限內待處理的事（todo）與各類筆數；calendar 為使用者本人的行事曆（全隊練習日，加上自己的意願、出席、活動、賽事與已公布的船；from、to 預設今天起 30 天；座位與集合時間用 my_query 的 boats），所有幹部都能用；members 找隊員 id、編號、體重與槳側，name 可填暱稱、姓名或編號；notices 公告（有行政權限時含隱藏與排程中的；其他幹部只有網站上看得到的，ended 為已結束）；activities 隊員在網站上看得到的活動、採買與賽事報名，含報名截止時間、費用與使用者本人的報名狀態，不含草稿與名單（單筆帶 id 才附說明；list_date、ended 可判斷是否已過）；weather 某天練習的天氣預報（date），有 unavailable 時把原因告訴使用者，不要自己猜天氣；practices 場次；boats 船次清單與版本，不含座位；lineups 含座位與重量，內容較長，請用日期或 id 縮小範圍；snapshots 歷史公布內容；translations 某則公告或活動的譯文（kind、id；outdated 表示原文改過，隊員先看到中文，要重新翻譯才會更新）；cameras 河道監控的攝影機與觀看連結（有行政權限時含停用的）；settings 非秘密設定、自動通知是否啟用與註冊連結到期日；notice_categories 公告分類；marquee 幹部首頁跑馬燈；breakfast 抽早餐的店家名單。members 在有隊員管理權限時附 registered（是否已註冊帳號），status=unregistered 只列還沒註冊的人。船次的 changed 表示公布後又改過、隊員看到的還是舊內容；cancelled 表示當天練習已取消。' + mcpPrivacy,

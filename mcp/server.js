@@ -229,8 +229,8 @@ async function siteMcpQuery(env, args, actor) {
   const manager = can(actor, 'member_management');
   requireValue(manager || !['registered','unregistered'].includes(args.status), 403, '需要隊員管理權限才能查誰還沒註冊。');
   const registered = 'EXISTS (SELECT 1 FROM accounts a WHERE a.member_id=dispatch_members.id)';
-  if (section === 'members') return mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
-    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
+  if (section === 'members') return { privacy: mcpPrivacyNote, ...await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
+    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) })) };
   if (section === 'practices') return mcpRows(db, { select:'SELECT *,' + practiceCancelled('dispatch_practices.date') + ' AS cancelled FROM dispatch_practices', order:'date DESC,starts,id' }, args,
     [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')], row => ({ ...row, cancelled:Boolean(row.cancelled) }));
   if (section === 'snapshots') {
@@ -505,7 +505,7 @@ async function siteMcpRaceQuery(env, args, actor) {
       items = (await raceMissing(env.DB, [...waiting.keys()])).map(({ row, missing }) => ({ member: waiting.get(row.member_id), missing }))
         .map(({ member, missing }) => ({ ...mcpPerson({ ...member, member_id: member.id }), missing }))
         .filter(item => matches(item.member_id, item.name, ...serial(item.serial_no)));
-      return { items: items.slice(offset, offset + limit), total: items.length, nextOffset: offset + limit < items.length ? offset + limit : null };
+      return { privacy: mcpPrivacyNote, items: items.slice(offset, offset + limit), total: items.length, nextOffset: offset + limit < items.length ? offset + limit : null };
     }
     summary = { total: data.entries.length, submitted: data.entries.filter(e => e.submitted).length, missing: data.entries.filter(e => !e.submitted && e.missing.length).length };
     const members = new Map(data.members.map(m => [m.id,m]));
@@ -517,7 +517,7 @@ async function siteMcpRaceQuery(env, args, actor) {
     })).filter(e => (!status || (status === 'missing' ? e.missing.length > 0 : e.submitted === (status === 'submitted'))) && matches(e.member_id, e.nickname, ...serial(e.serial_no)));
   }
   return { items:items.slice(offset,offset + limit), total:items.length,
-    nextOffset:offset + limit < items.length ? offset + limit : null, ...(summary ? { summary } : {}) };
+    nextOffset:offset + limit < items.length ? offset + limit : null, ...(summary ? { privacy: mcpPrivacyNote, summary } : {}) };
 }
 
 async function siteMcpRaceManage(env, args, actor) {
