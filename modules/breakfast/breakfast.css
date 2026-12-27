@@ -24,9 +24,10 @@ body:has(.breakfast-page){background:#1d7fae}
 .breakfast-edit summary{min-height:44px;padding:.6rem 0;font-weight:800;cursor:pointer}.breakfast-edit:not([open]){padding-bottom:.4rem}.breakfast-page .breakfast-edit :focus-visible{outline-color:#0b4a6b}
 .breakfast-edit ul{margin:0;padding:0;list-style:none}.breakfast-edit li{display:flex;align-items:center;gap:.5rem;padding:.6rem 0;border-bottom:1px solid #d9e1e7}.breakfast-edit li span{flex:1;min-width:0;overflow-wrap:anywhere}.breakfast-edit small{display:block;color:#47647d}
 .breakfast-edit button{min-height:44px;padding:.4rem .9rem;border:1px solid #0b4a6b;border-radius:10px;background:#fff;color:#0b4a6b;font-weight:700;white-space:nowrap}
-.breakfast-edit form{display:grid;gap:.7rem;margin-top:1.2rem}.breakfast-edit h2{margin:0;font-size:1.2rem}.breakfast-edit form>label{display:grid;gap:.3rem;font-weight:700}
-.breakfast-edit input:not([type=checkbox]){width:100%;min-height:46px;padding:.5rem .7rem;border:1px solid #7c93a5;border-radius:8px;background:#fff;color:#102c49;font:inherit}
-.breakfast-edit fieldset{display:flex;flex-wrap:wrap;gap:.3rem 1rem;margin:0;padding:.6rem .8rem;border:1px solid #d9e1e7;border-radius:8px}.breakfast-edit fieldset label{display:flex;align-items:center;gap:.4rem;min-height:40px}.breakfast-edit input[type=checkbox]{width:1.25rem;height:1.25rem}
+.breakfast-edit form{display:grid;flex:1;gap:.7rem;min-width:0;padding-block:.6rem;scroll-margin-top:1rem}.breakfast-edit h2{margin:0;letter-spacing:0;font-size:1.2rem}.breakfast-edit form>label{display:grid;gap:.3rem;font-weight:700}
+.breakfast-edit input:not([type=checkbox]){width:100%;min-height:46px;padding:.5rem .7rem;border:1px solid #7c93a5;border-radius:8px;background:#fff;color:#102c49;font:inherit;font-weight:400}
+.breakfast-edit fieldset{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.9rem,1fr));gap:.3rem .5rem;min-width:0;margin:0;padding:.6rem .8rem;border:1px solid #d9e1e7;border-radius:8px}.breakfast-edit fieldset label{display:flex;align-items:center;gap:.4rem;min-height:40px}.breakfast-edit input[type=checkbox]{width:1.25rem;height:1.25rem}
+@media(min-width:380px){.breakfast-edit fieldset{grid-template-columns:repeat(4,1fr)}}.breakfast-edit button.danger{border-color:#a8342e;color:#a8342e}.breakfast-edit-error{color:#a8342e;font-weight:700}.breakfast-edit-error:empty{display:none}.breakfast-edit-said{color:#0b6b43;font-weight:700}.breakfast-edit-said.wrong{color:#a8342e}.breakfast-edit>.breakfast-edit-said{padding-top:.6rem}.breakfast-page .breakfast-edit-said:focus{outline:0}
 .breakfast-edit-actions{display:flex;gap:.6rem}.breakfast-edit-actions button:first-child{background:#0b4a6b;color:#fff}
 
 /* 划船：筷子划三下，碗跟著往前晃，兩邊濺水 */

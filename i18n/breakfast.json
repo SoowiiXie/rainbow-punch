@@ -21,6 +21,7 @@
   "breakfast.map_help": ["在 Google 地圖打開這間店，按「分享」再複製連結貼上。", "Open the shop in Google Maps, tap Share, copy the link and paste it here.", "Google マップで店を開き、「共有」からリンクをコピーして貼り付けてください。", "เปิดร้านใน Google Maps กด “แชร์” คัดลอกลิงก์แล้ววางที่นี่", "Google 지도에서 식당을 열고 ‘공유’를 눌러 링크를 복사해 붙여넣으세요."],
   "breakfast.map_invalid": ["請貼上 https:// 開頭的地圖連結。", "Paste a map link that starts with https://.", "https:// で始まる地図のリンクを貼り付けてください。", "วางลิงก์แผนที่ที่ขึ้นต้นด้วย https://", "https://로 시작하는 지도 링크를 붙여넣으세요."],
   "breakfast.name": ["店名", "Shop name", "店名", "ชื่อร้าน", "식당 이름"],
+  "breakfast.none_open": ["名單裡的店今天都公休。", "Every shop on the list is closed today.", "一覧の店は今日すべて定休日です。", "วันนี้ทุกร้านในรายการหยุด", "목록의 식당이 오늘 모두 휴무입니다."],
   "breakfast.not_found": ["找不到這間店，可能剛被別人改過，請重新整理。", "Shop not found. Someone may have just changed it; please refresh.", "店が見つかりません。ほかの人が変更した可能性があります。再読み込みしてください。", "ไม่พบร้านนี้ อาจมีคนเพิ่งแก้ไข โปรดรีเฟรช", "식당을 찾을 수 없습니다. 방금 다른 사람이 수정했을 수 있으니 새로고침하세요."],
   "breakfast.note": ["備註（選填）", "Note (optional)", "メモ（任意）", "หมายเหตุ (ไม่บังคับ)", "메모 (선택)"],
   "breakfast.open_map": ["開啟地圖", "Open map", "地図を開く", "เปิดแผนที่", "지도 열기"],

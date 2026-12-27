@@ -27,7 +27,9 @@
 <path class="breakfast-wave" d="${wave(214, 262)}" fill="#1d7fae"/>${splash(92)}${splash(308)}</svg>`;
 
   function panel() {
-    if (!place) return `<h1>${t('breakfast.question')}</h1><p>${t('breakfast.open_today', { count: openBreakfasts(breakfastDate(), places).length })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
+    const count = openBreakfasts(breakfastDate(), places).length;
+    if (!place && !count) return `<h1>${t('breakfast.question')}</h1><p>${t('breakfast.none_open')}</p>`;
+    if (!place) return `<h1>${t('breakfast.question')}</h1><p>${t('breakfast.open_today', { count })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
     return `<div class="breakfast-slip"><p>${t('breakfast.result')}</p><h1 tabindex="-1" lang="zh-Hant-TW">${esc(place.name)}</h1><p lang="zh-Hant-TW">${esc(place.address)}</p>${place.opensAt ? `<p class="breakfast-late">${t('breakfast.opens_after', { time: place.opensAt })}</p>` : ''}${place.note ? `<p lang="zh-Hant-TW">${esc(place.note)}</p>` : ''}${redraws ? `<p class="breakfast-count">${t('breakfast.redraws', { count: redraws })}</p>` : ''}</div>
 <div class="breakfast-actions"><a class="breakfast-draw" href="${esc(place.map)}" target="_blank" rel="noopener noreferrer">${t('breakfast.open_map')}</a><button type="button" data-share>${t('breakfast.share')}</button><button type="button" data-copy>${t('breakfast.copy')}</button><button type="button" data-draw>${t('breakfast.draw_again')}</button></div>`;
   }
@@ -82,50 +84,78 @@
 
   // ---- 幹部編輯名單 ----
   const weekday = day => new Intl.DateTimeFormat(document.documentElement.lang || 'zh-TW', { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 27 + day)));
-  let editing = null; // 正在修改的店名；null 為新增
+  let editing = null; // null 沒在編輯；'' 新增；其他是正在修改的店名
   async function api(method = 'GET', body) {
     const response = await fetch('/api/breakfast', { method, credentials: 'same-origin', cache: 'no-store', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(i18nError(data, t('common.cant_connect_try_again_later')));
     return data;
   }
-  function editor(message = '', open = true) {
+  function form() {
     const item = places.find(({ name }) => name === editing) ?? { name: '', address: '', map: '', opensAt: null, closedDays: [], note: '' };
     const field = (name, label, value, extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`;
-    root.querySelector('[data-edit]').innerHTML = `<details class="breakfast-edit" ${open ? 'open' : ''}><summary>${t('breakfast.edit')}</summary>
-<p role="status" data-edit-status tabindex="-1">${esc(message)}</p>
-<ul>${places.map((shop, index) => `<li><span lang="zh-Hant-TW"><strong>${esc(shop.name)}</strong><small>${esc(shop.address)}</small>${shop.closedDays.length ? `<small>${t('breakfast.closed_on', { days: shop.closedDays.map(weekday) })}</small>` : ''}</span><button type="button" data-edit-place="${index}">${t('common.edit')}</button><button type="button" data-remove-place="${index}">${t('breakfast.delete')}</button></li>`).join('')}</ul>
-<form><h2>${editing ? t('breakfast.edit_place', { name: esc(editing) }) : t('breakfast.add')}</h2>
+    return `<form><h2>${editing ? t('breakfast.edit_place', { name: esc(editing) }) : t('breakfast.add')}</h2>
 ${field('name', t('breakfast.name'), item.name, 'required maxlength="24"')}${field('address', t('breakfast.address'), item.address, 'required maxlength="40"')}
 ${field('map', t('breakfast.map'), item.map, 'required')}<small>${t('breakfast.map_help')}</small>
 <fieldset><legend>${t('breakfast.closed')}</legend>${[1, 2, 3, 4, 5, 6, 0].map(day => `<label><input type="checkbox" name="closed" value="${day}" ${item.closedDays.includes(day) ? 'checked' : ''}>${weekday(day)}</label>`).join('')}</fieldset>
 ${field('opensAt', t('breakfast.opens_at'), item.opensAt?.padStart(5, '0') ?? '', 'type="time"')}${field('note', t('breakfast.note'), item.note, 'maxlength="60"')}
-<div class="breakfast-edit-actions"><button>${editing ? t('breakfast.save') : t('breakfast.add')}</button>${editing ? `<button type="button" data-cancel-edit>${t('common.cancel')}</button>` : ''}</div></form></details>`;
+<p class="breakfast-edit-error" role="alert" data-edit-error></p>
+<div class="breakfast-edit-actions"><button>${editing ? t('breakfast.save') : t('breakfast.add')}</button><button type="button" data-cancel-edit>${t('common.cancel')}</button></div></form>`;
   }
-  const say = text => { const line = root.querySelector('[data-edit-status]'); line.textContent = text; line.focus(); };
-  function apply(data, message) {
+  // 表單在原地打開：新增在清單最上面，修改就在那一間的位置。結果訊息也寫在剛改的那一間旁邊，畫面不跳走。
+  function editor(message = '', at = -1, open = true) {
+    const said = message ? `<p class="breakfast-edit-said" role="status" tabindex="-1" data-edit-said>${esc(message)}</p>` : '';
+    root.querySelector('[data-edit]').innerHTML = `<details class="breakfast-edit" ${open ? 'open' : ''}><summary>${t('breakfast.edit')}</summary>
+${editing === '' ? form() : `<button type="button" data-add-place>${t('breakfast.add')}</button>`}${at < 0 ? said : ''}
+<ul>${places.map((shop, index) => `${editing === shop.name ? `<li>${form()}</li>` : `<li><span lang="zh-Hant-TW"><strong>${esc(shop.name)}</strong><small>${esc(shop.address)}</small>${shop.closedDays.length ? `<small>${t('breakfast.closed_on', { days: [...shop.closedDays].sort((a, b) => (a || 7) - (b || 7)).map(weekday) })}</small>` : ''}</span><button type="button" data-edit-place="${index}">${t('common.edit')}</button><button type="button" class="danger" data-remove-place="${index}">${t('breakfast.delete')}</button></li>`}${at === index ? `<li>${said}</li>` : ''}`).join('')}</ul></details>`;
+  }
+  const show = element => { element?.focus({ preventScroll: true }); element?.scrollIntoView({ block: 'center' }); };
+  function edit(name) {
+    editing = name;
+    editor();
+    root.querySelector('.breakfast-edit form').scrollIntoView({ block: 'start' });
+    root.querySelector('.breakfast-edit form input').focus({ preventScroll: true });
+  }
+  function apply(data, message = '', at = -1) {
     places = data.places;
     editing = null;
     if (!place) box.innerHTML = panel();
-    if (data.can_edit) { editor(message, Boolean(message)); if (message) say(message); }
-  }
-  async function change(method, body, message) {
-    try { apply(await api(method, body), message); } catch (error) { say(error.message); }
+    if (!data.can_edit) return;
+    editor(message, at, Boolean(message));
+    if (message) show(root.querySelector('[data-edit-said]'));
   }
   root.addEventListener('submit', async event => {
     event.preventDefault();
-    const button = event.target.querySelector('button');
+    const button = event.target.querySelector('.breakfast-edit-actions button');
+    const error = event.target.querySelector('[data-edit-error]');
     const data = new FormData(event.target);
     button.disabled = true;
-    await change('PUT', { ...(editing ? { original: editing } : {}), ...Object.fromEntries(['name', 'address', 'map', 'opensAt', 'note'].map(key => [key, data.get(key)])), closedDays: data.getAll('closed').map(Number) }, t('breakfast.saved', { name: data.get('name') }));
+    error.textContent = '';
+    try {
+      const saved = await api('PUT', { ...(editing ? { original: editing } : {}), ...Object.fromEntries(['name', 'address', 'map', 'opensAt', 'note'].map(key => [key, data.get(key)])), closedDays: data.getAll('closed').map(Number) });
+      const at = editing ? places.findIndex(({ name }) => name === editing) : saved.places.length - 1;
+      apply(saved, t('breakfast.saved', { name: data.get('name') }), at);
+    } catch (failure) { error.textContent = failure.message; }
     button.disabled = false;
   });
+  async function remove(index) {
+    const { name } = places[index];
+    if (!confirm(t('breakfast.remove_confirm', { name }))) return;
+    try { apply(await api('DELETE', { name }), t('breakfast.removed', { name }), index - 1); } catch (failure) { editing = null; editor(failure.message, index); const said = root.querySelector('[data-edit-said]'); said.classList.add('wrong'); show(said); }
+  }
   (async () => { try { apply(await api()); } catch { /* 讀不到就用預設名單，照樣能抽 */ } })();
 
   root.addEventListener('click', ({ target }) => {
-    const edit = target.closest('[data-edit-place]'), remove = target.closest('[data-remove-place]');
-    if (edit || target.closest('[data-cancel-edit]')) { editing = edit ? places[edit.dataset.editPlace].name : null; editor(); if (edit) root.querySelector('.breakfast-edit form input').focus(); return; }
-    if (remove) { const { name } = places[remove.dataset.removePlace]; if (confirm(t('breakfast.remove_confirm', { name }))) change('DELETE', { name }, t('breakfast.removed', { name })); return; }
+    const change = target.closest('[data-edit-place]'), gone = target.closest('[data-remove-place]');
+    if (change) return edit(places[change.dataset.editPlace].name);
+    if (target.closest('[data-add-place]')) return edit('');
+    if (gone) return void remove(Number(gone.dataset.removePlace));
+    if (target.closest('[data-cancel-edit]')) {
+      const index = places.findIndex(({ name }) => name === editing);
+      editing = null;
+      editor();
+      return show(root.querySelector(index < 0 ? '[data-add-place]' : `[data-edit-place="${index}"]`));
+    }
     if (target.closest('[data-draw]')) draw();
     else if (target.closest('[data-share]')) share();
     else if (target.closest('[data-copy]')) copy();
