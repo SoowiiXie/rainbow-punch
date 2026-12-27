@@ -6,55 +6,15 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.<
 **Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.0 alone, working with several AI tools.<br>
 **作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.0（包含 3.0）都由阿水獨立完成，搭配多個 AI 協作。
 
-**[English](#english)** ｜ **[中文](#中文)** ｜ [Development 開發](#development-開發) ｜ [License 授權](#license-授權)
+[Development 開發](#development-開發) ｜ [License 授權](#license-授權)
 
 ![Three phone screens in English: a member's overview, a boat lineup with left and right weights, and the page for connecting an AI assistant](docs/images/readme-screens.webp)
 
 *Version 3.0 with synthetic data. 3.0 畫面，全部是合成資料。*
 
-## English
-
-**The problem.** A dragon boat team of more than a hundred people is run by volunteers. Who is coming to practice, who sits where, who has signed up and who has paid used to live in spreadsheets and group chats.
-
-**The app.** Members handle their own part on their phones, and volunteer officers see everything in one place. Officers can also connect their own AI assistant and run team tasks by chatting.
-
-**Status.** Version 3.0 is deployed but still runs mostly on synthetic data. The team beta is planned for January 2027.
-
-### Try it
-
-- **[Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
-- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.0, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
-- **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
-
-### What it does
-
-- **Practice:** members say whether they can come; officers take attendance.
-- **Boat lineups:** officers drag paddlers into seats and see the weight balance between left and right. Members see only their own boat.
-- **Events and races:** sign-ups, plus a check for missing race documents.
-- **Payments:** members see what they owe and report transfers; officers reconcile them. The app does not process payments.
-- **Staying informed:** calendar, announcements, notifications and a LINE bot. (LINE is the main messaging app in Taiwan.)
-
-### How AI is used
-
-**In the product**
-
-- Officers can connect their own Claude, ChatGPT or Muse (Meta's AI assistant). The app exposes 17 tools through the Model Context Protocol (MCP). Each AI gets only the permissions of the officer who connected it, and every change is logged under that officer's name.
-- Announcements and events are translated by an open model on Cloudflare Workers AI. Officers can correct the result.
-
-**In development**
-
-Soowii set the direction and made the final decisions. The AI tools' roles by version:
-
-- **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)** (Dec 22, 2026) – lineups, race sign-ups, payments and the LINE bot. **ChatGPT (GPT) led the architecture, lineups and payments.** Muse led races and member records. Claude built the LINE bot. Antigravity, Gemini and GitHub Copilot also contributed.
-- **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)** (Dec 24, 2026) – rebuilt accounts and permissions; added practice, events, calendar and five languages. **GPT planned it** with Soowii; Claude developed it.
-- **[2.1 to 2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)** (Dec 25–27, 2026) – social features, rowing routes and the first AI connections. Claude, GPT, Muse, Grok and Copilot contributed.
-- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. **GPT planned it** with Soowii; Claude developed it, building on the private ChatGPT connector that GPT had made earlier.
-
-### Who maintains it
-
-After 3.0, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [@AlvinLiang0310](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
-
-## 中文
+<details>
+<summary><b>中文版（點這裡展開）</b></summary>
+<br>
 
 **這是什麼**：一百多人的龍舟隊，由志工幹部管理。誰會來練習、誰坐哪裡、誰報名、誰繳費，以前靠試算表和群組訊息追；現在隊員用手機完成自己的事，幹部在同一個地方看。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
 
@@ -96,6 +56,54 @@ After 3.0, the team's tech group shares the work: [Soowii](https://github.com/So
 - **Tom** [@chunyaocheng](https://github.com/chunyaocheng)：財務
 - **陳龍** [@AlvinLiang0310](https://github.com/AlvinLiang0310)：訓練、排船、賽事、行事曆
 - **子賢** [@kyletseng9681-alt](https://github.com/kyletseng9681-alt)：行政、公告、活動、前端
+
+</details>
+
+<details open>
+<summary><b>English version (tap to collapse)</b></summary>
+<br>
+
+**The problem.** A dragon boat team of more than a hundred people is run by volunteers. Who is coming to practice, who sits where, who has signed up and who has paid used to live in spreadsheets and group chats.
+
+**The app.** Members handle their own part on their phones, and volunteer officers see everything in one place. Officers can also connect their own AI assistant and run team tasks by chatting.
+
+**Status.** Version 3.0 is deployed but still runs mostly on synthetic data. The team beta is planned for January 2027.
+
+### Try it
+
+- **[Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
+- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.0, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
+- **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
+
+### What it does
+
+- **Practice:** members say whether they can come; officers take attendance.
+- **Boat lineups:** officers drag paddlers into seats and see the weight balance between left and right. Members see only their own boat.
+- **Events and races:** sign-ups, plus a check for missing race documents.
+- **Payments:** members see what they owe and report transfers; officers reconcile them. The app does not process payments.
+- **Staying informed:** calendar, announcements, notifications and a LINE bot. (LINE is the main messaging app in Taiwan.)
+
+### How AI is used
+
+**In the product**
+
+- Officers can connect their own Claude, ChatGPT or Muse (Meta's AI assistant). The app exposes 17 tools through the Model Context Protocol (MCP). Each AI gets only the permissions of the officer who connected it, and every change is logged under that officer's name.
+- Announcements and events are translated by an open model on Cloudflare Workers AI. Officers can correct the result.
+
+**In development**
+
+Soowii set the direction and made the final decisions. The AI tools' roles by version:
+
+- **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)** (Dec 22, 2026) – lineups, race sign-ups, payments and the LINE bot. **ChatGPT (GPT) led the architecture, lineups and payments.** Muse led races and member records. Claude built the LINE bot. Antigravity, Gemini and GitHub Copilot also contributed.
+- **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)** (Dec 24, 2026) – rebuilt accounts and permissions; added practice, events, calendar and five languages. **GPT planned it** with Soowii; Claude developed it.
+- **[2.1 to 2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)** (Dec 25–27, 2026) – social features, rowing routes and the first AI connections. Claude, GPT, Muse, Grok and Copilot contributed.
+- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. **GPT planned it** with Soowii; Claude developed it, building on the private ChatGPT connector that GPT had made earlier.
+
+### Who maintains it
+
+After 3.0, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [@AlvinLiang0310](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
+
+</details>
 
 ## Development 開發
 
