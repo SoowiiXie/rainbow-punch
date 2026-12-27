@@ -47,8 +47,11 @@
 ${input('line_contact_id', 'LINE ID' + optional, member.line_contact_id, 'maxlength="100" autocapitalize="none" autocomplete="off"')}
 <p><small>${t('members.id_used_for_friend_search_not')}<br>${t('members.how_to_set_line_id')}</small></p>
 ${input('instagram_account', t('members.instagram_account') + optional, member.instagram_account, 'maxlength="100" autocapitalize="none" autocomplete="off"')}`;
-  const emergencyFields = member => `${input('emergency_contact_name', t('members.emergency_contact_name') + optional, member.emergency_contact_name, 'maxlength="100" autocomplete="off"')}
-${input('emergency_contact_phone', t('common.emergency_contact_phone') + optional, member.emergency_contact_phone, 'type="tel" maxlength="40" autocomplete="off"')}
+  // 有賽事要補件時（/race-entry），緊急聯絡人、證號、地址與證件是必要的，不標「選填」，也不收起來。
+  let raceMode = false;
+  const optionalMark = () => raceMode ? '' : optional;
+  const emergencyFields = member => `${input('emergency_contact_name', t('members.emergency_contact_name') + optionalMark(), member.emergency_contact_name, 'maxlength="100" autocomplete="off"')}
+${input('emergency_contact_phone', t('common.emergency_contact_phone') + optionalMark(), member.emergency_contact_phone, 'type="tel" maxlength="40" autocomplete="off"')}
 <p><small>${t('members.emergency_contact_needed_for_races')}</small></p>`;
   const contactFields = (member, needed = key => Boolean(member[key])) => phoneFields(member, needed) + emergencyFields(member);
   const select = (name, label, value, options, attributes = '') => `<label>${label}<select name="${name}" ${attributes}><option value="">${t('common.select')}</option>${options.map(([key, text]) => `<option value="${key}"${key === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
@@ -60,9 +63,9 @@ ${select('sex', t('common.sex'), member.sex, [['male', t('common.male')], ['fema
 ${input('birthday', t('members.date_birth'), member.birthday, 'type="date" autocomplete="bday" ' + need(needed('birthday')))}`;
   const identityNote = () => Object.values(raceCollects).some(Boolean) ? '<p><small>' + t('members.identity_needed_for_races') + '</small></p>' : '';
   const identityFields = member => `${identityNote()}
-${input('national_id', t('common.national_id_arc_number') + optional, member.national_id, 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
-${input('address', t('common.address') + optional, member.address, 'maxlength="300" autocomplete="street-address"')}`;
-  const optionalBlock = (title, content) => `<details class="member-optional"><summary>${title}${optional}</summary><div class="member-fields">${content}</div></details>`;
+${input('national_id', t('common.national_id_arc_number') + optionalMark(), member.national_id, 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
+${input('address', t('common.address') + optionalMark(), member.address, 'maxlength="300" autocomplete="street-address"')}`;
+  const optionalBlock = (title, content) => `<details class="member-optional"${raceMode ? ' open' : ''}><summary>${title}${optionalMark()}</summary><div class="member-fields">${content}</div></details>`;
   const fileKinds = [['athlete', t('common.race_photo')], ['id_front', t('common.id_front')], ['id_back', t('common.id_back')]];
   const fileTypes = 'accept="image/jpeg,image/png,application/pdf"';
   const contactPurpose = t('members.only_for_staff_contact_about_team');
@@ -207,7 +210,7 @@ ${ready[choice] ? '' : `<p><small>${t('members.avatar_fallback', { shown: url ? 
   const raceForm = member => editForm('race', purposeFields(racePurpose, raceFields(member)) + optionalBlock(t('members.identity_documents'), identityFields(member)), t('members.save_race_details'));
   const fileBox = ([kind, label]) => `<h3>${label}</h3><div data-status="${kind}" role="status" aria-live="polite"></div><div data-photo="${kind}">${photoContent(kind, label)}</div>`;
   const photoBody = () => `<p>${t('members.race_files_are_private')}</p>${fileBox(fileKinds[0])}
-<details class="member-optional"${me.member.id_front || me.member.id_back ? ' open' : ''}><summary>${t('members.id_photos')}${optional}</summary>${identityNote()}${fileKinds.slice(1).map(fileBox).join('')}</details>`;
+<details class="member-optional"${raceMode || me.member.id_front || me.member.id_back ? ' open' : ''}><summary>${t('members.id_photos')}${optionalMark()}</summary>${identityNote()}${fileKinds.slice(1).map(fileBox).join('')}</details>`;
   function drawFile(kind) {
     root.querySelector(`[data-photo="${kind}"]`).innerHTML = photoContent(kind, fileKinds.find(([key]) => key === kind)[1]);
   }
@@ -257,13 +260,17 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
     if (!account.memberId) { root.innerHTML = noMemberCard(account) + accountCard(account); return; }
     const [self, { races, link }] = await Promise.all([api('/me'), api('/me/races')]);
     me = self;
+    raceMode = races.some(race => !race.submitted && race.missing.length);
     const note = link && linkNotes[link.status === 'ok' && !races.some(race => race.race_id === link.race_id) ? 'absent' : link.status];
     // 從活動報名過來補件：補齊後回到該活動確認報名。
     const activity = new URL(location.href).searchParams.get('activity');
     root.innerHTML = `${/^[a-f0-9-]{36}$/.test(activity ?? '') ? `<section class="admin-card"><p>${t('members.fill_in_details_below_then_go')}</p><div class="admin-actions"><a class="button dark" href="/activities?id=${activity}">${t('members.back_activity_registration')}</a></div></section>` : ''}${note ? `<section class="admin-card"><p><strong>${note}</strong></p></section>` : ''}
 <section class="admin-card"><h2>${serial(me.member.serial_no)} ${esc(me.member.nickname || me.member.name)}</h2><div data-races>${raceList(races)}</div>
 <p><small>${t('members.fill_in_once_every_race_updated')}</small></p></section>
-${card(t('members.contact_details'), contactForm(me.member))}${card(t('common.race_details'), raceForm(me.member))}${card(t('members.race_files'), photoBody())}${card(t('members.race_data_retention'), retentionBody())}${accountCard(account)}`;
+${formPart('contact', t('members.contact_details'), contactForm(me.member))}
+${formPart('race', t('common.race_details'), raceForm(me.member))}
+${part('files', t('members.race_files'), photoBody(), { status: partStatus('files'), open: !partState.files()[0] })}
+${part('retention', t('members.race_data_retention'), retentionBody())}${accountCard(account)}`;
   }
 
   // ---- 忘記密碼：以 LINE 重新驗證 ----
@@ -284,13 +291,13 @@ ${card(t('members.contact_details'), contactForm(me.member))}${card(t('common.ra
 <div class="admin-actions">${isStaff(account) ? '<a class="button" href="/central">' + t('members.go_staff_console') + '</a>' : ''}<a class="button${isStaff(account) ? ' subtle' : ''}" href="/home">${t('common.go_member_home')}</a></div></section>`;
   }
 
-  // 個人資料頁分段收合：一段一列，右邊寫狀態；還沒填完的先展開。
+  // 我的資料與我的賽事分段收合：一段一列，右邊寫狀態；還沒填完的先展開。
   const filled = (...keys) => keys.every(key => !['', null, undefined].includes(me.member[key]));
   const partState = {
     basic: () => [filled('nickname', 'weight')],
-    contact: () => [filled('contact')],
-    race: () => [filled('name', 'nationality', 'sex', 'birthday')],
-    files: () => [Boolean(me.member.photo), ['photo', 'id_front', 'id_back'].filter(key => me.member[key]).length + ' / 3'],
+    contact: () => [filled('contact', ...(raceMode ? ['emergency_contact_name', 'emergency_contact_phone'] : []))],
+    race: () => [filled('name', 'nationality', 'sex', 'birthday', ...(raceMode ? ['national_id', 'address'].filter(key => raceCollects[key]) : []))],
+    files: () => [filled('photo', ...(raceMode ? ['id_front', 'id_back'].filter(key => raceCollects[key]) : [])), ['photo', 'id_front', 'id_back'].filter(key => me.member[key]).length + ' / 3'],
   };
   function partStatus(name) {
     const [done, text = done ? t('members.part_done') : t('members.part_missing')] = partState[name]();
@@ -305,6 +312,7 @@ ${card(t('members.contact_details'), contactForm(me.member))}${card(t('common.ra
   async function showMe() {
     const account = await signedIn();
     if (!account) return;
+    raceMode = false;
     const [self, line, privacy] = await Promise.all([api('/me'), api('/line-login').catch(() => null), api('/me/privacy').catch(() => null)]);
     me = self;
     const member = me.member;

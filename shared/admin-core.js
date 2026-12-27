@@ -151,12 +151,12 @@ function message(text = '', error = false, target) {
   inlineStatus(status, text, error ? 'error' : 'success');
   // 結果在畫面外時用浮動提示，不捲動：在長名單中間點名或登記時才不會被帶離原位。
   const box = status?.getBoundingClientRect?.();
+  document.querySelector('.admin-toast')?.remove(); // 上一則還浮著時不要跟新的結果打架
   if (box && (box.bottom < 0 || box.top > innerHeight)) adminToast(text, error);
 }
 
 let adminToastTimer;
 function adminToast(text, error) {
-  document.querySelector('.admin-toast')?.remove();
   const toast = document.createElement('div');
   toast.className = 'admin-toast';
   toast.setAttribute('aria-hidden', 'true'); // 內容已由原本的 role="status" 讀出
