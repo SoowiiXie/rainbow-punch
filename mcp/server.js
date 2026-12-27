@@ -135,7 +135,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -143,6 +143,15 @@ const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', b
 const mcpSeats = seats => seats.map(seat => Object.fromEntries(Object.entries(seat).filter(([key, value]) => Object.hasOwn(mcpSeat.properties, key) && value !== '' && value !== false)));
 
 const practiceCancelled = column => "EXISTS (SELECT 1 FROM practice_days d WHERE d.status='cancelled' AND d.practice_date=" + column + ')';
+
+// 本人的行事曆，與網站相同：全隊的練習日，加上自己的活動、賽事與已公布的船。沒帶日期時為今天起 30 天。
+async function siteMcpCalendar(env, args, actor) {
+  const from = args.from ?? taipeiToday(timestamp());
+  const url = new URL('https://internal.invalid/api/me/calendar?' + new URLSearchParams({ from, to: args.to ?? dateAdd(from, 30) }));
+  const { today, incomplete, entries } = await mcpResponse(await calendarApi(new Request(url), env, url, 'GET', actor));
+  return { today, incomplete, items: entries.map(entry => ({ type: entry.source, date: entry.date, ...(entry.endDate !== entry.date ? { end_date: entry.endDate } : {}), starts: entry.startsAt, ends: entry.endsAt,
+    title: entry.title, location: entry.location, status: entry.status, ...(entry.intention ? { my_response: entry.intention.response ?? 'none', closes_at: mcpLocalTime(entry.intention.closes_at) } : {}), ...(entry.attendance ? { my_attendance: entry.attendance } : {}) })) };
+}
 
 async function siteMcpQuery(env, args, actor) {
   const db = env.DB;
@@ -156,7 +165,7 @@ async function siteMcpQuery(env, args, actor) {
     await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
     const count = await sql(db, 'SELECT (SELECT count(*) FROM notices) AS notices,(SELECT count(*) FROM river_cameras) AS cameras,(SELECT count(*) FROM dispatch_members) AS members,(SELECT count(*) FROM dispatch_practices) AS practices,(SELECT count(*) FROM dispatch_boats) AS boats').first();
     const { items } = await staffToday(db, actor);
-    return { site: '彩虹重擊 Rainbow Punch', timeZone: 'Asia/Taipei', today: taipeiToday(timestamp()), todo: items.filter(item => item.count).map(({ key, count: waiting, date }) => ({ item: mcpTodo[key], count: waiting, ...(date ? { from: date } : {}) })), count };
+    return { site: '彩虹重擊 Rainbow Punch', me: { username: actor.username, position: actor.position, role: actor.role, permissions: permissionsOf(actor) }, timeZone: 'Asia/Taipei', today: taipeiToday(timestamp()), todo: items.filter(item => item.count).map(({ key, count: waiting, date }) => ({ item: mcpTodo[key], count: waiting, ...(date ? { from: date } : {}) })), count };
   }
   if (section === 'settings') {
     const { results } = await sql(db, "SELECT key,value FROM site_settings WHERE " + businessSettingFilter).all();
@@ -166,6 +175,7 @@ async function siteMcpQuery(env, args, actor) {
     const link = (await mcpResponse(await registrationLinkApi(null, env, 'GET', actor))).link;
     return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, automaticNotifications: (await scheduleState(db)).setting.mode, registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
   }
+  if (section === 'calendar') return siteMcpCalendar(env, args, actor);
   if (section === 'translations') return siteMcpTranslations(env, args, actor);
   if (section === 'notice_categories') return mcpResponse(await noticeCategoryApi(db, 'GET', undefined, undefined, actor));
   if (section === 'marquee') return mcpResponse(await staffMarquee(null, db, 'GET', actor));
@@ -386,8 +396,10 @@ async function siteMcpImport(bindings, args, actor) {
 }
 
 async function siteMcpAccounts(db, args) {
-  return mcpRows(db, { select:'SELECT accounts.*,' + accountRoleCodes('accounts.id') + ',EXISTS (SELECT 1 FROM race_officers WHERE account_id=accounts.id) AS race_officer,EXISTS (SELECT 1 FROM account_line_logins l WHERE l.account_id=accounts.id) AS line_linked,m.serial_no,m.nickname,m.name AS member_name FROM accounts LEFT JOIN dispatch_members m ON m.id=accounts.member_id', order:'accounts.active DESC,username' }, args,
-    [exactId(args,'accounts.id'), searchName(args,"username || ' ' || position || ' ' || COALESCE(m.nickname || ' ' || m.name || ' ' || printf('#%03d',m.serial_no) || ' #' || m.serial_no,'')"), ...stateFilter(args,'active','inactive','accounts.active')],
+  return mcpRows(db, { select:'SELECT accounts.*,' + accountRoleCodes('accounts.id') + ',EXISTS (SELECT 1 FROM race_officers WHERE account_id=accounts.id) AS race_officer,EXISTS (SELECT 1 FROM account_line_logins l WHERE l.account_id=accounts.id) AS line_linked,m.serial_no,m.nickname,m.name AS member_name FROM accounts LEFT JOIN dispatch_members m ON m.id=accounts.member_id', order:args.from || args.to ? 'accounts.created_at DESC' : 'accounts.active DESC,username' }, args,
+    [...dateFilters(args,"date(accounts.created_at,'+8 hours')"), [args.role,args.role==='staff' ? 'accounts.role<>?' : 'accounts.role=?',args.role==='staff' ? 'member' : args.role],
+      [args.permission,"(accounts.role='super' OR EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=accounts.id AND accounts.role='admin' AND r.role_code=?))",args.permission],
+      exactId(args,'accounts.id'), searchName(args,"username || ' ' || position || ' ' || COALESCE(m.nickname || ' ' || m.name || ' ' || printf('#%03d',m.serial_no) || ' #' || m.serial_no,'')"), ...stateFilter(args,'active','inactive','accounts.active')],
     row => ({ ...accountView(row), lineLinked:Boolean(row.line_linked), member:row.member_id ? mcpPerson({ ...row, name:row.member_name }) : null }));
 }
 

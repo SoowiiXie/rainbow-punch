@@ -104,7 +104,7 @@ for (const [name, tools] of Object.entries(expected)) {
   assert.doesNotMatch(JSON.stringify(list), /站主/);
 }
 const sections = async (name, tool) => (await names(name)).find(item => item.name === tool).inputSchema.properties.section.enum;
-assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'members', 'marquee'], ['status'], ['overview', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee']]);
+assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'members', 'marquee'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee']]);
 assert.equal((await sections('money', 'fee_query')).length, 5);
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
@@ -357,6 +357,24 @@ const beforeRename = (await ok('fun', 'activity_query', { section: 'activity', a
 assert.deepEqual((await ok('fun', 'activity_manage', { action: 'update', activity_id, version: beforeRename.version, title: '合成改名聚餐', notify: false })).translations_outdated, ['en']);
 assert.ok((await ok('money', 'fee_query', { section: 'items' })).items.filter(item => item.source === 'activity').every(item => item.default_amount === null));
 await fails('admin', 'translation_manage', { action: 'save', ...partyWords, source_key: partyTexts.source_key, items: [{ language: 'th', version: 0, title: 'x' }] }, 403);
+
+// ---- 本人的帳號、行事曆，以及找幹部與新註冊的人 ----
+assert.deepEqual((await ok('money', 'site_query', { section: 'overview' })).me.permissions, ['finance']);
+db.exec(`UPDATE accounts SET member_id='m2' WHERE id='${idOf('money')}'`);
+db.prepare("INSERT OR REPLACE INTO practice_intentions(practice_day_id,member_id,response,note,version,updated_at,responded_at) SELECT id,'m2','maybe','合成私事',9,'t','t' FROM practice_days WHERE practice_date=?").run(next);
+const ownCalendar = await ok('money', 'site_query', { section: 'calendar' });
+const ownPractice = ownCalendar.items.find(item => item.type === 'practice' && item.date === next);
+assert.deepEqual([ownPractice.my_response, ownPractice.location], ['maybe', '合成碼頭'], '沒有訓練權限也查得到練習日與自己的意願');
+assert.doesNotMatch(JSON.stringify(ownCalendar), /合成私事|合成甲|合成丙|weight/);
+assert.ok((await ok('plain', 'site_query', { section: 'calendar', from: next, to: next })).items.length > 0, '沒連結隊員也看得到練習日');
+db.exec(`UPDATE accounts SET member_id=NULL WHERE id='${idOf('money')}'`);
+const usernames = async args => (await ok('boss', 'account_query', { limit: 100, ...args })).items;
+const finance = await usernames({ permission: 'finance' });
+assert.ok(finance.some(item => item.id === idOf('money')) && finance.every(item => item.permissions.includes('finance')));
+assert.ok((await usernames({ role: 'staff' })).every(item => item.role !== 'member'));
+assert.ok((await usernames({ role: 'member' })).every(item => item.role === 'member'));
+db.exec(`UPDATE accounts SET created_at='2001-01-01T17:00:00.000Z' WHERE id='${idOf('plain')}'`);
+assert.deepEqual((await usernames({ from: '2001-01-02', to: '2001-01-02' })).map(item => item.id), [idOf('plain')], '註冊日期以台灣時間計');
 
 // ---- 找人、錯誤訊息要讓 AI 自己改得對 ----
 assert.deepEqual((await ok('plain', 'site_query', { section: 'members', name: '#022' })).items.map(item => item.id), ['m2'], '可用編號找人');
