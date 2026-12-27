@@ -6,14 +6,15 @@
 
 | 版本 Version | 連結 Link | 說明 Notes |
 |---|---|---|
-| **2.5.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0) | 2026/12/27，幹部可用自己的 Claude、ChatGPT、Muse 管理隊務；LINE 臨時補位、幹部跑馬燈、選單與後台整理、個資告知正式版 |
+| **3.0.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0) | 2026/12/27，幹部可以直接請自己的 AI 處理隊務：公告、排船、練習與出席、活動、賽事、繳費，查詢與修改都行 |
+| **2.5.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0) | 2026/12/27，開始可連接 Claude、ChatGPT、Muse；LINE 臨時補位、幹部跑馬燈、選單與後台整理、個資告知正式版 |
 | **2.0.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0) | 2026/12/24，核心功能完成，由阿水使用 GPT 規劃、Claude 開發 |
 | **1.0** | [公開展示站 Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) | 展示帳號列於登入頁；訪客共用合成資料，請勿填寫真實資料 |
 | **1.0** | [原始碼封存 Source release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) | 2026/12/22 封存的 `v1.0.0` 程式碼 |
 
 ## English Overview
 
-**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 2.5 is deployed and being prepared for its team beta.
+**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 3.0 is deployed and being prepared for its team beta.
 
 **What it does**
 

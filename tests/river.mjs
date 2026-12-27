@@ -203,6 +203,7 @@ const lined = (await mcp('site_query', { section:'lineups', id:imported.writes[0
 await mcp('dispatch_manage', { items:[{ action:'saveBoat', id:lined.id, version:lined.version,
   seatChanges:[{ row:1, side:'L', weight:68 }] }] });
 const lineup = (await mcp('site_query', { section:'lineups', id:lined.id })).items[0];
+assert.deepEqual((await mcp('site_query', { section:'lineups', boatId:lined.id })).items.map(item => item.id), [lined.id]);
 assert.equal(lineup.weights.total, 133);
 const history = (await mcp('site_query', { section:'snapshots', id:imported.writes[0].published.snapshotId })).items[0];
 assert.equal(history.data.boat.weights.total, 127.5);

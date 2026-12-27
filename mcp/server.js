@@ -136,7 +136,7 @@ async function siteMcpQuery(env, args) {
         ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), data:readPublication(row.data) }));
   }
   return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.version AS practice_version,pub.visible AS public_visible FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
-    args, [exactId(args,'b.id'), [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
+    args, [exactId(args,'b.id'), [args.boatId,'b.id=?',args.boatId], [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
       ...dateFilters(args,'p.date'), ...stateFilter(args,'published','draft','(b.snapshot_id IS NOT NULL)')], row => {
       const { seats, weights, ...boat } = parseBoat(row);
       return { ...boat, practiceVersion:row.practice_version, date:row.date, venue:row.venue, starts:row.starts, ends:row.ends,
