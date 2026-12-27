@@ -4,6 +4,6 @@ const matchPage = t => `<link rel="stylesheet" href="/match.css"><main id="main"
 <noscript>${t('common.enable_javascript')}</noscript></main>`;
 
 // 文字、腳本與樣式都不放進所有人會下載的檔案（i18n 的 front.js、site.css）。
-const matchAsset = (path, code) => path === '/match.css'
-  ? new Response(matchStyles, { headers: { ...privateHeaders, 'Content-Type': 'text/css; charset=utf-8' } })
+const matchAsset = (path, code) => path.endsWith('.css')
+  ? new Response(path === '/match.css' ? matchStyles : darkStyles[path], { headers: { ...privateHeaders, 'Content-Type': 'text/css; charset=utf-8' } })
   : new Response(i18nMatchTexts[code] + matchScript, { headers: { ...privateHeaders, 'Content-Type': 'text/javascript; charset=utf-8' } });

@@ -22,6 +22,7 @@ async function page(url, env, request) {
   }
   if (path === '/manifest.webmanifest') return new Response(JSON.stringify(webManifest), { headers: { ...privateHeaders, 'Content-Type': 'application/manifest+json; charset=utf-8' } });
   if (path.startsWith('/i18n/')) return i18nAsset(path);
+  if (path !== '/dark/match.css' && Object.hasOwn(darkStyles, path)) return new Response(darkStyles[path], { headers: { ...privateHeaders, 'Content-Type': 'text/css; charset=utf-8' } });
   // Service Worker 沒有網頁可以取語言，由這裡依語言 Cookie 帶入推播文字。
   if (path === '/sw.js') return new Response('const pushTexts = ' + JSON.stringify(pushTexts(translator(requestLanguage(request)))) + ';\n' + serviceWorkerScript, { headers: { ...privateHeaders, 'Content-Type': 'text/javascript; charset=utf-8' } });
   const assets = { '/site.css': styles, '/breakfast.css': breakfastStyles, '/breakfast.js': breakfastScript, '/join.js': joinScript, '/connect.js': connectScript, '/feedback.css': feedbackStyles, '/feedback.js': feedbackScript, '/routes.css': routeStyles, '/routes.js': routeScript, '/notices.css': noticeStyles, '/notices.js': noticeScript, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
@@ -110,7 +111,7 @@ async function page(url, env, request) {
     content = routesPage(viewer, t);
     imageSources += ' https://wmts.nlsc.gov.tw'; // 國土測繪中心圖磚，只有這一頁
     if (viewer !== 'guest') script = '<script src="/routes.js" defer></script>';
-  } else if (['/match', '/match.js', '/match.css'].includes(path) && await matchViewer(env, account)) {
+  } else if (['/match', '/match.js', '/match.css', '/dark/match.css'].includes(path) && await matchViewer(env, account)) {
     if (path !== '/match') return matchAsset(path, requestLanguage(request));
     title = t('match.title');
     content = matchPage(t);
@@ -120,7 +121,7 @@ async function page(url, env, request) {
     title = t('common.page_not_found');
     content = '<main id="main" class="section wrap placeholder-page"><h1>' + t('common.page_not_found') + '</h1><a class="button dark" href="/official">' + t('common.go_home_page') + '</a></main>';
   }
-  return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, script, viewer, t), { status, headers: {
+  return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, script, viewer, t, requestTheme(request)), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': csp + '; img-src ' + imageSources + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',

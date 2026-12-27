@@ -73,8 +73,9 @@ const languageMenu = (path, viewer, t) => `<details class="language-menu" data-m
 const extrasIcon = navIcon('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.75" cy="7.25" r="3.25"/>');
 // 選單裡都用線條圖示，所以不放 LINE 的實心標誌，改畫同形狀的對話框。
 const lineBotIcon = navIcon('<path d="M12 4c-4.9 0-8.5 3-8.5 6.9 0 3.5 2.9 6.2 7 6.8.6.1.6.5.5 1.1l-.2 1.3c0 .5.3.6.8.3 2.6-1.4 8.7-4.9 8.7-9.5C20.5 7 16.9 4 12 4ZM8.5 11h.01M12 11h.01M15.5 11h.01"/>');
+const darkIcon = navIcon('<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z"/>');
 // 個人選單：所有隊員功能與登出（公開首頁入口已移除，阿水 2026/12/26）。暱稱由 notifications/client.js 取得登入狀態後填入，HTML 不含個人資料。
-function accountMenu(path, viewer, t) {
+function accountMenu(path, viewer, t, theme) {
   // 固定選單已有的頁面，個人選單不重複列（site.css，幹部後台沒有固定選單時仍列出）。
   const inBar = memberBarItems.map(([url]) => url);
   const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${navIcons[href] ?? ''}${label}</a>`;
@@ -82,7 +83,7 @@ function accountMenu(path, viewer, t) {
   const extras = `<details class="account-extras" name="account-group"${['/river', '/breakfast', '/routes'].includes(path) ? ' open' : ''}><summary>${extrasIcon}${t('common.extras')}</summary><div>${link('/river', t('common.river_cams'), path === '/river')}<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineBotIcon}LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}</div></details>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${routes.filter(route => route.viewer === 'member').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
-${link('/feedback', t('feedback.title'), path === '/feedback')}${extras}<details class="account-extras" name="account-group"><summary>${navIcons['/official']}語言 · Language<small>${t.language.name}</small></summary>${languageLinks(path, t)}</details><button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
+${link('/feedback', t('feedback.title'), path === '/feedback')}${extras}<details class="account-extras" name="account-group"><summary>${navIcons['/official']}語言 · Language<small>${t.language.name}</small></summary>${languageLinks(path, t)}</details><details class="account-extras" name="account-group"><summary>${darkIcon}${t('common.dark_mode')}<small>${t(themeChoices[theme][1])}</small></summary>${themeLinks(path, theme, t)}</details><button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。
@@ -92,10 +93,11 @@ const memberBarItems = [['/home', msg('common.overview'), ['/home']], ['/fees', 
 const barHomeIcon = navIcon('<path d="m3.5 11 8.5-7 8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>');
 const memberBar = (path, viewer, t) => path === '/central' ? '' : `<nav class="member-bar" aria-label="${t('common.member_menu')}"${viewerAttribute(viewer, 'member')}><div class="wrap">${memberBarItems.map(([url, label, group]) => `<a href="${url}"${group.includes(path) ? ` aria-current="${url === path ? 'page' : 'true'}"` : ''}>${url === '/home' ? barHomeIcon : navIcons[url]}<span>${t(label)}</span></a>`).join('')}</div></nav>`;
 
-function shell(title, body, path, script, viewer, t) {
+// 註冊連結、LINE 登入跳轉與認領頁不帶 theme，依系統設定。
+function shell(title, body, path, script, viewer, t, theme = 'auto') {
   const shareTitle = path === '/' ? '彩虹重擊 Rainbow Punch' : title;
   const description = t('common.rainbow_punch_dragon_boat_team_paddle');
-  return `<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
+  return withDarkStyles(`<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${description}">
 <meta property="og:type" content="website"><meta property="og:title" content="${shareTitle}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${publicSiteOrigin + path}">
@@ -115,8 +117,8 @@ ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, view
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a></nav>
 <div class="notifications" data-notifications hidden><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="${t('common.notification_list')}" hidden></div></div>
-${languageMenu(path, viewer, t)}${accountMenu(path, viewer, t)}</div></header>${memberBar(path, viewer, t)}
-${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`;
+${languageMenu(path, viewer, t)}${accountMenu(path, viewer, t, theme)}</div></header>${memberBar(path, viewer, t)}
+${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`, theme);
 }
 
 // 頁尾只放在進站畫面；隊員與幹部的頁面不顯示（阿水，2026/12/24）。

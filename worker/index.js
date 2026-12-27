@@ -113,6 +113,7 @@ export default {
       const oauth = await aiOauth(request, env, url);
       if (oauth) return oauth;
       if (url.pathname === '/language') return switchLanguage(request, url);
+      if (url.pathname === '/theme') return switchTheme(request, url);
       if (url.pathname === lineWebhookPath) return await lineWebhook(request, env);
       if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);
       if (url.pathname === '/claim' || url.pathname.startsWith('/claim/')) return await claimPage(request, env, url);

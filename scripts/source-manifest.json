@@ -106,6 +106,7 @@
     "modules/notices/page.js",
     "shared/page-shell.js",
     "modules/notices/public.js",
+    "shared/theme.js",
     "shared/layout.js",
     "modules/home/public.js",
     "shared/page-router.js",

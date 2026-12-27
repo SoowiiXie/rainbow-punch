@@ -1,0 +1,13 @@
+/* 自動算出的深色不理想時，在這裡補。選擇器前面都要有 html:root，才蓋得過 scripts/dark-css.cjs 產生的規則。 */
+html:root{color-scheme:dark;--paper-bg:#0e1620}
+html:root body:not(.central-page){--paper-bg:#0e1620}
+/* 頁首選中的那一格維持淺色，才看得出在哪一邊。 */
+html:root .top:not([data-level="guest"]) nav a[aria-current]{background:#e8eef5;color:#0d1c2e}
+/* 抽早餐：天空換成夜晚，海面暗一階。 */
+html:root body .breakfast-page{background:#14597c}
+html:root body .breakfast-scene{background:linear-gradient(#1b2c46 92%,#14597c 92%) no-repeat #14597c}
+html:root body .breakfast-page .breakfast-draw{background:#ffc93c;color:#102c49}
+html:root body:has(main.breakfast-page){background:#14597c}
+html:root .breakfast-scene [fill="#1d7fae"]{fill:#14597c}
+/* 黃底維持黃色，裡面的字要用深色。 */
+html:root body .boat-seat[data-mine],html:root body .boat-seat[data-mine] *,html:root body .boat-seat[data-mine] small,html:root body .notices-page mark{color:#102c49}

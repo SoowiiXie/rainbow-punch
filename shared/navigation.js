@@ -103,12 +103,12 @@ document.addEventListener('error', ({ target }) => {
   if (target.matches?.('img.member-thumb') && target.src.includes('.line-scdn.net/')) target.hidden = true;
 }, true);
 
-// 語言選單：點外面或按 Esc 收合；切換後回到目前的頁面與查詢參數。
+// 語言與深色模式的選項、語言選單：點外面或按 Esc 收合；切換後回到目前的頁面與查詢參數。
 (() => {
   const menu = document.querySelector('.language-menu');
   document.addEventListener('click', event => {
     const link = event.target.closest?.('a[data-language]');
-    if (link) link.href = '/language?' + new URLSearchParams({ to: new URL(link.href).searchParams.get('to'), next: location.pathname + location.search });
+    if (link) link.href = new URL(link.href).pathname + '?' + new URLSearchParams({ to: new URL(link.href).searchParams.get('to'), next: location.pathname + location.search });
     if (menu?.open && !event.composedPath().includes(menu)) menu.open = false;
   });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary').focus(); } });

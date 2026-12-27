@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../dist/server/index.js';
 
@@ -143,6 +144,26 @@ for (const role of ['admin', 'super']) {
   assert.deepEqual([toasts, scrolled], [['已儲存'], []]);
   page.message('已儲存', false, status(100));
   assert.equal(toasts.length, 1, '看得到結果時不重複提示');
+}
+{
+  // 深色模式：依 Cookie 決定深色樣式套不套用；原本的樣式不變，每份都有對應的深色版。
+  const pageOf = cookie => worker.fetch(new Request('https://rainbow.test/official', { headers: cookie ? { Cookie: cookie } : {} }), env).then(response => response.text());
+  for (const [cookie, media] of [['', 'screen and (prefers-color-scheme:dark)'], ['rp_theme=dark', 'screen'], ['rp_theme=light', 'not all'], ['rp_theme=other', 'screen and (prefers-color-scheme:dark)']])
+    assert.ok((await pageOf(cookie)).includes(`<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/dark/site.css" media="${media}">`), cookie);
+  // 註冊連結等頁面自己呼叫 shell()，也要有深色，不能因為少帶參數而壞掉。
+  const joining = await worker.fetch(new Request('https://rainbow.test/join/' + 'a'.repeat(40)), env);
+  assert.ok(joining.status < 500 && (await joining.text()).includes('/dark/site.css'));
+  const change = query => worker.fetch(new Request('https://rainbow.test/theme?' + query), env, {});
+  for (const [query, saved, target] of [['to=dark&next=/calendar', /^rp_theme=dark; .*Max-Age=34560000/, '/calendar'], ['to=auto&next=/home', /^rp_theme=; .*Max-Age=0/, '/home'], ['to=light&next=https://evil.test/', /^rp_theme=light;/, '/home']]) {
+    const response = await change(query);
+    assert.deepEqual([response.status, response.headers.get('Location')], [303, target]);
+    assert.match(response.headers.get('Set-Cookie'), saved);
+  }
+  const { darkCss } = createRequire(import.meta.url)('../scripts/dark-css.cjs');
+  const dark = await (await worker.fetch(new Request('https://rainbow.test/dark/site.css'), env)).text();
+  assert.match(dark, /html:root\{color-scheme:dark/);
+  assert.equal(darkCss('.a{padding:1rem;color:#fff;background:#ffda25}@media print{.a{color:#000}}'), 'html:root .a{color:#fff;background:#ffda25}', '鮮豔底色與上面的字不變，版面與列印不輸出');
+  assert.doesNotMatch(readFileSync(new URL('../shared/site.css', import.meta.url), 'utf8'), /prefers-color-scheme/, '深色由建置產生，不要手寫');
 }
 console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、競選主題移除與舊資料相容、隊徽與協作署名。');
 
