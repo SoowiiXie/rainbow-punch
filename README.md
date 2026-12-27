@@ -1,126 +1,140 @@
-# 彩虹重擊 Rainbow Punch
+# Rainbow Punch 彩虹重擊
 
-台灣性別友善龍舟隊「彩虹重擊」的**數位隊務管理平台**，為一百多人的隊伍設計，涵蓋練習意願、排船、點名、活動、賽事與繳費。
+The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.<br>
+台灣性別友善龍舟隊「彩虹重擊」的隊務管理網站。
 
-隊員用手機完成自己的事，志工幹部不必再靠試算表與群組訊息追資料。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
+**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version up to and including 3.0 alone, working with several AI tools.<br>
+**作者：[阿水](https://github.com/SoowiiXie)**。3.0 以前都由阿水獨立完成，搭配多個 AI 協作。
 
-| 版本 Version | 連結 Link | 說明 Notes |
-|---|---|---|
-| **3.0.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0) | 2026/12/27，幹部可以直接請自己的 AI 處理隊務：公告、排船、練習與出席、活動、賽事、繳費，查詢與修改都行 |
-| **2.5.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0) | 2026/12/27，開始可連接 Claude、ChatGPT、Muse；LINE 臨時補位、幹部跑馬燈、選單與後台整理、個資告知正式版 |
-| **2.0.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0) | 2026/12/24，核心功能完成，由 GPT 規劃、Claude 開發 |
-| **1.0** | [公開展示站 Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) | 展示帳號列於登入頁；訪客共用合成資料，請勿填寫真實資料 |
-| **1.0** | [原始碼封存 Source release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) | 2026/12/22 封存的 `v1.0.0` 程式碼 |
+**[English](#english)** ｜ **[中文](#中文)** ｜ [Development 開發](#development-開發) ｜ [License 授權](#license-授權)
 
-## English Overview
+![Three phone screens in English: a member's overview, a boat lineup with left and right weights, and the page for connecting an AI assistant](docs/images/readme-screens.webp)
 
-**Rainbow Punch** is the operations platform of an LGBTQ+ inclusive dragon boat team in Taiwan, built for a roster of more than a hundred. Version 3.0 is deployed and being prepared for its team beta.
+*Version 3.0 with synthetic data. 3.0 畫面，全部是合成資料。*
 
-**What it does**
+## English
 
-- **Members** say when they can practise, see which boat they are in, sign up for events and races, and report payments from their phones.
-- **Volunteer officers** build lineups on a drag and drop board with weight balancing, take attendance and prepare race entries.
-- **Everyone** gets an installable web app in five languages, with live updates, push notifications that carry no team name or content, a LINE bot, rowing routes with mileage, a breakfast draw, and an anonymous feedback box.
+**The problem.** A dragon boat team of about a hundred people is run by volunteers. Who is coming to practice, who sits where, who has signed up and who has paid used to live in spreadsheets and group chats.
 
-**How it is built**
+**The app.** Members handle their own part on their phones, and volunteer officers see everything in one place. Officers can also connect their own AI assistant and run team tasks by chatting.
 
-- **Platform:** a single Cloudflare Worker with no web framework, using D1, private R2 storage and Durable Objects.
-- **Access:** LINE Login, with administration limited by permission.
-- **Bring your own AI:** officers can connect Claude, ChatGPT or Muse through a standard MCP endpoint with OAuth 2.1 and 17 tools. Each AI gets only the permissions of the person who connected it.
-- **Translation:** announcements and events can be translated by an open model on Workers AI, with staff review.
-- **AI collaboration:** Everything before 3.0 was built by one person, Soowii, working with AI tools. ChatGPT (GPT) led the architecture, lineups and fees in 1.0, alongside Muse, Claude and other AI tools. Version 2.0 is planned with GPT and developed by Claude.
+**Status.** Version 3.0 is deployed but still runs mostly on synthetic data. The team beta is planned for January 2027.
 
-**Try it**
+### Try it
 
-- Open the [1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site). Demo accounts are listed on the sign-in page.
-- The data is synthetic and shared by all visitors, so please do not enter real information.
+- **[Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
+- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.0, in five languages (only the Traditional Chinese has been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
+- **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
 
-The code is [MIT licensed](LICENSE); the team crest and artwork are not.
+### What it does
 
-## 核心功能 Features
+- **Practice:** members say whether they can come; officers take attendance.
+- **Boat lineups:** officers drag paddlers into seats and see the weight balance between left and right. Members see only their own boat.
+- **Events and races:** sign-ups, plus a check for missing race documents.
+- **Payments:** members see what they owe and report transfers; officers reconcile them. The app does not process payments.
+- **Staying informed:** calendar, announcements, notifications and a LINE bot. (LINE is the main messaging app in Taiwan.)
 
-| 功能 | 內容 | 模組 |
-|---|---|---|
-| 帳號與隊員 | LINE 註冊與登入、認領既有主檔、本人資料與照片、賽務個資保留或清除 | [auth](auth/README.md)、[members](modules/members/README.md) |
-| 訓練與出席 | 賽季、練習意願、截止與個別開放、當日點名、出席率 | [training](modules/training/README.md) |
-| 排船 | 拖曳座位、左右配重、教練與舵手、重疊檢查、只公布給同船隊員 | [dispatch](modules/dispatch/README.md) |
-| 公告與活動 | 三種可見範圍、自訂分類、封面、搜尋與通知、報名期限、多種收費方案 | [notices](modules/notices/README.md)、[activities](modules/activities/README.md) |
-| 賽事 | 資料登錄一次每場帶出、報名前檢查缺件、送件狀態、CSV | [races](modules/races/README.md) |
-| 財務與繳費 | 應繳與登記、證明、對帳；活動費與練習費自動列入應收 | [fees](modules/fees/README.md) |
-| 隊員首頁與行事曆 | 下一次練習、待辦、待繳金額；行事曆可加入 Google 日曆或下載 ICS | [home](modules/home/README.md)、[calendar](modules/calendar/README.md) |
-| 通知與即時更新 | 站內通知、WebSocket、背景推播（不含隊名與內容）、排程提醒 | [notifications](modules/notifications/README.md)、[realtime](modules/realtime/README.md) |
-| LINE Bot 歐噴槳 | 私訊查自己的練習、船次、繳費；授權群組點名與臨時補位 | [line](modules/line/README.md) |
-| 多語系與翻譯 | 五語介面；公告與活動由 AI 翻譯、幹部可修正 | [i18n](docs/i18n.md)、[translation](modules/translation/README.md) |
-| 河道與天氣 | 練習地點即時影像、天氣與下一次練習預報 | [river](modules/river/README.md) |
-| 連接 AI | 幹部用自己的 Claude、ChatGPT、Muse 查詢與管理公告、隊員、訓練與出席、排船、活動、賽事、繳費，依本人權限 | [mcp](mcp/README.md) |
-| 隊內趣味與意見 | Grinder 趣味交友、抽早餐、划船路線與里程、意見信箱（可匿名） | [match](modules/match/README.md)、[breakfast](modules/breakfast/README.md)、[routes](modules/routes/README.md)、[feedback](modules/feedback/README.md) |
+### How AI is used
 
-## 技術架構 Architecture
+**In the product**
+
+- Officers can connect their own Claude, ChatGPT or Muse (Meta's AI assistant). The app exposes 17 tools through the Model Context Protocol (MCP). Each AI gets only the permissions of the officer who connected it, and every change is logged under that officer's name.
+- Announcements and events are translated by an open model on Cloudflare Workers AI. Officers can correct the result.
+
+**In development**
+
+Soowii set the direction and made the final decisions. The AI tools' roles by version:
+
+- **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)** (Dec 22, 2026) – lineups, race sign-ups, payments and the LINE bot. **ChatGPT (GPT) led the architecture, lineups and payments.** Muse led races and member records. Claude built the LINE bot. Antigravity, Gemini and GitHub Copilot also contributed.
+- **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)** (Dec 24, 2026) – rebuilt accounts and permissions; added practice, events, calendar and five languages. **GPT planned it** with Soowii; Claude developed it.
+- **[2.1 to 2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)** (Dec 25–27, 2026) – social features, rowing routes and the first AI connections. Claude, GPT, Muse, Grok and Copilot contributed.
+- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. Planned and developed by Claude, with contributions from GPT.
+
+### Who maintains it
+
+After 3.0, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [@AlvinLiang0310](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
+
+## 中文
+
+**這是什麼**：約百人的龍舟隊，由志工幹部管理。誰會來練習、誰坐哪裡、誰報名、誰繳費，以前靠試算表和群組訊息追；現在隊員用手機完成自己的事，幹部在同一個地方看。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
+
+**目前狀態**：3.0 已上線，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
+
+### 從哪裡進去
+
+- **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.0，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
+- **[公開展示站](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)**：任何人都能試，但這是舊的 1.0。展示帳號寫在登入頁；資料是合成的，所有訪客共用，請勿填寫真實資料。
+- **原始碼**：這個 Repository 就是最新版，舊版在 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases)。
+
+### 主要功能
+
+- **訓練與出席**：練習意願、點名、臨時補位、出席率。
+- **排船**：拖曳座位、左右配重，只公布給同船隊員。
+- **活動與賽事**：報名、收費、賽務資料填一次每場帶出、報名前檢查缺件。
+- **繳費**：應繳、登記、證明與對帳。網站不經手金流。
+- **公告與通知**：公告、行事曆、推播、LINE Bot「歐噴槳」。
+- **隊內小工具**：Grinder 趣味交友、抽早餐、划船路線與里程、河道影像與天氣、意見信箱。
+- **連接 AI**：幹部用自己的 Claude、ChatGPT 或 Muse 查詢與處理隊務，只有本人的權限，修改記在本人名下。
+- **五種語言**：繁中、英、日、泰、韓。公告與活動由 AI 翻譯，幹部可以修正。繁中以外的介面還沒經母語者全面校對。
+
+每項功能的規則寫在各模組的說明，從[模組索引](docs/module-map.md)找。
+
+### 版本與 AI 分工
+
+**3.0 以前都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
+
+- **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)**（2026/12/22）：排船、賽事報名、繳費與 LINE Bot。**GPT 主導架構、排船與財務**，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與。
+- **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯。**GPT 規劃**、Claude 開發。
+- **[2.1～2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)**（2026/12/25～27）：隊內小工具、開始可連接 AI。Claude、GPT、Muse、Grok、Copilot 協作。
+- **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)**（2026/12/27）：幹部可以用自己的 AI 操作隊務。Claude 規劃與開發，GPT 參與。
+
+### 資訊組分工
+
+3.0 之後由資訊組分工維護，細節見[功能分工](docs/module-ownership.md)。
+
+- **阿水** [@SoowiiXie](https://github.com/SoowiiXie)：站主、架構、帳號、隊員、LINE、通知
+- **Tom** [@chunyaocheng](https://github.com/chunyaocheng)：財務
+- **陳龍** [@AlvinLiang0310](https://github.com/AlvinLiang0310)：訓練、排船、賽事、行事曆
+- **子賢** [@kyletseng9681-alt](https://github.com/kyletseng9681-alt)：行政、公告、活動、前端
+
+## Development 開發
+
+A single Cloudflare Worker with no web framework. Every push to `main` runs the full test suite before it deploys.<br>
+單一 Cloudflare Worker、不用網頁框架。推送 `main` 後先跑完整測試，通過才部署。
 
 ```mermaid
 flowchart LR
-  Web["隊員與幹部"] <--->|HTTPS、WebSocket| Worker
-  LINE["LINE"] <---> Worker
-  Helper["幹部自己的 AI"] --->|MCP、OAuth| Worker
+  Web["Members and officers<br>隊員與幹部"] <--> Worker
+  LINE["LINE"] <--> Worker
+  Helper["Officer's own AI<br>幹部自己的 AI"] -->|MCP| Worker
   subgraph CF["Cloudflare"]
-    Cron["Cron Trigger"] --> Worker["Worker"]
-    Worker --> D1[("D1")]
-    Worker --> R2[("R2")]
-    Worker --> AI["Workers AI"]
-    Worker --> DO["Durable Objects"]
+    Worker["Worker"] --> D1[("D1 database<br>資料庫")]
+    Worker --> R2[("R2 files<br>檔案")]
+    Worker --> AI["Workers AI<br>翻譯 translation"]
+    Worker --> DO["Durable Objects<br>即時 live updates"]
   end
-  DO --> Push["Web Push"]
 ```
 
-- **單一 Worker、無框架**：Cloudflare Workers、D1（SQLite）、私人 R2；依功能分資料夾，一次部署。
-- **即時與推播**：每個帳號一個 Durable Object，以 WebSocket Hibernation 維持連線；Web Push 只送中性提醒。
-- **排程**：一個 Cron Trigger 處理提醒、檔案刪除重試與翻譯重試。
-- **翻譯**：Workers AI 的 `@cf/google/gemma-4-26b-a4b-it`，有每日用量上限與個資阻擋。
-- **整合**：LINE Login、LINE Messaging API（只被動回覆）、Google Sheets 唯讀匯入，以及通用 MCP（OAuth 2.1）：幹部可用自己的 AI 依本身權限管理隊務。
-- **CI/CD**：推送 `main` 後，Cloudflare Workers Builds 先跑全部測試，通過才套用 migration 並部署；GitHub Actions 另外獨立回報。
-
-### 多語系
-
-介面支援繁體中文、English、日本語、ไทย、한국어，由固定的 i18n 翻譯檔提供；公告與活動內容則由 Workers AI 動態翻譯，並可查看原文。繁體中文以外的四種語言尚未經母語者全面校對。
-
-## 開發入口 Development
+Requires Node.js 24 and Bash. Tests use synthetic data and need no credentials.<br>
+需要 Node.js 24 與 Bash；測試全用合成資料，不需任何憑證。
 
 ```bash
-npm run build && npm test   # 需 Node.js 24 與 Bash；全部使用合成資料，不需任何憑證
+npm run build && npm test
 ```
 
-| 想知道 | 文件 |
-|---|---|
-| 提交與協作規範 | [AGENTS.md](AGENTS.md) |
-| 系統架構、設定、部署與回復 | [系統架構](docs/v2-architecture.md) |
-| 程式在哪、會影響誰 | [模組索引](docs/module-map.md)、[ER 圖](docs/v2-er-diagram.md) |
-| 誰負責什麼 | [功能分工](docs/module-ownership.md) |
-| 誰能看到什麼 | [權限說明](docs/permissions.md) |
-| 接手與未完成事項 | [核心開發交接](docs/v2-handoff.md) |
-| 測試與實機驗收狀態 | [驗收清單](docs/v2-acceptance-checklist.md) |
-| 備份與還原 | [備份還原](docs/backup-restore.md) |
+The documentation is in Chinese. 文件都是中文：
 
-自動測試通過、已部署與實機驗收是三件不同的事，各項目前狀態以驗收清單與核心開發交接的最新進度為準。
+- [AGENTS.md](AGENTS.md)：提交與協作規範 · contribution rules, for people and AI
+- [核心開發交接](docs/v2-handoff.md)：現況、決定與待辦 · current status and to-do
+- [系統架構](docs/v2-architecture.md)：設定、部署與回復 · architecture and deployment
+- [模組索引](docs/module-map.md)、[ER 圖](docs/v2-er-diagram.md)：程式與資料表在哪 · code map and database diagram
+- [權限說明](docs/permissions.md)：誰能看到什麼 · who can see what
+- [連接 AI](mcp/README.md)：MCP 入口與工具 · MCP endpoint and tools
+- [驗收清單](docs/v2-acceptance-checklist.md)：哪些已實機驗收 · what has been tested by hand
+- [備份還原](docs/backup-restore.md) · backup and restore
 
-## 團隊與歷史 Team
+## License 授權
 
-**3.0 以前都由阿水獨立完成**，搭配多個 AI 協作：
-
-| 版本 | 重點 | AI 協作 |
-|---|---|---|
-| 1.0 | 排船、賽事報名、繳費與 LINE Bot，2026/12/22 封存並發布展示站 | GPT 主導架構、排船與財務，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與 |
-| 2.0 | 重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯 | GPT 規劃、Claude 開發 |
-| 3.0 | 幹部可以用自己的 AI 操作隊務 | Claude 規劃與開發，GPT 參與 |
-
-**之後由資訊組分工維護**：
-
-| 成員 | GitHub | 負責 |
-|---|---|---|
-| 阿水 | [@SoowiiXie](https://github.com/SoowiiXie) | 站主、架構、帳號、隊員、LINE、通知 |
-| Tom | [@chunyaocheng](https://github.com/chunyaocheng) | 財務 |
-| 陳龍 | [@AlvinLiang0310](https://github.com/AlvinLiang0310) | 訓練、排船、賽事、行事曆 |
-| 子賢 | [@kyletseng9681-alt](https://github.com/kyletseng9681-alt) | 行政、公告、活動、前端 |
-
-## 授權 License
+The source code and software documentation are [MIT licensed](LICENSE) and provided as is. The team crest, brand identity, character art, campaign material and other artwork, including `web/brand/` and the `web/campaign/` files in Git history and `v1.0.0`, are **not** covered. Those rights stay with their owners, and using the code does not grant brand permission or imply endorsement. Third-party assets keep their own licenses.
 
 程式碼與軟體文件採 [MIT License](LICENSE)，依現況提供。彩虹重擊隊徽、品牌識別、角色圖片、1.0 競選素材及其他美術素材（包括 `web/brand/`，以及 Git 歷史與 `v1.0.0` 中的 `web/campaign/`）**不在** MIT 授權範圍，權利歸各原權利人；使用程式碼不代表取得品牌使用許可或背書。第三方素材沿用原授權。
