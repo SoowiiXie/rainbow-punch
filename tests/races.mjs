@@ -1185,7 +1185,7 @@ try {
   assert.equal((await raceMcp('race_query',{section:'races',q:'MCP 合成',limit:1})).total,1);
   await raceMcp('race_query',{section:'entries'},400);
   await enrolling(() => raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'}));
-  await enrolling(() => raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member-2'}));
+  await enrolling(() => raceMcp('race_manage',{action:'add_members',race_id:mcpRace.id,member_ids:['synthetic-member','synthetic-member-2']}));
   await enrolling(() => raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member'}));
   let roster = await raceMcp('race_query',{section:'entries',race_id:mcpRace.id});
   assert.equal(roster.total,2);

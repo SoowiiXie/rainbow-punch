@@ -32,12 +32,17 @@ const mcpSeasonResult = ({ season, days }, wanted) => ({ season: mcpSeasonView(s
 async function siteMcpTrainingQuery(env, args, actor) {
   const { section, season_id, date, response, member_id, from, to } = args;
   mcpDateFilter(args);
-  const allowed = { seasons: [], season: ['season_id', 'from', 'to'], day: ['date', 'response'], attendance: ['date'], stats: ['season_id', 'from', 'to', 'member_id'] }[section];
+  const allowed = { seasons: [], season: ['season_id', 'from', 'to'], day: ['date', 'response'], attendance: ['date'], stats: ['season_id', 'from', 'to', 'member_id'], preview_days: ['season_id', 'weekdays', 'skip', 'add'] }[section];
   mcpFields(args, allowed);
   if (section === 'seasons') return { today: taipeiToday(timestamp()), seasons: (await mcpTraining(env, actor, '/seasons')).seasons.map(mcpSeasonView) };
   if (section === 'season') {
     mcpNeed(args, 'season_id');
     return mcpSeasonResult(await mcpTraining(env, actor, '/seasons/' + encodeURIComponent(season_id)), day => (!from || day.practice_date >= from) && (!to || day.practice_date <= to));
+  }
+  if (section === 'preview_days') {
+    mcpNeed(args, 'season_id');
+    const { version, unchecked_years, days } = await mcpTraining(env, actor, '/seasons/' + encodeURIComponent(season_id) + '/preview', 'POST', mcpPick(args, ['weekdays', 'skip', 'add']));
+    return { version, unchecked_makeup_years: unchecked_years, days: days.map(day => ({ ...day, opens_at: mcpLocalTime(day.opens_at), closes_at: mcpLocalTime(day.closes_at) })) };
   }
   if (section === 'stats') {
     const query = new URLSearchParams(Object.entries({ season: season_id, from, to }).filter(([, value]) => value));
@@ -64,13 +69,13 @@ async function siteMcpTrainingQuery(env, args, actor) {
   const counts = { yes: 0, maybe: 0, no: 0, none: 0 };
   for (const member of detail.members) if (member.active) counts[answer(member)]++;
   return { day: mcpDayView(detail.day), counts, members: detail.members.filter(member => response ? answer(member) === response : member.response)
-    .map(member => ({ ...mcpPerson(member), response: answer(member), by_staff: member.by_staff, has_note: Boolean(member.note), ...(seating ? { weight: member.weight, preference: member.preference, boats: placed.get(member.member_id) ?? [] } : {}), ...(member.active ? {} : { active: false }) })) };
+    .map(member => ({ ...mcpPerson(member), response: answer(member), by_staff: member.by_staff, has_note: Boolean(member.note), ...(member.exception_expires_at ? { extended_until: mcpLocalTime(member.exception_expires_at) } : {}), ...(member.registered || member.response ? {} : { registered: false }), ...(seating ? { weight: member.weight, preference: member.preference, boats: placed.get(member.member_id) ?? [] } : {}), ...(member.active ? {} : { active: false }) })) };
 }
 
 const mcpTrainingActions = {
   create_season: ['name', 'start_date', 'end_date', 'deadline_rule', 'default_open_at', 'notes'],
   update_season: ['season_id', 'version', 'name', 'start_date', 'end_date', 'deadline_rule', 'default_open_at', 'notes'],
-  set_season_status: ['season_id', 'version', 'status', 'notify'], add_days: ['season_id', 'version', 'dates', 'venue', 'notify'],
+  set_season_status: ['season_id', 'version', 'status', 'notify'], delete_season: ['season_id', 'version'], add_days: ['season_id', 'version', 'dates', 'venue', 'notify'],
   update_days: ['dates', 'change', 'notify', 'preview', 'confirm_finalized'], delete_day: ['date', 'version'],
   set_intention: ['date', 'member_id', 'response', 'note'], grant_extension: ['date', 'member_id', 'expires_at', 'notify'], revoke_extension: ['date', 'member_id'],
   mark_attendance: ['date', 'items'], finalize_attendance: ['date', 'version', 'roster_key'],
@@ -85,9 +90,10 @@ async function siteMcpTrainingManage(env, args, actor) {
     mcpNeed(args, 'name', 'start_date', 'end_date');
     return mcpSeasonResult(await mcpTraining(env, actor, '/seasons', 'POST', { deadline_rule: { mode: 'weekly', weekday: 4, time: '12:00' }, ...mcpPick(args, seasonFields) }));
   }
-  if (['update_season', 'set_season_status', 'add_days'].includes(action)) {
+  if (['update_season', 'set_season_status', 'delete_season', 'add_days'].includes(action)) {
     mcpNeed(args, 'season_id', 'version');
     const path = '/seasons/' + encodeURIComponent(season_id);
+    if (action === 'delete_season') return mcpTraining(env, actor, path, 'DELETE', { version });
     if (action === 'update_season') {
       const prior = mcpSeasonView(await trainingSeason(db, season_id));
       return mcpSeasonResult(await mcpTraining(env, actor, path, 'PATCH', { ...mcpPick(prior, seasonFields), ...mcpPick(args, seasonFields), version }), () => false);
@@ -157,7 +163,8 @@ const mcpActivityResult = ({ activity, orders, members }) => ({ activity: { ...m
 
 async function siteMcpActivityQuery(env, args, actor) {
   const { section, activity_id, q = '', status, registration, limit = 20, offset = 0 } = args;
-  mcpFields(args, section === 'activities' ? ['q', 'status', 'limit', 'offset'] : ['activity_id', 'registration']);
+  mcpFields(args, { activities: ['q', 'status', 'limit', 'offset'], activity: ['activity_id', 'registration'], categories: [] }[section]);
+  if (section === 'categories') return mcpActivity(env, actor, '/categories');
   if (section === 'activities') {
     const { activities, categories } = await mcpActivity(env, actor, '');
     const found = activities.filter(activity => (!status || activity.status === status) && activity.title.toLowerCase().includes(q.trim().toLowerCase()));
@@ -170,16 +177,19 @@ async function siteMcpActivityQuery(env, args, actor) {
 }
 
 const mcpActivityActions = {
-  create: ['kind', 'category', 'race_id', ...mcpActivityFields], update: ['activity_id', 'version', 'category', 'notify', ...mcpActivityFields],
+  create: ['kind', 'category', 'race_id', ...mcpActivityFields], update: ['activity_id', 'version', 'category', 'notify', 'auto_notify', ...mcpActivityFields],
   set_status: ['activity_id', 'version', 'status', 'notify'], delete_draft: ['activity_id', 'version'],
   set_fees: ['activity_id', 'fee_version', 'mode', 'options', 'products'], charge: ['activity_id', 'fee_version', 'member_ids', 'fee_option_id'],
   set_registration: ['activity_id', 'version', 'member_id', 'registration', 'fee_option_id', 'lines', 'fee_amount'],
+  create_category: ['name', 'sort_order'], update_category: ['category_id', 'version', 'name', 'sort_order', 'active'],
 };
 
 async function siteMcpActivityManage(env, args, actor) {
   const db = env.DB;
   const { action, activity_id, version, kind, category, fee_version = 0, fee_option_id } = args;
   mcpFields(args, mcpActivityActions[action]);
+  if (action === 'create_category') { mcpNeed(args, 'name'); return mcpActivity(env, actor, '/categories', 'POST', mcpPick(args, ['name', 'sort_order'])); }
+  if (action === 'update_category') { mcpNeed(args, 'category_id', 'version'); return mcpActivity(env, actor, '/categories/' + encodeURIComponent(args.category_id), 'PATCH', mcpPick(args, ['name', 'sort_order', 'active', 'version'])); }
   const categoryId = async () => {
     if (category === '') return null;
     const { results } = await sql(db, 'SELECT id,name FROM activity_categories WHERE active=1 ORDER BY name').all();
@@ -199,7 +209,7 @@ async function siteMcpActivityManage(env, args, actor) {
     const prior = await activityRow(db, activity_id);
     // 後台的編輯是整份送出；沒提到的欄位沿用目前內容，自動提醒也維持原狀。
     const current = { ...mcpPick(prior, mcpActivityFields), registration_opens_at: mcpLocalTime(prior.registration_opens_at), registration_closes_at: mcpLocalTime(prior.registration_closes_at), modification_closes_at: mcpLocalTime(prior.modification_closes_at) };
-    return mcpActivityResult(await mcpActivity(env, actor, path, 'PATCH', { ...current, ...mcpPick(args, mcpActivityFields), category_id: category === undefined ? prior.category_id : await categoryId(), auto_notify: Boolean(prior.auto_notify_from), notify: args.notify, version }));
+    return mcpActivityResult(await mcpActivity(env, actor, path, 'PATCH', { ...current, ...mcpPick(args, mcpActivityFields), category_id: category === undefined ? prior.category_id : await categoryId(), auto_notify: args.auto_notify ?? Boolean(prior.auto_notify_from), notify: args.notify, version }));
   }
   if (action === 'set_status') {
     mcpNeed(args, 'notify');

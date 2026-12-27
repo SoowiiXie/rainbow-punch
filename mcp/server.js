@@ -51,6 +51,9 @@ async function mcpResponse(response) {
   return result;
 }
 
+// 呼叫只收 Request 的後台介面。
+const mcpRequest = (method, body) => new Request('https://internal.invalid/api', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
 function mcpRequireVersion(record) {
   if (record.id) requireValue(Number.isInteger(record.version), 400, '更新既有資料須提供最新 version。');
 }
@@ -60,13 +63,12 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
   switch (name) {
     case 'site_query': return siteMcpQuery(env, args, actor);
     case 'content_manage': return siteMcpContent(env, args, actor);
-    case 'member_manage':
-      args.items.forEach(mcpRequireVersion);
-      return mcpResponse(await dispatchWrite(env, 'members/import', args, actor));
+    case 'marquee_manage': return mcpResponse(await staffMarquee(mcpRequest('PUT', args), env.DB, 'PUT', actor));
+    case 'member_manage': return siteMcpMembers(env, args.items, actor);
     case 'dispatch_manage': return siteMcpDispatch(env, args.items, actor);
     case 'dispatch_import': return siteMcpImport(env, args, actor);
     case 'account_query': return siteMcpAccounts(env.DB, args);
-    case 'account_manage': return siteMcpAccountWrite(env.DB, args, actor);
+    case 'account_manage': return siteMcpAccountWrite(env, args, actor);
     case 'race_query': return siteMcpRaceQuery(env, args, actor);
     case 'race_manage': return siteMcpRaceManage(env, args, actor);
     case 'fee_query': return siteMcpFeeQuery(env,args, actor);
@@ -78,6 +80,38 @@ async function callSiteTool(name, args, env, actor = siteMcpActor) {
     case 'translation_manage': return siteMcpTranslationManage(env, args, actor);
     case 'site_export': return siteMcpExport(env, args, actor);
   }
+}
+
+// 有隊員管理權限時沿用批次匯入；刪除，以及只有排船權限時的修改，逐筆走後台單筆的介面。
+async function siteMcpMembers(bindings, items, actor) {
+  items.forEach(mcpRequireVersion);
+  const db = meteredDb(bindings.DB);
+  const env = { ...bindings, DB: db };
+  const manager = can(actor, 'member_management');
+  const single = item => item.remove || !manager;
+  const results = [];
+  for (const [index, item] of items.entries()) {
+    if (!single(item)) continue;
+    if (!db.hasRoom(6)) { results.push(unprocessed(index)); continue; }
+    try {
+      const { remove, ...fields } = item;
+      if (remove) {
+        mcpFields(item, ['id', 'version', 'remove']);
+        requireValue(item.id, 400, '刪除須提供 id 與 version。');
+        await dispatchWrite(env, 'delete', { ...fields, type: 'member' }, actor);
+        results.push({ index, id: item.id, removed: true });
+      } else results.push({ index, ...await mcpResponse(await dispatchWrite(env, 'member', fields, actor)) });
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      results.push({ index, status: error.status, error: error.message });
+    }
+  }
+  const rest = items.map((item, index) => ({ item, index })).filter(({ item }) => !single(item));
+  if (rest.length) {
+    const batch = await mcpResponse(await dispatchWrite(env, 'members/import', { items: rest.map(({ item: { remove, ...fields } }) => fields) }, actor));
+    results.push(...batch.results.map(result => ({ ...result, index: rest[result.index].index })));
+  }
+  return { results: results.sort((a, b) => a.index - b.index) };
 }
 
 function mcpDateFilter(args) {
@@ -101,19 +135,21 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { overview: [], settings: [], translations: ['kind', 'id'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { overview: [], settings: [], notice_categories: [], marquee: [], translations: ['kind', 'id'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
 // 座位只留 saveBoat 能原樣送回的欄位，空白的不列。
 const mcpSeats = seats => seats.map(seat => Object.fromEntries(Object.entries(seat).filter(([key, value]) => Object.hasOwn(mcpSeat.properties, key) && value !== '' && value !== false)));
 
+const practiceCancelled = column => "EXISTS (SELECT 1 FROM practice_days d WHERE d.status='cancelled' AND d.practice_date=" + column + ')';
+
 async function siteMcpQuery(env, args, actor) {
   const db = env.DB;
   mcpFields(args, mcpQueryFields[args.section]);
   mcpDateFilter(args);
   const section = args.section;
-  const allowedStatus = { notices:['visible','hidden'], cameras:['active','inactive'], members:['active','inactive'],
+  const allowedStatus = { notices:['visible','hidden'], cameras:['active','inactive'], members:['active','inactive','registered','unregistered'],
     boats:['published','draft'], lineups:['published','draft'], snapshots:['visible','hidden'] };
   requireValue(!args.status || (allowedStatus[section] ?? []).includes(args.status), 400, '此查詢區段不支援選定的狀態。');
   if (section === 'overview') {
@@ -127,9 +163,12 @@ async function siteMcpQuery(env, args, actor) {
     const googleSheetsCredentialPresent = Boolean(env.GOOGLE_SHEETS_SERVICE_ACCOUNT);
     const googleSheetsConfigured = googleSheetsCredentialPresent &&
       results.some(row => row.key === sheetDefaultKey || row.key.startsWith(sheetAlternatePrefix));
-    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured };
+    const link = (await mcpResponse(await registrationLinkApi(null, env, 'GET', actor))).link;
+    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, automaticNotifications: (await scheduleState(db)).setting.mode, registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
   }
   if (section === 'translations') return siteMcpTranslations(env, args, actor);
+  if (section === 'notice_categories') return mcpResponse(await noticeCategoryApi(db, 'GET', undefined, undefined, actor));
+  if (section === 'marquee') return mcpResponse(await staffMarquee(null, db, 'GET', actor));
   if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
     [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));
   if (section === 'cameras') {
@@ -137,22 +176,28 @@ async function siteMcpQuery(env, args, actor) {
     return mcpRows(db, { select:'SELECT id,' + cameraFields + ',version FROM river_cameras', order:'sort_order,id' }, args,
       [exactId(args), searchName(args,"name || ' ' || location || ' ' || source_code"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
   }
-  if (section === 'members') return mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
-    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active')], row => ({ ...row, active:Boolean(row.active) }));
-  if (section === 'practices') return mcpRows(db, { select:'SELECT * FROM dispatch_practices', order:'date DESC,starts,id' }, args,
-    [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')]);
+  // 是否已註冊與後台隊員清單相同，只給有隊員管理權限的人。
+  const manager = can(actor, 'member_management');
+  requireValue(manager || !['registered','unregistered'].includes(args.status), 403, '需要隊員管理權限才能查誰還沒註冊。');
+  const registered = 'EXISTS (SELECT 1 FROM accounts a WHERE a.member_id=dispatch_members.id)';
+  if (section === 'members') return mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
+    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
+  if (section === 'practices') return mcpRows(db, { select:'SELECT *,' + practiceCancelled('dispatch_practices.date') + ' AS cancelled FROM dispatch_practices', order:'date DESC,starts,id' }, args,
+    [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')], row => ({ ...row, cancelled:Boolean(row.cancelled) }));
   if (section === 'snapshots') {
     const dateField = "json_extract(data,'$.practice.date')";
     return mcpRows(db, { select:'SELECT id,boat_id,created_at,visible,data FROM dispatch_publications', order:'created_at DESC,id' }, args,
       [exactId(args), [args.boatId,'boat_id=?',args.boatId], searchName(args,"json_extract(data,'$.boat.name')"), ...dateFilters(args,dateField),
         ...stateFilter(args,'visible','hidden','visible')], row => { const data = readPublication(row.data); return { ...row, visible:Boolean(row.visible), data:{ ...data, boat:{ ...data.boat, seats:mcpSeats(data.boat.seats) } } }; });
   }
-  return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.version AS practice_version,pub.visible AS public_visible FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
+  return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.notes AS practice_notes,p.version AS practice_version,pub.visible AS public_visible,pub.data AS public_data,' + practiceCancelled('p.date') + ' AS cancelled FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
     args, [exactId(args,'b.id'), [args.boatId,'b.id=?',args.boatId], [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
       ...dateFilters(args,'p.date'), ...stateFilter(args,'published','draft','(b.snapshot_id IS NOT NULL)')], row => {
-      const { seats, weights, ...boat } = parseBoat(row);
+      const parsed = parseBoat(row);
+      const { seats, weights, ...boat } = parsed;
+      const changed = Boolean(row.public_data) && publicationContent(JSON.parse(row.public_data)) !== publicationContent({ boat:parsed, practice:{ ...row, notes:row.practice_notes } });
       return { ...boat, practiceVersion:row.practice_version, date:row.date, venue:row.venue, starts:row.starts, ends:row.ends,
-        visible:Boolean(row.public_visible), ...(section === 'lineups' ? { seats:mcpSeats(seats), weights } : {}) };
+        visible:Boolean(row.public_visible), changed, cancelled:Boolean(row.cancelled), ...(section === 'lineups' ? { seats:mcpSeats(seats), weights } : {}) };
     });
 }
 
@@ -170,7 +215,12 @@ async function siteMcpContent(env, args, actor) {
     return mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
       id, actor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt, notify: args.notify }, env));
   }
-  requireValue(action !== 'delete', 400, '攝影機可停用。');
+  requireValue(action !== 'delete', 400, kind === 'camera' ? '攝影機不能刪除，可停用。' : '分類不能刪除，可停用。');
+  if (kind === 'notice_category') {
+    if (id) mcpRequireVersion(args);
+    requireValue(Object.keys(fields).every(key => ['name','sort_order','active'].includes(key)), 400, '分類欄位不符，可用：name、sort_order、active。');
+    return mcpResponse(await noticeCategoryApi(db, id ? 'PATCH' : 'POST', id, { ...fields, version }, actor));
+  }
   requireValue(Object.keys(fields).every(key => cameraFields.split(',').includes(key)), 400, '攝影機欄位不符。');
   await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
   const prior = id ? await sql(db, 'SELECT * FROM river_cameras WHERE id=?', id).first() : null;
@@ -335,15 +385,22 @@ async function siteMcpImport(bindings, args, actor) {
 }
 
 async function siteMcpAccounts(db, args) {
-  return mcpRows(db, { select:'SELECT ' + accountFields + ',' + accountRoleCodes('accounts.id') + ' FROM accounts', order:'active DESC,username' }, args,
-    [exactId(args), searchName(args,"username || ' ' || position"), ...stateFilter(args,'active','inactive','active')], accountView);
+  return mcpRows(db, { select:'SELECT accounts.*,' + accountRoleCodes('accounts.id') + ',EXISTS (SELECT 1 FROM race_officers WHERE account_id=accounts.id) AS race_officer,EXISTS (SELECT 1 FROM account_line_logins l WHERE l.account_id=accounts.id) AS line_linked,m.serial_no,m.nickname,m.name AS member_name FROM accounts LEFT JOIN dispatch_members m ON m.id=accounts.member_id', order:'accounts.active DESC,username' }, args,
+    [exactId(args,'accounts.id'), searchName(args,"username || ' ' || position || ' ' || COALESCE(m.nickname || ' ' || m.name || ' ' || printf('#%03d',m.serial_no) || ' #' || m.serial_no,'')"), ...stateFilter(args,'active','inactive','accounts.active')],
+    row => ({ ...accountView(row), lineLinked:Boolean(row.line_linked), member:row.member_id ? mcpPerson({ ...row, name:row.member_name }) : null }));
 }
 
-async function siteMcpAccountWrite(db, args, actor) {
+async function siteMcpAccountWrite(env, args, actor) {
+  const db = env.DB;
   const { action, id, generatePassword, password, ...fields } = args;
-  mcpFields(args, { create:['username','position','role','permissions','active','password','generatePassword'], update:['id','version','username','position','role','permissions','active'], reset:['id','version','password','generatePassword'] }[action]);
-  requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，更新或重設須有 id。');
+  mcpFields(args, { create:['username','position','role','permissions','active','password','generatePassword'], update:['id','version','username','position','role','permissions','active'], reset:['id','version','password','generatePassword'], link_member:['id','version','member_id'], unlink_member:['id','version'], unlink_line:['id'] }[action]);
+  requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，其他操作須有 id。');
+  // 與後台相同：改完立即關閉已失效登入的即時連線。
+  const done = async result => { if (id) await background(env, realtimeRecheck(env, id)); return result; };
+  if (action === 'unlink_line') return done(await mcpResponse(await manageAccountLinks(mcpRequest('DELETE', {}), db, 'DELETE', id, 'line', actor)));
   mcpRequireVersion(args);
+  if (action === 'link_member') return done(await mcpResponse(await manageAccountLinks(mcpRequest('PUT', fields), db, 'PUT', id, 'member', actor)));
+  if (action === 'unlink_member') return done(await mcpResponse(await manageAccountLinks(mcpRequest('DELETE', fields), db, 'DELETE', id, 'member', actor)));
   const credentialsNeeded = action !== 'update';
   requireValue(credentialsNeeded ? Boolean(password) !== Boolean(generatePassword) : !password && !generatePassword,
     400, '新增或重設須擇一指定密碼或 generatePassword。');
@@ -351,7 +408,7 @@ async function siteMcpAccountWrite(db, args, actor) {
   const body = { ...fields, password:initial };
   const result = await mcpResponse(await manageAccounts(db, action === 'update' ? 'PATCH' : 'POST', id, action === 'reset', actor, body));
   const saved = await sql(db, 'SELECT ' + accountAccessFields + ' FROM accounts a WHERE a.id=?', id ?? result.id).first();
-  return { ...result, role: saved.role, permissions: permissionsOf(saved), ...(generatePassword ? { temporaryPassword:initial, mustChange:true } : {}) };
+  return done({ ...result, role: saved.role, permissions: permissionsOf(saved), ...(generatePassword ? { temporaryPassword:initial, mustChange:true } : {}) });
 }
 
 async function siteMcpExport(env, args, actor) {
@@ -386,7 +443,7 @@ async function siteMcpRaceQuery(env, args, actor) {
     const data = await mcpResponse(await raceApi(null, env, 'GET', null, actor));
     items = data.races.filter(r => (!race_id || r.id === race_id) &&
       (!needle || [r.id,r.name].some(v => v.toLowerCase().includes(needle))))
-      .map(({ id,name,groups,version,fee }) => ({ id,name,groups,version,fee }));
+      .map(({ id,name,groups,version,fee,activity_id,officers }) => ({ id,name,groups,version,fee,activity_id,officers }));
   } else {
     requireValue(race_id, 400, '查詢名單須指定 race_id。');
     const data = await mcpResponse(await raceApi(null, env, 'GET', race_id, actor, { type:'entries' }));
@@ -415,7 +472,7 @@ async function siteMcpRaceManage(env, args, actor) {
   const { action, race_id, entry_id, fee_option_id, member_id, version, name, groups, group_name } = args;
   const permitted = {
     create_race:['name','groups'], update_race:['race_id','version','name','groups'],
-    add_member:['race_id','member_id','fee_option_id'], remove_member:['race_id','entry_id','version'],
+    add_member:['race_id','member_id','fee_option_id'], add_members:['race_id','member_ids','fee_option_id'], set_officers:['race_id','account_ids'], remove_member:['race_id','entry_id','version'],
     set_group:['race_id','entry_id','version','group_name'],
   }[action];
   requireValue(Object.keys(args).every(k => k === 'action' || permitted.includes(k)), 400, '此操作包含不適用的參數。');
@@ -432,6 +489,15 @@ async function siteMcpRaceManage(env, args, actor) {
   if (action === 'add_member') {
     requireValue(member_id,400,'必須指定 member_id。');
     return mcpResponse(await raceApi(request('POST',{ member_id, fee_option_id }),env,'POST',race_id,actor,{ type:'entries' }));
+  }
+  if (action === 'add_members') {
+    mcpNeed(args, 'member_ids');
+    // 後台勾選名單的介面；known_ids 給空清單代表只加不移。
+    return mcpResponse(await raceApi(request('POST',{ member_ids:args.member_ids, known_ids:[], fee_option_id }),env,'POST',race_id,actor,{ type:'entries' }));
+  }
+  if (action === 'set_officers') {
+    mcpNeed(args, 'account_ids');
+    return mcpResponse(await raceApi(request('PUT',{ account_ids:args.account_ids }),env,'PUT',race_id,actor,{ type:'officers' }));
   }
   requireValue(entry_id && Number.isInteger(version),400,'須指定 entry_id 及最新 version。');
   const method = action === 'remove_member' ? 'DELETE' : 'PATCH';
