@@ -8,7 +8,7 @@
 |---|---|---|
 | **3.0.0** | [正式網站 Live site](https://rainbow-punch.e64009117.workers.dev)｜[原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0) | 2026/12/27，幹部可以直接請自己的 AI 處理隊務：公告、排船、練習與出席、活動、賽事、繳費，查詢與修改都行 |
 | **2.5.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0) | 2026/12/27，開始可連接 Claude、ChatGPT、Muse；LINE 臨時補位、幹部跑馬燈、選單與後台整理、個資告知正式版 |
-| **2.0.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0) | 2026/12/24，核心功能完成，由阿水使用 GPT 規劃、Claude 開發 |
+| **2.0.0** | [原始碼 Source](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0) | 2026/12/24，核心功能完成，由 GPT 規劃、Claude 開發 |
 | **1.0** | [公開展示站 Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site) | 展示帳號列於登入頁；訪客共用合成資料，請勿填寫真實資料 |
 | **1.0** | [原始碼封存 Source release](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0) | 2026/12/22 封存的 `v1.0.0` 程式碼 |
 
@@ -28,7 +28,7 @@
 - **Access:** LINE Login, with administration limited by permission.
 - **Bring your own AI:** officers can connect Claude, ChatGPT or Muse through a standard MCP endpoint with OAuth 2.1 and 16 tools. Each AI gets only the permissions of the person who connected it.
 - **Translation:** announcements and events can be translated by an open model on Workers AI, with staff review.
-- **AI collaboration:** ChatGPT (GPT) led the architecture, lineups and fees in 1.0, alongside Muse, Claude and other AI tools. Version 2.0 is planned with GPT and developed by Claude.
+- **AI collaboration:** Everything before 3.0 was built by one person, Soowii, working with AI tools. ChatGPT (GPT) led the architecture, lineups and fees in 1.0, alongside Muse, Claude and other AI tools. Version 2.0 is planned with GPT and developed by Claude.
 
 **Try it**
 
@@ -111,8 +111,9 @@ npm run build && npm test   # 需 Node.js 24 與 Bash；全部使用合成資料
 | 陳龍 | [@AlvinLiang0310](https://github.com/AlvinLiang0310) | 訓練、排船、賽事、行事曆 |
 | 子賢 | [@kyletseng9681-alt](https://github.com/kyletseng9681-alt) | 行政、公告、活動、前端 |
 
+- **3.0 以前都由阿水獨立完成**，搭配以下 AI 協作。
 - **1.0 的 AI 協作**：ChatGPT（GPT）主導系統架構、排船與財務，Muse 主導賽事報名與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 共同參與。
-- **2.0 的 AI 協作**：由阿水與 GPT 規劃、Claude 開發。
+- **2.0 的 AI 協作**：GPT 規劃、Claude 開發。
 - **歷程**：1.0 於 2026/12/22 封存並發布展示站；2.0 重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯。
 
 ## 授權 License
