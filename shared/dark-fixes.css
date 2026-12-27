@@ -16,3 +16,7 @@ html:root body .staff-ticker{background:linear-gradient(#1b4468,#0d1c2e)}
 html:root body .ticker-train li::before{background:#ffffff99}
 html:root body .ticker-train li span{background:var(--flag);color:#0d1c2e}
 html:root body .match-scale u{background:#ffffff70}
+html:root .live-rate circle:not([data-live-ring]){stroke:#3b4a5a}
+html:root .routes-map svg{background:#c9d0d2}
+html:root .routes-map image{filter:brightness(.8)}
+html:root dialog{background:#1c2733}

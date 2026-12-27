@@ -150,6 +150,7 @@ for (const role of ['admin', 'super']) {
   const pageOf = cookie => worker.fetch(new Request('https://rainbow.test/official', { headers: cookie ? { Cookie: cookie } : {} }), env).then(response => response.text());
   for (const [cookie, media] of [['', 'screen and (prefers-color-scheme:dark)'], ['rp_theme=dark', 'screen'], ['rp_theme=light', 'not all'], ['rp_theme=other', 'screen and (prefers-color-scheme:dark)']])
     assert.ok((await pageOf(cookie)).includes(`<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/dark/site.css" media="${media}">`), cookie);
+  for (const [cookie, scheme] of [['', 'light dark'], ['rp_theme=dark', 'dark'], ['rp_theme=light', 'light']]) assert.ok((await pageOf(cookie)).includes(`<meta name="color-scheme" content="${scheme}">`), '先宣告底色，切換頁面不閃白');
   // 註冊連結等頁面自己呼叫 shell()，也要有深色，不能因為少帶參數而壞掉。
   const joining = await worker.fetch(new Request('https://rainbow.test/join/' + 'a'.repeat(40)), env);
   assert.ok(joining.status < 500 && (await joining.text()).includes('/dark/site.css'));
@@ -163,6 +164,7 @@ for (const role of ['admin', 'super']) {
   const dark = await (await worker.fetch(new Request('https://rainbow.test/dark/site.css'), env)).text();
   assert.match(dark, /html:root\{color-scheme:dark/);
   assert.equal(darkCss('.a{padding:1rem;color:#fff;background:#ffda25}@media print{.a{color:#000}}'), 'html:root .a{color:#fff;background:#ffda25}', '鮮豔底色與上面的字不變，版面與列印不輸出');
+  assert.equal(darkCss('.a{stroke:#17375e}'), '', '地圖底圖是淺色，路線不能換成淺色');
   assert.doesNotMatch(readFileSync(new URL('../shared/site.css', import.meta.url), 'utf8'), /prefers-color-scheme/, '深色由建置產生，不要手寫');
 }
 console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、競選主題移除與舊資料相容、隊徽與協作署名。');
