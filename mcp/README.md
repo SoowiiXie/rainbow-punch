@@ -13,6 +13,7 @@
 - **實測（2026/12/27）**：公告已由站主用 AI 改成功；排船、繳費、訓練與活動的寫入還沒在正式站試過。Claude（站主帳號；官方說明免費版可加一個，尚未用免費帳號試）、ChatGPT（付費方案，在網頁版 `chatgpt.com/plugins` 新增）、Muse 都已連上。Gemini 的自訂應用程式目前限美國。
 - 各家 AI 的步驟寫在「連接 AI」頁（`connect-client.js`、`i18n/connect.json`），介面改版時改那裡。Muse 步驟含站主的邀請碼（站主決定，畫面寫明雙方都有獎勵）。
 - **Muse**：在聊天裡請它新增自訂連接器。若表單要求「用戶端編號」，對 `/oauth/register` 註冊 `https://agent.meta.ai/api/hatch/oauth/callback` 與 `https://muse.ai/api/hatch/oauth/callback` 取得（不是秘密）。它的 Python 程式會被 Cloudflare 擋（error 1010），要加固定的 User-Agent。Meta 預設會用互動內容改善 AI，**連接前先到 Muse 的「設定 → Data controls」關掉「Help improve our AI models」**（Meta 說明關閉後也適用先前的互動）。
+- 「可以這樣問」的範例句依本人權限顯示（`aiTries`），句子在 `i18n/connect.json` 的 `connect.try_*`，一行一句，點了就複製。
 - 新增工具時，要在 `aiToolAccess` 登記，否則通用入口不會出現。測試 `npm run test:connect`。
 
 ## 舊轉接退休
@@ -36,7 +37,7 @@
 | `dispatch_import` | 結構化資料、TSV、已設定的 Sheets；預設預覽，發布須指定公開狀態 |
 | `account_query` | 讀取職位帳號及版本（既有帳號未記錄時間保留為空值） |
 | `account_manage` | 超管限定；建立、改登入名稱、職位、角色、啟停、重設密碼。個別功能權限仍由後台設定。 |
-| `race_query` / `race_manage` | 賽事及報名名單查詢與管理，不傳賽務個資或附件 |
+| `race_query` / `race_manage` | 賽事及報名名單查詢與管理、誰還沒送件、誰的資料沒填齊與缺哪些項目；不傳賽務個資或附件，不能標記送件（會觸發清除個資） |
 | `fee_query` / `fee_manage` | 查詢收費、名單、已登記金額與方式；建立、編輯款項、加入／移出未繳名單與應繳額，不傳證明、末五碼或更改付款狀態 |
 | `training_query` | 賽季、練習日、某日誰會來、某日出席名單、出席率（`training`；只有 `dispatch` 的人看得到賽季與意願，看不到出席） |
 | `training_manage` | 賽季、練習日、取消或恢復練習、代填與延長意願、點名與臨時補位、完成出席（`training`） |

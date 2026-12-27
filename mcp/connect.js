@@ -107,6 +107,9 @@ async function aiRevoke(db, form) {
   return aiJson({});
 }
 
+// 「連接 AI」頁的範例句，只列本人權限做得到的；句子在 i18n/connect.json。
+const aiTries = { coach: ['training'], notice: ['administration'], activity: ['activity'], race: ['race', 'officer'], finance: ['finance'] };
+
 // ---- 同意畫面與連線管理：/api/ai-connections（限幹部，用網站登入） ----
 // GET 自己的連線；POST 為同意（preview 時只回對方是誰）；DELETE 中斷。
 async function aiConnectionApi(request, env, url, method, account) {
@@ -121,7 +124,7 @@ async function aiConnectionApi(request, env, url, method, account) {
   }
   if (method === 'GET') {
     const { results } = await sql(db, 'SELECT id,client_name,redirect_uri,created_at,last_used_at FROM ai_connections WHERE account_id=? AND refresh_hash IS NOT NULL AND auth_version=? ORDER BY created_at DESC', account.id, account.auth_version).all();
-    return json({ endpoint: url.origin + '/mcp', muse_client_id: aiEncode(JSON.stringify(['Muse', aiMuseCallbacks])), connections: results.map(({ redirect_uri, ...row }) => ({ ...row, host: new URL(redirect_uri).host })) });
+    return json({ endpoint: url.origin + '/mcp', muse_client_id: aiEncode(JSON.stringify(['Muse', aiMuseCallbacks])), tries: Object.keys(aiTries).filter(key => aiAllowed(account, aiTries[key])), connections: results.map(({ redirect_uri, ...row }) => ({ ...row, host: new URL(redirect_uri).host })) });
   }
   requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);

@@ -41,8 +41,12 @@
   const guide = (name, note, content) => `<details class="member-optional"><summary>${name}${punct.pipe}${note}</summary>${content}</details>`;
 
   async function list() {
-    const { endpoint, muse_client_id: museId, connections } = await api('');
+    const { endpoint, muse_client_id: museId, tries, connections } = await api('');
     const texts = { endpoint, invite: museInvite, museId, prompt: t('connect.muse_prompt', { url: endpoint, id: museId }) };
+    // 範例句，一行一句，點了就複製。
+    const examples = { coach: [t('connect.for_coach'), t('connect.try_coach')], notice: [t('connect.for_notice'), t('connect.try_notice')], activity: [t('connect.for_activity'), t('connect.try_activity')],
+      race: [t('connect.for_race'), t('connect.try_race')], finance: [t('connect.for_finance'), t('connect.try_finance')] };
+    const example = key => `<h3>${examples[key][0]}</h3>` + examples[key][1].split('\n').map((line, index) => { texts[key + index] = line; return `<button type="button" class="subtle" data-copy="${key + index}">${esc(line)}</button>`; }).join('');
     const copy = (key, label) => `<button type="button" class="subtle" data-copy="${key}">${label}</button>`;
     root.innerHTML = `<section class="admin-card"><h2>${t('connect.how')}</h2><p>${t('connect.intro')}</p><p><code class="connect-code">${esc(endpoint)}</code></p><div class="admin-actions"><button type="button" data-copy="endpoint">${t('connect.copy')}</button></div>
 <p data-status role="status"></p><p><small>${t('connect.data_leaves')}</small></p>
@@ -50,6 +54,7 @@ ${guide('Claude', t('connect.claude_note'), steps(t('connect.claude_steps')) + s
 ${guide('ChatGPT', t('connect.chatgpt_note'), steps(t('connect.chatgpt_steps')) + shot('chatgpt', 662, 1054, t('connect.chatgpt_shot')))}
 ${guide('Muse', t('connect.muse_note'), steps(t('connect.muse_steps', { code: museInvite })) + `<div class="admin-actions">${copy('invite', t('connect.muse_copy_invite'))}${copy('prompt', t('connect.muse_copy_prompt'))}${copy('museId', t('connect.muse_copy_id'))}</div>` + shot('muse', 720, 980, t('connect.muse_shot')))}
 ${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`)}</section>
+${tries.length ? `<section class="admin-card connect-try"><h2>${t('connect.try')}</h2><p>${t('connect.try_note')}</p>${tries.map(example).join('')}</section>` : ''}
 <section class="admin-card"><h2>${t('connect.mine')}</h2>${connections.length ? `<ul class="admin-list">${connections.map(item => `<li><strong>${esc(item.client_name)}</strong><p><small>${esc(item.host)}${punct.pipe}${item.last_used_at ? t('connect.last_used', { time: i18nDateTime(item.last_used_at) }) : t('connect.never_used')}</small></p><div class="admin-actions"><button type="button" class="subtle" data-remove="${esc(item.id)}">${t('connect.disconnect')}</button></div></li>`).join('')}</ul>` : `<p>${t('connect.none')}</p>`}</section>`;
     const status = root.querySelector('[data-status]');
     for (const button of root.querySelectorAll('[data-copy]')) button.addEventListener('click', async () => {

@@ -1190,7 +1190,11 @@ try {
   let roster = await raceMcp('race_query',{section:'entries',race_id:mcpRace.id});
   assert.equal(roster.total,2);
   const mcpEntry = roster.items.find(e=>e.member_id==='synthetic-member');
-  assert.deepEqual(Object.keys(mcpEntry).sort(),['id','race_id','member_id','serial_no','nickname','active','group_name','version','missing','has_photo'].sort());
+  assert.deepEqual(Object.keys(mcpEntry).sort(),['id','race_id','member_id','serial_no','nickname','active','group_name','version','submitted','submitted_at','missing','has_photo'].sort());
+  assert.deepEqual([roster.summary.total,roster.summary.submitted],[2,0]);
+  assert.equal((await raceMcp('race_query',{section:'entries',race_id:mcpRace.id,status:'submitted'})).total,0);
+  assert.equal((await raceMcp('race_query',{section:'entries',race_id:mcpRace.id,status:'unsubmitted'})).total,2);
+  await raceMcp('race_query',{section:'races',status:'missing'},400);
   assert.doesNotMatch(JSON.stringify(roster),/synthetic-contact|合成隊員證件-secret|profile_contact|birthday|object_key|filename|token/);
   assert.ok(Array.isArray(mcpEntry.missing));
   assert.equal((await raceMcp('race_query',{section:'entries',race_id:mcpRace.id,limit:1})).nextOffset,1);

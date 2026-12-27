@@ -474,4 +474,5 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 .fee-edit>summary{min-height:44px;padding-block:.6rem;cursor:pointer}.activity-cover{margin-bottom:.7rem}.admin-form+.admin-actions{margin-top:.8rem}
 .member-facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:1rem 0}.member-facts dt{color:#5a6b7d}.member-facts dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
 /* 連接 AI（/connect） */
+.connect-try h3{margin:1rem 0 .4rem;font-size:1.05rem}.connect-try button{display:block;width:100%;margin:.4rem 0;text-align:left;white-space:normal;line-height:1.5}
 .connect-code{overflow-wrap:anywhere}.connect-shot{margin:1rem 0}.connect-shot img{display:block;width:100%;max-width:22rem;height:auto;border:1px solid var(--line);border-radius:8px}.connect-shot figcaption{margin-top:.35rem;color:var(--muted)}

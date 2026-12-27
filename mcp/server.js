@@ -351,29 +351,39 @@ async function siteMcpExport(env, args, actor) {
 // Keep the existing race API as the single writer, including its version and audit checks.
 // Only explicitly approved summary fields are returned to the private MCP.
 async function siteMcpRaceQuery(env, args, actor) {
-  const { section, race_id, q = '', limit = 20, offset = 0 } = args;
+  const { section, race_id, q = '', status, limit = 20, offset = 0 } = args;
+  requireValue(!status || section === 'entries', 400, 'status 只適用報名名單。');
   const needle = q.trim().toLowerCase();
-  let items;
+  const matches = (...values) => !needle || values.some(value => String(value ?? '').toLowerCase().includes(needle));
+  const serial = number => ['#' + String(number).padStart(3,'0'), String(number)];
+  let items, summary;
   if (section === 'races') {
     const data = await mcpResponse(await raceApi(null, env, 'GET', null, actor));
     items = data.races.filter(r => (!race_id || r.id === race_id) &&
       (!needle || [r.id,r.name].some(v => v.toLowerCase().includes(needle))))
       .map(({ id,name,groups,version,fee }) => ({ id,name,groups,version,fee }));
   } else {
-    requireValue(race_id, 400, '查詢報名名單須指定 race_id。');
+    requireValue(race_id, 400, '查詢名單須指定 race_id。');
     const data = await mcpResponse(await raceApi(null, env, 'GET', race_id, actor, { type:'entries' }));
+    if (section === 'readiness') {
+      // 還沒報名、賽務資料也沒填齊的人；沒填齊就報不了名。只回缺哪些項目。
+      const waiting = new Map(data.members.filter(m => m.active && !m.enrolled && !m.ready).map(m => [m.id, m]));
+      items = (await raceMissing(env.DB, [...waiting.keys()])).map(({ row, missing }) => ({ member: waiting.get(row.member_id), missing }))
+        .map(({ member, missing }) => ({ ...mcpPerson({ ...member, member_id: member.id }), missing }))
+        .filter(item => matches(item.member_id, item.name, ...serial(item.serial_no)));
+      return { items: items.slice(offset, offset + limit), total: items.length, nextOffset: offset + limit < items.length ? offset + limit : null };
+    }
+    summary = { total: data.entries.length, submitted: data.entries.filter(e => e.submitted).length, missing: data.entries.filter(e => !e.submitted && e.missing.length).length };
     const members = new Map(data.members.map(m => [m.id,m]));
     items = data.entries.map(e => ({
       id:e.id, race_id:e.race_id, member_id:e.member_id,
       serial_no:members.get(e.member_id)?.serial_no, nickname:e.member_nickname,
       active:e.member_active, group_name:e.group_name, version:e.version,
-      missing:e.missing, has_photo:e.attachments.some(item => item.kind === 'athlete'),
-    })).filter(e => !needle || [e.member_id,e.nickname,String(e.serial_no),
-      String(e.serial_no).padStart(3,'0'), '#' + String(e.serial_no).padStart(3,'0')]
-      .some(v => String(v ?? '').toLowerCase().includes(needle)));
+      submitted:e.submitted, submitted_at:mcpLocalTime(e.submitted_at), missing:e.submitted ? [] : e.missing, has_photo:e.attachments.some(item => item.kind === 'athlete'),
+    })).filter(e => (!status || (status === 'missing' ? e.missing.length > 0 : e.submitted === (status === 'submitted'))) && matches(e.member_id, e.nickname, ...serial(e.serial_no)));
   }
   return { items:items.slice(offset,offset + limit), total:items.length,
-    nextOffset:offset + limit < items.length ? offset + limit : null };
+    nextOffset:offset + limit < items.length ? offset + limit : null, ...(summary ? { summary } : {}) };
 }
 
 async function siteMcpRaceManage(env, args, actor) {
