@@ -1,5 +1,5 @@
 // 早餐名單與抽籤，網頁和 Worker（LINE Bot）共用：不碰畫面、資料庫與翻譯。
-// 加店或改資料只改 breakfastPlaces：
+// breakfastPlaces 是預設名單；幹部在 /breakfast 改過後以資料庫的為準（server.js），呼叫時把名單傳進來。
 //   opensAt 幾點後才開（沒有就 null）；closedDays 公休日，0＝週日～6＝週六；note 一句備註，留空就不顯示。
 const breakfastPlaces = [
   { name: '小菠蘿3號店', address: '華齡街70號', map: 'https://maps.app.goo.gl/z4XJqWHA1MrbnaEE7', opensAt: null, closedDays: [3], note: '' },
@@ -19,7 +19,7 @@ const breakfastPlaces = [
 const breakfastDate = (now = Date.now()) => new Date(now + 8 * 3600000).toISOString().slice(0, 10);
 
 // 當天有開的店；date 是台灣日期。
-const openBreakfasts = date => breakfastPlaces.filter(place => !place.closedDays.includes(new Date(date).getUTCDay()));
+const openBreakfasts = (date, places = breakfastPlaces) => places.filter(place => !place.closedDays.includes(new Date(date).getUTCDay()));
 
 // 每間機會相同：直接取餘數會讓前面幾間稍微容易抽到，所以超出整倍數的亂數重取。
 function breakfastRandom(count) {
@@ -31,8 +31,8 @@ function breakfastRandom(count) {
 
 // 抽一間當天有開的店。previous 是上一間（店家物件或店名），重抽時不會連續抽到；第一次不用給。
 // 都沒開時回傳 null；只剩上一間有開時才會再回傳它。
-function drawBreakfast(date, previous = null) {
-  const open = openBreakfasts(date);
+function drawBreakfast(date, previous = null, places = breakfastPlaces) {
+  const open = openBreakfasts(date, places);
   const others = open.filter(({ name }) => name !== (previous?.name ?? previous));
   const pool = others.length ? others : open;
   return pool.length ? pool[breakfastRandom(pool.length)] : null;

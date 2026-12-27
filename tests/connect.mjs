@@ -468,6 +468,7 @@ const excluded = {
   [link]: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'race_link.created', 'race_link.revoked'],
   [files]: ['activity.cover_updated', 'activity.orders_exported', 'fee.exported'],
   '全隊設定，只在後台改': ['schedule.updated', 'dispatch.sheet'],
+  '小工具，在抽早餐頁直接改': ['breakfast.saved', 'breakfast.removed'],
   '只在 LINE 群組內操作': ['line.attendance_enabled', 'line.attendance_disabled'],
   [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],
   '系統或測試用': ['account.bootstrap', 'race_demo.seeded', 'river.seeded'],

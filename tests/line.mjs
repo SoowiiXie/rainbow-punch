@@ -181,13 +181,14 @@ for (const word of ['說明', 'help', '指令']) {
   for (const key of ['我的船次', '我的排船', '我的賽事', '我的補件', '我的練習', '我的活動', '我的出席', '我的行事曆', '我的提醒', '改體重', '改槳側', '改暱稱']) assert.ok(!help.includes(key), word + ' 說明不含 ' + key);
 }
 
-// 抽早餐：群組與私訊都能用，不需要帳號，不碰資料庫
+// 抽早餐：群組與私訊都能用，不需要帳號，只讀早餐名單
 {
+  let stored = null; // 還沒改過名單：用預設的 11 間
   const run = async (text, source, target = worker) => {
-    const noDatabase = { ...env, DB: { prepare: () => assert.fail('抽早餐不應查資料庫') } };
+    const listOnly = { ...env, DB: { prepare: query => { assert.match(query, /^SELECT value FROM site_settings WHERE key=\?$/, '抽早餐只讀名單'); return { bind: key => { assert.equal(key, 'breakfast.places'); return { first: async () => stored }; } }; } } };
     sent.length = 0;
     const body = event(text, source);
-    assert.equal((await target.fetch(new Request('https://x.test/line/webhook', { method: 'POST', body, headers: { 'x-line-signature': sign(body) } }), noDatabase)).status, 200);
+    assert.equal((await target.fetch(new Request('https://x.test/line/webhook', { method: 'POST', body, headers: { 'x-line-signature': sign(body) } }), listOnly)).status, 200);
     return sent.length ? JSON.parse(sent[0].init.body).messages : null;
   };
   const realNow = Date.now;
@@ -196,6 +197,9 @@ for (const word of ['說明', 'help', '指令']) {
     try { const cards = new Map(); for (let i = 0; i < times; i++) { const [card] = await run('抽早餐', group); cards.set(card.altText.replace('抽早餐：', ''), card); } return cards; } finally { Date.now = realNow; }
   };
   const stranger = { type: 'user', userId: 'U-stranger' };
+  stored = { value: JSON.stringify([{ name: '合成早餐', address: '合成路1號', map: 'https://maps.app.goo.gl/x', opensAt: null, closedDays: [], note: '' }]) };
+  assert.equal((await run('抽早餐', group))[0].altText, '抽早餐：合成早餐', '幹部改過名單就用新的');
+  stored = null;
   for (const source of [group, { type: 'room', roomId: 'R1', userId: 'U2' }, stranger]) for (const text of ['抽早餐', '早餐吃什麼', ' 抽早餐 ']) {
     const messages = await run(text, source);
     assert.deepEqual([messages.length, messages[0].type], [1, 'flex'], source.type + text);

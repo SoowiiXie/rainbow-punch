@@ -49,7 +49,7 @@ for (let index = 0; index < 3000; index++) {
 const only = list => new Function(placesSource.replace(/const breakfastPlaces = \[[\s\S]*?\n\];/, 'const breakfastPlaces = ' + JSON.stringify(list) + ';') + '\nreturn drawBreakfast;')();
 assert.equal(only([{ name: '甲', closedDays: [] }])('2026-12-26', '甲').name, '甲', '只剩一間有開時才會重複');
 assert.equal(only([{ name: '甲', closedDays: [6] }])('2026-12-26'), null, '都沒開');
-assert.match(readFileSync(new URL('dist/server/index.js', root), 'utf8'), /function drawBreakfast\(date, previous = null\)/, 'Worker 也有抽籤函式');
+assert.match(readFileSync(new URL('dist/server/index.js', root), 'utf8'), /function drawBreakfast\(date, previous = null, places = breakfastPlaces\)/, 'Worker 也有抽籤函式');
 
 // ---- 登入才能看；入口只在個人選單 LINE Bot 下面 ----
 const db = new DatabaseSync(':memory:');
@@ -110,4 +110,30 @@ for (const code of ['en', 'ja', 'th', 'ko']) {
   await other.press('draw'); await other.press('share');
   assert.match(other.shared[0], /小菠蘿3號店\n📍 華齡街70號 https:\/\/maps\.app\.goo\.gl\/z4XJqWHA1MrbnaEE7\n/, code + ' 店名與地址維持中文');
 }
-console.log('通過：早餐名單、公休、台灣日期、公平、不連續重複、登入限制、選單入口與分享文字。');
+// ---- 幹部編輯名單：隊員只能看，新增、修改、刪除、重複、欄位與同時編輯 ----
+const send = async (cookie, method = 'GET', body, origin = 'https://test.invalid') => { const response = await worker.fetch(new Request('https://test.invalid/api/breakfast', { method, headers: { ...(cookie ? { Cookie: cookie } : {}), Origin: origin, 'Sec-Fetch-Site': 'same-origin', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }), env); return { status: response.status, data: await response.json() }; };
+const [member, captain] = [await signIn('member'), await signIn('captain')];
+const shop = { name: '合成早餐店', address: '合成路1號', map: '合成早餐店\nhttps://maps.app.goo.gl/synthetic?g_st=ac', opensAt: '09:30', closedDays: [2, 1], note: '' };
+assert.equal((await send(null)).status, 401);
+const seen = (await send(member)).data;
+assert.deepEqual([seen.places.length, seen.can_edit], [11, false], '還沒改過時是預設名單');
+for (const method of ['PUT', 'DELETE']) assert.equal((await send(member, method, shop)).status, 403, '隊員不能改');
+assert.equal((await send(captain, 'PUT', shop, 'https://evil.invalid')).status, 403);
+const added = (await send(captain, 'PUT', shop)).data;
+assert.deepEqual([added.can_edit, added.places.length, added.places.at(-1)], [true, 12, { name: '合成早餐店', address: '合成路1號', map: 'https://maps.app.goo.gl/synthetic?g_st=ac', opensAt: '9:30', closedDays: [1, 2], note: '' }], '只取網址，時間與公休整理過');
+assert.equal((await send(captain, 'PUT', { ...shop, name: ' 合成早餐店 ' })).status, 409, '不重複新增');
+for (const bad of [{ name: '' }, { address: '' }, { map: '' }, { map: 'http://x.test/' }, { map: 'javascript:alert(1)' }, { opensAt: '25:00' }, { closedDays: [7] }, { closedDays: [0, 1, 2, 3, 4, 5, 6] }, { name: '店'.repeat(25) }, { map: 'https://maps.google.com/' + '%E6'.repeat(200) }])
+  assert.equal((await send(captain, 'PUT', { ...shop, name: '另一間', ...bad })).status, 400, JSON.stringify(bad).slice(0, 60));
+const changed = (await send(captain, 'PUT', { ...shop, original: '合成早餐店', name: '合成新店名', opensAt: '', closedDays: [] })).data.places;
+assert.deepEqual([changed.length, changed.at(-1).name, changed.at(-1).opensAt], [12, '合成新店名', null]);
+assert.equal((await send(captain, 'PUT', { ...shop, original: '合成新店名', name: '五年九班' })).status, 409, '改名不能撞到別間');
+assert.equal((await send(captain, 'PUT', { ...shop, original: '合成早餐店' })).status, 404);
+assert.equal((await send(captain, 'DELETE', { name: '五年九班' })).data.places.length, 11);
+assert.equal((await send(captain, 'DELETE', { name: '五年九班' })).status, 404);
+assert.ok(!(await send(member)).data.places.some(({ name }) => name === '五年九班'), '隊員看到新的名單');
+const batch = env.DB.batch; // 讀取後、寫入前被別人改過
+env.DB.batch = async list => { env.DB.batch = batch; db.exec("UPDATE site_settings SET value='[]' WHERE key='breakfast.places'"); return batch(list); };
+assert.equal((await send(captain, 'DELETE', { name: '合成新店名' })).status, 409, '不蓋掉別人剛改的');
+assert.deepEqual((await send(member)).data.places, [], '全部刪掉就是空的，不會跑回預設');
+assert.deepEqual(db.prepare("SELECT actor,action,target FROM audit_log WHERE action LIKE 'breakfast.%' ORDER BY id").all().map(row => Object.values(row).join()), ['captain,breakfast.saved,合成早餐店', 'captain,breakfast.saved,合成新店名', 'captain,breakfast.removed,五年九班']);
+console.log('通過：早餐名單、公休、台灣日期、公平、不連續重複、登入限制、選單入口、分享文字與幹部編輯。');

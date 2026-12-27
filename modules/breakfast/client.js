@@ -1,11 +1,12 @@
 'use strict';
 
-// /breakfast 的畫面與動畫。名單、公休與抽籤在 places.js；結果與重抽次數只留在這個分頁，不送出、不儲存。
+// /breakfast 的畫面與動畫，以及幹部編輯名單。名單由 /api/breakfast 讀取，讀不到時用 places.js 的預設；公休與抽籤在 places.js；結果與重抽次數只留在這個分頁，不送出、不儲存。
 (() => {
   const root = document.querySelector('#breakfast-app');
   const rowing = 1700; // 划三下，與 breakfast.css 的 .55s × 3 對應
   const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = value => String(value).replace(/[&<>"']/g, character => escapes[character]);
+  let places = breakfastPlaces;
   let place = null;
   let redraws = 0;
 
@@ -26,12 +27,12 @@
 <path class="breakfast-wave" d="${wave(214, 262)}" fill="#1d7fae"/>${splash(92)}${splash(308)}</svg>`;
 
   function panel() {
-    if (!place) return `<h1>${t('breakfast.question')}</h1><p>${t('breakfast.open_today', { count: openBreakfasts(breakfastDate()).length })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
+    if (!place) return `<h1>${t('breakfast.question')}</h1><p>${t('breakfast.open_today', { count: openBreakfasts(breakfastDate(), places).length })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
     return `<div class="breakfast-slip"><p>${t('breakfast.result')}</p><h1 tabindex="-1" lang="zh-Hant-TW">${esc(place.name)}</h1><p lang="zh-Hant-TW">${esc(place.address)}</p>${place.opensAt ? `<p class="breakfast-late">${t('breakfast.opens_after', { time: place.opensAt })}</p>` : ''}${place.note ? `<p lang="zh-Hant-TW">${esc(place.note)}</p>` : ''}${redraws ? `<p class="breakfast-count">${t('breakfast.redraws', { count: redraws })}</p>` : ''}</div>
 <div class="breakfast-actions"><a class="breakfast-draw" href="${esc(place.map)}" target="_blank" rel="noopener noreferrer">${t('breakfast.open_map')}</a><button type="button" data-share>${t('breakfast.share')}</button><button type="button" data-copy>${t('breakfast.copy')}</button><button type="button" data-draw>${t('breakfast.draw_again')}</button></div>`;
   }
 
-  root.innerHTML = `${scene}<div class="breakfast-panel" data-panel></div><p class="breakfast-toast" role="status" data-status></p><p class="breakfast-hours">${t('breakfast.check_hours')}</p>`;
+  root.innerHTML = `${scene}<div class="breakfast-panel" data-panel></div><p class="breakfast-toast" role="status" data-status></p><p class="breakfast-hours">${t('breakfast.check_hours')}</p><div data-edit></div>`;
   const box = root.querySelector('[data-panel]');
   const status = root.querySelector('[data-status]');
   box.innerHTML = panel();
@@ -54,12 +55,12 @@
   async function draw() {
     if (root.classList.contains('rowing')) return;
     const date = breakfastDate();
-    const next = drawBreakfast(date, place);
+    const next = drawBreakfast(date, place, places);
     if (!next) return;
     if (place) redraws++;
     status.textContent = '';
     scrollTo(0, 0);
-    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) await row(openBreakfasts(date).map(({ name }) => name).sort(() => Math.random() - 0.5));
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) await row(openBreakfasts(date, places).map(({ name }) => name).sort(() => Math.random() - 0.5));
     place = next;
     box.innerHTML = panel();
     box.querySelector('h1').focus({ preventScroll: true }); // 讀屏會唸出店名
@@ -79,7 +80,52 @@
     try { await navigator.clipboard.writeText(message()); status.textContent = t('breakfast.copied'); } catch { status.textContent = t('breakfast.copy_failed'); }
   }
 
+  // ---- 幹部編輯名單 ----
+  const weekday = day => new Intl.DateTimeFormat(document.documentElement.lang || 'zh-TW', { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 27 + day)));
+  let editing = null; // 正在修改的店名；null 為新增
+  async function api(method = 'GET', body) {
+    const response = await fetch('/api/breakfast', { method, credentials: 'same-origin', cache: 'no-store', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(i18nError(data, t('common.cant_connect_try_again_later')));
+    return data;
+  }
+  function editor(message = '', open = true) {
+    const item = places.find(({ name }) => name === editing) ?? { name: '', address: '', map: '', opensAt: null, closedDays: [], note: '' };
+    const field = (name, label, value, extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`;
+    root.querySelector('[data-edit]').innerHTML = `<details class="breakfast-edit" ${open ? 'open' : ''}><summary>${t('breakfast.edit')}</summary>
+<p role="status" data-edit-status tabindex="-1">${esc(message)}</p>
+<ul>${places.map((shop, index) => `<li><span lang="zh-Hant-TW"><strong>${esc(shop.name)}</strong><small>${esc(shop.address)}</small>${shop.closedDays.length ? `<small>${t('breakfast.closed_on', { days: shop.closedDays.map(weekday) })}</small>` : ''}</span><button type="button" data-edit-place="${index}">${t('common.edit')}</button><button type="button" data-remove-place="${index}">${t('breakfast.delete')}</button></li>`).join('')}</ul>
+<form><h2>${editing ? t('breakfast.edit_place', { name: esc(editing) }) : t('breakfast.add')}</h2>
+${field('name', t('breakfast.name'), item.name, 'required maxlength="24"')}${field('address', t('breakfast.address'), item.address, 'required maxlength="40"')}
+${field('map', t('breakfast.map'), item.map, 'required')}<small>${t('breakfast.map_help')}</small>
+<fieldset><legend>${t('breakfast.closed')}</legend>${[1, 2, 3, 4, 5, 6, 0].map(day => `<label><input type="checkbox" name="closed" value="${day}" ${item.closedDays.includes(day) ? 'checked' : ''}>${weekday(day)}</label>`).join('')}</fieldset>
+${field('opensAt', t('breakfast.opens_at'), item.opensAt?.padStart(5, '0') ?? '', 'type="time"')}${field('note', t('breakfast.note'), item.note, 'maxlength="60"')}
+<div class="breakfast-edit-actions"><button>${editing ? t('breakfast.save') : t('breakfast.add')}</button>${editing ? `<button type="button" data-cancel-edit>${t('common.cancel')}</button>` : ''}</div></form></details>`;
+  }
+  const say = text => { const line = root.querySelector('[data-edit-status]'); line.textContent = text; line.focus(); };
+  function apply(data, message) {
+    places = data.places;
+    editing = null;
+    if (!place) box.innerHTML = panel();
+    if (data.can_edit) { editor(message, Boolean(message)); if (message) say(message); }
+  }
+  async function change(method, body, message) {
+    try { apply(await api(method, body), message); } catch (error) { say(error.message); }
+  }
+  root.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.target.querySelector('button');
+    const data = new FormData(event.target);
+    button.disabled = true;
+    await change('PUT', { ...(editing ? { original: editing } : {}), ...Object.fromEntries(['name', 'address', 'map', 'opensAt', 'note'].map(key => [key, data.get(key)])), closedDays: data.getAll('closed').map(Number) }, t('breakfast.saved', { name: data.get('name') }));
+    button.disabled = false;
+  });
+  (async () => { try { apply(await api()); } catch { /* 讀不到就用預設名單，照樣能抽 */ } })();
+
   root.addEventListener('click', ({ target }) => {
+    const edit = target.closest('[data-edit-place]'), remove = target.closest('[data-remove-place]');
+    if (edit || target.closest('[data-cancel-edit]')) { editing = edit ? places[edit.dataset.editPlace].name : null; editor(); if (edit) root.querySelector('.breakfast-edit form input').focus(); return; }
+    if (remove) { const { name } = places[remove.dataset.removePlace]; if (confirm(t('breakfast.remove_confirm', { name }))) change('DELETE', { name }, t('breakfast.removed', { name })); return; }
     if (target.closest('[data-draw]')) draw();
     else if (target.closest('[data-share]')) share();
     else if (target.closest('[data-copy]')) copy();

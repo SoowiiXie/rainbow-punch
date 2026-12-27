@@ -99,6 +99,7 @@
     "modules/routes/server.js",
     "modules/breakfast/places.js",
     "modules/breakfast/page.js",
+    "modules/breakfast/server.js",
     "modules/routes/page.js",
     "modules/notices/page.js",
     "shared/page-shell.js",

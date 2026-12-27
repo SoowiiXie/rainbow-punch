@@ -1,24 +1,30 @@
 # 抽早餐
 
-練習後不知道吃什麼時，從固定名單隨機抽一間。頁面 `/breakfast`，登入的隊員都能用。入口只有個人選單「小工具」裡「LINE Bot」下面那一行（`shared/layout.js`），首頁和手機底部選單不放。不用資料庫，也沒有 API。
+練習後不知道吃什麼時，從固定名單隨機抽一間。頁面 `/breakfast`，登入的隊員都能用。入口只有個人選單「小工具」裡「LINE Bot」下面那一行（`shared/layout.js`），首頁和手機底部選單不放。
 
 ## 檔案
 
-- `places.js`：名單、公休與抽籤。網頁和 Worker 共用，不碰畫面、資料庫與翻譯。
+- `places.js`：預設名單、公休與抽籤。網頁和 Worker 共用，不碰畫面、資料庫與翻譯。
+- `server.js`：`/api/breakfast`，讀取與編輯名單。
 - `page.js`：頁面外框；訪客只看到登入連結，登入後回到 `/breakfast`。
 - `client.js`、`breakfast.css`：畫面與動畫，只在這一頁載入。文字在 `i18n/breakfast.json`，店名與地址維持中文。
 
 ## 改名單
 
-只改 `places.js` 的 `breakfastPlaces`。`opensAt` 是幾點後才開，沒有就 `null`；`closedDays` 是公休日（0＝週日～6＝週六），可以多天；`note` 是一句備註，留空不顯示。
+全體幹部都能改：抽早餐頁最下面「編輯早餐店（幹部）」，可新增、修改、刪除，網頁和 LINE Bot 立刻用新的（阿水 12/27）。隊員只看得到抽籤。
+
+整份存在 `site_settings` 的 `breakfast.places`；還沒改過時用 `places.js` 的 `breakfastPlaces`，改過後以資料庫為準，再改程式裡的名單不會生效。店名不可重複。有操作紀錄；AI 工具沒有接。
+
+`opensAt` 是幾點後才開，沒有就 `null`；`closedDays` 是公休日（0＝週日～6＝週六），可以多天；`note` 是一句備註，留空不顯示。
 
 ## 給其他功能使用（LINE Bot）
 
 | 函式 | 說明 |
 |---|---|
-| `drawBreakfast(date, previous)` | 抽一間當天有開的店，每間機會相同，回傳 `{ name, address, map, opensAt, closedDays, note }`。`date` 是台灣日期 `YYYY-MM-DD`；`previous` 是上一間（店家物件或店名），不會連續抽到，第一次不用給。當天都沒開時回傳 `null` |
+| `await breakfastList(db)` | 目前的名單，傳給下面兩個函式的 `places` |
+| `drawBreakfast(date, previous, places)` | 抽一間當天有開的店，每間機會相同，回傳 `{ name, address, map, opensAt, closedDays, note }`。`date` 是台灣日期 `YYYY-MM-DD`；`previous` 是上一間（店家物件或店名），不會連續抽到，第一次不用給。當天都沒開時回傳 `null` |
 | `breakfastDate()` | 現在的台灣日期，可以直接給上面使用 |
-| `openBreakfasts(date)` | 當天有開的店 |
+| `openBreakfasts(date, places)` | 當天有開的店 |
 
 `opensAt` 有值時請在結果標明「幾點後才開」。抽籤不看現在幾點，還沒開的店也可能抽到。
 

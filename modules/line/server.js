@@ -153,12 +153,12 @@ const lineMoved = [
   ['/members', /^(?:我的資料|個人資料|改體重|改槳側|改暱稱|查隊員|隊員)/],
 ];
 
-// 抽早餐：名單與抽籤都在 modules/breakfast/places.js，不查資料庫、不記錄。「再抽一次」等於再傳一次指令，所以可能抽到同一間。
+// 抽早餐：名單與網頁相同（breakfastList），抽籤在 modules/breakfast/places.js，不記錄。「再抽一次」等於再傳一次指令，所以可能抽到同一間。
 const lineBreakfastCommand = '抽早餐';
 // 開 LINE 的分享畫面，選好友或群組。文字與網頁版的繁體中文相同（i18n/breakfast.json），測試會比對；LINE 按鈕網址上限 1,000 字元。
 const lineBreakfastShare = place => 'https://line.me/R/share?text=' + encodeURIComponent(`🥢 今天練完吃：${place.name}\n📍 ${place.address} ${place.map}\n彩虹重擊抽早餐`);
-function lineBreakfast() {
-  const place = drawBreakfast(breakfastDate());
+async function lineBreakfast(db) {
+  const place = drawBreakfast(breakfastDate(), null, await breakfastList(db));
   if (!place) return lineText('名單上的早餐店今天都公休，明天再來抽。');
   return [{ type: 'flex', altText: '抽早餐：' + place.name, contents: { type: 'bubble', size: 'kilo',
     body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
@@ -216,7 +216,7 @@ async function lineCommand(raw, event, env) {
   if (['說明', 'help', '幫助', '指令', '?'].includes(command)) return lineHelpMessage();
   if (['公告', '最新公告', '公告查詢'].includes(command)) return lineNotices(env, event);
   if (['天氣', '練習天氣', '河道', '河道天氣'].includes(command)) return lineWeather(env);
-  if ([lineBreakfastCommand, '早餐吃什麼'].includes(command)) return lineBreakfast();
+  if ([lineBreakfastCommand, '早餐吃什麼'].includes(command)) return lineBreakfast(env.DB);
   const moved = linePrivate(event) && lineMoved.find(([, words]) => words.test(text));
   if (moved) return lineText('請到網站查看：' + lineSite(moved[0]));
   const attendance = await lineAttendanceCommand(env, event, text);

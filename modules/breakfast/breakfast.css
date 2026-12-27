@@ -19,6 +19,16 @@ body:has(.breakfast-page){background:#1d7fae}
 .breakfast-toast{min-height:1.6rem;padding-inline:1rem;font-weight:800;text-align:center}
 .breakfast-page .breakfast-hours{padding:.4rem 1rem 1.6rem;font-size:.92rem;text-align:center}
 
+/* 幹部編輯名單 */
+.breakfast-edit{width:min(100% - 2rem,34rem);margin:0 auto 2rem;padding:.4rem 1rem 1rem;border-radius:14px;background:#fffdf6;color:#102c49}
+.breakfast-edit summary{min-height:44px;padding:.6rem 0;font-weight:800;cursor:pointer}.breakfast-edit:not([open]){padding-bottom:.4rem}.breakfast-page .breakfast-edit :focus-visible{outline-color:#0b4a6b}
+.breakfast-edit ul{margin:0;padding:0;list-style:none}.breakfast-edit li{display:flex;align-items:center;gap:.5rem;padding:.6rem 0;border-bottom:1px solid #d9e1e7}.breakfast-edit li span{flex:1;min-width:0;overflow-wrap:anywhere}.breakfast-edit small{display:block;color:#47647d}
+.breakfast-edit button{min-height:44px;padding:.4rem .9rem;border:1px solid #0b4a6b;border-radius:10px;background:#fff;color:#0b4a6b;font-weight:700;white-space:nowrap}
+.breakfast-edit form{display:grid;gap:.7rem;margin-top:1.2rem}.breakfast-edit h2{margin:0;font-size:1.2rem}.breakfast-edit form>label{display:grid;gap:.3rem;font-weight:700}
+.breakfast-edit input:not([type=checkbox]){width:100%;min-height:46px;padding:.5rem .7rem;border:1px solid #7c93a5;border-radius:8px;background:#fff;color:#102c49;font:inherit}
+.breakfast-edit fieldset{display:flex;flex-wrap:wrap;gap:.3rem 1rem;margin:0;padding:.6rem .8rem;border:1px solid #d9e1e7;border-radius:8px}.breakfast-edit fieldset label{display:flex;align-items:center;gap:.4rem;min-height:40px}.breakfast-edit input[type=checkbox]{width:1.25rem;height:1.25rem}
+.breakfast-edit-actions{display:flex;gap:.6rem}.breakfast-edit-actions button:first-child{background:#0b4a6b;color:#fff}
+
 /* 划船：筷子划三下，碗跟著往前晃，兩邊濺水 */
 .breakfast-wave{fill-opacity:1}.breakfast-drop{fill:#e8f7ff;opacity:0}
 .breakfast-stick,.breakfast-boat{transform-box:view-box}
