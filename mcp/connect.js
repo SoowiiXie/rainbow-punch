@@ -108,7 +108,7 @@ async function aiRevoke(db, form) {
 }
 
 // 「連接 AI」頁的範例句，只列本人權限做得到的；句子在 i18n/connect.json。
-const aiTries = { staff: ['staff'], coach: ['training'], notice: ['administration'], activity: ['activity'], race: ['race', 'officer'], finance: ['finance'] };
+const aiTries = { staff: ['staff'], mine: ['staff'], coach: ['training'], notice: ['administration'], activity: ['activity'], race: ['race', 'officer'], finance: ['finance'] };
 
 // ---- 同意畫面與連線管理：/api/ai-connections（限幹部，用網站登入） ----
 // GET 自己的連線；POST 為同意（preview 時只回對方是誰）；DELETE 中斷。
@@ -150,12 +150,12 @@ async function aiConnectionApi(request, env, url, method, account) {
 // ---- /mcp ----
 // 每項工具需要的功能權限；'staff' 為全體幹部，'super' 為超級管理員。底層寫入仍會再驗一次。
 // account_manage 依站主決定僅開放超級管理員；既有 manageAccounts 再驗權、版本並保留稽核。
-const aiToolAccess = { site_query: ['staff'], content_manage: ['administration'], shared_manage: ['staff'], member_manage: ['member_management', 'dispatch'], dispatch_manage: ['dispatch'], dispatch_import: ['dispatch'],
+const aiToolAccess = { site_query: ['staff'], my_query: ['staff'], content_manage: ['administration'], shared_manage: ['staff'], member_manage: ['member_management', 'dispatch'], dispatch_manage: ['dispatch'], dispatch_import: ['dispatch'],
   account_query: ['super'], account_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['staff'], fee_manage: ['finance'],
   training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], translation_manage: ['administration', 'activity', 'race', 'officer'], site_export: ['super'] };
 // 同一個工具裡各區段的權限不同時列在這裡，只給本人看得到的 section。
 const aiQueryAccess = {
-  site_query: { overview: ['staff'], calendar: ['staff'], members: ['staff'], notices: ['staff'], cameras: ['administration'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'], translations: aiToolAccess.translation_manage, notice_categories: ['administration'], marquee: ['staff'], breakfast: ['staff'], activities: ['staff'], weather: ['staff'] },
+  site_query: { overview: ['staff'], calendar: ['staff'], members: ['staff'], notices: ['staff'], cameras: ['staff'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'], translations: aiToolAccess.translation_manage, notice_categories: ['administration'], marquee: ['staff'], breakfast: ['staff'], activities: ['staff'], weather: ['staff'] },
   fee_query: { status: ['staff'], items: ['finance'], entries: ['finance'], methods: ['finance'], seasons: ['finance'] },
   training_query: { seasons: ['training', 'dispatch'], season: ['training', 'dispatch'], day: ['training', 'dispatch'], attendance: ['training'], stats: ['training'], preview_days: ['training'] },
 };
@@ -201,7 +201,7 @@ async function aiMcp(request, env, url) {
   const wanted = params._meta?.['io.modelcontextprotocol/protocolVersion'] ?? request.headers.get('MCP-Protocol-Version');
   if (wanted && !aiVersions.includes(wanted) && input.method !== 'initialize') return fail(-32022, 'Unsupported protocol version', 400, { supported: aiVersions, requested: wanted });
   const serverInfo = { name: '彩虹重擊', version: '1.3.0' };
-  const instructions = mcpRules.replaceAll('站主', '使用者');
+  const instructions = (mcpRules + mcpPrivacy).replaceAll('站主', '使用者');
   const cached = { ttlMs: 60000, cacheScope: 'private' };
   if (input.method === 'initialize') return reply({ protocolVersion: aiVersions.slice(1).includes(params.protocolVersion) ? params.protocolVersion : aiVersions[1], capabilities: { tools: {} }, serverInfo, instructions });
   if (input.method === 'server/discover') return reply({ supportedVersions: aiVersions, capabilities: { tools: {} }, instructions, ...cached, _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo } });

@@ -19,7 +19,7 @@
     const values = Object.fromEntries(new URLSearchParams(query));
     const { client_name, host } = await api('', 'POST', { ...values, preview: true });
     card(`<h2>${t('connect.ask', { name: esc(client_name) })}</h2><p>${t('connect.goes_to')}<br><strong>${esc(host)}</strong></p>
-<ul class="connect-list"><li>${t('connect.can')}</li><li>${t('connect.acts_as_you')}</li><li>${t('connect.data_leaves')}</li></ul><p><strong>${t('connect.only_if_you')}</strong></p>
+<ul class="connect-list"><li>${t('connect.can')}</li><li>${t('connect.acts_as_you')}</li><li>${t('connect.data_leaves')}</li><li>${t('connect.private_data')}</li></ul><p><strong>${t('connect.only_if_you')}</strong></p>
 <p data-status role="alert"></p><div class="admin-actions"><button type="button" data-allow>${t('connect.allow')}</button><button type="button" class="subtle" data-deny>${t('connect.deny')}</button></div>`);
     const buttons = root.querySelectorAll('button');
     const answer = async deny => {
@@ -44,10 +44,10 @@
     const { endpoint, muse_client_id: museId, tries, connections } = await api('');
     const texts = { endpoint, invite: museInvite, museId, prompt: t('connect.muse_prompt', { url: endpoint, id: museId }) };
     // 範例句，一行一句，點了就複製。第一句所有幹部都能用；其他依權限，一類一段。
-    const examples = { basic: [t('connect.for_basic'), t('connect.try_basic')], staff: [t('connect.for_staff'), t('connect.try_staff')], coach: [t('connect.for_coach'), t('connect.try_coach')], notice: [t('connect.for_notice'), t('connect.try_notice')], activity: [t('connect.for_activity'), t('connect.try_activity')],
+    const examples = { basic: [t('connect.for_basic'), t('connect.try_basic')], staff: [t('connect.for_staff'), t('connect.try_staff')], mine: [t('connect.for_mine'), t('connect.try_mine')], coach: [t('connect.for_coach'), t('connect.try_coach')], notice: [t('connect.for_notice'), t('connect.try_notice')], activity: [t('connect.for_activity'), t('connect.try_activity')],
       race: [t('connect.for_race'), t('connect.try_race')], finance: [t('connect.for_finance'), t('connect.try_finance')] };
     const lines = key => examples[key][1].split('\n').map((line, index) => { texts[key + index] = line; return `<button type="button" class="subtle" data-copy="${key + index}"><span>${esc(line)}</span><small data-copy-label aria-live="polite">${t('connect.tap_copy')}</small></button>`; }).join('');
-    const example = key => `<details class="member-part"${tries.length === 1 ? ' open' : ''}><summary><h3>${examples[key][0]}</h3></summary><div>${lines(key)}</div></details>`;
+    const example = key => `<details class="member-part"${tries.length === 2 ? ' open' : ''}><summary><h3>${examples[key][0]}</h3></summary><div>${lines(key)}</div></details>`;
     // 要複製的東西直接放在用到的那一步。
     const copy = (key, label, style = '') => `<span class="connect-copy"><button type="button" class="${style}" data-copy="${key}">${label}</button></span>`;
     const url = `<code class="connect-code">${esc(endpoint)}</code>` + copy('endpoint', t('connect.copy'));
@@ -59,6 +59,7 @@ ${guide('ChatGPT', t('connect.chatgpt_note'), steps(t('connect.chatgpt_steps', {
 ${guide('Muse', t('connect.muse_note'), steps(t('connect.muse_steps', { code: museInvite, invite: copy('invite', t('connect.muse_copy_invite'), 'subtle'), prompt: copy('prompt', t('connect.muse_copy_prompt')), id: copy('museId', t('connect.muse_copy_id')) })) + shot('muse', 720, 980, t('connect.muse_shot')))}
 ${guide('Gemini', t('connect.gemini_note'), `<p>${t('connect.gemini_text')}</p>`)}</section>`;
     const uses = `<section class="admin-card connect-try"><h2>${t('connect.try')}</h2><p>${t('connect.try_note')}</p><h3>${examples.basic[0]}</h3>${lines('basic')}${tries.map(example).join('')}</section>
+<section class="admin-card"><h2>${t('connect.private_title')}</h2><p>${t('connect.private_data')}</p></section>
 <section class="admin-card"><h2>${t('connect.images')}</h2><ul class="connect-list">${t('connect.images_text').split('\n').map(line => `<li>${line}</li>`).join('')}</ul></section>`;
     // 已經連好的人先看到自己的連線和範例句，連接步驟放最後。
     root.innerHTML = connections.length ? mine + uses + how : how + uses;

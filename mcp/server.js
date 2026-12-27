@@ -21,7 +21,7 @@ async function siteMcp(request, env) {
   // 保留本機合成測試使用的舊工具契約。
   if (input.method === 'server/discover') return mcpResult(id, { supportedVersions: [mcpProtocol], capabilities: { tools: {} } });
   if (input.method === 'initialize') return mcpResult(id, { protocolVersion: mcpProtocol, capabilities: { tools: {} },
-    serverInfo: { name: '彩虹重擊', version: '1.3.0' }, instructions: mcpRules });
+    serverInfo: { name: '彩虹重擊', version: '1.3.0' }, instructions: mcpRules + mcpPrivacy });
   if (input.method === 'notifications/initialized') return new Response(null, { status: 202 });
   if (input.method === 'tools/list') return mcpResult(id, { tools: siteMcpTools });
   if (input.method !== 'tools/call') return mcpError(id, -32601, '不支援此 MCP 方法。');
@@ -62,6 +62,7 @@ function mcpRequireVersion(record) {
 async function callSiteTool(name, args, env, actor = siteMcpActor) {
   switch (name) {
     case 'site_query': return siteMcpQuery(env, args, actor);
+    case 'my_query': return siteMcpSelfQuery(env, args, actor);
     case 'content_manage': return siteMcpContent(env, args, actor);
     case 'shared_manage': return siteMcpShared(env.DB, args, actor);
     case 'member_manage': return siteMcpMembers(env, args.items, actor);
@@ -215,6 +216,10 @@ async function siteMcpQuery(env, args, actor) {
   if (section === 'notices' && !can(actor, 'administration')) return siteMcpMemberNotices(db, args, actor);
   if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
     [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));
+  if (section === 'cameras' && !can(actor, 'administration')) {
+    requireValue(args.status !== 'inactive', 403, '需要行政權限才能查停用的攝影機。');
+    return mcpPage((await cameraList(env, true)).filter(camera => (!args.id || camera.id === args.id) && mcpHasName([camera.name, camera.location, camera.source_code].join(' '), args.name)), args);
+  }
   if (section === 'cameras') {
     await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
     return mcpRows(db, { select:'SELECT id,' + cameraFields + ',version FROM river_cameras', order:'sort_order,id' }, args,

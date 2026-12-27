@@ -86,6 +86,7 @@
     "mcp/schema.js",
     "mcp/server.js",
     "mcp/schedule.js",
+    "mcp/self.js",
     "mcp/translation.js",
     "mcp/connect.js",
     "mcp/connect-page.js",
