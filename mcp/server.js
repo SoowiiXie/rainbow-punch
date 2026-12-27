@@ -341,7 +341,7 @@ async function siteMcpAccounts(db, args) {
 
 async function siteMcpAccountWrite(db, args, actor) {
   const { action, id, generatePassword, password, ...fields } = args;
-  mcpFields(args, { create:['username','position','role','active','password','generatePassword'], update:['id','version','username','position','role','active'], reset:['id','version','password','generatePassword'] }[action]);
+  mcpFields(args, { create:['username','position','role','permissions','active','password','generatePassword'], update:['id','version','username','position','role','permissions','active'], reset:['id','version','password','generatePassword'] }[action]);
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，更新或重設須有 id。');
   mcpRequireVersion(args);
   const credentialsNeeded = action !== 'update';
@@ -350,7 +350,8 @@ async function siteMcpAccountWrite(db, args, actor) {
   const initial = generatePassword ? random(12) : password;
   const body = { ...fields, password:initial };
   const result = await mcpResponse(await manageAccounts(db, action === 'update' ? 'PATCH' : 'POST', id, action === 'reset', actor, body));
-  return { ...result, ...(generatePassword ? { temporaryPassword:initial, mustChange:true } : {}) };
+  const saved = await sql(db, 'SELECT ' + accountAccessFields + ' FROM accounts a WHERE a.id=?', id ?? result.id).first();
+  return { ...result, role: saved.role, permissions: permissionsOf(saved), ...(generatePassword ? { temporaryPassword:initial, mustChange:true } : {}) };
 }
 
 async function siteMcpExport(env, args, actor) {

@@ -126,6 +126,21 @@ assert.equal((await callTool('boss','account_manage',{action:'update',id:created
 const resetAccount = await callTool('boss','account_manage',{action:'reset',id:createdId,version:2,generatePassword:true});
 assert.ok(!resetAccount.failed && resetAccount.data.temporaryPassword);
 assert.equal(row('SELECT version FROM accounts WHERE id=?',createdId).version,3);
+// 功能權限：升為一般幹部時一起勾、整份取代、超管不需要勾、選項錯誤與非超管都不行。
+const grant = (version, args) => callTool('boss', 'account_manage', { action: 'update', id: idOf('member'), version, ...args });
+const memberVersion = row('SELECT version FROM accounts WHERE id=?', idOf('member')).version;
+const every = ['dispatch', 'training', 'race', 'activity', 'finance', 'administration', 'feedback', 'member_management'];
+const promoted = (await grant(memberVersion, { role: 'admin', position: '合成隊長', permissions: every })).data;
+assert.deepEqual([promoted.role, [...promoted.permissions].sort()], ['admin', [...every].sort()]);
+assert.equal((await callTool('boss', 'account_query', { id: idOf('member') })).data.items[0].permissions.length, 8);
+assert.deepEqual((await grant(memberVersion + 1, { permissions: ['finance'] })).data.permissions, ['finance']);
+assert.deepEqual((await grant(memberVersion + 2, { position: '合成財務' })).data.permissions, ['finance'], '沒提到權限時不變');
+assert.equal((await grant(memberVersion + 2, { permissions: [] })).data.status, 409);
+assert.ok((await grant(memberVersion + 3, { permissions: ['unknown'] })).failed);
+assert.ok((await grant(memberVersion + 3, { role: 'super', permissions: ['finance'] })).failed);
+assert.match((await callTool('admin', 'account_manage', { action: 'update', id: idOf('member'), version: memberVersion + 3, permissions: every })).denied, /沒有使用這項工具的權限/);
+assert.ok(row("SELECT count(*) n FROM audit_log WHERE action='account.permissions_changed' AND actor='user-boss'").n >= 2);
+db.exec(`UPDATE accounts SET role='member' WHERE id='${idOf('member')}'; DELETE FROM account_roles WHERE account_id='${idOf('member')}'`);
 assert.ok(!(await callTool('boss','account_manage',{action:'update',id:createdId,version:3,active:false})).failed);
 assert.equal(row('SELECT active FROM accounts WHERE id=?',createdId).active,0);
 assert.equal(row("SELECT count(*) n FROM audit_log WHERE actor='user-boss' AND action='account.password_reset' AND target='synthetic-ai-account'").n,1);

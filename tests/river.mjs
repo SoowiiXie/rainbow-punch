@@ -213,4 +213,4 @@ assert.equal(bundle[1].resource.mimeType, 'application/json');
 assert.doesNotMatch(bundle[1].resource.text, /password_hash|token_hash|aBc4|pbkdf2|SYNTHETIC_/);
 const audited = await mcp('site_export', { action:'audit', event:'account.username_changed', actor:'site-mcp' });
 assert.equal(audited.items[0].target, 'mcp-test-old → mcp-test-new');
-console.log('通過：MCP 12 項工具清單及既有操作、無權限拒絕、公告及攝影機、排船與歷史、帳號改名、八字元重設、舊 Session 失效、JSON 與紀錄。');
+console.log('通過：MCP 工具清單及既有操作、無權限拒絕、公告及攝影機、排船與歷史、帳號改名、八字元重設、舊 Session 失效、JSON 與紀錄。');
