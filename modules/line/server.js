@@ -284,7 +284,7 @@ function lineBreakfast() {
         .map(action => ({ type: 'button', style: 'secondary', height: 'sm', flex: 1, adjustMode: 'shrink-to-fit', action })) }] } } }];
 }
 
-// 說明：Flex 輪播三張卡片（一般功能／用 LINE 註冊／隊員專屬功能），每項「指令範例＋簡短用途」。
+// 說明：Flex 輪播三張卡片（一般功能／用 LINE 註冊／個人資料在網站），每項「指令範例＋簡短用途」。
 // 只列主要操作；別名、空格規則等細節不放。指令本身以 lineCommand() 為準，改指令時請同步更新這裡。
 const lineHelpRainbow = ['#e5484d', '#f5a524', '#f2d43d', '#3da66a', '#3b82f6', '#8b5cf6'];
 const lineHelpItem = (command, purpose) => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: 'lg', contents: [
@@ -302,7 +302,7 @@ const lineHelpBubble = (step, title, accent, contents, footer) => ({ type: 'bubb
   body: { type: 'box', layout: 'vertical', paddingAll: 'lg', contents },
   ...(footer ? { footer } : {}) });
 
-const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明：一般功能、用 LINE 註冊、隊員專屬功能', contents: { type: 'carousel', contents: [
+const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明：一般功能、用 LINE 註冊、個人資料在網站', contents: { type: 'carousel', contents: [
   lineHelpBubble(1, '一般功能', '#e8590c', [
     lineHelpItem('公告', '最新公告；私訊我時，也會列出你看得到的隊內公告'),
     lineHelpItem('天氣', '練習地點天氣與河道監控'),
@@ -313,20 +313,11 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明
     lineHelpItem('② 使用 LINE 登入或註冊', '第一次使用時設定帳號密碼並填基本資料'),
     lineHelpItem('我的綁定', '查看是否已完成'),
     lineHelpNote('只需要註冊一次，完成後 Bot 就認得你，不用再傳「綁定 編號 暱稱」。解除或更換 LINE 請聯絡超級管理員。')], lineHelpLinks([['隊員首頁', lineSite('/home')]])),
-  lineHelpBubble(3, '隊員專屬功能', '#1971c2', [
-    lineHelpItem('我的資料', '編號、暱稱、體重與槳側'),
-    lineHelpItem('我的繳費', '應繳項目與繳費狀態'),
-    lineHelpItem('我的練習', '下一次練習與填寫的意願'),
-    lineHelpItem('我的排船', '已公布的船次與自己的座位（也可說「我的船次」）'),
-    lineHelpItem('我的活動', '已報名與還沒回覆的活動'),
-    lineHelpItem('我的行事曆', '未來兩週的練習、船次與活動'),
-    lineHelpItem('我的出席', '本季出席率'),
-    lineHelpItem('我的賽事', '參加的賽事與尚缺資料'),
-    lineHelpItem('我的提醒', '練習意願、待繳款項與賽事缺件一次看'),
-    lineHelpItem('改體重 65', '修改體重'),
-    lineHelpItem('改槳側 左', '修改槳側（左、右、均可）'),
-    lineHelpItem('改暱稱 新暱稱', '修改暱稱'),
-    lineHelpNote('需先用 LINE 註冊網站帳號，並在私人聊天使用。訓練幹部的群組點名請傳「點名說明」。')], lineHelpLinks([['我的資料', lineSite('/members')], ['補件', lineSite('/race-entry')]])),
+  lineHelpBubble(3, '個人資料在網站', '#1971c2', [
+    lineHelpItem('隊員首頁', '提醒、練習、船次、活動與行事曆'),
+    lineHelpItem('我的資料', '更新暱稱、體重、槳側與賽務資料'),
+    lineHelpItem('我的繳費', '應繳項目與登記'),
+    lineHelpNote('點下面的按鈕，用 LINE 登入就能看。訓練幹部的群組點名請傳「點名說明」。')], lineHelpLinks([['我的資料', lineSite('/members')], ['我的繳費', lineSite('/fees')]])),
 ] } }];
 
 // 指令與參數之間通常要空一格；沒空格時，只有參數形式明確（日期、數字等）才接受，避免群組閒聊被誤觸發。

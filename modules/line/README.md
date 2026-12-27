@@ -1,10 +1,19 @@
 # LINE Bot 歐噴槳
 
-> 查詢縮減計畫已記錄但先不做，等阿水通知（只減少隊員查詢、群組點名保留、圖文選單同時換），見 [docs/v2-handoff.md](../../docs/v2-handoff.md)。不要自行縮減指令或做公告推播。
+> 查詢縮減進行中（阿水 2026/12/27 同意）：個人查詢與修改改到網站，群組點名保留。第一批已完成：說明卡片不再列這些指令，但指令仍可用。**阿水通知圖文選單已換好後**，才做第二批：刪掉「我的資料、改體重／槳側／暱稱、排船、我的船次／繳費／賽事／補件／練習／活動／出席／行事曆／提醒」，私訊傳舊指令只回「請到網站查看」與連結，群組不回應。不做公告推播。
 
 - server.js：Webhook 簽章、指令分派、Flex 訊息與查詢；/line/webhook。personal.js：練習、活動、出席、行事曆的私訊摘要；attendance.js：群組點名與群組設定。只用 Reply API 被動回覆，不推播；群組一般聊天不插話。
 - LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN 由 Cloudflare Secrets 提供，不放 GitHub。
-- 圖文選單六格：公告、排船、天氣、隊員、我的繳費、說明；圖檔 docs/assets/open-paddle-rich-menu.jpg，動作文字在 LINE 後台設定，現有指令全部相容。
+- 圖文選單：圖檔 [open-paddle-rich-menu.jpg](../../docs/assets/open-paddle-rich-menu.jpg)，動作由阿水在 LINE 後台設定，由左至右、由上至下：
+
+  | 格 | 類型 | 內容 |
+  |---|---|---|
+  | 公告 | 文字 | `公告` |
+  | 排船 | 連結 | `https://rainbow-punch.e64009117.workers.dev/dispatch` |
+  | 天氣 | 文字 | `天氣` |
+  | 隊員首頁 | 連結 | `https://rainbow-punch.e64009117.workers.dev/home` |
+  | 抽早餐 | 文字 | `抽早餐` |
+  | 說明 | 文字 | `說明` |
 
 ## 身分（2.0 第五階段）
 

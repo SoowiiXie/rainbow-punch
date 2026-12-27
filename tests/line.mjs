@@ -248,7 +248,9 @@ for (const word of ['說明', 'help', '指令']) {
   const help = JSON.stringify(message);
   assert.ok(help.length < 50000);
   assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
-  for (const key of ['我的船次', '公告', '天氣', '只需要註冊一次', '/home', '/members', '/race-entry', '我的資料', '我的繳費', '我的賽事', '我的提醒', '我的綁定', '改體重', '改槳側', '改暱稱']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '只需要註冊一次', '/home', '/members', '/fees']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  // 個人查詢與修改改到網站，說明不再教這些指令
+  for (const key of ['我的船次', '我的排船', '我的賽事', '我的補件', '我的練習', '我的活動', '我的出席', '我的行事曆', '我的提醒', '改體重', '改槳側', '改暱稱']) assert.ok(!help.includes(key), word + ' 說明不含 ' + key);
 }
 
 // 抽早餐：群組與私訊都能用，不需要帳號，不碰資料庫
@@ -433,5 +435,4 @@ db.exec("DELETE FROM account_line_logins WHERE line_sub='U-moved'");
 assert.match((await as('我的資料', { type: 'user', userId: 'U-moved' }))[0].text, /還不認得你/);
 assert.equal(profileCalls.length, 0, '不再另外呼叫 LINE Profile API');
 assert.ok(sent.every(({ url }) => url === 'https://api.line.me/v2/bot/message/reply'), '只使用免費的 Reply API');
-assert.ok(JSON.stringify((await as('說明', u1))[0]).includes('我的繳費'), '說明包含我的繳費');
 console.log('LINE webhook tests passed');
