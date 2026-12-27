@@ -80,6 +80,7 @@
     "modules/members/public.js",
     "modules/dispatch/sheets.js",
     "modules/river/conditions.js",
+    "modules/river/forecast.js",
     "modules/river/server.js",
     "modules/export/server.js",
     "mcp/schema.js",

@@ -161,6 +161,54 @@ const mcpActivityView = activity => ({ id: activity.id, kind: activity.collect ?
   registration_opens_at: mcpLocalTime(activity.registration_opens_at), registration_closes_at: mcpLocalTime(activity.registration_closes_at), modification_closes_at: mcpLocalTime(activity.modification_closes_at), auto_notify: Boolean(activity.auto_notify_from), fee: activity.fee });
 const mcpActivityResult = ({ activity, orders, members }) => ({ activity: { ...mcpActivityView(activity), description: activity.description }, counts: { joined: members.filter(member => member.status === 'joined').length, declined: members.filter(member => member.status === 'declined').length }, ...(orders ? { orders } : {}) });
 
+// 全體幹部：與本人在 /activities 看到的相同，不含草稿、報名人數與別人的報名。
+async function siteMcpMemberActivities(db, args, actor) {
+  const { id, name, from, to } = args;
+  const linked = Boolean(actor.member_id);
+  const found = (await memberActivities(db, actor.member_id ?? null)).filter(activity => (!id || activity.id === id) && mcpHasName(activity.title, name) &&
+    (!from || (activity.end_date ?? activity.list_date ?? from) >= from) && (!to || (activity.list_date ?? to) <= to));
+  return { today: taipeiToday(timestamp()), ...(linked ? {} : { note: '這個帳號沒有連結隊員主檔，只能看活動，沒有本人的報名狀態。' }),
+    ...mcpPage(found.map(activity => ({ ...mcpPick(activity, ['id', 'title', 'state', 'category', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'list_date', 'ended', 'fee']), kind: activity.collect ? 'order' : activity.kind,
+      registration_opens_at: mcpLocalTime(activity.registration_opens_at), registration_closes_at: mcpLocalTime(activity.registration_closes_at), modification_closes_at: mcpLocalTime(activity.modification_closes_at),
+      ...(linked ? { my_registration: activity.my_status ?? 'none', my_fee: activity.my_fee } : {}), ...(id ? { description: activity.description } : {}) })), args) };
+}
+
+// 練習日天氣，規則與隊員首頁相同：時段取自本人已公布的船（有排船權限時為當天全部場次），還沒有時段就看全天；地點比對不到就不猜。
+async function siteMcpPracticeWeather(env, args, actor) {
+  mcpNeed(args, 'date');
+  const { date } = args;
+  requireValue(dateOk(date), 400, '日期格式錯誤，請用 YYYY-MM-DD。');
+  const today = taipeiToday(timestamp());
+  const unavailable = reason => ({ date, unavailable: reason });
+  if (date < today) return unavailable('這天已經過了，只能查今天以後的預報。');
+  const last = dateAdd(today, homeForecastDays);
+  if (date > last) return unavailable('超出預報範圍，目前最遠查得到 ' + last + '。');
+  const db = env.DB;
+  const memberId = actor.member_id ?? null;
+  const [day] = await memberTrainingDays(db, memberId, date, date);
+  if (day?.status === 'cancelled') return unavailable('這天的練習已取消。');
+  const boats = memberId ? await memberPublications(db, memberId, date, date) : [];
+  const practices = can(actor, 'dispatch') ? (await sql(db, 'SELECT venue,starts,ends FROM dispatch_practices WHERE date=? ORDER BY starts,id', date).all()).results : [];
+  const timed = [...practices, ...boats.filter(boat => !boat.cancelled).map(({ practice }) => practice)].map(({ venue, starts, ends }) => ({ venue, starts, ends }));
+  const sessions = [...new Map(timed.map(session => [JSON.stringify(session), session])).values()];
+  if (!sessions.length && !day) return unavailable('這天沒有練習日。');
+  if (!sessions.length) sessions.push({ venue: day.venue, starts: null, ends: null });
+  return { date, sessions: await Promise.all(sessions.map(async session => {
+    const { venue, starts, ends } = session;
+    const base = { ...session, period: starts ? '練習時段' : '全天（練習時段還沒公布給你）' };
+    const place = await riverForecastPlace(env, venue);
+    if (!place) return { ...base, unavailable: venue ? '練習地點「' + venue + '」對不上有氣象資料的地點。' : '這天還沒有填練習地點，不知道要查哪裡。' };
+    try {
+      const forecast = await riverDayForecast(place, date, starts, ends);
+      if (!forecast) return { ...base, unavailable: '氣象服務目前沒有這天的預報。' };
+      return { ...base, weather: String(forecast.description), temperature: forecast.temperature, rain_percent: forecast.rain, gust_kmh: forecast.gust };
+    } catch (error) {
+      console.error('Practice forecast failed', error?.name, error?.message);
+      return { ...base, unavailable: '氣象服務暫時沒有回應，請稍後再試。' };
+    }
+  })), source: 'Open-Meteo（https://open-meteo.com/）', note: '氣象為附近地區的模型估計，實際下水以現場與隊伍判斷為準。' };
+}
+
 async function siteMcpActivityQuery(env, args, actor) {
   const { section, activity_id, q = '', status, registration, limit = 20, offset = 0 } = args;
   mcpFields(args, { activities: ['q', 'status', 'limit', 'offset'], activity: ['activity_id', 'registration'], categories: [] }[section]);

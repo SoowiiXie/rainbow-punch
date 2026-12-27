@@ -1,4 +1,4 @@
-// 指定日期的簡要預報：隊員首頁的下一次練習使用。來源與河道監控頁相同（Open-Meteo），只查一個地點、一天，不定時更新。
+// 指定日期的簡要預報：隊員首頁的下一次練習（瀏覽器）與 AI 工具的練習天氣（伺服器）使用。來源與河道監控頁相同（Open-Meteo），只查一個地點、一天，不定時更新。
 // 有起訖時間時取該時段，否則取全天。查不到或超出預報範圍時回傳 null。
 async function riverDayForecast({ latitude, longitude }, date, starts = null, ends = null) {
   const url = new URL('https://api.open-meteo.com/v1/forecast');

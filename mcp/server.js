@@ -150,7 +150,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -166,6 +166,21 @@ async function siteMcpCalendar(env, args, actor) {
   const { today, incomplete, entries } = await mcpResponse(await calendarApi(new Request(url), env, url, 'GET', actor));
   return { today, incomplete, items: entries.map(entry => ({ type: entry.source, date: entry.date, ...(entry.endDate !== entry.date ? { end_date: entry.endDate } : {}), starts: entry.startsAt, ends: entry.endsAt,
     title: entry.title, location: entry.location, status: entry.status, ...(entry.intention ? { my_response: entry.intention.response ?? 'none', closes_at: mcpLocalTime(entry.intention.closes_at) } : {}), ...(entry.attendance ? { my_attendance: entry.attendance } : {}) })) };
+}
+
+// 網站上已經整理好的清單：依條件篩選後分頁。
+function mcpPage(rows, { limit = 20, offset = 0 }) {
+  return { items: rows.slice(offset, offset + limit), nextOffset: rows.length > offset + limit ? offset + limit : null };
+}
+const mcpHasName = (text, name) => !name || text.toLowerCase().includes(name.toLowerCase());
+
+// 沒有行政權限的幹部：與本人在 /notices 看到的相同（同 visibleNotices 的可見範圍，另含已結束的），不含隱藏與還沒到發布日的。
+async function siteMcpMemberNotices(db, args, actor) {
+  const { id, name, status, from, to } = args;
+  requireValue(status !== 'hidden', 403, '需要行政權限才能查隱藏的公告。');
+  const { notices } = await mcpResponse(await memberNoticeApi(db, actor));
+  return mcpPage(notices.filter(notice => (!id || notice.id === id) && mcpHasName(notice.title, name) && (!from || notice.publish_date >= from) && (!to || notice.publish_date <= to))
+    .map(notice => ({ ...notice, pinned: Boolean(notice.pinned) })), args);
 }
 
 async function siteMcpQuery(env, args, actor) {
@@ -195,6 +210,9 @@ async function siteMcpQuery(env, args, actor) {
   if (section === 'notice_categories') return mcpResponse(await noticeCategoryApi(db, 'GET', undefined, undefined, actor));
   if (section === 'marquee') return mcpResponse(await staffMarquee(null, db, 'GET', actor));
   if (section === 'breakfast') return { items: (await breakfastList(db)).map(mcpBreakfast) };
+  if (section === 'activities') return siteMcpMemberActivities(db, args, actor);
+  if (section === 'weather') return siteMcpPracticeWeather(env, args, actor);
+  if (section === 'notices' && !can(actor, 'administration')) return siteMcpMemberNotices(db, args, actor);
   if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
     [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));
   if (section === 'cameras') {

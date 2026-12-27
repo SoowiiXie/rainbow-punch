@@ -155,7 +155,7 @@ const aiToolAccess = { site_query: ['staff'], content_manage: ['administration']
   training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], translation_manage: ['administration', 'activity', 'race', 'officer'], site_export: ['super'] };
 // 同一個工具裡各區段的權限不同時列在這裡，只給本人看得到的 section。
 const aiQueryAccess = {
-  site_query: { overview: ['staff'], calendar: ['staff'], members: ['staff'], notices: ['administration'], cameras: ['administration'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'], translations: aiToolAccess.translation_manage, notice_categories: ['administration'], marquee: ['staff'], breakfast: ['staff'] },
+  site_query: { overview: ['staff'], calendar: ['staff'], members: ['staff'], notices: ['staff'], cameras: ['administration'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'], translations: aiToolAccess.translation_manage, notice_categories: ['administration'], marquee: ['staff'], breakfast: ['staff'], activities: ['staff'], weather: ['staff'] },
   fee_query: { status: ['staff'], items: ['finance'], entries: ['finance'], methods: ['finance'], seasons: ['finance'] },
   training_query: { seasons: ['training', 'dispatch'], season: ['training', 'dispatch'], day: ['training', 'dispatch'], attendance: ['training'], stats: ['training'], preview_days: ['training'] },
 };

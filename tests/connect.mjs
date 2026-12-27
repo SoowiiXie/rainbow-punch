@@ -104,11 +104,11 @@ for (const [name, tools] of Object.entries(expected)) {
   assert.doesNotMatch(JSON.stringify(list), /站主/);
 }
 const sections = async (name, tool) => (await names(name)).find(item => item.name === tool).inputSchema.properties.section.enum;
-assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'members', 'marquee', 'breakfast'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast']]);
+assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'notices', 'members', 'marquee', 'breakfast', 'activities', 'weather'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast', 'activities', 'weather']]);
 assert.equal((await sections('money', 'fee_query')).length, 5);
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
-for (const section of ['settings', 'notices', 'boats']) assert.ok((await callTool('plain', 'site_query', { section })).failed, section);
+for (const section of ['settings', 'cameras', 'boats']) assert.ok((await callTool('plain', 'site_query', { section })).failed, section);
 for (const [name, tool, args] of [['plain', 'fee_manage', { action: 'create_item', name: 'x', default_amount: 1 }], ['coach', 'content_manage', { kind: 'notice', action: 'delete', id: 'x' }], ['money', 'site_export', { action: 'download' }], ['admin', 'account_manage', { action: 'reset', id: idOf('money'), version: 1, generatePassword: true }]]) assert.match((await callTool(name, tool, args)).denied, /沒有使用這項工具的權限/, name + tool);
 for (const name of ['coach','money','plain','officer']) assert.match((await callTool(name, 'account_manage', {action:'create', username:'forbidden',role:'super',generatePassword:true})).denied,/沒有使用這項工具的權限/);
 assert.equal(row("SELECT count(*) n FROM accounts WHERE username='forbidden'").n,0);
@@ -428,6 +428,68 @@ await fails('plain', 'shared_manage', { action: 'remove_breakfast', name: '不�
 await fails('plain', 'shared_manage', { action: 'set_marquee', text: 'x', name: 'x' }, 400);
 await ok('plain', 'shared_manage', { action: 'remove_breakfast', name: '合成早餐' });
 assert.equal((await shops()).length, before);
+
+// ---- 隊員在網站看得到的，全體幹部都查得到；沒有權限的看不到隱藏、排程、草稿與名單 ----
+for (const [title, extra] of [['合成隱藏公告', { visible: false }], ['合成排程公告', { publish_date: day(5) }], ['合成過期公告', { publish_date: day(-5), end_date: day(-1) }]]) await ok('admin', 'content_manage', { kind: 'notice', action: 'create', fields: { ...post, title, ...extra }, notify: false });
+const board = async (name, args = {}) => (await ok(name, 'site_query', { section: 'notices', limit: 100, ...args })).items;
+const seen = await board('plain');
+assert.deepEqual(seen.map(item => item.title).sort(), (await site('plain', '/api/me/notices')).notices.map(item => item.title).sort(), '與本人在網站看到的相同');
+assert.ok(seen.some(item => item.title === '合成元旦公告') && seen.find(item => item.title === '合成過期公告').ended);
+assert.doesNotMatch(JSON.stringify(seen), /合成隱藏公告|合成排程公告/);
+const hiddenNotice = (await board('admin', { name: '合成隱藏' }))[0];
+assert.equal(hiddenNotice.visible, false, '行政權限維持現狀');
+assert.equal((await board('admin', { name: '合成排程' })).length, 1);
+assert.deepEqual([await board('plain', { id: hiddenNotice.id }), await board('plain', { name: '合成隱藏' })], [[], []], '指定編號或名稱也查不到');
+await fails('plain', 'site_query', { section: 'notices', status: 'hidden' }, 403);
+const paged = await ok('plain', 'site_query', { section: 'notices', limit: 1 });
+assert.deepEqual([paged.items.length, paged.nextOffset], [1, 1]);
+
+const secret = (await ok('fun', 'activity_manage', { action: 'create', kind: 'general', title: '合成未公布活動' })).activity;
+db.exec(`UPDATE accounts SET member_id='m2' WHERE id='${idOf('money')}'`);
+const outings = async (name, args = {}) => ok(name, 'site_query', { section: 'activities', limit: 100, ...args });
+for (const name of ['plain', 'money', 'fun']) {
+  const text = JSON.stringify(await outings(name));
+  assert.match(text, /合成改名聚餐/);
+  assert.doesNotMatch(text, /合成未公布活動|合成甲|合成丙|member_id|joined_count|"members"/, name + ' 不含草稿與別人的報名');
+}
+assert.deepEqual((await outings('plain', { id: secret.id })).items, []);
+const group = (await outings('money', { id: shop.id })).items[0];
+assert.deepEqual([group.kind, group.my_registration, group.my_fee.amount, group.registration_closes_at, group.fee.items[0].amount], ['order', 'joined', 600, day(15) + 'T12:00', 300]);
+assert.equal((await outings('money', { name: '改名聚餐' })).items[0].my_registration, 'none');
+const unlinked = await outings('plain', { name: '改名聚餐' });
+assert.ok(unlinked.note && !('my_registration' in unlinked.items[0]) && !('description' in unlinked.items[0]), '沒連結主檔就說明，不說成沒報名');
+await fails('plain', 'activity_query', { section: 'activity', activity_id });
+await ok('fun', 'activity_manage', { action: 'delete_draft', activity_id: secret.id, version: secret.version });
+
+db.exec("INSERT INTO river_cameras(id,location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active) VALUES ('pb048','合成百齡','合成攝影機','','','','','','','','pending',1,1)");
+const seasonVersion = () => row('SELECT version FROM seasons WHERE id=?', season_id).version;
+for (const [dates, venue] of [[[day(3), day(6)], '合成百齡碼頭'], [[day(4)], '合成外地']]) await ok('coach', 'training_manage', { action: 'add_days', season_id, version: seasonVersion(), dates, venue, notify: false });
+await ok('coach', 'training_manage', { action: 'update_days', dates: [day(6)], change: { status: 'cancelled' }, notify: false });
+assert.ok(!(await ok('coach', 'dispatch_manage', { items: [{ action: 'savePractice', fields: { date: day(3), venue: '合成百齡碼頭', starts: '09:00', ends: '10:30' } }] })).results[0].error);
+const asked = [];
+let weatherOk = true;
+const realFetch = globalThis.fetch;
+globalThis.fetch = async url => {
+  const query = new URL(url).searchParams; asked.push(query);
+  const time = Array.from({ length: 24 }, (_, hour) => query.get('start_date') + 'T' + String(hour).padStart(2, '0') + ':00');
+  return { ok: weatherOk, json: async () => query.has('hourly') ? { hourly: { time, weather_code: time.map((_, hour) => hour === 10 ? 61 : 1), temperature_2m: time.map(() => 18), precipitation_probability: time.map((_, hour) => hour), wind_gusts_10m: time.map((_, hour) => hour * 2) } }
+    : { daily: { weather_code: [3], temperature_2m_min: [14], temperature_2m_max: [20], precipitation_probability_max: [40], wind_gusts_10m_max: [30] } } };
+};
+const weather = (name, date) => ok(name, 'site_query', { section: 'weather', date });
+const wet = (await weather('coach', day(3))).sessions;
+assert.deepEqual(wet, [{ venue: '合成百齡碼頭', starts: '09:00', ends: '10:30', period: '練習時段', weather: '小雨', temperature: '18 °C', rain_percent: 11, gust_kmh: 22 }]);
+const wholeDay = (await weather('plain', day(3))).sessions[0];
+assert.deepEqual([wholeDay.starts, wholeDay.weather, wholeDay.temperature, wholeDay.rain_percent, wholeDay.gust_kmh], [null, '陰天', '14–20 °C', 40, 30], '還沒公布的時段不給沒有排船權限的人');
+assert.match(wholeDay.period, /全天/);
+const lookups = asked.length;
+assert.match((await weather('plain', day(4))).sessions[0].unavailable, /合成外地.*對不上/);
+for (const [date, reason] of [[day(-1), /已經過了/], [day(16), /超出預報範圍/], [day(5), /沒有練習日/], [day(6), /已取消/]]) assert.match((await weather('plain', date)).unavailable, reason);
+assert.equal(asked.length, lookups, '查不到的不打氣象服務');
+weatherOk = false;
+assert.match((await weather('plain', day(3))).sessions[0].unavailable, /暫時沒有回應/);
+globalThis.fetch = realFetch;
+await fails('plain', 'site_query', { section: 'weather' }, 400);
+await fails('plain', 'site_query', { section: 'weather', date: '2027-02-30' }, 400);
 
 const kind = (await ok('admin', 'content_manage', { kind: 'notice_category', action: 'create', fields: { name: '合成分類' } })).id;
 await ok('admin', 'content_manage', { kind: 'notice_category', action: 'update', id: kind, version: 1, fields: { active: false } });
