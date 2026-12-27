@@ -401,6 +401,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .account-extras summary{gap:.7rem;padding:.3rem .7rem;border-radius:.3rem;font-weight:inherit}.account-extras summary:hover{background:#eaf7ff}.account-extras summary::after{content:"";width:.5rem;height:.5rem;margin:-.2rem .2rem 0 auto;border:solid #4b6a85;border-width:0 2px 2px 0;transform:rotate(45deg)}.account-extras summary small{margin-left:auto;color:#5a7288;font-size:.86rem}.account-extras summary:has(small)::after{margin-left:0}.account-extras[open]>summary::after{margin-top:.25rem;transform:rotate(-135deg)}.account-extras>div{margin:0 0 .3rem 1.35rem;padding-left:.35rem;border-left:2px solid #dceaf4}
 @media(max-width:760px){.top:not([data-level="guest"]) .brand span,.account-name{display:none}.top:not([data-level="guest"]) .top-inner{min-height:58px;padding-block:.35rem}}
 @media(max-width:360px){.top:not([data-level="guest"]) nav a{padding-inline:.6rem;font-size:.82rem}}
+@media(max-width:350px){.top:not([data-level="guest"]) .top-inner{gap:.25rem}.top:not([data-level="guest"]) nav a{padding-inline:.35rem;font-size:.76rem}.admin-list>li .admin-actions button{max-width:100%;white-space:normal}.admin-list,.admin-list>li{min-width:0;grid-template-columns:minmax(0,1fr)}}
 /* 隊員首頁：版面在 modules/home/member-home.js。大區塊不加外框，用留白分開 */
 .home-ready{max-width:74rem;padding-block:.8rem 3rem}.home-ready>:is(h1,.kicker){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 /* 摘要背景：web/brand/home-hero.svg 是暫代的插畫。換成船隊照片時，把 WebP 放進 web/brand/ 並改這裡的檔名；上面的深色漸層要保留，白字才看得清楚 */
