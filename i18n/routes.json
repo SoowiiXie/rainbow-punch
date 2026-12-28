@@ -51,7 +51,7 @@
   "routes.replace_question_unknown": ["有人已經傳過這趟了（{distance}、{time}），要用你的取代嗎？", "Someone already uploaded this outing ({distance}, {time}). Replace it with yours?", "この回はすでにアップロードされています（{distance}、{time}）。自分の記録に置き換えますか？", "มีคนอัปโหลดเที่ยวนี้แล้ว ({distance}, {time}) ต้องการแทนที่ด้วยของคุณไหม", "누군가 이미 이번 기록을 올렸습니다({distance}, {time}). 내 기록으로 바꿀까요?"],
   "routes.replay": ["重播", "Replay", "再生", "เล่นซ้ำ", "다시 보기"],
   "routes.replay_position": ["重播位置", "Replay position", "再生位置", "ตำแหน่งการเล่น", "재생 위치"],
-  "routes.season_note": ["每天只算划最多的那艘船", "Only the boat that rowed the most counts each day", "1日ごとに最も多く漕いだ艇だけを数えます", "แต่ละวันนับเฉพาะเรือที่พายได้มากที่สุด", "하루마다 가장 많이 저은 배만 계산합니다"],
+  "routes.season_note": ["加總所有船的划船路線", "Total distance of all boats’ recorded trips", "全艇の記録された航行距離の合計", "รวมระยะทางที่บันทึกไว้ของเรือทุกลำ", "모든 배의 기록된 운항 거리 합계"],
   "routes.send": ["送出，給全隊看", "Share with the team", "チームに公開する", "ส่งให้ทีมดู", "팀에 공개하기"],
   "routes.start": ["起點", "Start", "スタート", "จุดเริ่ม", "출발"],
   "routes.team_all_time": ["全隊累計", "Team total", "チーム累計", "สะสมของทีม", "팀 누적"],

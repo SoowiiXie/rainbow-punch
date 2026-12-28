@@ -85,8 +85,8 @@ async function rowRouteOne(db, account, id) {
   return row;
 }
 
-// 公里數：同一天先把同一艘船的每趟相加，再取最多的那艘船，兩艘船同一趟不重複計算。
-const rowRouteMileage = where => `SELECT COALESCE(sum(longest),0) FROM (SELECT max(meters) AS longest FROM (SELECT r.route_date,sum(r.distance_m) AS meters FROM row_routes r ${where} GROUP BY r.route_date,r.label) GROUP BY route_date)`;
+// 全隊公里數：所有船的各趟路線距離加總；同船同趟的重複上傳由既有取代機制處理。
+const rowRouteMileage = where => `SELECT COALESCE(sum(r.distance_m),0) FROM row_routes r ${where}`;
 
 // 個人里程的來源：本人在已公布的船上（槳手、舵手、教練都算），那艘船有路線，而且沒有被標未到、請假或不需出席；取消的練習不算。只有本人看得到。
 const rowRouteOwnSql = () => `SELECT r.route_date,r.started_at,r.ended_at,r.distance_m FROM row_routes r JOIN ${effectivePublication} WHERE b.id=r.boat_id AND ${publicationHasMember}

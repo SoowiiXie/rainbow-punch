@@ -324,7 +324,7 @@ async function siteMcpQuery(env, args, actor) {
       args, dateFilters(args, 'r.route_date'), row => ({ ...row, started_at: mcpLocalTime(row.started_at) }));
     return { season: season ? { name: season.name, distance_m: current.results[0].distance_m } : null, total: total.results[0],
       period: { from: args.from ?? null, to: args.to ?? null, ...period.results[0] }, ...page,
-      note: '距離單位公尺、時間秒。全隊里程每天取累計距離最多的一艘船，不把各船加總。明細只含已上傳的軌跡統計，不含座標；沒有上傳不代表沒有練習。' };
+      note: '距離單位公尺、時間秒。全隊里程加總所有船的各趟已上傳路線；同船同趟取代後只算新路線。明細只含已上傳的軌跡統計，不含座標；沒有上傳不代表沒有練習。' };
   }
   if (section === 'breakfast') return { items: (await breakfastList(db)).map(mcpBreakfast) };
   if (section === 'tags') return { items: await mcpTagItems(db, args.id) };

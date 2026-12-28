@@ -132,7 +132,7 @@ const day1 = '2027-01-09', at = (time, legs = 40, label = '取代號', extra = {
 const ids = async () => (await call('rower', '/api/routes')).routes.map(item => item.id).sort();
 const one1 = await call('rower', '/api/routes', 201, at('06:30:00')); // 06:30:00～06:36:40
 const two = await call('other', '/api/routes', 201, at('06:36:40')); // 前後相接不算重疊；二刷直接新增
-await call('captain', '/api/routes', 201, at('06:30:00', 40, '別艘'));
+const simultaneous = await call('captain', '/api/routes', 201, at('06:30:00', 40, '別艘'));
 for (const time of ['06:30:00', '06:33:00', '06:29:00']) assert.equal((await call('other', '/api/routes', 409, at(time, 20))).existing.id, one1.id, time);
 clearLimits();
 // 任何隊員都可以取代；刪舊存新，紀錄誰取代誰的。
@@ -140,6 +140,7 @@ clock += 60000;
 const next = await call('finance', '/api/routes', 201, at('06:30:30', 30, '取代號', { replace: one1.id }));
 for (const item of [next, await call('other', '/api/routes/' + next.id), (await call('other', '/api/routes')).routes.find(item => item.id === next.id)]) assert.deepEqual([item.uploader, item.uploaded_at], ['暱稱finance', new Date(clock).toISOString()], '取代後是新的上傳者與時間');
 assert.deepEqual([(await ids()).includes(one1.id), next.uploader, (await ids()).length], [false, '暱稱finance', 3]);
+assert.deepEqual((await call('rower', '/api/routes')).total, { distance_m: next.distance_m + two.distance_m + simultaneous.distance_m, count: 3 }, '取代後只算新路線，同日其他船和二刷照算');
 const replacedLog = one("SELECT actor,target,detail FROM audit_log WHERE action='route.replaced'");
 assert.deepEqual([replacedLog.actor, replacedLog.target, JSON.parse(replacedLog.detail)], ['user-finance', day1 + ' 取代號', { previous: 'user-rower', distance_m: one1.distance_m }]);
 const shown = await call('captain', '/api/admin/audit');
@@ -212,7 +213,7 @@ db.exec("DELETE FROM dispatch_boats WHERE id='b2'");
 assert.equal(one("SELECT count(*) n FROM row_routes WHERE label='雙趟' AND boat_id IS NULL").n, 2, '船次刪除時設為空，路線保留');
 assert.ok(!JSON.stringify(await call('rower', '/api/routes')).includes('boat_id'));
 
-// ---- 本季與累計公里數：同一天同船先相加，再取最多的那艘 ----
+// ---- 本季與累計公里數：同日所有船各趟加總 ----
 db.exec('DELETE FROM row_routes'); clearLimits();
 const season = (id, name, from, to, status) => db.prepare("INSERT INTO seasons(id,name,start_date,end_date,status,deadline_rule_json,created_at,updated_at) VALUES (?,?,?,?,?,'{}','t','t')").run(id, name, from, to, status);
 const day = (seasonId, date, status = 'scheduled') => db.prepare("INSERT INTO practice_days(id,season_id,practice_date,status,closes_at,created_at,updated_at) VALUES (?,?,?,?,'t','t','t')").run('day-' + date, seasonId, date, status);
@@ -221,7 +222,7 @@ day('old', '2026-12-27'); day('now', '2027-01-02'); day('now', '2027-01-03', 'ca
 const row = async (date, label, legs, time = '06:30') => (await call('rower', '/api/routes', 201, { date, label, started_at: `${date}T${time}:00+08:00`, points: steady(legs) })).distance_m;
 assert.deepEqual((await call('other', '/api/routes')).season, { name: '合成本季', distance_m: 0 });
 const first = await row('2027-01-09', '一號', 60) + await row('2027-01-09', '一號', 60, '09:00'); // 二刷共 3.6 公里
-await row('2027-01-09', '二號', 100); // 單趟較長，但當天總和較少
+const otherBoat = await row('2027-01-09', '二號', 100); // 同日另一艘也計入
 const second = await row('2027-01-02', '一號', 50);
 // 不看是不是練習日：取消後自行下水、加練、比賽日都算。
 db.exec("INSERT INTO activities(id,kind,title,start_date,status,created_at,updated_at) VALUES ('race','race','合成賽事','2027-01-06','draft','t','t')");
@@ -230,11 +231,11 @@ const extra = await row('2027-01-03', '一號', 200) + await row('2027-01-05', '
 const opening = await row('2027-01-01', '一號', 20, '00:10');
 const outside = await row('2026-12-31', '一號', 20, '23:50') + await row('2026-12-27', '一號', 200);
 const mileage = await call('other', '/api/routes');
-assert.deepEqual(mileage.season, { name: '合成本季', distance_m: first + second + extra + opening }, '賽季期間每天都算，兩艘船不重複');
-assert.deepEqual(mileage.total, { distance_m: first + second + extra + opening + outside, count: 10 }, '累計不限賽季');
+assert.deepEqual(mileage.season, { name: '合成本季', distance_m: first + otherBoat + second + extra + opening }, '同日兩艘船和二刷都計入');
+assert.deepEqual(mileage.total, { distance_m: first + otherBoat + second + extra + opening + outside, count: 10 }, '累計不限賽季');
 clock = RealDate.parse('2027-01-06T12:00:00+08:00');
 const ending = async date => { db.prepare("UPDATE seasons SET end_date=? WHERE id='now'").run(date); return (await call('other', '/api/routes')).season.distance_m; };
-assert.equal(await ending('2027-01-09'), first + second + extra + opening, '結束日當天算');
+assert.equal(await ending('2027-01-09'), first + otherBoat + second + extra + opening, '結束日當天算');
 assert.equal(await ending('2027-01-08'), second + extra + opening, '結束日的後一天不算');
 await ending('2027-03-31');
 clock = RealDate.parse('2027-04-01T12:00:00+08:00');

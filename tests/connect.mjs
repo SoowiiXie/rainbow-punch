@@ -542,14 +542,14 @@ assert.match(ride.chart, /\n　　左 │    │ 右\n合成甲 │  1 │ 空�
 assert.match(JSON.stringify(await own('money', 'notifications')), /合成我的船|船次/);
 assert.ok((await own('money', 'notifications')).unread > 0, '查詢不標為已讀');
 assert.deepEqual((await own('coach', 'notifications')).items.filter(item => /合成我的船/.test(JSON.stringify(item))), [], '只看得到自己的');
-// 路線統計：沿用網站里程，不把其他船的里程重複加總，也不傳 GPS 點。
+// 路線統計：沿用網站里程，每艘船的各趟加總，個人仍只算自己的船，不傳 GPS 點。
 const routeDate = day(7);
 const routeInsert = db.prepare("INSERT INTO row_routes(id,route_date,label,started_at,ended_at,points_json,distance_m,duration_s,best_500_s,boat_id,uploaded_by_account_id,created_at) VALUES (?,?,?,?,?,'[[25.01234,121.05678,0]]',?,?,?,?,?,?)");
 routeInsert.run(uuid(601), routeDate, '合成我的船', routeDate+'T01:00:00Z', routeDate+'T01:30:00Z', 3000, 1800, 120, crew.id, idOf('money'), 't');
 routeInsert.run(uuid(602), routeDate, '合成另一船', routeDate+'T01:00:00Z', routeDate+'T01:30:00Z', 2000, 1800, 130, null, idOf('coach'), 't');
 routeInsert.run(uuid(603), routeDate, '合成我的船', routeDate+'T01:30:00Z', routeDate+'T02:00:00Z', 1000, 1800, 140, crew.id, idOf('money'), 't');
 const teamRoute = await ok('plain', 'site_query', { section: 'routes', from: routeDate, to: routeDate, limit: 2 });
-assert.deepEqual([teamRoute.period.distance_m, teamRoute.period.count, teamRoute.items.length, teamRoute.nextOffset], [4000, 3, 2, 2]);
+assert.deepEqual([teamRoute.period.distance_m, teamRoute.period.count, teamRoute.items.length, teamRoute.nextOffset], [6000, 3, 2, 2]);
 assert.equal(teamRoute.items[0].started_at, routeDate+'T09:30');
 assert.equal(teamRoute.items[0].best_500_s, 140);
 assert.equal((await ok('plain', 'site_query', { section: 'routes', from: routeDate, to: routeDate, limit: 2, offset: 2 })).items.length, 1);
@@ -557,7 +557,10 @@ assert.doesNotMatch(JSON.stringify(teamRoute), /points|25\.01234|121\.05678|uplo
 const ownDistance = await own('money', 'mileage', { from: routeDate, to: routeDate });
 const webDistance = await site('money', '/api/routes');
 assert.deepEqual([ownDistance.season_m, ownDistance.total_m, ownDistance.period.distance_m], [webDistance.own.season_m, webDistance.own.total_m, 4000]);
+assert.equal(teamRoute.total.distance_m, 6000);
 assert.equal(teamRoute.total.distance_m, webDistance.total.distance_m);
+assert.deepEqual(teamRoute.season, webDistance.season);
+assert.equal((await ok('plain', 'site_query', { section: 'routes', from: day(8) })).period.distance_m, 0);
 assert.equal((await own('money', 'mileage', { from: day(8) })).period.distance_m, 0);
 await fails('plain', 'site_query', { section: 'routes', from: day(8), to: routeDate }, 400);
 db.exec("DELETE FROM row_routes");
