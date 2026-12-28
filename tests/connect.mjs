@@ -299,6 +299,7 @@ const notices = () => row("SELECT count(*) n FROM notifications WHERE type GLOB 
 const boatItems = async items => (await ok('coach', 'dispatch_manage', { items })).results;
 const [boat] = await boatItems([{ action: 'saveBoat', fields: { name: '合成船', rows: 3, practice: { date: next, venue: '合成碼頭', starts: '09:00', ends: '10:30' }, seats: [{ row: 1, side: 'L', name: '合成甲', memberId: 'm1', weight: 60 }] } }]);
 assert.deepEqual([boat.version, boat.practiceVersion], [1, 1], JSON.stringify(boat));
+assert.equal(boat.chart.split('\n').slice(1).join('|'), '左 / 右|合成甲 1 空位|空位 2 空位|空位 3 空位|舵手 空位|左 60 kg / 右 0 kg，左重 60 kg', '存完就附上座位圖');
 assert.deepEqual((await ok('coach', 'training_query', { section: 'day', date: next })).members[0].boats, ['合成船'], '看得到已經排在哪艘船');
 assert.equal((await ok('coach', 'site_query', { section: 'overview' })).todo.find(item => /還沒公布/.test(item.item)).from, next);
 const publish = { action: 'publish', id: boat.id, version: boat.version, practiceVersion: boat.practiceVersion, visible: true };
@@ -309,6 +310,8 @@ assert.ok((await boatItems([{ ...publish, notify: false }]))[0].snapshotId);
 assert.equal(notices(), 0, '選擇不通知');
 const [lined] = (await ok('coach', 'site_query', { section: 'lineups', from: next, to: next })).items;
 assert.deepEqual([lined.changed, lined.cancelled], [false, false]);
+assert.equal(lined.chart, boat.chart, '查詢與存檔畫的一樣');
+assert.match(lined.chart, /^\d+\/\d+（[日一二三四五六]） 09:00–10:30 合成船\n/);
 assert.deepEqual(lined.seats, [{ row: 1, side: 'L', name: '合成甲', memberId: 'm1', weight: 60 }]);
 const [resaved] = await boatItems([{ action: 'saveBoat', id: lined.id, version: lined.version, fields: { seats: lined.seats } }]);
 assert.ok(!resaved.error, '查到的座位可以原樣送回：' + JSON.stringify(resaved));
@@ -318,6 +321,9 @@ assert.equal((await ok('coach', 'site_query', { section: 'boats', id: lined.id }
 const [gone] = await boatItems([{ action: 'unpublish', id: boat.id, version: moved.version, practiceVersion: resaved.practiceVersion, notify: true }]);
 assert.ok(!gone.error, JSON.stringify(gone));
 assert.equal(notices(), 1, '選擇通知才通知');
+const { preview: [drawn] } = await ok('coach', 'dispatch_import', { source: 'structured', items: [{ name: '合成預覽船', rows: 3, coach: '合成教練', helm: '合成舵手', practice: { date: day(9), venue: '合成碼頭', starts: '07:00', ends: '08:30' }, seats: [
+  { row: 1, side: 'L', name: '阿水', weight: 70 }, { row: 1, side: 'R', name: '阿火', weight: 72 }, { row: 2, side: 'L', name: '阿土', weight: 65 }, { row: 2, side: 'R', name: '阿金' }, { row: 3, side: 'R', name: '阿風', weight: 60.5 }] }] });
+assert.equal(drawn.chart.split('\n').slice(1).join('\n'), '教練 合成教練\n左 / 右\n阿水 1 阿火\n阿土 2 阿金\n空位 3 阿風\n舵手 合成舵手\n左 135 kg / 右 132.5 kg，左重 2.5 kg（2 人沒有體重）', '沒存檔的預覽也畫得出來');
 assert.match((await callTool('coach', 'dispatch_import', { source: 'structured', mode: 'publish', visible: true, items: [{ name: 'x', rows: 1, seats: [] }] })).data.error, /notify/);
 
 // ---- 公告：通知與譯文 ----
@@ -505,6 +511,7 @@ assert.deepEqual((await own('money', 'boats', { from: day(7), to: day(7) })).ite
 assert.ok((await boatItems([{ action: 'publish', id: crew.id, version: crew.version, practiceVersion: crew.practiceVersion, visible: true, notify: true }]))[0].snapshotId);
 const [ride] = (await own('money', 'boats', { from: day(7), to: day(7) })).items;
 assert.deepEqual([ride.name, ride.my_position, ride.gather_at, ride.seats.map(seat => [seat.seat, seat.name, Boolean(seat.mine)])], ['合成我的船', ['R2'], '08:30', [['L1', '合成甲', false], ['R2', '合成丙', true]]]);
+assert.match(ride.chart, /\n左 \/ 右\n合成甲 1 空位\n空位 2 合成丙（你）\n空位 3 空位\n/);
 assert.match(JSON.stringify(await own('money', 'notifications')), /合成我的船|船次/);
 assert.ok((await own('money', 'notifications')).unread > 0, '查詢不標為已讀');
 assert.deepEqual((await own('coach', 'notifications')).items.filter(item => /合成我的船/.test(JSON.stringify(item))), [], '只看得到自己的');

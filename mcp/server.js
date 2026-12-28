@@ -176,6 +176,26 @@ const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', b
 // 座位只留 saveBoat 能原樣送回的欄位，空白的不列。
 const mcpSeats = seats => seats.map(seat => Object.fromEntries(Object.entries(seat).filter(([key, value]) => Object.hasOwn(mcpSeat.properties, key) && value !== '' && value !== false)));
 
+// 用文字畫好的座位圖（阿水 2026/12/28），查詢、存檔與匯入預覽都附上，各家 AI 顯示的樣子才會一樣。第 1 排是船頭。
+const mcpSeatName = (seat, mine) => seat?.name ? seat.name + (mine ? '（你）' : '') : '空位';
+function mcpLineupChart({ name, rows, seats, coach, helm, helmMine, weights }, { date, starts, ends }) {
+  const at = (side, row) => { const seat = seats.find(item => item.side === side && item.row === row); return mcpSeatName(seat, seat?.mine); };
+  const { left, right, difference, missing, helmMissing } = weights;
+  const unknown = missing + (helm && helmMissing ? 1 : 0);
+  return [dateLabel(date) + ' ' + starts + '–' + ends + ' ' + name, ...(coach ? ['教練 ' + coach] : []), '左 / 右',
+    ...Array.from({ length: rows }, (_, index) => at('L', index + 1) + ' ' + (index + 1) + ' ' + at('R', index + 1)),
+    '舵手 ' + mcpSeatName({ name: helm }, helmMine),
+    '左 ' + left + ' kg / 右 ' + right + ' kg，' + (difference ? (difference > 0 ? '左' : '右') + '重 ' + Math.abs(difference) + ' kg' : '一樣重') + (unknown ? '（' + unknown + ' 人沒有體重）' : '')].join('\n');
+}
+// 存完一次讀回，附上座位圖。
+async function mcpSavedCharts(db, results) {
+  const saved = results.filter(result => result.id && result.practiceVersion && !result.error);
+  if (!saved.length) return;
+  const { results: rows } = await sql(db, 'SELECT b.*,p.date,p.starts,p.ends FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE b.id IN (SELECT value FROM json_each(?))', JSON.stringify(saved.map(result => result.id))).all();
+  const charts = new Map(rows.map(row => [row.id, mcpLineupChart(parseBoat(row), row)]));
+  for (const result of saved) if (charts.has(result.id)) result.chart = charts.get(result.id);
+}
+
 const practiceCancelled = column => "EXISTS (SELECT 1 FROM practice_days d WHERE d.status='cancelled' AND d.practice_date=" + column + ')';
 
 // 本人的行事曆，與網站相同：全隊的練習日，加上自己的活動、賽事與已公布的船。沒帶日期時為今天起 30 天。
@@ -297,7 +317,7 @@ async function siteMcpQuery(env, args, actor) {
       const { seats, weights, ...boat } = parsed;
       const changed = Boolean(row.public_data) && publicationContent(JSON.parse(row.public_data)) !== publicationContent({ boat:parsed, practice:{ ...row, notes:row.practice_notes } });
       return { ...boat, practiceVersion:row.practice_version, date:row.date, venue:row.venue, starts:row.starts, ends:row.ends,
-        visible:Boolean(row.public_visible), changed, cancelled:Boolean(row.cancelled), ...(section === 'lineups' ? { seats:mcpSeats(seats), weights } : {}) };
+        visible:Boolean(row.public_visible), changed, cancelled:Boolean(row.cancelled), ...(section === 'lineups' ? { chart:mcpLineupChart(parsed, row), seats:mcpSeats(seats), weights } : {}) };
     });
 }
 
@@ -448,6 +468,7 @@ async function siteMcpDispatch(bindings, items, actor) {
       results.push({ index, status:error.status, error:error.message });
     }
   }
+  await mcpSavedCharts(db, results.filter(({ index }) => ['saveBoat', 'copyBoat'].includes(items[index].action)));
   return { results };
 }
 
@@ -497,7 +518,7 @@ async function siteMcpImport(bindings, args, actor) {
       const duplicate = existingPractice && boats.find(row => row.practice_id === existingPractice.id && row.name_key === normalizeName(details.name));
       const ambiguity = duplicate && duplicate.id !== item.id ? { message:'同一場次已有同名船次，更新須指明此 id 與 version。', id:duplicate.id, version:duplicate.version } : undefined;
       preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, helm:details.helm, helmWeight:details.helmWeight, helmPreference:details.helmPreference, unlinked, warnings:[...(item.tableWarnings ?? []), ...warnings],
-        weights:weightSummary(seats, details.helmWeight), ...(ambiguity ? { duplicate:ambiguity } : {}) });
+        weights:weightSummary(seats, details.helmWeight), chart:mcpLineupChart({ ...details, seats, weights:weightSummary(seats, details.helmWeight) }, practice), ...(ambiguity ? { duplicate:ambiguity } : {}) });
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
       preview.push({ index, status:error.status, error:error.message, warnings:item.tableWarnings ?? [] });

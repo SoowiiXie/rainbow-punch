@@ -18,7 +18,7 @@ async function siteMcpSelfQuery(env, args, actor) {
   const memberId = requireMemberId(actor);
   if (section === 'boats') {
     const { today, boats } = await read((request, url) => memberBoatApi(env, url, 'GET', actor), '/api/me/boats', { from, to });
-    return { today, items: boats.map(({ id, roles, seats, weights, helm_weight, helm_preference, ...boat }) => ({ ...boat, my_position: roles, ...(seats ? { seats: seats.map(({ side, row, mine, ...seat }) => ({ seat: side + row, ...seat, ...(mine ? { mine } : {}) })) } : {}) })) };
+    return { today, items: boats.map(({ id, roles, seats, weights, helm_weight, helm_preference, ...boat }) => ({ ...boat, my_position: roles, ...(seats ? { chart: mcpLineupChart({ ...boat, seats, weights, helmMine: roles.includes('helm') }, boat), seats: seats.map(({ side, row, mine, ...seat }) => ({ seat: side + row, ...seat, ...(mine ? { mine } : {}) })) } : {}) })) };
   }
   if (section === 'attendance') {
     const { today, period, provisional, days, stats, live, history } = await memberAttendanceStats(db, memberId, new URLSearchParams(Object.entries({ season: season_id, from, to }).filter(([, value]) => value)));
