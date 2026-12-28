@@ -212,9 +212,11 @@ async function aiMcp(request, env, url) {
   if (input.method !== 'tools/call') return fail(-32601, '不支援此 MCP 方法。');
   const tool = tools.find(item => item.name === params.name);
   if (!tool) return fail(-32602, siteMcpTools.some(item => item.name === params.name) ? '你的帳號沒有使用這項工具的權限。' : '找不到指定工具。');
-  const answer = (result, isError = false) => reply({ isError, content: Array.isArray(result?.mcpContent) ? result.mcpContent : [{ type: 'text', text: JSON.stringify(result) }] });
+  // AI 容易把 UTC 直接當成台灣時間說出來（差 8 小時），統一換好再給；updated_at 要原樣送回來核對版本，不換。
+  const taiwanTime = (key, value) => key !== 'updated_at' && typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) ? mcpLocalTime(value) : value;
+  const answer = (result, isError = false) => reply({ isError, content: Array.isArray(result?.mcpContent) ? result.mcpContent : [{ type: 'text', text: JSON.stringify(result, taiwanTime) }] });
   try {
-    const args = params.arguments ?? {};
+    const args = mcpUnwrap(tool.inputSchema, params.arguments ?? {});
     validateMcpValue(tool.inputSchema, args);
     // 每次異動另記是哪個 AI；各模組照常以帳號名稱記錄改了什麼。
     if (!tool.annotations?.readOnlyHint) await audit(db, account.username, 'ai.tool_used', account.client_name + '：' + tool.name).run();

@@ -644,6 +644,22 @@ assert.equal(row("SELECT count(*) n FROM audit_log WHERE target LIKE '%合成匿
 db.exec(`DELETE FROM account_roles WHERE account_id='${idOf('plain')}' AND role_code='feedback'`);
 assert.match((await callTool('plain', 'feedback_query', {})).denied, /沒有使用這項工具的權限/, '網站收回權限，AI 立刻不能用');
 
+// ---- 給 AI 的內容好不好用：台灣時間、包成文字的參數、可用參數、聯絡帳號只進不出（12/28） ----
+const accountSeen = (await ok('boss', 'account_query', { id: idOf('plain') })).items[0];
+assert.equal(accountSeen.createdAt, '2001-01-02T01:00', '時間換成台灣時間');
+const noticeSeen = (await ok('boss', 'site_query', { section: 'notices' })).items[0];
+assert.match(noticeSeen.updated_at, /Z$/, '核對版本用的時間原樣保留');
+assert.deepEqual((await ok('boss', 'site_query', { section: 'members', names: '["合成甲","查無此人"]', })).none, ['查無此人']);
+assert.equal((await ok('boss', 'site_query', { section: 'members', limit: '1' })).items.length, 1);
+await fails('boss', 'site_query', { section: 'members', limit: '很多' }, 400);
+await fails('boss', 'site_query', { section: 'members', names: '不是清單' }, 400);
+assert.match((await callTool('boss', 'fee_query', { section: 'status', limit: 3 })).data.error, /可用：/);
+for (const name of ['boss', 'plain']) {
+  const { id: added } = (await ok(name, 'member_manage', { items: [{ nickname: name === 'boss' ? '合成壬' : '合成癸', line_contact_id: 'synthetic-line', instagram_account: '@synthetic.ig' }] })).results[0];
+  assert.deepEqual({ ...row('SELECT line_contact_id,instagram_account FROM dispatch_members WHERE id=?', added) }, { line_contact_id: 'synthetic-line', instagram_account: 'synthetic.ig' });
+  assert.doesNotMatch(JSON.stringify(await ok('boss', 'site_query', { section: 'members', id: added })), /synthetic/, 'LINE ID 與 Instagram 不回傳給 AI');
+}
+
 // ---- 註冊與認領連結、自動通知：限超級管理員（阿水 2026/12/28） ----
 const settingsOf = () => ok('boss', 'site_query', { section: 'settings' });
 assert.match((await callTool('admin', 'system_manage', { action: 'create_registration_link' })).denied, /沒有使用這項工具的權限/);

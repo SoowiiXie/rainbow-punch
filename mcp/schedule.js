@@ -6,7 +6,7 @@ const mcpPick = (source, keys) => Object.fromEntries(keys.filter(key => source[k
 
 function mcpFields(args, allowed) {
   const extra = Object.keys(args).filter(key => key !== 'action' && key !== 'section' && !allowed.includes(key));
-  requireValue(!extra.length, 400, '此操作不適用這些參數：' + extra.join('、') + '。');
+  requireValue(!extra.length, 400, '此操作不適用這些參數：' + extra.join('、') + '。可用：' + (allowed.join('、') || '不需要其他參數') + '。');
 }
 const mcpNeed = (args, ...keys) => { for (const key of keys) requireValue(args[key] !== undefined, 400, '須提供 ' + key + (key === 'notify' ? '：true 會立刻通知隊員，false 不通知，請先問使用者。' : '。')); };
 

@@ -14,7 +14,8 @@ const mcpDates = { from: mcpDate, to: mcpDate };
 const mcpFilter = { id: mcpId, name: mcpString(), status: mcpEnum('active', 'inactive', 'visible', 'hidden', 'published', 'draft'), limit: mcpLimit, offset: mcpInt(0, 100000) };
 const mcpPractice = { date: mcpDate, venue: mcpString(100), starts: mcpString(5), ends: mcpString(5), notes: mcpString(1200) };
 const mcpMember = { id: mcpId, version: mcpVersion, name: mcpString(100), nickname: mcpString(100),
-  weight: mcpWeight, preference: mcpEnum('', 'L', 'R', 'both', 'L>R', 'R>L'), active: mcpBool, notes: mcpString(1200) };
+  weight: mcpWeight, preference: mcpEnum('', 'L', 'R', 'both', 'L>R', 'R>L'), active: mcpBool, notes: mcpString(1200),
+  line_contact_id: mcpString(100, '選填，只能填寫，查詢時不會回傳。'), instagram_account: mcpString(100, '選填，只能填寫，查詢時不會回傳。') };
 const mcpSeat = mcpObject({ row: mcpInt(1, 30), side: mcpEnum('L', 'R'), name: mcpString(100), memberId: { type: ['string','null'], maxLength: 100 },
   weight: mcpWeight, preference: mcpMember.preference, other: mcpBool, notes: mcpString(300) }, ['row','side','name']);
 const mcpMemberLink = { type: ['string','null'], maxLength: 100, description: '對應的隊員主檔 id；null 表示只有文字姓名。' };
@@ -32,14 +33,14 @@ const mcpLanguage = mcpEnum('en','ja','th','ko');
 const mcpRules = '只在站主明確要求管理彩虹重擊時使用。查詢與寫入分開；先查 ID 及最新版本，討論或提議不觸發寫入。可依明確要求批次執行。非公開名單與體重及登入資訊不得對外分享。';
 // 阿水 2026/12/27 決定：證件與賽務個資不給 AI 是照個資告知，不是還沒做。要改須先問阿水、改個資告知，並請已註冊的人重新確認；tests/connect.mjs 會擋。
 // 只管「網站交給 AI」這個方向；使用者自己拿表格給 AI 讀、再請它填進網站是可以的（阿水 2026/12/28）。
-const mcpPrivacy = '證號、生日、電話、地址、緊急聯絡人、證件與選手證照片，隊上刻意不提供給 AI：個資告知已向隊員說明不會傳給 AI 公司，避免被保存或拿去訓練模型。使用者問到這些時，請說明是因為個資告知，不是網站做不到，並請他到網站看；賽務可在網站匯出報名資料。這只限制網站交給 AI 的內容，不限制使用者自己提供的：使用者拿表格、截圖或名單（例如財務的繳費表）請你讀懂再填進網站時，照常協助，用不到的欄位略過即可，不要以個資為由拒絕。';
+const mcpPrivacy = '證號、生日、電話、地址、緊急聯絡人、證件與選手證照片，隊上刻意不提供給 AI：個資告知已向隊員說明不會傳給 AI 公司，避免被保存或拿去訓練模型。使用者問到這些時，請說明是因為個資告知，不是網站做不到，並請他到網站看；賽務可在網站匯出報名資料。LINE ID 與 Instagram 也不回傳，請使用者到網站的隊員清單看。這只限制網站交給 AI 的內容，不限制使用者自己提供的：使用者拿表格、截圖或名單（例如財務的繳費表）請你讀懂再填進網站時，照常協助，用不到的欄位略過即可，不要以個資為由拒絕。';
 // 跟著隊員與賽事的查詢結果一起回傳：AI 多半照結果回答，只寫在工具說明裡它不一定會講原因。
-const mcpPrivacyNote = '沒有證號、生日、電話、地址、緊急聯絡人與證件照片：這是照隊上的個資告知刻意不給 AI，避免被 AI 公司保存或拿去訓練模型，不是做不到。使用者問到這些時，要把這個原因告訴他，並請他到網站看。使用者自己拿表格或截圖請你填進網站，不在此限。';
+const mcpPrivacyNote = '沒有證號、生日、電話、地址、緊急聯絡人與證件照片：這是照隊上的個資告知刻意不給 AI，避免被 AI 公司保存或拿去訓練模型，不是做不到。使用者問到這些時，要把這個原因告訴他，並請他到網站看。LINE ID 與 Instagram 也沒有附，請到網站的隊員清單看。使用者自己拿表格或截圖請你填進網站，不在此限。';
 // 阿水 2026/12/28 決定：標記送件（與改回未送件）不給 AI，是刻意的，不是還沒做。要改須先問阿水；tests/connect.mjs 會擋。
 const mcpSubmissionNote = '標記送件（含改回未送件）刻意不提供給 AI，不是做不到：標記後，選擇「送件後清除」的隊員，證件與賽務資料會立刻永久刪除，改回未送件也救不回來；而且要先在網站下載並保存報名資料，AI 不能代為下載。使用者要標記時，把這個原因告訴他，請他到網站的賽事管理，先下載報名資料，再在同一頁標記。';
 
 const siteMcpTools = [
-  { name: 'site_query', description: '查詢網站資料，可分頁。overview 為使用者本人的帳號與權限（me）、權限內待處理的事（todo）與各類筆數；calendar 為使用者本人的行事曆（全隊練習日，加上自己的意願、出席、活動、賽事與已公布的船；from、to 預設今天起 30 天；座位與集合時間用 my_query 的 boats），所有幹部都能用；members 找隊員 id、編號、體重與槳側，name 可填暱稱、姓名或編號，找不到時會附相近的與其他人的暱稱（照 hint 處理）；要對收款明細時用 names 一次帶入整份表上的姓名，LINE Pay 與銀行遮起來的「王*明」原樣帶入即可，不要逐筆查；notices 公告（有行政權限時含隱藏與排程中的；其他幹部只有網站上看得到的，ended 為已結束）；activities 隊員在網站上看得到的活動、採買與賽事報名，含報名截止時間、費用與使用者本人的報名狀態，不含草稿與名單（單筆帶 id 才附說明；list_date、ended 可判斷是否已過）；weather 某天練習的天氣預報（date），有 unavailable 時把原因告訴使用者，不要自己猜天氣；practices 場次；boats 船次清單與版本，不含座位；lineups 含座位與重量，內容較長，請用日期或 id 縮小範圍；snapshots 歷史公布內容；translations 某則公告或活動的譯文（kind、id；outdated 表示原文改過，隊員先看到中文，要重新翻譯才會更新）；cameras 河道監控的攝影機與觀看連結（有行政權限時含停用的）；settings 非秘密設定、全隊自動通知（mode、version、最近一次執行）與註冊連結到期日；notice_categories 公告分類；marquee 幹部首頁跑馬燈；breakfast 抽早餐的店家名單；tags 幹部自訂的隊員標籤（例如今年同一船的人）與名單，members 與 training_query 的 day 也會附上每個人的 tags，排船時可照標籤把同一船的人排在一起；標籤只給幹部看，不要告訴隊員。members 在有隊員管理權限時附 registered（是否已註冊帳號），status=unregistered 只列還沒註冊的人。船次的 changed 表示公布後又改過、隊員看到的還是舊內容；cancelled 表示當天練習已取消。' + mcpChartNote + mcpPrivacy,
+  { name: 'site_query', description: '查詢網站資料，可分頁。overview 為使用者本人的帳號與權限（me）、權限內待處理的事（todo）與各類筆數；calendar 為使用者本人的行事曆（全隊練習日，加上自己的意願、出席、活動、賽事與已公布的船；from、to 預設今天起 30 天；座位與集合時間用 my_query 的 boats），所有幹部都能用；members 找隊員 id、編號、體重與槳側，name 可填暱稱、姓名或編號，找不到時會附相近的與其他人的暱稱（照 hint 處理）；要對收款明細時用 names 一次帶入整份表上的姓名，LINE Pay 與銀行遮起來的「王*明」原樣帶入即可，不要逐筆查；notices 公告（有行政權限時含隱藏與排程中的；其他幹部只有網站上看得到的，ended 為已結束）；activities 隊員在網站上看得到的活動、採買與賽事報名，含報名截止時間、費用與使用者本人的報名狀態，不含草稿與名單（單筆帶 id 才附說明；list_date、ended 可判斷是否已過）；weather 某天練習的天氣預報（date），有 unavailable 時把原因告訴使用者，不要自己猜天氣；practices 場次；boats 船次清單與版本，不含座位；lineups 含座位與重量，內容較長，請用日期或 id 縮小範圍；snapshots 歷史公布內容；translations 某則公告或活動的譯文（kind、id；outdated 表示原文改過，隊員先看到中文，要重新翻譯才會更新）；cameras 河道監控的攝影機與觀看連結（有行政權限時含停用的）；settings 非秘密設定、全隊自動通知（mode、version、最近一次執行）與註冊連結到期日；notice_categories 公告分類；marquee 幹部首頁跑馬燈；breakfast 抽早餐的店家名單；tags 幹部自訂的隊員標籤（例如今年同一船的人）與名單，members 與 training_query 的 day 也會附上每個人的 tags，排船時可照標籤把同一船的人排在一起；標籤只給幹部看，不要告訴隊員。members 在有隊員管理權限時附 registered（是否已註冊帳號），status=unregistered 只列還沒註冊的人。船次的 changed 表示公布後又改過、隊員看到的還是舊內容；cancelled 表示當天練習已取消。時間皆為台灣時間；只有 updated_at 是 UTC，更新公告時原樣帶回。' + mcpChartNote + mcpPrivacy,
     inputSchema: mcpObject({ section: mcpEnum('overview','calendar','notices','cameras','settings','members','practices','boats','lineups','snapshots','translations','notice_categories','marquee','breakfast','tags','activities','weather'), date: mcpDate, names: mcpItems(mcpString(60), 300), ...mcpFilter, status: mcpEnum(...mcpFilter.status.enum, 'registered', 'unregistered'), ...mcpDates, practiceId: mcpId, boatId: mcpId, kind: mcpEnum('notice','activity') }, ['section']), annotations: { readOnlyHint: true } },
   { name: 'my_query', description: '查詢使用者本人的資料，全體幹部可用，不能查別人。boats 本人已公布的船：座位（my_position，coach 教練、helm 舵手、L1 為左 1）、集合與熱身時間、同船的人；attendance 本人出席率與每次紀錄，預設本季（live 含之後已填參加的，stats 只算已確認的）；fees 本人的收費項目、繳了沒、還差多少；races 本人報名的賽事與還缺哪些資料；reminders 本人待辦（沒填的練習意願、未繳、賽事缺件）；notifications 本人收到的通知，新的在前，next 帶入 before 看更早的，查詢不會標為已讀。' + mcpChartNote,
     inputSchema: mcpObject({ section: mcpEnum('boats','attendance','fees','races','reminders','notifications'), season_id: mcpId, ...mcpDates, before: mcpInt(1, Number.MAX_SAFE_INTEGER) }, ['section']), annotations: { readOnlyHint: true } },
@@ -58,7 +59,7 @@ const siteMcpTools = [
     inputSchema: mcpObject({ action: mcpEnum('set_marquee','add_breakfast','update_breakfast','remove_breakfast','add_tag','update_tag','tag_members'), text: mcpString(500), name: mcpString(24), id: mcpId, version: mcpVersion, add: mcpItems(mcpString(160), 300), remove: mcpItems(mcpString(160), 300),
       fields: mcpObject({ name: mcpString(24), address: mcpString(40), map: mcpString(1000), opens_at: { type: ['string','null'], maxLength: 5, description: '幾點後才開 HH:MM，開得比較晚才填，null 為清空。' },
         closed_days: { type: 'array', items: mcpInt(0,6), maxItems: 6, description: '公休日，0 為週日～6 為週六，空陣列為沒有公休。' }, note: mcpString(60), color: mcpEnum(...memberTagColors), active: mcpBool }) }, ['action']), annotations: { destructiveHint: true } },
-  { name: 'member_manage', description: '批次新增或更新隊員主檔。新增全體幹部都可以，不用註冊帳號也能排船、報活動與收費，填 nickname，可帶 name、weight、preference；沒有隊員管理權限時不能帶 active、notes。更新使用 id、version，需要隊員管理權限；只有排船權限的人能改既有隊員的 nickname、weight、preference。remove=true 刪除誤建的隊員（只帶 id、version），已有帳號或任何紀錄的刪不掉，請改為停用。名稱重複會列候選，勿自行合併。既有隊員的姓名不能在這裡改，要到網站的賽務資料修改。' + mcpRules,
+  { name: 'member_manage', description: '批次新增或更新隊員主檔。新增全體幹部都可以，不用註冊帳號也能排船、報活動與收費，填 nickname，可帶 name、weight、preference、line_contact_id、instagram_account；沒有隊員管理權限時不能帶 active、notes。更新使用 id、version，需要隊員管理權限；只有排船權限的人能改既有隊員的 nickname、weight、preference。remove=true 刪除誤建的隊員（只帶 id、version），已有帳號或任何紀錄的刪不掉，請改為停用。名稱重複會列候選，勿自行合併。既有隊員的姓名不能在這裡改，要到網站的賽務資料修改。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject({ ...mcpMember, remove: mcpBool }), 60) }, ['items']), annotations: { destructiveHint: false } },
   { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；舵手體重及槳側使用 fields.helmWeight、fields.helmPreference；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。姓名不會自動對應隊員：回傳的 unlinked 列出未對應者與候選，須與站主確認後才填 memberId、coachId、helmId；未對應的人看不到自己的船。同一人不能排在重疊時段。排船前先用 training_query 的 day 查誰會來、體重、槳側與已排入的船。在船與船之間換人時，把相關船次的 saveBoat 連續放在同一批：既有船次（沒有改船名與場次）會一起儲存，全部成功或全部不變，兩人對調也能一次完成。儲存後會回傳最新 version 與 practiceVersion，可直接用來 publish。publish/unpublish 只公布或收回已儲存的草稿，要改內容請先 saveBoat；需船次和場次 version，並須指定 notify：true 會立刻通知受影響的隊員，須先問使用者。publish 另須指定 visible：true 為公布給同船隊員，false 只保存快照、隊員看不到。跨船調整後，把相關船次放在同一批連續 publish。' + mcpChartNote + '排到一半、還沒儲存的，也照同樣格式畫給使用者看：放在程式碼區塊裡，每排一行寫「左邊的人 │ 排數 │ 右邊的人」，左邊用空格補齊讓直線與排數對齊（少一個中文字補一個全形空格），沒有人寫「空位」，最後寫舵手與左右重量；使用者用類似格式貼座位給你時（不用對齊），照左右與排數排入。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject({ action: mcpEnum('savePractice','saveBoat','copyBoat','publish','unpublish','deleteDraft'),
@@ -126,6 +127,20 @@ const siteMcpTools = [
 ];
 
 // 錯誤要讓 AI 自己看得懂怎麼改：指出哪個參數、可用的選項或格式。
+// 工具更新後，有些 AI 還拿著舊的欄位定義，會把清單、數字、真假值包成文字送來。意思明確時直接還原，其他照原樣交給檢查。
+function mcpUnwrap(schema, value) {
+  const types = [schema?.type].flat();
+  if (typeof value === 'string' && !types.includes('string')) {
+    let parsed;
+    try { parsed = JSON.parse(value); } catch { return value; }
+    const type = parsed === null ? 'null' : Array.isArray(parsed) ? 'array' : Number.isSafeInteger(parsed) && !types.includes('number') ? 'integer' : typeof parsed;
+    if (types.includes(type)) value = parsed;
+  }
+  if (Array.isArray(value)) return schema?.items ? value.map(item => mcpUnwrap(schema.items, item)) : value;
+  return value && typeof value === 'object' && schema?.properties
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, Object.hasOwn(schema.properties, key) ? mcpUnwrap(schema.properties[key], item) : item])) : value;
+}
+
 function validateMcpValue(schema, value, label = 'arguments') {
   const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
   const types = Array.isArray(schema.type) ? schema.type : [schema.type];
