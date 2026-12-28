@@ -333,6 +333,7 @@ assert.deepEqual([filter({ response: 'none' }), filter({ response: 'no' }), filt
   assert.deepEqual([board.boardNextSeat(boat, 'L1'), board.boardNextSeat(boat, 'L2'), board.boardNextSeat(boat, 'R2'), board.boardNextSeat(boat, 'H')], ['L2', 'R2', 'L1', 'L1']);
   assert.equal(board.boardNextSeat(fill('L1', 'R1', 'L2', 'R2'), 'R2'), null);
 }
+assert.deepEqual(plain(board.boardFilter([{ member_id: 'a', serial_no: 1, tags: ['x', 'y'], response: 'yes' }, { member_id: 'b', serial_no: 2, tags: ['x'], response: 'no' }, { member_id: 'c', serial_no: 3, response: 'yes' }], new Map(), { tag: 'x', response: 'yes' })).map(member => member.member_id), ['a'], '標籤和其他條件一起生效');
 assert.equal(board.boardMismatch('L1', 'R>L'), true);
 assert.equal(board.boardPerson(board.boardRefresh(list, members.map(member => ({ ...member, weight: 80 })))[1], 'L1').weight, 80);
 // ---- 集合與暖身：同船隊員看得到，改時間會通知，時間格式與先後要正確 ----

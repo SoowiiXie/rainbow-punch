@@ -196,6 +196,8 @@ function showLogin() {
   session.memberProfiles = [];
   session.memberListQuery = '';
   session.memberListStatus = 'all';
+  session.memberListTag = '';
+  resetMemberTags();
   session.memberListPage = 1;
   resetDispatchView();
   resetTrainingView();

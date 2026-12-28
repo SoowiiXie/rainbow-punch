@@ -5,7 +5,8 @@
 - admin.js / admin-actions.js：隊員主檔、搜尋分頁、匯入、一般及賽務編輯、照片和補件連結操作。
 - **隊員標籤**（tags.js，`member_tags`、`member_tag_links`）：幹部自由取名與選色，例如「2027 公開 A」，一人可以有好幾個，用來在排船與隊員清單找人。只是找人用，不綁權限、報名或排船規則。全體幹部都能看、能改，**隊員看不到**，之後要不要開放由幹部決定（阿水 2026/12/28）。過季封存（`active=false`），名單留著，不刪除。
   - `GET /api/admin/member-tags` 回 `{ tags: [{ id, name, color, active, version, member_ids }], colors }`；`POST` 新增 `{ name, color }`；`PATCH /:id` 改名、換色、封存，帶 `version`；`PUT /:id/members` 送 `{ add, remove }`，只填有變動的隊員，兩人同時改不同的人不會互相蓋掉。寫入後都回最新清單。
-  - 排船名單 `GET /api/admin/dispatch/candidates` 附使用中的 `tags`，每位隊員有 `tags`（標籤 id）。`color` 是固定代碼，畫面自己對應顏色。
+  - 排船名單 `GET /api/admin/dispatch/candidates` 附使用中的 `tags`，每位隊員有 `tags`（標籤 id）。`color` 是固定代碼，畫面自己對應顏色（site.css 的 `.member-tag[data-tag-color]`，深色由建置時算出）；小標一定寫出名稱，不能只靠顏色。
+  - 畫面在 tags-admin.js（只在後台的程式裡，**不要讓隊員頁面載入**，`tests/permissions.mjs` 會檢查）。隊員清單有標籤篩選與「貼標籤」：選一個標籤後連續點人，畫面立刻反應，0.5 秒內的變動合併成一次送出、只送有變動的人；沒存到會改回來並說明，點完馬上離開頁面也會送出。同一處可新增、改名、換色、封存、恢復。隊員的基本資料與賽務資料編輯區都有 `memberTagPanel()`，全體幹部都能直接改。
 - dispatch_members.id 是各場報名、繳費、LINE 綁定使用的隊員鍵；serial_no 是顯示流水號。member_profiles 及 member_race_attachments 以 member_id 關聯。每人一份共用資料／照片；一般資料與賽務資料分開。
 - /api/admin/member-profiles/*、/api/admin/dispatch/member、/api/admin/dispatch/members/import。相依 races、dispatch、fees、line。
 - 測試 npm run test:races、npm run test:dispatch、npm run test:line、npm run test:portal。正式個資的可見範圍及保留方式依站主會議決議。

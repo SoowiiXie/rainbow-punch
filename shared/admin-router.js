@@ -61,6 +61,7 @@ app.addEventListener('submit', async event => {
       'member-create': membersAdminSubmit,
       'member-import': membersAdminSubmit,
       'member-profile': membersAdminSubmit,
+      'member-tag': memberTagAdminSubmit,
       'category': categoryAdminSubmit,
       'activity': activitiesAdminSubmit,
       'activity-fees': activitiesAdminSubmit,
@@ -88,6 +89,7 @@ app.addEventListener('input', event => {
   attendanceAdminInput(event.target);
   attendanceStatsInput(event.target);
   activityAdminInput(event.target);
+  memberTagAdminInput(event.target);
   if (event.target.id === 'fee-entry-query') {feeState.query=event.target.value;filterFeeEntries();}
   if (event.target.id === 'fee-member-query') {
     syncFeeSelection();
@@ -128,6 +130,12 @@ app.addEventListener('change', async event => {
   }
   if (event.target.id === 'member-list-status') {
     session.memberListStatus = event.target.value;
+    session.memberListPage = 1;
+    renderMemberListResults();
+    return;
+  }
+  if (event.target.id === 'member-list-tag') {
+    session.memberListTag = event.target.value;
     session.memberListPage = 1;
     renderMemberListResults();
     return;
@@ -253,6 +261,13 @@ app.addEventListener('click', async event => {
       'view-member-profile': membersAdminClick,
       'clear-member-profile': membersAdminClick,
       'member-list-page': membersAdminClick,
+      'member-tags-open': memberTagAdminClick,
+      'member-tags-back': memberTagAdminClick,
+      'member-tag-pick': memberTagAdminClick,
+      'member-tag-toggle': memberTagAdminClick,
+      'member-tag-edit': memberTagAdminClick,
+      'member-tag-archive': memberTagAdminClick,
+      'member-tag-restore': memberTagAdminClick,
       'activity-open': activitiesAdminClick,
       'activity-back': activitiesAdminClick,
       'activity-status': activitiesAdminClick,
@@ -301,7 +316,7 @@ app.addEventListener('click', async event => {
     };
     if (Object.hasOwn(handlers, action)) await handlers[action](action, id, button);
     // 換到另一層畫面時從最上面看起，不停在前一頁的捲動位置。
-    if (['fee-roster', 'fee-back', 'training-open', 'training-back', 'training-day', 'training-day-back', 'attendance-open', 'attendance-back', 'attendance-stats-open', 'attendance-stats-back', 'activity-open', 'activity-back', 'race-entries', 'back-races'].includes(action)) globalThis.scrollTo?.(0, 0);
+    if (['member-tags-open', 'member-tags-back', 'fee-roster', 'fee-back', 'training-open', 'training-back', 'training-day', 'training-day-back', 'attendance-open', 'attendance-back', 'attendance-stats-open', 'attendance-stats-back', 'activity-open', 'activity-back', 'race-entries', 'back-races'].includes(action)) globalThis.scrollTo?.(0, 0);
   } catch (error) {
     await handleError(error);
   } finally {

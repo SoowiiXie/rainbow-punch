@@ -85,10 +85,10 @@ function boardRefresh(boats, members) {
 
 // 名單篩選。assignments：Map(隊員 id → 當日位置)。side：left／right 為偏好該側，both、unset。
 const boardSides = { left: ['L', 'L>R'], right: ['R', 'R>L'], both: ['both'], unset: [''] };
-function boardFilter(members, assignments, { query = '', side = '', response = '', seated = '', min = '', max = '', sort = 'serial' }) {
+function boardFilter(members, assignments, { query = '', tag = '', side = '', response = '', seated = '', min = '', max = '', sort = 'serial' }) {
   const key = boardKey(query).replace(/^#/, '');
   const list = members.filter(member => (!key || boardKey(member.nickname).includes(key) || boardKey(member.name).includes(key) || String(member.serial_no ?? '').padStart(3, '0').includes(key)) &&
-    (!side || boardSides[side].includes(member.preference ?? '')) && (!response || (member.response ?? 'none') === response) &&
+    (!tag || (member.tags ?? []).includes(tag)) && (!side || boardSides[side].includes(member.preference ?? '')) && (!response || (member.response ?? 'none') === response) &&
     (!seated || (seated === 'yes') === Boolean(assignments.get(member.member_id)?.here)) &&
     (min === '' || member.weight !== null && member.weight >= Number(min)) && (max === '' || member.weight !== null && member.weight <= Number(max)));
   return sort === 'weight' ? list.sort((a, b) => (b.weight ?? -1) - (a.weight ?? -1)) : list;

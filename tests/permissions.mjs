@@ -289,3 +289,29 @@ await login('finance');
 for (let attempt = 0; attempt < 10; attempt++) await call('finance', '/api/password', { body: { current: 'wrong-' + attempt, password: 'next-pass' }, status: 403 });
 await call('finance', '/api/password', { body: { current: 'synthetic-pass', password: 'next-pass' }, status: 429 });
 console.log('通過：帳號等級、功能權限矩陣、敏感資料範圍、多重權限、即時撤銷、卸任不恢復、超管保留、舊公開介面與站主 MCP。');
+
+// ---- 標籤畫面：連續點人合併送出、斷線改回來；隊員頁面的程式完全不含標籤 ----
+{
+  const { runInNewContext } = await import('node:vm');
+  const { browserI18n } = await import('./i18n-context.mjs');
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const assets = JSON.parse(read('scripts/source-manifest.json')).assets;
+  for (const [name, files] of Object.entries(assets)) if (!['adminScript', 'dispatchScript', 'styles'].includes(name)) for (const file of files) assert.doesNotMatch(read(file), /member-tags|memberTag|member-tag\b/, name + ' ' + file);
+  const sent = [], timers = [], server = { t1: ['m1'] };
+  let offline = false;
+  const list = () => ({ colors: ['blue'], tags: Object.entries(server).map(([id, member_ids]) => ({ id, name: id, color: 'blue', active: true, version: 1, member_ids: [...member_ids] })) });
+  const api = async (path, method, body) => { if (offline) throw new Error('offline'); if (method === 'PUT') { sent.push([path, JSON.parse(JSON.stringify(body))]); const id = path.split('/')[3]; server[id] = [...server[id].filter(item => !body.remove.includes(item)), ...body.add]; } return list(); };
+  const context = { api, ApiError: class extends Error {}, esc: String, inlineStatus() {}, renderMemberListResults() {}, showLogin() {}, clearTimeout() { timers.length = 0; }, setTimeout: run => timers.push(run), document: { querySelectorAll: () => [] }, window: { addEventListener() {} } };
+  const tags = runInNewContext(browserI18n() + read('modules/members/tags-admin.js') + '\n({ memberTagState, loadMemberTags, toggleMemberTag, memberTagChip, memberTagChips })', context);
+  const members = () => [...tags.memberTagState.tags[0].member_ids].sort();
+  const settle = async () => { await Promise.all(timers.splice(0).map(run => run())); };
+  await tags.loadMemberTags();
+  for (const id of ['m2', 'm3', 'm1', 'm3']) tags.toggleMemberTag('t1', id);
+  assert.deepEqual(members(), ['m2'], '點了立刻反應');
+  await settle();
+  assert.deepEqual(sent, [['/admin/member-tags/t1/members', { add: ['m2'], remove: ['m3', 'm1'] }]], '連續點人只送一次、只送有變動的人');
+  assert.deepEqual(members(), ['m2']);
+  offline = true; tags.toggleMemberTag('t1', 'm5'); assert.deepEqual(members(), ['m2', 'm5']); await settle(); assert.deepEqual(members(), ['m2'], '沒存到就改回來');
+  assert.match(tags.memberTagChips('m2'), />t1</, '小標一定有名稱');
+}
+console.log('通過：標籤畫面合併送出、失敗還原、不出現在隊員頁面。');

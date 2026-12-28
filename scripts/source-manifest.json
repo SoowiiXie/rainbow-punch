@@ -142,6 +142,7 @@
       "modules/activities/order-form.js",
       "modules/activities/admin.js",
       "modules/members/admin.js",
+      "modules/members/tags-admin.js",
       "auth/line-messages.js",
       "auth/admin.js",
       "modules/audit/admin.js",

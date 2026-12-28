@@ -86,11 +86,11 @@ async function showMembers() {
 // 百人規模先前端篩選分頁（API 一次回全部名冊）；未來千人規模再改後端分頁。
 const memberListPageSize = 10;
 const formatSerial = serial => serial == null ? '—' : String(serial).padStart(3, '0');
-function filterMembers(members, query, status) {
+function filterMembers(members, query, status, tagged = null) {
   const keyword = String(query ?? '').trim().toLowerCase();
   const serialKeyword = keyword.replace(/^#/, '');
   return members.filter(member =>
-    (status === 'all' || (status === 'active') === Boolean(member.active)) &&
+    (status === 'all' || (status === 'active') === Boolean(member.active)) && (!tagged || tagged.includes(member.member_id)) &&
     (!keyword || ((member.name ?? '') + ' ' + member.nickname).toLowerCase().includes(keyword) ||
       (/^\d+$/.test(serialKeyword) && Number(serialKeyword) === member.serial_no)));
 }
@@ -116,13 +116,13 @@ function memberGaps(member) {
 function memberListResults() {
   const race = can('race');
   const basic = can('member_management', 'dispatch');
-  const filtered = filterMembers(session.memberProfiles, session.memberListQuery, session.memberListStatus);
+  const filtered = filterMembers(session.memberProfiles, session.memberListQuery, session.memberListStatus, activeMemberTags().find(tag => tag.id === session.memberListTag)?.member_ids);
   const { items, page, pages, total } = paginateMembers(filtered, session.memberListPage);
   session.memberListPage = page;
   return `<p>${t('members.count_member_total_matching_page_page', { count: session.memberProfiles.length, total, page, pages, member_list_page_size: memberListPageSize })}</p>
 ${items.length ? `<ul class="admin-list member-list">${items.map(member => `<li class="member-row member-row-admin">
 <strong class="member-name">#${formatSerial(member.serial_no)} ${esc(raceMemberName(member))}</strong>
-<span class="member-meta">${memberFacts(member)}</span>${memberGaps(member)}
+<span class="member-meta">${memberFacts(member)}</span>${memberTagChips(member.member_id)}${memberGaps(member)}
 ${memberContactLinks(member)}
 <span class="member-row-actions">${basic ? `<button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">${t('members.edit_basic_details')}</button>` : ''}
 ${race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? t('members.edit_race_details') : t('members.add_race_details')}</button>` : `<button class="subtle" type="button" data-action="view-member-profile" data-id="${esc(member.member_id)}">${t('members.view_race_details')}</button>`}</span>
@@ -139,13 +139,16 @@ function renderMemberListResults() {
 
 async function showMemberList() {
   const panel = document.querySelector('#panel');
-  const { members } = await api('/admin/member-profiles');
+  const [{ members }] = await Promise.all([api('/admin/member-profiles'), loadMemberTags()]);
   if (!panel.isConnected || session.tab !== 'member-list') return;
   session.memberProfiles = members;
+  if (memberTagState.open) return renderMemberTags();
+  const tags = activeMemberTags();
   panel.innerHTML = `<section class="admin-card">
 <div class="admin-form"><div class="form-grid"><label>${t('members.search_by_name_nickname_number')}<input id="member-list-query" type="search" value="${esc(session.memberListQuery)}" placeholder="${t('members.filters_as_type')}"></label>
 <label>${t('members.status')}<select id="member-list-status">${[['all',t('common.all')],['active',t('common.active')],['inactive',t('common.inactive_2')]].map(([value,label]) =>
-  `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div></div>
+  `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${tags.length ? `<label>${t('members.tags')}<select id="member-list-tag"><option value="">${t('common.all')}</option>${tags.map(tag => `<option value="${tag.id}" ${session.memberListTag === tag.id ? 'selected' : ''}>${esc(tag.name)}${punct.open}${tag.member_ids.length}${punct.close}</option>`).join('')}</select></label>` : ''}</div>
+<div class="admin-actions"><button type="button" class="subtle" data-action="member-tags-open">${t('members.tagging')}</button></div></div>
 <div id="member-list-results">${memberListResults()}</div></section>
 <div id="member-editor"></div>
 <section class="admin-card" id="member-profile-editor"><h2>${t('members.member_race_details')}</h2>
@@ -154,7 +157,7 @@ async function showMemberList() {
 
 function editMember(member = {}) {
   const editor = document.querySelector('#member-editor');
-  editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? t('members.edit_basic_details') : t('members.add_member')}</h2>${memberMasterForm(member)}</section>`;
+  editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? t('members.edit_basic_details') : t('members.add_member')}</h2>${memberMasterForm(member)}${memberTagPanel(member)}</section>`;
   editor.querySelector('input').focus();
 }
 
@@ -207,7 +210,7 @@ async function viewMemberProfile(member) {
     [t('common.emergency_contact'), profile.emergency_contact_name], [t('common.emergency_contact_phone'), profile.emergency_contact_phone],
     [t('common.date_birth'), profile.birthday], [t('common.address'), profile.address], [t('common.notes'), profile.notes]];
   viewer.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>
-<dl class="member-facts">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value ? esc(value) : t('common.not_set')}</dd>`).join('')}</dl>
+<dl class="member-facts">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value ? esc(value) : t('common.not_set')}</dd>`).join('')}</dl>${memberTagPanel(member)}
 <div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>`;
   viewer.scrollIntoView({ block: 'start' });
   loadMemberAttachments(member.member_id);
@@ -220,7 +223,7 @@ async function editMemberProfile(member) {
   const { national_id, address } = await api('/admin/member-profiles/' + encodeURIComponent(member.member_id));
   if (!editor.isConnected || session.profileAttachmentMemberId !== member.member_id) return;
   member = { ...member, national_id, address };
-  editor.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>${memberProfileForm(member)}
+  editor.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>${memberTagPanel(member)}${memberProfileForm(member)}
 <div id="member-race-link-result"></div>
 <div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>
 <div id="member-races"></div>`;
