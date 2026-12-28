@@ -81,21 +81,21 @@ function renderTrainingSeason() {
   const settings = edit ? `<section class="admin-card"><h2>${t('training.season_settings')}</h2>${season.status === 'active' ? '' : '<div class="admin-form">' + trainingNotifyBox + '</div>'}<div class="admin-actions">${season.status === 'active' ? '<button type="button" class="subtle" data-action="training-status" data-id="closed">' + t('common.end_season') + '</button>'
     : `<button type="button" data-action="training-status" data-id="active">${t('training.reopen_season')}</button>`}
 ${days.length ? '' : '<button type="button" class="danger" data-action="training-season-delete">' + t('common.delete_season') + '</button>'}</div>
-<details class="member-optional"><summary>${t('training.edit_season_settings')}</summary>${trainingSeasonForm(season)}</details>
-${season.status !== 'closed' ? `<details class="member-optional" ${days.length && !trainingState.plan ? '' : 'open'}><summary>${t('training.add_practice_dates')}</summary>
+<details class="member-optional"><summary>${t('training.edit_season_settings')}</summary>${trainingSeasonForm(season)}</details></section>` : '';
+  // 最常用，放在最上面；還沒有練習日或正在預覽時展開。
+  const add = edit && season.status !== 'closed' ? `<section class="admin-card"><details class="member-optional" ${days.length && !trainingState.plan ? '' : 'open'}><summary>${t('training.add_practice_dates')}</summary>
 <form class="admin-form" data-form="training-plan"><fieldset><legend>${t('training.every_week_on')}</legend><div class="admin-actions">${[6, 0, 1, 2, 3, 4, 5].map(day => `<label class="check"><input type="checkbox" name="weekdays" value="${day}" ${[6, 0].includes(day) ? 'checked' : ''}>${i18nWeekday(day)}</label>`).join('')}</div></fieldset>
 <label>${t('training.extra_dates_optional_one_per_line')}<textarea name="add" rows="2" placeholder="2027-03-01"></textarea></label>
 <label>${t('training.dates_leave_out_e_g_make')}<textarea name="skip" rows="2" placeholder="2027-02-06"></textarea></label>
 ${years.length ? `<p class="dispatch-warning">${t('training.make_up_workdays_for_years_havent_2', { years: years.join(punct.list) })}</p>` : ''}<p><small>${t('training.public_holidays_on_weekdays_arent_added')}</small></p>
-<div class="admin-actions"><button>${t('training.preview_dates')}</button></div></form>${trainingState.plan ? trainingPlanCard(trainingState.plan) : ''}</details>` : ''}</section>` : '';
-  const first = !days.length || trainingState.plan; // 還沒有練習日，或正在預覽要加入的日期
-  document.querySelector('#panel').innerHTML = `${head}${first ? settings : ''}
+<div class="admin-actions"><button>${t('training.preview_dates')}</button></div></form>${trainingState.plan ? trainingPlanCard(trainingState.plan) : ''}</details></section>` : '';
+  document.querySelector('#panel').innerHTML = `${head}${add}
 ${edit ? attendanceDue(days) : ''}
 <section class="admin-card"><h2>${t('training.practice_days_count', { count: days.length })}</h2>${days.length ? `${edit ? `<details class="member-optional" data-training-batch${trainingState.picked.size ? ' open' : ''}><summary>${t('training.change_several_days')}</summary><form class="admin-form" data-form="training-change"><div class="admin-actions"><button type="button" class="subtle" data-action="training-pick" data-id="future">${t('training.select_upcoming')}</button><button type="button" class="subtle" data-action="training-pick" data-id="none">${t('training.clear_selection')}</button><span>${t('training.strongsize_selected', { strong: '<strong data-training-picked>', size: trainingState.picked.size })}</span></div>
 <label>${t('training.for_selected_dates')}<select name="kind">${Object.entries(trainingChanges).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
 <label data-training-value="moment" hidden>${t('training.time')}<input type="datetime-local" name="moment"></label><label data-training-value="text" hidden>${t('training.text_blank_clear')}<input name="text" maxlength="500"></label>${venueField(t('common.location'), '', { required: true, blank: true, attributes: 'data-training-value="venue" hidden disabled' })}
 ${trainingNotifyBox}<div class="admin-actions"><button>${t('training.preview_apply')}</button></div></form></details>` : ''}
-${upcoming.length ? list(upcoming) : ''}${past.length ? `<details class="member-optional"${upcoming.length ? '' : ' open'}><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${list(past)}</details>` : ''}` : '<p>' + t('training.no_practice_days_yet') + '</p>'}</section>${first ? '' : settings}`;
+${upcoming.length ? list(upcoming) : ''}${past.length ? `<details class="member-optional"${upcoming.length ? '' : ' open'}><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${list(past)}</details>` : ''}` : '<p>' + t('training.no_practice_days_yet') + '</p>'}</section>${settings}`;
 }
 
 async function showTrainingDay(id, detail) {
