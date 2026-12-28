@@ -265,7 +265,7 @@ async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)
   replies['/api/notifications/read'] = { unread: 0 };
   const result = {};
   const context = vm.createContext({ document: { querySelector: () => bell, addEventListener() {}, dispatchEvent() {}, hidden: false }, location: { href: 'https://test.invalid/home' }, URL, CustomEvent: class {}, navigator: {}, siteRealtime: { start() {}, stop() {} },
-    devicePush: { sync: async () => {}, load: async () => {}, clear() {}, view: () => '' }, fetch: async (path, init) => { if (init?.body) result.marked = JSON.parse(init.body); return { ok: true, json: async () => structuredClone(replies[path]) }; } });
+    devicePush: { sync: async () => {}, load: async () => {}, clear() {}, view: () => '', notice: () => '', toggle: () => '<button data-push="enable">' }, fetch: async (path, init) => { if (init?.body) result.marked = JSON.parse(init.body); return { ok: true, json: async () => structuredClone(replies[path]) }; } });
   vm.runInContext(browserI18n() + readFileSync(new URL('modules/notifications/client.js', root), 'utf8'), context);
   const settle = () => new Promise(resolve => setTimeout(resolve, 5));
   await settle(); button.handlers.click(); await settle();
@@ -275,7 +275,7 @@ async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)
 let view = await openPanel({ total: 10, unread: [0] });
 assert.deepEqual([view.rows(), view.badge.textContent, view.badge.hidden], [10, 1, false]); assert.match(view.panel.innerHTML, /data-read-all>全部已讀<[\s\S]*<ul>/, '在標題右側'); assert.doesNotMatch(view.panel.innerHTML, /data-more|data-older/);
 view = await openPanel({ total: 12, unread: [] });
-assert.deepEqual([view.rows(), view.badge.hidden], [10, true]); assert.match(view.panel.innerHTML, /data-more>顯示更多</); assert.doesNotMatch(view.panel.innerHTML, /data-read-all/, '沒有未讀就不顯示');
+assert.deepEqual([view.rows(), view.badge.hidden], [10, true]); assert.match(view.panel.innerHTML, /data-more>顯示更多</); assert.doesNotMatch(view.panel.innerHTML, /data-read-all/, '沒有未讀就不顯示'); assert.match(view.panel.innerHTML, /notification-head">[^\n]*data-push="enable"[^\n]*<\/div>/, '沒有未讀時，推播鈴鐺照樣在標題列');
 view = await openPanel({ total: 25, unread: [0, 1, 10, 11, 22], pages: [[...Array(20).keys()], [20, 21, 22, 23, 24]] });
 assert.deepEqual([view.rows(), view.badge.textContent], [10, 5]);
 assert.match(view.panel.innerHTML, /還有 3 則未讀/, '看得到 2 則＋其餘 3 則＝鈴鐺的 5 則，含尚未載入的'); assert.doesNotMatch(view.panel.innerHTML, /data-older/);

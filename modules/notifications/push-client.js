@@ -1,4 +1,5 @@
-// 這台裝置的背景推播設定，顯示在通知清單下方。只有按下啟用才會要求通知權限並安裝 Service Worker。
+// 這台裝置的背景推播：開關是通知面板標題列右角的鈴鐺（toggle），結果顯示在它下面（notice），說明與其他動作在清單下方（view）。
+// 只有按下鈴鐺開啟才會要求通知權限並安裝 Service Worker。
 // 每一步都可能沒有回應（例如已安裝的 App 不跳權限詢問，requestPermission() 也永遠不回覆），所以都有期限，並把進度與結果顯示在畫面上。
 const devicePush = (() => {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -14,6 +15,7 @@ const devicePush = (() => {
   let busy = ''; // 進行中的說明；有值時按鈕停用，也不重新整理狀態，避免取消正在建立的訂閱
   let waiting = false; // 權限詢問遲遲沒有回覆：繼續等，同時顯示指引並可再試一次
   let message = '';
+  let near = 'bell'; // 進度與結果寫在剛按的按鈕附近：鈴鐺在上面，測試與全部停用在下面
   let attempt = 0;
 
   // 顯示給使用者的文字放在 text；code 供回報問題時辨識停在哪一步，不含個資。
@@ -102,12 +104,11 @@ const devicePush = (() => {
 
   async function disable() {
     const subscription = await limited('subscription', current());
-    if (subscription) {
-      const { devices } = await api('/unsubscribe', { endpoint: subscription.endpoint });
-      await subscription.unsubscribe();
-      state = { ...state, enabled: false, devices };
-    }
-    return t('notifications.push_turned_off');
+    if (!subscription) { await read(); return ''; }
+    const { devices } = await api('/unsubscribe', { endpoint: subscription.endpoint });
+    await subscription.unsubscribe();
+    state = { ...state, enabled: false, devices };
+    return ''; // 開關的結果由畫面中央的提示顯示
   }
 
   async function disableAll() {
@@ -129,6 +130,7 @@ const devicePush = (() => {
     const progress = text => { if (live()) { busy = text; waiting = false; changed(); } };
     const wait = () => { if (live()) { busy = ''; waiting = true; changed(); } };
     message = '';
+    near = ['enable', 'disable'].includes(action) ? 'bell' : 'below';
     let result;
     try {
       if (action !== 'enable') progress(t('notifications.push_updating'));
@@ -145,22 +147,41 @@ const devicePush = (() => {
     return true;
   }
 
-  const privacy = `<p>${t('notifications.notification_only_says_team_notice_without')}${installed ? '' : t('notifications.if_enable_directly_in_browser_system')}</p>`;
+  const bell = '<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10Zm4 9.5a2.2 2.2 0 0 0 4 0"/>';
+  const icon = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${bell}${on ? '<path d="M2.6 8.2A9 9 0 0 1 5 3.6M21.4 8.2A9 9 0 0 0 19 3.6"/>' : '<path class="bell-gap" d="M4 3.5 20.5 20"/><path d="M4 3.5 20.5 20"/>'}</svg>`;
   const action = (name, text, subtle = true) => `<button type="button"${subtle ? ' class="subtle"' : ''} data-push="${name}"${busy ? ' disabled' : ''}>${text}</button>`;
   const others = () => state.devices > (state.enabled ? 1 : 0) ? `<p>${t('notifications.push_on_for_devices_device_on', { devices: state.devices })}${action('disableAll', t('notifications.turn_off_all'))}</p>` : '';
   const escape = value => String(value).replace(/[&<>"']/g, char => '&#' + char.charCodeAt(0) + ';');
+  const said = where => near === where && (busy || message) ? `<p class="notification-push-status" role="status">${escape(busy || message)}</p>` : '';
+  const usable = () => Boolean(supported && state?.key && Notification.permission !== 'denied');
+
+  // 開關：能開才出現；不支援、未設定、權限被封鎖或還讀不到狀態時不放，由 view() 說明怎麼處理。
+  function toggle() {
+    if (!usable()) return '';
+    const text = state.enabled ? t('notifications.push_turn_off') : t('notifications.push_turn_on');
+    return `<button type="button" class="push-toggle" data-push="${state.enabled ? 'disable' : 'enable'}" aria-pressed="${state.enabled}" aria-label="${t('notifications.push_on_device')}" title="${text}"${busy ? ' disabled aria-busy="true"' : ''}>${icon(state.enabled)}</button>`;
+  }
+
+  // 鈴鐺下面：進度、失敗原因、等不到權限時的指引。開啟時一併說明用瀏覽器開啟會露出網址，因為開關不在說明旁邊。
+  function notice() {
+    if (!usable()) return '';
+    const guide = waiting ? '<p class="notification-push-status" role="status">' + { apple: t('notifications.push_no_answer_on_iphone'), android: t('notifications.push_no_answer_in_installed_app'), browser: t('notifications.push_no_answer_in_browser') }[place] + '</p>' + action('enable', t('notifications.push_try_again'), false) : '';
+    const address = near === 'bell' && !installed && (busy || waiting || message) ? `<p>${t('notifications.if_enable_directly_in_browser_system')}</p>` : '';
+    const content = guide || said('bell');
+    return content ? `<div class="notification-push-notice">${content}${address}</div>` : '';
+  }
+
   function view() {
-    const section = content => `<section class="notification-push"${busy ? ' aria-busy="true"' : ''}><strong>${t('notifications.push_on_device')}</strong>${busy || message ? `<p class="notification-push-status" role="status">${escape(busy || message)}</p>` : ''}${content}</section>`;
+    const section = content => `<section class="notification-push"${busy ? ' aria-busy="true"' : ''}><strong>${t('notifications.push_on_device')}</strong>${usable() ? said('below') : busy || message ? `<p class="notification-push-status" role="status">${escape(busy || message)}</p>` : ''}${content}</section>`;
     if (!supported) return section(apple && !installed
       ? '<p>' + t('notifications.on_iphone_ipad_open_site_in') + '</p>'
       : '<p>' + t('notifications.browser_doesnt_support_push_if_opened') + '</p>');
     if (!state) return loadFailed ? section('<p>' + t('notifications.push_status_unavailable') + '</p>' + action('reload', t('notifications.push_try_again'))) : '';
     if (!state.key) return section('<p>' + t('notifications.push_isnt_available_yet_in_app') + '</p>');
     if (Notification.permission === 'denied') return section('<p>' + { apple: t('notifications.push_blocked_in_installed_app'), android: t('notifications.push_blocked_in_installed_app'), browser: t('notifications.notifications_blocked_allow_them_for_site') }[place] + '</p>' + others());
-    if (waiting) return section('<p class="notification-push-status" role="status">' + { apple: t('notifications.push_no_answer_on_iphone'), android: t('notifications.push_no_answer_in_installed_app'), browser: t('notifications.push_no_answer_in_browser') }[place] + '</p>' + action('enable', t('notifications.push_try_again'), false));
-    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p>' + '<div class="notification-actions">' + action('test', t('notifications.push_send_test')) + action('disable', t('notifications.turn_off_on_device')) + '</div>' + others()
-      : '<p>' + t('notifications.off_turn_on_get_reminders_even') + '</p>' + privacy + action('enable', t('notifications.turn_on_for_device'), false) + others());
+    return section(state.enabled ? '<p>' + t('notifications.on_turns_off_automatically_when_log') + '</p>' + '<div class="notification-actions">' + action('test', t('notifications.push_send_test')) + '</div>' + others()
+      : '<p>' + t('notifications.off_turn_on_get_reminders_even') + `</p><p>${t('notifications.notification_only_says_team_notice_without')}${installed ? '' : t('notifications.if_enable_directly_in_browser_system')}</p>` + others());
   }
 
-  return { sync, forget, load, view, run, clear: () => { message = ''; } };
+  return { sync, forget, load, toggle, notice, view, icon, enabled: () => Boolean(state?.enabled), run, clear: () => { message = ''; } };
 })();

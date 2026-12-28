@@ -359,7 +359,9 @@ function browser({ permission = 'default', ask = async () => 'granted', register
       return { ok: !answer.error, status: answer.error ? 503 : 200, json: async () => answer }; } });
   vm.runInContext(browserI18n(language) + clientSource + '\nglobalThis.devicePush = devicePush;', context);
   const screens = [];
-  return { push: context.devicePush, calls, screens, timers, Notification, changed: () => screens.push(context.devicePush.view()),
+  // 依畫面順序：標題列的鈴鐺、鈴鐺下的進度與結果、清單下方的說明。
+  const screen = () => context.devicePush.toggle() + '\n' + context.devicePush.notice() + '\n' + context.devicePush.view();
+  return { push: context.devicePush, calls, screens, timers, Notification, screen, changed: () => screens.push(screen()),
     elapse: limit => { for (const [key, { work, delay }] of [...timers]) if (delay <= limit) { timers.delete(key); work(); } },
     visible: () => { for (const [handler, name] of [...events]) if (name === 'visibilitychange') handler(); } };
 }
@@ -371,17 +373,17 @@ await page.push.load();
 page.calls.length = 0;
 const finished = page.push.run('enable', page.changed);
 assert.deepEqual(page.calls, ['ask'], '點擊當下就要求權限');
-assert.match(page.screens[0], /aria-busy="true"[\s\S]*正在詢問通知權限[\s\S]*data-push="enable" disabled/);
+assert.match(page.screens[0], /^<button[^>]*data-push="enable"[^>]*disabled aria-busy="true"[\s\S]*正在詢問通知權限[\s\S]*<section/, '進度就在鈴鐺下面');
 assert.equal(await finished, true);
 assert.deepEqual(page.calls, ['ask', 'register', 'subscribe', '/api/push/subscribe']);
 assert.match(page.screens[1], /正在設定背景推播/);
-assert.match(page.push.view(), /設定完成。[\s\S]*已啟用。[\s\S]*data-push="disable"/);
+assert.match(page.screen(), /^<button[^>]*data-push="disable" aria-pressed="true"[\s\S]*設定完成。[\s\S]*<section[\s\S]*已啟用。/); assert.equal(page.push.enabled(), true);
 assert.equal(await page.push.run('test', page.changed), true);
-assert.match(page.push.view(), /約 10 秒後送出，請現在關閉 App[\s\S]*data-push="test">傳送測試通知/);
+assert.match(page.screen(), /<section[\s\S]*約 10 秒後送出，請現在關閉 App[\s\S]*data-push="test">傳送測試通知/, '測試的結果寫在下面的按鈕旁');
 await page.push.load();
-assert.match(page.push.view(), /已啟用。/);
+assert.match(page.screen(), /已啟用。/);
 assert.equal(await page.push.run('disable', page.changed), true);
-assert.match(page.push.view(), /已停用背景推播。[\s\S]*data-push="enable"/); assert.doesNotMatch(page.push.view(), /data-push="test"/, '沒有啟用的裝置看不到測試按鈕');
+assert.match(page.screen(), /^<button[^>]*data-push="enable" aria-pressed="false"/); assert.equal(page.push.enabled(), false); assert.equal((page.screen().match(/data-push="enable"/g)).length, 1, '下面不重複放開啟鍵'); assert.doesNotMatch(page.screen(), /data-push="test"/, '沒有啟用的裝置看不到測試按鈕');
 
 // 2026/12/23 實機問題（Samsung Internet 安裝的 App）：不跳詢問，requestPermission() 也永遠不回覆。
 page = await pressed({ ask: never });
@@ -399,20 +401,27 @@ assert.equal(page.calls.filter(name => name === 'subscribe').length, 1);
 for (const [options, expected, excluded] of [[{ standalone: false }, /瀏覽器的網站通知設定/, /Safari/], [{ userAgent: 'Windows NT 10.0' }, /瀏覽器的網站通知設定/, /手機「設定」/], [{ userAgent: 'iPhone' }, /「通知」→「Punch」[\s\S]*Safari/, /Chrome/]]) {
   page = await pressed({ ask: never, ...options });
   page.elapse(8000);
-  assert.match(page.push.view(), expected); assert.doesNotMatch(page.push.view(), excluded, '指引依裝置而不同');
+  assert.match(page.screen(), expected); assert.doesNotMatch(page.screen(), excluded, '指引依裝置而不同');
 }
 
 // 拒絕、關閉詢問、已允許、不支援。
 page = await pressed({ ask: async () => 'denied' });
-assert.match(page.push.view(), /已拒絕通知權限[\s\S]*「應用程式」/); assert.doesNotMatch(page.push.view(), /data-push="enable"/);
+assert.match(page.screen(), /已拒絕通知權限[\s\S]*「應用程式」/); assert.doesNotMatch(page.screen(), /data-push="(?:enable|disable)"/, '權限被封鎖就不放鈴鐺');
 page = await pressed({ ask: async () => 'denied', standalone: false });
-assert.match(page.push.view(), /瀏覽器或手機的通知設定/);
+assert.match(page.screen(), /瀏覽器或手機的通知設定/);
 page = await pressed({ ask: async () => 'default' });
-assert.match(page.push.view(), /尚未允許通知，所以沒有啟用。[\s\S]*data-push="enable">/);
+assert.match(page.screen(), /^<button[^>]*data-push="enable"[\s\S]*尚未允許通知，所以沒有啟用。[\s\S]*<section/);
 page = await pressed({ permission: 'granted' });
 assert.deepEqual([page.calls.includes('ask'), await page.done], [false, true], '已允許就不再詢問');
-assert.match(browser({ supported: false }).push.view(), /這個瀏覽器不支援背景推播/);
-assert.match(browser({ supported: false, standalone: false, userAgent: 'iPhone' }).push.view(), /加入主畫面/);
+assert.match(browser({ supported: false }).screen(), /這個瀏覽器不支援背景推播/);
+assert.match(browser({ supported: false, standalone: false, userAgent: 'iPhone' }).screen(), /加入主畫面/);
+
+assert.equal(browser({ supported: false }).push.toggle(), '', '不支援推播就不放鈴鐺');
+// 用瀏覽器直接開啟時，按下鈴鐺就要在旁邊看到「通知可能露出網址」；已安裝的 App 不用。
+page = await pressed({ ask: never, standalone: false });
+assert.match(page.push.notice(), /通知上顯示本站網址/);
+page = await pressed({ ask: never });
+assert.doesNotMatch(page.screen(), /通知上顯示本站網址/);
 
 // Service Worker、瀏覽器訂閱或伺服器沒有回應、失敗。
 for (const [options, code] of [[{ register: never }, 'service-worker-timeout'], [{ ready: never }, 'service-worker-ready-timeout'], [{ subscribePush: never }, 'subscribe-timeout'],
@@ -420,26 +429,26 @@ for (const [options, code] of [[{ register: never }, 'service-worker-timeout'], 
   page = await pressed(options);
   page.elapse(20000);
   assert.equal(await page.done, true);
-  assert.match(page.push.view(), new RegExp('推播設定沒有完成[\\s\\S]*代碼：' + code + '[\\s\\S]*data-push="enable">'), code);
+  assert.match(page.screen(), new RegExp('^<button[^>]*data-push="enable"[\\s\\S]*推播設定沒有完成[\\s\\S]*代碼：' + code + '[\\s\\S]*<section'), code);
 }
 page = await pressed({ api: { '/api/push/subscribe': { error: '背景推播尚未設定。' } } });
-assert.match(page.push.view(), /背景推播尚未設定。/); assert.ok(page.calls.includes('browser-unsubscribe'), '伺服器沒有存下就取消瀏覽器訂閱');
+assert.match(page.screen(), /背景推播尚未設定。/); assert.ok(page.calls.includes('browser-unsubscribe'), '伺服器沒有存下就取消瀏覽器訂閱');
 page = browser({ api: { '/api/push': 'offline' } });
 await page.push.load();
-assert.match(page.push.view(), /暫時讀不到這台裝置的推播狀態[\s\S]*data-push="reload">再試一次/);
+assert.match(page.screen(), /暫時讀不到這台裝置的推播狀態[\s\S]*data-push="reload">再試一次/);
 
 // 啟用途中登出：放棄啟用，不留下訂閱。
 let allow;
 page = await pressed({ ask: () => new Promise(resolve => { allow = resolve; }) });
 await page.push.forget(); allow('granted');
 assert.equal(await page.done, false);
-assert.ok(!page.calls.includes('subscribe') && page.push.view() === '');
+assert.ok(!page.calls.includes('subscribe') && page.screen().trim() === '');
 
 // 五語：每種狀態都有文字，沒有漏譯。
 for (const language of ['zh-TW', 'en', 'ja', 'th', 'ko']) for (const options of [{ ask: never }, { ask: never, standalone: false }, { ask: never, userAgent: 'iPhone' }, { ask: async () => 'denied' }, { ask: async () => 'default' }, { subscribePush: never }, {}]) {
   page = await pressed({ ...options, language });
   page.elapse(20000); await settle();
-  for (const screen of [...page.screens, page.push.view()]) {
+  for (const screen of [...page.screens, page.screen()]) {
     assert.doesNotMatch(screen, /<p[^>]*><\/p>|undefined|\{code\}|notifications\./, language);
     if (language !== 'zh-TW') assert.doesNotMatch(screen, /還沒收到|正在|設定完成|推播/, language);
   }

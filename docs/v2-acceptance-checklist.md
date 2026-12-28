@@ -106,7 +106,7 @@
 | 39 | [PWA 安裝：Samsung Internet](https://rainbow-punch.e64009117.workers.dev/home) | 「安裝網頁應用程式」 | Galaxy S23 Ultra | 程式清單出現「隊務」與灰藍圖示；獨立視窗；登入狀態、隊員首頁、鈴鐺正常 | 阿水 | ✓ | — | — | **✓ 2026/12/22 阿水** |
 | 40 | [PWA 安裝：Android Chrome](https://rainbow-punch.e64009117.workers.dev/home) | 「加到主畫面／安裝應用程式」 | — | 名稱「Punch」、深藍底白色拳頭圖示 | 真實帳號 | ✓ | — | — | 待驗 |
 | 41 | [PWA 安裝：iPhone Safari](https://rainbow-punch.e64009117.workers.dev/home) | 分享 → 加入主畫面 | iOS 16.4 以上 | 名稱「Punch」、深藍底白色拳頭圖示 | 真實帳號 | ✓ | — | — | 待驗 |
-| 42 | [背景推播：Samsung Internet](https://rainbow-punch.e64009117.workers.dev/home) | 鈴鐺 → 啟用這台裝置，關閉 App 後觸發通知 | 已安裝 PWA | 收到「隊務通知」；看不出隊伍；點擊後展開通知 | 真實或 001 | ✓ | ✓ | — | ✗ 2026/12/23：修正後有提示，但手機已允許通知仍無法啟用；Samsung Internet 安裝的 App 目前不可用，見[紀錄](#第-42-項按啟用這台裝置沒有反應20261223) |
+| 42 | [背景推播：Samsung Internet](https://rainbow-punch.e64009117.workers.dev/home) | 鈴鐺 → 面板右上角的鈴鐺（黃底斜線），關閉 App 後觸發通知 | 已安裝 PWA | 收到「隊務通知」；看不出隊伍；點擊後展開通知 | 真實或 001 | ✓ | ✓ | — | ✗ 2026/12/23：修正後有提示，但手機已允許通知仍無法啟用；Samsung Internet 安裝的 App 目前不可用，見[紀錄](#第-42-項按啟用這台裝置沒有反應20261223) |
 | 43 | [背景推播：Android Chrome](https://rainbow-punch.e64009117.workers.dev/home) | 同上 | — | 同上 | 真實或 001 | ✓ | ✓ | — | **✓ 2026/12/23 阿水** |
 | 44 | [背景推播：iPhone](https://rainbow-punch.e64009117.workers.dev/home) | 從主畫面圖示開啟後啟用 | iOS 16.4 以上 | 同上 | 真實或 001 | ✓ | ✓ | — | 待驗 |
 | 45 | [背景推播：電腦](https://rainbow-punch.e64009117.workers.dev/home) | Chrome 或 Edge 啟用 | — | 同上；確認通知是否顯示網址 | 真實或 001 | ✓ | ✓ | — | 待驗 |
@@ -472,7 +472,7 @@
 
 **複驗步驟**（只會通知自己）
 
-1. 完全關閉「Punch」再開啟，登入，按鈴鐺 →「啟用這台裝置」。
+1. 完全關閉「Punch」再開啟，登入，按鈴鐺 → 面板右上角的鈴鐺（黃底斜線）。
 2. 有跳出詢問就按「允許」，應看到「設定完成」。沒有跳出時，8 秒後會出現指引：到手機「設定」→「應用程式」→「Punch」→「通知」開啟，再回到「Punch」。
 3. 看到「設定完成」後，按「傳送測試通知」，10 秒內把「Punch」從最近使用的 App 滑掉並鎖定螢幕。
 4. 手機應出現「Punch 通知：您有新消息／測試成功，這台裝置收得到通知。」；點擊後開啟並展開通知，清單中有「測試通知」。

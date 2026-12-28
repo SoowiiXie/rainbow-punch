@@ -112,7 +112,7 @@ ${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id
       : next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : '';
     // 「全部已讀」包含沒列出與尚未載入的較舊通知。
     const readAll = unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : '';
-    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${readAll}</div>
+    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${readAll}${devicePush.toggle()}</div>${devicePush.notice()}
 ${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${shown.map(row).join('')}</ul>` : status ? '' : '<p>' + t('notifications.no_notifications') + '</p>'}
 ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.view()}`;
   }
@@ -149,6 +149,19 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
     redraw();
   }
 
+  // 開關推播後在畫面中央顯示結果，約 2 秒後自己消失，不擋操作。
+  let hudTimer;
+  function showPushChange(on) {
+    document.querySelector('.push-hud')?.remove();
+    const hud = document.createElement('div');
+    hud.className = 'push-hud';
+    hud.setAttribute('role', 'status');
+    hud.innerHTML = `${devicePush.icon(on)}<strong>${on ? t('notifications.push_turned_on_now') : t('notifications.push_turned_off_now')}</strong><span>${on ? t('notifications.push_turned_on_note') : t('notifications.push_turned_off_note')}</span>`;
+    document.body.append(hud);
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(() => hud.remove(), 2400);
+  }
+
   function failed(error) {
     if (error.status === 401) refresh();
     else render(t('notifications.cant_connect_right_now_try_again'));
@@ -181,7 +194,12 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
     }
     target.disabled = true;
     if (target.dataset.push) {
-      if (await devicePush.run(target.dataset.push, redraw)) await showPush();
+      const before = devicePush.enabled();
+      const switched = target.classList.contains('push-toggle');
+      if (!await devicePush.run(target.dataset.push, redraw)) return;
+      if (devicePush.enabled() !== before) showPushChange(!before);
+      await showPush();
+      if (switched && !panel.hidden) panel.querySelector('.push-toggle')?.focus({ preventScroll: true }); // 重新繪製後焦點留在鈴鐺
       return;
     }
     try {
