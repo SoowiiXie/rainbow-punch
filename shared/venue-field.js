@@ -9,7 +9,7 @@ function venueField(label, value, { required = false, blank = false, attributes 
   value ??= '';
   const other = value !== '' && !practiceVenues.includes(value);
   const choice = (key, text, checked) => `<label><input type="radio" name="${name}" value="${key}" data-venue-choice ${checked ? 'checked' : ''} ${required ? 'required' : ''}><span>${text}</span></label>`;
-  return `<fieldset class="venue-field" data-venue-field ${attributes}><legend>${label}</legend><div class="venue-choices">${practiceVenues.map(venue => choice(venue, venue, venue === value)).join('')}${choice('other', t('common.other_place'), other)}${blank ? choice('blank', t('common.leave_place_blank'), false) : ''}</div>
+  return `<fieldset class="venue-field" data-venue-field ${attributes}><legend>${label}</legend><div class="venue-choices">${practiceVenues.map(venue => choice(venue, esc(practiceVenueLabel(venue)), venue === value)).join('')}${choice('other', t('common.other_place'), other)}${blank ? choice('blank', t('common.leave_place_blank'), false) : ''}</div>
 <input name="venue" maxlength="100" value="${esc(value)}" placeholder="${t('common.enter_place')}" aria-label="${t('common.enter_place')}" ${other ? (required ? 'required' : '') : 'hidden'} data-required="${required}">${hint ? `<small>${hint}</small>` : ''}</fieldset>`;
 }
 

@@ -59,6 +59,19 @@ const browser = code => {
   vm.runInContext(browserI18n(code), context);
   return { run: source => vm.runInContext(source, context), warnings };
 };
+// 常用地點顯示與資料值分離：五語沿用早餐的固定譯名，其他地點不動。
+for (const [index, code] of codes.entries()) {
+  const locale = browser(code);
+  for (const [name, key] of [['三腳渡', 'sanjiaodu'], ['百齡碼頭', 'bailing'], ['大佳', 'dajia']]) {
+    assert.equal(locale.run('practiceVenueLabel(' + JSON.stringify(name) + ')'), texts['common.venue_' + key][index]);
+  }
+  assert.equal(locale.run("practiceVenueLabel('自訂地點')"), '自訂地點');
+  assert.equal(locale.run("practiceVenueLabel('')"), '');
+  assert.equal(locale.run("practiceVenueLabel('【模擬】百齡碼頭')"), texts['common.venue_simulated'][index].replace('{venue}', texts['common.venue_bailing'][index]));
+  assert.deepEqual(locale.warnings, []);
+  const checkbox = locale.run(read('modules/translation/admin.js') + '\ntranslationCheckbox()');
+  assert.match(checkbox, /<input type="checkbox" name="translate" checked>/);
+}
 const english = browser('en');
 assert.equal(english.run("t('common.count_person', { count: 1 })"), '1 person');
 assert.equal(english.run("t('common.count_person', { count: 12 })"), '12 people');

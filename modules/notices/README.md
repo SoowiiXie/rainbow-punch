@@ -17,4 +17,4 @@
 
 ## 翻譯（7-12）
 
-公告表單的「儲存後產生翻譯」與編輯畫面的「翻譯」區塊由 [translation](../translation/README.md) 提供，本模組只呼叫。`visibleNotices()` 永遠回傳原文；網站畫面另以 `withTranslations()` 附上目前語言的譯文，可見範圍不變。LINE 與 MCP 不附譯文。改標題或內文後舊譯文自動失效，只改置頂、分類或日期不受影響。
+公告表單預設勾選的「儲存後產生翻譯」（含隊員個資請取消）與編輯畫面的「翻譯」區塊由 [translation](../translation/README.md) 提供，本模組只呼叫。`visibleNotices()` 永遠回傳原文；網站畫面另以 `withTranslations()` 附上目前語言的譯文，可見範圍不變。LINE 與 MCP 不附譯文。改標題或內文後舊譯文自動失效，只改置頂、分類或日期不受影響。

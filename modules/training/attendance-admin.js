@@ -28,7 +28,7 @@ function renderAttendance() {
     finalized: t('training.official_attendance_record_later_boat_changes'), cancelled: t('training.practice_cancelled_isnt_counted_attendance_cant') }[day.state];
   const summary = `<p>${t('training.expected_expected_attendance_summary', { expected: counts.expected, attendance_summary: attendanceSummary(counts) })}</p>`;
   document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="attendance-back">← ${esc(day.season_name)}</button></p>
-<h2>${t('training.attendance_for_practice_date', { practice_date: dateText(day.practice_date) })} <span class="admin-tag">${attendanceDayTags[day.state]}</span></h2>${day.venue ? `<p>${esc(day.venue)}</p>` : ''}<p>${intro}</p>
+<h2>${t('training.attendance_for_practice_date', { practice_date: dateText(day.practice_date) })} <span class="admin-tag">${attendanceDayTags[day.state]}</span></h2>${day.venue ? `<p>${esc(practiceVenueLabel(day.venue))}</p>` : ''}<p>${intro}</p>
 ${done ? `<p><small>${t('training.finalized_finalized_at_by_finalized_by', { finalized_at: momentText(day.finalized_at), finalized_by: day.auto_finalized ? t('training.attendance_system') : esc(day.finalized_by ?? t('training.deleted_account')) })}</small></p>` : ''}
 ${day.state === 'open' ? '' : summary}
 ${unlinked.length ? `<details class="dispatch-warning"><summary>${t('training.unmatched_count', { count: unlinked.length })}</summary><p>${t('training.these_people_arent_matched_member_record')}</p><p>${unlinked.map(esc).join(punct.list)}</p></details>` : ''}

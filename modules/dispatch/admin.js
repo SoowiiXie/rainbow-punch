@@ -44,7 +44,7 @@ function preferenceSelect(pref, name = 'preference', title = t('common.paddling_
 }
 
 function practiceCaption(p) {
-  return p.date + ' ' + p.starts + '–' + p.ends + ' ' + p.venue;
+  return p.date + ' ' + p.starts + '–' + p.ends + ' ' + practiceVenueLabel(p.venue);
 }
 
 function draftFields(practice = {}) {
@@ -268,7 +268,7 @@ function previewCard(boat, i) {
   return `<section class="admin-card import-preview" data-import-card data-index="${i}">
   <div class="section-head"><h3>${d(boat.name || t('dispatch.boat_name_needed'))}</h3>
   <span data-import-state class="admin-tag" data-tone="${boat.saved ? 'success' : 'neutral'}">${example ? t('dispatch.made_up_example') : boat.saved ? t('dispatch.draft_saved_not_published') : t('dispatch.not_saved_yet')}</span></div>
-  <p class="import-summary">${d([date || t('dispatch.date_needed'), venue || t('dispatch.location_needed'), starts && ends ? starts + '–' + ends : t('dispatch.time_needed')].join(' · '))}
+  <p class="import-summary">${d([date || t('dispatch.date_needed'), practiceVenueLabel(venue) || t('dispatch.location_needed'), starts && ends ? starts + '–' + ends : t('dispatch.time_needed')].join(' · '))}
   ${boat.dateBasis ? ` <span class="admin-tag" data-tone="warning">${t('dispatch.guessed_date')} ${boat.dateBasis === 'worksheet' ? t('dispatch.year_from_sheet') : t('dispatch.import_year')}</span>` : ''}</p>
   <div data-import-message>${boat.resultError ? `<p class="inline-state" data-tone="error">${d(boat.resultError)}</p>` : ''}${warnings.length ? '<ul class="dispatch-warning">' + warnings.map(warning => '<li>' + d(warning) + '</li>').join('') + '</ul>' : ''}</div>
   ${check ? '<small>' + t('dispatch.figures_in_table_d', { d: d(check) }) + '</small>' : ''}
@@ -763,7 +763,7 @@ function dispatchChange(event) {
   if (card && (element.name === 'date' || element.closest('[data-venue-field]'))) {
     if (element.name === 'date') dispatch.previews[Number(card.dataset.index)].dateBasis = undefined;
     const { date, venue, starts, ends } = practiceDataFrom(card);
-    card.querySelector('.import-summary').textContent = [date || t('dispatch.date_needed'), venue || t('dispatch.location_needed'), starts && ends ? starts + '–' + ends : t('dispatch.time_needed')].join(' · ');
+    card.querySelector('.import-summary').textContent = [date || t('dispatch.date_needed'), practiceVenueLabel(venue) || t('dispatch.location_needed'), starts && ends ? starts + '–' + ends : t('dispatch.time_needed')].join(' · ');
   }
   if (card && !['selected','update'].includes(element.name)) {
     try { drawing(card); } catch (error) { inlineStatus(statusIn(card.querySelector('[data-seat-preview]')), error.message,'warning'); }

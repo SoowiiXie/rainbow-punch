@@ -30,3 +30,13 @@ const { t, msg, punct, i18nLoad, i18nLanguage, i18nDate, i18nMoment, i18nDateTim
     i18nError: (body, fallback) => body.message ?? body.error ?? fallback,
   };
 })();
+
+// 常用碼頭只翻譯顯示文字；其他地點、表單值及地圖搜尋一律保留原文。
+function practiceVenueLabel(value) {
+  if (!value || i18nLanguage() === 'zh-TW') return value;
+  const demo = value.startsWith('【模擬】');
+  const original = demo ? value.slice('【模擬】'.length) : value;
+  const labels = { '三腳渡': t('common.venue_sanjiaodu'), '百齡碼頭': t('common.venue_bailing'), '大佳': t('common.venue_dajia') };
+  if (!Object.hasOwn(labels, original)) return value;
+  return demo ? t('common.venue_simulated', { venue: labels[original] }) : labels[original];
+}

@@ -1,4 +1,8 @@
 {
+  "common.venue_bailing": ["百齡碼頭", "Bailing Pier", "百齢桟橋", "ท่าเรือไป่หลิง", "바이링 부두"],
+  "common.venue_dajia": ["大佳", "Dajia", "大佳", "ต้าเจีย", "다자"],
+  "common.venue_sanjiaodu": ["三腳渡", "Sanjiaodu", "三脚渡", "ซานเจี่ยวตู้", "싼자오두"],
+  "common.venue_simulated": ["【模擬】{venue}", "[Demo] {venue}", "【模擬】{venue}", "[จำลอง] {venue}", "[모의] {venue}"],
   "common.account_menu": ["個人選單", "Account menu", "アカウントメニュー", "เมนูส่วนตัว", "개인 메뉴"],
   "common.account_settings": ["帳號設定", "Account settings", "アカウント設定", "ตั้งค่าบัญชี", "계정 설정"],
   "common.account_status_has_changed_log_in": ["帳號狀態已變更，請重新登入。", "Your account status has changed. Please log in again.", "アカウントの状態が変わりました。もう一度ログインしてください。", "สถานะบัญชีเปลี่ยนแปลงแล้ว กรุณาเข้าสู่ระบบอีกครั้ง", "계정 상태가 변경되었습니다. 다시 로그인해 주세요."],

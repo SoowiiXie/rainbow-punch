@@ -1,5 +1,5 @@
 // 後台的翻譯區塊，公告與活動共用。放一個 translationCard(類型, id)，再呼叫 loadTranslations() 即可。
-const translationCheckbox = () => `<label class="check"><input type="checkbox" name="translate">${t('translation.also_translate')}</label><small>${t('translation.sent_to_cloudflare_check_no_personal_data')}</small>`;
+const translationCheckbox = () => `<label class="check"><input type="checkbox" name="translate" checked>${t('translation.also_translate')}</label><small>${t('translation.sent_to_cloudflare_check_no_personal_data')}</small>`;
 const translationCard = (type, id) => `<div data-translation-card data-type="${type}" data-id="${esc(id)}"><h2>${t('translation.translations')}</h2><p>${t('translation.how_it_works')}</p><div data-translation-list></div></div>`;
 const translationCardOf = (type, id) => document.querySelector(`[data-translation-card][data-type="${type}"][data-id="${id}"]`);
 const translationPath = card => '/admin/translations/' + card.dataset.type + '/' + card.dataset.id;

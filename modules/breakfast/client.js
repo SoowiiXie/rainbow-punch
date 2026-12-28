@@ -10,7 +10,7 @@
   let place = null;
   let redraws = 0;
   let pier = '';
-  const pierLabels = () => ({ sanjiaodu: t('breakfast.sanjiaodu'), bailing: t('breakfast.bailing'), dajia: t('breakfast.dajia') });
+  const pierLabels = () => ({ sanjiaodu: t('common.venue_sanjiaodu'), bailing: t('common.venue_bailing'), dajia: t('common.venue_dajia') });
   const pierSelect = () => `<label class="breakfast-pier">${t('breakfast.pier')}<select data-pier><option value="">${t('breakfast.all_piers')}</option>${breakfastPiers.map(key => `<option value="${key}" ${key === pier ? 'selected' : ''}>${pierLabels()[key]}</option>`).join('')}</select></label>`;
 
   const wave = (y, bottom) => `M-1400 ${y}${'q25-14 50 0t50 0'.repeat(32)}V${bottom}H-1400z`;

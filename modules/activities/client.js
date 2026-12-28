@@ -134,7 +134,7 @@ ${ended.length ? `<details class="member-optional"><summary>${t('activities.past
   function renderDetail(owed = null) {
     const item = page.activity;
     root.innerHTML = `${owed?.total ? `<div class="sheet-owed"><p>${t('calendar.still_owe_please_pay', { amount: money(owed.total) })}</p><a class="button subtle" href="/fees">${t('fees.go_payments')}</a></div>` : ''}<article class="admin-card activity-detail">${item.collect && !item.cover_url ? '' : cover(item)}<h2>${esc(shown.title(item))}</h2>${tags(item)}
-<p><strong>${when(item)}</strong>${item.venue ? '<br>' + esc(item.venue) : ''}</p>${shown.body(item, 'description') ? `<p class="notice-body">${esc(shown.body(item, 'description'))}</p>` : ''}${shown.note(item, 'description')}</article>
+<p><strong>${when(item)}</strong>${item.venue ? '<br>' + esc(practiceVenueLabel(item.venue)) : ''}</p>${shown.body(item, 'description') ? `<p class="notice-body">${esc(shown.body(item, 'description'))}</p>` : ''}${shown.note(item, 'description')}</article>
 <section class="admin-card">${item.collect ? order(item) : `<h2>${t('activities.my_registration')}</h2>${registration(item)}`}</section><p><a href="/activities">${t('activities.all_activities')}</a></p>`;
     if (item.collect) mountOrder(item);
   }

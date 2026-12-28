@@ -121,7 +121,7 @@ ${intention.response ? `<details class="calendar-note"${note ? ' open' : ''}><su
       const { tone, text, cancelled } = look(entry);
       const map = entry.location ? `<a class="button subtle" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(entry.location)}" target="_blank" rel="noopener noreferrer">${pin}${t('common.map')}</a>` : '';
       return `<article class="calendar-entry" data-tone="${tone}" data-calendar-entry="${esc(entry.key)}"><h3>${esc(entry.title)}${entry.source === 'practice' ? '' : ` <span class="calendar-kind">${kinds[entry.source]}</span>`}</h3>
-${cancelled ? '<p><strong>' + t('common.cancelled') + '</strong></p>' : ''}<p>${[when(entry), entry.location && esc(entry.location)].filter(Boolean).join('<br>')}</p>
+${cancelled ? '<p><strong>' + t('common.cancelled') + '</strong></p>' : ''}<p>${[when(entry), entry.location && esc(practiceVenueLabel(entry.location))].filter(Boolean).join('<br>')}</p>
 ${entry.source === 'practice' ? practiceDetail(entry) : ''}<div class="calendar-links">${entry.source === 'practice' ? '' : `<a class="button dark" href="${esc(entry.detailUrl)}">${entry.source === 'boat' ? t('calendar.view_seats_crew') : entry.canEdit ? t('calendar.view_details_change_registration') : t('calendar.view_details')}</a>`}${calendarLinks(entry.export)}${map}</div></article>`;
     }
 

@@ -27,7 +27,7 @@ window.rpBoats = (() => {
   }
 
   function detail(boat) {
-    const place = `${esc(boat.venue)} <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(boat.venue)}" target="_blank" rel="noopener noreferrer">${t('common.map')}</a>`;
+    const place = `${esc(practiceVenueLabel(boat.venue))} <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(boat.venue)}" target="_blank" rel="noopener noreferrer">${t('common.map')}</a>`;
     const head = `<h2>${esc(boat.name)}</h2><p class="boat-when"><strong>${dateLabel(boat.date)} ${boat.starts}–${boat.ends}</strong><br>${place}</p>`;
     if (boat.status === 'cancelled') return head + '<p class="boat-cancelled">' + t('dispatch.practice_cancelled_boats_lineup_no_longer') + '</p>';
     const { left, right, difference, total, missing, helmMissing } = boat.weights;
