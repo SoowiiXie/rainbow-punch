@@ -51,8 +51,8 @@ async function memberClaimApi(request, db, method, memberId, account) {
 // /claim/<token>：驗證後把 token 換成短效 Cookie 並移出網址列；開啟或被預覽都不會消耗認領資格。
 async function claimPage(request, env, url) {
   const db = env.DB;
-  const t = translator(requestLanguage(request));
-  const respond = (content, status = 200) => new Response(shell(t('members.claim_member_record') + '｜彩虹重擊 Rainbow Punch', content, '/claim', '', 'guest', t), { status, headers: {
+  const t = pageTranslator(request);
+  const respond = (content, status = 200) => new Response(shell(msg('members.claim_member_record'), content, '/claim', '', 'guest', t), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'" } });
   const invalid = () => respond(`<main id="main" class="section wrap"><section class="admin-card auth-card"><h1>${t('members.claim_link_isnt_valid')}</h1>

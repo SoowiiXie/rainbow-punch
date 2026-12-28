@@ -88,7 +88,8 @@ assert.equal((await exchange(code)).status, 400, '五分鐘後失效');
 const tokens = {};
 for (const name of Object.keys(people)) if (name !== 'member') tokens[name] = await connect(name);
 assert.ok(!JSON.stringify(db.prepare('SELECT * FROM ai_connections').all()).includes(tokens.boss.access_token), '只存雜湊');
-const rpc = async (token, method, params, status = 200, headers = {}) => { const response = await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }); assert.equal(response.status, status, method); return response.status === 202 ? null : response.json(); };
+// 帶英文的語言標頭：AI 工具的回覆仍要是繁體中文，下面所有中文檢查都在這個條件下。
+const rpc = async (token, method, params, status = 200, headers = {}) => { const response = await raw('/mcp', { method: 'POST', headers: { 'Accept-Language': 'en-US,en;q=0.9', Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }); assert.equal(response.status, status, method); return response.status === 202 ? null : response.json(); };
 const access = name => tokens[name].access_token;
 assert.equal((await rpc(access('coach'), 'initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18');
 assert.equal((await rpc(access('coach'), 'initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-11-25');

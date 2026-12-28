@@ -35,7 +35,7 @@ async function page(url, env, request) {
   // LINE 導回等跨站導覽不帶登入 Cookie，這時先以訪客呈現，再由前端更新。
   const account = await getSession(db, request);
   const viewer = viewerOf(account);
-  const t = translator(requestLanguage(request));
+  const t = pageTranslator(request);
   let content;
   let title;
   let script = '';
@@ -49,11 +49,11 @@ async function page(url, env, request) {
     title = '彩虹重擊 Rainbow Punch';
   } else if (path === '/central') {
     content = central(t);
-    title = t('common.team_management');
+    title = msg('common.team_management');
     script = '<script src="/dispatch-table.js" defer></script><script src="/dispatch.js" defer></script><script src="/admin.js" defer></script>';
   } else if (path === '/river') {
     content = riverPage(cameras, url.origin, viewer, t);
-    title = t('common.river_cams');
+    title = msg('common.river_cams');
     connect += ' https://api.open-meteo.com';
     script = '<script src="/river.js" defer></script>';
     imageSources = "'self' https:";
@@ -61,67 +61,67 @@ async function page(url, env, request) {
   } else if (Object.hasOwn(memberViews, path)) {
     requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
     content = memberPage(path, t);
-    title = t(memberViews[path][1]);
+    title = memberViews[path][1];
     // 首頁另外載入摘要畫面與船次、月曆、出席率元件；members.js 放最後，執行時其他都已就緒。
     if (path === '/home') connect += ' https://api.open-meteo.com';
     script = (path === '/home' ? ['home', 'boats', 'calendar', 'attendance'] : []).map(name => `<script src="/${name}.js" defer></script>`).join('') + '<script src="/members.js" defer></script>';
   } else if (path === '/fees') {
     imageSources += ' blob:';
-    title = t('common.member_payments');
+    title = msg('common.member_payments');
     content = feePage(t);
     script = '<script src="/fees.js" defer></script>';
   } else if (path === '/activities') {
-    title = t('common.activity');
+    title = msg('common.activity');
     content = activitiesPage(t);
     script = '<script src="/activities.js" defer></script>';
   } else if (path === '/attendance') {
-    title = t('common.my_attendance');
+    title = msg('common.my_attendance');
     content = attendancePage(t);
     script = '<script src="/attendance.js" defer></script>';
   } else if (path === '/calendar') {
-    title = t('common.calendar');
+    title = msg('common.calendar');
     content = calendarPage(t);
     script = '<script src="/calendar.js" defer></script>';
   } else if (path === '/training') {
-    title = t('common.practice_availability');
+    title = msg('common.practice_availability');
     content = trainingPage(t);
     script = '<script src="/training.js" defer></script>';
   } else if (path === '/dispatch') {
     content = dispatchPage(viewer, t);
     script = '<script src="/boats.js" defer></script>';
-    title = t('common.boat_lineups');
+    title = msg('common.boat_lineups');
   } else if (path === '/breakfast') {
-    title = t('breakfast.title');
+    title = msg('breakfast.title');
     content = breakfastPage(viewer, t);
     if (viewer !== 'guest') script = '<script src="/breakfast.js" defer></script>';
   } else if (path === '/notices') {
-    title = t('notices.all_notices');
+    title = msg('notices.all_notices');
     content = noticesPage(t);
     script = '<script src="/notices.js" defer></script>';
   } else if (path === '/connect') {
-    title = t('connect.title');
+    title = msg('connect.title');
     content = connectPage(t);
     script = '<script src="/connect.js" defer></script>';
   } else if (path === '/feedback') {
-    title = t('feedback.title');
+    title = msg('feedback.title');
     content = feedbackPage(viewer, t);
     if (viewer !== 'guest') script = '<script src="/feedback.js" defer></script>';
   } else if (path === '/routes') {
-    title = t('routes.title');
+    title = msg('routes.title');
     content = routesPage(viewer, t);
     imageSources += ' https://wmts.nlsc.gov.tw'; // 國土測繪中心圖磚，只有這一頁
     if (viewer !== 'guest') script = '<script src="/routes.js" defer></script>';
   } else if (['/match', '/match.js', '/match.css', '/dark/match.css'].includes(path) && await matchViewer(env, account)) {
     if (path !== '/match') return matchAsset(path, requestLanguage(request));
-    title = t('match.title');
+    title = msg('match.title');
     content = matchPage(t);
     script = '<script src="/match.js" defer></script>';
   } else {
     status = 404;
-    title = t('common.page_not_found');
+    title = msg('common.page_not_found');
     content = '<main id="main" class="section wrap placeholder-page"><h1>' + t('common.page_not_found') + '</h1><a class="button dark" href="/official">' + t('common.go_home_page') + '</a></main>';
   }
-  return new Response(shell(title.includes('彩虹重擊') ? title : title + '｜彩虹重擊 Rainbow Punch', content, path, script, viewer, t, requestTheme(request)), { status, headers: {
+  return new Response(shell(title, content, path, script, viewer, t, requestTheme(request)), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': csp + '; img-src ' + imageSources + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',

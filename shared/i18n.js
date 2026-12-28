@@ -35,19 +35,38 @@ function translator(code) {
   return Object.assign((key, params) => (key instanceof Message ? key : msg(key, params)).in(language.code), { language });
 }
 
-// 語言記在一般 Cookie（不含個資），同一瀏覽器與加入主畫面的網站各自記住；不支援的值回到繁體中文。
-function requestLanguage(request) {
-  const found = (request.headers.get('Cookie') ?? '').match(/(?:^|;\s*)rp_lang=([A-Za-z-]{2,10})(?:;|$)/);
-  return languageOf(found?.[1]).code;
+// 介面語言。選過就用記在一般 Cookie（不含個資）的語言；沒選過或值不支援時跟隨系統，依 Accept-Language 的優先順序取第一個有支援的。
+// 所有中文都用繁體中文；都不支援、只有 * 或沒有這個標頭時也是。網站各處（頁面、API 訊息、推播文字、個資告知）都用這裡，不要另外判斷。
+const chosenLanguage = request => {
+  const code = (request.headers.get('Cookie') ?? '').match(/(?:^|;\s*)rp_lang=([A-Za-z-]{2,10})(?:;|$)/)?.[1];
+  return i18nLanguages.find(language => language.code === code)?.code ?? null;
+};
+function systemLanguage(request) {
+  const wanted = (request.headers.get('Accept-Language') ?? '').split(',').map(item => {
+    const [tag, ...parameters] = item.trim().toLowerCase().split(/\s*;\s*/);
+    const weight = parameters.find(parameter => parameter.startsWith('q='));
+    return { base: tag.split('-')[0], weight: weight ? Number(weight.slice(2)) : 1 };
+  }).filter(({ weight }) => weight > 0).sort((a, b) => b.weight - a.weight);
+  for (const { base } of wanted) {
+    const found = i18nLanguages.find(({ code }) => code.split('-')[0] === base);
+    if (found) return found.code;
+  }
+  return defaultLanguage.code;
 }
+// LINE Bot 與 AI 工具的回覆固定繁體中文，不看對方帶來的語言標頭。
+const chinesePaths = /^\/(?:mcp|line\/webhook|oauth|\.well-known)(?:\/|$)/;
+const requestLanguage = request => chinesePaths.test(new URL(request.url).pathname) ? defaultLanguage.code : chosenLanguage(request) ?? systemLanguage(request);
+// 網頁用的翻譯；followsSystem 讓語言選單標出目前是跟隨系統，還是自己選的。
+const pageTranslator = request => Object.assign(translator(requestLanguage(request)), { followsSystem: !chosenLanguage(request) });
 
 const languagePages = ['/', '/official', '/claim', '/register', '/reset-password'];
 function switchLanguage(request, url) {
   requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
   const wanted = url.searchParams.get('next');
+  const to = url.searchParams.get('to'); // auto：清掉選擇，恢復跟隨系統
   const next = languagePages.includes(wanted) || /^\/join\/[a-f0-9]{40}$/.test(wanted) ? wanted : safeReturnPath(wanted) ?? '/official';
   return new Response(null, { status: 303, headers: { ...privateHeaders, Location: next,
-    'Set-Cookie': languageCookie + '=' + languageOf(url.searchParams.get('to')).code + '; Path=/; Max-Age=34560000; Secure; SameSite=Lax' } });
+    'Set-Cookie': languageCookie + '=' + (to === 'auto' ? '; Path=/; Max-Age=0' : languageOf(to).code + '; Path=/; Max-Age=34560000') + '; Secure; SameSite=Lax' } });
 }
 
 // 含有訊息的 JSON 回應先記下原始資料，介面不是繁體中文時才重新輸出成該語言。

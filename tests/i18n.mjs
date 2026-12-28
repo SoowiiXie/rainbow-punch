@@ -136,6 +136,34 @@ assert.match((await call('one', '/home')).text, /<html lang="ko">/);
 await call('one', '/api/logout', 200, {});
 assert.match((await call('one', '/home')).text, /<html lang="ko">/, '登出後保留語言');
 
+// ---- 沒選過時跟隨系統 ----
+{
+  const fetchAs = async (path, accept, cookie = '', init = {}) => { const headers = new Headers(init.headers); if (accept !== null) headers.set('Accept-Language', accept); if (cookie) headers.set('Cookie', cookie); return worker.fetch(new Request('https://test.invalid' + path, { ...init, headers }), env); };
+  const shown = async (accept, cookie) => (await (await fetchAs('/official', accept, cookie)).text()).match(/<html lang="([^"]+)">/)[1];
+  for (const [accept, expected] of [
+    ['en-US,en;q=0.9', 'en'], ['ja-JP', 'ja'], ['th', 'th'], ['ko-KR,ko;q=0.9,en-US;q=0.8', 'ko'], ['zh-TW,zh;q=0.9,en;q=0.8', 'zh-Hant-TW'], ['zh-CN,zh;q=0.9,en;q=0.8', 'zh-Hant-TW'], ['zh-Hans', 'zh-Hant-TW'], ['ZH-hk', 'zh-Hant-TW'],
+    ['fr-FR,fr;q=0.9,en;q=0.8', 'en'], ['en;q=0.4,ja;q=0.8', 'ja'], ['en;q=0,ko;q=0.1', 'ko'], ['en ; q=0.5 , th ; q=0.6', 'th'], ['fr,de;q=0.5', 'zh-Hant-TW'], ['*', 'zh-Hant-TW'], ['*;q=0.5,ja;q=0.3', 'ja'], ['', 'zh-Hant-TW'], [null, 'zh-Hant-TW'], ['en;q=abc', 'zh-Hant-TW'], ['english', 'zh-Hant-TW'],
+  ]) assert.equal(await shown(accept), expected, String(accept));
+  assert.equal(await shown('ja', 'rp_lang=ko'), 'ko', '自己選的優先於系統'); assert.equal(await shown('ja', 'rp_lang=zh-TW'), 'zh-Hant-TW'); assert.equal(await shown('ja', 'rp_lang=xx'), 'ja', '不支援的值等於沒選過');
+  // 選單：最上面是跟隨系統，看得出目前是跟隨還是自己選的；選了就清掉 Cookie 並回到原頁。
+  const menus = async cookie => [...(await (await fetchAs('/fees', 'en', cookie)).text()).matchAll(/<div class="language-links" role="group" aria-label="Language">([\s\S]*?)<\/div>/g)].map(([, links]) => [links.match(/to=([\w-]+)/)[1], [...links.matchAll(/to=([\w-]+)[^>]*aria-current/g)].map(match => match[1]).join(), links.match(/<small>([^<]*)/)?.[1]]);
+  assert.deepEqual(await menus(''), [['auto', 'auto', 'English'], ['auto', 'auto', 'English']], '訪客選單與個人選單都有'); assert.deepEqual(await menus('rp_lang=en'), [['auto', 'en', undefined], ['auto', 'en', undefined]]);
+  const back = await fetchAs('/language?to=auto&next=%2Friver%3Fplace%3Da', 'ja', 'rp_lang=en');
+  assert.deepEqual([back.headers.get('Location'), back.headers.get('Set-Cookie')], ['/river?place=a', 'rp_lang=; Path=/; Max-Age=0; Secure; SameSite=Lax']);
+  // API 訊息與推播文字跟著同一個判斷。
+  assert.equal((await (await fetchAs('/api/me/home', 'ja')).json()).message, texts['common.log_in_first'][2]);
+  assert.notEqual(await (await fetchAs('/sw.js', 'en')).text(), await (await fetchAs('/sw.js', 'zh-CN')).text());
+  // 分享預覽固定繁體中文；分頁標題仍是介面語言。
+  const preview = text => [...text.matchAll(/property="og:(?:title|description)" content="([^"]*)"/g)].map(match => match[1]);
+  for (const path of ['/', '/official', '/river', '/activities', '/register', '/claim', '/join/' + 'a'.repeat(40), '/nope']) {
+    const [plain, english] = await Promise.all(['zh-TW', 'en'].map(async accept => (await fetchAs(path, accept)).text()));
+    assert.match(english, /<html lang="en">/, path); assert.equal(preview(english).length, 2); assert.deepEqual(preview(english), preview(plain), path); assert.match(preview(english)[1], /[\u3400-\u9fff]/);
+  }
+  assert.match(await (await fetchAs('/river', 'en')).text(), /og:title" content="河道監控｜[\s\S]*<title>River cams｜/);
+  // AI 工具與 LINE 的端點不看語言標頭。
+  for (const [path, init] of [['/mcp', { method: 'POST', body: 'x' }], ['/oauth/register', { method: 'POST', body: '{' }], ['/line/webhook', { method: 'POST', body: 'x' }]]) assert.equal(await (await fetchAs(path, 'en', 'rp_lang=en', init)).text(), await (await fetchAs(path, null, '', init)).text(), path);
+}
+
 // 五個語言的每一頁：語言屬性、對應的翻譯檔、原生名稱的語言選單；沒有未代換的參數或代號。
 await login('one'); await login('owner'); await login('staff');
 const paths = { guest: ['/', '/official', '/home', '/river', '/register', '/reset-password', '/fees'], one: ['/home', '/members', '/calendar', '/training', '/attendance', '/activities', '/fees', '/race-entry', '/dispatch'], owner: ['/central', '/official'] };
@@ -149,7 +177,7 @@ for (const { code, html } of languages) for (const [who, list] of Object.entries
     assert.equal(text.includes('/admin.js?v='), path === '/central', '只有後台載入後台文字');
     assert.doesNotMatch(text, /undefined|\[object|\{[a-z_]+\}/, code + path);
     assert.match(text, /apple-mobile-web-app-title" content="Punch"/, '主畫面名稱維持中性');
-    if (code !== 'zh-TW' && code !== 'ja') assert.doesNotMatch(text.replace(/彩虹重擊|繁體中文|日本語|語言 · Language/g, ''), /[\u3400-\u9fff]/, code + path + ' 有未翻譯的文字');
+    if (code !== 'zh-TW' && code !== 'ja') assert.doesNotMatch(text.replace(/<meta property="og:[^>]*>|彩虹重擊|繁體中文|日本語|語言 · Language/g, ''), /[\u3400-\u9fff]/, code + path + ' 有未翻譯的文字');
   }
 }
 for (const code of codes) for (const group of ['front', 'admin']) {
@@ -217,7 +245,7 @@ for (const code of others) {
 const body = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source: { type: 'user', userId: 'U-one' }, message: { type: 'text', text: '我的綁定' } }] });
 const say = async language => {
   replies = [];
-  await worker.fetch(new Request('https://test.invalid/line/webhook', { method: 'POST', body, headers: { Cookie: 'rp_lang=' + language, 'x-line-signature': createHmac('sha256', 'synthetic').update(body).digest('base64') } }), env);
+  await worker.fetch(new Request('https://test.invalid/line/webhook', { method: 'POST', body, headers: { Cookie: 'rp_lang=' + language, 'Accept-Language': language, 'x-line-signature': createHmac('sha256', 'synthetic').update(body).digest('base64') } }), env);
   return JSON.stringify(replies);
 };
 const chinese = await say('zh-TW');

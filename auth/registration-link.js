@@ -46,7 +46,7 @@ async function registrationLinkApi(request, env, method, account) {
 async function joinPage(request, env, url) {
   requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
   const db = env.DB;
-  const t = translator(requestLanguage(request));
+  const t = pageTranslator(request);
   const token = url.pathname.match(/^\/join\/([a-f0-9]{40})$/)?.[1];
   const valid = Boolean(await openInvite(db, token));
   if (valid && await getSession(db, request)) return lineRedirect('/home', inviteCookieHeader('', 0));
@@ -57,6 +57,6 @@ async function joinPage(request, env, url) {
   const headers = new Headers({ ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
     'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'" });
   if (valid) headers.append('Set-Cookie', inviteCookieHeader(token, inviteLifetime));
-  return new Response(shell(t(valid ? 'auth.join_title' : 'auth.join_invalid_title') + '｜彩虹重擊 Rainbow Punch', `<main id="main" class="section wrap"><section class="admin-card auth-card">${content}</section></main>`,
+  return new Response(shell(valid ? msg('auth.join_title') : msg('auth.join_invalid_title'), `<main id="main" class="section wrap"><section class="admin-card auth-card">${content}</section></main>`,
     valid ? url.pathname : '/join', valid ? '<script src="/join.js" defer></script>' : '', 'guest', t), { status: valid ? 200 : 404, headers });
 }

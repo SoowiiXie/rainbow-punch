@@ -1,7 +1,7 @@
 // 深色模式：沒選過時跟手機或電腦的設定走，選過就記在一般 Cookie（不含個資）。
 // 深色樣式由 scripts/dark-css.cjs 在建置時從原本的樣式算出，網址是 /dark/ 加原檔名；這裡只決定什麼時候套用。列印一律用淺色。
 const themeCookie = 'rp_theme';
-const themeChoices = { auto: ['screen and (prefers-color-scheme:dark)', msg('common.dark_auto')], dark: ['screen', msg('common.dark_on')], light: ['not all', msg('common.dark_off')] };
+const themeChoices = { auto: ['screen and (prefers-color-scheme:dark)', msg('common.follow_system')], dark: ['screen', msg('common.dark_on')], light: ['not all', msg('common.dark_off')] };
 const requestTheme = request => (request.headers.get('Cookie') ?? '').match(/(?:^|;\s*)rp_theme=(dark|light)(?:;|$)/)?.[1] ?? 'auto';
 // color-scheme 寫在最前面，樣式還沒載入時瀏覽器就用對的底色，切換頁面不會先閃白。頁首兩種模式同色，theme-color 不用換。
 const withDarkStyles = (html, theme) => html.replace('<meta name="viewport"', `<meta name="color-scheme" content="${{ auto: 'light dark', dark: 'dark', light: 'light' }[theme]}">$&`).replace(/<link rel="stylesheet" href="(\/[\w-]+\.css)">/g, (link, path) => link + `<link rel="stylesheet" href="/dark${path}" media="${themeChoices[theme][0]}">`);

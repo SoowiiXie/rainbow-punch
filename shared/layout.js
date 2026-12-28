@@ -64,8 +64,9 @@ const languageFlags = {
   ko: flag('<path fill="#fff" d="M0 0h24v16H0z"/><g transform="rotate(33.7 12 8)"><path fill="#cd2e3a" d="M8 8a4 4 0 0 1 8 0z"/><path fill="#0047a0" d="M8 8a4 4 0 0 0 8 0z"/><circle cx="10" cy="8" r="2" fill="#cd2e3a"/><circle cx="14" cy="8" r="2" fill="#0047a0"/></g><path stroke="#000" stroke-width=".75" d="m3.4 5.4 2-3m-1.1 3.6 2-3m-1.1 3.6 2-3m11.4 9.8 2-3m-1.1 3.6 2-3m-1.1 3.6 2-3M3.4 10.6l2 3M4.3 10l2 3m-1.1-3.6 2 3M16.8 3l2 3m-1.1-3.6 2 3m-1.1-3.6 2 3"/>'),
 };
 
-// 語言連結：各語言用自己的名稱，交給 /language 記住後回到原頁；navigation.js 會補上目前的查詢參數。
-const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}">${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${code === t.language.code ? ' aria-current="true"' : ''}>${languageFlags[code] ?? ''}${name}</a>`).join('')}</div>`;
+// 語言連結：各語言用自己的名稱，交給 /language 記住後回到原頁；navigation.js 會補上目前的查詢參數。最上面的「跟隨系統」清掉選擇，旁邊寫出現在是哪一種語言。
+const systemIcon = '<svg class="flag-system" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><rect x="7.6" y="1" width="8.8" height="14" rx="1.8"/><path d="M11 12.4h2"/></svg>';
+const languageLinks = (path, t) => `<div class="language-links" role="group" aria-label="${t('common.language')}"><a href="/language?to=auto&amp;next=${encodeURIComponent(path)}" data-language rel="nofollow"${t.followsSystem ? ' aria-current="true"' : ''}>${systemIcon}${t('common.follow_system')}${t.followsSystem ? `<small>${t.language.name}</small>` : ''}</a>${i18nLanguages.map(({ code, html, name }) => `<a href="/language?to=${code}&amp;next=${encodeURIComponent(path)}" lang="${html}" hreflang="${html}" data-language rel="nofollow"${!t.followsSystem && code === t.language.code ? ' aria-current="true"' : ''}>${languageFlags[code] ?? ''}${name}</a>`).join('')}</div>`;
 const languageIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg>';
 // 訪客的語言選單；登入後改放在個人選單內，幹部後台也用同一個個人選單。
 const languageMenu = (path, viewer, t) => `<details class="language-menu" data-menu${viewerAttribute(viewer, 'guest', true)}><summary aria-label="${t('common.language')}">${languageIcon}</summary><div class="account-panel">${languageLinks(path, t)}</div></details>`;
@@ -83,7 +84,7 @@ function accountMenu(path, viewer, t, theme) {
   const extras = `<details class="account-extras" name="account-group"${['/river', '/breakfast', '/routes'].includes(path) ? ' open' : ''}><summary>${extrasIcon}${t('common.extras')}</summary><div>${link('/river', t('common.river_cams'), path === '/river')}<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineBotIcon}LINE Bot</a>${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/routes', t('routes.title'), path === '/routes')}</div></details>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${routes.filter(route => route.viewer === 'member').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}
-${link('/feedback', t('feedback.title'), path === '/feedback')}${extras}<details class="account-extras" name="account-group"><summary>${navIcons['/official']}語言 · Language<small>${t.language.name}</small></summary>${languageLinks(path, t)}</details><details class="account-extras" name="account-group"><summary>${darkIcon}${t('common.dark_mode')}<small>${t(themeChoices[theme][1])}</small></summary>${themeLinks(path, theme, t)}</details><button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
+${link('/feedback', t('feedback.title'), path === '/feedback')}${extras}<details class="account-extras" name="account-group"><summary>${navIcons['/official']}語言 · Language<small>${t.followsSystem ? t('common.follow_system') : t.language.name}</small></summary>${languageLinks(path, t)}</details><details class="account-extras" name="account-group"><summary>${darkIcon}${t('common.dark_mode')}<small>${t(themeChoices[theme][1])}</small></summary>${themeLinks(path, theme, t)}</details><button type="button" class="subtle" data-account-logout>${navIcons.logout}${t('common.log_out')}</button><p data-account-status role="status"></p></div></details>`;
 }
 
 // 隊員固定選單：手機在畫面下方，寬螢幕在頁首下方。登入後的每個隊員頁都有；幹部後台有自己的選單。
@@ -93,16 +94,20 @@ const memberBarItems = [['/home', msg('common.overview'), ['/home']], ['/fees', 
 const barHomeIcon = navIcon('<path d="m3.5 11 8.5-7 8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>');
 const memberBar = (path, viewer, t) => path === '/central' ? '' : `<nav class="member-bar" aria-label="${t('common.member_menu')}"${viewerAttribute(viewer, 'member')}><div class="wrap">${memberBarItems.map(([url, label, group]) => `<a href="${url}"${group.includes(path) ? ` aria-current="${url === path ? 'page' : 'true'}"` : ''}>${url === '/home' ? barHomeIcon : navIcons[url]}<span>${t(label)}</span></a>`).join('')}</div></nav>`;
 
-// 註冊連結、LINE 登入跳轉與認領頁不帶 theme，依系統設定。
+// 註冊連結、LINE 登入跳轉與認領頁不帶 theme，依系統設定。title 用 msg()：分頁標題依介面語言，分享預覽（og:）固定繁體中文，LINE 或 Facebook 抓預覽時才不會變成別的語言。
 function shell(title, body, path, script, viewer, t, theme = 'auto') {
-  const shareTitle = path === '/' ? '彩虹重擊 Rainbow Punch' : title;
-  const description = t('common.rainbow_punch_dragon_boat_team_paddle');
+  const name = '彩虹重擊 Rainbow Punch';
+  const titled = show => {
+    const text = path === '/' || title === name ? name : show(title);
+    return text.includes('彩虹重擊') ? text : text + '｜' + name;
+  };
+  const description = msg('common.rainbow_punch_dragon_boat_team_paddle');
   return withDarkStyles(`<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${description}">
-<meta property="og:type" content="website"><meta property="og:title" content="${shareTitle}">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${t(description)}">
+<meta property="og:type" content="website"><meta property="og:title" content="${titled(String)}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${publicSiteOrigin + path}">
 <meta property="og:image" content="${publicSiteOrigin}/team-logo.png">
-<meta name="theme-color" content="#0D1C2E"><link rel="icon" type="image/png" href="/brand/rainbow-punch-logo.png"><title>${shareTitle}</title><link rel="stylesheet" href="/site.css">
+<meta name="theme-color" content="#0D1C2E"><link rel="icon" type="image/png" href="/brand/rainbow-punch-logo.png"><title>${titled(t)}</title><link rel="stylesheet" href="/site.css">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icon-180.png?v=2"><meta name="apple-mobile-web-app-title" content="${appName}">
 ${i18nScripts(t.language.code, path === '/central')}<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">${t('common.skip_main_content')}</a>
 <header class="top" data-level="${viewer}"><div class="wrap top-inner">

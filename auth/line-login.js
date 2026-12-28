@@ -40,11 +40,11 @@ function lineBrowser(request) {
   return /SamsungBrowser\//.test(agent) ? 's' : /Chrome\//.test(agent) && !/; wv\)|\b(?:Line|EdgA|OPR|Firefox)\//.test(agent) ? 'k' : '';
 }
 function lineHandoff(request, url, from, invite) {
-  const t = translator(requestLanguage(request));
+  const t = pageTranslator(request);
   const target = 'intent://' + url.host + url.pathname + url.search + '#Intent;scheme=https;package=' + lineBrowsers[from] + ';S.browser_fallback_url=' + encodeURIComponent(url.origin + '/home?line=retry') + ';end';
   const here = invite ? '/join/' + invite + '?retry=1' : '/line/login?retry=1&next=/home';
   const attribute = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  return new Response(shell(t('auth.handoff_title') + '｜彩虹重擊 Rainbow Punch', `<main id="main" class="section wrap"><section class="admin-card auth-card"><h1>${t('auth.handoff_title')}</h1><p>${t('auth.handoff_text')}</p>
+  return new Response(shell(msg('auth.handoff_title'), `<main id="main" class="section wrap"><section class="admin-card auth-card"><h1>${t('auth.handoff_title')}</h1><p>${t('auth.handoff_text')}</p>
 <div class="admin-actions"><a class="button dark" href="${attribute(target)}">${t('auth.handoff_button')}</a></div><p><a href="${attribute(here)}">${t('auth.handoff_here')}</a></p></section></main>`, '/home', '', 'guest', t),
   { headers: { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
     'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'" } });
