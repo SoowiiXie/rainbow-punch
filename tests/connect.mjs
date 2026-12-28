@@ -106,7 +106,7 @@ for (const [name, tools] of Object.entries(expected)) {
   assert.doesNotMatch(JSON.stringify(list), /站主/);
 }
 const sections = async (name, tool) => (await names(name)).find(item => item.name === tool).inputSchema.properties.section.enum;
-assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'notices', 'cameras', 'members', 'marquee', 'breakfast', 'tags', 'activities', 'weather'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast', 'tags', 'activities', 'weather']]);
+assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'notices', 'cameras', 'members', 'marquee', 'breakfast', 'tags', 'activities', 'weather', 'routes'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast', 'tags', 'activities', 'weather', 'routes']]);
 assert.equal((await sections('money', 'fee_query')).length, 5);
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
@@ -154,7 +154,7 @@ const lacking = (await callTool('officer', 'race_query', { section: 'readiness',
 assert.deepEqual([lacking.length, lacking[0].name], [1, '合成甲']);
 assert.ok(['生日', '選手證照片', '身分證件正面'].every(label => lacking[0].missing.includes(label)));
 assert.doesNotMatch(JSON.stringify(lacking), /合成真名/);
-for (const [name, tries] of [['coach', ['staff', 'mine', 'coach']], ['officer', ['staff', 'mine', 'race']], ['plain', ['staff', 'mine']], ['boss', ['staff', 'mine', 'coach', 'notice', 'activity', 'race', 'finance', 'feedback']]]) assert.deepEqual((await site(name, '/api/ai-connections')).tries, tries, name);
+for (const [name, tries] of [['coach', ['staff', 'mine', 'coach', 'dispatch']], ['officer', ['staff', 'mine', 'race']], ['plain', ['staff', 'mine']], ['boss', ['staff', 'mine', 'coach', 'dispatch', 'notice', 'activity', 'race', 'finance', 'feedback', 'member', 'super']]]) assert.deepEqual((await site(name, '/api/ai-connections')).tries, tries, name);
 assert.ok((await callTool('officer', 'race_manage', { action: 'create_race', name: '不可建立' })).failed);
 assert.ok((await callTool('coach', 'dispatch_manage', { items: [{ action: 'deleteDraft', target: 'member', id: 'm1', version: 1 }] })).data.results[0].error);
 assert.equal(row('SELECT count(*) n FROM dispatch_members').n, 1);
@@ -542,6 +542,25 @@ assert.match(ride.chart, /\n　　左 │    │ 右\n合成甲 │  1 │ 空�
 assert.match(JSON.stringify(await own('money', 'notifications')), /合成我的船|船次/);
 assert.ok((await own('money', 'notifications')).unread > 0, '查詢不標為已讀');
 assert.deepEqual((await own('coach', 'notifications')).items.filter(item => /合成我的船/.test(JSON.stringify(item))), [], '只看得到自己的');
+// 路線統計：沿用網站里程，不把其他船的里程重複加總，也不傳 GPS 點。
+const routeDate = day(7);
+const routeInsert = db.prepare("INSERT INTO row_routes(id,route_date,label,started_at,ended_at,points_json,distance_m,duration_s,best_500_s,boat_id,uploaded_by_account_id,created_at) VALUES (?,?,?,?,?,'[[25.01234,121.05678,0]]',?,?,?,?,?,?)");
+routeInsert.run(uuid(601), routeDate, '合成我的船', routeDate+'T01:00:00Z', routeDate+'T01:30:00Z', 3000, 1800, 120, crew.id, idOf('money'), 't');
+routeInsert.run(uuid(602), routeDate, '合成另一船', routeDate+'T01:00:00Z', routeDate+'T01:30:00Z', 2000, 1800, 130, null, idOf('coach'), 't');
+routeInsert.run(uuid(603), routeDate, '合成我的船', routeDate+'T01:30:00Z', routeDate+'T02:00:00Z', 1000, 1800, 140, crew.id, idOf('money'), 't');
+const teamRoute = await ok('plain', 'site_query', { section: 'routes', from: routeDate, to: routeDate, limit: 2 });
+assert.deepEqual([teamRoute.period.distance_m, teamRoute.period.count, teamRoute.items.length, teamRoute.nextOffset], [4000, 3, 2, 2]);
+assert.equal(teamRoute.items[0].started_at, routeDate+'T09:30');
+assert.equal(teamRoute.items[0].best_500_s, 140);
+assert.equal((await ok('plain', 'site_query', { section: 'routes', from: routeDate, to: routeDate, limit: 2, offset: 2 })).items.length, 1);
+assert.doesNotMatch(JSON.stringify(teamRoute), /points|25\.01234|121\.05678|uploaded_by|uploader/);
+const ownDistance = await own('money', 'mileage', { from: routeDate, to: routeDate });
+const webDistance = await site('money', '/api/routes');
+assert.deepEqual([ownDistance.season_m, ownDistance.total_m, ownDistance.period.distance_m], [webDistance.own.season_m, webDistance.own.total_m, 4000]);
+assert.equal(teamRoute.total.distance_m, webDistance.total.distance_m);
+assert.equal((await own('money', 'mileage', { from: day(8) })).period.distance_m, 0);
+await fails('plain', 'site_query', { section: 'routes', from: day(8), to: routeDate }, 400);
+db.exec("DELETE FROM row_routes");
 const rate = await own('money', 'attendance', { season_id });
 for (const [id, nickname, no] of [['z1', 'Rainy', 306], ['z2', '王小明明', 307]]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,'合成真名四',?,60,'L',1,'',?)").run(id, nickname, no);
 const look = async name => ok('plain', 'site_query', { section: 'members', name });
@@ -570,7 +589,7 @@ db.exec(`INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VA
 const [cup] = (await own('money', 'races')).items;
 assert.deepEqual([cup.race_name, cup.submitted, cup.missing.includes('生日')], ['甲賽', false, true]);
 assert.ok((await own('money', 'reminders')).items.some(item => /賽/.test(item.title)));
-for (const section of ['boats', 'attendance', 'fees', 'races', 'reminders']) await fails('plain', 'my_query', { section }, 403);
+for (const section of ['boats', 'attendance', 'fees', 'races', 'reminders', 'mileage']) await fails('plain', 'my_query', { section }, 403);
 await fails('money', 'my_query', { section: 'fees', from: today }, 400);
 
 // ---- 再對照一次後台欄位：對調、整季、操作紀錄內容、某人的賽事、本人填寫 ----
@@ -778,7 +797,7 @@ assert.ok(Object.keys(coverage).every(tool => expected.boss.includes(tool)));
 // 清單取自隊員用的 API。新增 API 時會在這裡失敗：接上就填工具與區段，不接就寫原因。
 const readable = {
   '/api/notices': 'site_query.notices', '/^\\/api\\/me\\/notices(?:\\/([a-f0-9-]{36}))?$/': 'site_query.notices', '/api/river': 'site_query.cameras', '/api/river/cards': 'site_query.cameras', '/^\\/api\\/(?:me\\/)?activities(?:\\/|$)/': 'site_query.activities',
-  '/api/me/calendar': 'site_query.calendar', '/api/me/calendar/': 'site_query.calendar', '/api/breakfast': 'site_query.breakfast', '/api/me/home': 'site_query.overview',
+  '/api/routes': 'site_query.routes', '/api/me/calendar': 'site_query.calendar', '/api/me/calendar/': 'site_query.calendar', '/api/breakfast': 'site_query.breakfast', '/api/me/home': 'site_query.overview',
   '/api/me/boats': 'my_query.boats', '/api/me/training': 'site_query.calendar', '/api/me/training/': 'my_query.attendance', '/api/me/training/stats': 'my_query.attendance', '/api/me/training/attendance': 'my_query.attendance',
   '/api/fees': 'my_query.fees', '/api/me/races': 'my_query.races', '/api/me/reminders': 'my_query.reminders', '/api/notifications': 'my_query.notifications', '/api/notifications/': 'my_query.notifications', '/api/notifications/count': 'my_query.notifications',
 };
@@ -786,7 +805,7 @@ const unreadable = {
   '登入、密碼與註冊': ['/api/session', '/api/setup', '/api/line-login', '/api/password-reset', '/api/register', '/api/logout', '/api/password'],
   [promise]: ['/api/me', '/api/me/', '/api/me/race-data', '/api/me/race-data/clear', '/^\\/api\\/me\\/photo(?:\\/([a-f0-9-]{36}))?$/'],
   '本人在網站操作，沒有要查的內容': ['/api/me/privacy', '/api/me/avatar', '/api/me/training/intentions', '/api/notifications/read', '/api/push', '/api/push/', '/api/me/calendar/event.ics'],
-  '寫意見在網站': ['/api/feedback'], '隊員之間的私人功能': ['/api/match', '/api/match/'], '地圖要在網站看': ['/api/routes', '/api/routes/'],
+  '寫意見在網站': ['/api/feedback'], '隊員之間的私人功能': ['/api/match', '/api/match/'], 'GPS 地圖要在網站看': ['/api/routes/'],
 };
 const entrance = readFileSync(new URL('worker/index.js', root), 'utf8').split('requireStaff(account);');
 assert.equal(entrance.length, 2);
@@ -799,7 +818,7 @@ assert.deepEqual(Object.values(readable).filter(target => !everyone.includes(tar
 
 // 不給 AI 的事，「連接 AI」頁也要寫原因，幹部才不會以為是壞掉或還沒做。
 const connectPage = readFileSync(new URL('mcp/connect-client.js', root), 'utf8');
-for (const key of ['private_data', 'site_submission', 'site_payment']) assert.ok(connectPage.includes("t('connect." + key + "')"), key);
+for (const key of ['private_data', 'site_submission', 'site_payment', 'member_ai_note', 'group_staff', 'group_member', 'group_admin', 'group_training', 'group_finance']) assert.ok(connectPage.includes("t('connect." + key + "')"), key);
 
 // ---- 到期、換發、外流與失效 ----
 const refresh = (token, extra = {}) => form('/oauth/token', { grant_type: 'refresh_token', refresh_token: token, client_id: client.client_id, ...extra });

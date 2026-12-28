@@ -1,6 +1,6 @@
 // 使用者本人的資料（my_query）：與隊員在網站「我的」各頁看到的相同，全體幹部都能查，一律以連線帳號連結的隊員為準，不能查別人。
 // 賽事只說缺哪一項，不帶內容；收款帳號不提供，請到網站的繳費頁看。
-const mcpSelfFields = { boats: ['from', 'to'], attendance: ['season_id', 'from', 'to'], fees: [], races: [], reminders: [], notifications: ['before'] };
+const mcpSelfFields = { boats: ['from', 'to'], attendance: ['season_id', 'from', 'to'], fees: [], races: [], reminders: [], notifications: ['before'], mileage: ['from', 'to'] };
 
 async function siteMcpSelfQuery(env, args, actor) {
   const db = env.DB;
@@ -16,6 +16,14 @@ async function siteMcpSelfQuery(env, args, actor) {
     return { unread, items: items.map(item => ({ title: item.title, body: item.body, created_at: mcpLocalTime(item.created_at), read: Boolean(item.read_at), url: item.target_url })), next };
   }
   const memberId = requireMemberId(actor);
+  if (section === 'mileage') {
+    const season = currentAttendanceSeason(await attendanceSeasons(db), taipeiToday(timestamp()));
+    const { results } = await sql(db, rowRouteOwnSql(), memberId, memberId, memberId, memberId).all();
+    const own = rowRouteOwn(results, season);
+    const period = rowRouteOwn(results, { start_date: from ?? '0000-01-01', end_date: to ?? '9999-12-31' });
+    return { ...own, season: season?.name ?? null, period: { from: from ?? null, to: to ?? null, distance_m: period.season_m },
+      note: '公尺；依本人已公布船次與出席計算，未完成出席先計入，同時段只算較長的一趟。未上傳或未連結船次的路線不計。' };
+  }
   if (section === 'boats') {
     const { today, boats } = await read((request, url) => memberBoatApi(env, url, 'GET', actor), '/api/me/boats', { from, to });
     return { today, items: boats.map(({ id, roles, seats, weights, helm_weight, helm_preference, ...boat }) => ({ ...boat, my_position: roles, ...(seats ? { chart: mcpLineupChart({ ...boat, seats, weights, helmMine: roles.includes('helm') }, boat), seats: seats.map(({ side, row, mine, ...seat }) => ({ seat: side + row, ...seat, ...(mine ? { mine } : {}) })) } : {}) })) };

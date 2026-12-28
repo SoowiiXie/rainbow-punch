@@ -194,7 +194,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -311,6 +311,21 @@ async function siteMcpQuery(env, args, actor) {
   if (section === 'translations') return siteMcpTranslations(env, args, actor);
   if (section === 'notice_categories') return mcpResponse(await noticeCategoryApi(db, 'GET', undefined, undefined, actor));
   if (section === 'marquee') return mcpResponse(await staffMarquee(null, db, 'GET', actor));
+  if (section === 'routes') {
+    const season = currentAttendanceSeason(await attendanceSeasons(db), taipeiToday(timestamp()));
+    const from = args.from ?? '0000-01-01', to = args.to ?? '9999-12-31';
+    const where = 'WHERE r.route_date BETWEEN ? AND ?';
+    const [total, current, period] = await db.batch([
+      sql(db, `SELECT (${rowRouteMileage('')}) AS distance_m,(SELECT count(*) FROM row_routes) AS count`),
+      sql(db, `SELECT (${rowRouteMileage(where)}) AS distance_m`, season?.start_date ?? '', season?.end_date ?? ''),
+      sql(db, `SELECT (${rowRouteMileage(where)}) AS distance_m,(SELECT count(*) FROM row_routes r ${where}) AS count`, from, to, from, to),
+    ]);
+    const page = await mcpRows(db, { select: 'SELECT r.id,r.route_date AS date,r.label,r.started_at,r.distance_m,r.duration_s,r.best_500_s FROM row_routes r', order: 'r.route_date DESC,r.started_at DESC,r.id' },
+      args, dateFilters(args, 'r.route_date'), row => ({ ...row, started_at: mcpLocalTime(row.started_at) }));
+    return { season: season ? { name: season.name, distance_m: current.results[0].distance_m } : null, total: total.results[0],
+      period: { from: args.from ?? null, to: args.to ?? null, ...period.results[0] }, ...page,
+      note: '距離單位公尺、時間秒。全隊里程每天取累計距離最多的一艘船，不把各船加總。明細只含已上傳的軌跡統計，不含座標；沒有上傳不代表沒有練習。' };
+  }
   if (section === 'breakfast') return { items: (await breakfastList(db)).map(mcpBreakfast) };
   if (section === 'tags') return { items: await mcpTagItems(db, args.id) };
   if (section === 'activities') return siteMcpMemberActivities(db, args, actor);
