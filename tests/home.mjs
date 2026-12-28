@@ -60,7 +60,7 @@ assert.deepEqual((await home('one')).next_practice, { state: 'unfilled', count: 
 assert.equal((await home('paused')).next_practice.state, 'none', '停用隊員不能填寫，不提示');
 const reply = (member, n, response) => db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,responded_at,updated_at) VALUES (?,?,?,'t','t')").run(uuid(100 + n), member, response);
 reply('m1', 2, 'no'); reply('m1', 3, 'yes'); reply('m1', 4, 'yes'); reply('m2', 2, 'maybe');
-assert.deepEqual((await home('one')).next_practice, { state: 'pending', date: '2027-01-16', venue: '合成碼頭', forecast_place: null }, '不參加與已取消的日期不算；地點對不上時不猜天氣');
+assert.deepEqual((await home('one')).next_practice, { state: 'pending', date: '2027-01-16', venue: '合成碼頭', forecast_place: null, live_place: null }, '不參加與已取消的日期不算；地點對不上時不猜天氣');
 assert.equal((await home('two')).next_practice.state, 'unfilled', '尚未確定不算參加');
 const boat = (id, date, starts, ends, members, visible = 1) => {
   db.prepare("INSERT OR IGNORE INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) VALUES (?,?,'大佳','大佳',?,?,'')").run('p' + date + starts, date, starts, ends);
@@ -82,8 +82,11 @@ db.exec('DELETE FROM river_cameras'); camera('pb048', '百齡'); camera('dajia',
 assert.equal((await place('百齡碼頭')).name, '百齡');
 assert.ok(Number.isFinite((await place('大佳')).latitude));
 for (const venue of ['三腳渡', '沒有座標', '其他地點', '', '百齡或大佳']) assert.equal(await place(venue), null, venue);
+// 「現場」要開的河道分頁：涵蓋所有啟用中的地點，也不受預報天數限制。
+const live = async venue => { await place(venue); return (await home('one')).next_practice.live_place; };
+assert.deepEqual([await live('百齡碼頭'), await live('沒有座標'), await live('三腳渡'), await live('其他地點'), await live(''), await live('百齡或大佳')], ['百齡', '沒有座標', null, null, null, null]);
 await place('百齡碼頭');
-at('2026-12-31T08:00'); assert.equal((await home('one')).next_practice.forecast_place, null, '超過 16 天沒有預報');
+at('2026-12-31T08:00'); { const { forecast_place, live_place } = (await home('one')).next_practice; assert.deepEqual([forecast_place, live_place], [null, '百齡'], '超過 16 天沒有預報，但仍開對分頁'); }
 at('2027-01-09T07:30');
 
 // ---- 待確認賽事與缺件提醒是兩件事 ----
@@ -176,9 +179,10 @@ async function render(data, { search = '', one = null } = {}) {
   return { notices, opened, html: node.innerHTML, mounted, weather: weather.innerHTML || weather.textContent };
 }
 let { html, mounted, weather } = await render(await home('one'));
-assert.match(weather, /小雨 15–18 °C<\/strong><small>降雨 70% · <a href="https:\/\/open-meteo\.com\/"/, '天氣旁一定要有來源連結'); assert.match(html, /class="home-live" href="\/river" aria-label="現場（河道監控）"/);
+assert.match(weather, /小雨 15–18 °C<\/strong><small>降雨 70% · <a href="https:\/\/open-meteo\.com\/"/, '天氣旁一定要有來源連結'); assert.match(html, /class="home-live" href="\/river\?place=%E7%99%BE%E9%BD%A1" aria-label="現場（河道監控）"/);
 assert.doesNotMatch(html, /iframe|river-weather|camera/, '首頁不嵌入攝影機');
 weatherFails = true; assert.equal((await render(await home('one'))).weather, '天氣預報暫時無法取得'); weatherFails = false;
+assert.match((await render({ ...await home('one'), next_practice: { state: 'none' } })).html, /class="home-live" href="\/river" /, '沒有下一次練習就開第一頁');
 weatherCalls = 0; assert.equal((await render({ ...await home('one'), next_practice: { state: 'pending', date: '2027-01-16', venue: '其他', forecast_place: null } })).weather, ''); assert.equal(weatherCalls, 0, '沒有對應地點就不查詢');
 assert.deepEqual(mounted, [['boats', '{"days":7,"history":false}'], ['calendar', 'null'], ['attendance', '{"compact":true}']]);
 ({ html, mounted } = await render(await home('one')));

@@ -25,7 +25,7 @@ window.rpHome = (() => {
       unfilled: () => `<span>${t('home.havent_confirmed_any_practice_yet_count', { count: next.count })}</span><a href="/training">${t('home.answer_now')}</a>`,
       none: () => '<span>' + t('home.no_practices_planned_right_now') + '</span>',
     }[next.state]();
-    return `<p class="home-next"><span class="home-label">${t('home.next_practice')}</span>${line}</p><div class="home-weather"><div data-home-weather></div><a class="home-live" href="/river" aria-label="${t('home.live_view') + punct.open + t('common.river_cams') + punct.close}">${icons.live}${t('home.live_view')}</a></div>`;
+    return `<p class="home-next"><span class="home-label">${t('home.next_practice')}</span>${line}</p><div class="home-weather"><div data-home-weather></div><a class="home-live" href="/river${next.live_place ? '?place=' + encodeURIComponent(next.live_place) : ''}" aria-label="${t('home.live_view') + punct.open + t('common.river_cams') + punct.close}">${icons.live}${t('home.live_view')}</a></div>`;
   }
   // 沿用河道監控的氣象來源；沒有對應地點或預報時只留河道監控入口。同一次練習不重複查詢。
   let forecast = null;

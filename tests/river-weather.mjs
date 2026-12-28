@@ -96,23 +96,50 @@ for (const path of ['/river']){
   assert.match(html,/Open-Meteo（CC BY 4.0）/);
 }
 {
-  // 攝影機總表：依地點分組、順序和卡片一樣、連結對得到卡片；說明是後台文字，要跳脫；內容只來自資料。
+  // 地點分頁：名稱、順序都來自攝影機資料，後台文字要跳脫；沒有 JavaScript 時分頁列不出現、所有地點都在。
   const rows = [
     { id: 'near', name: '甲支', location: '甲碼頭', mode: 'link', watch_url: 'https://example.invalid/out', description: '離碼頭約 70 公尺 <img src=x>' },
-    { id: 'same', name: '乙碼頭', location: '乙碼頭', mode: 'image', image_url: 'https://example.invalid/i', watch_url: 'https://example.invalid/w', description: '拍河面' },
+    { id: 'same', name: '乙"碼頭', location: '乙"碼頭', mode: 'image', image_url: 'https://example.invalid/i', watch_url: 'https://example.invalid/w', description: '拍河面' },
     { id: 'later', name: '丙支', location: '甲碼頭', mode: 'pending' },
   ];
   const listOf = async cameras => (await (await worker.fetch(new Request('https://test.example/api/river/cards'), { DB: { prepare: () => ({ bind() { return this; }, first: () => null, all: () => ({ results: cameras }) }) } })).json()).html;
-  const html = await listOf(rows), index = html.split('</nav>')[0];
-  assert.match(index, /^<nav[^>]*id="river-index"/, '總表在最上面');
-  assert.doesNotMatch(index, /<h3|<img/);
-  assert.deepEqual([...index.matchAll(/class="river-index-place"[^>]*>([^<]+)|href="#(camera-[^"]+)"/g)].map(match => match[1] ?? match[2]), ['甲碼頭', 'camera-near', 'camera-later', '乙碼頭', 'camera-same']);
+  const html = await listOf(rows);
+  assert.match(html, /^<div class="river-tabs" role="tablist"[^>]* hidden>/);
+  assert.deepEqual([...html.matchAll(/role="tab" id="river-tab-\d" href="([^"]+)"[^>]*>([^<]+)</g)].map(match => [decodeURIComponent(match[1]), match[2]]), [['/river?place=甲碼頭', '甲碼頭'], ['/river?place=乙"碼頭', '乙&quot;碼頭']]);
+  assert.doesNotMatch(html, /<section[^>]* hidden/, '沒有 JavaScript 時全部顯示');
   assert.deepEqual([...html.matchAll(/<article[^>]* id="([^"]+)"/g)].map(match => match[1]), ['camera-near', 'camera-later', 'camera-same']);
-  assert.match(index, /離碼頭約 70 公尺 &lt;img/);
-  assert.match(index, /href="https:\/\/example\.invalid\/out" target="_blank"[^>]*aria-label="外部觀看：甲支"/, '只能外部看的，總表就能直接開');
-  assert.equal((index.match(/這裡直接看/g)).length, 1);
+  assert.match(html, /離碼頭約 70 公尺 &lt;img/);
   assert.doesNotMatch(html.split('id="camera-near"')[1].split('</article>')[0], /river-media-placeholder/, '只能外部看的卡片不留空白框');
-  assert.doesNotMatch(await listOf(rows.slice(0, 1)), /river-index/, '只有一支時不需要總表');
+  assert.doesNotMatch(await listOf([rows[0], rows[2]]), /river-tabs/, '只有一個地點時不顯示分頁');
+
+  // 開哪一頁：網址的地點、#camera- 連結、對不到時第一頁；切換後網址跟著變，不增加上一頁紀錄。
+  const script = await readFile(new URL('../modules/river/public.js', import.meta.url), 'utf8');
+  const element = (fields = {}) => { const attributes = new Map(); return { dataset: {}, events: {}, hidden: false, focused: 0, ...fields, setAttribute(key, value) { attributes.set(key, value); }, getAttribute: key => attributes.get(key), hasAttribute: key => attributes.has(key), removeAttribute(key) { attributes.delete(key); }, addEventListener(name, run) { this.events[name] = run; }, focus() { this.focused++; }, scrollIntoView() { this.scrolled = true; } }; };
+  const open = address => {
+    const places = [['甲碼頭', ['camera-near', 'camera-later']], ['百齡', ['camera-same']]].map(([place, ids]) => {
+      const cards = ids.map(id => element({ id }));
+      return element({ dataset: { place }, cards, contains: card => cards.includes(card), querySelectorAll: selector => selector === '.river-card' ? cards : [] });
+    });
+    const tabs = places.map((_, index) => element({ id: 'river-tab-' + index, closest() { return this; } }));
+    const tablist = element({ children: tabs, hidden: true });
+    const list = element({ querySelector: selector => selector === '.river-tabs' ? tablist : null, getBoundingClientRect: () => ({ top: -300 }),
+      querySelectorAll: selector => selector === '.river-location' ? places : selector.includes('data-here') ? places.flatMap(place => place.cards).filter(card => card.hasAttribute('data-here')) : [] });
+    const page = { get href() { return this.url.href; }, get hash() { return this.url.hash; }, get search() { return this.url.search; }, url: new URL('https://test.example' + address) };
+    const windowEvents = {};
+    runInNewContext(script + '\nstartRiverPlaces(list);', { list, URL, URLSearchParams, location: page, history: { state: null, replaceState(state, title, url) { page.url = new URL(url); } }, window: { addEventListener: (name, run) => { windowEvents[name] = run; } }, document: { querySelector: () => null } });
+    return { places, tabs, tablist, list, page, windowEvents, shown: () => places.filter(place => !place.hidden).map(place => place.dataset.place).join() };
+  };
+  for (const [address, expected] of [['/river', '甲碼頭'], ['/river?place=' + encodeURIComponent('百齡'), '百齡'], ['/river?place=', '甲碼頭'], ['/river?place=nowhere', '甲碼頭'], ['/river#camera-same', '百齡'], ['/river?place=' + encodeURIComponent('百齡') + '#camera-later', '甲碼頭'], ['/river#camera-gone', '甲碼頭']]) assert.equal(open(address).shown(), expected, address);
+  const linked = open('/river?view=full#camera-same');
+  assert.deepEqual([linked.places[1].cards[0].scrolled, linked.places[1].cards[0].focused, decodeURIComponent(linked.page.href)], [true, 1, 'https://test.example/river?view=full&place=百齡#camera-same']);
+  const page = open('/river');
+  assert.deepEqual([page.tablist.hidden, page.page.href, page.tabs.map(tab => tab.getAttribute('aria-selected')).join()], [false, 'https://test.example/river', 'true,false']);
+  page.tablist.events.click({ target: page.tabs[1], preventDefault() {} });
+  assert.deepEqual([page.shown(), decodeURIComponent(page.page.search), page.list.scrolled], ['百齡', '?place=百齡', true]);
+  page.tablist.events.keydown({ target: page.tabs[1], key: 'ArrowRight', preventDefault() {} });
+  assert.deepEqual([page.shown(), page.tabs[0].focused, page.tabs.map(tab => tab.tabIndex).join()], ['甲碼頭', 1, '0,-1']);
+  page.page.url = new URL('https://test.example/river#camera-same'); page.windowEvents.hashchange();
+  assert.equal(page.shown(), '百齡', '在頁面上點 #camera- 連結也會切換');
 }
 const pageWithoutCameraRead = await worker.fetch(new Request('https://test.example/river'), { DB: {
   prepare(query) {

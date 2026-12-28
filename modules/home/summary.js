@@ -31,12 +31,12 @@ function homeActivities(activities) {
   return { items: items.slice(0, homeActivityLimit).map(({ description, translation, ...item }) => translation ? { ...item, translation: { title: translation.title, origin: translation.origin } } : item), total: items.length };
 }
 
-// 下一次練習的天氣地點；預報本身由畫面向 Open-Meteo 取得。日期超出預報範圍或地點對不上時為 null。
+// live_place：「現場」連結要開的河道分頁，不限日期。forecast_place：天氣地點，預報本身由畫面向 Open-Meteo 取得；日期超出預報範圍時為 null。地點對不上時兩者都是 null。
 async function nextPracticeWithPlace(env, memberId, now) {
   const next = await nextPractice(env.DB, memberId, now);
   if (!next.date) return next;
-  const place = next.date <= dateAdd(taipeiToday(now), homeForecastDays) ? await riverForecastPlace(env, next.venue).catch(() => null) : null;
-  return { ...next, forecast_place: place };
+  const { place, forecast } = await riverPlaces(env, next.venue).catch(() => ({ place: null, forecast: null }));
+  return { ...next, forecast_place: next.date <= dateAdd(taipeiToday(now), homeForecastDays) ? forecast : null, live_place: place };
 }
 
 // GET /api/me/home：登入即可使用；沒有連結隊員主檔的帳號沒有個人摘要，但首頁區塊與入口相同，由各元件顯示空狀態；行事曆仍列出公開的練習日。單一來源失敗時該欄為 null，其他照常。

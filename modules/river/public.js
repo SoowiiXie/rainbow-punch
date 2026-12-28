@@ -6,6 +6,7 @@ function startRiverStill(media) {
   const source = media.dataset.riverImage;
   const context = canvas.getContext('2d');
   let attempted = false;
+  let last = 0;
   let refreshing = false;
   let failed = false;
   let visible = false;
@@ -14,6 +15,7 @@ function startRiverStill(media) {
     if (!visible || document.hidden || refreshing || failed) return;
     refreshing = true;
     attempted = true;
+    last = Date.now();
     const image = new Image();
     image.referrerPolicy = 'no-referrer';
     let interval;
@@ -57,7 +59,7 @@ function startRiverStill(media) {
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      if (!attempted) refresh();
+      if (!attempted || Date.now() - last > 60000) refresh(); // 切回看過的分頁時，不讓舊畫面等到下一次更新
     }, { rootMargin: '150px' }).observe(media);
   } else {
     visible = true;
@@ -88,6 +90,69 @@ function watchRiverPlayer(frame) {
   frame.addEventListener('load', subscribe, { once: true });
 }
 
+// 地點分頁：一次只看一個地點。網址 ?place=地點 決定開哪一頁；#camera-<id> 優先，先切到那一支所在的分頁再跳過去。沒有或對不到時開第一頁。
+function startRiverPlaces(list) {
+  const tablist = list.querySelector('.river-tabs');
+  const tabs = tablist ? [...tablist.children] : [];
+  const sections = [...list.querySelectorAll('.river-location')];
+  const cardOf = hash => hash.startsWith('#camera-') ? sections.flatMap(section => [...section.querySelectorAll('.river-card')]).find(card => card.id === hash.slice(1)) : null;
+  function show(index) {
+    tabs.forEach((tab, item) => { tab.setAttribute('aria-selected', String(item === index)); tab.tabIndex = item === index ? 0 : -1; });
+    if (tabs.length) sections.forEach((section, item) => {
+      section.hidden = item !== index;
+      // 直播藏起來後聲音還會繼續，先暫停。
+      if (section.hidden) for (const frame of section.querySelectorAll('[data-river-video]')) frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), new URL(frame.src).origin);
+    });
+    for (const card of list.querySelectorAll('.river-card[data-here]')) card.removeAttribute('data-here');
+  }
+  function remember(index, hash) {
+    if (!tabs.length) return;
+    const url = new URL(location.href);
+    url.searchParams.set('place', sections[index].dataset.place);
+    url.hash = hash;
+    history.replaceState(history.state, '', url); // 不增加上一頁的紀錄，返回時直接回到來的那一頁
+  }
+  function openCard() {
+    const card = cardOf(location.hash);
+    if (!card) return false;
+    const index = sections.findIndex(section => section.contains(card));
+    show(index);
+    remember(index, location.hash);
+    card.setAttribute('data-here', '');
+    card.scrollIntoView();
+    card.focus({ preventScroll: true });
+    return true;
+  }
+  function choose(index) {
+    show(index);
+    remember(index, '');
+    if (list.getBoundingClientRect().top < 0) list.scrollIntoView(); // 捲到一半切換時，從新分頁的開頭看起
+  }
+  if (tabs.length) {
+    tablist.hidden = false;
+    list.setAttribute('data-tabs', '');
+    sections.forEach((section, index) => { section.setAttribute('role', 'tabpanel'); section.setAttribute('aria-labelledby', tabs[index].id); });
+    tablist.addEventListener('click', event => {
+      const tab = event.target.closest('[role="tab"]');
+      if (!tab || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // 開新分頁照原本的連結
+      event.preventDefault();
+      choose(tabs.indexOf(tab));
+    });
+    tablist.addEventListener('keydown', event => {
+      const now = tabs.indexOf(event.target);
+      const next = { ArrowRight: (now + 1) % tabs.length, ArrowLeft: (now + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1, ' ': now }[event.key];
+      if (now < 0 || next === undefined) return;
+      event.preventDefault();
+      choose(next);
+      tabs[next].focus({ preventScroll: true });
+    });
+  }
+  window.addEventListener('hashchange', openCard);
+  if (openCard()) return;
+  const place = new URLSearchParams(location.search).get('place')?.trim();
+  show(Math.max(0, sections.findIndex(section => section.dataset.place === place)));
+}
+
 async function loadRiverPage() {
   const list = document.querySelector('.river-list');
   if (!list) return;
@@ -100,8 +165,6 @@ async function loadRiverPage() {
       const { html } = await response.json();
       if (typeof html !== 'string') throw new Error('Invalid camera list');
       list.innerHTML = html;
-      // 清單是後來才載入的：網址帶著某一支時（例如別人傳來的連結），載入後再跳一次。
-      if (location.hash.startsWith('#camera-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     } catch {
       const status = list.querySelector('.site-loading');
       status.classList.add('site-loading-failed');
@@ -112,6 +175,7 @@ async function loadRiverPage() {
       list.removeAttribute('aria-busy');
     }
   }
+  startRiverPlaces(list);
   list.querySelectorAll('[data-river-image]').forEach(startRiverStill);
   list.querySelectorAll('[data-river-video]').forEach(watchRiverPlayer);
   startRiverWeather(list);
