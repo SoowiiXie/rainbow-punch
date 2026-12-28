@@ -141,6 +141,21 @@ function riverWeather(cameraId, name, t) {
   <p class="river-weather-status" data-weather-status role="status">${t('river.loading_weather')}</p></section>`;
 }
 
+// 攝影機總表：依地點分組，點名稱跳到下面的卡片；只能外部看的，右邊直接放外部觀看。內容全部來自攝影機資料，後台或 AI 修改後自動跟著變。
+const riverCardId = camera => 'camera-' + encodeURIComponent(camera.id);
+function riverIndex(groups, t) {
+  const row = camera => {
+    const { name, description, mode, watch_url, backup_url } = camera;
+    const outside = watch_url || backup_url;
+    const how = ['image', 'embed'].includes(mode) ? `<span class="river-index-here">${t('river.watch_here')}</span>`
+      : outside ? `<a class="river-index-outside" href="${escapeHtml(outside)}" target="_blank" rel="noopener noreferrer" aria-label="${t('river.view_name_externally', { name: escapeHtml(name) })}">${t('river.view_externally')}<span aria-hidden="true"> ↗</span></a>`
+      : `<span class="river-index-none">${t('river.no_image_available')}</span>`;
+    return `<li><a class="river-index-name" href="#${riverCardId(camera)}">${escapeHtml(name)}</a>${how}${description ? `<p>${escapeHtml(description)}</p>` : ''}</li>`;
+  };
+  return `<nav class="admin-card river-index" id="river-index" tabindex="-1" aria-labelledby="river-index-title"><h2 id="river-index-title">${t('river.camera_overview')}</h2>
+${[...groups].map(([location, cameras], index) => `<p class="river-index-place" id="river-place-${index}">${escapeHtml(location)}</p><ul aria-labelledby="river-place-${index}">${cameras.map(row).join('')}</ul>`).join('')}</nav>`;
+}
+
 function riverCameraContent(cameras, origin, t) {
   const groups = new Map();
   const weatherCredit = cameras.some(camera => Object.hasOwn(riverWeatherLocations, camera.id))
@@ -150,8 +165,8 @@ function riverCameraContent(cameras, origin, t) {
     if (!groups.has(camera.location)) groups.set(camera.location, []);
     groups.get(camera.location).push(camera);
   }
-  return ([...groups].map(([location, sources]) => `<section class="river-location">
-  <h2>${escapeHtml(location)}</h2>${sources.map(camera => riverCard(camera, origin, t)).join('')}</section>`).join('') ||
+  return ((cameras.length > 1 ? riverIndex(groups, t) : '') + [...groups].map(([location, sources]) => `<section class="river-location">
+  <h2>${escapeHtml(location)}</h2>${sources.map(camera => riverCard(camera, origin, t, { alone: sources.length === 1, listed: cameras.length > 1 })).join('')}</section>`).join('') ||
   '<p class="empty">' + t('river.there_no_active_cameras') + '</p>') + weatherCredit;
 }
 
@@ -164,7 +179,8 @@ function riverPage(cameras, origin, viewer, t) {
   </div></main>`;
 }
 
-function riverCard(camera, origin, t) {
+// alone：這個地點只有一支；同名時標題重複，才把卡片名稱收起來。listed：上面有總表可以回去。
+function riverCard(camera, origin, t, { alone, listed }) {
   const { name, source_name, source_code, provider, description, mode, image_url, watch_url, backup_url } = camera;
   const unavailable = '<div class="river-media"><div class="river-media-placeholder">' + t('river.no_image_available') + '</div></div>';
   let media = unavailable + '<p class="river-status">' + t('river.source_isnt_available_right_now') + '</p>';
@@ -179,13 +195,13 @@ function riverCard(camera, origin, t) {
   data-river-video loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><div class="river-media-placeholder">${t('river.no_live_video_right_now')}</div></div>
   <p class="river-status" data-river-video-status aria-live="polite">${t('river.if_player_doesnt_show_use_external')}</p>`;
   }
-  if (mode === 'link') media = unavailable + '<p class="river-status">' + t('river.image_isnt_available_here_right_now') + '</p>';
-  return `<article class="admin-card river-card"><h3${name === camera.location ? ' class="sr-only"' : ''}>${escapeHtml(name)}</h3>
+  if (mode === 'link') media = '<p class="river-status">' + t('river.only_viewable_externally') + '</p>'; // 不會有畫面，不留空白框
+  return `<article class="admin-card river-card" id="${riverCardId(camera)}" tabindex="-1"><h3${alone && name === camera.location ? ' class="sr-only"' : ''}>${escapeHtml(name)}</h3>
   <p class="notice-meta">${[source_name, source_code, provider].filter(Boolean).map(item => '<span>' + escapeHtml(item) + '</span>').join('')}</p>
   ${description ? '<p>' + escapeHtml(description) + '</p>' : ''}
   ${riverWeather(camera.id, name, t)}
   ${media}<div class="admin-actions">
   ${watch_url ? '<a class="button dark" href="' + escapeHtml(watch_url) + '" target="_blank" rel="noopener noreferrer">' + t('river.view_externally') + '</a>' : backup_url ? '' : '<button type="button" disabled>' + t('river.view_externally_not_set') + '</button>'}
   ${backup_url ? '<a class="button subtle" href="' + escapeHtml(backup_url) + '" target="_blank" rel="noopener noreferrer">' + t('river.backup_view') + '</a>' : ''}
-  </div></article>`;
+  ${listed ? '<a class="river-to-index" href="#river-index">' + t('river.back_to_overview') + '</a>' : ''}</div></article>`;
 }

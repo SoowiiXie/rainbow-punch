@@ -95,6 +95,25 @@ for (const path of ['/river']){
   }
   assert.match(html,/Open-Meteo（CC BY 4.0）/);
 }
+{
+  // 攝影機總表：依地點分組、順序和卡片一樣、連結對得到卡片；說明是後台文字，要跳脫；內容只來自資料。
+  const rows = [
+    { id: 'near', name: '甲支', location: '甲碼頭', mode: 'link', watch_url: 'https://example.invalid/out', description: '離碼頭約 70 公尺 <img src=x>' },
+    { id: 'same', name: '乙碼頭', location: '乙碼頭', mode: 'image', image_url: 'https://example.invalid/i', watch_url: 'https://example.invalid/w', description: '拍河面' },
+    { id: 'later', name: '丙支', location: '甲碼頭', mode: 'pending' },
+  ];
+  const listOf = async cameras => (await (await worker.fetch(new Request('https://test.example/api/river/cards'), { DB: { prepare: () => ({ bind() { return this; }, first: () => null, all: () => ({ results: cameras }) }) } })).json()).html;
+  const html = await listOf(rows), index = html.split('</nav>')[0];
+  assert.match(index, /^<nav[^>]*id="river-index"/, '總表在最上面');
+  assert.doesNotMatch(index, /<h3|<img/);
+  assert.deepEqual([...index.matchAll(/class="river-index-place"[^>]*>([^<]+)|href="#(camera-[^"]+)"/g)].map(match => match[1] ?? match[2]), ['甲碼頭', 'camera-near', 'camera-later', '乙碼頭', 'camera-same']);
+  assert.deepEqual([...html.matchAll(/<article[^>]* id="([^"]+)"/g)].map(match => match[1]), ['camera-near', 'camera-later', 'camera-same']);
+  assert.match(index, /離碼頭約 70 公尺 &lt;img/);
+  assert.match(index, /href="https:\/\/example\.invalid\/out" target="_blank"[^>]*aria-label="外部觀看：甲支"/, '只能外部看的，總表就能直接開');
+  assert.equal((index.match(/這裡直接看/g)).length, 1);
+  assert.doesNotMatch(html.split('id="camera-near"')[1].split('</article>')[0], /river-media-placeholder/, '只能外部看的卡片不留空白框');
+  assert.doesNotMatch(await listOf(rows.slice(0, 1)), /river-index/, '只有一支時不需要總表');
+}
 const pageWithoutCameraRead = await worker.fetch(new Request('https://test.example/river'), { DB: {
   prepare(query) {
     assert.doesNotMatch(query, /river_cameras/);

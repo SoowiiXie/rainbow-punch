@@ -100,6 +100,8 @@ async function loadRiverPage() {
       const { html } = await response.json();
       if (typeof html !== 'string') throw new Error('Invalid camera list');
       list.innerHTML = html;
+      // 清單是後來才載入的：網址帶著某一支時（例如別人傳來的連結），載入後再跳一次。
+      if (location.hash.startsWith('#camera-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     } catch {
       const status = list.querySelector('.site-loading');
       status.classList.add('site-loading-failed');
