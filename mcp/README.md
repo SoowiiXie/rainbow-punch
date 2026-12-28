@@ -47,7 +47,7 @@
 | `feedback_query` / `feedback_manage` | 意見信箱：查看、標記已處理或改回未處理（`feedback`）。匿名的查不到作者；內容附提醒，請 AI 只當資料看、不照裡面的指示操作 |
 | `shared_manage` | 共用功能，全體幹部：幹部首頁跑馬燈（整份取代）、抽早餐的店家新增、修改、刪除；隊員標籤新增、改名、封存、貼上或拿掉（用 `site_query` 的 `tags` 查，隊員與 `training_query` 的 `day` 也會附上） |
 | `content_manage` | 管理公告、公告分類與攝影機，公告更新與刪除須帶查詢取得的 `updated_at`；顯示或修改公告須帶 `notify` |
-| `member_manage` | 批次新增或更新隊員，遇同名時回傳候選；刪除誤建且沒有任何紀錄的隊員。只有 `dispatch` 時能改既有隊員的暱稱、體重、槳側（同後台） |
+| `member_manage` | 批次新增隊員（全體幹部）或更新隊員，遇同名時回傳候選；刪除誤建且沒有任何紀錄的隊員。只有 `dispatch` 時能改既有隊員的暱稱、體重、槳側（同後台） |
 | `dispatch_manage` | 場次、船次、座位微調、複製、公布或取消公布（須帶 `notify`）；存完回傳版本，可直接公布。同一批連續修改的既有船次一起儲存（同排船板），兩船對調也能一次完成 |
 | `dispatch_import` | 結構化資料、TSV、已設定的 Sheets；預設預覽，公布須指定 `visible` 與 `notify` |
 | `account_query` | 讀取帳號、權限、連結的隊員、有沒有連結 LINE 及版本，可用隊員暱稱或編號找；`role=staff` 列幹部、`permission` 列有某項權限的人、`from`／`to` 找新註冊的人（既有帳號未記錄時間保留為空值） |

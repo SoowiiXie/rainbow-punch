@@ -15,7 +15,8 @@
 - privacy.js：`raceCollects`，證號、地址、證件正反面是否為參賽必填，目前都是 true。見[下方](#註冊欄位賽務資料保留與清除7-1150038)。
 - privacy-notice.js：個資告知版本、確認紀錄與註冊限制，見 [auth](../../auth/README.md#個資告知與註冊限制rc10041)；文字在 `i18n/privacy.json`。
 - claims.js：`POST/DELETE /api/admin/member-profiles/:id/claim`（僅超管）與 /claim/<token>。連結預設 7 天、一次性、只存雜湊；開啟不消耗，完成註冊才標記使用。
-- 社群帳號：`line_contact_id`（好友搜尋 ID，與登入用的 `line_sub` 無關）與 `instagram_account`。舊 `social_type`／`social_account` 欄位已於 0053 刪除；API 仍接受舊格式輸入，只更新對應的一種。LINE 官方沒有開啟個人好友頁的連結，後台採複製 ID 並開啟加好友畫面。
+- **新增隊員全體幹部都可以**（阿水 2026/12/28）：偶爾來、不想註冊的人也要能排船、報活動、收費與算出席。`POST /api/admin/dispatch/member` 不帶 `id` 即為新增，只收姓名、暱稱、體重、槳側、LINE ID、Instagram；修改、停用、匯入、刪除仍要 `member_management`。相同或很像的暱稱，畫面與 AI 都先提示。之後本人要註冊，請用認領連結，用全隊註冊連結會變成兩筆。
+- 社群帳號（全體幹部都看得到，隊員看不到，AI 查詢不附）：`line_contact_id`（好友搜尋 ID，與登入用的 `line_sub` 無關）與 `instagram_account`。舊 `social_type`／`social_account` 欄位已於 0053 刪除；API 仍接受舊格式輸入，只更新對應的一種。LINE 官方沒有開啟個人好友頁的連結，後台採複製 ID 並開啟加好友畫面。
 - 證號 `member_profiles.national_id`：身分證與新舊式居留證共用，只檢查 10 碼格式，不驗檢查碼。完整號碼只出現在本人頁、超管單一隊員賽務資料與賽事 CSV；賽事名單遮罩、隊員清單只有有無、提醒只列欄位名稱，不進 MCP、業務匯出與稽核。
 - 查詢主檔給排船等一般幹部功能時用 `dispatchMemberColumns`，不要用 `SELECT *`，避免帶出社群帳號。
 - 賽務資料更新（`PUT /api/admin/member-profiles/:id`）只寫有送出的欄位，未送不變更，明確送空字串或 null 才清空。姓名只能在此編輯（帶 member_version 與待送件保護）；一般資料與匯入更新既有隊員時姓名不同會被拒絕，備註與主檔同批寫入並守衛版本。

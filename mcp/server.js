@@ -132,13 +132,15 @@ async function mcpTagItems(db, only) {
   return tags.filter(tag => !only || tag.id === only).map(({ member_ids, ...tag }) => ({ ...tag, count: member_ids.length, members: member_ids.map(member_id => { const row = people.get(member_id); return { member_id, serial_no: row.serial_no, nickname: row.nickname || row.name, ...(row.active ? {} : { active: false }) }; }) }));
 }
 
-// 有隊員管理權限時沿用批次匯入；刪除，以及只有排船權限時的修改，逐筆走後台單筆的介面。
+// 新增全體幹部都可以。有隊員管理權限時沿用批次匯入；刪除，以及只有排船權限時的修改，逐筆走後台單筆的介面。
 async function siteMcpMembers(bindings, items, actor) {
   items.forEach(mcpRequireVersion);
   const db = meteredDb(bindings.DB);
   const env = { ...bindings, DB: db };
   const manager = can(actor, 'member_management');
   const single = item => item.remove || !manager;
+  // 沒有隊員管理權限也能新增；和批次匯入一樣，同名先回候選，不直接多建一筆。
+  const people = items.some(item => single(item) && !item.id) ? (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results : [];
   const results = [];
   for (const [index, item] of items.entries()) {
     if (!single(item)) continue;
@@ -150,7 +152,14 @@ async function siteMcpMembers(bindings, items, actor) {
         requireValue(item.id, 400, '刪除須提供 id 與 version。');
         await dispatchWrite(env, 'delete', { ...fields, type: 'member' }, actor);
         results.push({ index, id: item.id, removed: true });
-      } else results.push({ index, ...await mcpResponse(await dispatchWrite(env, 'member', fields, actor)) });
+      } else {
+        const aliases = item.id ? [] : memberAliases(memberData(fields));
+        const matches = people.filter(member => memberAliases(member).some(alias => aliases.includes(alias)));
+        if (matches.length) { results.push({ index, status: 409, error: '名單上已經有同名的隊員，請先確認是不是同一個人。', candidates: matches.map(({ id, name, nickname, version, active }) => ({ id, name, nickname, version, active: Boolean(active) })) }); continue; }
+        const { id } = await mcpResponse(await dispatchWrite(env, 'member', fields, actor));
+        if (!item.id) people.push({ ...memberData(fields), id, version: 1 });
+        results.push({ index, id });
+      }
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
       results.push({ index, status: error.status, error: error.message });

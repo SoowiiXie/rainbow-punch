@@ -940,7 +940,7 @@ try {
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'PATCH', { label: '不可修改', version: 1 });
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'DELETE', { version: 1 });
   await request(aPath + '/officers', 403, officer, 'PUT', { account_ids: [] });
-  assert.deepEqual(Object.keys((await request(profilesPath, 200, officer)).members[0]).sort(), ['active', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], '單場賽務只看得到基本清單');
+  assert.deepEqual(Object.keys((await request(profilesPath, 200, officer)).members[0]).sort(), ['active', 'instagram_account', 'line_contact_id', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], '單場賽務只看得到基本清單');
   await request(profilesPath + '/synthetic-member', 200, officer);
   await request(aPath, 403, officer, 'PATCH', { name: '不可修改', version: 1 });
   await request(path, 403, officer, 'POST', { name: '不可建立' });

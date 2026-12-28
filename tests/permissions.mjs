@@ -165,16 +165,16 @@ for (const name of ['race', 'officer', 'member_management', 'plain', 'finance'])
 // ---- 敏感資料範圍 ----
 const members = async name => (await call(name, '/api/admin/member-profiles', { status: 200 })).text;
 for (const name of ['dispatch', 'member_management']) assert.doesNotMatch(await members(name), new RegExp([secret.national, secret.phone, secret.note, '1990-01-01', 'has_national_id', uuid(90), 'user-', '合成 LINE'].join('|')), name);
-assert.doesNotMatch(await members('dispatch'), new RegExp(secret.contact));
 // 所有有效幹部都能看基本清單（含全隊可見的體重、槳側）；賽務資料不在清單裡，點開單一隊員才讀取。
 for (const name of ['plain', 'officer', 'finance', 'administration', 'training', 'activity']) {
   const list = JSON.parse(await members(name)).members;
   assert.equal(list.length, row('SELECT count(*) n FROM dispatch_members').n, name);
-  for (const member of list) assert.deepEqual(Object.keys(member).sort(), ['active', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], name);
+  for (const member of list) assert.deepEqual(Object.keys(member).sort(), ['active', 'instagram_account', 'line_contact_id', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], name);
 }
-assert.deepEqual(Object.keys(JSON.parse(await members('dispatch')).members[0]).sort(), ['active', 'member_id', 'member_updated_at', 'member_version', 'name', 'nickname', 'preference', 'serial_no', 'weight']);
-assert.match(await members('member_management'), new RegExp(secret.contact));
-assert.doesNotMatch(await members('race'), new RegExp(secret.national + '|' + secret.contact), '清單不含證號與社群');
+assert.deepEqual(Object.keys(JSON.parse(await members('dispatch')).members[0]).sort(), ['active', 'instagram_account', 'line_contact_id', 'member_id', 'member_updated_at', 'member_version', 'name', 'nickname', 'preference', 'serial_no', 'weight']);
+for (const name of ['plain', 'finance', 'race', 'member_management']) assert.match(await members(name), new RegExp(secret.contact), name + '：LINE ID 全體幹部都看得到（阿水 2026/12/28）');
+await call('member', '/api/admin/member-profiles', { status: 403 });
+assert.doesNotMatch(await members('race'), new RegExp(secret.national), '清單不含證號');
 assert.equal((await call('race', '/api/admin/member-profiles/m1')).data.national_id, secret.national);
 // 全體幹部可查看單一隊員的賽務資料，但不能修改或刪除照片（阿水 2026/12/26 決定）。
 for (const name of ['plain', 'officer', 'finance', 'administration', 'training', 'activity', 'dispatch', 'member_management']) {
@@ -200,7 +200,14 @@ const saveMember = (name, body, status) => call(name, '/api/admin/dispatch/membe
 await saveMember('dispatch', { id: 'm2', version: version('m2'), weight: 71 }, 200);
 assert.deepEqual({ ...row("SELECT name,nickname,weight,active,line_contact_id FROM dispatch_members WHERE id='m2'") }, { name: secret.real + 2, nickname: '暱稱2', weight: 71, active: 1, line_contact_id: secret.contact + 2 });
 for (const extra of [{ active: false }, { name: 'x' }, { line_contact_id: 'x' }, { notes: 'x' }]) await saveMember('dispatch', { id: 'm2', version: version('m2'), weight: 72, ...extra }, 403);
-await saveMember('dispatch', { nickname: '新增' }, 403);
+// 新增隊員全體幹部都可以，但不能順便改別人、停用或寫備註；隊員不行。
+for (const name of ['plain', 'dispatch', 'race', 'finance', 'administration', 'activity', 'training', 'officer']) {
+  const { id } = (await saveMember(name, { name: '', nickname: '偶爾' + name, weight: '70', preference: 'L', line_contact_id: 'line-' + name, instagram_account: '' }, 200)).data;
+  assert.deepEqual({ ...row('SELECT nickname,weight,preference,active,line_contact_id FROM dispatch_members WHERE id=?', id) }, { nickname: '偶爾' + name, weight: 70, preference: 'L', active: 1, line_contact_id: 'line-' + name });
+}
+for (const extra of [{ active: false }, { notes: 'x' }, { version: 1 }]) await saveMember('plain', { nickname: '不行', ...extra }, 403);
+await saveMember('member', { nickname: '不行' }, 403);
+await saveMember('plain', { nickname: '' }, 400);
 for (const name of ['race', 'finance', 'administration', 'activity', 'training', 'officer', 'plain', 'member']) await saveMember(name, { id: 'm2', version: version('m2'), weight: 1 }, 403);
 await saveMember('member_management', { id: 'm2', version: version('m2'), name: secret.real + 2, nickname: '暱稱2', weight: 72, active: false }, 200);
 await saveMember('member_management', { id: 'm2', version: version('m2'), nickname: '暱稱2', notes: 'x' }, 403);

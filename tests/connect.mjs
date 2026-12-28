@@ -98,7 +98,7 @@ assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelconte
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
 const names = async name => (await rpc(access(name), 'tools/list')).result.tools;
-const expected = { admin: ['site_query', 'my_query', 'my_manage', 'content_manage', 'shared_manage', 'fee_query', 'translation_manage'], coach: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'fee_query', 'training_query', 'training_manage'], money: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query', 'fee_manage'], officer: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'race_query', 'race_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], fun: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], plain: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'fee_query'],
+const expected = { admin: ['site_query', 'my_query', 'my_manage', 'content_manage', 'shared_manage', 'member_manage', 'fee_query', 'translation_manage'], coach: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'fee_query', 'training_query', 'training_manage'], money: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'fee_query', 'fee_manage'], officer: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'race_query', 'race_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], fun: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'fee_query', 'activity_query', 'activity_manage', 'translation_manage'], plain: ['site_query', 'my_query', 'my_manage', 'shared_manage', 'member_manage', 'fee_query'],
   boss: ['site_query', 'my_query', 'my_manage', 'feedback_query', 'feedback_manage', 'content_manage', 'shared_manage', 'member_manage', 'dispatch_manage', 'dispatch_import', 'account_query', 'system_manage', 'account_manage', 'race_query', 'race_manage', 'fee_query', 'fee_manage', 'training_query', 'training_manage', 'activity_query', 'activity_manage', 'translation_manage', 'site_export'] };
 for (const [name, tools] of Object.entries(expected)) {
   const list = await names(name);
@@ -437,6 +437,18 @@ await fails('plain', 'shared_manage', { action: 'set_marquee', text: 'x', name: 
 await ok('plain', 'shared_manage', { action: 'remove_breakfast', name: '合成早餐' });
 assert.equal((await shops()).length, before);
 
+// 新增隊員：全體幹部都可以；同名先回候選，沒有權限的不能改既有的人。
+{
+  const add = async (name, item) => (await ok(name, 'member_manage', { items: [item] })).results[0];
+  const added = await add('plain', { nickname: '合成偶爾來', weight: 70, preference: 'L' });
+  assert.deepEqual({ ...row('SELECT nickname,weight,active FROM dispatch_members WHERE id=?', added.id) }, { nickname: '合成偶爾來', weight: 70, active: 1 });
+  const again = await add('money', { nickname: '合成偶爾來' });
+  assert.deepEqual([again.status, again.candidates.map(item => item.id)], [409, [added.id]]);
+  assert.equal((await add('plain', { id: added.id, version: 1, weight: 1 })).status, 403);
+  assert.equal((await add('plain', { id: added.id, version: 1, remove: true })).status, 403);
+  assert.equal((await add('plain', { nickname: '合成停用', active: false })).status, 403);
+  db.prepare('DELETE FROM dispatch_members WHERE id=?').run(added.id);
+}
 // 隊員標籤：全體幹部都能改；查隊員與查誰會來時會附上。
 const [teamTag] = (await ok('plain', 'shared_manage', { action: 'add_tag', fields: { name: '合成公開 A', color: 'green' } })).items;
 assert.deepEqual((await ok('money', 'shared_manage', { action: 'tag_members', id: teamTag.id, add: ['m1', 'm2'] })).items[0].members.map(item => item.member_id), ['m1', 'm2']);
@@ -694,12 +706,12 @@ await ok('fun', 'activity_manage', { action: 'update_category', category_id: sor
 assert.ok((await ok('fun', 'activity_query', { section: 'categories' })).categories.some(item => item.name === '合成改名' && item.sort_order === 3));
 await fails('officer', 'activity_manage', { action: 'create_category', name: '不可建立' }, 403);
 
-// 只有排船權限：能改既有隊員的體重與槳側，不能新增、停用或刪除。
+// 只有排船權限：能改既有隊員的體重與槳側，不能停用或刪除（新增全體幹部都可以，見上方）。
 const memberRow = id => row('SELECT version,weight,active FROM dispatch_members WHERE id=?', id);
 const managed = async (name, item) => (await ok(name, 'member_manage', { items: [item] })).results[0];
 assert.ok(!(await managed('coach', { id: 'm2', version: memberRow('m2').version, weight: 71 })).error);
 assert.equal(memberRow('m2').weight, 71);
-for (const item of [{ nickname: '合成新人' }, { id: 'm2', version: memberRow('m2').version, active: false }, { id: 'm2', version: memberRow('m2').version, remove: true }]) assert.equal((await managed('coach', item)).status, 403);
+for (const item of [{ id: 'm2', version: memberRow('m2').version, active: false }, { id: 'm2', version: memberRow('m2').version, remove: true }]) assert.equal((await managed('coach', item)).status, 403);
 const mistaken = (await managed('boss', { nickname: '合成誤建' })).id;
 const mixed = (await ok('boss', 'member_manage', { items: [{ id: mistaken, version: 1, remove: true }, { id: 'm2', version: memberRow('m2').version, weight: 72 }, { id: 'm1', version: memberRow('m1').version, remove: true }] })).results;
 assert.deepEqual([mixed.map(item => item.index), mixed[0].removed, memberRow(mistaken), memberRow('m2').weight, mixed[2].status], [[0, 1, 2], true, undefined, 72, 409], '有紀錄的刪不掉');

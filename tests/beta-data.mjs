@@ -242,8 +242,8 @@ const demo = { usernames: ['show-one', 'show-two', 'show-three', 'show-four'], p
     assert.ok(own.member.nickname.startsWith('模擬') && own.next_practice.state === 'published' && own.fees.total > 0, '首頁有船次與待繳金額');
     assert.ok((await data(cookie, '/api/me/calendar?from=2026-12-22&to=2027-01-31', { status: 200 })).entries.length > 0);
     assert.equal((await data(cookie, '/api/line-login')).linked.name.startsWith('模擬 LINE'), true);
-    // 沒有隊員管理權限者不能新增、匯入或停用；改寫入內容前就拒絕。
-    for (const [path, body] of [['member', { nickname: '展示新增', weight: 60, preference: 'L' }], ['members/import', { items: [{ nickname: '展示匯入' }] }], ['member', { id: syntheticId('member', 5), version: 1, active: false }]]) {
+    // 沒有隊員管理權限者不能匯入或停用（新增全體幹部都可以，見 permissions.mjs）；改寫入內容前就拒絕。
+    for (const [path, body] of [['members/import', { items: [{ nickname: '展示匯入' }] }], ['member', { id: syntheticId('member', 5), version: 1, active: false }]]) {
       if (index) await call(cookie, '/api/admin/dispatch/' + path, { body, status: 403 });
     }
   }

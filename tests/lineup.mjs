@@ -371,11 +371,11 @@ assert.deepEqual(plain(board.boardFilter([{ member_id: 'a', serial_no: 1, tags: 
   const form = { elements, closest: () => form, reportValidity: () => true, querySelector: () => null };
   const page = { querySelector: selector => selector === '.board-guest' ? form : any, querySelectorAll: () => [] };
   const posts = [];
-  let allowed = true, offline = false;
+  let offline = false;
   const seat = { side: 'L', row: 1, name: '甲', memberId: 'm1', weight: 61, preference: 'L', other: true, notes: '原本的備註' };
   const members = [{ member_id: 'm1', nickname: '甲', name: '', weight: 88, preference: 'R', active: true }];
   const context = vm.createContext({ document: { querySelector: selector => selector === '[data-board]' ? page : null, addEventListener() {} }, window: { addEventListener() {} }, matchMedia: () => ({ matches: false }), CSS: { escape: String }, console,
-    can: () => allowed, d: String, memberCaption: String, memberTagChip: String, linkOptions: () => [],
+    d: String, memberCaption: String, memberTagChip: String, linkOptions: () => [],
     dispatchApi: async (path, body) => { posts.push([path, body && JSON.parse(JSON.stringify(body))]); if (offline) throw Object.assign(new Error('暱稱不合規定'), { status: 400 }); return path === 'member' ? { id: 'new1' } : { members: [...members, { member_id: 'new1', serial_no: 9, nickname: elements.guestName.value, name: '', weight: 70, preference: 'R', active: true }], tags: [] }; },
     dispatch: { data: { practices: [{ id: 'p', date: '2027-01-16', starts: '09:00', ends: '10:30' }], boats: [], members: [{ id: 'm1', nickname: '甲甲', name: '', active: true }] } } });
   const source = browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + readFileSync(new URL('modules/dispatch/board-view.js', root), 'utf8') + '\ndrawBoard = () => {}; boardFocus; ({ boardGuestSubmit });';
@@ -398,7 +398,6 @@ assert.deepEqual(plain(board.boardFilter([{ member_id: 'a', serial_no: 1, tags: 
   await submit(); assert.equal(posts[0][0], 'member', '確認不是同一個人後再按一次才新增');
   reset(null); fill('小晴'); await submit(); assert.deepEqual([plain(dispatch.board.picked), seats()], [{ member: 'new1' }, [seat]], '沒選座位時先選好這個人');
   reset({ boat: 'B', slot: 'L2' }); fill('支援'); await submit(true); assert.deepEqual([posts.length, seats().at(-1).memberId, seats().at(-1).name], [0, null, '支援'], '只排這一次不建立隊員');
-  allowed = false; reset({ boat: 'B', slot: 'L3' }); fill('路人'); await submit(); assert.deepEqual([posts.length, seats().at(-1).memberId], [0, null], '沒有隊員管理權限不能新增');
 }
 assert.equal(board.boardMismatch('L1', 'R>L'), true);
 assert.equal(board.boardPerson(board.boardRefresh(list, members.map(member => ({ ...member, weight: 80 })))[1], 'L1').weight, 80);

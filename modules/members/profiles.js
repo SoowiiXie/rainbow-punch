@@ -84,14 +84,14 @@ async function memberLineUnbindApi(db, method, memberId, account) {
   return json({ ok: true });
 }
 
-// 基本清單給所有有效幹部，只供查看：編號、姓名、暱稱、啟用狀態，以及全隊都看得到的體重、槳側。
+// 基本清單給所有有效幹部，只供查看：編號、姓名、暱稱、啟用狀態、全隊都看得到的體重與槳側，以及聯絡用的 LINE ID、Instagram（阿水 2026/12/28）。
 // 賽務資料不隨清單下載，全體幹部都能開啟單一隊員查看（阿水 2026/12/26 決定）。
-// 其他欄位依權限加上：排船為體重、槳側；隊員管理再加社群與註冊狀態；賽務再加賽務資料。
+// 其他欄位依權限加上：排船為體重、槳側；隊員管理再加註冊狀態；賽務再加賽務資料。
 // 登入帳號名稱、LINE 身分與認領連結僅超級管理員。
 const memberListFields = {
-  base: ['member_id', 'serial_no', 'name', 'nickname', 'active', 'weight', 'preference'],
+  base: ['member_id', 'serial_no', 'name', 'nickname', 'active', 'weight', 'preference', 'line_contact_id', 'instagram_account'],
   dispatch: ['weight', 'preference', 'member_version', 'member_updated_at'],
-  member_management: ['weight', 'preference', 'member_version', 'member_updated_at', 'line_contact_id', 'instagram_account', 'registered'],
+  member_management: ['weight', 'preference', 'member_version', 'member_updated_at', 'registered'],
   race: ['weight', 'preference', 'member_version', 'member_updated_at', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'nationality', 'sex', 'has_national_id', 'has_address', 'notes', 'version', 'created_at', 'updated_at',
     'has_profile', 'latest_image_attachment_id', 'has_attachment'],
 };

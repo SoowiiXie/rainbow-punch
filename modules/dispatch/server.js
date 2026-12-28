@@ -276,7 +276,9 @@ async function dispatchApi(request, env, url, account) {
   return dispatchWrite(env, action, await bodyOf(request, 350000), account);
 }
 
-// 隊員主檔屬 member_management；只有排船權限時，僅能改既有隊員排船所需的三個欄位。
+// 新增隊員全體幹部都可以（阿水 2026/12/28）：偶爾來、不想註冊的人也要能排船、報活動與收費。
+// 修改既有主檔屬 member_management；只有排船權限時，僅能改排船所需的三個欄位。
+const newMemberKeys = ['name', 'nickname', 'weight', 'preference', 'line_contact_id', 'instagram_account'];
 const dispatchMemberKeys = ['nickname', 'weight', 'preference'];
 async function memberWrite(db, body, account) {
   if (can(account, 'member_management')) {
@@ -284,8 +286,13 @@ async function memberWrite(db, body, account) {
     const { notes, ...member } = body;
     return saveMember(db, can(account, 'race') ? body : member, account);
   }
+  if (!body.id) {
+    requireStaff(account);
+    requireValue(Object.keys(body).every(key => newMemberKeys.includes(key)), 403, msg('dispatch.new_member_basic_only'));
+    return saveMember(db, { ...body, active: true }, account);
+  }
   requirePermission(account, 'member_management', 'dispatch');
-  requireValue(body.id && Object.keys(body).every(key => ['id', 'version', ...dispatchMemberKeys].includes(key)), 403, msg('dispatch.lineup_managers_can_only_change_existing'));
+  requireValue(Object.keys(body).every(key => ['id', 'version', ...dispatchMemberKeys].includes(key)), 403, msg('dispatch.lineup_managers_can_only_change_existing'));
   const prior = await sql(db, 'SELECT name,nickname,weight,preference,active FROM dispatch_members WHERE id=?', body.id).first();
   requireValue(prior, 404, msg('dispatch.member_not_found'));
   return saveMember(db, { ...prior, ...body }, account);

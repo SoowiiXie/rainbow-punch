@@ -50,11 +50,11 @@ function memberMasterForm(member = {}) {
 <label>${t('members.nickname')}<input name="nickname" maxlength="100" value="${esc(member.nickname)}"><small>${t('members.nickname_rule')}</small></label>
 <label>${t('members.usual_weight_kg')}<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="${t('members.optional')}"></label>
 <label>${t('common.paddling_side')}<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-${manages ? `<label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="${t('members.id_for_friend_search_not_public')}"></label>
+${manages || !editing ? `<label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="${t('members.id_for_friend_search_not_public')}"></label>
 <label>${t('members.instagram_account')}<input name="instagram_account" maxlength="100" value="${esc(member.instagram_account)}" placeholder="${t('members.not_public')}"></label>` : ''}</div>
 ${editing && session.account?.role === 'super' ? memberAccountPanel(member) + memberBotPanel(member) : ''}
 ${manages ? `<label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>${t('members.active_member')}</label>` : ''}
-<p><small>${manages ? t('members.social_accounts_only_for_team_contact') : ''}${editing ? t('members.basic_details_last_updated') + (member.member_updated_at ? esc(i18nDateTime(member.member_updated_at, 'medium')) : t('members.not_updated_yet')) : ''}</small></p>
+<p><small>${manages || !editing ? t('members.social_accounts_only_for_team_contact') : ''}${editing ? t('members.basic_details_last_updated') + (member.member_updated_at ? esc(i18nDateTime(member.member_updated_at, 'medium')) : t('members.not_updated_yet')) : ''}</small></p>
 <small>${editing ? can('race') ? t('members.edit_name_notes_under_race_details') : '' : t('members.new_members_appear_in_lineup_roster')}</small>
 <div class="admin-actions"><button>${t('common.save_member')}</button>
 <button class="subtle" type="button" data-action="clear-member">${t('common.cancel')}</button></div></form>`;
@@ -148,7 +148,7 @@ async function showMemberList() {
 <div class="admin-form"><div class="form-grid"><label>${t('members.search_by_name_nickname_number')}<input id="member-list-query" type="search" value="${esc(session.memberListQuery)}" placeholder="${t('members.filters_as_type')}"></label>
 <label>${t('members.status')}<select id="member-list-status">${[['all',t('common.all')],['active',t('common.active')],['inactive',t('common.inactive_2')]].map(([value,label]) =>
   `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${tags.length ? `<label>${t('members.tags')}<select id="member-list-tag"><option value="">${t('common.all')}</option>${tags.map(tag => `<option value="${tag.id}" ${session.memberListTag === tag.id ? 'selected' : ''}>${esc(tag.name)}${punct.open}${tag.member_ids.length}${punct.close}</option>`).join('')}</select></label>` : ''}</div>
-<div class="admin-actions"><button type="button" class="subtle" data-action="member-tags-open">${t('members.tagging')}</button></div></div>
+<div class="admin-actions"><button type="button" class="subtle" data-action="new-member">${t('members.add_member')}</button><button type="button" class="subtle" data-action="member-tags-open">${t('members.tagging')}</button></div></div>
 <div id="member-list-results">${memberListResults()}</div></section>
 <div id="member-editor"></div>
 <section class="admin-card" id="member-profile-editor"><h2>${t('members.member_race_details')}</h2>
@@ -158,7 +158,8 @@ async function showMemberList() {
 function editMember(member = {}) {
   const editor = document.querySelector('#member-editor');
   editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? t('members.edit_basic_details') : t('members.add_member')}</h2>${memberMasterForm(member)}${memberTagPanel(member)}</section>`;
-  editor.querySelector('input').focus();
+  editor.scrollIntoView({ block: 'start' });
+  editor.querySelector('input').focus({ preventScroll: true });
 }
 
 function memberAttachmentList(attachments) {

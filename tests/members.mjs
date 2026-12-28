@@ -543,7 +543,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   assert.equal(await reminded(), undefined, '從沒確認過的不算有更新');
   confirmed('2026-12-27g', '2026-12-27T10:00:00.000Z');
   const notice = await reminded();
-  assert.deepEqual(notice.items.map(item => /證件姓名.*對帳/.test(item) || /意見信箱.*AI/.test(item)), [true, true]);
+  assert.deepEqual(notice.items.map(item => [/LINE ID.*所有幹部/, /證件姓名.*對帳/, /意見信箱.*AI/].findIndex(text => text.test(item))), [0, 1, 2]);
   assert.equal(notice.action.url, '/members?part=privacy');
   assert.deepEqual((await ask('/api/me/privacy')).updates, notice.items);
   const settled = await ask('/api/me/privacy', { version: privacyVersion });

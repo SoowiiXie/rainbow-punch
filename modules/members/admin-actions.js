@@ -2,8 +2,11 @@
 async function membersAdminSubmit(form, data, id, feedback) {
   switch (form.dataset.form) {
       case 'member-create': {
+        // 每位幹部都能新增，最容易出錯的是同一個人建兩筆：相同或很像的先問。
+        const similar = id ? [] : boardSimilar(session.memberProfiles, data.nickname || data.name);
+        if (similar.length && !confirm(t('members.similar_confirm', { names: similar.map(member => '#' + formatSerial(member.serial_no) + ' ' + (member.nickname || member.name)).join(punct.list) }))) break;
         const created = await api('/admin/dispatch/member', 'POST',
-          can('member_management') ? { ...data, name: id ? form.dataset.name : data.name, id: id || undefined,
+          !id && !can('member_management') ? data : can('member_management') ? { ...data, name: id ? form.dataset.name : data.name, id: id || undefined,
             version: Number(form.dataset.version), active: Boolean(data.active) } : { ...data, id, version: Number(form.dataset.version) });
         if (!id) {
           session.tab = 'member-list';

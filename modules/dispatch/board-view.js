@@ -78,7 +78,7 @@ function boardList() {
   const { members, filter, picked } = dispatch.board;
   const assignments = boardAssignments();
   const list = boardFilter(members, assignments, filter);
-  const guest = `<li><button type="button" class="board-guest-open" data-d="board-guest">＋ ${filter.query && !list.length ? t('dispatch.add_typed_name', { name: d(filter.query) }) : boardCanCreate() ? t('dispatch.add_member') : t('dispatch.not_on_list')}</button></li>`;
+  const guest = `<li><button type="button" class="board-guest-open" data-d="board-guest">＋ ${filter.query && !list.length ? t('dispatch.add_typed_name', { name: d(filter.query) }) : t('dispatch.add_member')}</button></li>`;
   return `<ul${filter.response ? ' data-one-answer' : ''}>${list.map(member => {
     const assigned = assignments.get(member.member_id);
     return `<li><div class="board-member" role="button" tabindex="0" draggable="${member.active}" data-member="${d(member.member_id)}" aria-pressed="${picked?.member === member.member_id}"${assigned?.here ? ' data-seated' : ''}>
@@ -154,9 +154,9 @@ ${boats.length ? '' : '<p>' + t('dispatch.session_has_no_boats_yet_close') + '</
 <div class="board-filters" id="board-filters" hidden>${choose('response', t('dispatch.answer_for_day'), [['', t('common.all')], ['yes', t('common.going')], ['maybe', t('common.maybe')], ['no', t('common.not_going')], ['none', t('common.no_answer')]])}${choose('seated', t('dispatch.seat_in_session'), [['', t('common.all')], ['no', t('dispatch.not_seated')], ['yes', t('dispatch.seated')]])}
 ${choose('side', t('dispatch.side'), [['', t('common.all')], ['left', t('dispatch.left_left_right')], ['right', t('dispatch.right_right_left')], ['both', t('common.either')], ['unset', t('common.not_set')]])}${choose('sort', t('common.order'), [['serial', t('common.no')], ['weight', t('dispatch.heaviest_first')]])}
 <label>${t('dispatch.min_weight')}<input name="board-min" inputmode="decimal" value="${d(filter.min)}" placeholder="kg"></label><label>${t('dispatch.max_weight')}<input name="board-max" inputmode="decimal" value="${d(filter.max)}" placeholder="kg"></label></div><div class="board-count">${tags.length ? `<select name="board-tag" aria-label="${t('members.tags')}">${[['', t('dispatch.all_tags')], ...tags.map(tag => [tag.id, tag.name])].map(([value, text]) => option(value, text, filter.tag === value)).join('')}</select>` : ''}<button type="button" class="subtle" data-d="board-show-all">${t('dispatch.show_everyone')}</button><p data-board-count></p></div>
-<form class="admin-form board-guest" data-d-form="board-guest" hidden><div class="board-guest-head"><p data-guest-intro><strong>${boardCanCreate() ? t('dispatch.add_member') : t('dispatch.not_on_list')}</strong> <small>${boardCanCreate() ? t('dispatch.add_member_hint') : t('dispatch.ask_staff_to_add_member')}</small></p><button type="button" class="subtle" data-d="board-guest-cancel">${t('common.cancel')}</button></div><label>${t('members.nickname')}<input name="guestName" maxlength="100" required autocomplete="off"></label><div data-guest-similar></div>
+<form class="admin-form board-guest" data-d-form="board-guest" hidden><div class="board-guest-head"><p data-guest-intro><strong>${t('dispatch.add_member')}</strong> <small>${t('dispatch.add_member_hint')}</small></p><button type="button" class="subtle" data-d="board-guest-cancel">${t('common.cancel')}</button></div><label>${t('members.nickname')}<input name="guestName" maxlength="100" required autocomplete="off"></label><div data-guest-similar></div>
 <div class="form-pair" data-guest-paddler><label>${t('dispatch.weight_optional')}<input name="guestWeight" inputmode="decimal" pattern="[0-9]{1,3}([.][0-9]{1,3})?" placeholder="kg" autocomplete="off"></label>${preferenceSelect('', 'guestPreference', t('dispatch.side_optional'))}</div>
-<div class="admin-actions"><span data-guest-actions></span><button type="button" data-d="board-guest-once" data-guest-once>${t('dispatch.only_this_time')}<small>${t('dispatch.no_attendance_or_fees')}</small></button></div></form><div class="board-list" data-board-list data-drop-out></div>
+<div class="admin-actions"><span data-guest-actions></span><button type="button" class="subtle" data-d="board-guest-once" data-guest-once>${t('dispatch.only_this_time')}<small>${t('dispatch.no_attendance_or_fees')}</small></button></div></form><div class="board-list" data-board-list data-drop-out></div>
 <div class="board-sheet-foot"><div data-board-status data-inline-status role="status"></div></div></div>
 <div class="board-boats" data-board-boats></div></div><div class="board-bar" aria-live="polite"><div data-board-status data-inline-status role="status"></div><div data-board-bar></div></div></section>`;
 }
@@ -185,7 +185,6 @@ function drawBoard() {
 
 // 名單上找不到人：表單取代名單的位置，還沒儲存的座位不動。欄位只在打開時填一次，中途換座位也不會清掉打好的字。
 // 主要是「新增並排入」（建立隊員資料，之後才算得到出席和費用）；「只排這一次」只存名字，memberId 為 null。
-const boardCanCreate = () => can('member_management');
 function drawBoardGuest(root, seat) {
   const { guest } = dispatch.board, slot = guest?.edit?.slot ?? seat?.slot, form = root.querySelector('.board-guest');
   root.querySelector('.board-members').toggleAttribute('data-guest', Boolean(guest));
@@ -194,14 +193,12 @@ function drawBoardGuest(root, seat) {
   form.querySelector('[data-guest-paddler]').hidden = slot === 'C'; // 教練不用填體重和槳側
   for (const field of form.querySelectorAll('[data-guest-paddler] :is(input,select)')) field.disabled = slot === 'C';
   form.querySelector('[data-guest-intro]').hidden = Boolean(guest.edit);
-  const similar = guest.edit || !boardCanCreate() ? [] : boardSimilar(dispatch.data.members, form.elements.guestName.value);
+  const similar = guest.edit ? [] : boardSimilar(dispatch.data.members, form.elements.guestName.value);
   form.querySelector('[data-guest-similar]').innerHTML = similar.length ? `<p role="status">${guest.warned === form.elements.guestName.value.trim() ? t('dispatch.similar_members_check') : t('dispatch.similar_members')}</p><div class="admin-actions">${similar.map(member => `<button type="button" class="subtle" data-d="board-guest-use" data-id="${d(member.id)}" ${member.active ? '' : 'disabled'}>${d(memberCaption(member))}</button>`).join('')}</div>` : '';
   const place = slot ? punct.pipe + boardSlotName(slot) : '';
   form.querySelector('[data-guest-actions]').innerHTML = guest.edit ? `<button>${t('dispatch.update_seat')}</button>`
-    : boardCanCreate() ? `<button ${guest.busy ? 'disabled' : ''}>${guest.busy ? t('dispatch.adding_member') : similar.length && guest.warned === form.elements.guestName.value.trim() ? t('dispatch.none_of_them_add') : t('dispatch.add_member_and_seat') + place}</button>`
-    : '';
+    : `<button ${guest.busy ? 'disabled' : ''}>${guest.busy ? t('dispatch.adding_member') : similar.length && guest.warned === form.elements.guestName.value.trim() ? t('dispatch.none_of_them_add') : t('dispatch.add_member_and_seat') + place}</button>`;
   form.querySelector('[data-guest-once]').hidden = Boolean(guest.edit);
-  form.querySelector('[data-guest-once]').classList.toggle('subtle', boardCanCreate());
   form.querySelector('[data-guest-once]').disabled = Boolean(guest.busy);
 }
 function boardOpenGuest(edit = null) {
@@ -281,7 +278,7 @@ function boardGuestSubmit(event, once = false) {
     boardApply(boats);
     drawBoard();
     boardFocus(edit);
-  } else if (once || !boardCanCreate()) boardGuestPlace({ guest: { ...typed, other: false, notes: '' } });
+  } else if (once) boardGuestPlace({ guest: { ...typed, other: false, notes: '' } });
   else void boardCreateMember(typed);
   return true;
 }

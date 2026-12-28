@@ -150,7 +150,7 @@ async function aiConnectionApi(request, env, url, method, account) {
 // ---- /mcp ----
 // 每項工具需要的功能權限；'staff' 為全體幹部，'super' 為超級管理員。底層寫入仍會再驗一次。
 // account_manage 依站主決定僅開放超級管理員；既有 manageAccounts 再驗權、版本並保留稽核。
-const aiToolAccess = { site_query: ['staff'], my_query: ['staff'], my_manage: ['staff'], feedback_query: ['feedback'], feedback_manage: ['feedback'], content_manage: ['administration'], shared_manage: ['staff'], member_manage: ['member_management', 'dispatch'], dispatch_manage: ['dispatch'], dispatch_import: ['dispatch'],
+const aiToolAccess = { site_query: ['staff'], my_query: ['staff'], my_manage: ['staff'], feedback_query: ['feedback'], feedback_manage: ['feedback'], content_manage: ['administration'], shared_manage: ['staff'], member_manage: ['staff'], dispatch_manage: ['dispatch'], dispatch_import: ['dispatch'],
   account_query: ['super'], account_manage: ['super'], system_manage: ['super'], race_query: ['race', 'officer'], race_manage: ['race', 'officer'], fee_query: ['staff'], fee_manage: ['finance'],
   training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], translation_manage: ['administration', 'activity', 'race', 'officer'], site_export: ['super'] };
 // 同一個工具裡各區段的權限不同時列在這裡，只給本人看得到的 section。
