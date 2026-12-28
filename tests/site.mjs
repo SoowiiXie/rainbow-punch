@@ -185,3 +185,41 @@ console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、�
     for (const [, action] of source.matchAll(/^ {6}case '([\w-]+)':/gm)) assert.ok(router.includes("'" + action + "':"), file + ' 的 ' + action + ' 沒有登記');
   }
 }
+
+// ---- 切換隊員專區與幹部後台時記住位置 ----
+{
+  const { runInNewContext } = await import('node:vm');
+  const source = readFileSync(new URL('../shared/places.js', import.meta.url), 'utf8');
+  const store = new Map();
+  const visit = (address, { level = 'staff', y = 0, storage = store } = {}) => {
+    const events = {}, timers = [], url = new URL(address, 'https://test.invalid');
+    const on = (name, run) => { (events[name] ??= []).push(run); };
+    const context = { location: { origin: url.origin, pathname: url.pathname, search: url.search, hash: url.hash }, URL, sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, scrollY: y, setInterval: () => 1, clearInterval() {}, setTimeout: run => timers.push(run), clearTimeout() {}, addEventListener() {}, removeEventListener() {},
+      document: { addEventListener: on, querySelector: () => ({ dataset: { level } }) } };
+    context.window = { addEventListener: on }; 
+    runInNewContext(source, context);
+    return { places: context.window.rpPlaces, context, timers, emit: (name, event = {}) => events[name].forEach(run => run(event)),
+      press(home, inNav = true) { const link = { href: 'https://test.invalid' + home, target: '', dataset: {}, closest: selector => selector === 'a[href]' ? link : inNav ? link : null }; this.emit('click', { button: 0, target: link }); this.emit('pagehide'); return link.href.replace('https://test.invalid', ''); } };
+  };
+  let page = visit('/central?admin=fees', { y: 900 });
+  page.places.describe = () => ({ who: 'a', view: { fee: 'f1' } });
+  assert.equal(page.press('/home'), '/home', '另一邊還沒去過就到首頁');
+  page = visit('/fees?fee=x', { y: 300 }); assert.equal(page.places.restored, null);
+  assert.equal(page.press('/central'), '/central?admin=fees', '回到剛才的後台頁面');
+  page = visit('/central?admin=fees');
+  assert.deepEqual(JSON.parse(JSON.stringify(page.places.restored)), { url: '/central?admin=fees', y: 900, who: 'a', view: { fee: 'f1' } });
+  assert.equal(page.press('/central'), '/central', '已經在這一邊時回首頁');
+  assert.equal(visit('/central?admin=fees').places.restored, null, '只在按切換鈕時接回一次');
+  page = visit('/central?dispatch=1', { y: 50 }); assert.equal(page.press('/home'), '/fees?fee=x');
+  assert.equal(visit('/training').places.restored, null, '直接打開的網址優先');
+  page = visit('/calendar', { y: 10 }); page.press('/calendar', false); assert.equal(page.places.leaving, true);
+  page.emit('rp:session', { detail: '/logout' }); page.emit('pagehide'); assert.equal(store.size, 0, '登出後清掉，離開頁面時也不再寫入');
+  page = visit('/home', { level: 'member' }); page.emit('pagehide'); assert.equal(store.size, 0, '一般隊員沒有切換鈕，不記');
+  page = visit('/central?admin=fees', { y: 900 }); page.emit('scroll'); page.timers.splice(0).forEach(run => run()); page.context.scrollY = 0; page.emit('scroll'); page.press('/home');
+  assert.equal(JSON.parse(store.get('rp-places')).staff.y, 900, '捲回最上面按切換鈕，記的是上去之前停留的地方');
+  page = visit('/central?admin=fees', { y: 900 }); page.emit('scroll'); page.timers.splice(0).forEach(run => run()); page.context.scrollY = 0; page.emit('scroll'); page.timers.splice(0).forEach(run => run()); page.emit('pagehide');
+  assert.equal(JSON.parse(store.get('rp-places')).staff.y, 0, '在最上面待著就是最上面'); store.clear();
+  const broken = { get() { throw new Error(); }, set() { throw new Error(); }, delete() { throw new Error(); } };
+  page = visit('/home', { storage: broken }); assert.equal(page.press('/central'), '/central', '不能存時照常切換');
+}
+console.log('通過：切換隊員專區與幹部後台的位置。');

@@ -328,7 +328,7 @@ app.addEventListener('click', async event => {
   lineResultCode = takeLineResult();
   try {
     session.account = (await api('/session')).account;
-    await refresh();
+    await openAdminPlace();
   } catch (error) {
     showLogin();
     if (error.status !== 401) await handleError(error);

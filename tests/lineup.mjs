@@ -399,6 +399,26 @@ assert.deepEqual(plain(board.boardFilter([{ member_id: 'a', serial_no: 1, tags: 
   reset(null); fill('小晴'); await submit(); assert.deepEqual([plain(dispatch.board.picked), seats()], [{ member: 'new1' }, [seat]], '沒選座位時先選好這個人');
   reset({ boat: 'B', slot: 'L2' }); fill('支援'); await submit(true); assert.deepEqual([posts.length, seats().at(-1).memberId, seats().at(-1).name], [0, null, '支援'], '只排這一次不建立隊員');
 }
+{
+  // 還沒儲存的座位：留在分頁裡，回來接上；別人改過同一艘時兩份都留著讓人選，不會默默丟掉或蓋掉。
+  const store = new Map();
+  const context = vm.createContext({ sessionStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) }, session: { account: { username: 'a' } }, dispatch: { data: {}, board: null }, document: { addEventListener() {}, querySelector: () => null }, window: { addEventListener() {} }, matchMedia: () => ({ matches: false }), confirm: () => true, d: String, can: () => true });
+  const { boardStash, boardResume, boardDraft, boardConflicts, boardLeave } = vm.runInContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + readFileSync(new URL('modules/dispatch/board-view.js', root), 'utf8') + '\n({ boardStash, boardResume, boardDraft, boardConflicts, boardLeave });', context);
+  const boat = (id, version, name) => ({ id, version, name: '船' + id, rows: 2, coach: '', helm: '', seats: name ? [{ side: 'L', row: 1, name, memberId: null, weight: 60, preference: 'L', other: false, notes: '' }] : [] });
+  const open = boats => ({ practiceId: 'p', boats, dirty: new Set(), conflicts: [], notice: null });
+  context.dispatch.board = { ...open([boat('1', 3, '我排的'), boat('2', 1, '沒改')]), dirty: new Set(['1']) };
+  assert.equal(boardStash(), true);
+  assert.deepEqual(plain(boardDraft('p')).map(item => item.id), ['1'], '只留有改動的船');
+  let back = open([boat('1', 3), boat('2', 1, '沒改')]); boardResume(back);
+  assert.deepEqual([back.boats[0].seats[0].name, [...back.dirty], back.conflicts.length, /還沒儲存的座位都還在/.test(back.notice.text)], ['我排的', ['1'], 0, true]);
+  back = open([boat('1', 4, '別人排的'), boat('2', 1)]); boardResume(back); context.dispatch.board = back;
+  assert.deepEqual([back.boats[0].seats[0].name, back.boats[0].version, back.conflicts.length], ['我排的', 3, 1], '沒選之前維持舊版本，直接儲存會被伺服器擋下');
+  assert.match(boardConflicts(), /左 1：你的「我排的」，別人的「別人排的」[\s\S]*board-use-mine[\s\S]*board-use-latest/);
+  back = open([boat('1', 9, '我排的')]); boardResume(back); assert.deepEqual([back.conflicts.length, back.dirty.size, back.boats[0].version], [0, 0, 9], '內容一樣就不用選');
+  back = open([boat('2', 1)]); boardResume(back); assert.match(back.notice.text, /「船1」已經被刪除/);
+  context.session.account.username = 'b'; assert.equal(boardDraft('p'), null, '換了帳號就看不到'); context.session.account.username = 'a';
+  context.dispatch.board = { ...open([boat('1', 3, '我排的')]), dirty: new Set(['1']) }; boardStash(); assert.equal(boardLeave(), true); assert.equal(boardDraft('p'), null, '確定放棄後清掉');
+}
 assert.equal(board.boardMismatch('L1', 'R>L'), true);
 assert.equal(board.boardPerson(board.boardRefresh(list, members.map(member => ({ ...member, weight: 80 })))[1], 'L1').weight, 80);
 // ---- 集合與暖身：同船隊員看得到，改時間會通知，時間格式與先後要正確 ----

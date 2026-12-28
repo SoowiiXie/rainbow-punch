@@ -9,6 +9,10 @@
 - admin-core.js：後台共用登入畫面、session、通知、API helper、導覽；admin-router.js：各功能畫面與 submit/click 分派、共用 input/change 事件及初始化。新增管理功能應將業務操作寫在模組 admin-actions.js，再於共用路由註冊。
 - 導覽依登入身分顯示：`routes` 每筆的 `viewer` 為最低身分（guest／member／staff），頁首、個人選單與首頁卡片共用。登入後頁首只顯示有 `bar: true` 的入口（隊員專區、幹部後台），其餘在頭像的個人選單（`accountMenu()`）；`viewerAttribute()` 產生 `data-viewer` 與 `hidden`，頁面內登入或登出時由 navigation.js 依 `rp:viewer` 切換；個人選單的開合與登出也在此檔。只影響顯示，**不是權限控制**。
 - navigation.js、site.css：全站導覽及樣式；由伺服器判斷登入的頁面（/routes、/breakfast、/feedback）訪客版要在 `<main>` 加 `data-login-needed`，從 LINE 等外部連結進來、其實已登入的人才會自動重新載入；dispatch-helpers.js：排船與隊員共用驗證。
+- places.js、admin-place.js：幹部按頁首切換鈕在隊員專區與後台之間來回時，兩邊各自回到原本的頁面、子畫面（點名、名單、排船場次）與捲動位置（阿水 2026/12/28）。
+  - 只有按那兩顆切換鈕才接回；直接打開的網址、通知連結照網址走。按目前這一邊就回這一邊的首頁。
+  - 頁首不跟著捲動，按切換鈕前一定會先捲回最上面，所以記的是「上去之前停留的位置」，不是離開當下的 `scrollY`。
+  - 只存 `sessionStorage`（`rp-places`），登出、變成訪客就清；後台另外比對帳號。那一筆不在或沒有權限時回該功能第一層或首頁。後台新增「點進去看一筆」的畫面時，在 `adminPlace()`、`openAdminPlace()` 各加一行。表單填到一半的內容不記。
 - new-password.js：設定新密碼時的「再輸入一次」與「顯示密碼」，註冊、修改密碼、LINE 重設（modules/members/client.js）與後台修改密碼（admin-core.js）共用。只在前端比對，第二格沒有 `name`，不會送到伺服器；一般登入與超管設定初始密碼不用。
 - venue-field.js：練習地點欄位 `venueField()`，訓練的新增練習日與批次修改、排船的場次、建立船次與匯入預覽共用。常用地點 `practiceVenues` 只寫在這裡，不翻譯；選「其他」才出現輸入框。不預先選好；舊資料與匯入內容不在常用地點內時選「其他」並原樣帶出，不改名也不清空。可以不填的欄位才有「不填」。
 - scripts/source-manifest.json 決定組裝順序，同一 bundle 共用作用域，不直接在 dist 改程式。公開 URL 不變。

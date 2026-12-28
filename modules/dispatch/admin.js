@@ -5,7 +5,7 @@ function initialDispatchView() {
   const tab = params.has('import') ? 'import' : params.get('tab');
   return { tab:['boats','import','settings'].includes(tab) ? tab : 'boats', data:null,
     previews:[], year:taiwanYear(), editor:null, selection:new Set(), pasted:'', clipboard:null,
-    exampleBackup:null, board:null, sourceKey:'', settingsKey:'dispatch.sheet', saving:false };
+    exampleBackup:null, board:null, resume:null, sourceKey:'', settingsKey:'dispatch.sheet', saving:false };
 }
 
 const dispatch = initialDispatchView();
@@ -233,7 +233,7 @@ function boatsTab() {
   <ul class="admin-list">${dispatch.data.practices.map(p => {
     const boats = dispatch.data.boats.filter(boat => boat.practiceId === p.id);
     return `<li><strong>${d(practiceCaption(p))}</strong>${p.cancelled ? ' <span class="admin-tag" data-tone="warning">' + t('common.practice_cancelled') + '</span>' : ''}${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}
-    <div class="admin-actions">${boats.length ? `<button type="button" data-d="open-board" data-id="${p.id}">${t('dispatch.lineup')}</button>` : ''}<button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">${t('dispatch.edit_session')}</button>
+    <div class="admin-actions">${boats.length ? `<button type="button" data-d="open-board" data-id="${p.id}">${t('dispatch.lineup')}</button>${boardDraft(p.id) ? `<span class="admin-tag" data-tone="warning">${t('dispatch.has_unsaved_seats')}</span>` : ''}` : ''}<button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">${t('dispatch.edit_session')}</button>
     ${boats.length ? '' : `<button type="button" class="subtle" data-d="delete-practice" data-id="${p.id}">${t('dispatch.delete_empty_session')}</button>`}</div>
     ${boats.map(boat => `<article class="boat-list-item">
     <div class="section-head"><h3>${d(boat.name)}</h3><span>${t('dispatch.boat_status_rows_row', { boat_status: boatStatus(boat), rows: boat.rows })}</span></div>
@@ -807,6 +807,13 @@ async function showDispatch() {
     root.addEventListener('change', dispatchChange);
     root.addEventListener('paste', dispatchPaste);
     root.addEventListener('input', dispatchInput);
+    const { resume } = dispatch;
+    dispatch.resume = null;
+    if (resume && !dispatch.board) {
+      // 切去隊員專區再回來：直接回到同一場。那一場已經被刪掉時留在場次清單，說明原因。
+      if (dispatch.data.practices.some(practice => practice.id === resume)) await openBoard(resume);
+      else { if (boardDraft(resume)) message(t('dispatch.draft_session_deleted'), true); boardForget(resume); }
+    }
   } catch (error) {
     if (!root.isConnected) return;
     root.innerHTML = '<p>' + t('dispatch.couldnt_load_lineup_management') + '</p><div class="admin-actions"><button type="button">' + t('dispatch.reload') + '</button></div>';

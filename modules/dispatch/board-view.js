@@ -6,7 +6,53 @@ const boardRoot = () => document.querySelector('[data-board]');
 const boardPractice = () => dispatch.data.practices.find(practice => practice.id === dispatch.board.practiceId);
 const boardMember = id => dispatch.board.members.find(member => member.member_id === id);
 const boardDirty = () => Boolean(dispatch.board?.dirty.size);
-const boardLeave = () => !boardDirty() || confirm(t('dispatch.lineup_changes_arent_saved_discard_them'));
+const boardLeave = () => !boardDirty() || confirm(t('dispatch.lineup_changes_arent_saved_discard_them')) && (boardForget(dispatch.board.practiceId), true);
+
+// 還沒儲存的座位留在這個分頁（sessionStorage），切去隊員專區、重新整理或再打開同一場時接回來；儲存、確定放棄或登出後清掉。
+const boardDraftKey = 'rp-lineup';
+function boardDrafts() {
+  try { const saved = JSON.parse(sessionStorage.getItem(boardDraftKey)); return saved?.who === session.account?.username ? saved.drafts : {}; } catch { return {}; }
+}
+const boardDraft = practiceId => boardDrafts()[practiceId] ?? null;
+function boardWriteDrafts(drafts) {
+  try { sessionStorage.setItem(boardDraftKey, JSON.stringify({ who: session.account?.username, drafts })); return true; } catch { return false; }
+}
+function boardForget(practiceId) { const { [practiceId]: gone, ...drafts } = boardDrafts(); if (gone) boardWriteDrafts(drafts); }
+function boardStash() {
+  const { board } = dispatch;
+  if (!boardDirty()) { if (board) boardForget(board.practiceId); return true; }
+  return boardWriteDrafts({ ...boardDrafts(), [board.practiceId]: board.boats.filter(boat => board.dirty.has(boat.id)) });
+}
+// 接回草稿。版本沒變就照自己的；這段時間別人改過的船先保留自己的內容與舊版本（直接儲存會被伺服器擋下），請人選要用哪一份。
+function boardResume(board) {
+  const mine = boardDraft(board.practiceId);
+  if (!mine) return;
+  const names = [];
+  for (const kept of mine) {
+    const index = board.boats.findIndex(boat => boat.id === kept.id), latest = board.boats[index];
+    if (!latest) { names.push(kept.name); continue; }
+    if (latest.version !== kept.version) {
+      if (!boardDifferences(kept, latest).length) continue; // 內容一樣，不用選
+      board.conflicts.push({ id: kept.id, latest });
+    }
+    board.boats[index] = kept;
+    board.dirty.add(kept.id);
+  }
+  board.notice = names.length ? { text: t('dispatch.draft_boat_deleted', { names }), tone: 'warning' } : board.conflicts.length ? { text: t('dispatch.choose_version_first'), tone: 'warning' } : board.dirty.size ? { text: t('dispatch.draft_restored'), tone: 'neutral' } : null;
+}
+function boardDifferences(mine, latest) {
+  const slots = new Set([...mine.seats, ...latest.seats].map(seat => seat.side + seat.row));
+  const text = person => person ? JSON.stringify([person.name, person.memberId || null, person.weight ?? null, person.preference || '', Boolean(person.other)]) : '';
+  return ['C', 'H', ...[...slots].sort((a, b) => a.slice(1) - b.slice(1) || a.localeCompare(b))].filter(slot => text(boardPerson(mine, slot)) !== text(boardPerson(latest, slot)));
+}
+function boardConflicts() {
+  return dispatch.board.conflicts.map(({ id, latest }) => {
+    const mine = dispatch.board.boats.find(boat => boat.id === id), slots = boardDifferences(mine, latest);
+    const name = (boat, slot) => d(boardPerson(boat, slot)?.name || t('dispatch.empty'));
+    return `<section class="board-conflict" aria-label="${d(mine.name)}"><p><strong>${t('dispatch.boat_changed_by_others', { name: d(mine.name) })}</strong></p><ul>${slots.slice(0, 8).map(slot => `<li>${boardSlotName(slot)}${punct.colon}${t('dispatch.mine_and_theirs', { mine: name(mine, slot), theirs: name(latest, slot) })}</li>`).join('')}${slots.length > 8 ? `<li>${t('dispatch.more_differences', { count: slots.length - 8 })}</li>` : ''}</ul>
+<div class="admin-actions"><button type="button" data-d="board-use-mine" data-id="${id}">${t('dispatch.use_mine')}</button><button type="button" class="subtle" data-d="board-use-latest" data-id="${id}">${t('dispatch.use_theirs')}</button></div></section>`;
+  }).join('');
+}
 const boardChip = response => `<span class="training-chip" data-response="${response}">${boardResponses[response]}</span>`;
 const boardCompact = () => matchMedia('(max-width: 999px)').matches; // 與 site.css 的 .board 斷點一致
 const boardTargetSeat = () => { const { picked, boats } = dispatch.board; const boat = picked?.slot && boats.find(item => item.id === picked.boat); return boat && !boardPerson(boat, picked.slot) ? { boat, slot: picked.slot } : null; };
@@ -18,9 +64,10 @@ async function openBoard(practiceId) {
   if (!practice) throw new Error(t('dispatch.practice_session_not_found_refresh'));
   const { day, members, tags } = await dispatchApi('candidates?date=' + practice.date);
   const last = dispatch.board?.filter;
-  dispatch.board = { practiceId, practiceVersion: practice.version, day, members, tags, boats: dispatch.data.boats.filter(boat => boat.practiceId === practiceId), dirty: new Set(), picked: null, notice: null, sheet: false, guest: null,
+  dispatch.board = { practiceId, practiceVersion: practice.version, day, members, tags, boats: dispatch.data.boats.filter(boat => boat.practiceId === practiceId), dirty: new Set(), picked: null, notice: null, sheet: false, guest: null, conflicts: [],
     // 沒有練習日就沒有意願可篩，預設列出全部。
     filter: { query: '', side: '', response: 'yes', seated: 'no', min: '', max: '', sort: 'serial', ...last, tag: tags.some(tag => tag.id === last?.tag) ? last.tag : '', ...(day ? {} : { response: '' }) } };
+  boardResume(dispatch.board);
   dispatch.editor = null;
   appDisplay();
 }
@@ -145,7 +192,7 @@ function boardMarkup() {
   const { filter, boats, tags } = dispatch.board;
   const choose = (name, label, options) => `<label>${label}<select name="board-${name}">${options.map(([value, text]) => option(value, text, filter[name] === value)).join('')}</select></label>`;
   return `<section class="admin-card board" data-board><div class="section-head"><h2>${t('dispatch.lineup_d', { d: d(practiceCaption(practice)) })}</h2></div>
-<div data-board-alerts></div><div data-board-links></div>
+<div data-board-conflicts></div><div data-board-alerts></div><div data-board-links></div>
 <div class="admin-actions"><button type="button" data-d="board-save">${t('dispatch.save_lineup')}</button><button type="button" class="subtle" data-d="board-publish">${t('dispatch.publish')}</button><button type="button" class="subtle" data-d="board-refresh">${t('dispatch.use_latest_weights_sides')}</button>
 <button type="button" class="subtle" data-d="board-reload">${t('dispatch.reload')}</button><button type="button" class="subtle" data-d="board-close">${t('common.close')}</button></div>
 ${boats.length ? '' : '<p>' + t('dispatch.session_has_no_boats_yet_close') + '</p>'}
@@ -169,6 +216,8 @@ function drawBoard() {
   const { sheet } = dispatch.board;
   boats.innerHTML = dispatch.board.boats.map(boardBoat).join('');
   drawBoardList();
+  boardStash();
+  root.querySelector('[data-board-conflicts]').innerHTML = boardConflicts();
   root.querySelector('[data-board-alerts]').innerHTML = boardAlerts();
   root.querySelector('[data-board-links]').innerHTML = boardLinks();
   root.querySelector('[data-board-bar]').innerHTML = boardBar();
@@ -384,7 +433,9 @@ async function saveBoard() {
   const items = board.boats.filter(boat => board.dirty.has(boat.id)).map(({ id, version, coach, coachId, helm, helmId, helmWeight, helmPreference, seats }) =>
     ({ id, version, coach, coachId, helm, helmId, helmWeight, helmPreference, seats: seats.map(boardSeatInput) }));
   if (!items.length) return;
+  if (board.conflicts.length) { board.notice = { text: t('dispatch.choose_version_first'), tone: 'warning' }; drawBoard(); boardRoot().querySelector('.board-conflict').scrollIntoView({ block: 'center' }); return; }
   const { results } = await dispatchApi('boats', { items });
+  boardForget(board.practiceId);
   const { sheet, picked } = board, y = scrollY;
   await openBoard(board.practiceId);
   Object.assign(dispatch.board, { sheet, picked: sheet ? picked : null }); // 名單開著時存檔，存完可以接著排
@@ -409,6 +460,14 @@ async function boardAction(action, button) {
     for (const name of ['tag', 'response', 'seated', 'side', 'min', 'max']) { const field = boardRoot().querySelector(`[name="board-${name}"]`); if (field) field.value = ''; }
     drawBoard();
     boardFocusMember(0);
+  }
+  else if (action === 'board-use-mine' || action === 'board-use-latest') {
+    const { latest } = board.conflicts.find(item => item.id === button.dataset.id), mine = action === 'board-use-mine';
+    board.conflicts = board.conflicts.filter(item => item.id !== latest.id);
+    board.boats = board.boats.map(boat => boat.id !== latest.id ? boat : mine ? { ...boat, version: latest.version } : latest);
+    if (!mine) board.dirty.delete(latest.id);
+    Object.assign(board, { picked: null, notice: { text: mine ? t('dispatch.kept_mine', { name: latest.name }) : t('dispatch.kept_theirs', { name: latest.name }), tone: 'neutral' } });
+    drawBoard();
   }
   else if (action === 'board-unpick') { board.picked = null; drawBoard(); }
   else if (action === 'board-remove') boardPlace(board.picked, null);
@@ -489,7 +548,8 @@ for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener
   const { height, offsetTop, scale } = window.visualViewport;
   boardRoot()?.style.setProperty('--board-lift', (scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - height - offsetTop))) + 'px');
 });
-window.addEventListener('beforeunload', event => { if (boardDirty()) event.preventDefault(); });
+// 由站內連結離開時草稿會留著，不跳提醒；關掉分頁、重新整理或存不下來時照舊提醒。
+window.addEventListener('beforeunload', event => { if (boardDirty() && !(window.rpPlaces?.leaving && boardStash())) event.preventDefault(); });
 let boardDragged = null;
 const boardDropZone = event => event.target.closest?.('[data-board] [data-slot]:not(button),[data-board] [data-drop-out]');
 function boardDrag(event) {

@@ -160,6 +160,7 @@
       "modules/activities/admin-actions.js",
       "modules/river/admin-actions.js",
       "auth/admin-actions.js",
+      "shared/admin-place.js",
       "shared/admin-router.js"
     ],
     "dispatchScript": [
@@ -179,6 +180,7 @@
       "modules/river/weather.js"
     ],
     "navigationScript": [
+      "shared/places.js",
       "shared/navigation.js"
     ],
     "notificationScript": [
