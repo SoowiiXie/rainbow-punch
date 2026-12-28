@@ -254,6 +254,7 @@
   "dispatch.no_spreadsheet_source_saved": ["尚未儲存試算表來源", "No spreadsheet source saved", "参照元は未保存です", "ยังไม่ได้บันทึกแหล่งสเปรดชีต", "저장된 스프레드시트 출처 없음"],
   "dispatch.no_spreadsheet_source_saved_yet": ["尚未儲存試算表來源。", "No spreadsheet source saved yet.", "スプレッドシートの参照元はまだ保存されていません。", "ยังไม่ได้บันทึกแหล่งสเปรดชีต", "아직 저장된 스프레드시트 출처가 없습니다."],
   "dispatch.no_weight": ["體重未填", "no weight", "体重未入力", "ยังไม่มีน้ำหนัก", "체중 미입력"],
+  "dispatch.no_yes_yet_others_listed": ["這一天還沒有人填「參加」，所以也列出其他人。", "No one has answered “Going” for this day yet, so everyone else is listed too.", "この日はまだ「参加」の回答がないため、ほかの人も表示しています。", "วันนี้ยังไม่มีใครตอบ “เข้าร่วม” จึงแสดงคนอื่นด้วย", "이 날은 아직 ‘참가’로 응답한 사람이 없어 다른 팀원도 표시합니다."],
   "dispatch.nobody_matches_show_all": ["沒有符合條件的隊員。按「顯示全部」可以看到其他人。", "No matching members. Tap “Show all” to see everyone else.", "条件に合うメンバーはいません。「すべて表示」を押すと他の人が表示されます。", "ไม่พบสมาชิกที่ตรงเงื่อนไข กด “แสดงทั้งหมด” เพื่อดูคนอื่น", "조건에 맞는 팀원이 없습니다. ‘모두 표시’를 누르면 다른 사람을 볼 수 있습니다."],
   "dispatch.none_of_them_add": ["都不是，新增並排入", "None of these, add", "該当なし、追加する", "ไม่ใช่คนเหล่านี้ เพิ่มเลย", "모두 아님, 추가"],
   "dispatch.not_in_tag": ["不在這個標籤", "Not in this tag", "このタグ以外", "ไม่อยู่ในแท็กนี้", "이 태그 아님"],

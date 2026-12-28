@@ -65,8 +65,8 @@ async function openBoard(practiceId) {
   const { day, members, tags } = await dispatchApi('candidates?date=' + practice.date);
   const last = dispatch.board?.filter;
   dispatch.board = { practiceId, practiceVersion: practice.version, day, members, tags, boats: dispatch.data.boats.filter(boat => boat.practiceId === practiceId), dirty: new Set(), picked: null, notice: null, sheet: false, guest: null, conflicts: [],
-    // 沒有練習日就沒有意願可篩，預設列出全部。
-    filter: { query: '', side: '', response: 'yes', seated: 'no', min: '', max: '', sort: 'serial', ...last, tag: tags.some(tag => tag.id === last?.tag) ? last.tag : '', ...(day ? {} : { response: '' }) } };
+    // 沒有練習日，或還沒有人填「參加」：不篩意願，免得一打開是空的。
+    filter: { query: '', side: '', response: 'yes', seated: 'no', min: '', max: '', sort: 'serial', ...last, tag: tags.some(tag => tag.id === last?.tag) ? last.tag : '', ...(day && ((last?.response ?? 'yes') !== 'yes' || members.some(member => member.response === 'yes')) ? {} : { response: '' }) } };
   boardResume(dispatch.board);
   dispatch.editor = null;
   appDisplay();
@@ -149,7 +149,8 @@ function drawBoardList() {
   list.innerHTML = boardList();
   list.scrollTop = scroll;
   const applied = boardApplied();
-  root.querySelector('[data-board-count]').innerHTML = `<span>${t('dispatch.showing_count_total', { count: list.querySelectorAll('[data-member]').length, total: dispatch.board.members.length })}${applied.length ? ' <strong>' + t('dispatch.only_applied', { applied: d(applied.join(punct.list)) }) + '</strong>' : ''}</span>`;
+  const nobody = !dispatch.board.filter.response && !dispatch.board.members.some(member => member.response === 'yes');
+  root.querySelector('[data-board-count]').innerHTML = `<span>${t('dispatch.showing_count_total', { count: list.querySelectorAll('[data-member]').length, total: dispatch.board.members.length })}${applied.length ? ' <strong>' + t('dispatch.only_applied', { applied: d(applied.join(punct.list)) }) + '</strong>' : ''}${nobody ? ' ' + t('dispatch.no_yes_yet_others_listed') : ''}</span>`;
   root.querySelector('[data-d="board-show-all"]').hidden = !applied.length;
   root.querySelector('[data-board-filter-count]').textContent = applied.length - Number(Boolean(dispatch.board.filter.tag)) || ''; // 標籤在外面看得到，不算進「篩選」
 }
