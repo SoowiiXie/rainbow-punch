@@ -19,6 +19,13 @@ function boardSet(boat, slot, person) {
   return { ...boat, seats: seats.sort((a, b) => a.row - b.row || a.side.localeCompare(b.side)) };
 }
 
+// 連續排人的下一個空位：同一艘船由前往後、每排先左後右，到底再回頭找前面漏掉的；坐滿回傳 null。不含舵手與教練。
+function boardNextSeat(boat, slot) {
+  const order = Array.from({ length: boat.rows }, (_, i) => ['L' + (i + 1), 'R' + (i + 1)]).flat();
+  const after = order.indexOf(slot) + 1;
+  return [...order.slice(after), ...order.slice(0, after)].find(item => !boardPerson(boat, item)) ?? null;
+}
+
 // 船上的人；教練可同時帶多艘，不列入重複檢查。舵手只有文字姓名時不比對，與伺服器相同。
 const boardAboard = boat => [...boat.seats.map(seat => ({ slot: seat.side + seat.row, name: seat.name, memberId: seat.memberId })), ...(boat.helmId ? [{ slot: 'H', name: null, label: boat.helm, memberId: boat.helmId }] : [])];
 

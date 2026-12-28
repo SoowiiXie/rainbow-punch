@@ -294,7 +294,7 @@ assert.equal((await mine('outsider'))[0].name, 'MCP船');
 await call('dispatch', admin + 'export').then(data => assert.equal(data.namesPublic, undefined));
 
 // ---- 排船板的資料操作 ----
-const board = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardFind, boardFilter, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
+const board = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardNextSeat, boardFind, boardFilter, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
 const plain = value => JSON.parse(JSON.stringify(value));
 const members = [1, 2, 3, 4, 5, 9].map(n => ({ member_id: 'm' + n, serial_no: n, nickname: names[n], name: '', weight: n === 5 ? null : 60 + n, preference: ['', 'L', 'R', 'both', 'L>R', 'R>L'][n] ?? '', active: n !== 9, response: { 1: 'yes', 2: 'no', 3: 'maybe' }[n] ?? null }));
 const boatOf = (id, seats = []) => ({ id, name: id, rows: 3, coach: '', coachId: null, helm: '', helmId: null, helmWeight: null, helmPreference: '', seats });
@@ -326,6 +326,13 @@ assert.deepEqual(plain(move({ member: 'm5' }, null).boats), list, '從名單拖�
 const seated = new Map([['m1', { here: true, texts: [] }]]);
 const filter = options => plain(board.boardFilter(members, seated, options)).map(member => member.serial_no);
 assert.deepEqual([filter({ response: 'none' }), filter({ response: 'no' }), filter({ side: 'right' }), filter({ seated: 'no', max: '63' }), filter({ query: '#003' }), filter({ query: '小丁' }), filter({ sort: 'weight' }).at(-1)], [[4, 5, 9], [2], [2, 5], [2, 3], [3], [4], 5]);
+{
+  // 連續排人：每排先左後右往下，到底再回頭補前面的空位，坐滿就停；不會跳去舵手、教練或別艘船。
+  const boat = { id: 'N', rows: 2, seats: [{ side: 'R', row: 1, name: '甲' }] };
+  const fill = (...slots) => ({ ...boat, seats: slots.map(slot => ({ side: slot[0], row: Number(slot[1]), name: slot })) });
+  assert.deepEqual([board.boardNextSeat(boat, 'L1'), board.boardNextSeat(boat, 'L2'), board.boardNextSeat(boat, 'R2'), board.boardNextSeat(boat, 'H')], ['L2', 'R2', 'L1', 'L1']);
+  assert.equal(board.boardNextSeat(fill('L1', 'R1', 'L2', 'R2'), 'R2'), null);
+}
 assert.equal(board.boardMismatch('L1', 'R>L'), true);
 assert.equal(board.boardPerson(board.boardRefresh(list, members.map(member => ({ ...member, weight: 80 })))[1], 'L1').weight, 80);
 // ---- 集合與暖身：同船隊員看得到，改時間會通知，時間格式與先後要正確 ----
