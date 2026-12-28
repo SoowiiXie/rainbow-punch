@@ -234,6 +234,7 @@ function boatsTab() {
     const boats = dispatch.data.boats.filter(boat => boat.practiceId === p.id);
     return `<li><strong>${d(practiceCaption(p))}</strong>${p.cancelled ? ' <span class="admin-tag" data-tone="warning">' + t('common.practice_cancelled') + '</span>' : ''}${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}
     <div class="admin-actions">${boats.length ? `<button type="button" data-d="open-board" data-id="${p.id}">${t('dispatch.lineup')}</button>${boardDraft(p.id) ? `<span class="admin-tag" data-tone="warning">${t('dispatch.has_unsaved_seats')}</span>` : ''}` : ''}<button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">${t('dispatch.edit_session')}</button>
+    ${p.date >= today() && !p.cancelled ? `<button type="button"${boats.length ? ' class="subtle"' : ''} data-d="new-boat" data-id="${p.id}">${t('dispatch.create_boat_here')}</button>` : ''}
     ${boats.length ? '' : `<button type="button" class="subtle" data-d="delete-practice" data-id="${p.id}">${t('dispatch.delete_empty_session')}</button>`}</div>
     ${boats.map(boat => `<article class="boat-list-item">
     <div class="section-head"><h3>${d(boat.name)}</h3><span>${t('dispatch.boat_status_rows_row', { boat_status: boatStatus(boat), rows: boat.rows })}</span></div>
@@ -567,7 +568,10 @@ async function dispatchClick(event) {
       case 'close': openEditor(null); break;
       case 'new-practice': openEditor(practiceEditor()); break;
       case 'edit-practice': openEditor(practiceEditor(boundItem(button, dispatch.data.practices))); break;
-      case 'new-boat': openEditor(boatEditor()); break;
+      case 'new-boat': // 從場次卡片進來時場次已經選好，直接填船名
+        openEditor(boatEditor(button.dataset.id ? { practiceId: button.dataset.id } : {}));
+        if (button.dataset.id) { document.querySelector('[data-d-editor]').scrollIntoView({ block: 'start' }); document.querySelector('[data-d-editor] [name="name"]').focus({ preventScroll: true }); }
+        break;
       case 'edit-boat': openEditor(boatEditor(boat)); break;
       case 'copy-boat': openEditor(boatEditor(boat, true)); break;
       case 'parse': previewInput(root, feedback); break;

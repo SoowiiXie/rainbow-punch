@@ -77,6 +77,7 @@
   "dispatch.count_person_isnt_matched_member_record_2": ["{count} 人尚未對應隊員主檔", "{count, person isn't, people aren't} matched to a member record", "{count} 人がメンバー情報と紐づいていません", "{count} คนยังไม่ได้จับคู่กับข้อมูลสมาชิก", "{count}명이 팀원 정보와 연결되지 않음"],
   "dispatch.count_person_isnt_matched_member_record_3": ["<strong>{count} 人尚未對應隊員主檔</strong>，公布後本人看不到這艘船。姓名相同不一定是同一人，請核對。", "<strong>{count, person isn't, people aren't} matched to a member record</strong> and won't see this boat once it's published. The same name isn't always the same person, so please check.", "<strong>{count} 人がメンバー情報と紐づいていません。</strong>公開しても本人にはこの艇が表示されません。同じ名前でも同じ人とは限らないため、確認してください。", "<strong>{count} คนยังไม่ได้จับคู่กับข้อมูลสมาชิก</strong> เมื่อเผยแพร่แล้วเจ้าตัวจะไม่เห็นเรือลำนี้ ชื่อเหมือนกันอาจไม่ใช่คนเดียวกัน กรุณาตรวจสอบ", "<strong>{count}명이 팀원 정보와 연결되지 않았습니다.</strong> 공개해도 본인은 이 배를 볼 수 없습니다. 이름이 같아도 같은 사람이 아닐 수 있으니 확인해 주세요."],
   "dispatch.create_boat": ["手動建立船次", "Create a boat", "艇を手動で作成", "สร้างเรือเอง", "배 직접 만들기"],
+  "dispatch.create_boat_here": ["建立船次", "Create boat", "艇を作成", "สร้างเรือ", "배 만들기"],
   "dispatch.d": ["是 {d}", "This is {d}", "{d} です", "คือ {d}", "{d}입니다"],
   "dispatch.d_board_slot_name_empty": ["{d} {board_slot_name}，空位", "{d} {board_slot_name}, empty", "{d} {board_slot_name}、空席", "{d} {board_slot_name} ว่าง", "{d} {board_slot_name}, 빈자리"],
   "dispatch.date_needed": ["日期待補", "Date needed", "日付未入力", "รอใส่วันที่", "날짜 필요"],
