@@ -7,7 +7,7 @@
 | 項目 | 目前 |
 |---|---|
 | 版本 | 3.2.0（12/29）：擴充 AI 查詢與職權指南、早餐碼頭篩選、全隊及個人里程、預設翻譯與碼頭多語、3.X 公開展示／隔離 UAT |
-| 三個站 | 正式站：Cloudflare，跟著 `main`。1.0 展示站：公開，任何人可試。3.X ChatGPT Sites：[公開展示／隔離 UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)，30 位合成隊員，公開隊員帳號只讀、幹部只限站主；不連正式站資料或外部服務 |
+| 三個站 | 正式站：Cloudflare，跟著 `main`。1.0 展示站：公開，任何人可試。3.X ChatGPT Sites：[公開展示／隔離 UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)，30 位合成隊員，公開隊員帳號只讀、幹部只限站主；Sites 原生私人 MCP 沿用 23 項工具，限站主 ChatGPT 身分查改 UAT（含重設站主密碼），不連正式站資料或外部服務 |
 | 部署 | 推 `main` 自動部署。Cloudflare 先跑 `npm test`，不過就不套 migration、不部署；GitHub Actions 只回報 |
 | 資料庫 | migration 到 0055，下一號 0056 |
 | 註冊 | `invite`：要有全隊註冊連結或個人認領連結。全隊連結有效到 2027/1/26，**不要按「換新」**，舊連結會失效 |
@@ -77,7 +77,7 @@
 **工程**
 
 - 直推 `main`，不用分支保護與人工審核；不新增依賴、不鎖 Wrangler 版本。
-- 備份沿用現有工具：每週自動 JSON、需要時由阿水做完整備份，不加例行維護，不承諾固定保留天數。3.X Sites 每月原始碼備份時以 GitHub main 更新隔離 UAT，保留 Sites 的 `scripts/uat/` 與 `.openai/hosting.json`，不重新初始化、不覆寫既有 UAT 資料。2026/12/29 已從 `ad80e52` 同步，Sites 42 版已上線。
+- 備份沿用現有工具：每週自動 JSON、需要時由阿水做完整備份，不加例行維護，不承諾固定保留天數。3.X Sites 每月原始碼備份時以 GitHub main 更新隔離 UAT，保留 Sites 的 `scripts/uat/` 與 `.openai/hosting.json`，不重新初始化、不覆寫既有 UAT 資料。2026/12/29 已從 `ad80e52` 同步，Sites 44 版已上線（私人 MCP 已接回）。
 - 根目錄 README 的版本表：x.0 各自一列，之後的小版號併成一列、就地更新（例如 2.1～2.5、3.1～3.2）。已發布的 Tag 不移動。
 - 網站搬到隊上的 Cloudflare，等以後負責整個系統的人想換再說，見[阿水不在時怎麼接手](takeover.md)。
 

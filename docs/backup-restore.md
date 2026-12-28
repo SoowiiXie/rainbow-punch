@@ -30,7 +30,7 @@
 - 這份 JSON **不能直接還原網站**：沒有真實姓名、賽務、密碼、LINE 綁定、活動、訓練與任何檔案。用途是查對與補登；要還原整站用完整備份。
 - 三種備份互不相干：Apps Script 每週備份營運資料、ChatGPT 每月 25 日確認狀態並更新 3.X 公開 UAT 的原始碼（僅合成資料，非正式業務資料備份）、完整 D1／R2 備份。
 
-3.X UAT 與正式站完全隔離：Sites 自有 D1／R2，不接正式 LINE、MCP、AI 翻譯、推播與 Google 備份。更新時以 GitHub main 為來源，保留 Sites 的 `scripts/uat/`（建置、隔離、合成資料初始化與驗證）及 `.openai/hosting.json`，執行 `npm run build && node scripts/uat/build.mjs && npm run validate && node scripts/uat/test.mjs` 後發布；原有 UAT 帳號和資料保留，不再次執行初始化。
+3.X UAT 與正式站完全隔離：Sites 自有 D1／R2，不接正式 LINE、MCP OAuth、AI 翻譯、推播與 Google 備份。Sites 原生私人 MCP 沿用 23 項工具，僅站主 ChatGPT 身分可操作 UAT，含忘記密碼時重設 uatadmin；保留 Sites 的 UAT_MCP_OWNER_EMAIL 環境變數。更新時以 GitHub main 為來源，保留 Sites 的 `scripts/uat/`（建置、隔離、合成資料初始化與驗證）及 `.openai/hosting.json`，執行 `npm run build && node scripts/uat/build.mjs && npm run validate && node scripts/uat/test.mjs` 後發布；原有 UAT 帳號和資料保留，不再次執行初始化。
 
 完整備份含證件與繳費證明：檔案加密後再放私人雲端，不分享，用完刪除電腦上未加密的資料夾。
 
