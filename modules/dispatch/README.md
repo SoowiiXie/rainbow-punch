@@ -52,7 +52,7 @@
 | API | 說明 |
 |---|---|
 | `GET state`、`GET export` | 全部船次；`changed` 表示草稿與公布內容不同，`links` 為對應建議 |
-| `GET candidates?date=` | 當日隊員名單與意願，沿用 training 的 `practiceCandidates()` |
+| `GET candidates?date=` | 當日隊員名單與意願，沿用 training 的 `practiceCandidates()`；附使用中的隊員標籤，見 [members](../members/README.md) |
 | `POST boat`、`POST import`、`POST practice` | 單船、匯入、場次（既有）。`import` 與 `members/import` 每次能處理的筆數有限（約 8 艘或 14–40 人），其餘標示 `unprocessed`，後台會自動續送 |
 | `POST boats` | 排船板：`{ items: [{ id, version, seats, … }] }`，同一交易全部成功或全部不變；沒帶的欄位維持原值 |
 | `POST publish` | `{ items: [{ id, version, practiceVersion, unpublish?, notify? }] }`，逐筆回報錯誤，通過的在同一交易公布 |

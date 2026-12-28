@@ -72,10 +72,12 @@ async function siteMcpTrainingQuery(env, args, actor) {
     const boat = parseBoat(row);
     for (const member of new Set([boat.coachId, boat.helmId, ...boat.seats.map(seat => seat.memberId)])) if (member) placed.set(member, [...(placed.get(member) ?? []), boat.name]);
   }
+  const tagged = await memberTagMap(env.DB);
+  const tagName = new Map(tagged.tags.map(tag => [tag.id, tag.name]));
   const counts = { yes: 0, maybe: 0, no: 0, none: 0 };
   for (const member of detail.members) if (member.active) counts[answer(member)]++;
   return { day: mcpDayView(detail.day), counts, members: detail.members.filter(member => response ? answer(member) === response : member.response)
-    .map(member => ({ ...mcpPerson(member), response: answer(member), by_staff: member.by_staff, has_note: Boolean(member.note), ...(member.exception_expires_at ? { extended_until: mcpLocalTime(member.exception_expires_at) } : {}), ...(member.registered || member.response ? {} : { registered: false }), ...(seating ? { weight: member.weight, preference: member.preference, boats: placed.get(member.member_id) ?? [] } : {}), ...(member.active ? {} : { active: false }) })) };
+    .map(member => ({ ...mcpPerson(member), response: answer(member), by_staff: member.by_staff, has_note: Boolean(member.note), ...(member.exception_expires_at ? { extended_until: mcpLocalTime(member.exception_expires_at) } : {}), ...(member.registered || member.response ? {} : { registered: false }), ...(seating ? { weight: member.weight, preference: member.preference, boats: placed.get(member.member_id) ?? [] } : {}), ...(tagged.members.has(member.member_id) ? { tags: tagged.members.get(member.member_id).map(id => tagName.get(id)) } : {}), ...(member.active ? {} : { active: false }) })) };
 }
 
 const mcpTrainingActions = {

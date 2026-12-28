@@ -52,6 +52,8 @@ async function api(request, env, url) {
   if (path === '/api/admin/feedback' || path.startsWith('/api/admin/feedback/')) return feedbackAdminApi(request, db, url, method, account);
   if (path === '/api/admin/registration-link') return registrationLinkApi(request, env, method, account);
   if (path === '/api/admin/schedule') return scheduleApi(request, db, method, account);
+  const memberTag = path.match(/^\/api\/admin\/member-tags(?:\/([a-f0-9-]{36})(\/members)?)?$/);
+  if (memberTag) return memberTagApi(request, db, method, memberTag[1], memberTag[2], account);
   const profilePurge = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/purge$/);
   if (profilePurge) {
     requireValue(account.role === 'super', 403, msg('common.only_super_admins_can_manage_member'));

@@ -254,7 +254,8 @@ async function dispatchState(db, env, account) {
 async function dispatchCandidates(db, date, account) {
   requireValue(dateOk(date ?? ''), 400, msg('dispatch.invalid_date'));
   const day = await sql(db, 'SELECT id,status,venue FROM practice_days WHERE practice_date=?', date).first();
-  return { date, day: day ?? null, members: (await practiceCandidates(db, day?.id ?? '')).map(({ registered, exception_expires_at, version, ...member }) => dispatchMemberView(member, account)) };
+  const tagged = await memberTagMap(db);
+  return { date, day: day ?? null, tags: tagged.tags, members: (await practiceCandidates(db, day?.id ?? '')).map(({ registered, exception_expires_at, version, ...member }) => ({ ...dispatchMemberView(member, account), tags: tagged.members.get(member.member_id) ?? [] })) };
 }
 
 async function dispatchApi(request, env, url, account) {

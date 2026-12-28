@@ -15,6 +15,7 @@ function auditSummary({ actor, detail }, names) {
   if (Array.isArray(days)) return some(days, day => i18nDate(day.date) + punct.colon + move(answers[day.before] ?? t('common.no_answer'), answers[day.after] ?? t('common.no_answer')));
   if (Array.isArray(changes)) return some(changes, change => {
     const person = names[change.member_id] ?? t('audit.name_not_found');
+    if ('tagged' in change) return (change.tagged ? '＋' : '－') + person;
     if ([change.before, change.after].some(value => value && typeof value === 'object')) return person + punct.colon + move(attendance[change.before?.status] ?? t('audit.not_on_list'), attendance[change.after?.status] ?? t('audit.not_on_list'));
     const [labels, none] = 'items' in change ? [orders, t('audit.no_order')] : [statuses, t('fees.not_registered')];
     return person + punct.colon + move(labels[change.before] ?? none, labels[change.after] ?? none) + (change.items ? ' · ' + change.items : '');

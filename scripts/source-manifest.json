@@ -53,6 +53,7 @@
     "modules/members/attachments.js",
     "modules/races/routes.js",
     "modules/members/profiles.js",
+    "modules/members/tags.js",
     "modules/races/supplement.js",
     "modules/fees/server.js",
     "shared/time.js",

@@ -106,7 +106,7 @@ for (const [name, tools] of Object.entries(expected)) {
   assert.doesNotMatch(JSON.stringify(list), /站主/);
 }
 const sections = async (name, tool) => (await names(name)).find(item => item.name === tool).inputSchema.properties.section.enum;
-assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'notices', 'cameras', 'members', 'marquee', 'breakfast', 'activities', 'weather'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast', 'activities', 'weather']]);
+assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'notices', 'cameras', 'members', 'marquee', 'breakfast', 'tags', 'activities', 'weather'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast', 'tags', 'activities', 'weather']]);
 assert.equal((await sections('money', 'fee_query')).length, 5);
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
@@ -437,6 +437,20 @@ await fails('plain', 'shared_manage', { action: 'set_marquee', text: 'x', name: 
 await ok('plain', 'shared_manage', { action: 'remove_breakfast', name: '合成早餐' });
 assert.equal((await shops()).length, before);
 
+// 隊員標籤：全體幹部都能改；查隊員與查誰會來時會附上。
+const [teamTag] = (await ok('plain', 'shared_manage', { action: 'add_tag', fields: { name: '合成公開 A', color: 'green' } })).items;
+assert.deepEqual((await ok('money', 'shared_manage', { action: 'tag_members', id: teamTag.id, add: ['m1', 'm2'] })).items[0].members.map(item => item.member_id), ['m1', 'm2']);
+assert.deepEqual((await ok('coach', 'site_query', { section: 'members', id: 'm1' })).items[0].tags, ['合成公開 A']);
+assert.ok(!('tags' in (await ok('coach', 'site_query', { section: 'members', id: 'm3' })).items[0]));
+await fails('plain', 'shared_manage', { action: 'tag_members', id: teamTag.id }, 400);
+await fails('plain', 'shared_manage', { action: 'add_tag', fields: { name: 'x', address: 'x' } }, 400);
+await fails('plain', 'shared_manage', { action: 'update_tag', id: teamTag.id, version: 9, fields: { active: false } }, 409);
+assert.equal((await ok('plain', 'shared_manage', { action: 'update_tag', id: teamTag.id, version: 1, fields: { active: false } })).items[0].active, false);
+assert.ok(!('tags' in (await ok('coach', 'site_query', { section: 'members', id: 'm1' })).items[0]), '封存後不再附上');
+await ok('plain', 'shared_manage', { action: 'update_tag', id: teamTag.id, version: 2, fields: { active: true } });
+assert.equal((await ok('plain', 'site_query', { section: 'tags' })).items[0].count, 2);
+assert.deepEqual((await ok('coach', 'training_query', { section: 'day', date: next, response: 'yes' })).members.find(item => ['m1', 'm2'].includes(item.member_id))?.tags, ['合成公開 A'], '排船時看得到標籤');
+
 // ---- 隊員在網站看得到的，全體幹部都查得到；沒有權限的看不到隱藏、排程、草稿與名單 ----
 for (const [title, extra] of [['合成隱藏公告', { visible: false }], ['合成排程公告', { publish_date: day(5) }], ['合成過期公告', { publish_date: day(-5), end_date: day(-1) }]]) await ok('admin', 'content_manage', { kind: 'notice', action: 'create', fields: { ...post, title, ...extra }, notify: false });
 const board = async (name, args = {}) => (await ok(name, 'site_query', { section: 'notices', limit: 100, ...args })).items;
@@ -708,7 +722,7 @@ const coverage = {
   account_manage: ['account.created', 'account.username_changed', 'account.position_changed', 'account.role_changed', 'account.permissions_changed', 'account.enabled', 'account.disabled', 'account.password_reset', 'account.member_linked', 'account.member_unlinked', 'account.line_unlinked'],
   race_manage: ['race.created', 'race.updated', 'race_entry.created', 'race_entry.updated', 'race_entry.removed', 'race_entry.group_updated', 'race_officers.updated'],
   fee_manage: ['fee.created', 'fee.updated', 'fee_entry.added', 'fee_entry.updated', 'fee_entry.removed', 'fee.reviewed'],
-  shared_manage: ['staff.marquee_updated', 'breakfast.saved', 'breakfast.removed'], content_manage: ['notice.created', 'notice.updated', 'notice.deleted', 'notice.published', 'notice.hidden', 'notice_category.created', 'notice_category.updated', 'river.created', 'river.updated'],
+  shared_manage: ['staff.marquee_updated', 'breakfast.saved', 'breakfast.removed', 'member_tag.created', 'member_tag.updated', 'member_tag.archived', 'member_tag.restored', 'member_tag.members_updated'], content_manage: ['notice.created', 'notice.updated', 'notice.deleted', 'notice.published', 'notice.hidden', 'notice_category.created', 'notice_category.updated', 'river.created', 'river.updated'],
   member_manage: ['dispatch.member'], dispatch_manage: ['dispatch.practice', 'dispatch.boat', 'dispatch.publish', 'dispatch.unpublish', 'dispatch.privacy', 'dispatch.delete'], dispatch_import: ['dispatch.import'],
   activity_manage: ['activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
   training_manage: ['training.season_created', 'training.season_updated', 'training.season_opened', 'training.season_closed', 'training.season_deleted', 'training.days_added', 'training.days_updated', 'training.day_deleted', 'training.intention_proxied', 'training.exception_granted', 'training.exception_revoked', 'training.attendance_marked', 'training.attendance_finalized', 'training.attendance_corrected'],

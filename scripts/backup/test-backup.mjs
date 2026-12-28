@@ -61,6 +61,8 @@ const sql = [
   `INSERT INTO line_bindings(line_user_id,member_id,bound_at,display_name) VALUES ('U-synthetic','m1','${now}','合成')`,
   `INSERT INTO member_claim_links(id,token_hash,member_id,expires_at,created_by,created_at) VALUES ('c1','${'b'.repeat(64)}','m2','${now}','a','${now}')`,
   `INSERT INTO ai_connections(id,account_id,auth_version,client_name,client_hash,redirect_uri,refresh_hash,created_at) VALUES ('ai1','a1',1,'合成 AI','${'e'.repeat(64)}','https://ai.invalid/callback','${'f'.repeat(64)}','${now}')`,
+  `INSERT INTO member_tags(id,name,name_key,color,created_at,updated_at) VALUES ('tag1','合成公開 A','合成公開 a','green','${now}','${now}')`,
+  `INSERT INTO member_tag_links VALUES ('tag1','m1')`,
   `INSERT INTO registration_links(id,token_hash,expires_at,created_by,created_at) VALUES ('rl1','${'d'.repeat(64)}','${now}','a','${now}')`,
   `INSERT INTO line_registrations(token_hash,line_sub,claim_id,invite_id,expires_at) VALUES ('${'c'.repeat(64)}','sub-pending','c1','rl1',4102444800000)`,
   `INSERT INTO account_password_resets(token_hash,account_id,line_sub,auth_version,expires_at) VALUES ('${'d'.repeat(64)}','a1','sub-reset',0,4102444800000)`,

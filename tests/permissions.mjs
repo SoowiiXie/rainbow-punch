@@ -88,7 +88,7 @@ const race = '/api/admin/races/' + uuid(70);
 const matrix = [
   ['/api/admin/feedback', ['feedback']], ['/api/admin/notices', ['administration']], ['/api/admin/river', ['administration']],
   ['/api/admin/dispatch/state', ['dispatch']], ['/api/admin/dispatch/export', ['dispatch']], ['/api/admin/training/seasons', ['training', 'dispatch']], ['/api/admin/activities', ['activity', 'race', 'officer']], ['/api/admin/activities/categories', ['activity', 'race', 'officer']], ['/api/admin/notices/categories', ['administration']],
-  ['/api/admin/fees/status', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/marquee', Object.keys(people).filter(name => name !== 'member')],
+  ['/api/admin/fees/status', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/marquee', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-tags', Object.keys(people).filter(name => name !== 'member')],
   ['/api/admin/fees', ['finance']], ['/api/admin/fees/methods', ['finance']], ['/api/admin/fees/settings', ['finance']], [fee + '/entries', ['finance']],
   [fee + '/export', ['finance']], [fee + '/entries/m1/proof', ['finance']],
   [race + '/entries', ['race', 'officer']], [race + '/export', ['race', 'officer']], [race + '/links', ['race', 'officer']], [race + '/fields', ['race', 'officer']],
@@ -129,6 +129,28 @@ for (const [path, method, body, only] of writes) {
   for (const name of Object.keys(people)) if (!['owner', 'second', only].includes(name)) await call(name, path, { method, body, status: 403 });
   assert.ok((await call(only, path, { method, body })).status < 300, path);
 }
+// 隊員標籤：全體幹部都能改，隊員與訪客連看都不行。
+const tagPath = '/api/admin/member-tags';
+const newTag = (await call('plain', tagPath, { body: { name: ' 公開  A ', color: 'green' }, status: 201 })).data;
+assert.deepEqual(newTag.tags.map(({ id, ...tag }) => tag), [{ name: '公開  A', color: 'green', active: true, version: 1, member_ids: [] }]);
+for (const [name, status] of [['member', 403], [null, 401]]) for (const [path, method, body] of [[tagPath, 'POST', { name: 'x' }], [tagPath + '/' + newTag.id, 'PATCH', { name: 'x', version: 1 }], [tagPath + '/' + newTag.id + '/members', 'PUT', { add: ['m1'] }]]) await call(name, path, { method, body, status });
+await call('race', tagPath, { body: { name: '公開 a' }, status: 409 }); // 大小寫與空白不同仍算同名
+for (const body of [{ name: '' }, { name: '字'.repeat(21) }, { name: 'x', color: 'url(x)' }, { name: 'x', note: 'x' }]) await call('race', tagPath, { body, status: 400 });
+const tagMembers = (name, body, status = 200) => call(name, tagPath + '/' + newTag.id + '/members', { method: 'PUT', body, status });
+assert.deepEqual((await tagMembers('finance', { add: ['m1', 'm2', 'm1'] })).data.tags[0].member_ids, ['m1', 'm2']);
+await tagMembers('race', { add: ['m1'], remove: ['m2'] });
+for (const [body, status] of [[{}, 400], [{ add: ['m1'], remove: ['m1'] }, 400], [{ add: ['missing'] }, 400], [{ add: 'm1' }, 400]]) await tagMembers('race', body, status);
+assert.deepEqual(db.prepare("SELECT detail FROM audit_log WHERE action='member_tag.members_updated' ORDER BY id").all().map(item => JSON.parse(item.detail).changes), [[{ member_id: 'm1', tagged: true }, { member_id: 'm2', tagged: true }], [{ member_id: 'm2', tagged: false }]], '只記有變動的人');
+const inBoard = async () => (await call('dispatch', '/api/admin/dispatch/candidates?date=2027-01-09')).data;
+let board = await inBoard();
+assert.deepEqual([board.tags, board.members.find(item => item.member_id === 'm1').tags, board.members.find(item => item.member_id === 'm2').tags], [[{ id: newTag.id, name: '公開  A', color: 'green' }], [newTag.id], []]);
+await call('plain', tagPath + '/' + newTag.id, { method: 'PATCH', body: { active: false, version: 9 }, status: 409 });
+await call('plain', tagPath + '/' + newTag.id, { method: 'PATCH', body: { active: false, version: 1 }, status: 200 });
+board = await inBoard();
+assert.deepEqual([board.tags, board.members.find(item => item.member_id === 'm1').tags], [[], []], '封存後排船不再出現');
+assert.match((await call('race', tagPath, { body: { name: '公開 A' }, status: 409 })).data.error, /封存/);
+assert.deepEqual((await call('plain', tagPath + '/' + newTag.id, { method: 'PATCH', body: { active: true, version: 2 }, status: 200 })).data.tags[0].member_ids, ['m1'], '恢復後名單還在');
+for (const path of ['/api/me', '/api/me/home', '/api/me/boats', '/api/me/calendar']) assert.doesNotMatch((await call('member', path)).text, /公開  A/, path + ' 不把標籤給隊員');
 // 跑馬燈：全體幹部都能改，隊員與訪客不行。
 for (const name of Object.keys(people).filter(name => name !== 'member')) assert.deepEqual((await call(name, '/api/admin/marquee', { method: 'PUT', body: { text: ' ' + name + ' \n\n第二則' }, status: 200 })).data, { items: [name, '第二則'] });
 await call('member', '/api/admin/marquee', { method: 'PUT', body: { text: 'x' }, status: 403 });

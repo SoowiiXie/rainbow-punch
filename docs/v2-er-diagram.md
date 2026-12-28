@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0054_ai_connections.sql`，共 63 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0055_member_tags.sql`，共 65 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -61,6 +61,8 @@ erDiagram
   dispatch_members ||--o{ member_claim_links : member_id
   dispatch_members ||--o| member_profiles : member_id
   dispatch_members ||--o{ member_race_attachments : member_id
+  dispatch_members ||--o{ member_tag_links : member_id
+  member_tags ||--o{ member_tag_links : tag_id
   accounts ||--o{ notifications : account_id
   dispatch_members ||--o{ practice_attendance : member_id
   practice_days ||--o{ practice_attendance : practice_day_id
@@ -287,10 +289,26 @@ erDiagram
     text created_by
     text created_at
   }
+  member_tags {
+    text id PK
+    text name
+    text name_key UK
+    text color
+    integer active
+    integer version
+    text created_at
+    text updated_at
+  }
+  member_tag_links {
+    text tag_id PK, FK
+    text member_id PK, FK
+  }
   dispatch_members ||--o| member_profiles : member_id
   dispatch_members ||--o{ member_race_attachments : member_id
   dispatch_members |o--o{ race_file_deletions : member_id
   dispatch_members ||--o{ member_claim_links : member_id
+  dispatch_members ||--o{ member_tag_links : member_id
+  member_tags ||--o{ member_tag_links : tag_id
 ```
 
 | 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
@@ -300,6 +318,8 @@ erDiagram
 | `member_race_attachments` | member_id → dispatch_members.id（RESTRICT） | 唯一（member_id, kind），部分索引<br>唯一（object_key） |
 | `race_file_deletions` | member_id → dispatch_members.id（SET NULL） | — |
 | `member_claim_links` | account_id → accounts.id（SET NULL）<br>member_id → dispatch_members.id（CASCADE） | 唯一（member_id），部分索引<br>唯一（token_hash） |
+| `member_tags` | — | 唯一（name_key） |
+| `member_tag_links` | member_id → dispatch_members.id（CASCADE）<br>tag_id → member_tags.id（CASCADE） | 索引（member_id, tag_id） |
 
 ## 3. 賽季、意願與出席
 

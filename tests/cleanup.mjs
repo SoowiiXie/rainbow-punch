@@ -11,7 +11,7 @@ import { completeRaceData } from './race-ready.mjs';
 // 與清除無關的表：全站設定、固定清單，或依規定保留的紀錄。
 const unaffected = {
   audit_log: '操作紀錄一律保留', site_settings: '全站設定', river_cameras: '河道鏡頭清單', fee_methods: '付款方式清單', notice_categories: '公告分類清單',
-  match_settings: '全站設定', registration_links: '全隊註冊連結，沒有隊員資料；preview 會提醒',
+  match_settings: '全站設定', member_tags: '標籤名稱是幹部自己取的；貼在模擬隊員上的會隨隊員清除', registration_links: '全隊註冊連結，沒有隊員資料；preview 會提醒',
 };
 
 const RealDate = Date;
@@ -97,6 +97,8 @@ const joinGrinder = async (person, photo) => {
 await joinGrinder(alice, 'a.png'); await joinGrinder(bob, 'b.png');
 await alice.call('/api/match/cards'); await bob.call('/api/match/cards'); // 建立真人的卡片
 const route = (date, label, extra = {}) => ({ date, label, started_at: date + 'T00:00:00Z', points: Array.from({ length: 41 }, (_, index) => [Number((25 + index * 0.00027).toFixed(5)), 121.5, index * 10]), ...extra });
+const { id: tagId } = await boss.call('/api/admin/member-tags', { name: '正式公開 A' });
+await boss.call('/api/admin/member-tags/' + tagId + '/members', { add: ['real-bob'] }, 'PUT');
 await alice.call('/api/routes', route('2026-12-19', '正式船'));
 await alice.call('/api/feedback', { text: '真人的具名意見', anonymous: false });
 await alice.call('/api/feedback', { text: '真人的匿名意見', anonymous: true });
@@ -129,6 +131,8 @@ db.exec(readFileSync(new URL('scripts/synthetic/demo-order.sql', root), 'utf8'))
 const pay = async (person, feeId, amount) => person.call('/api/fees', formOf({ fee_id: feeId, method_id: 'line_pay', amount: String(amount), paid_amount: String(amount), file: png('p.png') }));
 await pay(alice, syn('fee', 15), tripFee.fee_amount);
 await pay(two, syn('fee', 1), 1200);
+// 標籤：同一個標籤貼在真人與模擬隊員上，清除後只剩真人
+await staff.dispatch.call('/api/admin/member-tags/' + tagId + '/members', { add: [syn('member', 1)] }, 'PUT');
 // 點名、公布船次、通知、重新開放意願
 await staff.coach.call('/api/admin/training/days/' + syn('day', 10) + '/attendance').catch(() => null);
 db.exec(`INSERT INTO practice_attendance(practice_day_id,member_id,expected,status,source,created_at,updated_at) VALUES ('${syn('day', 10)}','real-bob',0,'present','manual','t','t');

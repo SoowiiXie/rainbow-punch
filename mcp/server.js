@@ -105,6 +105,7 @@ async function siteMcpFeedbackHandled(env, { ids, handled }, actor) {
 const mcpBreakfast = ({ opensAt, closedDays, ...place }) => ({ ...place, opens_at: opensAt, closed_days: closedDays });
 async function siteMcpShared(db, args, actor) {
   const { action, text, name, fields } = args;
+  if (action.endsWith('_tag') || action === 'tag_members') return siteMcpTags(db, args, actor);
   mcpFields(args, { set_marquee: ['text'], add_breakfast: ['fields'], update_breakfast: ['name', 'fields'], remove_breakfast: ['name'] }[action]);
   mcpNeed(args, ...{ set_marquee: ['text'], add_breakfast: ['fields'], update_breakfast: ['name', 'fields'], remove_breakfast: ['name'] }[action]);
   if (action === 'set_marquee') return mcpResponse(await staffMarquee(mcpRequest('PUT', { text }), db, 'PUT', actor));
@@ -114,6 +115,21 @@ async function siteMcpShared(db, args, actor) {
   const body = action === 'remove_breakfast' ? { name } : { ...prior, ...rest, ...(opens_at === undefined ? {} : { opensAt: opens_at }), ...(closed_days ? { closedDays: closed_days } : {}), ...(prior ? { original: name } : {}) };
   const method = action === 'remove_breakfast' ? 'DELETE' : 'PUT';
   return { items: (await mcpResponse(await breakfastApi(mcpRequest(method, body), db, method, actor))).places.map(mcpBreakfast) };
+}
+
+// 隊員標籤：與網站共用 modules/members/tags.js。
+async function siteMcpTags(db, args, actor) {
+  const { action, id, version, fields, add, remove } = args;
+  mcpFields(args, { add_tag: ['fields'], update_tag: ['id', 'version', 'fields'], tag_members: ['id', 'add', 'remove'] }[action]);
+  mcpNeed(args, ...{ add_tag: ['fields'], update_tag: ['id', 'version', 'fields'], tag_members: ['id'] }[action]);
+  const [method, body] = action === 'add_tag' ? ['POST', fields] : action === 'update_tag' ? ['PATCH', { ...fields, version }] : ['PUT', { ...(add ? { add } : {}), ...(remove ? { remove } : {}) }];
+  const saved = await mcpResponse(await memberTagApi(mcpRequest(method, body), db, method, id, action === 'tag_members', actor));
+  return { items: await mcpTagItems(db, (saved.id ?? id)) };
+}
+async function mcpTagItems(db, only) {
+  const { tags } = await memberTagList(db);
+  const people = new Map((await sql(db, 'SELECT id,serial_no,nickname,name,active FROM dispatch_members WHERE id IN (SELECT member_id FROM member_tag_links)').all()).results.map(row => [row.id, row]));
+  return tags.filter(tag => !only || tag.id === only).map(({ member_ids, ...tag }) => ({ ...tag, count: member_ids.length, members: member_ids.map(member_id => { const row = people.get(member_id); return { member_id, serial_no: row.serial_no, nickname: row.nickname || row.name, ...(row.active ? {} : { active: false }) }; }) }));
 }
 
 // 有隊員管理權限時沿用批次匯入；刪除，以及只有排船權限時的修改，逐筆走後台單筆的介面。
@@ -169,7 +185,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -287,6 +303,7 @@ async function siteMcpQuery(env, args, actor) {
   if (section === 'notice_categories') return mcpResponse(await noticeCategoryApi(db, 'GET', undefined, undefined, actor));
   if (section === 'marquee') return mcpResponse(await staffMarquee(null, db, 'GET', actor));
   if (section === 'breakfast') return { items: (await breakfastList(db)).map(mcpBreakfast) };
+  if (section === 'tags') return { items: await mcpTagItems(db, args.id) };
   if (section === 'activities') return siteMcpMemberActivities(db, args, actor);
   if (section === 'weather') return siteMcpPracticeWeather(env, args, actor);
   if (section === 'notices' && !can(actor, 'administration')) return siteMcpMemberNotices(db, args, actor);
@@ -312,6 +329,9 @@ async function siteMcpQuery(env, args, actor) {
   if (section === 'members') {
     const page = await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
     [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
+    const { tags, members: tagged } = await memberTagMap(db);
+    const tagName = new Map(tags.map(tag => [tag.id, tag.name]));
+    for (const item of page.items) if (tagged.has(item.id)) item.tags = tagged.get(item.id).map(id => tagName.get(id));
     return { privacy: mcpPrivacyNote, ...page, ...(args.name && !page.items.length && !args.offset ? await mcpSimilarMembers(db, args.name) : {}) };
   }
   if (section === 'practices') return mcpRows(db, { select:'SELECT *,' + practiceCancelled('dispatch_practices.date') + ' AS cancelled FROM dispatch_practices', order:'date DESC,starts,id' }, args,
