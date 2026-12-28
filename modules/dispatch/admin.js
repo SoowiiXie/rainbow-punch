@@ -213,12 +213,11 @@ function publishForm(ids) {
   const row = boat => {
     const missing = boat.links.length, guests = boat.seats.filter(seat => !seat.memberId && !boat.links.some(link => link.slot === seat.side + seat.row)).length;
     const notes = [boatStatus(boat), day(boat.practiceId).cancelled && t('dispatch.days_practice_cancelled_so_cant_published'), missing && t('dispatch.missing_person_isnt_matched_member_record', { missing }), guests && t('dispatch.count_not_on_list', { count: guests })].filter(Boolean);
-    return `<li>${`<label class="check"><input type="checkbox" name="publishBoat" value="${boat.id}" ${boat.snapshotId && boat.visible && !boat.changed ? '' : 'checked'}>${d(boat.name)}</label>`}<small>${d(practiceCaption(day(boat.practiceId)))}<br>${notes.join('<br>')}</small></li>`;
+    return `<li>${`<label class="check"><input type="checkbox" name="publishBoat" value="${boat.id}" ${day(boat.practiceId).cancelled ? 'disabled' : boat.snapshotId && boat.visible && !boat.changed ? '' : 'checked'}>${d(boat.name)}</label>`}<small>${d(practiceCaption(day(boat.practiceId)))}<br>${notes.join('<br>')}</small></li>`;
   };
   return `<section class="admin-card"><h2>${t('common.publish_boats')}</h2><p>${t('dispatch.whole_boat_published_at_once_only')}</p>
   <form class="admin-form" data-d-form="publish"><ul class="publish-list">${list.map(row).join('')}</ul>
-  ${checkbox('notify', t('dispatch.notify_members_affected'), true)}
-  <div class="admin-actions"><button>${t('dispatch.publish_now')}</button><button type="button" data-d="close" class="subtle">${t('common.cancel')}</button></div></form></section>`;
+  ${list.some(boat => !day(boat.practiceId).cancelled) ? checkbox('notify', t('dispatch.notify_members_affected'), true) + `<div class="admin-actions"><button>${t('dispatch.publish_now')}</button>` : '<div class="admin-actions">'}<button type="button" data-d="close" class="subtle">${t('common.cancel')}</button></div></form></section>`;
 }
 
 function boatsTab() {
@@ -236,14 +235,15 @@ function boatsTab() {
     <div class="admin-actions">${boats.length ? `<button type="button" data-d="open-board" data-id="${p.id}">${t('dispatch.lineup')}</button>${boardDraft(p.id) ? `<span class="admin-tag" data-tone="warning">${t('dispatch.has_unsaved_seats')}</span>` : ''}` : ''}<button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">${t('dispatch.edit_session')}</button>
     ${p.date >= today() && !p.cancelled ? `<button type="button"${boats.length ? ' class="subtle"' : ''} data-d="new-boat" data-id="${p.id}">${t('dispatch.create_boat_here')}</button>` : ''}
     ${boats.length ? '' : `<button type="button" class="subtle" data-d="delete-practice" data-id="${p.id}">${t('dispatch.delete_empty_session')}</button>`}</div>
+    ${p.cancelled && boats.length ? `<p><small>${t('dispatch.days_practice_cancelled_so_cant_published')}</small></p>` : ''}
     ${boats.map(boat => `<article class="boat-list-item">
     <div class="section-head"><h3>${d(boat.name)}</h3><span>${t('dispatch.boat_status_rows_row', { boat_status: boatStatus(boat), rows: boat.rows })}</span></div>
     <div class="admin-actions"><button type="button" class="subtle" data-d="edit-boat" data-id="${boat.id}">${t('dispatch.edit_boat_details')}</button>
     <button type="button" class="subtle" data-d="copy-boat" data-id="${boat.id}">${t('dispatch.copy')}</button>
-    <button type="button"${boat.snapshotId && boat.visible && !boat.changed ? ' class="subtle"' : ''} data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? t('dispatch.publish_again') : t('dispatch.publish_2')}</button>
+    ${p.cancelled ? '' : `<button type="button"${boat.snapshotId && boat.visible && !boat.changed ? ' class="subtle"' : ''} data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? t('dispatch.publish_again') : t('dispatch.publish_2')}</button>`}
     ${boat.snapshotId ? `<button type="button" class="subtle" data-d="unpublish" data-id="${boat.id}">${t('dispatch.unpublish')}</button>` :
       `<button type="button" class="subtle" data-d="delete-boat" data-id="${boat.id}">${t('common.delete_draft')}</button>`}
-    <label class="check"><input type="checkbox" name="batchBoat" value="${boat.id}" ${dispatch.selection.has(boat.id) ? 'checked' : ''}>${t('dispatch.add_batch')}</label></div>
+    ${p.cancelled ? '' : `<label class="check"><input type="checkbox" name="batchBoat" value="${boat.id}" ${dispatch.selection.has(boat.id) ? 'checked' : ''}>${t('dispatch.add_batch')}</label>`}</div>
     <details><summary>${t('dispatch.seat_map_weights')}</summary>${dragonMarkup(boat)}${weightsMarkup(boat.weights)}</details></article>`).join('')}</li>`;
   }).join('')}</ul></section>` : '<p class="empty">' + t('dispatch.no_practice_sessions_yet_add_one') + '</p>'}`;
 }

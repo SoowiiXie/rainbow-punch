@@ -414,6 +414,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 /* 窄螢幕：名單是貼底的面板，上方留給座位；船名與左右配重捲到頂時固定住。斷點與 boardCompact() 一致。 */
 @media(max-width:999px){
 .board-wide,.board-members>h3{display:none}.board-narrow{display:inline}.board-open{display:inline-flex;align-items:center;justify-content:center}
+[data-board-status][data-action]{display:flex;align-items:center;justify-content:space-between;gap:.6rem}[data-board-status][data-action] button{flex:none;min-height:44px;padding-inline:.9rem}
 .board-boat-head{position:sticky;top:0;z-index:1;margin:-.6rem -.6rem .5rem;padding:.5rem .6rem .4rem;border-bottom:1px solid var(--line);border-radius:.5rem .5rem 0 0;background:#fff}.board-boat-head h3{margin:0;font-size:1.05rem}.board-boat-head .board-weights{margin:.1rem 0 0;font-size:.86rem;line-height:1.45}
 .board-boat[data-target]{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange)}.board-seat{min-height:3.4rem}
 .board-members{position:fixed;z-index:30;inset:auto 0 var(--board-lift,0px);display:flex;flex-direction:column;height:min(54vh,30rem);height:min(54dvh,30rem);max-height:calc(100vh - var(--board-lift,0px) - 1rem);padding:.35rem .8rem calc(.6rem + env(safe-area-inset-bottom));border-top:1px solid var(--edge);border-radius:1rem 1rem 0 0;background:#fff;box-shadow:0 -.4rem 1.4rem #1717432e;visibility:hidden;transform:translateY(105%);transition:transform .22s ease-out,visibility 0s .22s}

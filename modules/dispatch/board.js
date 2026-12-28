@@ -49,7 +49,7 @@ function boardFind(boats, memberId) {
 }
 
 // source：{ member } 名單中的隊員、{ guest } 不在名單上的人（只有文字，memberId 為 null），或 { boat, slot }；target：{ boat, slot }，null 為移出船次。
-// 有人的座位互換；從名單拖到有人的座位則拒絕，避免不小心把人換掉。回傳 { boats } 或 { error }。
+// 座位和座位互換；從名單放到有人的座位就換上，replaced 是換下來的人。回傳 { boats, replaced } 或 { error }；有 error 時一律維持原狀。
 function boardMove({ boats, members, others = [] }, source, target) {
   const at = place => boats.find(boat => boat.id === place.boat);
   if (source.member && !target) return { boats };
@@ -61,7 +61,7 @@ function boardMove({ boats, members, others = [] }, source, target) {
   if (!person) return { error: t('dispatch.theres_no_one_in_seat') };
   if (!from.slot && !source.guest && !master(from.member).active) return { error: t('dispatch.name_inactive_cant_newly_seated', { name: person.name }) };
   const existing = target && boardPerson(at(target), target.slot);
-  if (existing && !from.slot) return { error: t('dispatch.board_slot_name_already_has_name_move_them', { board_slot_name: boardSlotName(target.slot), name: existing.name }) };
+  if (existing && !from.slot && person.memberId && person.memberId === existing.memberId) return { boats }; // 他已經是這艘船的教練
   if (target && /^[LR]/.test(target.slot) && Number(target.slot.slice(1)) > at(target).rows) return { error: t('dispatch.boat_doesnt_have_seat') };
   // 教練沒有體重欄位，改當槳手或舵手時由主檔帶入。
   const arriving = (moved, origin) => moved && origin === 'C' && moved.memberId ? { ...boardMemberPerson(master(moved.memberId) ?? {}), name: moved.name, memberId: moved.memberId } : moved;
@@ -70,8 +70,12 @@ function boardMove({ boats, members, others = [] }, source, target) {
   if (from.slot) put(from, existing ? arriving(existing, target.slot) : null);
   if (target) put(target, arriving(person, from.slot));
   const error = target && boardConflict(next, others);
-  return error ? { error } : { boats: next };
+  return error ? { error } : { boats: next, replaced: existing && !from.slot ? existing : null };
 }
+
+// 復原：每一步記下改動前的船和「未儲存」清單。船的內容從不直接修改，留參照就夠，註記與備註會完整回來。
+const boardRemember = ({ boats, dirty, undo }) => [...undo, { boats, dirty: new Set(dirty) }];
+const boardUndone = undo => ({ ...undo.at(-1), undo: undo.slice(0, -1) });
 
 // 依主檔帶入最新體重與槳側；只改草稿，已公布的快照不變。
 function boardRefresh(boats, members) {
