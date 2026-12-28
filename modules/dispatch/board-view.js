@@ -58,10 +58,10 @@ function boardCell(boat, slot) {
   if (!person) return `<div class="board-seat" data-empty ${base} aria-label="${t('dispatch.d_board_slot_name_empty', { d: d(boat.name), board_slot_name: boardSlotName(slot) })}">${['H', 'C'].includes(slot) ? t('common.not_assigned_2') : t('dispatch.empty')}</div>`;
   const member = person.memberId && boardMember(person.memberId);
   const response = member ? member.response ?? 'none' : null;
-  const warn = [boardMismatch(slot, person.preference) && t('dispatch.wrong_side'), !person.memberId && t('dispatch.not_matched'), person.other && t('dispatch.other_boat')].filter(Boolean);
+  const warn = [boardMismatch(slot, person.preference) && t('dispatch.wrong_side'), !person.memberId && t('dispatch.not_matched')].filter(Boolean);
   const weight = slot === 'C' ? '' : (person.weight == null || person.weight === '' ? t('dispatch.no_weight') : Number(person.weight) + ' kg') + ' · ' + (paddleLabels[person.preference] || t('common.not_set'));
-  return `<div class="board-seat" draggable="true" ${base}><strong>${d(person.name)}</strong>${weight ? `<small>${weight}</small>` : ''}${member && dispatch.board.tags.length ? boardSeatTag(member) : ''}
-${response && response !== 'yes' ? boardChip(response) : ''}${warn.map(text => `<small class="board-flag">${text}</small>`).join('')}</div>`;
+  return `<div class="board-seat"${person.other ? ' data-other' : ''} draggable="true" ${base}><strong>${d(person.name)}</strong>${weight ? `<small>${weight}</small>` : ''}${member && dispatch.board.tags.length ? boardSeatTag(member) : ''}
+${person.other ? `<span class="seat-other">${t('dispatch.other_boat')}</span> ` : ''}${response && response !== 'yes' ? boardChip(response) : ''}${warn.map(text => `<small class="board-flag">${text}</small>`).join('')}</div>`;
 }
 
 function boardBoat(boat) {
@@ -132,7 +132,7 @@ function boardBar() {
   if (!picked) return `<div class="section-head"><p><span class="board-wide">${t('dispatch.drag_members_seats_on_phone_tap')}</span><span class="board-narrow">${t('dispatch.tap_empty_seat_to_open_members')}</span></p>${open}</div>`;
   const person = picked.member ? boardMemberPerson(boardMember(picked.member)) : boardPerson(boats.find(boat => boat.id === picked.boat), picked.slot);
   return `<p>${person ? (picked.slot ? t('dispatch.name_selected_tap_seat_tapping_occupied', { name: d(person.name) }) : t('dispatch.name_selected_tap_seat', { name: d(person.name) })) : t('dispatch.empty_seat_board_slot_name_selected_tap_member', { board_slot_name: boardSlotName(picked.slot) })}</p>
-<div class="admin-actions">${person && picked.slot ? '<button type="button" class="subtle" data-d="board-remove">' + t('dispatch.remove_from_boat') + '</button>' : ''}${open}<button type="button" class="subtle" data-d="board-unpick">${t('dispatch.cancel_selection')}</button></div>`;
+<div class="admin-actions">${person && picked.slot ? '<button type="button" class="subtle" data-d="board-remove">' + t('dispatch.remove_from_boat') + '</button>' : ''}${person && /^[LR]/.test(picked.slot ?? '') ? `<button type="button" class="subtle" data-d="board-other">${person.other ? t('dispatch.unmark_other_boat') : t('dispatch.mark_other_boat')}</button>` : ''}${open}<button type="button" class="subtle" data-d="board-unpick">${t('dispatch.cancel_selection')}</button></div>`;
 }
 
 const boardSaveButton = () => `<button type="button" data-d="board-save">${t('dispatch.save_lineup')}</button>`;
@@ -304,6 +304,14 @@ async function boardAction(action, button) {
   }
   else if (action === 'board-unpick') { board.picked = null; drawBoard(); }
   else if (action === 'board-remove') boardPlace(board.picked, null);
+  else if (action === 'board-other') {
+    // 他船註記跟著座位上的人走（boardMove() 連同整筆資料搬動）；標完仍選著他，看得到結果也能改回來。
+    const { picked } = board;
+    boardApply(board.boats.map(boat => boat.id === picked.boat ? boardSet(boat, picked.slot, { ...boardPerson(boat, picked.slot), other: !boardPerson(boat, picked.slot).other }) : boat));
+    board.picked = picked;
+    drawBoard();
+    boardRoot().querySelector('[data-d="board-other"]')?.focus({ preventScroll: true });
+  }
   else if (action === 'board-refresh') {
     const fresh = await dispatchApi('candidates?date=' + boardPractice().date);
     Object.assign(board, { members: fresh.members, day: fresh.day });

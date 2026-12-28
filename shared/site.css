@@ -177,10 +177,10 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .river-weather-status{margin:.25rem 0 0}
 .river-weather-credit p{margin:0 0 .3rem}
 
-.dragon-row .dragon-other{background:#fff0cb;color:#322817}
-.dragon-row .dragon-other small{color:#523c23}
+.dragon-row .dragon-other{background:#d3eee9;color:#0f3f3a}
+.dragon-row .dragon-other small{color:#1d4f49}
 .dragon-legend{margin:.2rem 0 0;color:var(--ink);font-size:.88rem}
-.dragon-legend span{display:inline-block;width:.9rem;height:.9rem;margin-right:.4rem;vertical-align:-.1rem;background:#fff0cb;border:1px solid #9b793c}
+.dragon-legend span{display:inline-block;width:.9rem;height:.9rem;margin-right:.4rem;vertical-align:-.1rem;background:#d3eee9;border:1px solid #2b7a70}
 .dragon-helm small{display:block;color:#e1eee5;font-size:.8rem}
 
 .site-loading{display:grid;justify-items:center;gap:.3rem;padding:1rem;text-align:center;color:#102c49;font-size:.95rem}
@@ -386,6 +386,8 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .boat-plan>i+i{right:.95rem;left:auto;background:radial-gradient(circle 11rem at 100% 50%,#b98bf0b0,#d9c6fa80 45%,transparent),linear-gradient(#ecebfa,#e6def9)}.boat-plan>i+i::before{right:-.95rem;left:auto;background:#7434cf;clip-path:inset(0 0 0 calc(100% - .95rem))}
 .boat-table{width:100%;table-layout:fixed;border-collapse:collapse}.boat-table thead th{padding:.5rem .7rem .3rem;font-size:.9rem;text-align:left}.boat-table thead th:first-child{text-align:right}.boat-table tr>*:nth-child(2){width:2.1rem;padding-inline:0;text-align:center}.boat-table tbody th{font-size:.9rem;color:var(--muted)}
 .boat-seat{height:3rem;padding:.25rem .7rem;border-top:1px solid #102c491f;line-height:1.35;vertical-align:middle;overflow-wrap:anywhere;text-align:left}.boat-seat:first-child{text-align:right}.boat-kg{font-size:.88rem;font-variant-numeric:tabular-nums;white-space:nowrap}.boat-seat small{display:block;color:#4a4553;font-size:.8rem;line-height:1.35}.boat-seat[data-empty]{color:#5d5668;font-size:.86rem}
+/* 他船：淡青底加方形小標，和標籤的圓形小標、「你的座位」與選取中的黃色都分得開。 */
+.boat-seat[data-other],.board-seat[data-other]{background:#d3eee9}.seat-other{display:inline-block;padding:0 .35rem;border:1px solid #2b7a70;border-radius:.2rem;background:#fff;color:#0f4a43;font-size:.76rem;font-weight:750;line-height:1.5}.boat-legend{display:flex;align-items:center;gap:.5rem;margin:.5rem 0 0;font-size:.88rem;color:var(--muted)}.boat-legend .seat-other{flex:none;background:#d3eee9}
 .boat-seat[data-mine]{border-radius:.5rem;background:#ffe37a;outline:2.5px solid #a87a12;outline-offset:-2px}.boat-seat[data-mine] small{color:#4a3500}
 .my-boat .boat-plan{margin-inline:-.9rem}.home-boats .my-boat .boat-plan{margin-inline:-.35rem}.boat-weights{grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}.boat-weights div{padding:.45rem .4rem;background:#eef1f4;text-align:center}.boat-weights dd{white-space:nowrap}.boat-weights .boat-hint{color:#4a4553;font-size:.76rem;font-weight:500;line-height:1.3;white-space:normal}
 /* 後台排船板 */

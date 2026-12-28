@@ -334,6 +334,16 @@ assert.deepEqual([filter({ response: 'none' }), filter({ response: 'no' }), filt
   assert.equal(board.boardNextSeat(fill('L1', 'R1', 'L2', 'R2'), 'R2'), null);
 }
 assert.deepEqual(plain(board.boardFilter([{ member_id: 'a', serial_no: 1, tags: ['x', 'y'], response: 'yes' }, { member_id: 'b', serial_no: 2, tags: ['x'], response: 'no' }, { member_id: 'c', serial_no: 3, response: 'yes' }], new Map(), { tag: 'x', response: 'yes' })).map(member => member.member_id), ['a'], '標籤和其他條件一起生效');
+{
+  // 「他船」註記跟著人走：移動、對調都帶著；空出來的位子和對方不會被標到。
+  const seat = (side, row, name, other) => ({ side, row, name, memberId: null, weight: 60, preference: 'L', other, notes: '備註' + name });
+  const boats = [{ id: 'P', rows: 3, seats: [seat('L', 1, '甲', true), seat('R', 1, '乙', false)] }, { id: 'Q', rows: 3, seats: [] }];
+  const at = (result, id, slot) => { const person = board.boardPerson(result.boats.find(boat => boat.id === id), slot); return person && [person.name, person.other, person.notes]; };
+  const step = (source, target) => board.boardMove({ boats, members: [], others: [] }, source, target);
+  const moved = step({ boat: 'P', slot: 'L1' }, { boat: 'Q', slot: 'R3' }), swapped = step({ boat: 'P', slot: 'L1' }, { boat: 'P', slot: 'R1' });
+  assert.deepEqual([at(moved, 'Q', 'R3'), at(moved, 'P', 'L1')], [['甲', true, '備註甲'], null]);
+  assert.deepEqual([at(swapped, 'P', 'R1'), at(swapped, 'P', 'L1')], [['甲', true, '備註甲'], ['乙', false, '備註乙']]);
+}
 assert.equal(board.boardMismatch('L1', 'R>L'), true);
 assert.equal(board.boardPerson(board.boardRefresh(list, members.map(member => ({ ...member, weight: 80 })))[1], 'L1').weight, 80);
 // ---- 集合與暖身：同船隊員看得到，改時間會通知，時間格式與先後要正確 ----
