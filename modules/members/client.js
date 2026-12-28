@@ -17,7 +17,7 @@
   async function api(path, method = 'GET', payload) {
     const form = payload instanceof FormData;
     const response = await fetch('/api' + path, { method, credentials: 'same-origin', cache: 'no-store',
-      ...(method === 'GET' ? {} : form ? { body: payload } : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload ?? {}) }) });
+      ...(method === 'GET' ? {} : form ? { body: payload } : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload ?? {}) }) }).catch(() => { throw new Error(t('common.cant_connect_try_again_later')); });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(i18nError(body, t('common.didnt_work_try_again_later'))), { status: response.status });
     // 登入狀態改變時，讓共用頁首的通知鈴鐺重新確認。

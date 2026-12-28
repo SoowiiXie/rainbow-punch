@@ -17,7 +17,7 @@
 
   async function api(path, payload) {
     const response = await fetch('/api' + path, { credentials: 'same-origin', cache: 'no-store',
-      ...(payload ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}) });
+      ...(payload ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}) }).catch(() => { throw new Error(t('common.cant_connect_try_again_later')); });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(i18nError(body, t('common.didnt_work_try_again_later'))), { status: response.status });
     return body;

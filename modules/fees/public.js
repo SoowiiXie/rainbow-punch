@@ -21,7 +21,7 @@
   }
   // 只取得登入者本人的項目；隊員由伺服器依登入帳號判斷。
   async function get(){
-    const response=await fetch('/api/fees'+(presetFee?'?fee='+encodeURIComponent(presetFee):''),{cache:'no-store'});
+    const response=await fetch('/api/fees'+(presetFee?'?fee='+encodeURIComponent(presetFee):''),{cache:'no-store'}).catch(()=>{throw new Error(t('common.cant_connect_try_again_later'));});
     const body=await response.json();
     if(response.status===401||response.status===403){
       byId('fee-login').hidden=false;
@@ -196,7 +196,7 @@
     for(const control of [method,otherNote,last5,paidAmount,file,submit])control.disabled=true;
     submitStatus.textContent=t('fees.uploading_proof');
     try{
-      const response=await fetch('/api/fees',{method:'POST',body:payload});
+      const response=await fetch('/api/fees',{method:'POST',body:payload}).catch(()=>{throw new Error(t('common.cant_connect_try_again_later'));});
       const data=await response.json();
       if(!response.ok) throw new Error(i18nError(data, t('fees.couldnt_report_payment')));
       selected.paid=true;

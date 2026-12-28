@@ -5,7 +5,7 @@
 window.rpAttendance = (() => {
   const basis = [t('training.live_basis_done'), t('training.live_basis_ahead'), t('training.live_basis_skip'), t('training.live_basis_reference')];
   async function load(query = '') {
-    const response = await fetch('/api/me/training/stats' + (query ? '?' + query : ''), { credentials: 'same-origin', cache: 'no-store' });
+    const response = await fetch('/api/me/training/stats' + (query ? '?' + query : ''), { credentials: 'same-origin', cache: 'no-store' }).catch(() => { throw new Error(t('common.cant_connect_try_again_later')); });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(i18nError(body, t('training.attendance_statistics_arent_available_right_now'))), { status: response.status });
     return body;

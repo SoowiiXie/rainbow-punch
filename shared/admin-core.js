@@ -89,7 +89,9 @@ async function api(path, method = 'GET', payload) {
     config.headers = { 'Content-Type': 'application/json' };
     config.body = JSON.stringify(payload ?? {});
   }
-  const response = await fetch('/api' + path, config);
+  const send = () => fetch('/api' + path, config);
+  // 手機切換網路或剛從背景回來時，第一個請求常會失敗；只有讀取才自動再試一次，寫入不重送。
+  const response = await send().catch(async error => { if (method !== 'GET') throw error; await new Promise(resolve => setTimeout(resolve, 1000)); return send(); });
   const body = await response.json();
   if (!response.ok) throw new ApiError(response.status, i18nError(body, t('admin.didnt_work')));
   // 登入狀態改變時，讓共用頁首的通知鈴鐺重新確認。

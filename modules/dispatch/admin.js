@@ -467,7 +467,8 @@ async function refreshDispatchData() {
 
 function showDispatchError(error, target) {
   if (error?.status === 401) return handleError(error);
-  message(error.message || t('dispatch.something_went_wrong'), true, target);
+  // fetch 連不上時丟的是 TypeError，內容是瀏覽器的英文，不直接給使用者看。
+  message(error instanceof TypeError ? t('dispatch.cant_connect_right_now_try_again') : error.message || t('dispatch.something_went_wrong'), true, target);
 }
 
 async function saveImportedBoats(root, publish) {
@@ -807,7 +808,8 @@ async function showDispatch() {
     root.addEventListener('input', dispatchInput);
   } catch (error) {
     if (!root.isConnected) return;
-    root.textContent = t('dispatch.couldnt_load_lineup_management');
+    root.innerHTML = '<p>' + t('dispatch.couldnt_load_lineup_management') + '</p><div class="admin-actions"><button type="button">' + t('dispatch.reload') + '</button></div>';
+    root.querySelector('button').addEventListener('click', () => { message(); void showDispatch(); });
     await showDispatchError(error);
   }
 }
