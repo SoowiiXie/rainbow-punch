@@ -48,6 +48,7 @@ async function writeSelf(db, account, body) {
   requireValue(Object.keys(changes).every(key => selfMemberKeys.includes(key) || selfProfileKeys.includes(key)), 400, msg('members.some_these_fields_cant_changed_by'));
   const current = await sql(db, 'SELECT m.name,m.nickname,p.* FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id WHERE m.id=?', memberId).first();
   const { member, profile } = selfValues(changes, current?.nickname);
+  requireValue(member.name !== '' || !current?.name, 400, msg('members.name_required'));
   const columns = Object.keys(member);
   requireValue(columns.length || Object.keys(profile).length, 400, msg('members.theres_nothing_change'));
   requireValue(Number.isInteger(member_version) && Number.isInteger(profile_version), 400, msg('members.data_version_missing_refresh'));

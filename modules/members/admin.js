@@ -1,6 +1,6 @@
 function memberProfileForm(member = {}) {
   return `<form class="admin-form" data-form="member-profile" data-id="${esc(member.member_id)}" data-version="${esc(member.version ?? 0)}" data-member-version="${esc(member.member_version)}">
-<div class="form-grid"><label>${t('common.full_name')}<input name="name" maxlength="100" value="${esc(member.name)}" placeholder="${t('members.legal_name_optional')}"></label>
+<div class="form-grid"><label>${t('common.full_name')}<input name="name" maxlength="100" value="${esc(member.name)}" ${member.name ? 'required' : ''} placeholder="${t('members.legal_name_optional')}"></label>
 <label>${t('common.nationality')}<select name="nationality"><option value="">${t('common.not_set')}</option>${nationalityCodes.map(code => `<option value="${code}"${member.nationality === code ? ' selected' : ''}>${esc(nationalityName(code, i18nLanguage()))}</option>`).join('')}</select></label>
 <label>${t('common.sex')}<select name="sex">${[['', t('common.not_set')], ['male', t('common.male')], ['female', t('common.female')]].map(([value, label]) => `<option value="${value}"${(member.sex ?? '') === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
 <label>${t('common.national_id_arc_number')}<input name="national_id" maxlength="20" value="${esc(member.national_id)}" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>

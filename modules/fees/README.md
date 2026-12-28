@@ -3,6 +3,7 @@
 - server.js：feeManageApi、memberFeeApi、feeFinanceApi、feeProofApi、feeCsvExport；收費項目、應繳名單、繳款證明與查帳。
 - page.js：本人繳費頁 HTML；public.js：清單、預覽、上傳、送出。待繳的列在前面，已繳的收在下面「已繳（N 項）」；點一項就在那一列下面展開繳費內容，沒有另外的下拉選單。尚未開放登記時，提醒放在頁面最上面；admin.js / admin-actions.js：收費設定、後台名單、篩選、金額排序及證明調閱。
 - 後台應繳名單（admin.js 的 `showFeeEntries()`）：最上面的「已繳費／未繳費」可以點，直接篩選名單，再點一次看全部。
+- 後台名單與加入隊員的搜尋框可以輸入 LINE Pay、銀行明細的「王*明」（`shared/name-mask.js`），比對證件姓名；AI 用 `site_query` 的 `members` 帶 `names` 一次比對整份表。只查詢，不登記繳款。同名遮罩與代付仍要財務確認。
 - /fees、/api/fees、/api/admin/fees/*；D1 fee_items、fee_entries、fee_methods，繳費資料及附件欄位見 drizzle/0021–0023。私人 R2 證明沿用原 bucket，隊員公開端不可回讀舊附件。
 - charges.js：活動收費方案、賽季練習費與自動應收，見下方「自動應收」。
 - orders.js：採買的商品、尺寸、計價、統計與 CSV。合計寫入 `activity_registrations.fee_amount`，應收與待繳沿用自動應收，沒有另一套計算；規則見 [activities](../activities/README.md#採買登記0043)。

@@ -301,11 +301,11 @@ await call('/settings','PATCH',{registration_enabled:false});
 
 // The same client-side filter/sort function, without launching a browser.
 const adminSource=readFileSync(new URL('../modules/fees/admin.js',import.meta.url),'utf8');
-const filter=runInNewContext(adminSource.slice(adminSource.indexOf('function feeFilterResult('),adminSource.indexOf('function filterFeeEntries('))+'\nfeeFilterResult');
+const filter=runInNewContext(readFileSync(new URL('../shared/name-mask.js',import.meta.url),'utf8')+adminSource.slice(adminSource.indexOf('function feeFilterResult('),adminSource.indexOf('function filterFeeEntries('))+'\nfeeFilterResult');
 const samples=[
- {dataset:{name:'#001 first',serial:'1',status:'paid',mismatch:'0',method:'line_pay',last5:'',amount:'900',paidAmount:'900'}},
- {dataset:{name:'#002 second',serial:'2',status:'paid',mismatch:'1',method:'bank_transfer',last5:'00123',amount:'950',paidAmount:'1000'}},
- {dataset:{name:'#003 third',serial:'3',status:'unpaid',mismatch:'0',method:'',last5:'',amount:'1000',paidAmount:''}},
+ {dataset:{name:'#001 first',legalName:'王小明',serial:'1',status:'paid',mismatch:'0',method:'line_pay',last5:'',amount:'900',paidAmount:'900'}},
+ {dataset:{name:'#002 second',legalName:'王大明',serial:'2',status:'paid',mismatch:'1',method:'bank_transfer',last5:'00123',amount:'950',paidAmount:'1000'}},
+ {dataset:{name:'#003 third',legalName:'王明',serial:'3',status:'unpaid',mismatch:'0',method:'',last5:'',amount:'1000',paidAmount:''}},
  {dataset:{name:'#004 fourth',serial:'4',status:'paid',mismatch:'0',method:'line_pay',last5:'',amount:'1200',paidAmount:'1200'}},
 ];
 const ids=result=>Array.from(result.visible,row=>row.dataset.serial);
@@ -319,6 +319,7 @@ assert.deepEqual(ids(filter(samples,{...state,query:'00123'})),['2']);
 assert.equal(filter(samples,{...state,filter:'mismatch',methodFilter:'bank_transfer'}).total,1000);
 assert.equal(filter(samples,{...state,filter:'unpaid'}).total,0);
 assert.equal(filter(samples,{...state,query:'does not match'}).visible.length,0);
+for(const [query,expected] of [['王*明',['2','1']],['王＊明',['2','1']],['王○明',['2','1']],['陳*明',[]],['*',[]]]) assert.deepEqual(ids(filter(samples,{...state,query})),expected,query);
 console.log('PASS: actual payment amount under/over, required proof, method/last-five filtering, amount sorting and filtered totals.');
 
 

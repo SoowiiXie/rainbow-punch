@@ -169,7 +169,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -211,6 +211,21 @@ async function mcpSimilarMembers(db, wanted) {
   const similar = scored.filter(row => row.score >= .3).slice(0, 8);
   return { hint: '沒有完全符合的隊員。similar 是字面相近的，others 是其他啟用中隊員的暱稱；使用者說的可能是別名、諧音或中英文不同寫法（例如「雨天」可能是 Rainy）。挑出最可能的一兩位，先問使用者是不是，同意後用編號再查；都不像就說找不到，不要自己認定。',
     similar: similar.map(row => row.text), others: scored.filter(row => !similar.includes(row)).map(row => row.text) };
+}
+
+// 一次比對整份收款明細上的姓名（可為「王*明」），含停用的隊員；只回編號與暱稱，不另外回傳真名。
+async function siteMcpMatchNames(db, names) {
+  const plain = text => text.normalize('NFKC').trim().toLowerCase();
+  const { results } = await sql(db, 'SELECT id,serial_no,nickname,name,active FROM dispatch_members ORDER BY active DESC,serial_no').all();
+  const found = { one: [], several: [], none: [] };
+  for (const name of new Set(names.map(text => text.trim()).filter(Boolean))) {
+    const masked = maskedName(name);
+    const members = results.filter(row => masked ? masked(row.name) : [row.name, row.nickname].some(text => text && plain(text) === plain(name)))
+      .map(row => ({ id: row.id, number: '#' + String(row.serial_no).padStart(3, '0'), nickname: row.nickname, active: Boolean(row.active) }));
+    if (!members.length) found.none.push(name);
+    else found[members.length === 1 ? 'one' : 'several'].push({ name, members });
+  }
+  return { ...found, note: 'one 是隊上只有一位符合，several 有好幾位，none 找不到（可能還沒註冊、沒填真名，或是別人代付）。金額是好幾人份、備註寫了別人，或屬於 several、none 的，請列給使用者確認，不要自己決定。這裡只比對，沒有登記繳款。' };
 }
 
 async function siteMcpQuery(env, args, actor) {
@@ -258,6 +273,10 @@ async function siteMcpQuery(env, args, actor) {
   const manager = can(actor, 'member_management');
   requireValue(manager || !['registered','unregistered'].includes(args.status), 403, '需要隊員管理權限才能查誰還沒註冊。');
   const registered = 'EXISTS (SELECT 1 FROM accounts a WHERE a.member_id=dispatch_members.id)';
+  if (section === 'members' && args.names) {
+    mcpFields(args, ['section', 'names']);
+    return siteMcpMatchNames(db, args.names);
+  }
   if (section === 'members') {
     const page = await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
     [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) }));

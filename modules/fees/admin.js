@@ -51,7 +51,8 @@ async function showFees() {
 }
 function feeCandidateRows(query='') {
   const q=query.trim().toLowerCase().replace(/^#/,'');
-  const matches=feeState.candidates.filter(m=>!q||feeMemberLabel(m).toLowerCase().includes(q));
+  const masked=maskedName(q);
+  const matches=feeState.candidates.filter(m=>!q||(masked?masked(m.name??''):feeMemberLabel(m).toLowerCase().includes(q)));
   return matches.length ? matches.map(m=>`<label class="check"><input type="checkbox" name="fee_member_ids" value="${esc(m.id)}" ${feeState.selected.has(m.id)?'checked':''}>${esc(feeMemberLabel(m))}</label>`).join('') : '<p>' + t('fees.no_matching_members_add') + '</p>';
 }
 function syncFeeSelection() {
@@ -76,7 +77,7 @@ function feePaymentForm(e,methods){
 function feeEntryRow(e,id,kind,methods,source){
   const paid=Boolean(e.paid_at), mismatch=paid&&e.paid_amount!==e.amount;
   const proof='/api/admin/fees/'+encodeURIComponent(id)+'/entries/'+encodeURIComponent(e.member_id)+'/proof';
-  return `<article class="admin-card" data-fee-entry data-name="${esc(feeMemberLabel(e).toLowerCase())}" data-status="${paid?'paid':'unpaid'}" data-mismatch="${mismatch?'1':'0'}" data-review="${e.review_reason?'1':'0'}" data-method="${esc(e.payment_method_id)}" data-last5="${esc(e.bank_last5)}" data-serial="${esc(e.serial_no)}" data-amount="${esc(e.amount)}" data-paid-amount="${paid?esc(e.paid_amount):''}">
+  return `<article class="admin-card" data-fee-entry data-name="${esc(feeMemberLabel(e).toLowerCase())}" data-legal-name="${esc(e.name)}" data-status="${paid?'paid':'unpaid'}" data-mismatch="${mismatch?'1':'0'}" data-review="${e.review_reason?'1':'0'}" data-method="${esc(e.payment_method_id)}" data-last5="${esc(e.bank_last5)}" data-serial="${esc(e.serial_no)}" data-amount="${esc(e.amount)}" data-paid-amount="${paid?esc(e.paid_amount):''}">
 <div class="attendance-head"><strong>${esc(feeMemberLabel(e))}${e.active?'':t('common.inactive_3')}</strong> <span class="admin-tag" data-tone="${paid?'success':'warning'}">${paid?(kind==='voluntary'?t('common.registered'):t('fees.paid')):(kind==='voluntary'?t('fees.not_registered'):t('fees.unpaid'))}</span></div>
 <p>${t('fees.due_amount', { amount: feeMoney(e.amount) })}${paid?punct.pipe + t('fees.reported_paid_amount', { paid_amount: feeMoney(e.paid_amount) }):''}${mismatch?punct.pipe + (e.paid_amount<e.amount?t('fees.amount_doesnt_match_amount_short', { amount: feeMoney(e.amount-e.paid_amount) }):t('fees.amount_doesnt_match_amount_over', { amount: feeMoney(e.paid_amount-e.amount) })):''}</p>
 ${e.review_reason?`<p><strong>${feeReviewLabel[e.review_reason]}</strong></p><div class="admin-actions"><button type="button" class="subtle" data-action="fee-reviewed" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">${t('fees.mark_as_handled')}</button></div>`:''}
@@ -88,10 +89,10 @@ ${source?'':`<details class="fee-edit"><summary>${paid?t('fees.adjust_amount_due
 </article>`;
 }
 function feeFilterResult(rows,state){
-  const q=state.query.trim().toLowerCase().replace(/^#/,'');
+  const q=state.query.trim().toLowerCase().replace(/^#/,''), masked=maskedName(q); // LINE Pay 的「王*明」比對證件姓名
   const visible=rows.filter(row=>{
     const d=row.dataset;
-    return (!q||d.name.includes(q)||Boolean(d.last5&&d.last5.includes(q))) &&
+    return (!q||(masked?masked(d.legalName??''):d.name.includes(q)||Boolean(d.last5&&d.last5.includes(q)))) &&
       (state.filter==='all'||state.filter===d.status||(state.filter==='mismatch'&&d.mismatch==='1')||(state.filter==='review'&&d.review==='1')) &&
       (state.methodFilter==='all'||d.method===state.methodFilter);
   });

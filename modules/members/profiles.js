@@ -159,6 +159,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
       requireValue(typeof body.name === 'string' && body.name.trim().length <= 100, 400, msg('members.names_can_up_100_characters'));
       const name = body.name.trim();
       requireValue(name || member.nickname, 400, msg('members.enter_at_least_name_nickname'));
+      requireValue(name || !member.name, 400, msg('members.name_required')); // 財務對帳要用，可以更正、不能清空
       if (name !== member.name) {
         requireValue(body.member_version === member.version, 409, msg('members.members_basic_details_have_been_changed'));
         nameChange = name;

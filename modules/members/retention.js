@@ -3,7 +3,7 @@
 // 任何一步中斷都由排程（每 15 分鐘）接手；附件沒有真的刪掉以前，race_file_deletions 會一直留著那一列。
 const raceRetentions = ['keep', 'files', 'all'];
 const raceClearScopes = ['files', 'all'];
-const raceDataFields = ['nationality', 'sex', 'birthday', 'national_id', 'address']; // 證件姓名在 dispatch_members.name，另外清
+const raceDataFields = ['nationality', 'sex', 'birthday', 'national_id', 'address']; // 證件姓名（dispatch_members.name）要對帳，不清除（阿水 2026/12/28）
 
 // 依本人選擇標記待清除，與「送件完成、取消報名、取消活動」放在同一交易的最後。members 為隊員 id 子查詢，condition 確認前面的異動真的成立。
 const markRaceDataClear = (db, now, members, bindings, condition = '1', conditionBindings = []) => sql(db,
@@ -26,7 +26,6 @@ async function runRaceDataClears(env, { memberId = null, actor = 'race-data-clea
       sql(db, 'UPDATE member_profiles SET race_data_clear_due_at=NULL WHERE race_data_clear_due_at IS NOT NULL AND ' + mine + ' AND ' + hasPendingRace('member_profiles.member_id'), memberId, memberId),
       sql(db, 'UPDATE member_profiles SET ' + raceDataFields.map(key => key + "=CASE race_data_clear_scope WHEN 'all' THEN NULL ELSE " + key + ' END,').join('') +
         'race_data_cleared_at=?,race_data_clear_due_at=NULL,updated_at=?,version=version+1 WHERE race_data_clear_due_at IS NOT NULL AND ' + mine, now, now, memberId, memberId),
-      sql(db, "UPDATE dispatch_members SET name='',updated_at=?,version=version+1 WHERE name<>'' AND nickname<>'' AND id IN (SELECT member_id FROM member_profiles WHERE race_data_clear_scope='all' AND member_id IN " + cleared + ')', now, ...bindings),
       // 連同以前刪除、但不確定物件是否真的刪掉的舊檔一起排入；重複刪除沒有副作用。
       sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) SELECT object_key,member_id,? FROM member_race_attachments WHERE member_id IN ' + cleared + ' ON CONFLICT DO NOTHING', now, ...bindings),
       sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) SELECT object_key,(SELECT member_id FROM race_entries e WHERE e.id=entry_id),? FROM ' + legacy + ' ON CONFLICT DO NOTHING', now, ...bindings),

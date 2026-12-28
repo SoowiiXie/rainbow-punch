@@ -129,7 +129,7 @@
   "fees.not_registered": ["未報名", "Not registered", "未申込", "ยังไม่สมัคร", "미신청"],
   "fees.nothing_pay": ["免繳", "Nothing to pay", "支払い不要", "ไม่ต้องชำระ", "납부 불필요"],
   "fees.number": ["流水號", "Number", "番号", "หมายเลข", "번호"],
-  "fees.number_nickname_name_last_5_digits": ["編號、綽號、姓名或末五碼", "Number, nickname, name or last 5 digits", "番号・ニックネーム・氏名・口座下 5 桁", "หมายเลข ชื่อเล่น ชื่อ หรือ 5 หลักท้าย", "번호, 닉네임, 이름 또는 계좌 끝 5자리"],
+  "fees.number_nickname_name_last_5_digits": ["編號、綽號、姓名或末五碼、王*明", "Number, nickname, name or last 5 digits, 王*明", "番号・ニックネーム・氏名・口座下 5 桁、王*明", "หมายเลข ชื่อเล่น ชื่อ หรือ 5 หลักท้าย หรือ 王*明", "번호, 닉네임, 이름 또는 계좌 끝 5자리, 王*明"],
   "fees.open_payment_reporting": ["開放繳費登記", "Open payment reporting", "支払い登録を開始", "เปิดให้แจ้งชำระเงิน", "납부 등록 열기"],
   "fees.option": ["方案：", "Option: ", "プラン：", "แพ็กเกจ: ", "옵션: "],
   "fees.option_names_cant_repeated": ["方案名稱不可重複。", "Option names can't be repeated.", "プラン名は重複できません。", "ชื่อแพ็กเกจซ้ำกันไม่ได้", "옵션 이름은 중복할 수 없습니다."],

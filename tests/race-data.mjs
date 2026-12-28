@@ -182,7 +182,8 @@ await reply('one', summer, 'joined');
 await retain('one', 'nope', 400);
 await retain('one', 'all');
 assert.match((await patch('one', { nationality: '' }, 409)).error, /春季賽、夏季賽/);
-for (const key of ['name', 'sex', 'birthday', 'emergency_contact_name']) await patch('one', { [key]: '' }, 409);
+for (const key of ['sex', 'birthday', 'emergency_contact_name']) await patch('one', { [key]: '' }, 409);
+assert.match((await patch('one', { name: ' ' }, 400)).error, /證件姓名不能清空/);
 await patch('one', { nationality: 'TW', birthday: '1990-02-04' });
 await patch('one', { address: '' }, 409);
 await call('one', '/api/me/photo/' + mine.photo.id, 409, undefined, 'DELETE');
@@ -196,7 +197,7 @@ const profilePut = async (body, status) => { const found = (await call('race', '
   return call('race', '/api/admin/member-profiles/m1', status, { contact: secret.phone, emergency_contact_name: secret.emergency, emergency_contact_phone: '0911', birthday: '1990-02-04', version: found.version, member_version: found.member_version, ...body }, 'PUT'); };
 await profilePut({ birthday: '' }, 409);
 await profilePut({ sex: '' }, 409);
-await profilePut({ name: '' }, 409);
+assert.match((await profilePut({ name: '' }, 400)).error, /證件姓名不能清空/);
 await profilePut({ notes: '合成賽務備註' }, 200);
 assert.deepEqual(raceFields('m1'), [secret.name, 'TW', 'male', '1990-02-04', secret.national, secret.address], '未送出的欄位不變更');
 // 檢查通過後剛好報名：交易內擋下。
@@ -273,7 +274,9 @@ await submit('race', spring, ['m1']);
 storageDown = true;
 assert.equal((await listOf('race', summer.race_id))[0].clears_data, true, '確認前提醒賽務會清除');
 assert.equal((await submit('race', summer, ['m1'])).clearing, 1);
-assert.deepEqual([raceFields('m1'), active('m1')], [['', null, null, null, null, null], []]);
+assert.deepEqual([raceFields('m1'), active('m1')], [[secret.name, null, null, null, null, null], []], '證件姓名要對帳，不清除');
+await patch('one', { name: '' }, 400); // 沒有待送件賽事時一樣不能清空
+await profilePut({ name: '' }, 400);
 assert.equal(history(), before, '帳號、聯絡資料、緊急聯絡人、報名、繳費與備註都不變');
 mine = await me('one');
 assert.ok(mine.race_data.files_left >= 3 && mine.race_data.cleared_at, '物件還沒刪掉時不宣稱完成');
@@ -299,7 +302,7 @@ db.exec('UPDATE sessions SET expires_at=9999999999999');
 for (const path of ['/api/me', '/api/me/home', '/api/me/training', '/api/me/boats', '/api/me/calendar?from=2027-01-01&to=2027-03-01', '/api/fees']) await call('one', path);
 await patch('one', { weight: '61' });
 const autumn = await race('秋季賽');
-assert.match((await reply('one', autumn, 'joined', 400)).error, /補齊：姓名、國籍、生理性別、身分證字號／居留證號碼、生日、居住地址、選手證照片、身分證件正面、身分證件反面。/, '聯絡資料仍在');
+assert.match((await reply('one', autumn, 'joined', 400)).error, /補齊：國籍、生理性別、身分證字號／居留證號碼、生日、居住地址、選手證照片、身分證件正面、身分證件反面。/, '聯絡資料仍在');
 await patch('one', { ...identity });
 for (const kind of ['athlete', 'id_front', 'id_back']) await upload('one', kind);
 await reply('one', autumn, 'joined');
@@ -308,7 +311,7 @@ await cron();
 assert.equal(raceFields('m1')[0], secret.name, '重新報名後不會被之前的選擇清掉');
 // 取消報名：沒有其他待送件賽事，依選擇清除；送件紀錄與歷史保留。
 await reply('one', autumn, 'declined');
-assert.deepEqual([raceFields('m1')[0], active('m1'), enrolled('m1')], ['', [], ['夏季賽', '春季賽']]);
+assert.deepEqual([raceFields('m1').slice(0, 2), active('m1'), enrolled('m1')], [[secret.name, null], [], ['夏季賽', '春季賽']]);
 
 // ---- 只清除附件、持續保留、未選擇 ----
 completeRaceData(db, "id IN ('m2','m4')");
@@ -330,24 +333,24 @@ db.exec("UPDATE member_profiles SET race_data_clear_scope='all',race_data_clear_
 db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'m2','t','t')").run(uuid(801), loose);
 assert.equal((await me('four')).race_data.clearing, true);
 await cron();
-assert.deepEqual([raceFields('m2')[0], active('m2'), raceFields('m4')[0], active('m4')], ['合成姓名', ['athlete', 'id_back', 'id_front'], '', []]);
+assert.deepEqual([raceFields('m2')[1] !== null, active('m2'), raceFields('m4').slice(0, 2), active('m4')], [true, ['athlete', 'id_back', 'id_front'], ['合成姓名', null], []]);
 assert.equal(row('SELECT count(*) n FROM member_profiles WHERE race_data_clear_due_at IS NOT NULL').n, 0);
 // 手動清除：沒有待送件即可執行；版本不符不執行。
 await call('three', '/api/me/race-data/clear', 409, { scope: 'all', profile_version: 1 });
 const cleared = await clear('three', 'all');
-assert.deepEqual([cleared.member.name, cleared.member.nationality, cleared.member.contact, cleared.member.race_data.files_left], ['', null, '0900000000', 0]);
+assert.deepEqual([cleared.member.name, cleared.member.nationality, cleared.member.contact, cleared.member.race_data.files_left], ['合成姓名', null, '0900000000', 0]);
 // 整場取消：依選擇清除；未連結賽事移出名單也一樣。
 completeRaceData(db, "id='m4'");
 const winter = await race('冬季賽');
 await reply('four', winter, 'joined');
 await call('race', admin + '/' + winter.id + '/status', 200, { status: 'cancelled', version: row('SELECT version FROM activities WHERE id=?', winter.id).version, notify: false });
-assert.deepEqual([raceFields('m4')[0], enrolled('m4')], ['', ['冬季賽', '秋季賽']]);
+assert.deepEqual([raceFields('m4')[1], enrolled('m4')], [null, ['冬季賽', '秋季賽']]);
 await submit('race', winter, ['m4'], true, 409);
 completeRaceData(db, "id='m4'");
 await call('race', '/api/admin/races/' + loose + '/entries', 201, { member_id: 'm4' });
 const looseEntry = row("SELECT id,version FROM race_entries WHERE member_id='m4' AND race_id=?", loose);
 await call('race', '/api/admin/races/' + loose + '/entries/' + looseEntry.id, 200, { version: looseEntry.version }, 'DELETE');
-assert.equal(raceFields('m4')[0], '');
+assert.deepEqual(raceFields('m4').slice(0, 2), ['合成姓名', null]);
 await call('three', '/api/me/race-data', 405);
 await call(null, '/api/me/race-data', 401, { retention: 'all' }, 'PUT');
 

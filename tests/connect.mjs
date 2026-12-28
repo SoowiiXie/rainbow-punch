@@ -517,6 +517,15 @@ assert.match(near.hint, /先問使用者/);
 assert.deepEqual([(await look('小明')).items.length, (await look('小明')).others], [1, undefined], '找得到時不附其他人');
 assert.equal((await look('王大明')).similar[0], '#307 王小明明');
 assert.equal((await look('rainyy')).similar[0], '#306 Rainy');
+// 對收款明細：一次帶入整份表，遮起來的姓名比對證件姓名。
+const payers = async names => ok('money', 'site_query', { section: 'members', names });
+for (const [id, name, nickname, no, active] of [['y1', '王小明', '合成阿一', 311, 1], ['y2', '王大明', '合成阿二', 312, 0], ['y3', '陳合成', '合成阿三', 313, 1]]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',?,'',?)").run(id, name, nickname, active, no);
+const paid = await payers(['陳*成', ' 王＊明 ', '陳*成', '林*無', '合成阿三', '陳合成', '*']);
+assert.deepEqual([paid.one.map(item => [item.name, item.members[0].number]), paid.several.map(item => item.members.map(member => [member.nickname, member.active])), paid.none],
+  [[['陳*成', '#313'], ['合成阿三', '#313'], ['陳合成', '#313']], [[['合成阿一', true], ['合成阿二', false]]], ['林*無', '*']]);
+assert.doesNotMatch(JSON.stringify(paid), /王小明|王大明/, '不另外回傳真名');
+await fails('money', 'site_query', { section: 'members', names: ['陳*成'], status: 'active' }, 400);
+db.exec("DELETE FROM dispatch_members WHERE id IN ('y1','y2','y3')");
 near = await look('查無');
 assert.doesNotMatch(JSON.stringify(near), /合成真名/);
 db.exec("DELETE FROM dispatch_members WHERE id IN ('z1','z2')");

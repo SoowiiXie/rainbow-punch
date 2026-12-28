@@ -57,7 +57,7 @@ ${input('emergency_contact_phone', t('common.emergency_contact_phone') + optiona
   const select = (name, label, value, options, attributes = '') => `<label>${label}<select name="${name}" ${attributes}><option value="">${t('common.select')}</option>${options.map(([key, text]) => `<option value="${key}"${key === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
   // 台灣排第一，其餘依目前語言的名稱排序。
   const nationalities = () => { const [first, ...rest] = nationalityCodes.map(code => [code, nationalityName(code, i18nLanguage())]); return [first, ...rest.sort((a, b) => a[1].localeCompare(b[1], i18nLanguage()))]; };
-  const raceFields = (member, needed = () => false) => `${input('name', t('members.legal_name'), member.name, 'maxlength="100" autocomplete="name" ' + need(needed('name')))}
+  const raceFields = (member, needed = () => false) => `${input('name', t('members.legal_name'), member.name, 'maxlength="100" autocomplete="name" ' + need(needed('name') || member.name))}
 ${select('nationality', t('common.nationality'), member.nationality, nationalities(), need(needed('nationality')))}
 ${select('sex', t('common.sex'), member.sex, [['male', t('common.male')], ['female', t('common.female')]], need(needed('sex')))}
 ${input('birthday', t('members.date_birth'), member.birthday, 'type="date" autocomplete="bday" ' + need(needed('birthday')))}`;
