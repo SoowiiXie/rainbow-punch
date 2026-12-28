@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { generateKeyPairSync, verify } from 'node:crypto';
+import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 
 const root = new URL('../', import.meta.url);
 const build = readFileSync(new URL('dist/server/index.js', root), 'utf8');
@@ -260,3 +262,23 @@ try {
   globalThis.fetch = savedFetch;
 }
 console.log('Google 合成傳輸通過：RSA 簽章、唯讀 scope、受限範圍與合併／色彩欄位');
+
+// ---- 地點欄位：訓練與排船共用 ----
+{
+  const listeners = {};
+  const source = browserI18n() + "const esc = value => String(value ?? '').replaceAll('<', '&lt;').replaceAll('\"', '&quot;');\n" + readFileSync(new URL('../shared/venue-field.js', import.meta.url), 'utf8') + '\n({ venueField, practiceVenues })';
+  const { venueField, practiceVenues } = vm.runInNewContext(source, { document: { addEventListener: (name, run) => { listeners[name] = run; } } });
+  const read = html => ({ options: [...html.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]), checked: html.match(/value="([^"]+)" data-venue-choice checked/)?.[1] ?? null, input: html.match(/<input name="venue"[^>]*>/)[0] });
+  const empty = read(venueField('地點', undefined, { required: true }));
+  assert.deepEqual([[...practiceVenues], empty.options, empty.checked, / hidden/.test(empty.input)], [['三腳渡', '百齡碼頭', '大佳'], ['三腳渡', '百齡碼頭', '大佳', '其他'], null, true], '不預先選好任何地點');
+  assert.doesNotMatch(empty.input, /" required/, '藏起來的輸入框不能設必填，否則無法送出');
+  assert.deepEqual([read(venueField('地點', '百齡碼頭')).checked, / hidden/.test(read(venueField('地點', '百齡碼頭')).input)], ['百齡碼頭', true]);
+  for (const old of ['大佳碼頭', ' 大佳', '日月潭"<b']) { const field = read(venueField('地點', old, { required: true })); assert.equal(field.checked, 'other', old); assert.ok(field.input.includes(`value="${old.replaceAll('<', '&lt;').replaceAll('"', '&quot;')}"`) && !/ hidden/.test(field.input), '原樣帶出，不改名也不清空'); }
+  assert.deepEqual(read(venueField('地點', '', { blank: true })).options.at(-1), '不填');
+  const input = { value: '', hidden: true, required: false, dataset: { required: 'true' } };
+  const choose = value => { listeners.change({ target: { value, matches: () => true, closest: () => ({ querySelector: () => input }) } }); return [input.value, input.hidden, input.required]; };
+  assert.deepEqual([choose('大佳'), choose('other'), choose('三腳渡'), choose('blank')], [['大佳', true, false], ['', false, true], ['三腳渡', true, false], ['', true, false]]);
+  const files = ['modules/training/admin.js', 'modules/dispatch/admin.js'].map(path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'));
+  for (const file of files) { assert.match(file, /venueField\(/); assert.doesNotMatch(file, /datalist|'三腳渡'/, '選項只寫在 shared/venue-field.js'); }
+}
+console.log('地點欄位通過：不預選、舊資料原樣帶出、選其他才輸入');

@@ -29,7 +29,6 @@ function exampleDispatchTsv(year) {
 }
 const dispatchApi = (action, body) => api('/admin/dispatch/' + action, body === undefined ? 'GET' : 'POST', body);
 const d = dispatchText;
-const venues = ['三腳渡', '百齡碼頭', '大佳'];
 const checkbox = (name, label, checked) => `<label class="check"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}>${label}</label>`;
 
 function input(name, label, value, type = 'text', attrs = '') {
@@ -50,9 +49,9 @@ function practiceCaption(p) {
 
 function draftFields(practice = {}) {
   return `<div class="form-grid">${input('date', t('common.practice_date'), practice.date, 'date', 'required')}
-    ${input('venue', t('common.practice_location'), practice.venue, 'text', 'required list="dispatch-venues" maxlength="100"')}
     ${input('starts', t('common.start_time'), practice.starts, 'time', 'required')}
     ${input('ends', t('common.end_time'), practice.ends, 'time', 'required')}</div>
+    ${venueField(t('common.practice_location'), practice.venue, { required: true })}
     <small>${t('dispatch.location_shown_everyone_in_boat_goes')}</small>`;
 }
 
@@ -372,8 +371,7 @@ function settingsTab() {
 
 function appDisplay() {
   const root = document.querySelector('[data-dispatch-root]');
-  root.innerHTML = `<datalist id="dispatch-venues">${venues.map(venue => option(venue, venue)).join('')}</datalist>
-  ${toolbar()}<div>${({ boats: boatsTab, import: importTab, settings: settingsTab })[dispatch.tab]()}</div>`;
+  root.innerHTML = `${toolbar()}<div>${({ boats: boatsTab, import: importTab, settings: settingsTab })[dispatch.tab]()}</div>`;
   hydrateFields(root);
   drawImportPreviews(root);
   drawBoard();
@@ -674,7 +672,7 @@ async function dispatchSubmit(event) {
   inlineStatus(feedback);
   try {
     switch (action) {
-      case 'practice': await dispatchApi('practice', { ...values, id, version }); break;
+      case 'practice': await dispatchApi('practice', { ...practiceDataFrom(form), notes: values.notes, id, version }); break;
       case 'boat': {
         const data = boatDataFrom(form);
         const result = await dispatchApi('boat', { ...data, id, version, practiceId: values.practiceId, practice: practiceDataFrom(form) });
@@ -756,9 +754,8 @@ function dispatchChange(event) {
     }
   }
   const card = element.closest('[data-import-card]');
-  if (card && element.name === 'date') {
-    const boat = dispatch.previews[Number(card.dataset.index)];
-    boat.dateBasis = undefined;
+  if (card && (element.name === 'date' || element.closest('[data-venue-field]'))) {
+    if (element.name === 'date') dispatch.previews[Number(card.dataset.index)].dateBasis = undefined;
     const { date, venue, starts, ends } = practiceDataFrom(card);
     card.querySelector('.import-summary').textContent = [date || t('dispatch.date_needed'), venue || t('dispatch.location_needed'), starts && ends ? starts + '–' + ends : t('dispatch.time_needed')].join(' · ');
   }

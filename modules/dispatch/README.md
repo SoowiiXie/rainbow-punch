@@ -10,7 +10,7 @@
 | board.js | 排船板的資料操作，不碰畫面，可單獨測試 |
 | board-view.js、admin.js | 排船板畫面（見下方「排船座位」）；場次、單船表單、匯入與公布 |
 | member-boats.js、page.js | 可重用的本人船次元件；`/dispatch` 外框 |
-| practice.js、sheets.js、table.js | 場次欄位；Google Sheets 唯讀；貼上解析、配重與後台船圖 |
+| practice.js、sheets.js、table.js | 場次欄位（畫面的地點用共用的 `venueField()`，見 [shared](../../shared/README.md)）；Google Sheets 唯讀；貼上解析、配重與後台船圖 |
 
 測試：`npm run test:lineup`（7-4 規則）、`npm run test:dispatch`（解析、匯入、單船）。Sheets 真實連線由站主驗收。
 

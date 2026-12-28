@@ -29,7 +29,7 @@ async function trainingAdminSubmit(form, data, id) {
     case 'training-change': {
       const items = trainingState.season.days.filter(day => trainingState.picked.has(day.id)).map(day => ({ id: day.id, version: day.version }));
       const change = { rule: { deadline: 'rule' }, deadline: { deadline: data.moment }, 'opens-now': { opens: 'now', mode: 'auto' }, opens: { opens: data.moment, mode: 'auto' }, close: { mode: 'closed' }, auto: { mode: 'auto' },
-        cancel: { status: 'cancelled' }, restore: { status: 'scheduled' }, venue: { venue: data.text }, notes: { notes: data.text }, 'remind-on': { auto_notify: true }, 'remind-off': { auto_notify: false } }[data.kind];
+        cancel: { status: 'cancelled' }, restore: { status: 'scheduled' }, venue: { venue: data.venue }, notes: { notes: data.text }, 'remind-on': { auto_notify: true }, 'remind-off': { auto_notify: false } }[data.kind];
       const { changes, skipped } = await api(trainingSeasonPath('/days'), 'PATCH', { items, change, preview: true });
       const skip = skipped.length ? '\n\n' + t('training.skipped_count_day_skipped', { count: skipped.length, skipped: skipped.map(day => dateText(day.date) + trainingSkips[day.reason]).join(punct.list) }) : '';
       if (!changes.length) { message(t('training.no_dates_can_changed_trim', { trim: skip.trim() }), true, statusIn(form)); break; }

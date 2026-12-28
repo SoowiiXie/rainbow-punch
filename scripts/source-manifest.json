@@ -126,6 +126,7 @@
       "shared/new-password.js",
       "shared/admin-core.js",
       "shared/category-admin.js",
+      "shared/venue-field.js",
       "modules/translation/admin.js",
       "modules/notices/admin.js",
       "shared/name-mask.js",

@@ -49,7 +49,7 @@ function trainingPlanCard({ days, unchecked_years: years }) {
   return `<form class="admin-form training-next" data-form="training-create"><h3>${t('training.preview_count_day', { count: days.length })}</h3>
 ${years.length ? `<p class="dispatch-warning">${t('training.make_up_workdays_for_years_havent', { years: years.join(punct.list) })}</p>` : '<p><small>' + t('training.make_up_workdays_in_period_were') + '</small></p>'}
 <fieldset><legend>${t('training.untick_dates_without_practice')}</legend>${days.map(day => `<label class="check"><input type="checkbox" name="dates" value="${day.date}" ${day.used_by || day.invalid ? 'disabled' : 'checked'}><span>${i18nDate(day.date)}${punct.colon}${day.used_by ? t('training.already_in_used_by', { used_by: esc(day.used_by) }) : t('common.closes_closes_at', { closes_at: momentText(day.closes_at) }) + (day.invalid ? t('training.earlier_than_opening_time_adjust_season') : day.expired ? t('training.already_closed') : '')}</span></label>`).join('') || '<p>' + t('training.no_matching_dates') + '</p>'}</fieldset>
-<label>${t('training.location_optional_can_changed_later')}<input name="venue" maxlength="100" list="training-venues"><small>${t('training.members_see_goes_into_their_phone')}</small></label>
+${venueField(t('training.location_optional_can_changed_later'), '', { blank: true, hint: t('training.members_see_goes_into_their_phone') })}
 ${trainingState.season.season.status === 'active' ? trainingNotifyBox : ''}
 <div class="admin-actions"><button ${usable.length ? '' : 'disabled'}>${t('training.create_ticked_dates')}</button></div></form>`;
 }
@@ -93,10 +93,9 @@ ${years.length ? `<p class="dispatch-warning">${t('training.make_up_workdays_for
 ${edit ? attendanceDue(days) : ''}
 <section class="admin-card"><h2>${t('training.practice_days_count', { count: days.length })}</h2>${days.length ? `${edit ? `<details class="member-optional" data-training-batch${trainingState.picked.size ? ' open' : ''}><summary>${t('training.change_several_days')}</summary><form class="admin-form" data-form="training-change"><div class="admin-actions"><button type="button" class="subtle" data-action="training-pick" data-id="future">${t('training.select_upcoming')}</button><button type="button" class="subtle" data-action="training-pick" data-id="none">${t('training.clear_selection')}</button><span>${t('training.strongsize_selected', { strong: '<strong data-training-picked>', size: trainingState.picked.size })}</span></div>
 <label>${t('training.for_selected_dates')}<select name="kind">${Object.entries(trainingChanges).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
-<label data-training-value="moment" hidden>${t('training.time')}<input type="datetime-local" name="moment"></label><label data-training-value="text" hidden>${t('training.text_blank_clear')}<input name="text" maxlength="500" list="training-venues"></label>
+<label data-training-value="moment" hidden>${t('training.time')}<input type="datetime-local" name="moment"></label><label data-training-value="text" hidden>${t('training.text_blank_clear')}<input name="text" maxlength="500"></label>${venueField(t('common.location'), '', { required: true, blank: true, attributes: 'data-training-value="venue" hidden disabled' })}
 ${trainingNotifyBox}<div class="admin-actions"><button>${t('training.preview_apply')}</button></div></form></details>` : ''}
-${upcoming.length ? list(upcoming) : ''}${past.length ? `<details class="member-optional"${upcoming.length ? '' : ' open'}><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${list(past)}</details>` : ''}` : '<p>' + t('training.no_practice_days_yet') + '</p>'}</section>${first ? '' : settings}
-<datalist id="training-venues"><option value="大佳"><option value="三腳渡"><option value="百齡碼頭"></datalist>`;
+${upcoming.length ? list(upcoming) : ''}${past.length ? `<details class="member-optional"${upcoming.length ? '' : ' open'}><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${list(past)}</details>` : ''}` : '<p>' + t('training.no_practice_days_yet') + '</p>'}</section>${first ? '' : settings}`;
 }
 
 async function showTrainingDay(id, detail) {
@@ -157,7 +156,10 @@ function trainingAdminChange(target) {
   const form = target.closest?.('form[data-form]');
   if (form?.dataset.form === 'training-season' && target.name === 'mode') for (const field of form.querySelectorAll('[data-training-rule]')) field.hidden = field.dataset.trainingRule !== target.value;
   if (form?.dataset.form === 'training-change' && target.name === 'kind') {
-    const kind = { deadline: 'moment', opens: 'moment', venue: 'text', notes: 'text' }[target.value];
-    for (const field of form.querySelectorAll('[data-training-value]')) field.hidden = field.dataset.trainingValue !== kind;
+    const kind = { deadline: 'moment', opens: 'moment', venue: 'venue', notes: 'text' }[target.value];
+    for (const field of form.querySelectorAll('[data-training-value]')) {
+      field.hidden = field.dataset.trainingValue !== kind;
+      if (field.matches('fieldset')) field.disabled = field.hidden; // 藏起來的必選項目不能擋住送出
+    }
   }
 }

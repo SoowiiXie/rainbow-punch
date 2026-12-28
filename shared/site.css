@@ -269,6 +269,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .member-form-body~.admin-actions{margin-top:.8rem}[data-photo]+h3,.member-optional>h3{margin-top:1.4rem}
 .member-reminder,.member-notice{padding-block:.8rem;border-top:1px solid var(--line);overflow-wrap:anywhere}.member-reminder h3,.member-notice h3{margin:0 0 .4rem}.member-reminder ul,.member-races{margin:.3rem 0 .7rem;padding-left:1.2rem}.member-notice p{margin:.2rem 0 .5rem}.member-races p{margin:.15rem 0 .6rem}
 .admin-form fieldset{display:grid;gap:.2rem;margin:0;padding:.5rem .8rem;border:1px solid var(--edge);border-radius:4px;min-width:0}.admin-form fieldset[hidden]{display:none}.admin-form legend{font-weight:650;padding:0 .3rem}
+.admin-form .venue-field{gap:.5rem;padding:.3rem .8rem .8rem}.venue-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.6rem,1fr));gap:.45rem}.admin-form .venue-choices label{display:flex;align-items:center;gap:.5rem;min-height:44px;margin:0;padding:.3rem .7rem;border:1px solid var(--edge);border-radius:.45rem;background:#fff;font-weight:650;line-height:1.3;cursor:pointer}.admin-form .venue-choices input{flex:none;width:1.15rem;height:1.15rem;min-height:0;margin:0;padding:0;accent-color:var(--navy)}.admin-form .venue-choices label:has(:checked){border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:#e6eff8}.venue-choices label:has(:focus-visible){outline:3px solid #0879c9;outline-offset:2px}
 #account-results h3{margin:1.1rem 0 .5rem}
 
 /* 依登入身分顯示的入口 */

@@ -10,6 +10,7 @@
 - 導覽依登入身分顯示：`routes` 每筆的 `viewer` 為最低身分（guest／member／staff），頁首、個人選單與首頁卡片共用。登入後頁首只顯示有 `bar: true` 的入口（隊員專區、幹部後台），其餘在頭像的個人選單（`accountMenu()`）；`viewerAttribute()` 產生 `data-viewer` 與 `hidden`，頁面內登入或登出時由 navigation.js 依 `rp:viewer` 切換；個人選單的開合與登出也在此檔。只影響顯示，**不是權限控制**。
 - navigation.js、site.css：全站導覽及樣式；由伺服器判斷登入的頁面（/routes、/breakfast、/feedback）訪客版要在 `<main>` 加 `data-login-needed`，從 LINE 等外部連結進來、其實已登入的人才會自動重新載入；dispatch-helpers.js：排船與隊員共用驗證。
 - new-password.js：設定新密碼時的「再輸入一次」與「顯示密碼」，註冊、修改密碼、LINE 重設（modules/members/client.js）與後台修改密碼（admin-core.js）共用。只在前端比對，第二格沒有 `name`，不會送到伺服器；一般登入與超管設定初始密碼不用。
+- venue-field.js：練習地點欄位 `venueField()`，訓練的新增練習日與批次修改、排船的場次、建立船次與匯入預覽共用。常用地點 `practiceVenues` 只寫在這裡，不翻譯；選「其他」才出現輸入框。不預先選好；舊資料與匯入內容不在常用地點內時選「其他」並原樣帶出，不改名也不清空。可以不填的欄位才有「不填」。
 - scripts/source-manifest.json 決定組裝順序，同一 bundle 共用作用域，不直接在 dist 改程式。公開 URL 不變。
 - 共用改動影響多項功能，至少 npm run build && npm run validate，並依影響範圍執行既有測試。
 - i18n.js、i18n-core.js、i18n-client.js：多語系；用法與維護見 [docs/i18n.md](../docs/i18n.md)。語系選單在 layout.js 的 `languageMenu()`、`languageLinks()`。
