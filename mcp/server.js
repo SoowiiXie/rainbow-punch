@@ -177,13 +177,25 @@ const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', b
 const mcpSeats = seats => seats.map(seat => Object.fromEntries(Object.entries(seat).filter(([key, value]) => Object.hasOwn(mcpSeat.properties, key) && value !== '' && value !== false)));
 
 // 用文字畫好的座位圖（阿水 2026/12/28），查詢、存檔與匯入預覽都附上，各家 AI 顯示的樣子才會一樣。第 1 排是船頭。
+// 對齊：手機的程式碼區塊裡，中文約 5 單位、英數與半形空格約 3 單位，左邊用全形加半形空格補到一樣寬。
+const mcpTextWidth = text => [...text].reduce((sum, letter) => sum + (/\p{M}/u.test(letter) ? 0 : /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u.test(letter) ? 5 : 3), 0);
+function mcpPadLeft(texts) {
+  const blank = gap => { for (let half = 0; half < 5 && half * 3 <= gap; half++) if ((gap - half * 3) % 5 === 0) return '\u3000'.repeat((gap - half * 3) / 5) + ' '.repeat(half); return null; };
+  const widths = texts.map(mcpTextWidth);
+  for (let width = Math.max(...widths); ; width++) {
+    const blanks = widths.map(own => blank(width - own));
+    if (blanks.every(value => value !== null)) return texts.map((text, index) => blanks[index] + text);
+  }
+}
 const mcpSeatName = (seat, mine) => seat?.name ? seat.name + (mine ? '（你）' : '') : '空位';
 function mcpLineupChart({ name, rows, seats, coach, helm, helmMine, weights }, { date, starts, ends }) {
   const at = (side, row) => { const seat = seats.find(item => item.side === side && item.row === row); return mcpSeatName(seat, seat?.mine); };
   const { left, right, difference, missing, helmMissing } = weights;
   const unknown = missing + (helm && helmMissing ? 1 : 0);
-  return [dateLabel(date) + ' ' + starts + '–' + ends + ' ' + name, ...(coach ? ['教練 ' + coach] : []), '左 / 右',
-    ...Array.from({ length: rows }, (_, index) => at('L', index + 1) + ' ' + (index + 1) + ' ' + at('R', index + 1)),
+  const lefts = mcpPadLeft(['左', ...Array.from({ length: rows }, (_, index) => at('L', index + 1))]);
+  const line = (index, middle, name) => lefts[index] + ' │ ' + middle + ' │ ' + name;
+  return [dateLabel(date) + ' ' + starts + '–' + ends + ' ' + name, ...(coach ? ['教練 ' + coach] : []), line(0, '  ', '右'),
+    ...Array.from({ length: rows }, (_, index) => line(index + 1, String(index + 1).padStart(2), at('R', index + 1))),
     '舵手 ' + mcpSeatName({ name: helm }, helmMine),
     '左 ' + left + ' kg / 右 ' + right + ' kg，' + (difference ? (difference > 0 ? '左' : '右') + '重 ' + Math.abs(difference) + ' kg' : '一樣重') + (unknown ? '（' + unknown + ' 人沒有體重）' : '')].join('\n');
 }

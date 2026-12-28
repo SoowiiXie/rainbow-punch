@@ -18,7 +18,7 @@
 - 還沒有幹部權限的帳號打開 `/connect`，會看到自己的登入帳號和要告訴誰（`needStaff()`），不顯示步驟。
 - 「可以這樣問」第一句（`connect.try_basic`）所有幹部都能用，用來確認有連上；其他依本人權限顯示（`aiTries`），一類一段收合，句子在 `i18n/connect.json` 的 `connect.try_*`，一行一句，點了就複製。
 - **找不到隊員時**：`site_query` 的 `members` 會附字面相近的（`similar`）與其他啟用中隊員的暱稱（`others`），像「雨天」登記成 Rainy 這種字面不像的由 AI 判斷，並先問使用者是不是（阿水 12/28）。
-- **座位圖**：`chart` 是用文字畫好的座位（`mcpLineupChart`），附在 `site_query` 的 `lineups`、`my_query` 的 `boats`、`dispatch_manage` 存檔結果與 `dispatch_import` 預覽；AI 原樣顯示，還沒存的構想照同樣格式畫（阿水 12/28）。
+- **座位圖**：`chart` 是用文字畫好的座位（`mcpLineupChart`），左邊補空格讓直線與排數對齊，寬度以手機程式碼區塊估算（中文 5：英數 3），附在 `site_query` 的 `lineups`、`my_query` 的 `boats`、`dispatch_manage` 存檔結果與 `dispatch_import` 預覽；AI 原樣顯示，還沒存的構想照同樣格式畫（阿水 12/28）。
 - **對收款明細**：`site_query` 的 `members` 帶 `names`（一次最多 300 個），LINE Pay 的「王*明」比對證件姓名，分成 `one`、`several`、`none`。只查詢，不登記繳款（阿水 12/28）。
 - **圖片**：工具不收檔案，AI 只能看圖後代為操作，不能上傳附件；「連接 AI」頁已寫明，並提醒核對結果（阿水 12/27）。
 - **查詢次數**：免費方案每次請求最多 50 個 D1 查詢，工具不要逐筆查；一次多天、多人的用一句查完，或用 `meteredDb()` 分批。

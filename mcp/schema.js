@@ -27,7 +27,7 @@ const mcpContent = { title: mcpString(120), body: mcpString(3000), category: mcp
   image_url: mcpString(1000), watch_url: mcpString(1000), backup_url: mcpString(1000), description: mcpString(600),
   mode: mcpEnum('embed','image','link','pending'), sort_order: mcpInt(0,9999), active: mcpBool };
 // 座位圖由網站畫好（mcpLineupChart）；還沒存檔的構想由 AI 照同樣格式畫。
-const mcpChartNote = 'chart 是畫好的座位圖，第 1 排是船頭：給使用者看座位時，原樣放進程式碼區塊（每排一行），不要改成表格或另外排版。';
+const mcpChartNote = 'chart 是畫好的座位圖，第 1 排是船頭：給使用者看座位時，一定要放進程式碼區塊（```）並一字不改，前面的空格是用來對齊的；不要改成表格、另外排版或刪掉空格。';
 const mcpLanguage = mcpEnum('en','ja','th','ko');
 const mcpRules = '只在站主明確要求管理彩虹重擊時使用。查詢與寫入分開；先查 ID 及最新版本，討論或提議不觸發寫入。可依明確要求批次執行。非公開名單與體重及登入資訊不得對外分享。';
 // 阿水 2026/12/27 決定：證件與賽務個資不給 AI 是照個資告知，不是還沒做。要改須先問阿水、改個資告知，並請已註冊的人重新確認；tests/connect.mjs 會擋。
@@ -60,7 +60,7 @@ const siteMcpTools = [
         closed_days: { type: 'array', items: mcpInt(0,6), maxItems: 6, description: '公休日，0 為週日～6 為週六，空陣列為沒有公休。' }, note: mcpString(60) }) }, ['action']), annotations: { destructiveHint: true } },
   { name: 'member_manage', description: '批次新增或更新隊員主檔。更新使用 id、version；只有排船權限的人能改既有隊員的 nickname、weight、preference。remove=true 刪除誤建的隊員（只帶 id、version），已有帳號或任何紀錄的刪不掉，請改為停用。名稱重複會列候選，勿自行合併。既有隊員的姓名不能在這裡改，要到網站的賽務資料修改。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject({ ...mcpMember, remove: mcpBool }), 60) }, ['items']), annotations: { destructiveHint: false } },
-  { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；舵手體重及槳側使用 fields.helmWeight、fields.helmPreference；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。姓名不會自動對應隊員：回傳的 unlinked 列出未對應者與候選，須與站主確認後才填 memberId、coachId、helmId；未對應的人看不到自己的船。同一人不能排在重疊時段。排船前先用 training_query 的 day 查誰會來、體重、槳側與已排入的船。在船與船之間換人時，把相關船次的 saveBoat 連續放在同一批：既有船次（沒有改船名與場次）會一起儲存，全部成功或全部不變，兩人對調也能一次完成。儲存後會回傳最新 version 與 practiceVersion，可直接用來 publish。publish/unpublish 只公布或收回已儲存的草稿，要改內容請先 saveBoat；需船次和場次 version，並須指定 notify：true 會立刻通知受影響的隊員，須先問使用者。publish 另須指定 visible：true 為公布給同船隊員，false 只保存快照、隊員看不到。跨船調整後，把相關船次放在同一批連續 publish。' + mcpChartNote + '排到一半、還沒儲存的，也照同樣格式畫給使用者看：先寫「左 / 右」，再逐排寫「左邊的人 排數 右邊的人」，沒有人寫「空位」，最後寫舵手與左右重量；使用者用這種格式貼座位給你時，照左右與排數排入。' + mcpRules,
+  { name: 'dispatch_manage', description: '批次儲存場次、船次及座位。copyBoat 需來源 id、version、fields.name 和目標場次；舵手體重及槳側使用 fields.helmWeight、fields.helmPreference；saveBoat 可用 seatChanges 指定排及側別增改座位，remove=true 代表移除該座。姓名不會自動對應隊員：回傳的 unlinked 列出未對應者與候選，須與站主確認後才填 memberId、coachId、helmId；未對應的人看不到自己的船。同一人不能排在重疊時段。排船前先用 training_query 的 day 查誰會來、體重、槳側與已排入的船。在船與船之間換人時，把相關船次的 saveBoat 連續放在同一批：既有船次（沒有改船名與場次）會一起儲存，全部成功或全部不變，兩人對調也能一次完成。儲存後會回傳最新 version 與 practiceVersion，可直接用來 publish。publish/unpublish 只公布或收回已儲存的草稿，要改內容請先 saveBoat；需船次和場次 version，並須指定 notify：true 會立刻通知受影響的隊員，須先問使用者。publish 另須指定 visible：true 為公布給同船隊員，false 只保存快照、隊員看不到。跨船調整後，把相關船次放在同一批連續 publish。' + mcpChartNote + '排到一半、還沒儲存的，也照同樣格式畫給使用者看：放在程式碼區塊裡，每排一行寫「左邊的人 │ 排數 │ 右邊的人」，左邊用空格補齊讓直線與排數對齊（少一個中文字補一個全形空格），沒有人寫「空位」，最後寫舵手與左右重量；使用者用類似格式貼座位給你時（不用對齊），照左右與排數排入。' + mcpRules,
     inputSchema: mcpObject({ items: mcpItems(mcpObject({ action: mcpEnum('savePractice','saveBoat','copyBoat','publish','unpublish','deleteDraft'),
       id: mcpId, version: mcpVersion, practiceVersion: mcpVersion, visible: mcpBool, notify: mcpBool, target: mcpEnum('boat','practice','member'),
       fields: mcpObject({ ...mcpPractice, ...mcpBoat }),
