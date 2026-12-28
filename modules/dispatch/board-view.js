@@ -133,13 +133,16 @@ function boardList() {
   const list = boardFilter(members, assignments, filter);
   // 選了標籤時每個人都有它，只列其他標籤，一次多看到幾個人。
   const others = member => { const tags = boardTags(member).filter(tag => tag.id !== filter.tag); return tags.length ? `<span class="member-tags">${tags.map(memberTagChip).join('')}</span>` : ''; };
-  const guest = `<li><button type="button" class="board-guest-open" data-d="board-guest">＋ ${filter.query && !list.length ? t('dispatch.add_typed_name', { name: d(filter.query) }) : t('dispatch.add_member')}</button></li>`;
+  const guest = `<li><button type="button" class="board-guest-open" data-d="board-guest">＋ ${filter.query && !boardFilter(members, assignments, { query: filter.query }).length ? t('dispatch.add_typed_name', { name: d(filter.query) }) : t('dispatch.add_member')}</button></li>`;
+  // 名單預設只列「參加」：寫出還有誰沒列，才不會以為少了人，又去新增一筆重複的。
+  const hidden = boardHidden(members, assignments, filter);
+  const more = hidden ? `<li class="board-more"><button type="button" data-d="board-show-all">${t('dispatch.more_not_listed', { count: hidden.count, answers: ['yes', 'maybe', 'no', 'none'].filter(answer => hidden.answers[answer]).map(answer => boardResponses[answer] + ' ' + hidden.answers[answer]).join(punct.list) })}${filter.tag || filter.side || filter.min || filter.max ? `<small>${t('dispatch.tap_clears_all_filters')}</small>` : ''}</button></li>` : '';
   return `<ul${filter.response ? ' data-one-answer' : ''}>${list.map(member => {
     const assigned = assignments.get(member.member_id);
     return `<li><div class="board-member" role="button" tabindex="0" draggable="${member.active}" data-member="${d(member.member_id)}" aria-pressed="${picked?.member === member.member_id}"${assigned?.here ? ' data-seated' : ''}>
 <strong>#${String(member.serial_no ?? '').padStart(3, '0')} ${d(member.nickname || member.name)}</strong> ${boardChip(member.response ?? 'none')}${member.active ? '' : ' <span class="admin-tag">' + t('common.inactive') + '</span>'}
 <small>${member.weight == null ? t('dispatch.no_weight') : member.weight + ' kg'} · ${paddleLabels[member.preference] || t('common.not_set')}${member.note ? ' ' + t('dispatch.note_d', { d: d(member.note) }) : ''}</small>${others(member)}${assigned ? `<small class="board-assigned">${assigned.texts.map(d).join('<br>')}</small>` : ''}</div></li>`;
-  }).join('') || '<li class="board-none">' + (filter.tag || filter.response || filter.seated || filter.side || filter.min || filter.max ? t('dispatch.nobody_matches_show_all') : t('common.no_matching_members')) + '</li>'}${guest}</ul>`;
+  }).join('') || '<li class="board-none">' + (!hidden && (filter.tag || filter.response || filter.seated || filter.side || filter.min || filter.max) ? t('dispatch.nobody_matches_show_all') : t('common.no_matching_members')) + '</li>'}${more}${guest}</ul>`;
 }
 
 // 預設只列出當日參加、尚未排入的人，所以一定要寫出來，避免以為名單少了人。
@@ -157,7 +160,7 @@ function drawBoardList() {
   const applied = boardApplied();
   const nobody = !dispatch.board.filter.response && !dispatch.board.members.some(member => member.response === 'yes');
   root.querySelector('[data-board-count]').innerHTML = `<span>${t('dispatch.showing_count_total', { count: list.querySelectorAll('[data-member]').length, total: dispatch.board.members.length })}${applied.length ? ' <strong>' + t('dispatch.only_applied', { applied: d(applied.join(punct.list)) }) + '</strong>' : ''}${nobody ? ' ' + t('dispatch.no_yes_yet_others_listed') : ''}</span>`;
-  root.querySelector('[data-d="board-show-all"]').hidden = !applied.length;
+  root.querySelector('.board-count [data-d="board-show-all"]').hidden = !applied.length;
   root.querySelector('[data-board-filter-count]').textContent = applied.length - Number(Boolean(dispatch.board.filter.tag)) || ''; // 標籤在外面看得到，不算進「篩選」
 }
 
@@ -519,6 +522,7 @@ async function boardAction(action, button) {
     Object.assign(board.filter, { tag: '', response: '', seated: '', side: '', min: '', max: '' });
     for (const name of ['tag', 'response', 'seated', 'side', 'min', 'max']) { const field = boardRoot().querySelector(`[name="board-${name}"]`); if (field) field.value = ''; }
     drawBoard();
+    boardRoot().querySelector('[data-board-list]').scrollTop = 0; // 從最下面那一行按的，回到開頭看
     boardFocusMember(0);
   }
   else if (action === 'board-use-mine' || action === 'board-use-latest') {

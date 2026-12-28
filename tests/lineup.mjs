@@ -294,7 +294,7 @@ assert.equal((await mine('outsider'))[0].name, 'MCP船');
 await call('dispatch', admin + 'export').then(data => assert.equal(data.namesPublic, undefined));
 
 // ---- 排船板的資料操作 ----
-const board = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardSimilar, boardNextSeat, boardFind, boardFilter, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
+const board = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardSimilar, boardNextSeat, boardFind, boardFilter, boardHidden, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
 const plain = value => JSON.parse(JSON.stringify(value));
 const members = [1, 2, 3, 4, 5, 9].map(n => ({ member_id: 'm' + n, serial_no: n, nickname: names[n], name: '', weight: n === 5 ? null : 60 + n, preference: ['', 'L', 'R', 'both', 'L>R', 'R>L'][n] ?? '', active: n !== 9, response: { 1: 'yes', 2: 'no', 3: 'maybe' }[n] ?? null }));
 const boatOf = (id, seats = []) => ({ id, name: id, rows: 3, coach: '', coachId: null, helm: '', helmId: null, helmWeight: null, helmPreference: '', seats });
@@ -339,6 +339,15 @@ assert.deepEqual(plain(move({ member: 'm5' }, null).boats), list, '從名單拖�
 const seated = new Map([['m1', { here: true, texts: [] }]]);
 const filter = options => plain(board.boardFilter(members, seated, options)).map(member => member.serial_no);
 assert.deepEqual([filter({ response: 'none' }), filter({ response: 'no' }), filter({ side: 'right' }), filter({ seated: 'no', max: '63' }), filter({ query: '#003' }), filter({ query: '小丁' }), filter({ sort: 'weight' }).at(-1)], [[4, 5, 9], [2], [2, 5], [2, 3], [3], [4], 5]);
+{
+  // 「還有 N 人沒列出」：只算被意願藏起來、還沒排入的人，其他條件和搜尋照算；沒有就不顯示。
+  const hidden = options => plain(board.boardHidden(members, seated, options));
+  assert.deepEqual(hidden({ response: 'yes', seated: 'no' }), { count: 5, answers: { no: 1, maybe: 1, none: 3 } });
+  assert.deepEqual(hidden({ response: 'none', seated: 'no' }), { count: 2, answers: { no: 1, maybe: 1 } }, '已排入的人（填參加的 m1）不算');
+  assert.deepEqual(hidden({ response: 'yes', seated: 'no', max: '63' }), { count: 2, answers: { no: 1, maybe: 1 } }, '同時符合其他條件的才算');
+  assert.deepEqual(hidden({ response: 'yes', seated: 'no', query: '小丁' }), { count: 1, answers: { none: 1 } }, '搜尋不到但其實是被意願藏起來');
+  assert.deepEqual([hidden({ response: '', seated: 'no' }), hidden({ response: 'yes', seated: 'yes' }), hidden({ response: 'yes', query: '沒這個人' })], [null, null, null]);
+}
 {
   // 連續排人：每排先左後右往下，到底再回頭補前面的空位，坐滿就停；不會跳去舵手、教練或別艘船。
   const boat = { id: 'N', rows: 2, seats: [{ side: 'R', row: 1, name: '甲' }] };

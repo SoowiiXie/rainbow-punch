@@ -112,3 +112,15 @@ function boardFilter(members, assignments, { query = '', tag = '', side = '', re
     (min === '' || member.weight !== null && member.weight >= Number(min)) && (max === '' || member.weight !== null && member.weight <= Number(max)));
   return sort === 'weight' ? list.sort((a, b) => (b.weight ?? -1) - (a.weight ?? -1)) : list;
 }
+
+// 被「當日意願」藏起來、還沒排入這一場的人；其他條件和搜尋照算。沒有就回傳 null。
+function boardHidden(members, assignments, filter) {
+  if (!filter.response || filter.seated === 'yes') return null;
+  const answers = {};
+  let count = 0;
+  for (const { response } of boardFilter(members, assignments, { ...filter, response: '', seated: 'no' })) {
+    const answer = response ?? 'none';
+    if (answer !== filter.response) { answers[answer] = (answers[answer] ?? 0) + 1; count++; }
+  }
+  return count ? { count, answers } : null;
+}
