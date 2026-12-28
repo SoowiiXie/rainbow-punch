@@ -390,7 +390,7 @@ assert.deepEqual(plain(board.boardFilter([{ member_id: 'a', serial_no: 1, tags: 
   assert.deepEqual([seats(), dispatch.board.guest?.busy, elements.guestName.value, dispatch.board.picked.slot], [[seat], false, '小新', 'R2'], '新增失敗：座位、填的內容和選的位子都還在');
   assert.match(dispatch.board.notice.text, /暱稱不合規定.*可以再按一次/);
   offline = false; await submit();
-  assert.deepEqual(posts.at(-2), ['member', { name: '', nickname: '小新', weight: 70, preference: 'R', active: true }]);
+  assert.deepEqual(posts.at(-2), ['member', { nickname: '小新', weight: 70, preference: 'R' }]);
   assert.deepEqual(seats(), [seat, { side: 'R', row: 2, name: '小新', memberId: 'new1', weight: 70, preference: 'R', other: false, notes: '' }], '重試成功後排入；原本座位的體重、槳側、他船與備註都不變');
   assert.deepEqual([[...dispatch.board.dirty], dispatch.board.guest, /隊員資料已經存好.*儲存排船/.test(dispatch.board.notice.text)], [['B'], null, true]);
   reset({ boat: 'B', slot: 'R2' }); fill('甲甲'); await submit();

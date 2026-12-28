@@ -286,7 +286,8 @@ async function boardCreateMember({ name, weight, preference }) {
   board.notice = null;
   drawBoard();
   let id;
-  try { ({ id } = await dispatchApi('member', { name: '', nickname: name, weight, preference, active: true })); }
+  // 只送新增隊員收的欄位：沒有隊員管理權限的幹部，多帶一個就會被伺服器擋下。
+  try { ({ id } = await dispatchApi('member', { nickname: name, weight, preference })); }
   catch (error) {
     if (dispatch.board !== board || !board.guest) return;
     board.guest.busy = false;
