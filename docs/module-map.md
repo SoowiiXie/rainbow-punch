@@ -25,7 +25,7 @@
 | 配對 Grinder | [match](../modules/match/README.md) | /match、/api/match | tests/match.mjs |
 | 划船路線 | [routes](../modules/routes/README.md) | /routes、/api/routes | tests/routes.mjs、tests/routes-view.mjs |
 | 意見信箱 | [feedback](../modules/feedback/README.md) | /feedback、/api/feedback、/central | tests/feedback.mjs |
-| 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs |
+| 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs、tests/connect.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md)（訓練與活動工具在 `mcp/schedule.js`） | /connect、/mcp | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | 共用 UI、導覽、路由與基礎工具 | [shared](../shared/README.md) | 全站 | npm run validate、tests/site.mjs、tests/beta-data.mjs |
@@ -73,7 +73,7 @@
 | 配對 match | `match_profiles`、`match_swipes`、`match_pairs`、`match_photos` 等資料表；使用 members 的隊員主檔（暱稱、槳側、體重）、notifications 的 `notify()`、`flushMatchPhotos()`（排程）；個資告知版本與註冊模式連動（wrangler.jsonc） | 隊員、通知、註冊 | test:match、test:notifications |
 | 划船路線 routes | `row_routes`；使用 dispatch 的 `practiceBoatRoster()` 對應船次、`effectivePublication` 與出席紀錄算個人公里數、training 的 `currentAttendanceSeason()` 算本季公里數；取代同趟軌跡的規則見 routes README | 排船、訓練 | test:routes、test:routes-view、test:dispatch、test:training |
 | 意見信箱 feedback | `feedback` 資料表；使用 notifications 的 `notify()` 與 `permissionAccounts()` 即時通知具 `feedback` 權限者；匿名設計與 `invocation_logs: false` 連動，改通知或記錄設定前先讀 feedback README | 通知、權限 | test:feedback、test:notifications |
-| 抽早餐 breakfast | `breakfastList()`、`drawBreakfast()` 供 LINE Bot 與 MCP 共用；名單存在 `site_settings` 的 `breakfast.places`，抽籤結果不記錄 | LINE、MCP | test:breakfast、test:line |
+| 抽早餐 breakfast | `breakfastList()`、`drawBreakfast()` 供 LINE Bot 與 MCP 共用；名單存在 `site_settings` 的 `breakfast.places`，每店可複選碼頭，全部不重複加權；抽籤結果不記錄 | LINE、MCP | test:breakfast、test:line、test:connect |
 | Migration drizzle | 所有引用相關資料表的功能 | 見上表 | `npm test` |
 
 此表依各模組 README 與程式引用整理；發現遺漏請回報站主，或經站主授權後同批修改。舊規劃與舊 commit 若提到 `worker/races.js` 等舊路徑，以本索引為準。

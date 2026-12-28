@@ -9,6 +9,9 @@
   let places = breakfastPlaces;
   let place = null;
   let redraws = 0;
+  let pier = '';
+  const pierLabels = () => ({ sanjiaodu: t('breakfast.sanjiaodu'), bailing: t('breakfast.bailing'), dajia: t('breakfast.dajia') });
+  const pierSelect = () => `<label class="breakfast-pier">${t('breakfast.pier')}<select data-pier><option value="">${t('breakfast.all_piers')}</option>${breakfastPiers.map(key => `<option value="${key}" ${key === pier ? 'selected' : ''}>${pierLabels()[key]}</option>`).join('')}</select></label>`;
 
   const wave = (y, bottom) => `M-1400 ${y}${'q25-14 50 0t50 0'.repeat(32)}V${bottom}H-1400z`;
   const drops = [[-16, -30], [-4, -44], [8, -34], [18, -20], [-26, -14]];
@@ -27,11 +30,11 @@
 <path class="breakfast-wave" d="${wave(214, 262)}" fill="#1b7ba9"/>${splash(92)}${splash(308)}</svg>`;
 
   function panel() {
-    const count = openBreakfasts(breakfastDate(), places).length;
-    if (!place && !count) return `<h1>${t('breakfast.question')}</h1><p>${t('breakfast.none_open')}</p>`;
-    if (!place) return `<h1>${t('breakfast.question')}</h1><p>${t('breakfast.open_today', { count })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
-    return `<div class="breakfast-slip"><p>${t('breakfast.result')}</p><h1 tabindex="-1" lang="zh-Hant-TW">${esc(place.name)}</h1><p lang="zh-Hant-TW">${esc(place.address)}</p>${place.opensAt ? `<p class="breakfast-late">${t('breakfast.opens_after', { time: place.opensAt })}</p>` : ''}${place.note ? `<p lang="zh-Hant-TW">${esc(place.note)}</p>` : ''}${redraws ? `<p class="breakfast-count">${t('breakfast.redraws', { count: redraws })}</p>` : ''}</div>
-<div class="breakfast-actions"><a class="breakfast-draw" href="${esc(place.map)}" target="_blank" rel="noopener noreferrer">${t('breakfast.open_map')}</a><button type="button" data-share>${t('breakfast.share')}</button><button type="button" data-copy>${t('breakfast.copy')}</button><button type="button" data-draw>${t('breakfast.draw_again')}</button></div>`;
+    const count = openBreakfasts(breakfastDate(), places, pier).length;
+    if (!place && !count) return `${pierSelect()}<h1>${t('breakfast.question')}</h1><p>${t('breakfast.none_open')}</p>`;
+    if (!place) return `${pierSelect()}<h1>${t('breakfast.question')}</h1><p>${t('breakfast.open_today', { count })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
+    return `${pierSelect()}<div class="breakfast-slip"><p>${t('breakfast.result')}</p><h1 tabindex="-1" lang="zh-Hant-TW">${esc(place.name)}</h1><p lang="zh-Hant-TW">${esc(place.address)}</p>${place.opensAt ? `<p class="breakfast-late">${t('breakfast.opens_after', { time: place.opensAt })}</p>` : ''}${place.note ? `<p lang="zh-Hant-TW">${esc(place.note)}</p>` : ''}${redraws ? `<p class="breakfast-count">${t('breakfast.redraws', { count: redraws })}</p>` : ''}</div>
+<div class="breakfast-actions"><a class="breakfast-draw" href="${esc(place.map)}" target="_blank" rel="noopener noreferrer">${t('breakfast.open_map')}</a><button type="button" data-share>${t('breakfast.share')}</button><button type="button" data-copy>${t('breakfast.copy')}</button>${count ? `<button type="button" data-draw>${t('breakfast.draw_again')}</button>` : ''}</div>`;
   }
 
   root.innerHTML = `${scene}<div class="breakfast-panel" data-panel></div><p class="breakfast-toast" role="status" data-status></p><p class="breakfast-hours">${t('breakfast.check_hours')}</p><div data-edit></div>`;
@@ -57,12 +60,12 @@
   async function draw() {
     if (root.classList.contains('rowing')) return;
     const date = breakfastDate();
-    const next = drawBreakfast(date, place, places);
+    const next = drawBreakfast(date, place, places, pier);
     if (!next) return;
     if (place) redraws++;
     status.textContent = '';
     scrollTo(0, 0);
-    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) await row(openBreakfasts(date, places).map(({ name }) => name).sort(() => Math.random() - 0.5));
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) await row(openBreakfasts(date, places, pier).map(({ name }) => name).sort(() => Math.random() - 0.5));
     place = next;
     box.innerHTML = panel();
     box.querySelector('h1').focus({ preventScroll: true }); // 讀屏會唸出店名
@@ -92,11 +95,12 @@
     return data;
   }
   function form() {
-    const item = places.find(({ name }) => name === editing) ?? { name: '', address: '', map: '', opensAt: null, closedDays: [], note: '' };
+    const item = places.find(({ name }) => name === editing) ?? { name: '', address: '', map: '', opensAt: null, closedDays: [], note: '', piers: [] };
     const field = (name, label, value, extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`;
     return `<form><h2>${editing ? t('breakfast.edit_place', { name: esc(editing) }) : t('breakfast.add')}</h2>
 ${field('name', t('breakfast.name'), item.name, 'required maxlength="24"')}${field('address', t('breakfast.address'), item.address, 'required maxlength="40"')}
 ${field('map', t('breakfast.map'), item.map, 'required')}<small>${t('breakfast.map_help')}</small>
+<fieldset class="breakfast-pier-options"><legend>${t('breakfast.piers')}</legend>${breakfastPiers.map(key => `<label><input type="checkbox" name="piers" value="${key}" ${item.piers?.includes(key) ? 'checked' : ''}>${pierLabels()[key]}</label>`).join('')}</fieldset>
 <fieldset><legend>${t('breakfast.closed')}</legend>${[1, 2, 3, 4, 5, 6, 0].map(day => `<label><input type="checkbox" name="closed" value="${day}" ${item.closedDays.includes(day) ? 'checked' : ''}>${weekday(day)}</label>`).join('')}</fieldset>
 ${field('opensAt', t('breakfast.opens_at'), item.opensAt?.padStart(5, '0') ?? '', 'type="time"')}${field('note', t('breakfast.note'), item.note, 'maxlength="60"')}
 <p class="breakfast-edit-error" role="alert" data-edit-error></p>
@@ -107,7 +111,7 @@ ${field('opensAt', t('breakfast.opens_at'), item.opensAt?.padStart(5, '0') ?? ''
     const said = message ? `<p class="breakfast-edit-said" role="status" tabindex="-1" data-edit-said>${esc(message)}</p>` : '';
     root.querySelector('[data-edit]').innerHTML = `<details class="breakfast-edit" ${open ? 'open' : ''}><summary>${t('breakfast.edit')}</summary>
 ${editing === '' ? form() : `<button type="button" data-add-place>${t('breakfast.add')}</button>`}${at < 0 ? said : ''}
-<ul>${places.map((shop, index) => `${editing === shop.name ? `<li>${form()}</li>` : `<li><span lang="zh-Hant-TW"><strong>${esc(shop.name)}</strong><small>${esc(shop.address)}</small>${shop.closedDays.length ? `<small>${t('breakfast.closed_on', { days: [...shop.closedDays].sort((a, b) => (a || 7) - (b || 7)).map(weekday) })}</small>` : ''}</span><button type="button" data-edit-place="${index}">${t('common.edit')}</button><button type="button" class="danger" data-remove-place="${index}">${t('breakfast.delete')}</button></li>`}${at === index ? `<li>${said}</li>` : ''}`).join('')}</ul></details>`;
+<ul>${places.map((shop, index) => `${editing === shop.name ? `<li>${form()}</li>` : `<li><span lang="zh-Hant-TW"><strong>${esc(shop.name)}</strong><small>${esc(shop.address)}</small><small>${(shop.piers ?? []).map(key => pierLabels()[key]).join(" / ") || t('breakfast.unassigned')}</small>${shop.closedDays.length ? `<small>${t('breakfast.closed_on', { days: [...shop.closedDays].sort((a, b) => (a || 7) - (b || 7)).map(weekday) })}</small>` : ''}</span><button type="button" data-edit-place="${index}">${t('common.edit')}</button><button type="button" class="danger" data-remove-place="${index}">${t('breakfast.delete')}</button></li>`}${at === index ? `<li>${said}</li>` : ''}`).join('')}</ul></details>`;
   }
   const show = element => { element?.focus({ preventScroll: true }); element?.scrollIntoView({ block: 'center' }); };
   function edit(name) {
@@ -119,7 +123,7 @@ ${editing === '' ? form() : `<button type="button" data-add-place>${t('breakfast
   function apply(data, message = '', at = -1) {
     places = data.places;
     editing = null;
-    if (!place) box.innerHTML = panel();
+    if (!root.classList.contains('rowing')) box.innerHTML = panel();
     if (!data.can_edit) return;
     editor(message, at, Boolean(message));
     if (message) show(root.querySelector('[data-edit-said]'));
@@ -132,7 +136,7 @@ ${editing === '' ? form() : `<button type="button" data-add-place>${t('breakfast
     button.disabled = true;
     error.textContent = '';
     try {
-      const saved = await api('PUT', { ...(editing ? { original: editing } : {}), ...Object.fromEntries(['name', 'address', 'map', 'opensAt', 'note'].map(key => [key, data.get(key)])), closedDays: data.getAll('closed').map(Number) });
+      const saved = await api('PUT', { ...(editing ? { original: editing } : {}), ...Object.fromEntries(['name', 'address', 'map', 'opensAt', 'note'].map(key => [key, data.get(key)])), closedDays: data.getAll('closed').map(Number), piers: data.getAll('piers') });
       const at = editing ? places.findIndex(({ name }) => name === editing) : saved.places.length - 1;
       apply(saved, t('breakfast.saved', { name: data.get('name') }), at);
     } catch (failure) { error.textContent = failure.message; }
@@ -145,6 +149,14 @@ ${editing === '' ? form() : `<button type="button" data-add-place>${t('breakfast
   }
   (async () => { try { apply(await api()); } catch { /* 讀不到就用預設名單，照樣能抽 */ } })();
 
+  root.addEventListener('change', ({ target }) => {
+    if (!target.matches?.('[data-pier]')) return;
+    pier = target.value;
+    place = null;
+    status.textContent = '';
+    box.innerHTML = panel();
+    box.querySelector('[data-pier]').focus({ preventScroll: true });
+  });
   root.addEventListener('click', ({ target }) => {
     const change = target.closest('[data-edit-place]'), gone = target.closest('[data-remove-place]');
     if (change) return edit(places[change.dataset.editPlace].name);

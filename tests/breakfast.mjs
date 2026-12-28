@@ -10,7 +10,7 @@ import { browserI18n } from './i18n-context.mjs';
 const root = new URL('../', import.meta.url);
 const placesSource = readFileSync(new URL('modules/breakfast/places.js', root), 'utf8');
 // 單獨執行，沒有 document 也沒有 t：用到任何一個就會出錯，確保 Worker 也能用。
-const { places, dateOf, open, draw } = new Function(placesSource + '\nreturn { places: breakfastPlaces, dateOf: breakfastDate, open: openBreakfasts, draw: drawBreakfast };')();
+const { places, dateOf, open, draw, piers, normalize } = new Function(placesSource + '\nreturn { places: breakfastPlaces, dateOf: breakfastDate, open: openBreakfasts, draw: drawBreakfast, piers: breakfastPiers, normalize: breakfastWithPiers };')();
 const names = list => list.map(({ name }) => name);
 
 // ---- 名單 ----
@@ -23,6 +23,33 @@ for (const { name, address, map, opensAt, closedDays, note } of places) {
   assert.ok(closedDays.every(day => Number.isInteger(day) && day >= 0 && day <= 6), name);
 }
 assert.deepEqual(Object.fromEntries(places.filter(place => place.opensAt).map(place => [place.name, place.opensAt])), { 五年九班: '7:30', 'INTRO Kitchen': '10:00' });
+
+// ---- 碼頭：共用店仍只有一張籤，舊名單可無痛使用 ----
+assert.deepEqual(piers, ['sanjiaodu', 'bailing', 'dajia']);
+assert.ok(places.every(place => place.piers.length && place.piers.every(pier => piers.includes(pier))));
+const sharedShop = places.find(place => place.piers.length > 1);
+const saturday = '2026-12-26';
+assert.equal(open(saturday).filter(place => place.name === sharedShop.name).length, 1);
+for (const pier of sharedShop.piers) assert.equal(open(saturday, places, pier).filter(place => place.name === sharedShop.name).length, 1);
+for (const pier of piers) {
+  const pool = open(saturday, places, pier);
+  assert.ok(pool.length);
+  let last = null;
+  for (let index = 0; index < 100; index++) {
+    const next = draw(saturday, last, places, pier);
+    assert.ok(pool.includes(next));
+    if (pool.length > 1) assert.notEqual(next, last);
+    last = next;
+  }
+}
+const { piers: oldPiers, ...oldShop } = sharedShop;
+assert.deepEqual(normalize(oldShop).piers, oldPiers);
+const unknown = normalize({ ...oldShop, name: '舊自訂店' });
+assert.deepEqual(unknown.piers, []);
+assert.equal(open(saturday, [unknown]).length, 1);
+assert.equal(draw(saturday, null, [unknown], 'dajia'), null);
+assert.equal(draw('2026-12-30', null, [sharedShop], sharedShop.piers[0]), null);
+assert.deepEqual(normalize({ ...oldShop, piers: [] }).piers, []);
 
 // ---- 公休與台灣日期 ----
 const closed = date => names(places).filter(name => !names(open(date)).includes(name));
@@ -49,7 +76,7 @@ for (let index = 0; index < 3000; index++) {
 const only = list => new Function(placesSource.replace(/const breakfastPlaces = \[[\s\S]*?\n\];/, 'const breakfastPlaces = ' + JSON.stringify(list) + ';') + '\nreturn drawBreakfast;')();
 assert.equal(only([{ name: '甲', closedDays: [] }])('2026-12-26', '甲').name, '甲', '只剩一間有開時才會重複');
 assert.equal(only([{ name: '甲', closedDays: [6] }])('2026-12-26'), null, '都沒開');
-assert.match(readFileSync(new URL('dist/server/index.js', root), 'utf8'), /function drawBreakfast\(date, previous = null, places = breakfastPlaces\)/, 'Worker 也有抽籤函式');
+assert.match(readFileSync(new URL('dist/server/index.js', root), 'utf8'), /function drawBreakfast\(date, previous = null, places = breakfastPlaces, pier = ''\)/, 'Worker 也有抽籤函式');
 
 // ---- 登入才能看；入口只在個人選單 LINE Bot 下面 ----
 const db = new DatabaseSync(':memory:');
@@ -84,15 +111,24 @@ assert.match((await get('/breakfast.css')).headers.get('Content-Type'), /^text\/
 function page(code) {
   const parts = {};
   const part = selector => parts[selector] ??= { innerHTML: '', textContent: '', focus() {} };
-  let click;
+  const handlers = {};
   const shared = [];
-  const app = { ...part('app'), classList: { contains: () => false }, querySelector: part, addEventListener: (_, handler) => { click = handler; } };
+  const app = { ...part('app'), classList: { contains: () => false }, querySelector: part, addEventListener: (type, handler) => { handlers[type] = handler; } };
   part('[data-panel]').querySelector = part;
   const context = { document: { querySelector: () => app }, matchMedia: () => ({ matches: true }), scrollTo() {}, crypto, navigator: { share: async ({ text }) => { shared.push(text); } } };
   vm.runInNewContext(browserI18n(code) + placesSource + '\n;const draws = []; drawBreakfast = () => draws.shift();' + readFileSync(new URL('modules/breakfast/client.js', root), 'utf8') + '\n;globalThis.queue = draws; globalThis.list = breakfastPlaces;', context);
-  const press = name => click({ target: { closest: selector => selector === '[data-' + name + ']' } });
-  return { press, shared, panel: () => part('[data-panel]').innerHTML, queue: list => context.queue.push(...list.map(name => context.list.find(place => place.name === name))) };
+  const press = name => handlers.click({ target: { closest: selector => selector === '[data-' + name + ']' } });
+  return { press, shared, selectPier: value => handlers.change({ target: { matches: selector => selector === '[data-pier]', value } }), panel: () => part('[data-panel]').innerHTML, queue: list => context.queue.push(...list.map(name => context.list.find(place => place.name === name))) };
 }
+const filtered = page('zh-TW');
+assert.match(filtered.panel(), /<option value="">全部<\/option>/);
+filtered.selectPier('dajia');
+assert.match(filtered.panel(), /value="dajia" selected/);
+filtered.queue(['五年九班']);
+await filtered.press('draw');
+assert.match(filtered.panel(), /五年九班/);
+filtered.selectPier('');
+assert.doesNotMatch(filtered.panel(), /五年九班/);
 const zh = page('zh-TW');
 zh.queue(['INTRO Kitchen', '五年九班', '永和中西豆漿']);
 await zh.press('draw');
@@ -113,19 +149,21 @@ for (const code of ['en', 'ja', 'th', 'ko']) {
 // ---- 幹部編輯名單：隊員只能看，新增、修改、刪除、重複、欄位與同時編輯 ----
 const send = async (cookie, method = 'GET', body, origin = 'https://test.invalid') => { const response = await worker.fetch(new Request('https://test.invalid/api/breakfast', { method, headers: { ...(cookie ? { Cookie: cookie } : {}), Origin: origin, 'Sec-Fetch-Site': 'same-origin', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }), env); return { status: response.status, data: await response.json() }; };
 const [member, captain] = [await signIn('member'), await signIn('captain')];
-const shop = { name: '合成早餐店', address: '合成路1號', map: '合成早餐店\nhttps://maps.app.goo.gl/synthetic?g_st=ac', opensAt: '09:30', closedDays: [2, 1], note: '' };
+const shop = { name: '合成早餐店', address: '合成路1號', map: '合成早餐店\nhttps://maps.app.goo.gl/synthetic?g_st=ac', opensAt: '09:30', closedDays: [2, 1], note: '', piers: ['bailing', 'sanjiaodu', 'bailing'] };
 assert.equal((await send(null)).status, 401);
 const seen = (await send(member)).data;
 assert.deepEqual([seen.places.length, seen.can_edit], [11, false], '還沒改過時是預設名單');
 for (const method of ['PUT', 'DELETE']) assert.equal((await send(member, method, shop)).status, 403, '隊員不能改');
 assert.equal((await send(captain, 'PUT', shop, 'https://evil.invalid')).status, 403);
 const added = (await send(captain, 'PUT', shop)).data;
-assert.deepEqual([added.can_edit, added.places.length, added.places.at(-1)], [true, 12, { name: '合成早餐店', address: '合成路1號', map: 'https://maps.app.goo.gl/synthetic?g_st=ac', opensAt: '9:30', closedDays: [1, 2], note: '' }], '只取網址，時間與公休整理過');
+assert.deepEqual([added.can_edit, added.places.length, added.places.at(-1)], [true, 12, { name: '合成早餐店', address: '合成路1號', map: 'https://maps.app.goo.gl/synthetic?g_st=ac', opensAt: '9:30', closedDays: [1, 2], note: '', piers: ['sanjiaodu', 'bailing'] }], '只取網址，時間與公休整理過');
 assert.equal((await send(captain, 'PUT', { ...shop, name: ' 合成早餐店 ' })).status, 409, '不重複新增');
-for (const bad of [{ name: '' }, { address: '' }, { map: '' }, { map: 'http://x.test/' }, { map: 'javascript:alert(1)' }, { opensAt: '25:00' }, { closedDays: [7] }, { closedDays: [0, 1, 2, 3, 4, 5, 6] }, { name: '店'.repeat(25) }, { map: 'https://maps.google.com/' + '%E6'.repeat(200) }])
+for (const bad of [{ name: '' }, { address: '' }, { map: '' }, { map: 'http://x.test/' }, { map: 'javascript:alert(1)' }, { opensAt: '25:00' }, { closedDays: [7] }, { piers: ['fake'] }, { piers: 'dajia' }, { closedDays: [0, 1, 2, 3, 4, 5, 6] }, { name: '店'.repeat(25) }, { map: 'https://maps.google.com/' + '%E6'.repeat(200) }])
   assert.equal((await send(captain, 'PUT', { ...shop, name: '另一間', ...bad })).status, 400, JSON.stringify(bad).slice(0, 60));
-const changed = (await send(captain, 'PUT', { ...shop, original: '合成早餐店', name: '合成新店名', opensAt: '', closedDays: [] })).data.places;
+const { piers: _shopPiers, ...shopWithoutPiers } = shop;
+const changed = (await send(captain, 'PUT', { ...shopWithoutPiers, original: '合成早餐店', name: '合成新店名', opensAt: '', closedDays: [] })).data.places;
 assert.deepEqual([changed.length, changed.at(-1).name, changed.at(-1).opensAt], [12, '合成新店名', null]);
+assert.deepEqual(changed.at(-1).piers, ['sanjiaodu', 'bailing'], '舊客戶端未帶碼頭不清除分類');
 assert.equal((await send(captain, 'PUT', { ...shop, original: '合成新店名', name: '五年九班' })).status, 409, '改名不能撞到別間');
 assert.equal((await send(captain, 'PUT', { ...shop, original: '合成早餐店' })).status, 404);
 assert.equal((await send(captain, 'DELETE', { name: '五年九班' })).data.places.length, 11);

@@ -48,3 +48,5 @@ body:has(.breakfast-page){background:#1b7ba9}
 @keyframes breakfast-splash{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y))}}
 @keyframes breakfast-rise{from{opacity:0;transform:translateY(2.5rem)}}
 @media (prefers-reduced-motion:reduce){.breakfast-page *{animation:none!important}}
+
+.breakfast-pier{display:flex;align-items:center;gap:.65rem;font-weight:700;flex-wrap:wrap;justify-content:center}.breakfast-pier select{min-height:44px;padding:.5rem .75rem;border:1px solid #fff;border-radius:9px;background:#fffdf6;color:#102c49;font:inherit}.breakfast-edit fieldset.breakfast-pier-options{grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))}

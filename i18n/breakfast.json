@@ -42,5 +42,13 @@
   "breakfast.share_place": ["🥢 今天練完吃：{name}", "🥢 After practice today: {name}", "🥢 今日の練習のあとは：{name}", "🥢 ซ้อมเสร็จวันนี้กินที่: {name}", "🥢 오늘 훈련 끝나고: {name}"],
   "breakfast.share_redraws": ["重抽 {count} 次才認命｜彩虹重擊抽早餐", "Times redrawn before giving in: {count} | Rainbow Punch breakfast draw", "{count} 回引き直してようやく決定｜彩虹重擊 朝ごはんくじ", "สุ่มใหม่ {count} ครั้งถึงยอม | Rainbow Punch สุ่มร้านอาหารเช้า", "{count}번 다시 뽑고서야 결정 | Rainbow Punch 아침 식당 뽑기"],
   "breakfast.title": ["抽早餐", "Breakfast draw", "朝ごはんくじ", "สุ่มร้านอาหารเช้า", "아침 식당 뽑기"],
-  "breakfast.too_long": ["店名、地址或地圖連結太長，請縮短。地圖請用「分享」複製的短連結。", "The name, address or map link is too long. Use the short link from the Share button in Maps.", "店名、住所または地図のリンクが長すぎます。マップの「共有」でコピーした短いリンクを使ってください。", "ชื่อร้าน ที่อยู่ หรือลิงก์แผนที่ยาวเกินไป ใช้ลิงก์สั้นจากปุ่ม “แชร์” ในแผนที่", "이름, 주소 또는 지도 링크가 너무 깁니다. 지도의 ‘공유’에서 복사한 짧은 링크를 사용하세요."]
+  "breakfast.too_long": ["店名、地址或地圖連結太長，請縮短。地圖請用「分享」複製的短連結。", "The name, address or map link is too long. Use the short link from the Share button in Maps.", "店名、住所または地図のリンクが長すぎます。マップの「共有」でコピーした短いリンクを使ってください。", "ชื่อร้าน ที่อยู่ หรือลิงก์แผนที่ยาวเกินไป ใช้ลิงก์สั้นจากปุ่ม “แชร์” ในแผนที่", "이름, 주소 또는 지도 링크가 너무 깁니다. 지도의 ‘공유’에서 복사한 짧은 링크를 사용하세요."],
+  "breakfast.all_piers": ["全部", "All", "すべて", "ทั้งหมด", "전체"],
+  "breakfast.bailing": ["百齡碼頭", "Bailing Pier", "百齢桟橋", "ท่าเรือไป่หลิง", "바이링 부두"],
+  "breakfast.dajia": ["大佳", "Dajia", "大佳", "ต้าเจีย", "다자"],
+  "breakfast.pier": ["地點", "Location", "場所", "สถานที่", "장소"],
+  "breakfast.piers": ["適用碼頭（可複選）", "Piers (select any)", "対象の桟橋（複数選択可）", "ท่าเรือ (เลือกได้หลายแห่ง)", "해당 부두 (복수 선택 가능)"],
+  "breakfast.piers_invalid": ["碼頭選項不正確。", "Invalid pier selection.", "桟橋の選択が正しくありません。", "ตัวเลือกท่าเรือไม่ถูกต้อง", "부두 선택이 올바르지 않습니다."],
+  "breakfast.sanjiaodu": ["三腳渡", "Sanjiaodu", "三脚渡", "ซานเจี่ยวตู้", "싼자오두"],
+  "breakfast.unassigned": ["未分類（只在全部出現）", "Unassigned (All only)", "未分類（すべてのみ）", "ยังไม่จัดหมวด (เฉพาะทั้งหมด)", "미분류 (전체에서만 표시)"]
 }

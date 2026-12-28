@@ -426,10 +426,10 @@ assert.deepEqual((await ok('money', 'site_query', { section: 'marquee' })).items
 await ok('plain', 'shared_manage', { action: 'set_marquee', text: '' });
 const shops = async () => (await ok('money', 'site_query', { section: 'breakfast' })).items;
 const before = (await shops()).length;
-const eatery = { name: '合成早餐', address: '合成路1號', map: 'https://maps.app.goo.gl/synthetic', opens_at: '08:30', closed_days: [1] };
+const eatery = { name: '合成早餐', address: '合成路1號', map: 'https://maps.app.goo.gl/synthetic', opens_at: '08:30', closed_days: [1], piers: ['bailing', 'dajia'] };
 assert.equal((await ok('plain', 'shared_manage', { action: 'add_breakfast', fields: eatery })).items.length, before + 1, '沒有任何功能權限的幹部也能改');
 await ok('coach', 'shared_manage', { action: 'update_breakfast', name: '合成早餐', fields: { address: '合成路2號', opens_at: null } });
-assert.deepEqual((await shops()).at(-1), { name: '合成早餐', address: '合成路2號', map: eatery.map, note: '', opens_at: null, closed_days: [1] }, '沒提到的欄位不變');
+assert.deepEqual((await shops()).at(-1), { name: '合成早餐', address: '合成路2號', map: eatery.map, note: '', opens_at: null, closed_days: [1], piers: ['bailing', 'dajia'] }, '沒提到的欄位不變');
 await fails('plain', 'shared_manage', { action: 'add_breakfast', fields: eatery }, 409);
 await fails('plain', 'shared_manage', { action: 'add_breakfast', fields: { name: '沒地圖', address: '合成路' } }, 400);
 await fails('plain', 'shared_manage', { action: 'remove_breakfast', name: '不存在' }, 404);
