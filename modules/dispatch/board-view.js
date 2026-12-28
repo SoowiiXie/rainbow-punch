@@ -18,7 +18,7 @@ async function openBoard(practiceId) {
   if (!practice) throw new Error(t('dispatch.practice_session_not_found_refresh'));
   const { day, members, tags } = await dispatchApi('candidates?date=' + practice.date);
   const last = dispatch.board?.filter;
-  dispatch.board = { practiceId, practiceVersion: practice.version, day, members, tags, boats: dispatch.data.boats.filter(boat => boat.practiceId === practiceId), dirty: new Set(), picked: null, notice: null, sheet: false,
+  dispatch.board = { practiceId, practiceVersion: practice.version, day, members, tags, boats: dispatch.data.boats.filter(boat => boat.practiceId === practiceId), dirty: new Set(), picked: null, notice: null, sheet: false, guest: null,
     // 沒有練習日就沒有意願可篩，預設列出全部。
     filter: { query: '', side: '', response: 'yes', seated: 'no', min: '', max: '', sort: 'serial', ...last, tag: tags.some(tag => tag.id === last?.tag) ? last.tag : '', ...(day ? {} : { response: '' }) } };
   dispatch.editor = null;
@@ -58,10 +58,12 @@ function boardCell(boat, slot) {
   if (!person) return `<div class="board-seat" data-empty ${base} aria-label="${t('dispatch.d_board_slot_name_empty', { d: d(boat.name), board_slot_name: boardSlotName(slot) })}">${['H', 'C'].includes(slot) ? t('common.not_assigned_2') : t('dispatch.empty')}</div>`;
   const member = person.memberId && boardMember(person.memberId);
   const response = member ? member.response ?? 'none' : null;
-  const warn = [boardMismatch(slot, person.preference) && t('dispatch.wrong_side'), !person.memberId && t('dispatch.not_matched')].filter(Boolean);
+  // 沒有對應：有同名隊員才提醒去核對；其餘就是隊外的人，中性標示，不當成警告。
+  const unlinked = !person.memberId && linkOptions(person.name).length;
+  const warn = [boardMismatch(slot, person.preference) && t('dispatch.wrong_side'), unlinked && t('dispatch.not_matched')].filter(Boolean);
   const weight = slot === 'C' ? '' : (person.weight == null || person.weight === '' ? t('dispatch.no_weight') : Number(person.weight) + ' kg') + ' · ' + (paddleLabels[person.preference] || t('common.not_set'));
   return `<div class="board-seat"${person.other ? ' data-other' : ''} draggable="true" ${base}><strong>${d(person.name)}</strong>${weight ? `<small>${weight}</small>` : ''}${member && dispatch.board.tags.length ? boardSeatTag(member) : ''}
-${person.other ? `<span class="seat-other">${t('dispatch.other_boat')}</span> ` : ''}${response && response !== 'yes' ? boardChip(response) : ''}${warn.map(text => `<small class="board-flag">${text}</small>`).join('')}</div>`;
+${person.other ? `<span class="seat-other">${t('dispatch.other_boat')}</span> ` : ''}${!person.memberId && !unlinked ? `<span class="seat-guest">${t('dispatch.not_on_list')}</span> ` : ''}${response && response !== 'yes' ? boardChip(response) : ''}${warn.map(text => `<small class="board-flag">${text}</small>`).join('')}</div>`;
 }
 
 function boardBoat(boat) {
@@ -76,12 +78,13 @@ function boardList() {
   const { members, filter, picked } = dispatch.board;
   const assignments = boardAssignments();
   const list = boardFilter(members, assignments, filter);
+  const guest = `<li><button type="button" class="board-guest-open" data-d="board-guest">＋ ${filter.query && !list.length ? t('dispatch.add_typed_name', { name: d(filter.query) }) : boardCanCreate() ? t('dispatch.add_member') : t('dispatch.not_on_list')}</button></li>`;
   return `<ul${filter.response ? ' data-one-answer' : ''}>${list.map(member => {
     const assigned = assignments.get(member.member_id);
     return `<li><div class="board-member" role="button" tabindex="0" draggable="${member.active}" data-member="${d(member.member_id)}" aria-pressed="${picked?.member === member.member_id}"${assigned?.here ? ' data-seated' : ''}>
 <strong>#${String(member.serial_no ?? '').padStart(3, '0')} ${d(member.nickname || member.name)}</strong> ${boardChip(member.response ?? 'none')}${member.active ? '' : ' <span class="admin-tag">' + t('common.inactive') + '</span>'}
 <small>${member.weight == null ? t('dispatch.no_weight') : member.weight + ' kg'} · ${paddleLabels[member.preference] || t('common.not_set')}${member.note ? ' ' + t('dispatch.note_d', { d: d(member.note) }) : ''}</small>${member.tags?.length ? `<span class="member-tags">${boardTags(member).map(memberTagChip).join('')}</span>` : ''}${assigned ? `<small class="board-assigned">${assigned.texts.map(d).join('<br>')}</small>` : ''}</div></li>`;
-  }).join('') || '<li>' + t('common.no_matching_members') + '</li>'}</ul>`;
+  }).join('') || '<li class="board-none">' + t('common.no_matching_members') + '</li>'}${guest}</ul>`;
 }
 
 // 預設只列出當日參加、尚未排入的人，所以一定要寫出來，避免以為名單少了人。
@@ -102,17 +105,17 @@ function drawBoardList() {
   root.querySelector('[data-board-filter-count]').textContent = applied.length - Number(Boolean(dispatch.board.filter.tag)) || ''; // 標籤在外面看得到，不算進「篩選」
 }
 
-// 尚未對應主檔的人：列出同名建議，逐筆或一次確認；沒有建議的可能是臨時參與者，保留文字即可。
+// 尚未對應主檔、但有同名隊員的人：列出建議，逐筆或一次確認。沒有同名的是隊外的人，不列。
 function boardUnlinked() {
   return dispatch.board.boats.flatMap(boat => [...boat.seats.map(seat => seat.side + seat.row), 'C', 'H'].map(slot => ({ boat, slot, person: boardPerson(boat, slot) })))
-    .filter(item => item.person?.name && !item.person.memberId).map(item => ({ ...item, options: linkOptions(item.person.name) })).filter(item => item.options.length || !['C', 'H'].includes(item.slot));
+    .filter(item => item.person?.name && !item.person.memberId).map(item => ({ ...item, options: linkOptions(item.person.name) })).filter(item => item.options.length);
 }
 function boardLinks() {
   const list = boardUnlinked();
   if (!list.length) return '';
   const ready = list.filter(item => item.options.length === 1);
   return `<details class="board-links" open><summary>${t('dispatch.count_person_isnt_matched_member_record_2', { count: list.length })}</summary><p>${t('dispatch.people_who_arent_matched_cant_see')}</p>
-<ul>${list.map(({ boat, slot, person, options }) => `<li>${d(boat.name)} ${boardSlotName(slot)}「${d(person.name)}」${options.length ? options.map(item => `<button type="button" class="subtle" data-d="board-link" data-boat="${boat.id}" data-slot="${slot}" data-id="${d(item.id)}">${t('dispatch.d', { d: d(item.label) })}</button>`).join('') : '<small>' + t('dispatch.no_member_has_name') + '</small>'}</li>`).join('')}</ul>
+<ul>${list.map(({ boat, slot, person, options }) => `<li>${d(boat.name)} ${boardSlotName(slot)}「${d(person.name)}」${options.map(item => `<button type="button" class="subtle" data-d="board-link" data-boat="${boat.id}" data-slot="${slot}" data-id="${d(item.id)}">${t('dispatch.d', { d: d(item.label) })}</button>`).join('')}</li>`).join('')}</ul>
 ${ready.length > 1 ? `<button type="button" class="subtle" data-d="board-link-all">${t('dispatch.all_count_unique_suggestions_above_right', { count: ready.length })}</button>` : ''}</details>`;
 }
 
@@ -130,9 +133,9 @@ function boardBar() {
   const open = `<button type="button" class="subtle board-open" data-d="board-list" aria-controls="board-members">${t('dispatch.members')}</button>`;
   if (!picked && boardDirty()) return `<div class="section-head"><strong>${t('dispatch.not_saved')}</strong><div class="admin-actions">${open}${boardSaveButton()}</div></div>`; // 改完座位時人在船次那邊，不用捲回最上面儲存
   if (!picked) return `<div class="section-head"><p><span class="board-wide">${t('dispatch.drag_members_seats_on_phone_tap')}</span><span class="board-narrow">${t('dispatch.tap_empty_seat_to_open_members')}</span></p>${open}</div>`;
-  const person = picked.member ? boardMemberPerson(boardMember(picked.member)) : boardPerson(boats.find(boat => boat.id === picked.boat), picked.slot);
+  const person = picked.guest ?? (picked.member ? boardMemberPerson(boardMember(picked.member)) : boardPerson(boats.find(boat => boat.id === picked.boat), picked.slot));
   return `<p>${person ? (picked.slot ? t('dispatch.name_selected_tap_seat_tapping_occupied', { name: d(person.name) }) : t('dispatch.name_selected_tap_seat', { name: d(person.name) })) : t('dispatch.empty_seat_board_slot_name_selected_tap_member', { board_slot_name: boardSlotName(picked.slot) })}</p>
-<div class="admin-actions">${person && picked.slot ? '<button type="button" class="subtle" data-d="board-remove">' + t('dispatch.remove_from_boat') + '</button>' : ''}${person && /^[LR]/.test(picked.slot ?? '') ? `<button type="button" class="subtle" data-d="board-other">${person.other ? t('dispatch.unmark_other_boat') : t('dispatch.mark_other_boat')}</button>` : ''}${open}<button type="button" class="subtle" data-d="board-unpick">${t('dispatch.cancel_selection')}</button></div>`;
+<div class="admin-actions">${person && picked.slot ? '<button type="button" class="subtle" data-d="board-remove">' + t('dispatch.remove_from_boat') + '</button>' : ''}${person && picked.slot && !person.memberId ? `<button type="button" class="subtle" data-d="board-guest-edit">${t('dispatch.edit_seat_name')}</button>` : ''}${person && /^[LR]/.test(picked.slot ?? '') ? `<button type="button" class="subtle" data-d="board-other">${person.other ? t('dispatch.unmark_other_boat') : t('dispatch.mark_other_boat')}</button>` : ''}${open}<button type="button" class="subtle" data-d="board-unpick">${t('dispatch.cancel_selection')}</button></div>`;
 }
 
 const boardSaveButton = () => `<button type="button" data-d="board-save">${t('dispatch.save_lineup')}</button>`;
@@ -150,7 +153,10 @@ ${boats.length ? '' : '<p>' + t('dispatch.session_has_no_boats_yet_close') + '</
 <div class="board-find"><input type="search" name="board-query" value="${d(filter.query)}" aria-label="${t('dispatch.search')}" placeholder="${t('dispatch.nickname_number')}" autocomplete="off"><button type="button" class="subtle" data-d="board-filters" aria-expanded="false" aria-controls="board-filters">${t('dispatch.filter')} <span data-board-filter-count></span></button></div>
 <div class="board-filters" id="board-filters" hidden>${choose('response', t('dispatch.answer_for_day'), [['', t('common.all')], ['yes', t('common.going')], ['maybe', t('common.maybe')], ['no', t('common.not_going')], ['none', t('common.no_answer')]])}${choose('seated', t('dispatch.seat_in_session'), [['', t('common.all')], ['no', t('dispatch.not_seated')], ['yes', t('dispatch.seated')]])}
 ${choose('side', t('dispatch.side'), [['', t('common.all')], ['left', t('dispatch.left_left_right')], ['right', t('dispatch.right_right_left')], ['both', t('common.either')], ['unset', t('common.not_set')]])}${choose('sort', t('common.order'), [['serial', t('common.no')], ['weight', t('dispatch.heaviest_first')]])}
-<label>${t('dispatch.min_weight')}<input name="board-min" inputmode="decimal" value="${d(filter.min)}" placeholder="kg"></label><label>${t('dispatch.max_weight')}<input name="board-max" inputmode="decimal" value="${d(filter.max)}" placeholder="kg"></label></div><div class="board-count">${tags.length ? `<select name="board-tag" aria-label="${t('members.tags')}">${[['', t('dispatch.all_tags')], ...tags.map(tag => [tag.id, tag.name])].map(([value, text]) => option(value, text, filter.tag === value)).join('')}</select>` : ''}<button type="button" class="subtle" data-d="board-show-all">${t('dispatch.show_everyone')}</button><p data-board-count></p></div><div class="board-list" data-board-list data-drop-out></div>
+<label>${t('dispatch.min_weight')}<input name="board-min" inputmode="decimal" value="${d(filter.min)}" placeholder="kg"></label><label>${t('dispatch.max_weight')}<input name="board-max" inputmode="decimal" value="${d(filter.max)}" placeholder="kg"></label></div><div class="board-count">${tags.length ? `<select name="board-tag" aria-label="${t('members.tags')}">${[['', t('dispatch.all_tags')], ...tags.map(tag => [tag.id, tag.name])].map(([value, text]) => option(value, text, filter.tag === value)).join('')}</select>` : ''}<button type="button" class="subtle" data-d="board-show-all">${t('dispatch.show_everyone')}</button><p data-board-count></p></div>
+<form class="admin-form board-guest" data-d-form="board-guest" hidden><div class="board-guest-head"><p data-guest-intro><strong>${boardCanCreate() ? t('dispatch.add_member') : t('dispatch.not_on_list')}</strong> <small>${boardCanCreate() ? t('dispatch.add_member_hint') : t('dispatch.ask_staff_to_add_member')}</small></p><button type="button" class="subtle" data-d="board-guest-cancel">${t('common.cancel')}</button></div><label>${t('members.nickname')}<input name="guestName" maxlength="100" required autocomplete="off"></label><div data-guest-similar></div>
+<div class="form-pair" data-guest-paddler><label>${t('dispatch.weight_optional')}<input name="guestWeight" inputmode="decimal" pattern="[0-9]{1,3}([.][0-9]{1,3})?" placeholder="kg" autocomplete="off"></label>${preferenceSelect('', 'guestPreference', t('dispatch.side_optional'))}</div>
+<div class="admin-actions"><span data-guest-actions></span><button type="button" data-d="board-guest-once" data-guest-once>${t('dispatch.only_this_time')}<small>${t('dispatch.no_attendance_or_fees')}</small></button></div></form><div class="board-list" data-board-list data-drop-out></div>
 <div class="board-sheet-foot"><div data-board-status data-inline-status role="status"></div></div></div>
 <div class="board-boats" data-board-boats></div></div><div class="board-bar" aria-live="polite"><div data-board-status data-inline-status role="status"></div><div data-board-bar></div></div></section>`;
 }
@@ -167,13 +173,117 @@ function drawBoard() {
   root.querySelector('[data-board-links]').innerHTML = boardLinks();
   root.querySelector('[data-board-bar]').innerHTML = boardBar();
   const seat = boardTargetSeat();
-  root.querySelector('[data-board-target]').innerHTML = seat ? `<span>${d(seat.boat.name)}</span>` + t('dispatch.seating_slot', { slot: `<strong>${boardSlotName(seat.slot)}</strong>` }) : t('dispatch.tap_member_then_seat');
+  drawBoardGuest(root, seat);
+  root.querySelector('[data-board-target]').innerHTML = dispatch.board.guest?.edit ? `<span>${d(dispatch.board.boats.find(boat => boat.id === dispatch.board.guest.edit.boat).name)}</span>` + t('dispatch.editing_slot', { slot: `<strong>${boardSlotName(dispatch.board.guest.edit.slot)}</strong>` }) : seat ? `<span>${d(seat.boat.name)}</span>` + t('dispatch.seating_slot', { slot: `<strong>${boardSlotName(seat.slot)}</strong>` }) : t('dispatch.tap_member_then_seat');
   root.querySelector('[data-board-sheet-save]').innerHTML = boardDirty() ? boardSaveButton() : '';
   for (const button of root.querySelectorAll('[data-d="board-save"]')) button.disabled = !boardDirty();
   const { notice } = dispatch.board;
   for (const status of root.querySelectorAll('[data-board-status]')) inlineStatus(status, notice?.text ?? '', notice?.tone);
   root.toggleAttribute('data-sheet', sheet);
   if (top !== null && boardCompact()) boardSteady(boats, top);
+}
+
+// 名單上找不到人：表單取代名單的位置，還沒儲存的座位不動。欄位只在打開時填一次，中途換座位也不會清掉打好的字。
+// 主要是「新增並排入」（建立隊員資料，之後才算得到出席和費用）；「只排這一次」只存名字，memberId 為 null。
+const boardCanCreate = () => can('member_management');
+function drawBoardGuest(root, seat) {
+  const { guest } = dispatch.board, slot = guest?.edit?.slot ?? seat?.slot, form = root.querySelector('.board-guest');
+  root.querySelector('.board-members').toggleAttribute('data-guest', Boolean(guest));
+  form.hidden = !guest;
+  if (!guest) return;
+  form.querySelector('[data-guest-paddler]').hidden = slot === 'C'; // 教練不用填體重和槳側
+  for (const field of form.querySelectorAll('[data-guest-paddler] :is(input,select)')) field.disabled = slot === 'C';
+  form.querySelector('[data-guest-intro]').hidden = Boolean(guest.edit);
+  const similar = guest.edit || !boardCanCreate() ? [] : boardSimilar(dispatch.data.members, form.elements.guestName.value);
+  form.querySelector('[data-guest-similar]').innerHTML = similar.length ? `<p role="status">${guest.warned === form.elements.guestName.value.trim() ? t('dispatch.similar_members_check') : t('dispatch.similar_members')}</p><div class="admin-actions">${similar.map(member => `<button type="button" class="subtle" data-d="board-guest-use" data-id="${d(member.id)}" ${member.active ? '' : 'disabled'}>${d(memberCaption(member))}</button>`).join('')}</div>` : '';
+  const place = slot ? punct.pipe + boardSlotName(slot) : '';
+  form.querySelector('[data-guest-actions]').innerHTML = guest.edit ? `<button>${t('dispatch.update_seat')}</button>`
+    : boardCanCreate() ? `<button ${guest.busy ? 'disabled' : ''}>${guest.busy ? t('dispatch.adding_member') : similar.length && guest.warned === form.elements.guestName.value.trim() ? t('dispatch.none_of_them_add') : t('dispatch.add_member_and_seat') + place}</button>`
+    : '';
+  form.querySelector('[data-guest-once]').hidden = Boolean(guest.edit);
+  form.querySelector('[data-guest-once]').classList.toggle('subtle', boardCanCreate());
+  form.querySelector('[data-guest-once]').disabled = Boolean(guest.busy);
+}
+function boardOpenGuest(edit = null) {
+  const { board } = dispatch, form = boardRoot().querySelector('.board-guest');
+  const person = edit && boardPerson(board.boats.find(boat => boat.id === edit.boat), edit.slot);
+  board.guest = { edit, warned: null, busy: false };
+  board.notice = null;
+  form.elements.guestName.value = person?.name ?? board.filter.query;
+  form.elements.guestWeight.value = person?.weight ?? '';
+  form.elements.guestPreference.value = person?.preference ?? '';
+  if (boardCompact()) board.sheet = true;
+  drawBoard();
+  form.scrollTop = 0;
+  form.elements.guestName.focus({ preventScroll: true });
+}
+function boardGuestNotice(text) { dispatch.board.notice = { text, tone: 'warning' }; drawBoard(); }
+// 有選座位就排進去；沒有就先選好這個人，等人點座位。
+function boardGuestPlace(source) {
+  const { board } = dispatch, seat = boardTargetSeat();
+  if (seat) return boardPlace(source, { boat: seat.boat.id, slot: seat.slot });
+  Object.assign(board, { picked: source, guest: null, sheet: false, notice: null });
+  board.filter.query = boardRoot().querySelector('[name="board-query"]').value = '';
+  drawBoard();
+  boardRoot().querySelector('[data-board-boats] [data-slot]')?.focus({ preventScroll: true });
+}
+async function boardCreateMember({ name, weight, preference }) {
+  const { board } = dispatch, form = boardRoot().querySelector('.board-guest');
+  if (boardSimilar(dispatch.data.members, name).length && board.guest.warned !== name) {
+    board.guest.warned = name;
+    board.notice = null;
+    drawBoard();
+    form.querySelector('[data-guest-actions] button')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  board.guest.busy = true;
+  board.notice = null;
+  drawBoard();
+  let id;
+  try { ({ id } = await dispatchApi('member', { name: '', nickname: name, weight, preference, active: true })); }
+  catch (error) {
+    if (dispatch.board !== board || !board.guest) return;
+    board.guest.busy = false;
+    boardGuestNotice((error.status ? error.message : t('dispatch.cant_connect_right_now_try_again')) + ' ' + t('dispatch.member_not_added_retry'));
+    if (error.status === 401) await showDispatchError(error);
+    return;
+  }
+  // 隊員已經建好。只更新名單，座位上的人（含體重）照畫面現在的內容，不重新載入排船板。
+  let member = { member_id: id, serial_no: null, name: '', nickname: name, weight, preference, active: true, response: null, note: '', tags: [] };
+  try {
+    const fresh = await dispatchApi('candidates?date=' + boardPractice().date);
+    member = fresh.members.find(item => item.member_id === id) ?? member;
+    Object.assign(board, { members: fresh.members, tags: fresh.tags });
+  } catch { /* 名單晚點再更新，先用剛填的內容 */ }
+  if (!board.members.some(item => item.member_id === id)) board.members = [...board.members, member];
+  dispatch.data.members.push({ id, serial_no: member.serial_no, name: '', nickname: name, weight, preference, active: true });
+  if (dispatch.board !== board) return;
+  if (board.guest) board.guest = null;
+  boardGuestPlace({ member: id });
+  board.notice = { text: t('dispatch.member_added_seat_unsaved', { name }), tone: 'success' };
+  drawBoard();
+}
+// 回傳 true 表示已處理。
+function boardGuestSubmit(event, once = false) {
+  const form = event.target.closest?.('.board-guest');
+  if (!form) return false;
+  event.preventDefault();
+  const { board } = dispatch, { elements } = form, { edit, busy } = board.guest;
+  if (busy || !form.reportValidity()) return true;
+  const name = elements.guestName.value.trim(), coach = elements.guestWeight.disabled, weight = coach ? '' : elements.guestWeight.value.trim();
+  if (!name) return true;
+  const typed = { name, memberId: null, weight: weight ? Number(weight) : null, preference: coach ? '' : elements.guestPreference.value };
+  if (edit) {
+    const boats = board.boats.map(boat => boat.id === edit.boat ? boardSet(boat, edit.slot, { ...boardPerson(boat, edit.slot), ...typed }) : boat);
+    const error = boardConflict(boats, boardOthers().filter(boat => boardOverlap(boat.practice, boardPractice())));
+    if (error) { boardGuestNotice(error); return true; }
+    Object.assign(board, { guest: null, sheet: false });
+    boardApply(boats);
+    drawBoard();
+    boardFocus(edit);
+  } else if (once || !boardCanCreate()) boardGuestPlace({ guest: { ...typed, other: false, notes: '' } });
+  else void boardCreateMember(typed);
+  return true;
 }
 
 // 上方的提醒增減、名單收起時頁面變短，都不能讓眼前的座位跑掉。
@@ -207,7 +317,7 @@ function boardOpenList() {
 function boardCloseList() {
   const { board } = dispatch;
   const seat = boardTargetSeat();
-  Object.assign(board, { sheet: false, notice: null, picked: seat ? null : board.picked });
+  Object.assign(board, { sheet: false, notice: null, guest: null, picked: seat ? null : board.picked });
   drawBoard();
   if (seat) boardFocus({ boat: seat.boat.id, slot: seat.slot });
   else boardRoot().querySelector('[data-d="board-list"]')?.focus({ preventScroll: true });
@@ -226,11 +336,12 @@ function boardPlace(source, target) {
   const { board } = dispatch;
   const practice = boardPractice();
   const result = boardMove({ boats: board.boats, members: board.members, others: boardOthers().filter(boat => boardOverlap(boat.practice, practice)) }, source, target);
-  const onward = board.sheet && boardCompact() && source.member && target; // 名單開著：排完接著下一個空位，排不進去就留在原位換人
-  if (result.error) Object.assign(board, { notice: { text: result.error, tone: 'warning' }, picked: onward ? target : null });
-  else boardApply(result.boats);
+  const onward = board.sheet && boardCompact() && (source.member || source.guest) && target; // 名單開著：排完接著下一個空位，排不進去就留在原位換人
+  if (result.error) Object.assign(board, { notice: { text: result.error, tone: 'warning' }, picked: onward || source.guest ? target : null });
+  else { boardApply(result.boats); if (board.guest || source.guest) board.filter.query = boardRoot().querySelector('[name="board-query"]').value = ''; board.guest = null; }
   if (!onward) { drawBoard(); if (target) boardFocus(target); return; }
   const index = [...boardRoot().querySelectorAll('[data-board-list] [data-member]')].findIndex(item => item.dataset.member === source.member);
+  if (result.error && source.guest) { drawBoard(); return; } // 名字重複等原因：留在表單讓他改
   if (!result.error) {
     const boat = board.boats.find(item => item.id === target.boat);
     const slot = boardNextSeat(boat, target.slot);
@@ -253,7 +364,7 @@ function boardPick(element) {
   const sheet = board.sheet && boardCompact();
   const occupied = place => Boolean(place.slot && boardPerson(board.boats.find(boat => boat.id === place.boat), place.slot));
   if (picked && picked.member === item.member && picked.boat === item.boat && picked.slot === item.slot) board.picked = null;
-  else if (picked && item.slot && (picked.member || occupied(picked))) return boardPlace(picked, item);
+  else if (picked && item.slot && (picked.member || picked.guest || occupied(picked))) return boardPlace(picked, item);
   else if (picked?.slot && !occupied(picked) && (item.member || occupied(item) && !sheet)) return boardPlace(item, picked);
   else board.picked = item;
   board.notice = null;
@@ -304,6 +415,11 @@ async function boardAction(action, button) {
   }
   else if (action === 'board-unpick') { board.picked = null; drawBoard(); }
   else if (action === 'board-remove') boardPlace(board.picked, null);
+  else if (action === 'board-guest') boardOpenGuest();
+  else if (action === 'board-guest-once') boardGuestSubmit({ target: button, preventDefault() {} }, true);
+  else if (action === 'board-guest-use') boardGuestPlace({ member: button.dataset.id });
+  else if (action === 'board-guest-edit') boardOpenGuest(board.picked);
+  else if (action === 'board-guest-cancel') { const { edit } = board.guest; Object.assign(board, { guest: null, notice: null, sheet: board.sheet && !edit }); drawBoard(); if (edit) boardFocus(edit); else boardRoot().querySelector('[data-d="board-guest"]')?.focus({ preventScroll: true }); }
   else if (action === 'board-other') {
     // 他船註記跟著座位上的人走（boardMove() 連同整筆資料搬動）；標完仍選著他，看得到結果也能改回來。
     const { picked } = board;
@@ -356,6 +472,7 @@ function boardKeydown(event) {
   boardPick(event.target);
 }
 function boardFilterChange(event) {
+  if (event.target.name === 'guestName' && event.type === 'input' && dispatch.board?.guest) { drawBoardGuest(boardRoot(), boardTargetSeat()); return true; } // 邊打邊列出很像的人
   const name = event.target.name?.match(/^board-(\w+)$/)?.[1];
   if (!name || !dispatch.board) return false;
   const value = event.target.value.trim();

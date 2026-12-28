@@ -211,8 +211,8 @@ function publishForm(ids) {
   const list = dispatch.data.boats.filter(boat => ids.includes(boat.id) || boat.snapshotId && boat.changed && dates.has(day(boat.practiceId).date))
     .sort((a, b) => practiceCaption(day(a.practiceId)).localeCompare(practiceCaption(day(b.practiceId))));
   const row = boat => {
-    const missing = boat.seats.filter(seat => !seat.memberId).length;
-    const notes = [boatStatus(boat), day(boat.practiceId).cancelled && t('dispatch.days_practice_cancelled_so_cant_published'), missing && t('dispatch.missing_person_isnt_matched_member_record', { missing })].filter(Boolean);
+    const missing = boat.links.length, guests = boat.seats.filter(seat => !seat.memberId && !boat.links.some(link => link.slot === seat.side + seat.row)).length;
+    const notes = [boatStatus(boat), day(boat.practiceId).cancelled && t('dispatch.days_practice_cancelled_so_cant_published'), missing && t('dispatch.missing_person_isnt_matched_member_record', { missing }), guests && t('dispatch.count_not_on_list', { count: guests })].filter(Boolean);
     return `<li>${`<label class="check"><input type="checkbox" name="publishBoat" value="${boat.id}" ${boat.snapshotId && boat.visible && !boat.changed ? '' : 'checked'}>${d(boat.name)}</label>`}<small>${d(practiceCaption(day(boat.practiceId)))}<br>${notes.join('<br>')}</small></li>`;
   };
   return `<section class="admin-card"><h2>${t('common.publish_boats')}</h2><p>${t('dispatch.whole_boat_published_at_once_only')}</p>
@@ -658,6 +658,7 @@ async function dispatchClick(event) {
 }
 
 async function dispatchSubmit(event) {
+  if (boardGuestSubmit(event)) return;
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.dataset.dForm) return;
   event.preventDefault();

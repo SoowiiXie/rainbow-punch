@@ -294,7 +294,7 @@ assert.equal((await mine('outsider'))[0].name, 'MCP船');
 await call('dispatch', admin + 'export').then(data => assert.equal(data.namesPublic, undefined));
 
 // ---- 排船板的資料操作 ----
-const board = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardNextSeat, boardFind, boardFilter, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
+const board = vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + '\n({ boardMove, boardSimilar, boardNextSeat, boardFind, boardFilter, boardRefresh, boardConflict, boardPerson, boardMismatch });', {});
 const plain = value => JSON.parse(JSON.stringify(value));
 const members = [1, 2, 3, 4, 5, 9].map(n => ({ member_id: 'm' + n, serial_no: n, nickname: names[n], name: '', weight: n === 5 ? null : 60 + n, preference: ['', 'L', 'R', 'both', 'L>R', 'R>L'][n] ?? '', active: n !== 9, response: { 1: 'yes', 2: 'no', 3: 'maybe' }[n] ?? null }));
 const boatOf = (id, seats = []) => ({ id, name: id, rows: 3, coach: '', coachId: null, helm: '', helmId: null, helmWeight: null, helmPreference: '', seats });
@@ -343,6 +343,62 @@ assert.deepEqual(plain(board.boardFilter([{ member_id: 'a', serial_no: 1, tags: 
   const moved = step({ boat: 'P', slot: 'L1' }, { boat: 'Q', slot: 'R3' }), swapped = step({ boat: 'P', slot: 'L1' }, { boat: 'P', slot: 'R1' });
   assert.deepEqual([at(moved, 'Q', 'R3'), at(moved, 'P', 'L1')], [['甲', true, '備註甲'], null]);
   assert.deepEqual([at(swapped, 'P', 'R1'), at(swapped, 'P', 'L1')], [['甲', true, '備註甲'], ['乙', false, '備註乙']]);
+}
+{
+  // 不在名單上的人：只有文字，沿用同一套檢查；能移動、對調、移出，不會變成隊員。
+  const guest = { name: '隊外小明', memberId: null, weight: 70, preference: 'R', other: false, notes: '' };
+  const place = (boats, source, target, others = []) => board.boardMove({ boats, members: [], others }, source, target);
+  const empty = [{ id: 'G', rows: 3, seats: [] }];
+  const seated = place(empty, { guest }, { boat: 'G', slot: 'R1' }).boats;
+  assert.deepEqual(plain(seated[0].seats), [{ side: 'R', row: 1, name: '隊外小明', memberId: null, weight: 70, preference: 'R', other: false, notes: '' }]);
+  assert.match(place(seated, { guest: { ...guest, name: ' 隊外小明 ' } }, { boat: 'G', slot: 'L1' }).error, /隊外小明/, '同一個名字不能排兩個位置');
+  assert.match(place(seated, { guest: { ...guest, name: '別人' } }, { boat: 'G', slot: 'R1' }).error, /隊外小明/, '有人的位子不會被蓋掉');
+  assert.match(place(empty, { guest }, { boat: 'G', slot: 'L1' }, seated).error, /隊外小明/, '重疊時段的別艘船也擋');
+  assert.deepEqual(plain(board.boardPerson(place(seated, { boat: 'G', slot: 'R1' }, { boat: 'G', slot: 'H' }).boats[0], 'H')), { name: '隊外小明', memberId: null, weight: 70, preference: 'R', other: false, notes: '' });
+  assert.equal(board.boardPerson(place(empty, { guest: { ...guest, weight: null, preference: '' } }, { boat: 'G', slot: 'C' }).boats[0], 'C').name, '隊外小明');
+  assert.deepEqual(plain(place(seated, { boat: 'G', slot: 'R1' }, null).boats[0].seats), []);
+}
+{
+  // 新增隊員前先列出可能是同一個人的，停用的也列；兩個字只差一個字的不算像，否則到處都是。
+  const people = [{ id: '1', nickname: '阿水', name: '王小明', active: true }, { id: '2', nickname: '小丁丁', name: '', active: false }, { id: '3', nickname: 'Alvin', name: '', active: true }, { id: '4', nickname: '阿海', name: '', active: true }];
+  const like = typed => plain(board.boardSimilar(people, typed)).map(member => member.id);
+  assert.deepEqual([like('阿水'), like(' 阿 水'), like('阿水水'), like('王小明'), like('小丁'), like('alvim'), like('ALVIN'), like('阿山'), like('陳大文'), like('')], [['1'], ['1'], ['1'], ['1'], ['2'], ['3'], ['3'], [], [], []]);
+}
+{
+  // 排船板直接新增隊員：座位不動、失敗可重試、很像的先問、沒有權限只能只排這一次。
+  const elements = { guestName: { value: '' }, guestWeight: { value: '', disabled: false }, guestPreference: { value: '' } };
+  const any = new Proxy(() => {}, { get: (target, key) => key === Symbol.toPrimitive ? () => '' : ['value', 'innerHTML', 'textContent'].includes(key) ? '' : key === 'length' ? 0 : key === Symbol.iterator ? [][Symbol.iterator].bind([]) : any, set: () => true, apply: () => any });
+  const form = { elements, closest: () => form, reportValidity: () => true, querySelector: () => null };
+  const page = { querySelector: selector => selector === '.board-guest' ? form : any, querySelectorAll: () => [] };
+  const posts = [];
+  let allowed = true, offline = false;
+  const seat = { side: 'L', row: 1, name: '甲', memberId: 'm1', weight: 61, preference: 'L', other: true, notes: '原本的備註' };
+  const members = [{ member_id: 'm1', nickname: '甲', name: '', weight: 88, preference: 'R', active: true }];
+  const context = vm.createContext({ document: { querySelector: selector => selector === '[data-board]' ? page : null, addEventListener() {} }, window: { addEventListener() {} }, matchMedia: () => ({ matches: false }), CSS: { escape: String }, console,
+    can: () => allowed, d: String, memberCaption: String, memberTagChip: String, linkOptions: () => [],
+    dispatchApi: async (path, body) => { posts.push([path, body && JSON.parse(JSON.stringify(body))]); if (offline) throw Object.assign(new Error('暱稱不合規定'), { status: 400 }); return path === 'member' ? { id: 'new1' } : { members: [...members, { member_id: 'new1', serial_no: 9, nickname: elements.guestName.value, name: '', weight: 70, preference: 'R', active: true }], tags: [] }; },
+    dispatch: { data: { practices: [{ id: 'p', date: '2027-01-16', starts: '09:00', ends: '10:30' }], boats: [], members: [{ id: 'm1', nickname: '甲甲', name: '', active: true }] } } });
+  const source = browserI18n() + readFileSync(new URL('modules/dispatch/board.js', root), 'utf8') + readFileSync(new URL('modules/dispatch/board-view.js', root), 'utf8') + '\ndrawBoard = () => {}; boardFocus; ({ boardGuestSubmit });';
+  const { boardGuestSubmit } = vm.runInContext(source, context);
+  const { dispatch } = context;
+  const reset = picked => { dispatch.board = { practiceId: 'p', members: [...members], tags: [], boats: [{ id: 'B', name: '船', rows: 3, seats: [{ ...seat }], helm: '', coach: '' }], dirty: new Set(['B']), picked, notice: null, sheet: false, guest: { edit: null, warned: null, busy: false }, filter: { query: '' } }; posts.length = 0; };
+  const fill = (name, weight = '', preference = '') => { elements.guestName.value = name; elements.guestWeight.value = weight; elements.guestPreference.value = preference; };
+  const submit = async once => { boardGuestSubmit({ target: form, preventDefault() {} }, once); for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
+  const seats = () => plain(dispatch.board.boats[0].seats);
+  reset({ boat: 'B', slot: 'R2' }); fill('小新', '70', 'R');
+  offline = true; await submit();
+  assert.deepEqual([seats(), dispatch.board.guest?.busy, elements.guestName.value, dispatch.board.picked.slot], [[seat], false, '小新', 'R2'], '新增失敗：座位、填的內容和選的位子都還在');
+  assert.match(dispatch.board.notice.text, /暱稱不合規定.*可以再按一次/);
+  offline = false; await submit();
+  assert.deepEqual(posts.at(-2), ['member', { name: '', nickname: '小新', weight: 70, preference: 'R', active: true }]);
+  assert.deepEqual(seats(), [seat, { side: 'R', row: 2, name: '小新', memberId: 'new1', weight: 70, preference: 'R', other: false, notes: '' }], '重試成功後排入；原本座位的體重、槳側、他船與備註都不變');
+  assert.deepEqual([[...dispatch.board.dirty], dispatch.board.guest, /隊員資料已經存好.*儲存排船/.test(dispatch.board.notice.text)], [['B'], null, true]);
+  reset({ boat: 'B', slot: 'R2' }); fill('甲甲'); await submit();
+  assert.deepEqual([posts.length, dispatch.board.guest.warned, seats()], [0, '甲甲', [seat]], '暱稱重複先提示，不送出');
+  await submit(); assert.equal(posts[0][0], 'member', '確認不是同一個人後再按一次才新增');
+  reset(null); fill('小晴'); await submit(); assert.deepEqual([plain(dispatch.board.picked), seats()], [{ member: 'new1' }, [seat]], '沒選座位時先選好這個人');
+  reset({ boat: 'B', slot: 'L2' }); fill('支援'); await submit(true); assert.deepEqual([posts.length, seats().at(-1).memberId, seats().at(-1).name], [0, null, '支援'], '只排這一次不建立隊員');
+  allowed = false; reset({ boat: 'B', slot: 'L3' }); fill('路人'); await submit(); assert.deepEqual([posts.length, seats().at(-1).memberId], [0, null], '沒有隊員管理權限不能新增');
 }
 assert.equal(board.boardMismatch('L1', 'R>L'), true);
 assert.equal(board.boardPerson(board.boardRefresh(list, members.map(member => ({ ...member, weight: 80 })))[1], 'L1').weight, 80);

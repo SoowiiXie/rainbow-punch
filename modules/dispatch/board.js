@@ -48,7 +48,7 @@ function boardFind(boats, memberId) {
   return null;
 }
 
-// source：{ member } 名單中的隊員，或 { boat, slot }；target：{ boat, slot }，null 為移出船次。
+// source：{ member } 名單中的隊員、{ guest } 不在名單上的人（只有文字，memberId 為 null），或 { boat, slot }；target：{ boat, slot }，null 為移出船次。
 // 有人的座位互換；從名單拖到有人的座位則拒絕，避免不小心把人換掉。回傳 { boats } 或 { error }。
 function boardMove({ boats, members, others = [] }, source, target) {
   const at = place => boats.find(boat => boat.id === place.boat);
@@ -57,9 +57,9 @@ function boardMove({ boats, members, others = [] }, source, target) {
   if (source.member && target?.slot !== 'C') from = boardFind(boats, source.member) ?? source;
   if (from.slot && target && from.boat === target.boat && from.slot === target.slot) return { boats };
   const master = id => members.find(member => member.member_id === id);
-  const person = from.slot ? boardPerson(at(from), from.slot) : boardMemberPerson(master(from.member));
+  const person = from.slot ? boardPerson(at(from), from.slot) : source.guest ?? boardMemberPerson(master(from.member));
   if (!person) return { error: t('dispatch.theres_no_one_in_seat') };
-  if (!from.slot && !master(from.member).active) return { error: t('dispatch.name_inactive_cant_newly_seated', { name: person.name }) };
+  if (!from.slot && !source.guest && !master(from.member).active) return { error: t('dispatch.name_inactive_cant_newly_seated', { name: person.name }) };
   const existing = target && boardPerson(at(target), target.slot);
   if (existing && !from.slot) return { error: t('dispatch.board_slot_name_already_has_name_move_them', { board_slot_name: boardSlotName(target.slot), name: existing.name }) };
   if (target && /^[LR]/.test(target.slot) && Number(target.slot.slice(1)) > at(target).rows) return { error: t('dispatch.boat_doesnt_have_seat') };
@@ -81,6 +81,21 @@ function boardRefresh(boats, members) {
     const next = { ...boat, seats: boat.seats.map(latest) };
     return boat.helmId ? boardSet(next, 'H', latest(boardPerson(boat, 'H'))) : next;
   });
+}
+
+// 新增隊員前先找可能是同一個人的：名字相同、一個包含另一個，或三個字以上只差一個字。停用的也列，以前的隊員常在裡面。
+const boardOneOff = (a, b) => {
+  if (Math.min(a.length, b.length) < 3 || Math.abs(a.length - b.length) > 1) return false;
+  let start = 0, end = 0;
+  while (start < Math.min(a.length, b.length) && a[start] === b[start]) start++;
+  while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end)) end++;
+  return Math.max(a.length, b.length) - start - end <= 1;
+};
+function boardSimilar(members, typed) {
+  const key = boardKey(typed).replace(/\s/g, '');
+  if (!key) return [];
+  const score = member => Math.min(...[member.nickname, member.name].map(value => boardKey(value).replace(/\s/g, '')).filter(Boolean).map(value => value === key ? 0 : Math.min(key.length, value.length) >= 2 && (value.includes(key) || key.includes(value)) ? 1 : boardOneOff(value, key) ? 2 : 9), 9);
+  return members.map(member => ({ member, rank: score(member) })).filter(item => item.rank < 9).sort((a, b) => a.rank - b.rank || Number(b.member.active) - Number(a.member.active)).filter((item, index, all) => all[0].rank > 1 || item.rank < 2).slice(0, 4).map(item => item.member); // 有相同或包含的，就不列只差一個字的
 }
 
 // 名單篩選。assignments：Map(隊員 id → 當日位置)。side：left／right 為偏好該側，both、unset。
