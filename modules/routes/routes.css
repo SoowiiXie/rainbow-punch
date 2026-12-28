@@ -6,7 +6,8 @@
 /* 列表 */
 .routes-season{position:relative;display:grid;gap:.15rem;overflow:hidden;padding:1.3rem 1.3rem 1.5rem;border-radius:1rem;background:var(--deep);color:#fff}
 .routes-season svg{position:absolute;inset:0;width:100%;height:100%}.routes-season path{fill:none;stroke:#2c6f99;stroke-width:26;stroke-linecap:round;opacity:.55}
-.routes-season>:not(svg){position:relative}.routes-season dl{display:flex;flex-wrap:wrap;gap:.6rem 2.2rem;margin:0 0 .3rem}.routes-season dt{color:#dce8f2}.routes-season dd{margin:0}.routes-season strong{font-size:2.7rem;line-height:1.1;font-variant-numeric:tabular-nums}.routes-season small{color:#dce8f2}
+.routes-season>:not(svg){position:relative}.routes-season dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem 1rem;max-width:27rem;margin:0 0 .3rem}.routes-season dt{color:#dce8f2}.routes-season dd{margin:0;white-space:nowrap}.routes-season strong{font-size:clamp(1.65rem,8.5vw,2.7rem);line-height:1.1;font-variant-numeric:tabular-nums}.routes-season small{color:#dce8f2}
+.routes-season .routes-team{margin:.7rem 0 .1rem;padding-top:.8rem;border-top:1px solid #ffffff3d}.routes-season .routes-team strong{font-size:1.25rem}.routes-season .routes-team :is(dt,dd){font-size:.95rem}
 .routes-upload{display:grid;justify-items:start;gap:.5rem;margin-block:1.3rem 1.8rem}.routes-upload label{position:relative;min-height:50px;padding-inline:1.6rem;overflow:hidden;cursor:pointer}
 .routes-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.routes-upload label:focus-within{outline:3px solid #0055c7;outline-offset:2px}
 .routes-upload details{width:100%}.routes-upload summary{min-height:44px;display:inline-flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:.2em}

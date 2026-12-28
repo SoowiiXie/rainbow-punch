@@ -88,16 +88,34 @@ async function rowRouteOne(db, account, id) {
 // 公里數：同一天先把同一艘船的每趟相加，再取最多的那艘船，兩艘船同一趟不重複計算。
 const rowRouteMileage = where => `SELECT COALESCE(sum(longest),0) FROM (SELECT max(meters) AS longest FROM (SELECT r.route_date,sum(r.distance_m) AS meters FROM row_routes r ${where} GROUP BY r.route_date,r.label) GROUP BY route_date)`;
 
+// 個人里程的來源：本人在已公布的船上（槳手、舵手、教練都算），那艘船有路線，而且沒有被標未到、請假或不需出席；取消的練習不算。只有本人看得到。
+const rowRouteOwnSql = () => `SELECT r.route_date,r.started_at,r.ended_at,r.distance_m FROM row_routes r JOIN ${effectivePublication} WHERE b.id=r.boat_id AND ${publicationHasMember}
+  AND NOT EXISTS (SELECT 1 FROM practice_days d LEFT JOIN practice_attendance t ON t.practice_day_id=d.id AND t.member_id=? WHERE d.practice_date=r.route_date AND (d.status='cancelled' OR t.status IN ('no_show','excused','not_expected')))
+  ORDER BY r.route_date,r.distance_m DESC`;
+
+// 同一時間只算一趟，取較長的：教練可能同時帶兩艘，或掛教練又在另一艘划。前後相接的二刷兩趟都算。
+function rowRouteOwn(rows, season) {
+  const trips = [];
+  for (const row of rows) {
+    const taken = trips.some(trip => trip.route_date === row.route_date && trip.started_at < row.ended_at && row.started_at < trip.ended_at);
+    if (!taken) trips.push(row);
+  }
+  const sum = list => list.reduce((meters, trip) => meters + trip.distance_m, 0);
+  return { season_m: season ? sum(trips.filter(trip => trip.route_date >= season.start_date && trip.route_date <= season.end_date)) : null, total_m: sum(trips) };
+}
+
 // 本季為進行中賽季開始日到結束日之間（含）的每一天，不看是不是練習日：比賽、加練、取消後自行下水都算。累計不限賽季，count 為路線筆數。
 async function rowRouteList(db, account) {
   const season = currentAttendanceSeason(await attendanceSeasons(db), taipeiToday(timestamp()));
-  const [routes, total, current] = await db.batch([
+  const member = account.member_id; // 沒有連結隊員就沒有個人里程；不可拿空的編號去比對
+  const [routes, total, current, own] = await db.batch([
     sql(db, `SELECT ${rowRouteFields} FROM ${rowRouteTables} ORDER BY r.route_date DESC,r.started_at DESC,r.id`),
     sql(db, `SELECT (${rowRouteMileage('')}) AS distance_m,(SELECT count(*) FROM row_routes) AS count`),
     sql(db, `SELECT (${rowRouteMileage('WHERE r.route_date BETWEEN ? AND ?')}) AS distance_m`, season?.start_date ?? '', season?.end_date ?? ''),
+    ...(member ? [sql(db, rowRouteOwnSql(), member, member, member, member)] : []),
   ]);
   return { season: season ? { name: season.name, distance_m: current.results[0].distance_m } : null, total: { distance_m: total.results[0].distance_m, count: total.results[0].count },
-    routes: routes.results.map(row => rowRouteView(row, account)) };
+    own: own ? rowRouteOwn(own.results, season) : null, routes: routes.results.map(row => rowRouteView(row, account)) };
 }
 
 // ---- 寫入 ----

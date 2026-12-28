@@ -2,7 +2,7 @@
 
 每艘船由一個人上傳手錶匯出的軌跡，全隊看當天路線。檔案由前端在手機上解析，伺服器只收路線點，不收原始檔、心率與槳頻。
 
-- `server.js`：`rowRouteApi()`（`/api/routes`）、檢查、計算與本季公里數。`shared/page-shell.js` 已有導覽用的 `routes`，這裡的函式與常數一律用 `rowRoute` 開頭。
+- `server.js`：`rowRouteApi()`（`/api/routes`）、檢查、計算、全隊與個人公里數。`shared/page-shell.js` 已有導覽用的 `routes`，這裡的函式與常數一律用 `rowRoute` 開頭。
 - `page.js`、`client.js`、`track.js`、`routes.css`：頁面 `/routes`，見下方「畫面」。
 - 文字在 `i18n/routes.json`。資料表 `row_routes`（0048、0049），點位存在 `points_json`，不用 R2。
 - 測試 `npm run test:routes`，軌跡全部由程式產生。**真實軌跡含個人位置，不得放進本 Repository。**
@@ -31,7 +31,7 @@
 
 | 方法與路徑 | 內容 |
 |---|---|
-| GET `/api/routes` | `{ season: { name, distance_m }, total: { distance_m, count }, routes: [{ id, date, started_at, label, distance_m, duration_s, best_500_s, uploader, uploaded_at, mine }] }`，新的在前；沒有進行中賽季時 `season` 為 null；`count` 為路線筆數 |
+| GET `/api/routes` | `{ season: { name, distance_m }, total: { distance_m, count }, own: { season_m, total_m }, routes: [{ id, date, started_at, label, distance_m, duration_s, best_500_s, uploader, uploaded_at, mine }] }`，新的在前；沒有進行中賽季時 `season` 為 null；`count` 為路線筆數；`own` 是本人的公里數，沒有連結隊員時為 null，沒有進行中賽季時 `season_m` 為 null |
 | GET `/api/routes/:id` | 同上單筆，加 `points` |
 | GET `/api/routes/boats?date=YYYY-MM-DD` | `{ boats: [{ id, name, starts, ends, mine }] }`，當天已公布的船，依時間排列；`starts`、`ends` 為 `HH:mm`，`mine` 是自己在這艘船上（含舵手與教練）。不含名單；練習取消或沒有船時為空陣列 |
 | POST `/api/routes` | `{ date, label, boat_id?, started_at, points, replace? }` → 201，回單筆（不含 `points`）。同一趟已有人傳過時回 409，附 `existing: { id, uploader, distance_m, duration_s }` |
@@ -47,7 +47,8 @@
 - 距離、時間、最快 500 公尺由伺服器計算。兩點間超過時速 40 公里視為 GPS 跳動，那一段不計距離、時間照算。最快 500 公尺是任意連續一段，不滿 500 公尺為 null。
 - **同一趟**：同一天、同一艘船、時間重疊。兩邊都有 `boat_id` 時比 `boat_id`，否則比船名（不分大小寫）；前後相接不算。沒有重疊就是另一趟（二刷），直接新增。資料庫沒有唯一限制，由寫入的那一句 SQL 檢查，同時上傳也只會留一筆。
 - **取代**：POST 帶 `replace: <id>`，任何隊員都可以。確認是同一趟才在同一交易刪舊存新；那一筆已經不在或被別人換掉時重新檢查，仍重疊就再回 409。新軌跡同時跨到兩筆時，只給一個 id 會再回 409（`existing` 是還沒列入的那筆），兩筆都不會動；把兩個 id 放進陣列 `replace: [<id>, <id>]` 才一起取代（最多 10 個）。
-- **公里數**：同一天先把同一艘船的每趟相加，再取最多的那艘船，兩艘船同一趟不重複。本季只算進行中賽季（與出席率相同，用 `currentAttendanceSeason()`）的開始日到結束日之間（含頭尾），以 `started_at` 的台灣日期為準，不看當天是不是練習日：比賽、加練、練習取消後自行下水都算。累計不限賽季。
+- **全隊公里數**（`season`、`total`）：同一天先把同一艘船的每趟相加，再取最多的那艘船，兩艘船同一趟不重複。本季只算進行中賽季（與出席率相同，用 `currentAttendanceSeason()`）的開始日到結束日之間（含頭尾），以 `started_at` 的台灣日期為準，不看當天是不是練習日：比賽、加練、練習取消後自行下水都算。累計不限賽季。
+- **個人公里數**（`own`，阿水 2026/12/28）：本人在已公布的船上（槳手、舵手、教練都算），那艘船有連到船次的路線，就加整趟的距離；二刷兩趟都加。被標未到、請假、不需出席，或練習取消的不算；出席還沒完成時先算。**同一時間只算一趟**，取較長的：教練同時是槳手、或同時帶兩艘都只算一次。每次即時計算、不另存，所以以前的路線與之後的出席更正都會反映。只有本人看得到自己的，沒有排行。
 - **船次** `boat_id`：可以由前端指定，必須是當天已公布的船，否則回 400 `routes.boat_not_available`。沒帶時自動對應：船名與當天已公布的船名完全相同就連上；同名多艘取時間重疊最久的那艘；對不到留空。船次在路線上傳之後才公布或改名，不會回頭補對應。
 - 前端限制（伺服器端沒有）：路線短於 100 公尺拒絕（阿水 2026/12/27 同意保留）；檔案大於 40,000,000 bytes（約 40 MB）拒絕（AI 自行加上，正常的手錶檔遠小於此，用來擋選錯檔案）。
 - 帳號刪除時路線保留，上傳者變成空。
@@ -55,7 +56,7 @@
 
 ## 給成就系統
 
-個人里程還沒有計算，也沒有畫面。可用的資料：
+個人里程已經有了：`rowRouteOwn()`，規則見上方「個人公里數」。要做其他成就時可用的資料：
 
 - `row_routes`：`route_date`、`started_at`、`ended_at`、`distance_m`、`duration_s`、`best_500_s`、`boat_id`。不要讀 `points_json`，那是位置資料。
 - 船上有誰：由 `boat_id` 對應已公布的船次。`uploaded_by_account_id` 只是上傳的人，不代表其他人沒划，也不要拿來算里程。
@@ -68,9 +69,8 @@ const onBoat = boats.find(boat => boat.boat_id === route.boat_id)?.members ?? []
 ```
 
 - 出席完成前是 `pending`，隔天中午才自動完成（`practice_days.attendance_finalized_at`）；要不要等完成再算，由成就系統決定。
-- 個人里程是本人所在每一趟的 `distance_m` 相加，二刷兩趟都算；不要用全隊的「每天取最多的那艘」。
-- `boat_id` 為空的路線沒有名單，算不到個人。教練是否算里程尚未決定。
-- **軌跡檔可以造假**（例如用 AI 產生），現在只檢查格式、範圍與速度，分不出真假。里程目前只是顯示用的數字，所以不處理；拿來發成就時要不要防、怎麼防，由陳龍決定（阿水 2026/12/28）。
+- `boat_id` 為空的路線沒有名單，算不到個人。
+- **軌跡檔可以造假**（例如用 AI 產生），現在只檢查格式、範圍與速度，分不出真假。里程目前只是給自己看的數字，所以不處理；拿來發成就時要不要防、怎麼防，由陳龍決定（阿水 2026/12/28）。
 
 ## 錯誤代碼
 

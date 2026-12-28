@@ -61,7 +61,7 @@ await call(null, '/api/routes', 401);
 await call(null, '/api/routes', 401, route());
 await call('retired', '/api/routes', 403);
 await call('retired', '/api/routes', 403, route());
-assert.deepEqual(await call('rower', '/api/routes'), { season: null, total: { distance_m: 0, count: 0 }, routes: [] }, '沒有進行中賽季');
+assert.deepEqual(await call('rower', '/api/routes'), { season: null, total: { distance_m: 0, count: 0 }, own: { season_m: null, total_m: 0 }, routes: [] }, '沒有進行中賽季');
 await call('rower', '/api/routes', 403, route(), 'POST', { Origin: 'https://evil.invalid', 'Sec-Fetch-Site': 'cross-site' });
 
 // ---- 上傳與讀取 ----
@@ -241,6 +241,45 @@ clock = RealDate.parse('2027-04-01T12:00:00+08:00');
 assert.deepEqual(await call('other', '/api/routes').then(({ season: none, total }) => [none, total.count]), [null, 10], '賽季結束後為 null，累計照舊');
 clock = RealDate.parse('2027-01-10T12:00:00+08:00');
 
+// ---- 個人里程：在已公布的船上、那艘船有路線、沒被標未到或請假；同一時間只算一趟 ----
+clearLimits();
+const kept = one('SELECT count(*) n FROM row_routes').n;
+let trips = 0;
+// 船上的人以 { coach, helm, seats } 指定；路線直接連到船次。
+const ride = (date, starts, ends, crew, legs, { visible = 1, routes = [starts] } = {}) => {
+  const id = 'own-' + (trips += 1);
+  db.prepare("INSERT INTO dispatch_practices(id,date,venue,venue_key,starts,ends,notes) VALUES (?,?,?,?,?,?,'')").run('p-' + id, date, id, id, starts, ends);
+  db.prepare("INSERT INTO dispatch_boats(id,practice_id,name_key,details,seats,snapshot_id) VALUES (?,?,?,?,'[]',?)").run(id, 'p-' + id, id, JSON.stringify({ name: id }), 's-' + id);
+  const boat = { id, name: id, coach: '', helm: '', coachId: crew.coach ?? null, helmId: crew.helm ?? null, seats: (crew.seats ?? []).map((memberId, index) => ({ side: index % 2 ? 'R' : 'L', row: 1, name: '', memberId })) };
+  db.prepare("INSERT INTO dispatch_publications(id,boat_id,created_at,visible,data) VALUES (?,?,'t',?,?)").run('s-' + id, id, visible, JSON.stringify({ boat, practice: { id: 'p-' + id, date, starts, ends, venue: '碼頭' } }));
+  routes.forEach((time, index) => {
+    const from = RealDate.parse(`${date}T${time}:00+08:00`);
+    db.prepare("INSERT INTO row_routes(id,route_date,label,started_at,ended_at,points_json,distance_m,duration_s,boat_id,uploaded_by_account_id,created_at) VALUES (?,?,?,?,?,'[]',?,3600,?,NULL,'t')").run(id + '-' + index, date, id, new RealDate(from).toISOString(), new RealDate(from + 3600000).toISOString(), legs, id);
+  });
+};
+const own = who => call(who, '/api/routes').then(result => result.own);
+assert.deepEqual(await own('other'), { season_m: 0, total_m: 0 }, '自己填船名、沒連到船次的路線不算個人');
+assert.equal(await own('captain'), null, '沒有連結隊員就沒有個人里程');
+ride('2027-01-09', '06:00', '07:00', { seats: ['m-other'] }, 5000);
+ride('2027-01-09', '07:00', '08:00', { helm: 'm-other' }, 3000); // 前後相接的二刷，舵手也算
+ride('2026-12-27', '06:00', '07:00', { seats: ['m-other', 'm-finance'] }, 1000); // 上一季
+assert.deepEqual(await own('other'), { season_m: 8000, total_m: 9000 });
+assert.deepEqual(await own('finance'), { season_m: 0, total_m: 1000 });
+assert.deepEqual(await own('rower'), { season_m: 0, total_m: 0 }, '不在船上，上傳過也不算');
+ride('2027-01-02', '06:00', '07:00', { coach: 'm-coach', seats: ['m-coach'] }, 4000);
+assert.deepEqual(await own('coach'), { season_m: 4000, total_m: 4000 }, '教練算；同時是槳手也只算一趟');
+ride('2027-01-02', '06:30', '07:30', { coach: 'm-coach', seats: ['m-other'] }, 6000);
+assert.deepEqual(await own('coach'), { season_m: 6000, total_m: 6000 }, '同時帶兩艘只算較長的那趟');
+ride('2027-01-08', '06:00', '07:00', { seats: ['m-other'] }, 7000, { visible: 0 }); ride('2027-01-03', '06:00', '07:00', { seats: ['m-other'] }, 7000);
+assert.deepEqual(await own('other'), { season_m: 14000, total_m: 15000 }, '未公布的船與取消的練習不算');
+for (const [status, season_m] of [['pending', 14000], ['present', 14000], ['no_show', 6000], ['excused', 6000], ['not_expected', 6000]]) {
+  db.prepare("INSERT OR REPLACE INTO practice_attendance(practice_day_id,member_id,expected,status,source,version,created_at,updated_at) VALUES ('day-2027-01-09','m-other',?,?,'roster',1,'t','t')").run(status === 'not_expected' ? 0 : 1, status);
+  assert.equal((await own('other')).season_m, season_m, status);
+}
+assert.ok(!/member_id|m-other/.test(JSON.stringify(await call('finance', '/api/routes'))), '不帶船員');
+db.exec("DELETE FROM practice_attendance; DELETE FROM row_routes WHERE id LIKE 'own-%'; DELETE FROM dispatch_boats WHERE id LIKE 'own-%'; DELETE FROM dispatch_practices WHERE id LIKE 'p-own-%'");
+assert.equal(one('SELECT count(*) n FROM row_routes').n, kept);
+
 // ---- 刪除 ----
 const list = (await call('rower', '/api/routes')).routes;
 const drop = (who, id, status = 200) => call(who, '/api/routes/' + id, status, undefined, 'DELETE');
@@ -272,4 +311,4 @@ clearLimits();
 for (let index = 0; index < 20; index++) await call('other', '/api/routes', 201, route({ label: '頻率' + index }));
 await call('other', '/api/routes', 429, route({ label: '頻率20' }));
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-console.log('通過：划船路線的權限、檢查規則、距離與最快 500 公尺、重複與取代、船次對應、本季與累計公里數、刪除、操作紀錄與上傳頻率。');
+console.log('通過：划船路線的權限、檢查規則、距離與最快 500 公尺、重複與取代、船次對應、全隊與個人公里數、刪除、操作紀錄與上傳頻率。');

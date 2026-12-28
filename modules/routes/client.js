@@ -55,15 +55,18 @@ ${dot(points.at(-1), 'routes-end')}${dot(points[0], 'routes-start')}<path class=
   // ---- 列表 ----
   const uploadBox = () => `<div class="routes-upload"><label class="button dark">${t('routes.upload')}<input type="file" data-file></label><p>${t('routes.everyone_sees')}</p><details><summary>${t('routes.how_export')}</summary><p>${t('routes.how_export_text')}</p></details><p class="routes-error" role="alert" data-upload-error></p></div>`;
   async function list() {
-    const { season, total, routes } = await call('/api/routes');
-    const figures = [...(season ? [[t('routes.this_season'), season.distance_m]] : []), ...(total ? [[t('routes.all_time'), total.distance_m]] : [])]; // 沒有進行中賽季時只有累計
+    const { season, total, own, routes } = await call('/api/routes');
+    // 上面是自己的，下面是全隊的；沒有進行中賽季時只有累計。沒有連結隊員的帳號只看得到全隊。
+    const figures = (items, name) => `<dl${name ? ` class="${name}"` : ''}>${items.map(([label, metres]) => `<div><dt>${label}</dt><dd><strong>${km(metres, 1)}</strong> ${t('routes.km_unit')}</dd></div>`).join('')}</dl>`;
+    const mine = own ? [...(season ? [[t('routes.my_season'), own.season_m]] : []), [t('routes.my_all_time'), own.total_m]] : [];
+    const team = [...(season ? [[t('routes.team_season'), season.distance_m]] : []), [t('routes.team_all_time'), total.distance_m]];
     const days = new Map();
     for (const route of routes) days.set(route.date, [...days.get(route.date) ?? [], route]);
     // 同一艘船同一天有兩趟時，加上開始時間區分。
     const again = route => days.get(route.date).filter(item => item.label === route.label).length > 1 && route.started_at;
     const row = route => `<a class="routes-row" href="/routes?id=${encodeURIComponent(route.id)}"><strong>${esc(route.label)}${again(route) ? ` ${startAt(route)}` : ''}</strong><span>${t('routes.km', { km: km(route.distance_m) })}</span><small>${clock(route.duration_s)}${route.best_500_s ? punct.pipe + t('routes.best_500_time', { time: clock(route.best_500_s) }) : ''}</small></a>`;
     root.innerHTML = `${back('/home', t('common.back_member_home'))}<h1>${t('routes.title')}</h1>
-${figures.length ? `<section class="routes-season"><svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 96C70 96 60 40 140 44s70 62 140 50 60-70 140-66"/></svg><dl>${figures.map(([name, metres]) => `<div><dt>${name}</dt><dd><strong>${km(metres, 1)}</strong> ${t('routes.km_unit')}</dd></div>`).join('')}</dl><small>${t('routes.season_note')}</small></section>` : ''}
+<section class="routes-season"><svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 96C70 96 60 40 140 44s70 62 140 50 60-70 140-66"/></svg>${own ? figures(mine) + (own.total_m ? '' : `<small>${t('routes.own_hint')}</small>`) : ''}${figures(team, own ? 'routes-team' : '')}<small>${t('routes.season_note')}</small></section>
 ${uploadBox()}
 ${routes.length ? [...days].map(([date, items]) => `<section class="routes-day"><h2>${i18nDate(date)}</h2>${items.map(row).join('')}</section>`).join('') : `<p class="routes-none">${t('routes.none')}</p>`}`;
   }
