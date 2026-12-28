@@ -649,6 +649,7 @@ assert.match((await ok('officer', 'race_query', { section: 'entries', race_id: u
 assert.ok(!(await names('boss')).some(tool => tool.name === 'race_manage' && tool.inputSchema.properties.action.enum.some(action => /submi/.test(action))), submission);
 const greeting = (await rpc(access('plain'), 'initialize', { protocolVersion: '2025-06-18' })).result.instructions;
 for (const text of [greeting, (await names('plain')).find(tool => tool.name === 'site_query').description, (await names('officer')).find(tool => tool.name === 'race_query').description]) assert.match(text, /因為個資告知，不是網站做不到/, 'AI 要會說明原因');
+assert.match(greeting, /使用者拿表格、截圖或名單.*照常協助/, '使用者自己提供表格請 AI 填，不該被拒絕');
 for (const [name, tool, args] of [['plain', 'site_query', { section: 'members', name: '查無此人' }], ['officer', 'race_query', { section: 'entries', race_id: uuid(70) }], ['officer', 'race_query', { section: 'readiness', race_id: uuid(70) }]]) assert.match((await ok(name, tool, args)).privacy, /照隊上的個資告知.*不是做不到/, '結果也附原因，查無此人時也要有');
 assert.match(JSON.parse(readFileSync(new URL('i18n/privacy.json', root), 'utf8'))['privacy.cloud'][0], /傳給該 AI 公司，不含電話、生日、緊急聯絡人、證號、地址、照片與證件/, '告知的承諾要和實際相同');
 
