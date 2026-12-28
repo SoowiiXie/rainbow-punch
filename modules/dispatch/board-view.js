@@ -125,13 +125,15 @@ function boardList() {
   const { members, filter, picked } = dispatch.board;
   const assignments = boardAssignments();
   const list = boardFilter(members, assignments, filter);
+  // 選了標籤時每個人都有它，只列其他標籤，一次多看到幾個人。
+  const others = member => { const tags = boardTags(member).filter(tag => tag.id !== filter.tag); return tags.length ? `<span class="member-tags">${tags.map(memberTagChip).join('')}</span>` : ''; };
   const guest = `<li><button type="button" class="board-guest-open" data-d="board-guest">＋ ${filter.query && !list.length ? t('dispatch.add_typed_name', { name: d(filter.query) }) : t('dispatch.add_member')}</button></li>`;
   return `<ul${filter.response ? ' data-one-answer' : ''}>${list.map(member => {
     const assigned = assignments.get(member.member_id);
     return `<li><div class="board-member" role="button" tabindex="0" draggable="${member.active}" data-member="${d(member.member_id)}" aria-pressed="${picked?.member === member.member_id}"${assigned?.here ? ' data-seated' : ''}>
 <strong>#${String(member.serial_no ?? '').padStart(3, '0')} ${d(member.nickname || member.name)}</strong> ${boardChip(member.response ?? 'none')}${member.active ? '' : ' <span class="admin-tag">' + t('common.inactive') + '</span>'}
-<small>${member.weight == null ? t('dispatch.no_weight') : member.weight + ' kg'} · ${paddleLabels[member.preference] || t('common.not_set')}${member.note ? ' ' + t('dispatch.note_d', { d: d(member.note) }) : ''}</small>${member.tags?.length ? `<span class="member-tags">${boardTags(member).map(memberTagChip).join('')}</span>` : ''}${assigned ? `<small class="board-assigned">${assigned.texts.map(d).join('<br>')}</small>` : ''}</div></li>`;
-  }).join('') || '<li class="board-none">' + t('common.no_matching_members') + '</li>'}${guest}</ul>`;
+<small>${member.weight == null ? t('dispatch.no_weight') : member.weight + ' kg'} · ${paddleLabels[member.preference] || t('common.not_set')}${member.note ? ' ' + t('dispatch.note_d', { d: d(member.note) }) : ''}</small>${others(member)}${assigned ? `<small class="board-assigned">${assigned.texts.map(d).join('<br>')}</small>` : ''}</div></li>`;
+  }).join('') || '<li class="board-none">' + (filter.tag || filter.response || filter.seated || filter.side || filter.min || filter.max ? t('dispatch.nobody_matches_show_all') : t('common.no_matching_members')) + '</li>'}${guest}</ul>`;
 }
 
 // 預設只列出當日參加、尚未排入的人，所以一定要寫出來，避免以為名單少了人。

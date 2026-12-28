@@ -24,7 +24,7 @@
 <path d="M176 158 150 78q-2-14 10-16 10-2 15 9l27 84zM206 158 188 92q-1-13 9-14 10-1 14 10l18 70z" fill="#d98a2b" stroke="#a86012" stroke-width="4" stroke-linejoin="round"/><path d="m163 78 22 70M200 95l15 56" stroke="#f3b65c" stroke-width="5" stroke-linecap="round"/>
 <path d="M118 158h164q-4 74-58 82h-48q-54-8-58-82z" fill="#fff"/><path d="M122 178q78 22 156 0M126 192q74 21 148 0" fill="none" stroke="#1f5fae" stroke-width="5"/>
 <ellipse cx="200" cy="158" rx="82" ry="15" fill="#fff"/><ellipse cx="200" cy="159" rx="72" ry="10" fill="#fbe9c3"/><path d="m178 158 20-1m14 4 16-2" stroke="#4f9a4a" stroke-width="4" stroke-linecap="round"/></g>
-<path class="breakfast-wave" d="${wave(214, 262)}" fill="#1d7fae"/>${splash(92)}${splash(308)}</svg>`;
+<path class="breakfast-wave" d="${wave(214, 262)}" fill="#1b7ba9"/>${splash(92)}${splash(308)}</svg>`;
 
   function panel() {
     const count = openBreakfasts(breakfastDate(), places).length;

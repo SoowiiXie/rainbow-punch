@@ -8,9 +8,11 @@ html:root body .breakfast-page{background:#14597c}
 html:root body .breakfast-scene{background:linear-gradient(#1b2c46 92%,#14597c 92%) no-repeat #14597c}
 html:root body .breakfast-page .breakfast-draw{background:#ffc93c;color:#102c49}
 html:root body:has(main.breakfast-page){background:#14597c}
-html:root .breakfast-scene [fill="#1d7fae"]{fill:#14597c}
+html:root .breakfast-scene [fill="#1b7ba9"]{fill:#14597c}
 /* 黃底維持黃色，裡面的字要用深色。 */
 html:root body .boat-seat[data-mine],html:root body .boat-seat[data-mine] *,html:root body .boat-seat[data-mine] small,html:root body .notices-page mark{color:#102c49}
+/* 他船在深色時要看得出來，但不能比本人座位的黃底搶眼。 */
+html:root body .boat-seat[data-other]:not([data-mine]),html:root body .board-seat[data-other]:not([aria-pressed="true"]),html:root body .dragon-row .dragon-other{background:#1d534c}
 html:root body .boat-seat[data-mine] .seat-other{background:#fff;color:#0f4a43}
 /* 跑馬燈本來就是深色夜景：水面、連線與四種旗子維持原色，旗上的字用深色。 */
 html:root body .staff-ticker{background:linear-gradient(#1b4468,#0d1c2e)}

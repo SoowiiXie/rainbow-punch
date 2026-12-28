@@ -1,7 +1,7 @@
 /* 只在 /breakfast 載入。早晨的天色、河水、荷包蛋；動畫只在按下抽籤後動，1.7 秒結束。 */
-.breakfast-page{background:#1d7fae;color:#fff;overflow-x:clip}
-body:has(.breakfast-page){background:#1d7fae}
-.breakfast-scene{display:block;width:100%;height:min(60vw,20rem);overflow:visible;background:linear-gradient(#ffe3a6 92%,#1d7fae 92%) no-repeat #1d7fae}
+.breakfast-page{background:#1b7ba9;color:#fff;overflow-x:clip}
+body:has(.breakfast-page){background:#1b7ba9}
+.breakfast-scene{display:block;width:100%;height:min(60vw,20rem);overflow:visible;background:linear-gradient(#ffe3a6 92%,#1b7ba9 92%) no-repeat #1b7ba9}
 .breakfast-panel{display:grid;justify-items:center;gap:.8rem;width:min(100% - 2rem,30rem);min-height:17rem;margin:auto;padding-block:1.4rem 1rem;position:relative;align-content:start;text-align:center}
 .breakfast-page p{margin:0}
 .breakfast-page h1{margin:0;font-size:2rem;letter-spacing:0;line-height:1.2;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}.breakfast-page h1:focus{outline:0}

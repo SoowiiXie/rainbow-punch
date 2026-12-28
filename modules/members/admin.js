@@ -141,7 +141,8 @@ async function showMemberList() {
   const panel = document.querySelector('#panel');
   const [{ members }] = await Promise.all([api('/admin/member-profiles'), loadMemberTags()]);
   if (!panel.isConnected || session.tab !== 'member-list') return;
-  session.memberProfiles = members;
+  // 和排船名單一樣照編號排；停用的放最後。
+  session.memberProfiles = members.sort((a, b) => b.active - a.active || (a.serial_no ?? Infinity) - (b.serial_no ?? Infinity) || 0);
   if (memberTagState.open) return renderMemberTags();
   const tags = activeMemberTags();
   panel.innerHTML = `<section class="admin-card">
