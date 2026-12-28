@@ -7,7 +7,7 @@
 1. [AGENTS.md](../../AGENTS.md)：提交格式、分支、驗證分級。
 2. [系統架構](../v2-architecture.md)：整體架構、核心流程、共用服務用法、部署與回復。
 3. 下方自己的段落 → 對應模組的 README。
-4. 需要時再查：[模組索引與相依](../module-map.md)、[ER 圖](../v2-er-diagram.md)、[權限](../permissions.md)、[驗收清單](../v2-acceptance-checklist.md)、[備份還原](../backup-restore.md)、[進度](ashui-v2-roadmap.md)。
+4. 需要時再查：[模組索引與相依](../module-map.md)、[ER 圖](../v2-er-diagram.md)、[權限](../permissions.md)、[驗收清單](v2-acceptance-checklist.md)、[備份還原](../backup-restore.md)、[進度](ashui-v2-roadmap.md)。
 
 開發：同步 `main` → 改 `modules/<自己的模組>/` → 依 [AGENTS.md](../../AGENTS.md) 的修改類型分級驗證（純文件查連結；文案／CSS build+validate；單一功能加該功能測試；跨模組／資料庫／權限跑 `npm test`）→ 推 `main`（自動部署；GitHub Actions 測試不阻擋部署）。不改 `dist/`；新檔案登記 `scripts/source-manifest.json`；新資料表的 migration 交站主編號提交。
 
@@ -152,7 +152,7 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 - GPT 完成備份修復：有效附件才進備份，已刪／待刪鍵記入 manifest，舊備份亦不還原這些物件；還原前確認 D1 與 R2 均空白。隔離 [GitHub Actions #51950853703](https://github.com/SoowiiXie/rainbow-punch/actions/runs/51950853703) 的全套測試及本機 Wrangler 合成 D1/R2 演練通過（migration 0053、64 表、6 有效附件一致，3 略過物件不在還原端；非空 R2 阻止任何 D1 寫入）。未操作正式 D1/R2、阿海帳號、cleanup 或 home-demo-clear。遠端完整備份／還原未驗。既有 12/26 完成的七個私人系統 Google Apps Script 每月 JSON 備份保留；彩虹重擊獨立唯讀 Worker 的受限業務 JSON 並非完整 D1/R2 備份。GPT 完成本次兩件後停止，其他待辦等站主指示。
 
-- GPT 公測前帳號與權限複驗：以 main `347fda3` 為基礎（GitHub Actions／Workers Builds 均成功），本機 build、validate 及 accounts、members、line-login、permissions、portal、river 六組合成資料測試通過。補上既有 7 字元密碼仍可登入、新密碼最低 8 字元的各入口回歸、失敗重設不解除 LINE 綁定、成功改密碼撤銷舊 session；沿用邀請、認領、身分隔離及權限矩陣。正式站五項受保護 API 均以未登入 GET 確認 401。未操作任何正式帳號、未執行正式資料清理、未新增業務規則。真實 LINE 註冊／認領、登入、忘記密碼與裝置驗收仍待站主，細節見 [公測驗收清單](../v2-acceptance-checklist.md#1226-gpt-帳號認領及權限複驗)。
+- GPT 公測前帳號與權限複驗：以 main `347fda3` 為基礎（GitHub Actions／Workers Builds 均成功），本機 build、validate 及 accounts、members、line-login、permissions、portal、river 六組合成資料測試通過。補上既有 7 字元密碼仍可登入、新密碼最低 8 字元的各入口回歸、失敗重設不解除 LINE 綁定、成功改密碼撤銷舊 session；沿用邀請、認領、身分隔離及權限矩陣。正式站五項受保護 API 均以未登入 GET 確認 401。未操作任何正式帳號、未執行正式資料清理、未新增業務規則。真實 LINE 註冊／認領、登入、忘記密碼與裝置驗收仍待站主，細節見 [公測驗收清單](v2-acceptance-checklist.md#1226-gpt-帳號認領及權限複驗)。
 
 - 阿水 2026/12/26 追加里程碑：2027/1/5 前處理帳號實機驗收與行政組第一次開會前的準備。子賢會出席行政組第一次會議，阿水可能不出席；會議準備與待決事項見下節。前述 `d40e018` 的 GitHub Actions／Workers Builds 已確認成功。
 
@@ -164,7 +164,7 @@ Claude 可先完成 GitHub／Cloudflare 端的程式、測試與契約，以下 
 
 | 項目 | 入口／既有規格 | 待處理 |
 |---|---|---|
-| 帳號與身分 | [入口](https://rainbow-punch.e64009117.workers.dev/)；[驗收清單](../v2-acceptance-checklist.md#帳號與登入) 第 1～9、RC1-4／5 | 1/5 前以真實 LINE 確認邀請註冊、認領、忘記密碼及手機登入；由阿水或經同意的實際使用者操作；不使用他人的 LINE 或正式帳號做人工模擬 |
+| 帳號與身分 | [入口](https://rainbow-punch.e64009117.workers.dev/)；[驗收清單](v2-acceptance-checklist.md#帳號與登入) 第 1～9、RC1-4／5 | 1/5 前以真實 LINE 確認邀請註冊、認領、忘記密碼及手機登入；由阿水或經同意的實際使用者操作；不使用他人的 LINE 或正式帳號做人工模擬 |
 | 公告、分類、河道 | [公告管理](https://rainbow-punch.e64009117.workers.dev/central?admin=notices)、[notices](../../modules/notices/README.md) | 公告範圍、置頂、結束日、分類、選擇通知；權限 `administration`；驗收第 20、21、74、75、230、234 項 |
 | 一般活動與採買 | [活動管理](https://rainbow-punch.e64009117.workers.dev/central?admin=activities)、[activities](../../modules/activities/README.md) | 活動草稿、報名、取消、名單、採買及 CSV；需 `activity`，不等於賽務或財務權限；驗收第 64～68、72～73、231～232 項 |
 | 意見信箱 | [意見信箱](https://rainbow-punch.e64009117.workers.dev/feedback)、[feedback](../../modules/feedback/README.md) | 匿名／具名、收件與標記已處理；後台需獨立 `feedback` 權限，行政組歸屬與收件人由隊長／阿水確認 |
@@ -333,13 +333,13 @@ GitHub 帳號 `AlvinLiang0310`，阿水已發出邀請，2026/12/23 查證尚未
 | 7-13 | `member_manage`、`dispatch_manage`、`dispatch_import` 一次請求處理不完時，未處理的項目回 `status: 429`、`unprocessed: true`。**請只把這些項目再送一次**；建議外掛說明寫「隊員每次 15 位以內、船次每次 8 艘以內」 |
 | 權限 | MCP 只限站主，不適用一般幹部權限 |
 
-正式 MCP 查詢、合成公告新增與刪除已於 12/24 驗證（[驗收清單](../v2-acceptance-checklist.md) 第 49 項）；12/26 已同步並以合成資料驗證 `end_date`、`gatherAt` 與 `warmupAt` 轉接；外掛新參數可見性與船次正式唯讀預覽已驗證；公告期限、暱稱及船次實際寫入與站主自行操作另待驗。
+正式 MCP 查詢、合成公告新增與刪除已於 12/24 驗證（[驗收清單](v2-acceptance-checklist.md) 第 49 項）；12/26 已同步並以合成資料驗證 `end_date`、`gatherAt` 與 `warmupAt` 轉接；外掛新參數可見性與船次正式唯讀預覽已驗證；公告期限、暱稱及船次實際寫入與站主自行操作另待驗。
 
 ## 公測前必須處理
 
 依序處理，負責人為阿水，除非另註。
 
-1. **真實帳號與裝置驗收**：LINE 註冊、認領、LINE Login、忘記密碼、Web Push、手機版面，見 [驗收清單](../v2-acceptance-checklist.md) 的「待驗」。
+1. **真實帳號與裝置驗收**：LINE 註冊、認領、LINE Login、忘記密碼、Web Push、手機版面，見 [驗收清單](v2-acceptance-checklist.md) 的「待驗」。
 2. **幹部展示帳號**：2026/12/23 已在正式站設定隊長、訓練及賽務、財務、行政及活動四組，供公測前試用。帳號由阿水分別提供；**用完即停用**。
 3. **指派真實幹部權限**：教練與舵手長 `training` + `dispatch`；目前沒有任何真人具 `training`、`activity`。
 4. **自動通知**：以「測試」模式驗收後再決定是否正式啟用；目前停用。

@@ -23,6 +23,7 @@
 - 建立主檔、帳號、LINE 綁定、賽務資料、標記認領與稽核在同一個 D1 batch；任何唯一鍵衝突整批回復，暫存身分保留，可改帳號名稱重試。
 - 註冊以「同一次 LINE 驗證」限流（10 分鐘 20 次），不用 IP。帳密登入每個帳號 10 分鐘 8 次、每個 IP 10 分鐘 300 次（2026/12/27 由 40 放寬，讓全隊在同一個 Wi-Fi 也能登入）。
 - accounts.js `manageAccountLinks()`（僅超管）：`PUT/DELETE /api/admin/accounts/:id/member` 連結／取消主檔，`DELETE /api/admin/accounts/:id/line` 解除 LINE 並登出該帳號（自己的除外）。隊員帳號不可取消主檔。
+- 註冊完成時通知超級管理員（`member.registered`），點通知直接打開那個帳號加權限（阿水 12/28）。
 - line-messages.js：LINE 導回訊息，後台與隊員頁面共用。
 - 狀態：`accounts.active=0` 禁止登入並使 session 失效；`dispatch_members.active=0` 仍可登入及維護本人資料，活動資格由各業務模組日後判斷。
 - 測試 `npm run test:members`。
@@ -67,7 +68,7 @@ registration-link.js、join-client.js。超管在「帳號與權限」最上面�
 
 ## 個資告知與註冊限制（RC1，0041）
 
-`modules/members/privacy-notice.js`：版本 `privacyVersion`、`registrationAllowed(env, claim)`、`GET/POST /api/me/privacy`。`RP_PRIVACY_NOTICE` 與版本相同才開放註冊，`RP_REGISTRATION=invite`（2026/12/25 起的正式設定）時只接受有效的[全隊註冊連結](#全隊註冊連結0050)或認領連結。不開放時 callback 直接導回，不寫 `line_registrations`。註冊必須送出相同的 `privacy_version`，與帳號在同一批次寫入 `privacy_acknowledgements`。改告知文字一定要換版本，流程見 [草案文件](../docs/privacy-notice-draft.md)。測試 `npm run test:members`。
+`modules/members/privacy-notice.js`：版本 `privacyVersion`、`registrationAllowed(env, claim)`、`GET/POST /api/me/privacy`。`RP_PRIVACY_NOTICE` 與版本相同才開放註冊，`RP_REGISTRATION=invite`（2026/12/25 起的正式設定）時只接受有效的[全隊註冊連結](#全隊註冊連結0050)或認領連結。不開放時 callback 直接導回，不寫 `line_registrations`。註冊必須送出相同的 `privacy_version`，與帳號在同一批次寫入 `privacy_acknowledgements`。改告知文字一定要換版本，流程見 [個資告知](../docs/privacy-notice-draft.md#之後要改內容時)。測試 `npm run test:members`。
 
 ## 右上角的本人照片（0044）
 
@@ -80,7 +81,3 @@ avatar.js。本人在「我的資料」選擇：LINE 照片（預設）、選手
 - 選手證照片原檔可達 5 MB，瀏覽器只在該分頁的 sessionStorage 留一張小縮圖；改選、刪除、換照片或登出就移除。
 - 呈現：直式照片偏上裁切（縮圖與 `site.css` 用同一比例）、外圈細白邊、約 0.15 秒淡入（尊重減少動態）。「我的資料」的「目前的樣子」（`data-avatar-preview`）由 navigation.js 跟著頁首更新。
 - API：`GET`／`PUT /api/me/avatar { choice }`；`GET /api/notifications/count` 的 `picture` 為目前要顯示的網址，沒有就不帶。測試在 `tests/race-data.mjs`。
-
-## 12/26 公測前帳號與權限複驗
-
-在本機建置的 Worker、記憶體 SQLite（套用全部 migration）與模擬 LINE 端點，補驗 7 字元舊密碼仍可登入、修改密碼須符合 8–128 字元且成功後舊 session 失效；首次設定、幹部建立／重設、隊員註冊、LINE 忘記密碼、MCP 重設的 7 字元均須拒絕。無效的幹部重設不得改變帳號版本、密碼或 LINE 綁定。沿用既有認領、權限矩陣及資料隔離測試。真實 LINE OAuth／裝置操作仍由站主驗收，未操作正式登入帳號。

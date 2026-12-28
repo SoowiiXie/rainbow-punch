@@ -1,9 +1,12 @@
-# 彩虹重擊 2.0｜系統架構與接手指南
+# 彩虹重擊｜系統架構
 
-更新：2026/12/27。給沒有參與先前開發的工程師與 AI。內容以 `main` 的程式與 `drizzle/` 為準；兩者不一致時以程式為準，並請更新本文件。
+更新：2026/12/28。給沒有參與先前開發的工程師與 AI。**不用從頭讀完**，照目錄查需要的那一節；改單一功能時，看[模組索引](module-map.md)與該模組 README 就夠。內容與 `main` 的程式不一致時以程式為準，並請更新本文件。
 
-**接手閱讀順序**：[AGENTS.md](../AGENTS.md) → 本文件 → [模組索引](module-map.md) → 負責模組的 README → [功能分工](module-ownership.md)。現況、決定與待辦見 [交接文件](v2-handoff.md)，驗收狀態見 [驗收清單](v2-acceptance-checklist.md)，各負責人的接手入口見 [2.0 核心開發交接](v2-handoff.md)。
-
+1. [整體架構](#1-整體架構)：各部分怎麼連起來
+2. [資料庫](#2-資料庫)：主要關聯與容易誤解的地方
+3. [核心流程](#3-核心流程)：註冊、登入、報名、通知
+4. [共用服務怎麼用](#4-共用服務怎麼用)：驗權、寫入、通知、導覽的範例程式
+5. [開發、部署與維運](#5-開發部署與維運)：在自己電腦看畫面、migration、設定、回復版本
 
 ## 1. 整體架構
 
@@ -330,7 +333,7 @@ erDiagram
 
 與 `dispatch_practices` 以日期對應，沒有外鍵。規則見 [training](../modules/training/README.md)。
 
-排船細節見 [第七階段技術現況](archive/v2-stage7-handoff.md)。其餘資料表：`notices`（公告）、`river_cameras`（攝影機）。
+其餘資料表（公告、攝影機、隊員標籤、採買、配對、划船路線、意見信箱、AI 連接等）關聯簡單，直接看 [ER 圖](v2-er-diagram.md)。
 
 **沒有外鍵、靠程式維持的對應**：練習日與排船場次以日期對應；座位、教練、舵手的隊員 id 在 JSON 內；公告以名稱對應分類；`dispatch_boats.snapshot_id` 指向發布快照；R2 物件以 `*_key` 欄位記錄。刪除前的檢查寫在各模組。
 
@@ -416,32 +419,54 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 { url: '/training', viewer: 'member', nav: '練習意願' } // guest 所有人、member 登入後、staff 幹部
 ```
 
-可作為登入返回頁或通知連結的頁面，另加進 `shared/return-path.js`。頁面內容請由 API 取得，不要把個人資料寫進伺服器產生的 HTML。後台功能在 `shared/admin-core.js` 的 `adminTabs()` 與 `shared/admin-router.js` 註冊。
+可作為登入返回頁或通知連結的頁面，另加進 `shared/return-path.js`。後台新增「點進去看一筆」的畫面時，在 `shared/admin-place.js` 加一行，前後台切換才會回到同一筆。頁面內容請由 API 取得，不要把個人資料寫進伺服器產生的 HTML。後台功能在 `shared/admin-core.js` 的 `adminTabs()` 與 `shared/admin-router.js` 註冊。
+
+**練習地點欄位**用 `venueField()`、**操作結果**用 `message()`（畫面外時自動變成浮動提示）、**深色模式**由建置時自動算出，不用另外寫。這些與前端刻意的做法見 [shared](../shared/README.md)。
 
 ### 介面文字與錯誤訊息
 
-介面文字用 `t()`／`msg()`，內容在 `i18n/`；語言記在 Cookie `rp_lang`，由 `/language` 設定。錯誤回應為 `{ error, code, message? }`，`error` 固定是繁體中文。見 [i18n.md](i18n.md)。
+介面文字用 `t()`／`msg()`，內容在 `i18n/`；選過的語言記在 Cookie `rp_lang`，沒選過就依 `Accept-Language` 跟隨手機系統（`requestLanguage()`）。錯誤回應為 `{ error, code, message? }`，`error` 固定是繁體中文。見 [i18n.md](i18n.md)。
 
 ## 5. 開發、部署與維運
 
-### 本機
+### 測試
 
 ```bash
-npm test                                   # 建置、驗證與全部測試（需 Node.js 24，與 CI 相同）
-npm run build && npm run test:fees         # 單一功能
-npx wrangler@4 d1 migrations apply DB --local
-npx wrangler@4 dev                         # http://localhost:8787，本機 D1、R2、Durable Object
+npm run build && npm run test:fees   # 單一功能
+npm test                             # 建置、驗證與全部測試
 ```
 
-- 測試用 `node:sqlite` 模擬 D1，不連外部服務。本機 Secret 放 `.dev.vars`（已列入 .gitignore）。
-- `wrangler dev` 要先 `npm run build`；改程式後需重新建置。
+需要 Node.js 22.5 以上（CI 用 24）與 Bash。測試用 `node:sqlite` 模擬 D1，全部是合成資料，不連外部服務，也不需要任何帳號。
+
+### 在自己電腦看畫面
+
+不需要 Cloudflare 帳號，全程不碰正式站：
+
+```bash
+npm run build
+npx wrangler@4 d1 migrations apply DB --local
+export SYNTHETIC_PASSWORD='本機一般隊員密碼' SYNTHETIC_STAFF_PASSWORD='本機幹部密碼'
+export SYNTHETIC_DEMO_USERS='cap,train,money,office'
+export SYNTHETIC_DEMO_PASSWORDS='local-pass-0001,local-pass-0002,local-pass-0003,local-pass-0004'
+node scripts/synthetic/members.mjs seed --local --apply        # 100 位合成隊員與各種資料
+node scripts/synthetic/members.mjs demo-staff --local --apply  # 四個展示幹部，cap 是超管
+npx wrangler@4 dev --local                                     # http://localhost:8787，用 Chrome 開
+```
+
+- `cap` 用第一組展示密碼登入 `/central`，看得到全部後台；`syn-member-001` 用一般隊員密碼登入 `/home`。其他權限的帳號見 [scripts/synthetic](../scripts/synthetic/README.md#內容)，改到權限或共用畫面時，用只有單一權限的帳號各看一次最容易發現問題。
+- **要加 `--local`**，否則 AI 翻譯的綁定會要求登入 Cloudflare。沒有它時只有翻譯與 LINE 登入不能用。
+- 改程式後重新 `npm run build`，再重新整理。資料存在 `.wrangler/`（不會進 Git），刪掉就重來。本機 Secret 放 `.dev.vars`。
 
 ### Migration 與部署
 
 1. `drizzle/` 編號由站主或站主授權的 AI 統一處理（最大號加一）。`accounts` 不可用「重建資料表」的方式修改，會觸發 CASCADE 刪除登入與權限。
-2. 新增資料表時，在 `scripts/backup/test-backup.mjs` 補一列合成資料並執行該演練；在 `scripts/schema/er-diagram.mjs` 的 `groups` 加上資料表後重新產生 ER 圖（`npm test` 會檢查）。新增資料表，或在每週備份的表新增欄位時，決定要不要備份並更新 `scripts/backup/business-worker.mjs` 或 `tests/business-backup.mjs` 的清單（`npm test` 會檢查）。
+2. 新增資料表時要一起改的地方，除了第一項與最後一項，漏了 `npm test` 都會指出來：
+   - `scripts/backup/test-backup.mjs` 補一列合成資料，並執行該演練。
+   - `scripts/schema/er-diagram.mjs` 的 `groups` 加上資料表，執行 `node scripts/schema/er-diagram.mjs` 重新產生 ER 圖。
+   - 決定要不要放進每週備份：要就改 `scripts/backup/business-worker.mjs`，不要就在 `tests/business-backup.mjs` 寫原因。在已備份的表新增欄位也一樣。
+   - `tests/cleanup.mjs` 讓模擬隊員用一次新功能，需要時補 `cleanupSql()`。
+   - 下方的 migration 一覽加一行。
 3. 推送 `main` 後，GitHub Actions 執行 `npm test`（獨立回報，不阻擋推送）。Cloudflare Workers Builds 的 Build command 為 `WORKERS_CI=0 npm test`（Node.js 24，含建置、驗證與合成資料測試）；測試成功才執行 Deploy command：`npx wrangler d1 migrations apply DB --remote && npx wrangler deploy`。`WORKERS_CI=0` 使既有 build.sh 不會提前套用正式 migration，避免重複執行。只有 `main` 會部署。Wrangler 暫不精確鎖版，維持零依賴；若實際發生版本相容性問題再評估鎖版。
-4. 沒有強制 PR。功能負責人可直推自己的模組，見 [功能分工](module-ownership.md)。
 
 Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 
@@ -486,7 +511,7 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 | `VAPID_PRIVATE_KEY` | 背景推播 | Secret |
 | `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 排船試算表唯讀 | Secret |
 | `RP_CLOUDFLARE_HOSTED` | 正式 Cloudflare 環境標記（不開放舊合成測試入口） | wrangler.jsonc |
-| `RP_PRIVACY_NOTICE`、`RP_REGISTRATION` | 個資告知已確認的版本、開放註冊的對象（`invite`／`open`），見 [個資告知草案](privacy-notice-draft.md) | wrangler.jsonc |
+| `RP_PRIVACY_NOTICE`、`RP_REGISTRATION` | 個資告知已確認的版本、開放註冊的對象（`invite`／`open`），見 [個資告知](privacy-notice-draft.md) | wrangler.jsonc |
 | `preview_urls` | 必須為 `false`：歷史版本的網址會連到正式 D1 | wrangler.jsonc |
 | `BOOTSTRAP_CODE` | 只在全新資料庫建立第一位超管時需要 | Secret，平時不設 |
 
@@ -522,14 +547,3 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 | D1 | 每日讀 500 萬列、寫 10 萬列，帳號合計 5GB；超過當日上限時查詢會失敗到 UTC 午夜 | 遠低於上限；避免無條件掃描大表 |
 
 數值以 [Cloudflare 官方文件](https://developers.cloudflare.com/workers/platform/limits/)為準（2026/12 查詢）。
-
-## 6. 分工
-
-| 負責人 | 範圍 |
-|---|---|
-| 阿水 | 架構、帳號、權限、隊員、LINE Bot、共用基礎設施（通知、即時、導覽契約、migration、部署） |
-| Tom | 繳費、出納、財務及會計 |
-| 陳龍（`AlvinLiang0310`） | 訓練、排船、賽事、出席及行事曆 |
-| 子賢 | 行政、公告、活動、首頁、前端、河道及招募 |
-
-詳細範圍與直推規範見 [module-ownership.md](module-ownership.md) 與 `.github/CODEOWNERS`。

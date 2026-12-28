@@ -18,6 +18,7 @@ node scripts/synthetic/members.mjs disable-staff --local --apply   # 只停用�
 node scripts/synthetic/members.mjs cleanup --local --apply
 ```
 
+- 只是想在自己電腦看畫面：整套指令見[系統架構「在自己電腦看畫面」](../../docs/v2-architecture.md#在自己電腦看畫面)。
 - 正式站把 `--local` 換成 `--remote`（需要 Cloudflare 登入），執行前先備份並取得站主同意。
 - 不加 `--local`／`--remote` 時只輸出 SQL。
 - 選項 `--registered 80 --unregistered 20`。

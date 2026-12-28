@@ -65,4 +65,4 @@
 
 breakfast（`drawBreakfast()`、`breakfastDate()`）、notices（`visibleNotices()`）、river（`cameraList()`、`riverWeatherLocations`）、training（`markAttendance()`）、auth（`accountAccessFields`、`currentMember()`）。`lineAvatarUrl()` 供 LINE Login 使用。跨模組影響見 [模組索引的相依表](../../docs/module-map.md#跨模組相依)。
 
-測試 npm run test:line、npm run test:line-training（合成簽章與事件，不連 LINE）；歷史規劃見 [LINE Bot 規劃](../../docs/archive/line-bot-plan.md)。
+測試 npm run test:line、npm run test:line-training（合成簽章與事件，不連 LINE）。

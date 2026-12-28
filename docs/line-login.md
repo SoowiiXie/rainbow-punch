@@ -1,6 +1,6 @@
 # LINE Login 設定、行為與整合評估
 
-更新：2026/12/22（Claude）。程式在 `auth/line-login.js`，資料表 `account_line_logins`（`drizzle/0026`、`0027`）。
+已設定完成；換 Channel 或網址時才需要看設定步驟。程式在 `auth/line-login.js`，資料表 `account_line_logins`（`drizzle/0026`、`0027`）。
 
 ## 站主設定步驟（一次性）
 
@@ -47,7 +47,7 @@ Channel secret 不得寫入 GitHub。登入按鈕與綁定卡一律顯示；未�
 4. 解除綁定後用 LINE 登入，會進入註冊頁；已有帳號者不要註冊，改用帳密登入再綁定。
 5. 建議各在手機 LINE 內建瀏覽器、Safari／Chrome 與電腦試一次。
 
-## 與 LINE Bot 的整合（2.0 第五階段完成）
+## 與 LINE Bot 的整合
 
 - Bot 以 webhook 的 user ID 對應 `account_line_logins.line_sub`，再到帳號與隊員主檔。用 LINE 註冊或綁定網站帳號後，Bot 直接認得，不需要另外綁定。
 - 前提是兩個 Channel 在同一個 Provider：[同一 Provider 下兩者取得的 user ID 相同](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)，不同則無法對應。確認方式：LINE Developers Console 中兩個 Channel 列在同一個 Provider 下；或以已綁定的 LINE 私訊歐噴槳「我的綁定」，應顯示已完成。

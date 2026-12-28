@@ -146,6 +146,8 @@ async function feeScheduledNotices(db, window) {
 | `dispatch.published`、`dispatch.changed` | 船次公布、異動或取消公布，只通知該船已對應的隊員 | modules/dispatch/published.js |
 | `notice.published` | 新增或編輯公告時勾選發送，通知看得到該公告的人 | modules/notices/server.js |
 | `feedback.received` | 收到新意見，只通知負責意見信箱的人，不含內容與姓名 | modules/feedback/server.js |
+| `member.registered` | 有人註冊完成，只通知超級管理員；點通知直接打開那個帳號加權限（阿水 12/28） | auth/registration.js |
+| `message.new` | Grinder 配對成立；名稱刻意中性，見 [match](../match/README.md) | modules/match/server.js |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
 | `push.test` | 使用者在通知面板按「傳送測試通知」，只通知本人 | modules/notifications/push-test.js |
 
@@ -200,7 +202,7 @@ async function feeScheduledNotices(db, window) {
 
 ### PWA
 
-`/manifest.webmanifest`（shared/page-shell.js）：名稱「Punch」（阿水，2026/12/24；原為「隊務」）、隊徽拳頭的單色輪廓（web/app/，沒有彩虹與隊名），由 `/home` 開啟。換圖時把網址的 `?v=` 加一；Android 的 App 圖示由 Chrome 自行更新，可能要一天以上，iPhone 要刪除後重新加入主畫面。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；**Android 建議用 Chrome 安裝**：2026/12/23 在同一支 Galaxy S23 Ultra 上，Samsung Internet 安裝的 App 即使在手機設定允許通知，仍無法啟用推播；Chrome 安裝的可以啟用並實際收到。背景推播與其他裝置的驗收狀態見 [驗收清單](../../docs/v2-acceptance-checklist.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
+`/manifest.webmanifest`（shared/page-shell.js）：名稱「Punch」（阿水，2026/12/24；原為「隊務」）、隊徽拳頭的單色輪廓（web/app/，沒有彩虹與隊名），由 `/home` 開啟。換圖時把網址的 `?v=` 加一；Android 的 App 圖示由 Chrome 自行更新，可能要一天以上，iPhone 要刪除後重新加入主畫面。網站內的品牌不受影響。Samsung Internet（Galaxy S23 Ultra）安裝已於 2026/12/22 由阿水實機確認；**Android 建議用 Chrome 安裝**：2026/12/23 在同一支 Galaxy S23 Ultra 上，Samsung Internet 安裝的 App 即使在手機設定允許通知，仍無法啟用推播；Chrome 安裝的可以啟用並實際收到。還沒在真機確認過的項目見[實機驗收單](../../docs/phone-check.md)。iPhone／iPad 需 iOS 16.4 以上，並從主畫面圖示開啟才能啟用推播。
 
 **無法完全隱藏網站身分**：未安裝成主畫面 App 而直接在瀏覽器啟用時，系統可能在通知上顯示網址 `rainbow-punch…workers.dev`；手機的通知設定、瀏覽器紀錄與多工畫面也可能看得到網址或網站畫面。要徹底避免，需改用不含隊名的網域。
 

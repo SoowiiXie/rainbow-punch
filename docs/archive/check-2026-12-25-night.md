@@ -1,6 +1,6 @@
 # 12/25 展示後修改：程式已驗收，剩手機實測
 
-這份給**接手驗收的 AI** 逐項檢查。站主貼「請依 docs/check-2026-12-25-night.md 驗收」就開始，不需要先前的聊天紀錄。長期驗收清單仍是 [v2-acceptance-checklist.md](../v2-acceptance-checklist.md)。
+這份給**接手驗收的 AI** 逐項檢查。站主貼「請依 docs/check-2026-12-25-night.md 驗收」就開始，不需要先前的聊天紀錄。長期驗收清單仍是 [v2-acceptance-checklist.md](v2-acceptance-checklist.md)。
 
 **2026/12/25 23:35 已由 Claude 驗收到 `3a5a12a`**：全部測試、部署與正式站唯讀檢查通過，不需要重驗。只剩標「手機待驗」的項目由站主自己試，以及 1-6 產生註冊連結。
 
