@@ -326,6 +326,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .training-note{display:grid;gap:.25rem;font-size:.92rem}.training-note input{width:100%;min-height:44px;padding:.5rem;font:inherit;border:1px solid var(--edge);border-radius:.3rem;background:#fff;color:inherit}
 .training-clear{margin-top:.4rem;font-size:.86rem}.training-batch{margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--line)}
 .training-page details>summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:700}
+.training-page .training-more>summary{padding:.65rem 0;font-size:.9rem;font-weight:500;color:var(--muted);line-height:1.5}
 .training-page .admin-card h2{font-size:clamp(1.3rem,5vw,1.7rem);letter-spacing:0;margin-bottom:.6rem}
 .training-bar{position:sticky;bottom:var(--bar,0px);z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.7rem .8rem calc(.7rem + env(safe-area-inset-bottom));border:1px solid var(--navy);border-radius:.4rem .4rem 0 0;background:#fff;box-shadow:0 -.3rem 1rem rgb(23 23 67/.15)}
 .training-next{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}

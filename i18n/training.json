@@ -4,6 +4,7 @@
   "training.active_members_only": ["只列啟用中的隊員", "Active members only", "有効なメンバーだけ", "เฉพาะสมาชิกที่ใช้งานอยู่", "활성 팀원만"],
   "training.add_as_expected": ["列入應到", "Add as expected", "出席予定に追加", "เพิ่มเป็นควรเข้า", "출석 대상에 추가"],
   "training.add_missed_member": ["補登隊員", "Add a missed member", "メンバーを追加登録", "เพิ่มสมาชิกที่ตกหล่น", "누락된 팀원 추가"],
+  "training.add_note_or_clear": ["加備註或清除", "Add a note or clear", "備考の追加・回答の取消", "เพิ่มหมายเหตุหรือล้างคำตอบ", "메모 추가 또는 지우기"],
   "training.add_practice_dates": ["加入練習日期", "Add practice dates", "練習日を追加", "เพิ่มวันซ้อม", "훈련일 추가"],
   "training.add_someone_not_on_list": ["加入名單外的隊員", "Add someone not on the list", "名簿外のメンバーを追加", "เพิ่มสมาชิกนอกรายชื่อ", "명단에 없는 팀원 추가"],
   "training.added_manually": ["手動加入", "added manually", "手動で追加", "เพิ่มเอง", "직접 추가"],

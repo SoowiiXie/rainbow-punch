@@ -14,6 +14,8 @@
   let drafts = new Map();
   let picking = false;
   let picked = new Set();
+  // 展開備註的練習日。平常收合；第一次填的那天自動展開，方便接著寫備註。
+  const opened = new Set();
 
   async function api(path, payload) {
     const response = await fetch('/api' + path, { credentials: 'same-origin', cache: 'no-store',
@@ -52,9 +54,11 @@
     : day.state === 'not_open' ? t('training.opens_opens_at_2', { opens_at: timeLabel(day.opens_at) }) : reasons[day.state], day.by_staff && !changed && t('training.entered_by_staff')].filter(Boolean).join(' · ')}</small></p>
 ${day.notes ? `<p><small>${esc(day.notes)}</small></p>` : ''}
 ${editable ? `<div class="training-choices" role="group" aria-label="${t('training.answers_for_practice_date', { practice_date: dateLabel(day.practice_date) })}">${choices('set', response)}</div>
-${response ? `<label class="training-note">${t('common.time_limits_notes_optional')}<input data-training-note maxlength="200" value="${esc(note)}" placeholder="${t('common.e_g_only_until_10_00')}" autocomplete="off"></label>
-<button type="button" class="subtle training-clear" data-training="clear">${t('common.clear_my_answer')}</button>` : ''}` : note ? `<p>${t('common.note_note', { note: esc(note) })}</p>` : ''}</article>`;
+${response ? `<details class="training-more"${opened.has(day.id) ? ' open' : ''}><summary>${noteText(note)}</summary><label class="training-note">${t('common.time_limits_notes_optional')}<input data-training-note maxlength="200" value="${esc(note)}" placeholder="${t('common.e_g_only_until_10_00')}" autocomplete="off"></label>
+<button type="button" class="subtle training-clear" data-training="clear">${t('common.clear_my_answer')}</button></details>` : ''}` : note ? `<p>${t('common.note_note', { note: esc(note) })}</p>` : ''}</article>`;
   }
+
+  const noteText = note => note ? t('common.note_note', { note: esc(note) }) : t('training.add_note_or_clear');
 
   function barText() {
     const counts = {};
@@ -93,6 +97,7 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
     try {
       data = await api('/me/training/intentions', { items });
       drafts = new Map();
+      opened.clear();
       picked = new Set();
       picking = false;
       say(t('training.saved_answers_for_count_day', { count: items.length }));
@@ -119,8 +124,15 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
     if (!event.target.matches('[data-training-note]')) return;
     const card = event.target.closest('[data-day]');
     draft(dayOf(card.dataset.day), { note: event.target.value });
+    card.querySelector('.training-more>summary').innerHTML = noteText(event.target.value.trim());
     renderBar();
   });
+  // toggle 不冒泡，用 capture 收。
+  root.addEventListener('toggle', event => {
+    if (!event.target.matches('.training-more')) return;
+    const { day } = event.target.closest('[data-day]').dataset;
+    if (event.target.open) opened.add(day); else opened.delete(day);
+  }, true);
   root.addEventListener('change', event => {
     if (!event.target.matches('[data-training-pick]')) return;
     const { day } = event.target.closest('[data-day]').dataset;
@@ -143,9 +155,9 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
       return;
     }
     say();
-    if (action === 'set') draft(dayOf(day), { response: value });
+    if (action === 'set') { if (!current(dayOf(day)).response) opened.add(day); draft(dayOf(day), { response: value }); }
     if (action === 'clear') draft(dayOf(day), { response: null });
-    if (action === 'discard') drafts = new Map();
+    if (action === 'discard') { drafts = new Map(); opened.clear(); }
     if (action === 'pick-mode') { picking = !picking; picked = new Set(); }
     if (action === 'pick-empty') picked = new Set(open.filter(item => !current(item).response).map(item => item.id));
     if (action === 'pick-all') picked = new Set(open.map(item => item.id));
@@ -155,7 +167,7 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
       for (const id of picked) draft(dayOf(id), { response: value });
     }
     render();
-    const focus = day ? root.querySelector(`[data-day="${CSS.escape(day)}"] [data-value="${value}"]`) : root.querySelector(`button[data-training="${action}"]${value ? `[data-value="${value}"]` : ''}`);
+    const focus = day ? root.querySelector(`[data-day="${CSS.escape(day)}"] [data-value="${value ?? 'yes'}"]`) : root.querySelector(`button[data-training="${action}"]${value ? `[data-value="${value}"]` : ''}`);
     focus?.focus({ preventScroll: true });
   });
   window.addEventListener('beforeunload', event => { if (drafts.size) event.preventDefault(); });
