@@ -436,7 +436,7 @@ npm run build && npm run test:fees   # 單一功能
 npm test                             # 建置、驗證與全部測試
 ```
 
-需要 Node.js 22.5 以上（CI 用 24）與 Bash。測試用 `node:sqlite` 模擬 D1，全部是合成資料，不連外部服務，也不需要任何帳號。
+需要 Node.js 22.16 以上（CI 用 24；更舊的版本沒有測試用到的 `node:sqlite` 功能）與 Bash。測試用 `node:sqlite` 模擬 D1，全部是合成資料，不連外部服務，也不需要任何帳號。
 
 ### 在自己電腦看畫面
 

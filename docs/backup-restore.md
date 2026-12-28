@@ -45,7 +45,7 @@
 
 ## 阿水操作步驟（自己的電腦）
 
-需要 Git、Node.js 22.5 以上。下列指令在 macOS 終端機與 Windows PowerShell 相同（Windows 尚未實測）。
+需要 Git、Node.js 22.16 以上。下列指令在 macOS 終端機與 Windows PowerShell 相同（Windows 尚未實測）。
 選流量低的時間：D1 匯出期間資料庫可能短暫無法服務；期間避免上傳附件。
 
 ```bash

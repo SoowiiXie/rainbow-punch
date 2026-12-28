@@ -6,47 +6,49 @@
 
 台灣性別友善龍舟隊「彩虹重擊」的隊務管理網站。
 
-**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.0（包含 3.0）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
+**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.1（包含 3.1）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
 
 ![三個手機畫面：隊員首頁、船次與左右重量、連接 AI 頁（英文介面）](docs/images/readme-screens.webp)
 
-*3.0 的英文介面，全部是合成資料。*
+*英文介面，全部是合成資料。*
 
 **這是什麼**：一百多人的龍舟隊，由志工幹部管理。誰會來練習、誰坐哪裡、誰報名、誰繳費，以前靠試算表和群組訊息追；現在隊員用手機完成自己的事，幹部在同一個地方看。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
 
-**目前狀態**：3.0 已上線，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
+**目前狀態**：3.1 已上線，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
 
 ### 從哪裡進去
 
-- **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.0，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
+- **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.1，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
 - **[公開展示站](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)**：任何人都能試，但這是舊的 1.0。展示帳號寫在登入頁；資料是合成的，所有訪客共用，請勿填寫真實資料。
 - **原始碼**：這個 Repository 就是最新版，舊版在 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases)。
 
 ### 主要功能
 
 - **訓練與出席**：練習意願、點名、臨時補位、出席率。
-- **排船**：拖曳座位、左右配重，只公布給同船隊員。
+- **排船**：電腦拖曳、手機連續點人排入，隨時看左右配重；可用標籤找人，只公布給同船隊員。
 - **活動與賽事**：報名、收費、賽務資料填一次每場帶出、報名前檢查缺件。
 - **繳費**：應繳、登記、證明與對帳。網站不經手金流。
 - **公告與通知**：公告、行事曆、推播、LINE Bot「歐噴槳」。
 - **隊內小工具**：Grinder 趣味交友、抽早餐、划船路線與里程、河道影像與天氣、意見信箱。
 - **連接 AI**：幹部用自己的 Claude、ChatGPT 或 Muse 查詢與處理隊務，只有本人的權限，修改記在本人名下。
-- **五種語言**：繁中、英、日、泰、韓。公告與活動由 AI 翻譯，幹部可以修正。繁中以外的介面還沒經母語者全面校對。
+- **五種語言**：繁中、英、日、泰、韓。預設跟隨手機系統，也可以自己選。公告與活動由 AI 翻譯，幹部可以修正。繁中以外的介面還沒經母語者全面校對。
+- **深色模式**：可跟隨手機系統，或自己開關。
 
 每項功能的規則寫在各模組的說明，從[模組索引](docs/module-map.md)找。
 
 ### 版本與 AI 分工
 
-**1.0 到 3.0（包含 3.0）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
+**1.0 到 3.1（包含 3.1）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
 
 - **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)**（2026/12/22）：排船、賽事報名、繳費與 LINE Bot。**GPT 主導架構、排船與財務**，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與。
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯。**GPT 規劃**、Claude 開發。
 - **[2.1～2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)**（2026/12/25～27）：隊內小工具、開始可連接 AI。Claude、GPT、Muse、Grok、Copilot 協作。
 - **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)**（2026/12/27）：幹部可以用自己的 AI 操作隊務。**GPT 規劃**、Claude 開發，由 GPT 先前做的 ChatGPT 私人 MCP 改造而來。
+- **[3.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.1.0)**（2026/12/28）：手機排船更順手、隊員標籤、深色模式，幹部的 AI 工具增加到 23 項。Claude 開發。
 
 ### 資訊組分工
 
-3.0 之後由資訊組分工維護，細節見[功能分工](docs/module-ownership.md)。
+3.1 之後由資訊組分工維護，細節見[功能分工](docs/module-ownership.md)。
 
 - **阿水** [@SoowiiXie](https://github.com/SoowiiXie)：站主、架構、帳號、隊員、LINE、通知
 - **Tom** [@chunyaocheng](https://github.com/chunyaocheng)：財務
@@ -70,7 +72,7 @@ flowchart LR
   end
 ```
 
-需要 Node.js 24 與 Bash；測試全用合成資料，不需任何憑證。
+需要 Node.js 22.16 以上（CI 用 24）與 Bash；測試全用合成資料，不需任何憑證。
 
 ```bash
 npm run build && npm test
@@ -78,11 +80,11 @@ npm run build && npm test
 
 - [AGENTS.md](AGENTS.md)：提交與協作規範
 - [核心開發交接](docs/v2-handoff.md)：現況、決定與待辦
-- [系統架構](docs/v2-architecture.md)：設定、部署與回復
+- [系統架構](docs/v2-architecture.md)：設定、部署、回復，以及在自己電腦看畫面
 - [模組索引](docs/module-map.md)、[ER 圖](docs/v2-er-diagram.md)：程式與資料表在哪
 - [權限說明](docs/permissions.md)：誰能看到什麼
 - [連接 AI](mcp/README.md)：MCP 入口與工具
-- [驗收清單](docs/v2-acceptance-checklist.md)：哪些已實機驗收
+- [實機驗收單](docs/phone-check.md)：還要用真手機確認的事
 - [備份還原](docs/backup-restore.md)
 - [站主不在時怎麼接手](docs/takeover.md)
 
@@ -98,37 +100,38 @@ npm run build && npm test
 
 The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
-**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.0 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
+**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.1 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
 
 ![Three phone screens in English: a member's overview, a boat lineup with left and right weights, and the page for connecting an AI assistant](docs/images/readme-screens.webp)
 
-*Version 3.0 with synthetic data.*
+*All data shown is synthetic.*
 
 **The problem.** A dragon boat team of more than a hundred people is run by volunteers. Who is coming to practice, who sits where, who has signed up and who has paid used to live in spreadsheets and group chats.
 
 **The app.** Members handle their own part on their phones, and volunteer officers see everything in one place. Officers can also connect their own AI assistant and run team tasks by chatting.
 
-**Status.** Version 3.0 is deployed but still runs mostly on synthetic data. The team beta is planned for January 2027.
+**Status.** Version 3.1 is deployed but still runs mostly on synthetic data. The team beta is planned for January 2027.
 
 ### Try it
 
 - **[Public demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
-- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.0, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
+- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.1, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
 - **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
 
 ### What it does
 
 - **Practice:** members say whether they can come; officers take attendance.
-- **Boat lineups:** officers drag paddlers into seats and see the weight balance between left and right. Members see only their own boat.
+- **Boat lineups:** officers drag paddlers into seats, or tap to fill seat after seat on a phone, and see the weight balance between left and right. Tags help them find the right people. Members see only their own boat.
 - **Events and races:** sign-ups, plus a check for missing race documents.
 - **Payments:** members see what they owe and report transfers; officers reconcile them. The app does not process payments.
 - **Staying informed:** calendar, announcements, notifications and a LINE bot. (LINE is the main messaging app in Taiwan.)
+- **Language and dark mode:** both can follow the phone's settings, or be set by hand.
 
 ### How AI is used
 
 **In the product**
 
-- Officers can connect their own Claude, ChatGPT or Muse (Meta's AI assistant). The app exposes 18 tools through the Model Context Protocol (MCP). Each AI gets only the permissions of the officer who connected it, and every change is logged under that officer's name.
+- Officers can connect their own Claude, ChatGPT or Muse (Meta's AI assistant). The app exposes 23 tools through the Model Context Protocol (MCP). Each AI gets only the permissions of the officer who connected it, and every change is logged under that officer's name.
 - Announcements and events are translated by an open model on Cloudflare Workers AI. Officers can correct the result.
 
 **In development**
@@ -139,10 +142,11 @@ Soowii set the direction and made the final decisions. The AI tools' roles by ve
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)** (Dec 24, 2026) – rebuilt accounts and permissions; added practice, events, calendar and five languages. **GPT planned it** with Soowii; Claude developed it.
 - **[2.1 to 2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)** (Dec 25–27, 2026) – social features, rowing routes and the first AI connections. Claude, GPT, Muse, Grok and Copilot contributed.
 - **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. **GPT planned it** with Soowii; Claude developed it, building on the private ChatGPT connector that GPT had made earlier.
+- **[3.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.1.0)** (Dec 28, 2026) – easier lineups on a phone, member tags, dark mode, and more tools for officers' own AI. Claude developed it.
 
 ### Who maintains it
 
-After 3.0, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [@AlvinLiang0310](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
+After 3.1, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [Alvin](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
 
 ### Development
 
@@ -161,7 +165,7 @@ flowchart LR
   end
 ```
 
-Requires Node.js 24 and Bash. Tests use synthetic data and need no credentials.
+Requires Node.js 22.16 or later (CI uses 24) and Bash. Tests use synthetic data and need no credentials.
 
 ```bash
 npm run build && npm test
@@ -171,11 +175,11 @@ The documentation is in Chinese:
 
 - [Contribution rules](AGENTS.md), for people and AI
 - [Current status and to-do](docs/v2-handoff.md)
-- [Architecture and deployment](docs/v2-architecture.md)
+- [Architecture, deployment and running it locally](docs/v2-architecture.md)
 - [Code map](docs/module-map.md) and [database diagram](docs/v2-er-diagram.md)
 - [Who can see what](docs/permissions.md)
 - [MCP endpoint and tools](mcp/README.md)
-- [What has been tested by hand](docs/v2-acceptance-checklist.md)
+- [What still needs checking on a real phone](docs/phone-check.md)
 - [Backup and restore](docs/backup-restore.md)
 
 ### License
