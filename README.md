@@ -19,7 +19,7 @@
 ### 從哪裡進去
 
 - **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.2，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
-- **[3.X 公開展示／UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)**：目前展示 3.2 主線功能的獨立合成資料站（30 位隊員），可用隊員體驗帳號 `uatmember`／`RainbowUAT2027` 登入體驗五語隊員介面及正常隊員功能（共用登入密碼不可變更）。無公開幹部帳號，請勿輸入真實資料。
+- **[3.2 公開展示／UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)**：目前展示 3.2 主線功能的獨立合成資料站（30 位隊員），可用隊員體驗帳號 `uatmember`／`RainbowUAT2027` 登入體驗隊員介面及正常隊員功能（共用登入密碼不可變更）。無公開幹部帳號，請勿輸入真實資料。
 - **[1.0 歷史展示站](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)**：任何人都能試，但這是舊的 1.0。展示帳號寫在登入頁；資料是合成的，所有訪客共用，請勿填寫真實資料。
 - **原始碼**：這個 Repository 就是最新版，舊版在 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases)。
 
@@ -42,7 +42,7 @@
 **1.0 到 3.2（包含 3.2）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
 
 - **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)**（2026/12/22）：排船、賽事報名、繳費與 LINE Bot。**GPT 主導架構、排船與財務**，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與。
-- **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、五語介面與自動翻譯。**GPT 規劃**、Claude 開發。
+- **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、支援五種語言的介面與自動翻譯。**GPT 規劃**、Claude 開發。
 - **[2.1～2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)**（2026/12/25～27）：隊內小工具、開始可連接 AI。Claude、GPT、Muse、Grok、Copilot 協作。
 - **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)**（2026/12/27）：幹部可以用自己的 AI 操作隊務。**GPT 規劃**、Claude 開發，由 GPT 先前做的 ChatGPT 私人 MCP 改造而來。
 - **[3.1～3.2](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.2.0)**（2026/12/28～29）：手機排船、隊員標籤、深色模式、擴充 23 項 AI 工具的查詢能力與職權指南；早餐依碼頭篩選、全隊及個人里程、公告與活動預設翻譯及常用碼頭多語顯示，並建立 3.X 公開展示／隔離 UAT。Claude、GPT 協作。
@@ -115,9 +115,9 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
 ### Try it
 
-- **[3.X public demo / UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)** – independent demo of version 3.2 with 30 synthetic members. Sign in as `uatmember` / `RainbowUAT2027` to explore and use the five-language member area (the shared login password cannot be changed). No public staff account; do not enter real information.
-- **[Historical 1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
 - **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.2, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
+- **[3.2 public demo / UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)** – independent demo of version 3.2 with 30 synthetic members. Sign in as `uatmember` / `RainbowUAT2027` to try the member area and its features (the shared login password cannot be changed). No public staff account; do not enter real information.
+- **[Historical 1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
 - **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
 
 ### What it does
@@ -189,3 +189,4 @@ The documentation is in Chinese:
 The source code and software documentation are [MIT licensed](LICENSE) and provided as is. The team crest, brand identity, character art, campaign material and other artwork, including `web/brand/` and the `web/campaign/` files in Git history and `v1.0.0`, are **not** covered. Those rights stay with their owners, and using the code does not grant brand permission or imply endorsement. Third-party assets keep their own licenses.
 
 </details>
+
