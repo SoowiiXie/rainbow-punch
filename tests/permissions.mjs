@@ -116,6 +116,7 @@ await call(null, '/api/admin/today', { status: 401 });
 // 寫入：依序為權限不足者與預期可用者。
 const image = () => { const form = new FormData(); form.append('file', new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])], 'x.png', { type: 'image/png' })); return form; };
 const writes = [
+  ['/api/friendly-shops', 'POST', { name: '合成友好店家' }, 'administration'],
   ['/api/admin/notices', 'POST', { title: 'x', body: 'x', category: '其他', publish_date: '2026-12-22', visible: false, pinned: false }, 'administration'],
   ['/api/admin/fees', 'POST', { name: '新項目', default_amount: 1, active: true }, 'finance'],
   ['/api/admin/races', 'POST', { name: '新賽事' }, 'race'],

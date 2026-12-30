@@ -106,7 +106,7 @@ for (const [name, tools] of Object.entries(expected)) {
   assert.doesNotMatch(JSON.stringify(list), /站主/);
 }
 const sections = async (name, tool) => (await names(name)).find(item => item.name === tool).inputSchema.properties.section.enum;
-assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'notices', 'cameras', 'members', 'marquee', 'breakfast', 'tags', 'activities', 'weather', 'routes'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast', 'tags', 'activities', 'weather', 'routes']]);
+assert.deepEqual([await sections('plain', 'site_query'), await sections('plain', 'fee_query'), await sections('admin', 'site_query')], [['overview', 'calendar', 'notices', 'cameras', 'members', 'marquee', 'breakfast', 'friendly_shops', 'tags', 'activities', 'weather', 'routes'], ['status'], ['overview', 'calendar', 'notices', 'cameras', 'members', 'translations', 'notice_categories', 'marquee', 'breakfast', 'friendly_shops', 'tags', 'activities', 'weather', 'routes']]);
 assert.equal((await sections('money', 'fee_query')).length, 5);
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
@@ -424,6 +424,22 @@ assert.ok(!('registered' in (await ok('plain', 'site_query', { section: 'members
 assert.deepEqual((await ok('plain', 'shared_manage', { action: 'set_marquee', text: '甲事\n乙事' })).items, ['甲事', '乙事']);
 assert.deepEqual((await ok('money', 'site_query', { section: 'marquee' })).items, ['甲事', '乙事']);
 await ok('plain', 'shared_manage', { action: 'set_marquee', text: '' });
+// 公關店家：全體幹部查，行政與超管修改；網頁與 AI 共用同一名單。
+cookies.member = (await raw('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' }, body: JSON.stringify({ username: 'user-member', password: 'synthetic-pass' }) })).headers.get('Set-Cookie').split(';')[0];
+const friendly = async name => (await ok(name, 'site_query', { section: 'friendly_shops' })).items;
+assert.equal((await friendly('money'))[0].id, 'voila-viet');
+const shopFields = { name: '合成友好店家', address: '合成路1號', offer: '合成優惠', phone: '02 1234 5678', instagram: 'https://example.invalid/shop' };
+assert.match((await callTool('plain', 'content_manage', { kind: 'friendly_shop', action: 'create', fields: shopFields })).denied, /沒有使用這項工具的權限/);
+const newShop = await ok('admin', 'content_manage', { kind: 'friendly_shop', action: 'create', fields: shopFields });
+assert.equal((await site('member', '/api/friendly-shops')).items.find(item => item.id === newShop.id).offer, '合成優惠');
+await site('money', '/api/friendly-shops', 'PATCH', { id: newShop.id, version: 1, offer: '不許改' }, 403);
+await site('member', '/api/friendly-shops', 'DELETE', { id: newShop.id, version: 1 }, 403);
+await site('admin', '/api/friendly-shops', 'PATCH', { id: newShop.id, version: 1, offer: '新版優惠' });
+assert.equal((await friendly('plain')).find(item => item.id === newShop.id).offer, '新版優惠');
+await fails('admin', 'content_manage', { kind: 'friendly_shop', action: 'update', id: newShop.id, version: 1, fields: { offer: '舊版' } }, 409);
+await fails('admin', 'content_manage', { kind: 'friendly_shop', action: 'create', fields: { name: '危險網址', map: 'javascript:alert(1)' } }, 400);
+await ok('boss', 'content_manage', { kind: 'friendly_shop', action: 'delete', id: newShop.id, version: 2 });
+assert.equal((await friendly('plain')).length, 1);
 const shops = async () => (await ok('money', 'site_query', { section: 'breakfast' })).items;
 const before = (await shops()).length;
 const eatery = { name: '合成早餐', address: '合成路1號', map: 'https://maps.app.goo.gl/synthetic', opens_at: '08:30', closed_days: [1], piers: ['bailing', 'dajia'] };
@@ -772,7 +788,7 @@ const coverage = {
   account_manage: ['account.created', 'account.username_changed', 'account.position_changed', 'account.role_changed', 'account.permissions_changed', 'account.enabled', 'account.disabled', 'account.password_reset', 'account.member_linked', 'account.member_unlinked', 'account.line_unlinked'],
   race_manage: ['race.created', 'race.updated', 'race_entry.created', 'race_entry.updated', 'race_entry.removed', 'race_entry.group_updated', 'race_officers.updated'],
   fee_manage: ['fee.created', 'fee.updated', 'fee_entry.added', 'fee_entry.updated', 'fee_entry.removed', 'fee.reviewed'],
-  shared_manage: ['staff.marquee_updated', 'breakfast.saved', 'breakfast.removed', 'member_tag.created', 'member_tag.updated', 'member_tag.archived', 'member_tag.restored', 'member_tag.members_updated'], content_manage: ['notice.created', 'notice.updated', 'notice.deleted', 'notice.published', 'notice.hidden', 'notice_category.created', 'notice_category.updated', 'river.created', 'river.updated'],
+  shared_manage: ['staff.marquee_updated', 'breakfast.saved', 'breakfast.removed', 'member_tag.created', 'member_tag.updated', 'member_tag.archived', 'member_tag.restored', 'member_tag.members_updated'], content_manage: ['notice.created', 'notice.updated', 'notice.deleted', 'notice.published', 'notice.hidden', 'notice_category.created', 'notice_category.updated', 'river.created', 'river.updated', 'friendlyshops.saved', 'friendlyshops.removed'],
   member_manage: ['dispatch.member'], dispatch_manage: ['dispatch.practice', 'dispatch.boat', 'dispatch.publish', 'dispatch.unpublish', 'dispatch.privacy', 'dispatch.delete'], dispatch_import: ['dispatch.import'],
   activity_manage: ['activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
   training_manage: ['training.season_created', 'training.season_updated', 'training.season_opened', 'training.season_closed', 'training.season_deleted', 'training.days_added', 'training.days_updated', 'training.day_deleted', 'training.intention_proxied', 'training.exception_granted', 'training.exception_revoked', 'training.attendance_marked', 'training.attendance_finalized', 'training.attendance_corrected'],
@@ -800,7 +816,7 @@ assert.ok(Object.keys(coverage).every(tool => expected.boss.includes(tool)));
 // 清單取自隊員用的 API。新增 API 時會在這裡失敗：接上就填工具與區段，不接就寫原因。
 const readable = {
   '/api/notices': 'site_query.notices', '/^\\/api\\/me\\/notices(?:\\/([a-f0-9-]{36}))?$/': 'site_query.notices', '/api/river': 'site_query.cameras', '/api/river/cards': 'site_query.cameras', '/^\\/api\\/(?:me\\/)?activities(?:\\/|$)/': 'site_query.activities',
-  '/api/routes': 'site_query.routes', '/api/me/calendar': 'site_query.calendar', '/api/me/calendar/': 'site_query.calendar', '/api/breakfast': 'site_query.breakfast', '/api/me/home': 'site_query.overview',
+  '/api/routes': 'site_query.routes', '/api/me/calendar': 'site_query.calendar', '/api/me/calendar/': 'site_query.calendar', '/api/breakfast': 'site_query.breakfast', '/api/friendly-shops': 'site_query.friendly_shops', '/api/me/home': 'site_query.overview',
   '/api/me/boats': 'my_query.boats', '/api/me/training': 'site_query.calendar', '/api/me/training/': 'my_query.attendance', '/api/me/training/stats': 'my_query.attendance', '/api/me/training/attendance': 'my_query.attendance',
   '/api/fees': 'my_query.fees', '/api/me/races': 'my_query.races', '/api/me/reminders': 'my_query.reminders', '/api/notifications': 'my_query.notifications', '/api/notifications/': 'my_query.notifications', '/api/notifications/count': 'my_query.notifications',
 };

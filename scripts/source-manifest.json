@@ -106,6 +106,7 @@
     "modules/synastry/server.js",
     "modules/synastry/page.js",
     "modules/breakfast/page.js",
+    "modules/friendly-shops/server.js",
     "modules/friendly-shops/page.js",
     "modules/breakfast/server.js",
     "modules/routes/page.js",
@@ -250,6 +251,9 @@
     "breakfastScript": [
       "modules/breakfast/places.js",
       "modules/breakfast/client.js"
+    ],
+    "friendlyShopScript": [
+      "modules/friendly-shops/client.js"
     ],
     "breakfastStyles": [
       "modules/breakfast/breakfast.css"

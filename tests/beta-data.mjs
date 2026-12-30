@@ -175,6 +175,9 @@ assert.match(shops, /彩重隊員可以得到老闆友善的點頭打招呼優�
 assert.match(shops, /https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=/);
 assert.match(shops, /tel:\+886223020207/);
 assert.ok(menu(shops).includes('/friendly-shops'), '個人選單保留友好店家入口');
+assert.doesNotMatch(shops, /data-shop-editor|friendly-shops\.js/);
+assert.doesNotMatch((await links(as.finance, '/friendly-shops')).html, /data-shop-editor/);
+for (const actor of [as.administration, as.owner]) assert.match((await links(actor, '/friendly-shops')).html, /data-shop-editor/);
 const shopGuest = (await links(null, '/friendly-shops')).html;
 assert.match(shopGuest, /data-login-needed/);
 assert.doesNotMatch(shopGuest, /data-friendly-shop|VoiLa Viet 法菲利/);

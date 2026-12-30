@@ -194,7 +194,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -326,6 +326,7 @@ async function siteMcpQuery(env, args, actor) {
       period: { from: args.from ?? null, to: args.to ?? null, ...period.results[0] }, ...page,
       note: '距離單位公尺、時間秒。全隊里程加總所有船的各趟已上傳路線；同船同趟取代後只算新路線。明細只含已上傳的軌跡統計，不含座標；沒有上傳不代表沒有練習。' };
   }
+  if (section === 'friendly_shops') return { items: (await friendlyShopList(db)).map(shop => ({ ...shop, map_url: friendlyShopMap(shop) })) };
   if (section === 'breakfast') return { items: (await breakfastList(db)).map(mcpBreakfast) };
   if (section === 'tags') return { items: await mcpTagItems(db, args.id) };
   if (section === 'activities') return siteMcpMemberActivities(db, args, actor);
@@ -383,6 +384,13 @@ async function siteMcpContent(env, args, actor) {
   const fields = args.fields ?? {};
   const db = env.DB;
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，修改或刪除須提供 id。');
+  if (kind === 'friendly_shop') {
+    requirePermission(actor, 'administration');
+    if (id) mcpRequireVersion(args);
+    requireValue(Object.keys(fields).every(key => friendlyShopFields.includes(key)), 400, '友好店家欄位不符，可用：' + friendlyShopFields.join('、'));
+    const method = { create: 'POST', update: 'PATCH', delete: 'DELETE' }[action];
+    return mcpResponse(await friendlyShopApi(mcpRequest(method, { ...fields, id, version }), db, method, actor));
+  }
   if (kind === 'notice') {
     requireValue(action === 'create' || expectedUpdatedAt, 400, '修改或刪除前請查詢公告 updated_at。');
     const allowed = ['title','body','category','publish_date','link_url','link_label','pinned','visible','viewer_scope','end_date'];

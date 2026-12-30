@@ -26,7 +26,7 @@
 | 迷阿合盤 | [synastry](../modules/synastry/README.md) | /synastry、/api/synastry、個人選單、Grinder 配對 | tests/synastry.mjs、tests/match.mjs |
 | 划船路線 | [routes](../modules/routes/README.md) | /routes、/api/routes | tests/routes.mjs、tests/routes-view.mjs |
 | 意見信箱 | [feedback](../modules/feedback/README.md) | /feedback、/api/feedback、/central | tests/feedback.mjs |
-| 友好店家 | [friendly-shops](../modules/friendly-shops/README.md) | /friendly-shops、個人選單 | tests/beta-data.mjs |
+| 友好店家 | [friendly-shops](../modules/friendly-shops/README.md) | /friendly-shops、/api/friendly-shops、個人選單、MCP | tests/beta-data.mjs、tests/connect.mjs、tests/permissions.mjs |
 | 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs、tests/connect.mjs |
 | 既有業務匯出 | [export](../modules/export/README.md) | /api/admin/export | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |
 | MCP | [mcp](../mcp/README.md)（訓練與活動工具在 `mcp/schedule.js`） | /connect、/mcp | tests/connect.mjs、tests/river.mjs、tests/races.mjs、tests/fees.mjs |

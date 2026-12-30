@@ -25,7 +25,7 @@ async function page(url, env, request) {
   if (path !== '/dark/match.css' && Object.hasOwn(darkStyles, path)) return new Response(darkStyles[path], { headers: { ...privateHeaders, 'Content-Type': 'text/css; charset=utf-8' } });
   // Service Worker 沒有網頁可以取語言，由這裡依語言 Cookie 帶入推播文字。
   if (path === '/sw.js') return new Response('const pushTexts = ' + JSON.stringify(pushTexts(translator(requestLanguage(request)))) + ';\n' + serviceWorkerScript, { headers: { ...privateHeaders, 'Content-Type': 'text/javascript; charset=utf-8' } });
-  const assets = { '/site.css': styles, '/synastry.css': synastryStyles, '/synastry.js': synastryScript, '/breakfast.css': breakfastStyles, '/breakfast.js': breakfastScript, '/join.js': joinScript, '/connect.js': connectScript, '/feedback.css': feedbackStyles, '/feedback.js': feedbackScript, '/routes.css': routeStyles, '/routes.js': routeScript, '/notices.css': noticeStyles, '/notices.js': noticeScript, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
+  const assets = { '/site.css': styles, '/synastry.css': synastryStyles, '/synastry.js': synastryScript, '/breakfast.css': breakfastStyles, '/breakfast.js': breakfastScript, '/friendly-shops.js': friendlyShopScript, '/join.js': joinScript, '/connect.js': connectScript, '/feedback.css': feedbackStyles, '/feedback.js': feedbackScript, '/routes.css': routeStyles, '/routes.js': routeScript, '/notices.css': noticeStyles, '/notices.js': noticeScript, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
     '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/fees.js': feeScript, '/training.js': trainingScript, '/activities.js': activityScript, '/calendar.js': calendarScript, '/boats.js': boatScript, '/attendance.js': attendanceScript, '/home.js': homeScript, '/members.js': memberScript };
   if (Object.hasOwn(assets, path)) {
     const css = path.endsWith('.css');
@@ -100,7 +100,8 @@ async function page(url, env, request) {
     if (viewer !== 'guest') script = '<script src="/breakfast.js" defer></script>';
   } else if (path === '/friendly-shops') {
     title = msg('friendlyshops.title');
-    content = friendlyShopsPage(viewer, t);
+    content = await friendlyShopsPage(viewer, t, db, account);
+    if (viewer !== 'guest' && can(account, 'administration')) script = '<script src="/friendly-shops.js" defer></script>';
   } else if (path === '/notices') {
     title = msg('notices.all_notices');
     content = noticesPage(t);

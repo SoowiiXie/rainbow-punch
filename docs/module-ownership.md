@@ -7,7 +7,7 @@
 | [Tom](#tom繳費財務會計) | @chunyaocheng | 繳費 `modules/fees/` | 出納、財務、會計 |
 | [陳龍](#陳龍訓練排船出席行事曆賽事) | @AlvinLiang0310 | 訓練與出席 `modules/training/`、排船 `modules/dispatch/`、賽事 `modules/races/`、行事曆 `modules/calendar/` | 固定船隊、比賽排船、賽季流程、主辦單位匯出格式 |
 | [子賢](#子賢公告活動行政首頁前端設計) | @kyletseng9681-alt | 公告 `modules/notices/`、活動 `modules/activities/`、首頁 `modules/home/`、河道與天氣 `modules/river/`、操作紀錄 `modules/audit/`、業務匯出 `modules/export/`、網站美術與行政文件 | [裝備採購／團購](equipment-purchase-requirements.md)（協同 Tom）、招募、排房、會議紀錄 |
-| [阿水](#阿水帳號隊員權限line通知與共用架構)（站主） | @SoowiiXie | 其餘全部：`auth/`、`mcp/`、`shared/`、`worker/`、`drizzle/`、`scripts/`、隊員、LINE Bot、通知、即時、翻譯機制、Grinder、抽早餐、划船路線、意見信箱 | 跨模組整合 |
+| [阿水](#阿水帳號隊員權限line通知與共用架構)（站主） | @SoowiiXie | 其餘全部：`auth/`、`mcp/`、`shared/`、`worker/`、`drizzle/`、`scripts/`、隊員、LINE Bot、通知、即時、翻譯機制、Grinder、抽早餐、友好店家（行政公關）、划船路線、意見信箱 | 跨模組整合 |
 
 - 站主與站主直接授權的 AI（不限哪一家）保有全部功能的修改與直推權限。
 - **GitHub 權限**：Tom、子賢有 Write；陳龍的邀請 2026/12/28 查詢仍未接受，在此之前他的部分由阿水代管。Write 是整庫權限，分工是協作約定；要確認陳龍是否已加入，看 GitHub 的 CODEOWNERS 檢查還有沒有把他列為 Unknown owner。

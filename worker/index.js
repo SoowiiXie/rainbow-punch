@@ -39,6 +39,7 @@ async function api(request, env, url) {
   if (path === '/api/push' || path.startsWith('/api/push/')) return pushApi(request, env, path, method, account);
   if (path === '/api/synastry') return synastryApi(request, env, method, account);
   if (path === '/api/match' || path.startsWith('/api/match/')) return matchApi(request, env, path, method, account);
+  if (path === '/api/friendly-shops') return friendlyShopApi(request, db, method, account);
   if (path === '/api/breakfast') return breakfastApi(request, db, method, account);
   if (path === '/api/feedback') return feedbackApi(request, env, method, account);
   if (path === '/api/routes' || path.startsWith('/api/routes/')) return rowRouteApi(request, env, path, method, account);
