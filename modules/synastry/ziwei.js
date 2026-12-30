@@ -1,5 +1,5 @@
 // 固定採 iztro 三合盤、生年四化；本命及合盤解讀只使用固定規則，不上傳生日。
-const rpZiwei = (() => {
+var rpZiwei = (() => {
   const palaceKeys = ['soul','parents','spirit','property','career','friends','surface','health','wealth','children','spouse','siblings'];
   function calculate(birth, language = 'zh-TW') {
     const {date, time, gender} = birth;
@@ -24,6 +24,27 @@ const rpZiwei = (() => {
     });
     return {palaces,stars,element:shown.fiveElementsClass,lunar:shown.lunarDate,time:shown.time};
   }
+  // 固定順序：十四主星及可能生年四化的四顆輔星。只儲存落宮索引和四化星曜索引。
+  const ids = ['emperor','advisor','sun','warrior','fortunate','judge','empress','moon','wolf','advocator','minister','sage','marshal','rebel','scholar','artist','officer','helper'];
+  const kinds = ['A','B','C','D'];
+  function validCache(value) {
+    return !!value && Array.isArray(value.p) && value.p.length === ids.length && value.p.every(n=>Number.isInteger(n)&&n>=0&&n<12)
+      && Array.isArray(value.m) && value.m.length === kinds.length && value.m.every(n=>Number.isInteger(n)&&n>=0&&n<ids.length)
+      && new Set(value.m).size === kinds.length;
+  }
+  function cache(chart) {
+    const p=ids.map(id=>palaceKeys.indexOf(chart.stars.find(s=>s.id===id)?.palace));
+    const m=kinds.map(kind=>ids.indexOf(chart.stars.find(s=>s.mutagen===kind)?.id));
+    const value={p,m};
+    if (!validCache(value)) throw new RangeError('ziwei cache');
+    return value;
+  }
+  function fromCache(value) {
+    if (!validCache(value)) return null;
+    const stars=ids.map((id,i)=>({id,name:id,palace:palaceKeys[value.p[i]],mutagen:kinds[value.m.indexOf(i)]||''}));
+    const palaces=palaceKeys.map((key,index)=>({key,index,major:stars.slice(0,14).filter(s=>s.palace===key)}));
+    return {stars,palaces};
+  }
   const palace = (chart,key) => chart.palaces.find(p=>p.key===key);
   function major(chart,key) {
     const p = palace(chart,key);
@@ -45,12 +66,13 @@ const rpZiwei = (() => {
     return {topics,ab:changes(a,b),ba:changes(b,a)};
   }
   const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function render(a,b,t) {
+  function render(a,b,t,matchResult) {
     const names = {soul:t('synastry.zi_soul'),parents:t('synastry.zi_parents'),spirit:t('synastry.zi_spirit'),property:t('synastry.zi_property'),career:t('synastry.zi_career'),friends:t('synastry.zi_friends'),surface:t('synastry.zi_surface'),health:t('synastry.zi_health'),wealth:t('synastry.zi_wealth'),children:t('synastry.zi_children'),spouse:t('synastry.zi_spouse'),siblings:t('synastry.zi_siblings')};
     const meanings = {personality:t('synastry.zi_personality_note'),relationship:t('synastry.zi_relationship_note'),spirit:t('synastry.zi_spirit_note'),money:t('synastry.zi_money_note'),home:t('synastry.zi_home_note'),social:t('synastry.zi_social_note')};
     const themes = {emperor:t('synastry.zi_emperor'),advisor:t('synastry.zi_advisor'),sun:t('synastry.zi_sun'),warrior:t('synastry.zi_warrior'),fortunate:t('synastry.zi_fortunate'),judge:t('synastry.zi_judge'),empress:t('synastry.zi_empress'),moon:t('synastry.zi_moon'),wolf:t('synastry.zi_wolf'),advocator:t('synastry.zi_advocator'),minister:t('synastry.zi_minister'),sage:t('synastry.zi_sage'),marshal:t('synastry.zi_marshal'),rebel:t('synastry.zi_rebel')};
     const mutations = {A:[t('synastry.zi_lu'),t('synastry.zi_lu_note')],B:[t('synastry.zi_quan'),t('synastry.zi_quan_note')],C:[t('synastry.zi_ke'),t('synastry.zi_ke_note')],D:[t('synastry.zi_ji'),t('synastry.zi_ji_note')]};
-    const starLabel = s => escape(s.name) + (mutations[s.mutagen] ? ' <span class="ziwei-mutation ziwei-mut-'+s.mutagen+'">'+mutations[s.mutagen][0]+'</span>' : '');
+    const localized = {emperor:t('synastry.zi_star_emperor'),advisor:t('synastry.zi_star_advisor'),sun:t('synastry.zi_star_sun'),warrior:t('synastry.zi_star_warrior'),fortunate:t('synastry.zi_star_fortunate'),judge:t('synastry.zi_star_judge'),empress:t('synastry.zi_star_empress'),moon:t('synastry.zi_star_moon'),wolf:t('synastry.zi_star_wolf'),advocator:t('synastry.zi_star_advocator'),minister:t('synastry.zi_star_minister'),sage:t('synastry.zi_star_sage'),marshal:t('synastry.zi_star_marshal'),rebel:t('synastry.zi_star_rebel'),scholar:t('synastry.zi_star_scholar'),artist:t('synastry.zi_star_artist'),officer:t('synastry.zi_star_officer'),helper:t('synastry.zi_star_helper')};
+    const starLabel = s => escape(matchResult ? localized[s.id] : s.name) + (mutations[s.mutagen] ? ' <span class="ziwei-mutation ziwei-mut-'+s.mutagen+'">'+mutations[s.mutagen][0]+'</span>' : '');
     const fullStar = s => starLabel(s)+(s.brightness?' ('+escape(s.brightness)+')':'');
     const mainStars = (p,full=false) => p.major.length ? p.major.map(full ? fullStar : starLabel).join(' · ') : t('synastry.zi_empty');
     const details = (title,content) => '<details class="admin-card synastry-result-fold"><summary>'+title+'</summary>'+content+'</details>';
@@ -59,12 +81,13 @@ const rpZiwei = (() => {
       const list = '<div class="ziwei-details">'+c.palaces.map(p=>'<div><h3>'+names[p.key]+' · '+escape(p.branch)+'</h3><p>'+mainStars(p,true)+'</p><small>'+[...p.minor,...p.misc].map(fullStar).join(' · ')+'</small></div>').join('')+'</div>';
       return '<section class="admin-card ziwei-chart"><h2>'+title+'</h2>'+board+'</section>'+details(title+' · '+t('synastry.zi_details'),list);
     };
-    if (!b) return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+chart(a,t('synastry.natal'));
-    const {topics,ab,ba}=compare(a,b);
+    if (!b && !matchResult) return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+chart(a,t('synastry.natal'));
+    const {topics,ab,ba}=matchResult || compare(a,b);
     const describe = group => group.stars.map(s=>starLabel(s)+' <small>'+escape(themes[s.id]||'')+'</small>').join(' · ')+(group.borrowed?' <small>('+t('synastry.zi_borrowed')+')</small>':'');
     const paired = topics.map(x=>'<article class="ziwei-comparison"><h3>'+names[x.left]+' (A) × '+names[x.right]+' (B)</h3><p><b>A</b> · '+describe(x.a)+'</p><p><b>B</b> · '+describe(x.b)+'</p><p>'+meanings[x.key]+'</p>'+(x.shared.length?'<small>'+t('synastry.zi_shared')+' '+x.shared.map(starLabel).join(' · ')+'</small>':'')+'</article>').join('');
-    const incoming = rows => rows.map(row=>'<article class="ziwei-comparison"><strong>'+escape(row.star)+' · '+mutations[row.kind][0]+' → '+names[row.palace]+'</strong><p>'+mutations[row.kind][1]+'</p></article>').join('');
-    return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+details(t('synastry.zi_pair'),paired)+details(t('synastry.zi_mutual')+' (A → B)',incoming(ab))+details(t('synastry.zi_mutual')+' (B → A)',incoming(ba))+chart(a,t('synastry.person_a'))+chart(b,t('synastry.person_b'));
+    const incoming = rows => rows.map(row=>'<article class="ziwei-comparison"><strong>'+escape(matchResult ? localized[row.star] : row.star)+' · '+mutations[row.kind][0]+' → '+names[row.palace]+'</strong><p>'+mutations[row.kind][1]+'</p></article>').join('');
+    const sections=details(t('synastry.zi_pair'),paired)+details(t('synastry.zi_mutual')+' (A → B)',incoming(ab))+details(t('synastry.zi_mutual')+' (B → A)',incoming(ba));
+    return matchResult ? sections : '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+sections+chart(a,t('synastry.person_a'))+chart(b,t('synastry.person_b'));
   }
-  return {calculate,compare,major,render};
+  return {calculate,compare,major,render,cache,validCache,fromCache,renderMatch:(result,t)=>render(null,null,t,result)};
 })();

@@ -1125,5 +1125,131 @@
     "突破・革新",
     "การฝ่าฟันและเปลี่ยนแปลง",
     "돌파·혁신"
+  ],
+  "synastry.zi_star_emperor": [
+    "紫微",
+    "Emperor",
+    "紫微",
+    "紫微",
+    "자미"
+  ],
+  "synastry.zi_star_advisor": [
+    "天機",
+    "Advisor",
+    "天機",
+    "天機",
+    "천기"
+  ],
+  "synastry.zi_star_sun": [
+    "太陽",
+    "Sun",
+    "太陽",
+    "太陽",
+    "태양"
+  ],
+  "synastry.zi_star_warrior": [
+    "武曲",
+    "Warrior",
+    "武曲",
+    "武曲",
+    "무곡"
+  ],
+  "synastry.zi_star_fortunate": [
+    "天同",
+    "Fortunate",
+    "天同",
+    "天同",
+    "천동"
+  ],
+  "synastry.zi_star_judge": [
+    "廉貞",
+    "Judge",
+    "廉貞",
+    "廉貞",
+    "염정"
+  ],
+  "synastry.zi_star_empress": [
+    "天府",
+    "Empress",
+    "天府",
+    "天府",
+    "천부"
+  ],
+  "synastry.zi_star_moon": [
+    "太陰",
+    "Moon",
+    "太陰",
+    "太陰",
+    "태음"
+  ],
+  "synastry.zi_star_wolf": [
+    "貪狼",
+    "Wolf",
+    "貪狼",
+    "貪狼",
+    "탐랑"
+  ],
+  "synastry.zi_star_advocator": [
+    "巨門",
+    "Advocator",
+    "巨門",
+    "巨門",
+    "거문"
+  ],
+  "synastry.zi_star_minister": [
+    "天相",
+    "Minister",
+    "天相",
+    "天相",
+    "천상"
+  ],
+  "synastry.zi_star_sage": [
+    "天梁",
+    "Sage",
+    "天梁",
+    "天梁",
+    "천량"
+  ],
+  "synastry.zi_star_marshal": [
+    "七殺",
+    "Marshal",
+    "七殺",
+    "七殺",
+    "칠살"
+  ],
+  "synastry.zi_star_rebel": [
+    "破軍",
+    "Rebel",
+    "破軍",
+    "破軍",
+    "파군"
+  ],
+  "synastry.zi_star_scholar": [
+    "文昌",
+    "Scholar",
+    "文昌",
+    "文昌",
+    "문창"
+  ],
+  "synastry.zi_star_artist": [
+    "文曲",
+    "Artist",
+    "文曲",
+    "文曲",
+    "문곡"
+  ],
+  "synastry.zi_star_officer": [
+    "左輔",
+    "Officer",
+    "左輔",
+    "左輔",
+    "좌보"
+  ],
+  "synastry.zi_star_helper": [
+    "右弼",
+    "Helper",
+    "右弼",
+    "右弼",
+    "우필"
   ]
 }

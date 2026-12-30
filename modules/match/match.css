@@ -127,3 +127,5 @@ body:has(.match-page){background:#dfefee}
 .match-astro{color:var(--ink);text-align:start;overflow-wrap:anywhere}
 .match-astro summary,.match-row .match-astro summary{display:block;cursor:pointer;padding:0;font-weight:800}
 .match-astro .astro-match-aspects{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.6rem}.astro-match-aspects li{border-bottom:1px solid var(--line);padding-bottom:.4rem}.match-astro li p{margin:.25rem 0;font-size:.9rem}.match-astro h4{margin:1rem 0 .3rem}
+
+.match-astro h3{margin:1rem 0 .5rem}.match-ziwei{border-top:1px solid var(--line);margin-top:1rem}.match-ziwei details{padding:.6rem 0;border-bottom:1px solid var(--line)}.match-ziwei .ziwei-comparison{border-top:1px solid var(--line);padding:.7rem 0}.match-ziwei .ziwei-comparison h3{font-size:1rem;margin:0 0 .35rem}.match-ziwei .ziwei-comparison p{margin:.35rem 0;line-height:1.5}.match-ziwei .ziwei-mutation{font-weight:700;border-radius:4px;background:#218d7c22;padding:.05rem .2rem}.match-ziwei .ziwei-mut-D{background:#e2603f22}

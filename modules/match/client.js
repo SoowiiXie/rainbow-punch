@@ -111,11 +111,11 @@
   const astroMeanings = { 0: t('synastry.merge'), 60: t('synastry.opportunity'), 90: t('synastry.friction'), 120: t('synastry.ease'), 180: t('synastry.balance') };
   function astroResult(person, open = false) {
     if (!person.synastry) return '';
-    const { aspects, houses, reverseHouses } = person.synastry;
+    const { aspects, houses, reverseHouses, ziwei } = person.synastry;
     const houseList = (list, title) => list.length ? `<h4>${title}</h4><ul class="astro-house-list">${list.map(({ body, house }) => `<li>${rpAstroIcons.body(body,astroLabels[body])} · ${t('synastry.house')} ${house}</li>`).join('')}</ul>` : '';
-    return `<details class="match-box match-astro"${open ? ' open' : ''}><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p>
+    return `<details class="match-box match-astro"${open ? ' open' : ''}><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p><h3>${t('synastry.zi_western')}</h3>
       ${aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],astroLabels[a],astroLabels[b],orb)}<p class="astro-interpret"><strong>${astroThemes[a]} × ${astroThemes[b]}：</strong><br>${astroMeanings[kind]}</p></li>`).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`}
-      ${houseList(houses, t('match.synastry_my_houses'))}${houseList(reverseHouses, t('match.synastry_their_houses'))}</details>`;
+      ${houseList(houses, t('match.synastry_my_houses'))}${houseList(reverseHouses, t('match.synastry_their_houses'))}${ziwei ? '<section class="match-ziwei"><h3>'+t('synastry.zi_title')+'</h3>'+rpZiwei.renderMatch(ziwei,t)+'</section>' : ''}</details>`;
   }
   const toggle = (name, title, note, checked) => `<label class="match-switch"><b>${title}${note ? `<span>${note}</span>` : ''}</b><input type="checkbox" name="${name}"${checked ? ' checked' : ''}></label>`;
 
@@ -338,6 +338,7 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
       const { label, photo, blob, line, instagram } = draft;
       // 上傳照片要先加入，所以先存設定；照片沒傳成功時，其他設定已經存好，可以再試。
       me = await api('/profile', 'PUT', { label, bio: bio || null, share_line: line, share_instagram: instagram, ...(photo !== 'upload' ? { photo } : {}), ...(first ? { consent: true } : {}) });
+      await fillOldZiwei();
       if (blob) {
         const form = new FormData();
         form.set('file', blob, 'photo.jpg');
@@ -457,9 +458,22 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
     swipe(event.key === 'ArrowRight');
   });
 
+  async function fillOldZiwei() {
+    if (!me.ziwei_pending) return;
+    try {
+      const response = await fetch('/api/synastry',{credentials:'same-origin',cache:'no-store'});
+      if (!response.ok) return;
+      const {birthday,profile} = await response.json();
+      if (!profile?.ziweiPending || profile.stale) return;
+      const birth = {date:birthday,time:profile.time,gender:profile.gender};
+      const ziwei = rpZiwei.cache(rpZiwei.calculate(birth,'en'));
+      await fetch('/api/synastry',{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...birth,ziwei})});
+    } catch { /* 補算失敗不影響滑卡及西洋合盤。 */ }
+  }
   async function start() {
     me = await api();
     if (!me.joined) { pairs = []; forget(); return show('join'); }
+    await fillOldZiwei();
     ({ matches: pairs } = await api('/matches'));
     if (new URLSearchParams(location.search).get('tab') === 'pairs') return show('pairs');
     show('play');

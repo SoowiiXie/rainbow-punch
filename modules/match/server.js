@@ -67,15 +67,15 @@ const matchContact = person => ({ ref: person.ref, nickname: person.nickname, bi
 
 // ---- 本人 ----
 async function matchSelf(db, account) {
-  const row = await sql(db, 'SELECT m.nickname,m.weight,m.preference,m.active AS member_active,m.line_contact_id,m.instagram_account,f.birthday,l.line_picture,p.ref,p.closed,j.account_id AS joined,j.label,j.bio,j.photo,j.share_line,j.share_instagram,j.consented_at,o.object_key ' +
-    'FROM accounts a LEFT JOIN dispatch_members m ON m.id=a.member_id LEFT JOIN member_profiles f ON f.member_id=m.id LEFT JOIN account_line_logins l ON l.account_id=a.id LEFT JOIN match_people p ON p.account_id=a.id LEFT JOIN match_profiles j ON j.account_id=a.id LEFT JOIN match_photos o ON o.account_id=j.account_id WHERE a.id=?', account.id).first();
+  const row = await sql(db, 'SELECT m.nickname,m.weight,m.preference,m.active AS member_active,m.line_contact_id,m.instagram_account,f.birthday,l.line_picture,p.ref,p.closed,j.account_id AS joined,j.label,j.bio,j.photo,j.share_line,j.share_instagram,j.consented_at,o.object_key,CASE WHEN s.chart_gender IS NOT NULL AND s.ziwei_cache IS NULL THEN 1 ELSE 0 END AS ziwei_pending ' +
+    'FROM accounts a LEFT JOIN dispatch_members m ON m.id=a.member_id LEFT JOIN member_profiles f ON f.member_id=m.id LEFT JOIN account_line_logins l ON l.account_id=a.id LEFT JOIN match_people p ON p.account_id=a.id LEFT JOIN match_profiles j ON j.account_id=a.id LEFT JOIN match_photos o ON o.account_id=j.account_id LEFT JOIN synastry_profiles s ON s.account_id=a.id AND s.member_id=a.member_id AND s.birthday=f.birthday WHERE a.id=?', account.id).first();
   const reason = !row.member_active ? 'member' : !row.nickname ? 'nickname' : !row.birthday ? 'birthday' : row.birthday > matchAdultCutoff() ? 'age' : null;
   return { ...row, joined: Boolean(row.joined), reason };
 }
 const matchReasons = { member: msg('match.need_member'), nickname: msg('match.need_nickname'), birthday: msg('match.need_birthday'), age: msg('match.need_adult') };
 
 function matchSelfView(self, viewer) {
-  return { demo: viewer.mode === 'listed', joined: self.joined, eligible: !self.reason, reason: self.reason, visible: !self.reason && !self.closed,
+  return { ziwei_pending: self.ziwei_pending ? true : undefined, demo: viewer.mode === 'listed', joined: self.joined, eligible: !self.reason, reason: self.reason, visible: !self.reason && !self.closed,
     nickname: self.nickname ?? null, weight: self.weight ?? null, show_weight: viewer.showWeight, side: matchSide(self.preference), suggested_label: matchSide(self.preference),
     available: { line_photo: Boolean(lineAvatarUrl(self.line_picture)), line: Boolean(self.line_contact_id), instagram: Boolean(self.instagram_account) },
     profile: self.joined ? { ref: self.ref, label: self.label, bio: self.bio ?? undefined, photo: self.photo, photo_url: matchPhotoUrl(self),

@@ -58,6 +58,18 @@ assert.equal(same.ba.length,4);
 assert.equal(same.ab[0].star,'武曲');
 assert.equal(same.ab[0].palace,'wealth');
 assert.equal(same.topics.length,7);
+const packed=ziApi.cache(z);
+assert.ok(ziApi.validCache(packed));
+assert.equal(packed.p.length,18);
+assert.equal(packed.m.length,4);
+assert.equal(ziApi.fromCache({p:[0],m:[]}),null);
+const packedChart=ziApi.fromCache(packed);
+const compared=ziApi.compare(packedChart,packedChart);
+assert.equal(compared.topics.length,7);
+assert.equal(compared.ab.length,4);
+assert.match(ziApi.renderMatch(compared,key=>key),/synastry.zi_star_warrior/);
+assert.doesNotMatch(ziApi.renderMatch(compared,key=>key),/ziwei-grid|2000-01-01|12:00/);
+
 assert.equal(ziApi.major(z,'parents').borrowed,true);
 for (const lang of ['en','ja','ko','th']) {
   const other = ziApi.calculate(zBirth,lang);
@@ -73,7 +85,7 @@ console.log('通過：紫微十二宮、十四主星、生年四化、跨語一�
 const first = person(), second = person();
 const mode = element('single'), system = element('western'), form = element(), result = element(), record = element(), remember = element(), note = element(), saveStatus = element();
 let saved = null; const requests = [];
-const fetch = async (path, options) => { requests.push([path, options.method]); if (options.method === 'PUT') { const body = JSON.parse(options.body); saved = { time: body.time, offset: body.offset, latitude: body.latitude, longitude: body.longitude, gender: body.gender ?? saved?.gender ?? null }; } else if (options.method === 'DELETE') saved = null; return { ok: true, json: async () => ({ birthday: '2000-01-01', profile: saved }) }; };
+const fetch = async (path, options) => { requests.push([path, options.method]); if (options.method === 'PUT') { const body = JSON.parse(options.body); saved = { time: body.time, offset: body.offset, latitude: body.latitude, longitude: body.longitude, gender: body.gender ?? saved?.gender ?? null, ziwei: body.ziwei ?? null }; } else if (options.method === 'DELETE') saved = null; return { ok: true, json: async () => ({ birthday: '2000-01-01', profile: saved }) }; };
 const root = { innerHTML: '', querySelectorAll: () => [first, second], querySelector(selector) {
   return { '[data-mode]': mode, '[data-system]': system, '[data-person="a"]': first, '[data-person="b"]': second, '[data-result]': result, '[data-record]': record, '[data-remember]': remember, '[data-match-note]': note, '[data-save-status]': saveStatus, form }[selector];
 } };
@@ -197,6 +209,7 @@ first.fields.date.value = '2000-01-01';
 remember.checked = true;
 await form.listeners.submit({ preventDefault() {} });
 assert.equal(saved.gender, 'male');
+assert.ok(ziApi.validCache(saved.ziwei));
 first.fields.gender.value = '';
 system.value = 'western';
 vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
@@ -221,3 +234,16 @@ await form.listeners.submit({ preventDefault() {} });
 assert.equal(saved, null);
 assert.equal(first.fields.gender.value, 'female');
 console.log('通過：排盤性別儲存、重新載入、西洋切換、其他生日試算及取消清除。');
+
+// 西洋舊資料沒性別，也能在紫微模式直接取消記錄，不能因缺必填值而擋住刪除。
+system.value='western'; system.listeners.change();
+first.fields.gender.value='';
+remember.checked=true;
+await form.listeners.submit({preventDefault(){}});
+assert.equal(saved.gender,null);
+system.value='ziwei'; system.listeners.change();
+remember.checked=false;
+await form.listeners.submit({preventDefault(){}});
+assert.equal(saved,null);
+assert.equal(result.textContent,'synastry.zi_missing');
+console.log('通過：未填性別也能清除本人全部星盤記錄。');

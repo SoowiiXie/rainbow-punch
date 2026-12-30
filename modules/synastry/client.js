@@ -177,6 +177,16 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
       const birth = read('a');
       const ziwei = system.value === 'ziwei';
       const personB = mode.value === 'pair' ? read('b') : null;
+      if (!personB && !remember.checked && savedProfile) {
+        busy = true;
+        remember.disabled = true;
+        try {
+          await call('DELETE');
+          savedProfile = null;
+          saveStatus.textContent = t('synastry.cleared');
+        } catch (error) { saveStatus.textContent = error.message; }
+        finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
+      }
       if (ziwei) {
         const zA = birth, zB = personB;
         if (!zA.time || !zA.gender || (zB && (!zB.time || !zB.gender))) {
@@ -197,18 +207,11 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
         busy = true;
         remember.disabled = true;
         try {
-          const data = await call('PUT', { ...birth, consent: true, angles: (a || rpSynastry.calculate(birth)).points.map(point => point.angle) });
+          let ziCache = null;
+          if (birth.gender) { try { ziCache = rpZiwei.cache(rpZiwei.calculate(birth,'en')); } catch { /* 西洋試算不受紫微適用日期範圍影響。 */ } }
+          const data = await call('PUT', { ...birth, consent: true, angles: (a || rpSynastry.calculate(birth)).points.map(point => point.angle), ziwei: ziCache });
           savedProfile = data.profile;
           saveStatus.textContent = t('synastry.saved');
-        } catch (error) { saveStatus.textContent = error.message; }
-        finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
-      } else if (!personB && savedProfile) {
-        busy = true;
-        remember.disabled = true;
-        try {
-          await call('DELETE');
-          savedProfile = null;
-          saveStatus.textContent = t('synastry.cleared');
         } catch (error) { saveStatus.textContent = error.message; }
         finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
       }

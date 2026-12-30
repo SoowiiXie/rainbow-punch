@@ -103,6 +103,7 @@
     "modules/routes/server.js",
     "modules/breakfast/places.js",
     "modules/synastry/calculate.js",
+    "modules/synastry/ziwei.js",
     "modules/synastry/server.js",
     "modules/synastry/page.js",
     "modules/breakfast/page.js",
@@ -238,6 +239,9 @@
       "modules/members/client.js"
     ],
     "matchScript": [
+      "modules/synastry/iztro-notices.js",
+      "modules/synastry/iztro.min.js",
+      "modules/synastry/ziwei.js",
       "modules/synastry/icons.js",
       "modules/match/client.js"
     ],
