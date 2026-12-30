@@ -213,10 +213,20 @@ var rpZiwei = (() => {
         const key=i<=j ? a.id+':'+b.id : b.id+':'+a.id;
         if (!pairs.has(key)) pairs.set(key,{a,b,value:combos[key]});
       }
-      return [...pairs.values()].map(({a,b,value}) =>
-        '<div class="ziwei-combo">'+(pairs.size>1?'<p><b>'+escape(localized[a.id])+' × '+escape(localized[b.id])+'</b></p>':'')+
-        reading('stars',starHeading,value[0])+reading('life',lifeHeading,advice[value[1]])+'</div>'
-      ).join('');
+      const pairName = (a,b) => escape(localized[a.id])+' × '+escape(localized[b.id]);
+      const groups = new Map();
+      const stars = [...pairs.values()].map(({a,b,value}) => {
+        const key=value[1];
+        if (!groups.has(key)) groups.set(key,[]);
+        groups.get(key).push(pairName(a,b));
+        return '<div class="ziwei-combo">'+(pairs.size>1?'<p><b>'+pairName(a,b)+'</b></p>':'')+
+          reading('stars',starHeading,value[0])+'</div>';
+      }).join('');
+      if (!groups.size) return stars;
+      // A palace comparison gets one life-reading area; advice IDs, not translated text, identify duplicates.
+      if (groups.size===1) return stars+reading('life',lifeHeading,advice[groups.keys().next().value]);
+      return stars+'<div class="ziwei-reading ziwei-reading-life">'+rpAstroIcons.ziwei('life')+'<div><strong>'+escape(lifeHeading)+'</strong><div class="ziwei-life-items">'+
+        [...groups].map(([key,labels])=>'<div class="ziwei-life-item"><small>'+labels.join(' / ')+'</small><p>'+escape(advice[key])+'</p></div>').join('')+'</div></div></div>';
     }
     const personPalace = (key,label,group) =>
       '<div class="ziwei-person"><div class="ziwei-person-heading">'+rpAstroIcons.ziwei(key)+'<strong>'+escape(names[key])+'</strong><span>'+escape(label)+'</span></div>'+

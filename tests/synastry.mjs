@@ -115,7 +115,22 @@ for (let lang=0;lang<5;lang++) {
   const embedded=renderTopic(['emperor','advisor'],['sun','warrior']);
   assert.equal((embedded.match(/class="ziwei-person"/g)||[]).length,2);
   assert.equal((embedded.match(/data-emblem="stars"/g)||[]).length,4);
-  assert.equal((embedded.match(/data-emblem="life"/g)||[]).length,4);
+  assert.equal((embedded.match(/data-emblem="life"/g)||[]).length,1);
+  assert.equal((embedded.match(/class="ziwei-life-item"/g)||[]).length,3);
+  assert.equal(embedded.split(tr('synastry.zi_advice_plan')).length-1,1);
+  assert.ok(embedded.includes(tr('synastry.zi_star_emperor')+' × '+tr('synastry.zi_star_warrior')+' / '+tr('synastry.zi_star_advisor')+' × '+tr('synastry.zi_star_warrior')));
+  // The reported rebel/sun + rebel/advocator case shares the same advice.
+  const duplicate=renderTopic(['rebel'],['sun','advocator']);
+  assert.equal((duplicate.match(/data-emblem="stars"/g)||[]).length,2);
+  assert.equal((duplicate.match(/data-emblem="life"/g)||[]).length,1);
+  assert.equal(duplicate.split(tr('synastry.zi_advice_change')).length-1,1);
+  assert.doesNotMatch(duplicate,/ziwei-life-item/);
+  const different=renderTopic(['emperor'],['advisor','sun']);
+  assert.equal((different.match(/class="ziwei-life-item"/g)||[]).length,2);
+  assert.ok(different.includes(tr('synastry.zi_advice_plan'))&&different.includes(tr('synastry.zi_advice_roles')));
+  assert.doesNotMatch(renderTopic([],['sun']),/data-emblem="life"/);
+  const twoTopics=ziApi.renderMatch({topics:[topic(['rebel'],['sun','advocator']),topic(['rebel'],['sun','advocator'])],ab:[],ba:[]},tr);
+  assert.equal((twoTopics.match(/data-emblem="life"/g)||[]).length,2);
   for (const kind of [0,60,90,120,180]) {
     const own=astro.aspect('Sun','Moon',kind,false,tr),pair=astro.aspect('Sun','Moon',kind,true,tr);
     assert.notEqual(own.text,pair.text);

@@ -43,3 +43,8 @@
 .ziwei-incoming-heading .ziwei-icon{width:36px;height:36px}
 .ziwei-incoming-heading+.ziwei-reading{margin-bottom:.35rem}
 #synastry-app .astro-more>summary,.match-astro .astro-more>summary{cursor:pointer;padding:.7rem 0;font-weight:750}
+
+/* 同一宮位的生活解讀集中顯示；不同建議仍保留對應星曜。 */
+.ziwei-life-items{display:grid;gap:.45rem;margin-top:.3rem}
+.ziwei-life-item+.ziwei-life-item{border-top:1px solid rgba(71,163,137,.24);padding-top:.45rem}
+.ziwei-life-item small{display:block;font-size:.82rem;font-weight:700;line-height:1.4}
