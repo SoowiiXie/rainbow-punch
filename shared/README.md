@@ -36,7 +36,7 @@
 
 阿水 2026/12/28 要做的。預設依系統設定；登入後在個人選單選「跟隨系統／開／關」，訪客用頁首右邊的月亮／太陽按鈕（`themeToggle()`，navigation.js 當場切換）。列印一律淺色。
 
-- `theme.js`：選擇記在 Cookie `rp_theme`（`/theme?to=`），`withDarkStyles()` 在每個樣式連結後面加上 `/dark/<檔名>`，由 `media` 決定套不套用。個人選單切換後重新載入同一頁。
+- `theme.js`：選擇記在 Cookie `rp_theme`（`/theme?to=`），`withDarkStyles()` 在每個樣式連結後面加上 `/dark/<檔名>`，由 `media` 決定套不套用。個人選單與訪客按鈕均由 navigation.js 即時切換，不重新載入；無 JavaScript 時才走連結回原頁。
 - `scripts/dark-css.cjs`：建置時從原本的樣式算出深色版，只輸出顏色。**平常照樣寫淺色就好，新顏色會自動有深色。** 鮮豔的底色（黃色按鈕、標籤）與本來就深的底色不變，同一條規則裡的文字也不變。
 - 算出來不好看時，在 `dark-fixes.css` 補幾行，選擇器前面要有 `html:root`。常見的是黃底維持黃色，但裡面的字在別條規則，被換成淺色。
 - 每份樣式（`site.css` 與 match、breakfast、routes、feedback、notices）建置時都會各自產生深色版，新增樣式檔也會。

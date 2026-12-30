@@ -60,7 +60,38 @@
   const saveStatus = root.querySelector('[data-save-status]');
   const privateNote = root.querySelector('[data-match-note]');
   const firstField = key => root.querySelector('[data-person="a"]').querySelector('[data-field="' + key + '"]');
-  let ownBirthday = null, savedProfile = null, busy = false;
+  let ownBirthday = null, savedProfile = null, busy = false, draftOwner = null, hasResult = false;
+  const form = root.querySelector('form');
+  const draftKey = 'rp-synastry-draft';
+  const draftFields = ['date','time','gender','offset','place','latitude','longitude'];
+  const fieldOf = (person,key) => root.querySelector('[data-person="' + person + '"]').querySelector('[data-field="' + key + '"]');
+  const clearDraft = () => { try { sessionStorage.removeItem(draftKey); } catch { /* 暫存不可用不影響試算 */ } };
+  function saveDraft() {
+    if (!draftOwner) return;
+    try {
+      const people = Object.fromEntries(['a','b'].map(person => [person,Object.fromEntries(draftFields.map(key => [key,fieldOf(person,key).value]))]));
+      sessionStorage.setItem(draftKey, JSON.stringify({owner:draftOwner,mode:mode.value,system:system.value,people,remember:!!remember.checked,calculated:hasResult}));
+    } catch { /* 暫存不可用不影響試算 */ }
+  }
+  function restoreDraft() {
+    if (!draftOwner) return clearDraft();
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(draftKey));
+      if (!draft) return;
+      if (draft.owner !== draftOwner || !['single','pair'].includes(draft.mode) || !['western','ziwei'].includes(draft.system)) return clearDraft();
+      mode.value = draft.mode; system.value = draft.system;
+      for (const person of ['a','b']) for (const key of draftFields) {
+        const value = draft.people?.[person]?.[key];
+        if (typeof value === 'string') fieldOf(person,key).value = value;
+      }
+      if (!remember.disabled) remember.checked = draft.remember === true;
+      showMode();
+      // 還原只做本機計算，絕不呼叫送出事件或寫入／刪除紀錄。
+      if (draft.calculated === true) hasResult = renderTrial(read('a'),mode.value === 'pair' ? read('b') : null,system.value === 'ziwei',false).valid;
+    } catch { clearDraft(); }
+  }
+  document.addEventListener?.('rp:session', () => { draftOwner = null; clearDraft(); });
+  document.addEventListener?.('rp:viewer', ({detail}) => { if (detail === 'guest') { draftOwner = null; clearDraft(); } });
   async function call(method = 'GET', body) {
     const response = await fetch('/api/synastry', { method, credentials: 'same-origin', cache: 'no-store',
       ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
@@ -83,9 +114,17 @@
       if (timeLabel) timeLabel.textContent = ziwei ? t('synastry.time_required') : t('synastry.time');
     }
     result.replaceChildren();
+    hasResult = false;
   }
-  mode.addEventListener('change', showMode);
-  system.addEventListener('change', showMode);
+  const changeMode = () => { showMode(); saveDraft(); };
+  mode.addEventListener('change', changeMode);
+  system.addEventListener('change', changeMode);
+  const changed = event => {
+    if (event.target !== remember && event.target !== mode && event.target !== system) hasResult = false;
+    saveDraft();
+  };
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
   showMode();
   async function loadOwn() {
     try {
@@ -107,10 +146,12 @@
       privateNote.textContent = data.notice ?? '';
       privateNote.hidden = !data.notice;
       remember.disabled = !ownBirthday && !savedProfile;
+      draftOwner = data.draftOwner || null;
+      restoreDraft();
     } catch { saveStatus.textContent = t('common.cant_connect_try_again_later'); }
   }
   // 勾選只代表尚未送出的意願；不發 API、不清空輸入。
-  remember.addEventListener('change', () => { saveStatus.textContent = ''; });
+  remember.addEventListener('change', () => { saveStatus.textContent = ''; saveDraft(); });
   void loadOwn();
   function read(person) {
     const group = root.querySelector('[data-person="' + person + '"]');
@@ -174,9 +215,26 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
     const block = rows => `<ul class="synastry-aspects">${rows.join('')}</ul>`;
     return resultPanel(title, items.length ? block(items.slice(0, 5)) + (items.length > 5 ? `<details class="astro-more"><summary>${t('synastry.more_aspects', { count: items.length - 5 })}</summary>${block(items.slice(5))}</details>` : '') : '<p>' + t('synastry.no_aspects') + '</p>');
   }
-  root.querySelector('form').addEventListener('submit', async event => {
+  function renderTrial(birth,personB,ziwei,scroll=true) {
+      if (ziwei) {
+        const zA = birth, zB = personB;
+        if (!zA.time || !zA.gender || (zB && (!zB.time || !zB.gender))) {
+          result.textContent = t('synastry.zi_missing');
+          return {valid:false};
+        }
+        const language = i18nLanguage();
+        result.innerHTML = rpZiwei.render(rpZiwei.calculate(zA,language),zB && rpZiwei.calculate(zB,language),t) + (language==='th' ? '<small>'+t('synastry.zi_thai_names')+'</small>' : '');
+      }
+      const a = !ziwei ? rpSynastry.calculate(birth) : null;
+      const b = !ziwei && personB ? rpSynastry.calculate(personB) : null;
+      if (!ziwei) result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects'), true) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), (b ? 'A · ' : '') + t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), 'B · ' + t('synastry.natal_aspects')) : '');
+      if (scroll) result.querySelector?.('.synastry-sky')?.scrollIntoView({ block: 'start' });
+      return {valid:true,a};
+  }
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
+    let cleared = false;
     try {
       const birth = read('a');
       const ziwei = system.value === 'ziwei';
@@ -187,23 +245,16 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
         try {
           await call('DELETE');
           savedProfile = null;
+          clearDraft(); cleared = true;
           saveStatus.textContent = t('synastry.cleared');
         } catch (error) { saveStatus.textContent = error.message; }
         finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
       }
-      if (ziwei) {
-        const zA = birth, zB = personB;
-        if (!zA.time || !zA.gender || (zB && (!zB.time || !zB.gender))) {
-          result.textContent = t('synastry.zi_missing');
-          return;
-        }
-        const language = i18nLanguage();
-        result.innerHTML = rpZiwei.render(rpZiwei.calculate(zA,language),zB && rpZiwei.calculate(zB,language),t) + (language==='th' ? '<small>'+t('synastry.zi_thai_names')+'</small>' : '');
-      }
-      const a = !ziwei ? rpSynastry.calculate(birth) : null;
-      const b = !ziwei && personB ? rpSynastry.calculate(personB) : null;
-      if (!ziwei) result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects'), true) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), (b ? 'A · ' : '') + t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), 'B · ' + t('synastry.natal_aspects')) : '');
-      result.querySelector?.('.synastry-sky')?.scrollIntoView({ block: 'start' });
+      const computed = renderTrial(birth,personB,ziwei);
+      hasResult = computed.valid;
+      if (!cleared) saveDraft();
+      if (!computed.valid) return;
+      const {a} = computed;
       if (!personB && remember.checked) {
         if (birth.date !== ownBirthday) { saveStatus.textContent = t('synastry.trial_only'); return; }
         if (!birth.time) { saveStatus.textContent = t('synastry.need_time'); return; }
@@ -220,6 +271,8 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
         finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
       }
     } catch {
+      hasResult = false;
+      if (!cleared) saveDraft();
       result.textContent = t('synastry.invalid');
     }
   });

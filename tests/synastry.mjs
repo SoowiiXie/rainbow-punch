@@ -359,3 +359,58 @@ await form.listeners.submit({preventDefault(){}});
 assert.equal(saved,null);
 assert.equal(result.textContent,'synastry.zi_missing');
 console.log('通過：未填性別也能清除本人全部星盤記錄。');
+
+// 分頁草稿：重新初始化同帳號可取回完整雙人試算，不代替送出，也不跨帳號。
+{
+  const storage = new Map(), draftRequests = [];
+  const sessionStorage = {getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
+  const visit = async (owner,profile=null) => {
+    const first=person(),second=person(),mode=element('single'),system=element('western'),form=element(),result=element(),remember=element(),events={};
+    const root={innerHTML:'',querySelectorAll:()=>[first,second],querySelector:selector=>({'[data-mode]':mode,'[data-system]':system,'[data-person="a"]':first,'[data-person="b"]':second,'[data-result]':result,'[data-record]':element(),'[data-remember]':remember,'[data-match-note]':element(),'[data-save-status]':element(),form}[selector])};
+    const fetch=async (_,options)=>{draftRequests.push(options.method); return {ok:true,json:async()=>({draftOwner:owner,birthday:'2000-01-01',profile})};};
+    vm.runInNewContext(load('icons.js')+'\n'+load('interpret.js')+'\n'+load('client.js'),{document:{querySelector:()=>root,addEventListener:(name,handler)=>events[name]=handler},sessionStorage,t:key=>key,fetch,rpSynastry:api,rpZiwei:ziApi,i18nLanguage:()=> 'zh-TW'});
+    await new Promise(resolve=>setImmediate(resolve));
+    return {first,second,mode,system,form,result,remember,events};
+  };
+  let page=await visit('synthetic-a');
+  page.mode.value='pair'; page.mode.listeners.change();
+  page.system.value='ziwei'; page.system.listeners.change();
+  Object.assign(page.first.fields.time,{value:'12:00'});
+  page.first.fields.gender.value='male';
+  page.second.fields.date.value='2001-02-03';
+  page.second.fields.time.value='09:12';
+  page.second.fields.gender.value='female';
+  await page.form.listeners.submit({preventDefault(){}});
+  assert.equal(JSON.parse(storage.get('rp-synastry-draft')).calculated,true);
+  page=await visit('synthetic-a');
+  assert.equal(page.mode.value,'pair');
+  assert.equal(page.system.value,'ziwei');
+  assert.equal(page.second.fields.date.value,'2001-02-03');
+  assert.equal(page.second.fields.gender.value,'female');
+  assert.match(page.result.innerHTML,/ziwei-grid/);
+  assert.deepEqual(draftRequests,['GET','GET']);
+  page.second.fields.time.value='10:11';
+  page.form.listeners.input({target:page.second.fields.time});
+  page=await visit('synthetic-a');
+  assert.equal(page.second.fields.time.value,'10:11');
+  assert.ok(!page.result.innerHTML);
+  page=await visit('synthetic-b');
+  assert.equal(page.mode.value,'single');
+  assert.equal(page.second.fields.date.value,'');
+  assert.equal(storage.size,0);
+  page.form.listeners.input({target:page.first.fields.date});
+  assert.equal(storage.size,1);
+  page.events['rp:session']({detail:'/logout'});
+  assert.equal(storage.size,0);
+  page.form.listeners.input({target:page.first.fields.date});
+  assert.equal(storage.size,0);
+  // 單人草稿即使勾選了，也不會在恢復當下自動儲存或刪除。
+  page=await visit('synthetic-a');
+  page.first.fields.time.value='12:00';
+  page.remember.checked=true; page.remember.listeners.change();
+  const before=draftRequests.length;
+  page=await visit('synthetic-a');
+  assert.equal(page.remember.checked,true);
+  assert.deepEqual(draftRequests.slice(before),['GET']);
+}
+console.log('通過：同分頁恢復雙人合盤、未送出草稿、不同帳號隔離、登出清除與不自動寫入。');

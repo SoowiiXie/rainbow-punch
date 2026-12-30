@@ -161,6 +161,24 @@ for (const role of ['admin', 'super']) {
     assert.deepEqual([response.status, response.headers.get('Location')], [303, target]);
     assert.match(response.headers.get('Set-Cookie'), saved);
   }
+  // 登入後三種主題都即時換 media 與 Cookie，不呼叫換頁。
+  {
+    const {runInNewContext}=await import('node:vm');
+    const source=readFileSync(new URL('../shared/navigation.js',import.meta.url),'utf8');
+    const snippet=source.slice(source.indexOf('// 深色模式直接調整'),source.indexOf('// 合盤草稿只在'));
+    const sheets=[{media:'not all'},{media:'not all'}],meta={},label={},events={};
+    const choices=['auto','dark','light'].map(choice=>({href:'https://rainbow.test/theme?to='+choice,textContent:choice,setAttribute(key,value){this[key]=value;},removeAttribute(key){delete this[key];},closest:()=>({querySelector:()=>label})}));
+    const document={querySelectorAll:selector=>selector.startsWith('link')?sheets:choices,querySelector:selector=>selector.includes('color-scheme')?meta:null,addEventListener:(name,handler)=>events[name]=handler};
+    runInNewContext(snippet,{document,URL});
+    for(const [i,media,scheme] of [[1,'screen','dark'],[2,'not all','light'],[0,'screen and (prefers-color-scheme:dark)','light dark']]){
+      let prevented=false;
+      events.click({target:{closest:()=>choices[i]},button:0,preventDefault(){prevented=true;}});
+      assert.ok(prevented); assert.ok(sheets.every(sheet=>sheet.media===media));
+      assert.equal(meta.content,scheme); assert.equal(label.textContent,choices[i].textContent);
+      assert.equal(choices.filter(link=>link['aria-current']==='true').length,1);
+      assert.match(document.cookie,i===0?/rp_theme=;.*Max-Age=0/:new RegExp('rp_theme='+choices[i].textContent+';'));
+    }
+  }
   // 訪客也能切換；沒有 JavaScript 時走連結，切完回到同一頁。
   assert.match(await pageOf(''), /<a class="theme-toggle" href="\/theme\?to=dark&amp;next=%2Fofficial"[^>]*data-viewer="only-guest">/);
   assert.match(await pageOf('rp_theme=dark'), /\/theme\?to=light&amp;/);

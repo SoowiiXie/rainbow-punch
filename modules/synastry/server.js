@@ -2,7 +2,7 @@
 // 星體黃經由本人瀏覽器計算（娛樂用途），避免 Worker 冷啟動計算星曆超過免費 CPU 上限。
 async function synastryView(env, account) {
   const row = await sql(env.DB, 'SELECT f.birthday,s.birthday AS recorded_birthday,s.birth_time,s.utc_offset,s.latitude,s.longitude,s.chart_gender,s.ziwei_cache FROM accounts a LEFT JOIN member_profiles f ON f.member_id=a.member_id LEFT JOIN synastry_profiles s ON s.account_id=a.id AND s.member_id=a.member_id WHERE a.id=?', account.id).first();
-  return { birthday: row?.birthday || null, profile: row?.birth_time ? { time: row.birth_time, offset: row.utc_offset, latitude: row.latitude, longitude: row.longitude, gender: row.chart_gender ?? null, ziweiPending: !!row.chart_gender && !row.ziwei_cache, stale: row.birthday !== row.recorded_birthday } : null,
+  return { draftOwner: String(account.id), birthday: row?.birthday || null, profile: row?.birth_time ? { time: row.birth_time, offset: row.utc_offset, latitude: row.latitude, longitude: row.longitude, gender: row.chart_gender ?? null, ziweiPending: !!row.chart_gender && !row.ziwei_cache, stale: row.birthday !== row.recorded_birthday } : null,
     notice: await matchViewer(env, account) ? msg('match.synastry_notice') : undefined };
 }
 

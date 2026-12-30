@@ -6,7 +6,7 @@ const requestTheme = request => (request.headers.get('Cookie') ?? '').match(/(?:
 // color-scheme 寫在最前面，樣式還沒載入時瀏覽器就用對的底色，切換頁面不會先閃白。頁首兩種模式同色，theme-color 不用換。
 const withDarkStyles = (html, theme) => html.replace('<meta name="viewport"', `<meta name="color-scheme" content="${{ auto: 'light dark', dark: 'dark', light: 'light' }[theme]}">$&`).replace(/<link rel="stylesheet" href="(\/[\w-]+\.css)">/g, (link, path) => link + `<link rel="stylesheet" href="/dark${path}" media="${themeChoices[theme][0]}">`);
 
-// 收在個人選單；和語言一樣，選了就記住並回到原頁。
+// 收在個人選單；由 navigation.js 即時切換，無 JavaScript 才回到原頁。
 const themeLinks = (path, theme, t) => `<div class="language-links" role="group" aria-label="${t('common.dark_mode')}">${Object.entries(themeChoices).map(([code, [, label]]) => `<a href="/theme?to=${code}&amp;next=${encodeURIComponent(path)}" data-language rel="nofollow"${code === theme ? ' aria-current="true"' : ''}>${t(label)}</a>`).join('')}</div>`;
 
 // 訪客的切換鈕（登入後改用個人選單的三個選項）：按一下深淺對調並記住，由 navigation.js 當場切換；沒有 JavaScript 時走 /theme。

@@ -114,20 +114,51 @@ document.addEventListener('error', ({ target }) => {
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary').focus(); } });
 })();
 
-// 訪客的深色切換：直接改樣式的 media，不重新載入；首頁先把另一張圖載好再換，才不會閃。
-document.querySelector('[data-dark-toggle]')?.addEventListener('click', async event => {
-  event.preventDefault();
-  const sheets = [...document.querySelectorAll('link[href^="/dark/"]')];
-  const dark = !matchMedia(sheets[0].media).matches;
-  const picture = Object.assign(new Image(), { src: dark ? '/brand/landing-night.svg' : '/brand/landing.svg' });
-  if (document.querySelector('.landing')) await Promise.race([picture.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);
-  const apply = () => {
-    for (const sheet of sheets) sheet.media = dark ? 'screen' : 'not all';
-    document.querySelector('meta[name="color-scheme"]').content = dark ? 'dark' : 'light';
-  };
-  document.cookie = 'rp_theme=' + (dark ? 'dark' : 'light') + '; Path=/; Max-Age=34560000; Secure; SameSite=Lax';
-  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else apply();
-});
+// 深色模式直接調整既有樣式，不換頁；無 JavaScript 時仍走 /theme。
+(() => {
+  const choices = { auto: ['screen and (prefers-color-scheme:dark)', 'light dark'], dark: ['screen', 'dark'], light: ['not all', 'light'] };
+  const links = () => document.querySelectorAll('a[data-language][href^="/theme?"]');
+  const sheets = () => [...document.querySelectorAll('link[href^="/dark/"]')];
+  function applyTheme(choice) {
+    const [media, scheme] = choices[choice];
+    for (const sheet of sheets()) sheet.media = media;
+    document.querySelector('meta[name="color-scheme"]').content = scheme;
+    document.cookie = 'rp_theme=' + (choice === 'auto' ? '; Path=/; Max-Age=0' : choice + '; Path=/; Max-Age=34560000') + '; Secure; SameSite=Lax';
+    for (const link of links()) {
+      const selected = new URL(link.href).searchParams.get('to') === choice;
+      if (selected) {
+        link.setAttribute('aria-current', 'true');
+        const label = link.closest('.account-extras')?.querySelector('summary small');
+        if (label) label.textContent = link.textContent.trim();
+      } else link.removeAttribute('aria-current');
+    }
+  }
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-language][href^="/theme?"]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const choice = new URL(link.href).searchParams.get('to');
+    if (!Object.hasOwn(choices, choice) || !sheets().length) return;
+    event.preventDefault();
+    applyTheme(choice);
+  });
+  document.querySelector('[data-dark-toggle]')?.addEventListener('click', async event => {
+    const first = sheets()[0];
+    if (!first) return;
+    event.preventDefault();
+    const choice = matchMedia(first.media).matches ? 'light' : 'dark';
+    if (document.querySelector('.landing')) {
+      const picture = Object.assign(new Image(), { src: choice === 'dark' ? '/brand/landing-night.svg' : '/brand/landing.svg' });
+      await Promise.race([picture.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);
+    }
+    const apply = () => applyTheme(choice);
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else apply();
+  });
+})();
+
+// 合盤草稿只在目前分頁；離開帳號時移除，即使當時不在論命頁。
+const clearSynastryDraft = () => { try { sessionStorage.removeItem('rp-synastry-draft'); } catch { /* 不支援儲存 */ } };
+document.addEventListener('rp:viewer', ({ detail }) => { if (detail === 'guest') clearSynastryDraft(); });
+document.addEventListener('rp:session', clearSynastryDraft);
 
 (() => {
   const loader = document.querySelector('#site-navigation-loading');
