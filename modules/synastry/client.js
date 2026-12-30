@@ -99,24 +99,8 @@
       remember.disabled = !ownBirthday && !savedProfile;
     } catch { saveStatus.textContent = t('common.cant_connect_try_again_later'); }
   }
-  remember.addEventListener('change', async () => {
-    if (remember.checked || busy) return;
-    busy = true;
-    remember.disabled = true;
-    try {
-      await call('DELETE');
-      if (savedProfile) {
-        for (const name of ['time', 'latitude', 'longitude', 'place']) firstField(name).value = '';
-        firstField('offset').value = '8';
-        result.replaceChildren();
-      }
-      savedProfile = null;
-      saveStatus.textContent = t('synastry.cleared');
-    } catch (error) {
-      remember.checked = Boolean(savedProfile);
-      saveStatus.textContent = error.message;
-    } finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
-  });
+  // 勾選只代表尚未送出的意願；不發 API、不清空輸入。
+  remember.addEventListener('change', () => { saveStatus.textContent = ''; });
   void loadOwn();
   function read(person) {
     const group = root.querySelector('[data-person="' + person + '"]');
@@ -150,6 +134,15 @@
           const data = await call('PUT', { ...birth, consent: true, angles: a.points.map(point => point.angle) });
           savedProfile = data.profile;
           saveStatus.textContent = t('synastry.saved');
+        } catch (error) { saveStatus.textContent = error.message; }
+        finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
+      } else if (!b && savedProfile) {
+        busy = true;
+        remember.disabled = true;
+        try {
+          await call('DELETE');
+          savedProfile = null;
+          saveStatus.textContent = t('synastry.cleared');
         } catch (error) { saveStatus.textContent = error.message; }
         finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
       }
