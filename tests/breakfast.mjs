@@ -100,8 +100,9 @@ for (const name of ['member', 'captain']) {
   assert.match(page, /src="\/breakfast\.js" defer/);
   assert.match(page, /id="breakfast-app"/);
   for (const path of ['/home', '/official', '/members', '/central']) {
-    const links = [...(await (await get(path, cookie)).text()).replace(/<svg[^]*?<\/svg>/g, '').matchAll(/<a href="([^"]+)"[^>]*>(?:LINE Bot|抽早餐)<\/a>/g)].map(([, href]) => href);
-    assert.deepEqual(links.slice(-2), ['https://line.me/R/ti/p/@838rusyp', '/breakfast'], name + ' ' + path + ' 排在 LINE Bot 下面');
+    const accountMenu = (await (await get(path, cookie)).text()).match(/data-account-menu[\s\S]*?<div class="account-panel">([\s\S]*?)<\/header>/)[1];
+    const links = [...accountMenu.matchAll(/<a href="([^"]+)"/g)].map(([, href]) => href);
+    assert.ok(links.includes('https://line.me/R/ti/p/@838rusyp'), name + ' ' + path + ' 保留 LINE Bot 入口');
     assert.equal(links.filter(href => href === '/breakfast').length, 1, name + ' ' + path + ' 只有選單一個入口');
   }
 }

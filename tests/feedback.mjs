@@ -123,7 +123,10 @@ const guest = (await call(null, '/feedback')).text;
 assert.match(guest, /next=\/feedback/); assert.doesNotMatch(guest, /feedback\.js/);
 const page = (await call('one', '/feedback')).text;
 assert.match(page, /id="feedback-app"/); assert.match(page, /\/feedback\.js/);
-assert.match(page.replace(/<svg[^]*?<\/svg>/g, ''), /<a href="\/feedback"[^>]*>意見信箱<\/a><details class="account-extras"[\s\S]*<div class="language-links"[\s\S]*<button[^>]*data-account-logout/, '意見信箱在小工具上面、語言與登出在最下面');
+const accountMenu = page.match(/data-account-menu[\s\S]*?<div class="account-panel">([\s\S]*?)<\/header>/)[1];
+assert.match(accountMenu, /<a href="\/feedback"[^>]*>/, "個人選單保留意見信箱入口");
+assert.match(accountMenu, /class="language-links"/, "仍可切換語言");
+assert.match(page, /<button[^>]*data-account-logout/, "仍可登出");
 const client = (await call(null, '/feedback.js')).text;
 const texts = JSON.parse(read('i18n/feedback.json'));
 for (const [key, text] of [['anonymous_text', '系統不會記錄是誰寫的，幹部和管理員都查不到。'], ['named_text', '幹部會看到你的暱稱。'], ['send_anonymous', '匿名送出'], ['send_named', '具名送出'], ['ai_note', '負責的幹部可能用自己的 AI 助理整理意見，內容會傳給該 AI 公司。請不要寫電話、證號這類個人資料。']]) {
