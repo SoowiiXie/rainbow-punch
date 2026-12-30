@@ -6,7 +6,7 @@
 .astro-end .astro-planet{width:34px;height:34px}
 .astro-center strong,.astro-end strong{font-size:.85rem}
 .astro-center small{font-size:.72rem}
-.astro-interpret{text-align:center;margin:.35rem 0;font-size:.9rem}
+.astro-interpret{text-align:start;margin:.35rem 0;font-size:.9rem}
 .astro-house-list{display:flex;flex-wrap:wrap;gap:.4rem .65rem;list-style:none;padding:0}
 .astro-house-list .astro-planet{width:23px;height:23px}
 .astro-house-list li{display:flex;align-items:center;gap:.2rem;font-size:.85rem}
@@ -42,3 +42,4 @@
 .ziwei-incoming-heading>div{min-width:0;overflow-wrap:anywhere}
 .ziwei-incoming-heading .ziwei-icon{width:36px;height:36px}
 .ziwei-incoming-heading+.ziwei-reading{margin-bottom:.35rem}
+#synastry-app .astro-more>summary,.match-astro .astro-more>summary{cursor:pointer;padding:.7rem 0;font-weight:750}

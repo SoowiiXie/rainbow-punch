@@ -78,6 +78,7 @@
   "match.see_contact": ["LINE、Instagram", "LINE, Instagram", "LINE、Instagram", "LINE, Instagram", "LINE, Instagram"],
   "match.see_contact_text": ["你打開才提供，而且只給配對成功的人", "Only if you turn it on, and only to people you match with", "オンにした場合のみ、マッチした相手だけに表示します", "แสดงเมื่อคุณเปิดเท่านั้น และเฉพาะคนที่จับคู่กันแล้ว", "직접 켰을 때만, 매칭된 사람에게만 보입니다"],
   "match.see_contacts": ["看聯絡方式", "See contacts", "連絡先を見る", "ดูช่องทางติดต่อ", "연락처 보기"],
+  "match.see_contacts_synastry": ["聯絡和合盤", "Contacts · synastry", "連絡先・相性", "ติดต่อ · ดวงคู่", "연락 · 궁합"],
   "match.see_photo": ["照片和暱稱", "Photo and nickname", "写真とニックネーム", "รูปและชื่อเล่น", "사진과 닉네임"],
   "match.see_photo_text": ["不放照片就顯示名字第一個字", "Without a photo, the first letter of your nickname is shown", "写真がなければニックネームの最初の文字を表示します", "ถ้าไม่ใส่รูป จะแสดงตัวอักษรแรกของชื่อเล่น", "사진이 없으면 닉네임 첫 글자가 보입니다"],
   "match.see_tag_text": ["自己選，隨時可以改", "You choose it, and can change it anytime", "自分で選べて、いつでも変更できます", "เลือกเองได้ และเปลี่ยนได้ทุกเมื่อ", "직접 고르고 언제든 바꿀 수 있습니다"],

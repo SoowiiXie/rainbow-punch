@@ -198,7 +198,7 @@ var rpZiwei = (() => {
     const chart = (c,title) => {
       const board = '<div class="ziwei-grid">'+c.palaces.map(p=>'<div class="ziwei-cell ziwei-p'+p.index+(p.key==='soul'?' ziwei-soul':'')+'"><small>'+escape(p.branch)+'</small><strong>'+palaceLabel(p.key)+(p.body?' · '+t('synastry.zi_body'):'')+'</strong><span>'+mainStars(p)+'</span></div>').join('')+'<div class="ziwei-center"><strong>'+title+'</strong><span>'+escape(c.element)+'</span><small>'+escape(c.lunar)+' · '+escape(c.time)+'</small></div></div>';
       const natal = p => reading('stars',starHeading,areas[p.key])+'<p>'+describe(major(c,p.key))+'</p>'+c.stars.filter(s=>s.palace===p.key&&mutations[s.mutagen]).map(s=>'<p><strong>'+starLabel(s)+'</strong> · '+escape(themes[s.id]||'')+'<br>'+escape(natalNote(s.mutagen,areas[p.key]))+'</p>').join('');
-      const list = '<div class="ziwei-details">'+c.palaces.map(p=>'<div><h3>'+palaceLabel(p.key)+' · '+escape(p.branch)+'</h3><p>'+mainStars(p,true)+'</p>'+natal(p)+'<small>'+[...p.minor,...p.misc].map(fullStar).join(' · ')+'</small></div>').join('')+'</div>';
+      const list = '<div class="ziwei-details">'+c.palaces.map(p=>'<details class="ziwei-palace"'+(p.key==='soul'?' open':'')+'><summary><h3>'+palaceLabel(p.key)+' · '+escape(p.branch)+'</h3><span>'+mainStars(p,true)+'</span></summary>'+natal(p)+'<small>'+[...p.minor,...p.misc].map(fullStar).join(' · ')+'</small></details>').join('')+'</div>';
       return '<section class="admin-card ziwei-chart"><h2>'+title+'</h2>'+board+'</section>'+details(title+' · '+t('synastry.zi_details'),list);
     };
     if (!b && !matchResult) return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+chart(a,t('synastry.natal'));

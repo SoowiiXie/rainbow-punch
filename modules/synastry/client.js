@@ -48,7 +48,6 @@
         latitude.value = String(lat);
         longitude.value = String(lon);
       }
-      group.querySelector('details').open = true;
     });
     for (const coordinate of [latitude, longitude]) coordinate.addEventListener('input', () => { place.value = ''; });
   }
@@ -170,7 +169,10 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
 <table><thead><tr><th>${t('synastry.point')}</th><th>${t('synastry.position')}</th><th>${t('synastry.house')}</th></tr></thead><tbody>${data.points.map(p => `<tr><td>${rpAstroIcons.body(p.body, labels[p.body])}</td><td>${position(p.angle)}${p.uncertainSign ? ' *' : ''}</td><td>${p.house ?? '—'}</td></tr>`).join('')}</tbody></table>${data.points.some(p => p.uncertainSign) ? '<small>' + t('synastry.sign_change') + '</small>' : ''}`);
   }
   function connections(list, title, pair = false) {
-    return resultPanel(title, `${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => { const note = rpAstroText.aspect(a,b,kind,pair,t); return `<li class="kind-${kind}">${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret"><strong>${note.heading}：</strong><br>${note.text}</div></li>`; }).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}`);
+    const items = list.map(({ a, b, kind, orb }) => { const note = rpAstroText.aspect(a,b,kind,pair,t); return `<li class="kind-${kind}">${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret"><strong>${note.heading}：</strong><br>${note.text}</div></li>`; });
+    // 清單已依角度偏差排序：先列最接近的幾組，其餘收起來。
+    const block = rows => `<ul class="synastry-aspects">${rows.join('')}</ul>`;
+    return resultPanel(title, items.length ? block(items.slice(0, 5)) + (items.length > 5 ? `<details class="astro-more"><summary>${t('synastry.more_aspects', { count: items.length - 5 })}</summary>${block(items.slice(5))}</details>` : '') : '<p>' + t('synastry.no_aspects') + '</p>');
   }
   root.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();

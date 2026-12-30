@@ -162,7 +162,7 @@ first.fields.place.value = 'taipei';
 first.fields.place.listeners.change();
 assert.equal(first.fields.latitude.value, '25.038');
 assert.equal(first.fields.longitude.value, '121.564');
-assert.equal(first.details.open, true);
+assert.equal(first.details.open, false, '選縣市後座標維持收合');
 assert.equal(second.fields.latitude.value, '');
 second.fields.place.value = 'lienchiang';
 second.fields.place.listeners.change();

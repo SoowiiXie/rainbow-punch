@@ -352,14 +352,17 @@ const renderAstro=vm.runInContext('astroResult',zContext);
 const folded=renderAstro(pairWithChart);
 assert.doesNotMatch(folded,/<details[^>]*\bopen\b/);
 assert.ok(folded.includes('<h3 class="match-astro-title">synastry.title</h3>'));
-assert.equal((folded.match(/<details\b/g)||[]).length,2);
+assert.equal((folded.match(/<details class="match-astro-fold/g)||[]).length,2);
+// 相位超過 5 組時，其餘收在「其他相位」，一組都不少。
+const more=pairWithChart.synastry.aspects.length-5;
+assert.equal(folded.includes('class="astro-more"'),more>0);
 for(const title of ['synastry.zi_western','synastry.zi_title'])assert.ok(folded.includes('<summary>'+title),title);
 for(const title of ['synastry.cross_aspects','match.synastry_my_houses','synastry.zi_pair','synastry.zi_mutual'])assert.ok(folded.includes('<h4>'+title),title);
 assert.doesNotMatch(folded,/admin-card|synastry-result-fold|synastry\.pair_names/);
 assert.doesNotMatch(matchClient,/astroResult\(person,\s*true\)/);
 const westernOnly=renderAstro({...pairWithChart,synastry:{...pairWithChart.synastry,ziwei:undefined}});
 assert.doesNotMatch(westernOnly,/synastry.zi_title|<details[^>]*\bopen\b/);
-assert.equal((westernOnly.match(/<details\b/g)||[]).length,1);
+assert.equal((westernOnly.match(/<details class="match-astro-fold/g)||[]).length,1);
 assert.equal(renderAstro({...pairWithChart,synastry:undefined}),'');
 
 for (const secret of [birth.date, '10:17', '11:23', '25.038', '121.564', 'angles', 'gender', 'female', 'ziwei_cache']) assert.ok(!JSON.stringify(pairWithChart).includes(secret));

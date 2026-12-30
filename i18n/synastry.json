@@ -181,6 +181,13 @@
     "ไม่มีมุมหลักภายในระยะที่กำหนด",
     "설정 허용 범위 안에 주요 각이 없습니다."
   ],
+  "synastry.more_aspects": [
+    "其他 {count} 組相位",
+    "{count} more aspects",
+    "ほかのアスペクト{count}件",
+    "มุมอื่นอีก {count} คู่",
+    "나머지 애스펙트 {count}개"
+  ],
   "synastry.invalid": [
     "請檢查出生日期、時間、時差和座標。",
     "Check birth dates, times, UTC offsets and coordinates.",

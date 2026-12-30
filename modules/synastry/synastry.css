@@ -64,4 +64,15 @@
 .ziwei-center strong{font-size:1.05rem}.ziwei-center small{color:var(--muted)}
 .ziwei-p0{grid-area:p0}.ziwei-p1{grid-area:p1}.ziwei-p2{grid-area:p2}.ziwei-p3{grid-area:p3}.ziwei-p4{grid-area:p4}.ziwei-p5{grid-area:p5}.ziwei-p6{grid-area:p6}.ziwei-p7{grid-area:p7}.ziwei-p8{grid-area:p8}.ziwei-p9{grid-area:p9}.ziwei-p10{grid-area:p10}.ziwei-p11{grid-area:p11}
 .ziwei-mutation{display:inline-block;padding:.04rem .2rem;border-radius:4px;font-weight:700;background:#218d7c22;color:inherit}.ziwei-mut-D{background:#e2603f22}
-.ziwei-details>div,.ziwei-comparison{border-top:1px solid var(--line);padding:.8rem 0}.ziwei-details h3,.ziwei-comparison h3{margin:.1rem 0 .5rem;font-size:1rem}.ziwei-details p,.ziwei-comparison p{margin:.4rem 0;line-height:1.55}.ziwei-comparison small{color:var(--muted)}
+.ziwei-comparison{border-top:1px solid var(--line);padding:.8rem 0}.ziwei-comparison h3{margin:.1rem 0 .5rem;font-size:1rem}.ziwei-comparison p{margin:.4rem 0;line-height:1.55}.ziwei-comparison small{color:var(--muted)}
+
+/* 星曜明細一宮一列，點開才看解讀。 */
+.ziwei-palace{border-top:1px solid var(--line)}
+.ziwei-palace>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.15rem .6rem;min-height:52px;padding:.55rem 0;list-style:none;cursor:pointer}
+.ziwei-palace>summary::-webkit-details-marker{display:none}
+.ziwei-palace>summary h3{margin:0;font-size:.95rem}
+.ziwei-palace>summary>span{grid-column:1;font-size:.9rem;color:var(--muted)}
+.ziwei-palace>summary::after{content:"";grid-column:2;grid-row:1/span 2;width:.45rem;height:.45rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.ziwei-palace[open]>summary::after{transform:rotate(225deg)}
+.ziwei-palace>p{margin:.4rem 0;line-height:1.55}
+.ziwei-palace>small{display:block;padding-bottom:.8rem;color:var(--muted)}
