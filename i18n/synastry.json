@@ -1427,13 +1427,6 @@
     "คุณอาจสลับไปมาระหว่าง{a} และ {b} ไม่ต้องเลือกอย่างเดียว ลองให้แต่ละอย่างมีพื้นที่ตามสถานการณ์",
     "{a}와 {b} 사이에서 갈팡질팡할 수 있습니다. 하나만 고르기보다 상황별로 각각의 역할을 주세요."
   ],
-  "synastry.pair_names": [
-    "A：{a}　B：{b}",
-    "A: {a} · B: {b}",
-    "A：{a}　B：{b}",
-    "A: {a} · B: {b}",
-    "A: {a} · B: {b}"
-  ],
   "synastry.zi_example_soul": [
     "例如，遇到選擇時先聽彼此想法。",
     "For example, hear each other out before making a choice.",

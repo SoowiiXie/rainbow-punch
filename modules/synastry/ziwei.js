@@ -92,7 +92,9 @@ var rpZiwei = (() => {
     const {topics,ab,ba}=matchResult || compare(a,b);
     const paired = topics.map(x=>'<article class="ziwei-comparison"><h3>'+names[x.left]+' ('+escape(labelA)+') × '+names[x.right]+' ('+escape(labelB)+')</h3><p><b>'+escape(labelA)+'</b> · '+describe(x.a)+'</p><p><b>'+escape(labelB)+'</b> · '+describe(x.b)+'</p><p>'+meanings[x.key]+'</p>'+(x.shared.length?'<small>'+t('synastry.zi_shared')+' '+x.shared.map(starLabel).join(' · ')+'</small>':'')+'</article>').join('');
     const incoming = (rows,from,to) => rows.map(row=>'<article class="ziwei-comparison"><strong>'+escape(matchResult ? localized[row.star] : row.star)+' · '+mutations[row.kind][0]+' → '+names[row.palace]+'</strong><p>'+escape(themes[row.id||row.star]||'')+'</p><p>'+escape(pairNote(row.kind,areas[row.palace],from,to))+' '+escape(examples[row.palace])+'</p></article>').join('');
-    const sections=details(t('synastry.zi_pair'),paired)+details(t('synastry.zi_mutual')+' ('+escape(labelA)+' → '+escape(labelB)+')',incoming(ab,labelA,labelB))+details(t('synastry.zi_mutual')+' ('+escape(labelB)+' → '+escape(labelA)+')',incoming(ba,labelB,labelA));
+    // Embedded results already have a collapsible parent; use plain content without an admin card.
+    const comparisonSection = matchResult ? (title,content) => '<section class="match-astro-section"><h4>'+title+'</h4>'+content+'</section>' : details;
+    const sections=comparisonSection(t('synastry.zi_pair'),paired)+comparisonSection(t('synastry.zi_mutual')+' ('+escape(labelA)+' → '+escape(labelB)+')',incoming(ab,labelA,labelB))+comparisonSection(t('synastry.zi_mutual')+' ('+escape(labelB)+' → '+escape(labelA)+')',incoming(ba,labelB,labelA));
     return matchResult ? sections : '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+sections+chart(a,t('synastry.person_a'))+chart(b,t('synastry.person_b'));
   }
   return {calculate,compare,major,render,cache,validCache,fromCache,renderMatch:(result,t,labels)=>render(null,null,t,result,labels)};

@@ -111,11 +111,12 @@
     if (!person.synastry) return '';
     const { aspects, houses, reverseHouses, ziwei } = person.synastry;
     const fold = (title, content, kind = '') => `<details class="match-astro-fold ${kind}"><summary>${title}</summary>${content}</details>`;
-    const houseList = (list, title) => list.length ? fold(title, `<ul class="astro-house-list">${list.map(({ body, house }) => `<li>${rpAstroIcons.body(body,astroLabels[body])} · ${t('synastry.house')} ${house}</li>`).join('')}</ul>`) : '';
+    const subsection = (title, content) => `<section class="match-astro-section"><h4>${title}</h4>${content}</section>`;
+    const houseList = (list, title) => list.length ? subsection(title, `<ul class="astro-house-list">${list.map(({ body, house }) => `<li>${rpAstroIcons.body(body,astroLabels[body])} · ${t('synastry.house')} ${house}</li>`).join('')}</ul>`) : '';
     const aspectList = aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => { const note = rpAstroText.aspect(a,b,kind,true,t); return `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],esc(me.nickname)+' · '+astroLabels[a],esc(person.nickname)+' · '+astroLabels[b],orb)}<p class="astro-interpret"><strong>${note.heading}：</strong><br>${note.text}</p></li>`; }).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`;
-    const western = fold(t('synastry.zi_western'), fold(t('synastry.cross_aspects'), aspectList) + houseList(houses,t('match.synastry_my_houses')) + houseList(reverseHouses,t('match.synastry_their_houses')));
+    const western = fold(t('synastry.zi_western'), subsection(t('synastry.cross_aspects'), aspectList) + houseList(houses,t('match.synastry_my_houses')) + houseList(reverseHouses,t('match.synastry_their_houses')));
     const eastern = ziwei ? fold(t('synastry.zi_title'),rpZiwei.renderMatch(ziwei,t,[me.nickname,person.nickname]),'match-ziwei') : '';
-    return `<details class="match-box match-astro"><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p><p class="match-small">${esc(t('synastry.pair_names',{a:me.nickname,b:person.nickname}))}</p>${western}${eastern}</details>`;
+    return `<section class="match-box match-astro"><h3 class="match-astro-title">${t('synastry.title')}</h3><p class="match-small">${t('match.synastry_result_note')}</p>${western}${eastern}</section>`;
   }
   const toggle = (name, title, note, checked) => `<label class="match-switch"><b>${title}${note ? `<span>${note}</span>` : ''}</b><input type="checkbox" name="${name}"${checked ? ' checked' : ''}></label>`;
 
