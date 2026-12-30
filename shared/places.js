@@ -3,7 +3,7 @@
 // 只存在這個分頁（sessionStorage），登出、變成訪客或關掉分頁就清掉。後台的子畫面與換帳號檢查見 shared/admin-place.js。
 window.rpPlaces = (() => {
   const key = 'rp-places';
-  const memberPages = ['/home', '/members', '/calendar', '/training', '/attendance', '/activities', '/fees', '/race-entry', '/dispatch', '/notices', '/feedback', '/river', '/breakfast', '/routes'];
+  const memberPages = ['/home', '/members', '/calendar', '/training', '/attendance', '/activities', '/fees', '/race-entry', '/dispatch', '/notices', '/feedback', '/river', '/breakfast', '/routes', '/synastry'];
   const sideOf = path => path === '/central' ? 'staff' : memberPages.includes(path) ? 'member' : null;
   const read = () => { try { return JSON.parse(sessionStorage.getItem(key)) ?? {}; } catch { return {}; } };
   const write = places => { try { sessionStorage.setItem(key, JSON.stringify(places)); return true; } catch { return false; } };

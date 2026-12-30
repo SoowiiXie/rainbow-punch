@@ -102,6 +102,7 @@
     "modules/feedback/page.js",
     "modules/routes/server.js",
     "modules/breakfast/places.js",
+    "modules/synastry/page.js",
     "modules/breakfast/page.js",
     "modules/breakfast/server.js",
     "modules/routes/page.js",
@@ -271,6 +272,14 @@
     ],
     "routeStyles": [
       "modules/routes/routes.css"
+    ],
+    "synastryScript": [
+      "modules/synastry/astronomy-engine.js",
+      "modules/synastry/calculate.js",
+      "modules/synastry/client.js"
+    ],
+    "synastryStyles": [
+      "modules/synastry/synastry.css"
     ]
   }
 }

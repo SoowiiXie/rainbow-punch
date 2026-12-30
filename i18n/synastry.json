@@ -1,0 +1,506 @@
+{
+  "synastry.title": [
+    "迷阿合盤",
+    "Astro Match",
+    "星占い相性診断",
+    "ดูดวงสมพงษ์",
+    "별자리 궁합"
+  ],
+  "synastry.intro": [
+    "西洋熱帶黃道合盤，純娛樂。出生資料及結果只在這個頁面即時計算，不會上傳或儲存。",
+    "Tropical astrology for fun. Birth details and results are calculated on this page only, never uploaded or saved.",
+    "トロピカル方式の西洋占星術。娯楽用です。出生情報と結果はこのページ内で計算し、送信・保存しません。",
+    "โหราศาสตร์ตะวันตกแบบทรอปิคัลเพื่อความบันเทิง ข้อมูลเกิดและผลลัพธ์คำนวณบนหน้านี้เท่านั้น ไม่ส่งหรือบันทึก",
+    "열대 황도 서양 점성술로 재미를 위한 기능입니다. 출생 정보와 결과는 이 페이지에서만 계산하며 전송하거나 저장하지 않습니다."
+  ],
+  "synastry.date": [
+    "出生日期",
+    "Birth date",
+    "生年月日",
+    "วันเกิด",
+    "생년월일"
+  ],
+  "synastry.time": [
+    "出生時間（選填）",
+    "Birth time (optional)",
+    "出生時刻（任意）",
+    "เวลาเกิด (ไม่บังคับ)",
+    "출생 시각 (선택)"
+  ],
+  "synastry.offset": [
+    "出生地當時的 UTC 時差（台灣通常 +8）",
+    "UTC offset at birth (usually +8 in Taiwan)",
+    "出生時のUTC時差（台湾は通常+8）",
+    "เวลาต่างจาก UTC ตอนเกิด (ไต้หวันมัก +8)",
+    "출생 당시 UTC 시차 (대만은 보통 +8)"
+  ],
+  "synastry.coordinates": [
+    "出生地座標（選填，有出生時間才能算宮位）",
+    "Birthplace coordinates (optional; houses require birth time)",
+    "出生地の座標（任意、ハウスには出生時刻が必要）",
+    "พิกัดสถานที่เกิด (ไม่บังคับ ต้องมีเวลาเกิดเพื่อคำนวณเรือน)",
+    "출생지 좌표 (선택, 하우스 계산에는 출생 시각 필요)"
+  ],
+  "synastry.latitude": [
+    "緯度（北正南負）",
+    "Latitude (north +, south −)",
+    "緯度（北+、南−）",
+    "ละติจูด (เหนือ + ใต้ −)",
+    "위도 (북 +, 남 −)"
+  ],
+  "synastry.longitude": [
+    "經度（東正西負）",
+    "Longitude (east +, west −)",
+    "経度（東+、西−）",
+    "ลองจิจูด (ตะวันออก + ตะวันตก −)",
+    "경도 (동 +, 서 −)"
+  ],
+  "synastry.coordinates_hint": [
+    "例如台北約 25.03、121.56；請填實際出生地與當時時差（含夏令時間）。",
+    "Taipei is about 25.03, 121.56. Use the actual birthplace and historical UTC offset, including daylight saving.",
+    "台北は約25.03、121.56。実際の出生地と当時の時差（夏時間を含む）を入力してください。",
+    "ไทเปประมาณ 25.03, 121.56 ใช้สถานที่เกิดจริงและเวลาต่าง UTC ในขณะนั้น รวมเวลาออมแสง",
+    "타이베이는 약 25.03, 121.56입니다. 실제 출생지와 당시 시차(서머타임 포함)를 입력하세요."
+  ],
+  "synastry.mode": [
+    "計算方式",
+    "Chart type",
+    "計算方法",
+    "ประเภทดวง",
+    "계산 유형"
+  ],
+  "synastry.pair": [
+    "雙人合盤",
+    "Synastry",
+    "相性図",
+    "ดวงสมพงษ์",
+    "두 사람 궁합"
+  ],
+  "synastry.natal": [
+    "個人星盤",
+    "Natal chart",
+    "出生図",
+    "ดวงกำเนิด",
+    "개인 출생 차트"
+  ],
+  "synastry.person_a": [
+    "A 的星盤",
+    "Person A",
+    "Aの出生図",
+    "ดวงของ A",
+    "A의 출생 차트"
+  ],
+  "synastry.person_b": [
+    "B 的星盤",
+    "Person B",
+    "Bの出生図",
+    "ดวงของ B",
+    "B의 출생 차트"
+  ],
+  "synastry.calculate": [
+    "開始算命",
+    "Calculate",
+    "計算する",
+    "คำนวณ",
+    "계산하기"
+  ],
+  "synastry.approximate": [
+    "未填時間，以當地中午估算；月亮、行星度數與相位都可能有偏差。",
+    "No birth time: estimated at local noon. The Moon, planetary degrees and aspects may differ.",
+    "出生時刻が不明なため現地正午で概算。月・惑星の度数やアスペクトは変わる場合があります。",
+    "ไม่มีเวลาเกิด จึงประมาณที่เที่ยงของท้องถิ่น ตำแหน่งดวงจันทร์ ดาวเคราะห์ และมุมสัมพันธ์อาจคลาดเคลื่อน",
+    "출생 시각이 없어 현지 정오로 추정합니다. 달, 행성 도수와 각이 달라질 수 있습니다."
+  ],
+  "synastry.no_houses": [
+    "缺少出生時間或座標，不計算上升、天頂和宮位。",
+    "Birth time or coordinates missing: no Ascendant, Midheaven or houses.",
+    "出生時刻または座標がないため、ASC・MC・ハウスは計算しません。",
+    "ขาดเวลาเกิดหรือพิกัด จึงไม่คำนวณลัคนา จุดยอดฟ้า และเรือน",
+    "출생 시각 또는 좌표가 없어 상승점, 중천, 하우스를 계산하지 않습니다."
+  ],
+  "synastry.equal_houses": [
+    "宮位採等宮制，每宮 30°，從上升點起算。",
+    "Equal houses: 30° each, starting at the Ascendant.",
+    "イコールハウス方式：ASCから30°ずつ。",
+    "ระบบเรือนเท่ากัน เรือนละ 30° เริ่มจากลัคนา",
+    "등분 하우스: 상승점부터 각 30°씩 계산합니다."
+  ],
+  "synastry.point": [
+    "星體／角點",
+    "Point",
+    "天体・感受点",
+    "ดาวและจุด",
+    "천체 및 지점"
+  ],
+  "synastry.position": [
+    "星座及度數",
+    "Sign and degree",
+    "星座と度数",
+    "ราศีและองศา",
+    "별자리와 도수"
+  ],
+  "synastry.house": [
+    "宮位",
+    "House",
+    "ハウス",
+    "เรือน",
+    "하우스"
+  ],
+  "synastry.sign_change": [
+    "* 當天可能跨星座。",
+    "* May change signs that day.",
+    "* 当日中に星座が変わる可能性があります。",
+    "* อาจเปลี่ยนราศีในวันนั้น",
+    "* 그날 별자리가 바뀔 수 있습니다."
+  ],
+  "synastry.cross_aspects": [
+    "雙人相位（A × B）",
+    "Cross-chart aspects (A × B)",
+    "相性アスペクト（A × B）",
+    "มุมสัมพันธ์ระหว่างดวง (A × B)",
+    "두 차트 간 각 (A × B)"
+  ],
+  "synastry.natal_aspects": [
+    "本命相位",
+    "Natal aspects",
+    "出生図のアスペクト",
+    "มุมสัมพันธ์ในดวงกำเนิด",
+    "출생 차트의 각"
+  ],
+  "synastry.no_aspects": [
+    "在設定的容許度內沒有主要相位。",
+    "No major aspects within the selected orbs.",
+    "設定したオーブ内に主要アスペクトはありません。",
+    "ไม่มีมุมหลักภายในระยะที่กำหนด",
+    "설정 허용 범위 안에 주요 각이 없습니다."
+  ],
+  "synastry.invalid": [
+    "請檢查出生日期、時間、時差和座標。",
+    "Check birth dates, times, UTC offsets and coordinates.",
+    "生年月日、時刻、時差、座標を確認してください。",
+    "ตรวจสอบวันเกิด เวลา เขตเวลา และพิกัด",
+    "생년월일, 출생 시각, 시차 및 좌표를 확인하세요."
+  ],
+  "synastry.sun": [
+    "太陽",
+    "Sun",
+    "太陽",
+    "อาทิตย์",
+    "태양"
+  ],
+  "synastry.moon": [
+    "月亮",
+    "Moon",
+    "月",
+    "จันทร์",
+    "달"
+  ],
+  "synastry.mercury": [
+    "水星",
+    "Mercury",
+    "水星",
+    "พุธ",
+    "수성"
+  ],
+  "synastry.venus": [
+    "金星",
+    "Venus",
+    "金星",
+    "ศุกร์",
+    "금성"
+  ],
+  "synastry.mars": [
+    "火星",
+    "Mars",
+    "火星",
+    "อังคาร",
+    "화성"
+  ],
+  "synastry.jupiter": [
+    "木星",
+    "Jupiter",
+    "木星",
+    "พฤหัสบดี",
+    "목성"
+  ],
+  "synastry.saturn": [
+    "土星",
+    "Saturn",
+    "土星",
+    "เสาร์",
+    "토성"
+  ],
+  "synastry.uranus": [
+    "天王星",
+    "Uranus",
+    "天王星",
+    "ยูเรนัส",
+    "천왕성"
+  ],
+  "synastry.neptune": [
+    "海王星",
+    "Neptune",
+    "海王星",
+    "เนปจูน",
+    "해왕성"
+  ],
+  "synastry.pluto": [
+    "冥王星",
+    "Pluto",
+    "冥王星",
+    "พลูโต",
+    "명왕성"
+  ],
+  "synastry.ascendant": [
+    "上升",
+    "Ascendant",
+    "アセンダント",
+    "ลัคนา",
+    "상승점"
+  ],
+  "synastry.midheaven": [
+    "天頂",
+    "Midheaven",
+    "MC",
+    "จุดยอดฟ้า",
+    "중천"
+  ],
+  "synastry.self": [
+    "自我認同",
+    "Identity",
+    "自己認識",
+    "ตัวตน",
+    "자아"
+  ],
+  "synastry.emotions": [
+    "情緒與安全感",
+    "Emotions and security",
+    "感情と安心感",
+    "อารมณ์และความมั่นคง",
+    "감정과 안정감"
+  ],
+  "synastry.communication": [
+    "思考與溝通",
+    "Thought and communication",
+    "思考と対話",
+    "การคิดและสื่อสาร",
+    "사고와 소통"
+  ],
+  "synastry.affection": [
+    "愛與審美",
+    "Affection and taste",
+    "愛情と美意識",
+    "ความรักและรสนิยม",
+    "애정과 취향"
+  ],
+  "synastry.action": [
+    "行動與慾望",
+    "Action and desire",
+    "行動と欲求",
+    "การลงมือและความปรารถนา",
+    "행동과 욕구"
+  ],
+  "synastry.growth": [
+    "成長與探索",
+    "Growth and exploration",
+    "成長と探求",
+    "การเติบโตและสำรวจ",
+    "성장과 탐색"
+  ],
+  "synastry.responsibility": [
+    "責任與界線",
+    "Responsibility and boundaries",
+    "責任と境界",
+    "ความรับผิดชอบและขอบเขต",
+    "책임과 경계"
+  ],
+  "synastry.freedom": [
+    "自由與創新",
+    "Freedom and innovation",
+    "自由と革新",
+    "เสรีภาพและนวัตกรรม",
+    "자유와 혁신"
+  ],
+  "synastry.imagination": [
+    "想像與理想",
+    "Imagination and ideals",
+    "想像と理想",
+    "จินตนาการและอุดมคติ",
+    "상상력과 이상"
+  ],
+  "synastry.change": [
+    "深層轉化",
+    "Transformation",
+    "深い変容",
+    "การเปลี่ยนแปลงลึกซึ้ง",
+    "깊은 변화"
+  ],
+  "synastry.expression": [
+    "外在表現",
+    "Outer expression",
+    "外への表現",
+    "การแสดงออกภายนอก",
+    "외적 표현"
+  ],
+  "synastry.ambition": [
+    "方向與抱負",
+    "Direction and ambition",
+    "方向性と抱負",
+    "ทิศทางและความมุ่งมั่น",
+    "방향과 포부"
+  ],
+  "synastry.aries": [
+    "牡羊",
+    "Aries",
+    "牡羊座",
+    "เมษ",
+    "양자리"
+  ],
+  "synastry.taurus": [
+    "金牛",
+    "Taurus",
+    "牡牛座",
+    "พฤษภ",
+    "황소자리"
+  ],
+  "synastry.gemini": [
+    "雙子",
+    "Gemini",
+    "双子座",
+    "เมถุน",
+    "쌍둥이자리"
+  ],
+  "synastry.cancer": [
+    "巨蟹",
+    "Cancer",
+    "蟹座",
+    "กรกฎ",
+    "게자리"
+  ],
+  "synastry.leo": [
+    "獅子",
+    "Leo",
+    "獅子座",
+    "สิงห์",
+    "사자자리"
+  ],
+  "synastry.virgo": [
+    "處女",
+    "Virgo",
+    "乙女座",
+    "กันย์",
+    "처녀자리"
+  ],
+  "synastry.libra": [
+    "天秤",
+    "Libra",
+    "天秤座",
+    "ตุลย์",
+    "천칭자리"
+  ],
+  "synastry.scorpio": [
+    "天蠍",
+    "Scorpio",
+    "蠍座",
+    "พิจิก",
+    "전갈자리"
+  ],
+  "synastry.sagittarius": [
+    "射手",
+    "Sagittarius",
+    "射手座",
+    "ธนู",
+    "사수자리"
+  ],
+  "synastry.capricorn": [
+    "摩羯",
+    "Capricorn",
+    "山羊座",
+    "มังกร",
+    "염소자리"
+  ],
+  "synastry.aquarius": [
+    "水瓶",
+    "Aquarius",
+    "水瓶座",
+    "กุมภ์",
+    "물병자리"
+  ],
+  "synastry.pisces": [
+    "雙魚",
+    "Pisces",
+    "魚座",
+    "มีน",
+    "물고기자리"
+  ],
+  "synastry.conjunction": [
+    "合相 0°",
+    "Conjunction 0°",
+    "合 0°",
+    "กุม 0°",
+    "합 0°"
+  ],
+  "synastry.sextile": [
+    "六合 60°",
+    "Sextile 60°",
+    "セクスタイル 60°",
+    "โยค 60°",
+    "육각 60°"
+  ],
+  "synastry.square": [
+    "四分相 90°",
+    "Square 90°",
+    "スクエア 90°",
+    "ฉาก 90°",
+    "직각 90°"
+  ],
+  "synastry.trine": [
+    "三分相 120°",
+    "Trine 120°",
+    "トライン 120°",
+    "ตรีโกณ 120°",
+    "삼각 120°"
+  ],
+  "synastry.opposition": [
+    "對分相 180°",
+    "Opposition 180°",
+    "オポジション 180°",
+    "เล็ง 180°",
+    "충 180°"
+  ],
+  "synastry.merge": [
+    "兩個主題彼此強化，可能融合，也可能放大差異。",
+    "These themes amplify each other, blending together or intensifying differences.",
+    "二つのテーマが強め合い、融合したり違いが大きくなったりします。",
+    "สองเรื่องเสริมกัน อาจกลมกลืนหรือขยายความแตกต่าง",
+    "두 주제가 서로 강해져 조화를 이루거나 차이가 커질 수 있습니다."
+  ],
+  "synastry.opportunity": [
+    "容易找到合作機會，但仍需主動經營。",
+    "Opportunities for cooperation, with conscious effort needed.",
+    "協力の機会を見つけやすいものの、主体的な努力も必要です。",
+    "มีโอกาสร่วมมือ แต่ยังต้องใส่ใจลงมือ",
+    "협력 기회를 찾기 쉽지만 적극적인 노력이 필요합니다."
+  ],
+  "synastry.friction": [
+    "容易遇到摩擦，是練習溝通與調整的主題。",
+    "Potential friction; an invitation to communicate and adjust.",
+    "摩擦が生じやすく、対話と調整のテーマになります。",
+    "อาจเกิดความขัดแย้ง เป็นโอกาสฝึกสื่อสารและปรับตัว",
+    "마찰이 생길 수 있어 소통과 조율을 연습할 주제입니다."
+  ],
+  "synastry.ease": [
+    "主題之間較自然流動，可能互相支持。",
+    "The themes flow naturally and may support each other.",
+    "テーマが自然に調和し、互いに支え合う可能性があります。",
+    "เรื่องทั้งสองไหลลื่นและอาจสนับสนุนกัน",
+    "두 주제가 자연스럽게 어울리고 서로 지지할 수 있습니다."
+  ],
+  "synastry.balance": [
+    "存在互補與拉扯，重點是找到彼此的平衡。",
+    "Complementarity and tension; finding a balance is the theme.",
+    "補完と緊張があり、バランスを見つけることがテーマです。",
+    "มีทั้งความเติมเต็มและแรงดึง เป้าหมายคือหาสมดุล",
+    "상호 보완과 긴장이 공존하며 균형을 찾는 것이 주제입니다."
+  ]
+}
