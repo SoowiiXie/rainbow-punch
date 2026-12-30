@@ -29,5 +29,23 @@ var rpAstroIcons = (() => {
   };
   const body = (name, label) => `<span class="astro-body">${planet(name)}<span>${label}</span></span>`;
   const combination = (a, b, kind, label, left, right, orb) => `<div class="astro-combination"><span class="astro-end">${planet(a)}<strong>${left}</strong></span><span class="astro-center">${aspect(kind)}<strong>${label}</strong><small>(${orb.toFixed(1)}°)</small></span><span class="astro-end">${planet(b)}<strong>${right}</strong></span></div>`;
-  return { planet, aspect, body, combination };
+  // Twelve palace emblems and the two reading types share the illustrated palette.
+  const ziweiIcons = {
+    soul: ['#e7c581','<circle cx="20" cy="14" r="5" fill="#fff0cc"/><path d="M10 29c0-11 20-11 20 0Z" fill="#fff0cc"/><path d="m28 8 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#fff"/>'],
+    parents: ['#9bc5b8','<circle cx="14" cy="13" r="4" fill="#eff9e9"/><circle cx="26" cy="13" r="4" fill="#fff0cc"/><path d="M7 25c0-9 14-9 14 0v3H7Zm12 0c0-9 14-9 14 0v3H19Z" fill="#eff9e9"/><path d="M20 22 17 29l3 4 3-4Z" fill="#edb77d"/>'],
+    spirit: ['#9b92ce','<path d="M21 8a11 11 0 1 0 9 17A13 13 0 0 1 21 8Z" fill="#f5e8bd"/><path d="m28 9 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z" fill="#fff"/>'],
+    property: ['#dca17b','<path d="m8 20 12-11 12 11-4 0v11H12V20Z" fill="#fff0cc" stroke="#825745" stroke-width="1.1"/><path d="M17 31v-9h6v9" fill="#b86c55"/><path d="M7 20 20 8 33 20" fill="none" stroke="#825745" stroke-width="2" stroke-linecap="round"/>'],
+    career: ['#81a9cd','<rect x="9" y="15" width="22" height="16" rx="3" fill="#e7f3fc" stroke="#41627f"/><path d="M16 15v-4h8v4M9 21h22" fill="none" stroke="#41627f" stroke-width="2"/><rect x="18" y="20" width="4" height="4" rx="1" fill="#e7ba62"/>'],
+    friends: ['#7bbfb8','<circle cx="13" cy="13" r="4" fill="#e5f6f2"/><circle cx="27" cy="13" r="4" fill="#e5f6f2"/><path d="M6 26c0-9 14-9 14 0v3H6Zm14 0c0-9 14-9 14 0v3H20Z" fill="#e5f6f2"/><circle cx="20" cy="18" r="4" fill="#f4d58f"/><path d="M13 31c0-10 14-10 14 0Z" fill="#f4d58f"/>'],
+    surface: ['#7ba8bb','<circle cx="20" cy="20" r="11" fill="#dff3ef" stroke="#31596d"/><path d="m25 12-3 10-7 6 3-10Z" fill="#d87853" stroke="#31596d" stroke-linejoin="round"/><circle cx="20" cy="20" r="1.7" fill="#fff"/>'],
+    health: ['#db9c9b','<path d="M20 31 9 21C2 12 14 7 20 15c6-8 18-3 11 6Z" fill="#fff0e8" stroke="#9d5a63"/><path d="M10 20h5l3-5 4 10 3-5h5" stroke="#b65463" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'],
+    wealth: ['#d9b760','<ellipse cx="17" cy="26" rx="10" ry="5" fill="#bb873f" stroke="#86642b"/><ellipse cx="17" cy="22" rx="10" ry="5" fill="#ffe6a0" stroke="#86642b"/><circle cx="25" cy="15" r="8" fill="#f9d57b" stroke="#86642b"/><path d="M25 11v8m-3-6h6m-6 4h6" stroke="#99702b" stroke-width="1.5" stroke-linecap="round"/>'],
+    children: ['#a5be84','<path d="M20 31V18" stroke="#527c53" stroke-width="2.4" stroke-linecap="round"/><path d="M20 22C9 23 9 12 9 12c11-1 13 7 11 10Zm0-4C21 9 31 7 31 7s2 11-11 11Z" fill="#eef4ba" stroke="#527c53" stroke-linejoin="round"/><path d="M12 31h16" stroke="#527c53" stroke-width="2" stroke-linecap="round"/>'],
+    spouse: ['#c898b9','<path d="M20 31 8 21C0 11 14 7 20 16c6-9 20-5 12 5Z" fill="#f9e1df" stroke="#855c82" stroke-width="1.2"/><path d="M12 14q3-3 6 2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'],
+    siblings: ['#b0a0d7','<circle cx="15" cy="14" r="5" fill="#fff0cc"/><circle cx="26" cy="16" r="4" fill="#eae7ff"/><path d="M6 29c0-12 18-12 18 0Z" fill="#fff0cc"/><path d="M19 29c0-10 15-10 15 0Z" fill="#eae7ff"/><path d="m20 25 2 3 3-2" fill="none" stroke="#8466ba" stroke-width="1.5"/>'],
+    stars: ['#9b92ce','<path d="m10 25 9-14 11 10-6 10" fill="none" stroke="#f2e5fb" stroke-width="1.6"/><path d="m19 5 1.8 4.2L25 11l-4.2 1.8-1.8 4.2-1.8-4.2L13 11l4.2-1.8Z" fill="#ffe7a0"/><circle cx="10" cy="25" r="3" fill="#fff"/><circle cx="30" cy="21" r="3" fill="#ffe7a0"/><circle cx="24" cy="31" r="2.6" fill="#fff"/>'],
+    life: ['#93c5b0','<path d="M14 25c0-4-4-5-4-11a10 10 0 1 1 20 0c0 6-4 7-4 11Z" fill="#fff0bb" stroke="#527b6b"/><path d="M15 28h10m-8 3h6m-3-6v-7l-4-3m4 3 4-3" fill="none" stroke="#527b6b" stroke-width="1.7" stroke-linecap="round"/>']
+  };
+  const ziwei = key => Object.hasOwn(ziweiIcons,key) ? `<svg class="ziwei-icon" data-emblem="${key}" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true" focusable="false">${disk(...ziweiIcons[key])}</svg>` : '';
+  return { planet, aspect, body, combination, ziwei };
 })();

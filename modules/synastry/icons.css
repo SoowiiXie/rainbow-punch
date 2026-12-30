@@ -10,3 +10,35 @@
 .astro-house-list{display:flex;flex-wrap:wrap;gap:.4rem .65rem;list-style:none;padding:0}
 .astro-house-list .astro-planet{width:23px;height:23px}
 .astro-house-list li{display:flex;align-items:center;gap:.2rem;font-size:.85rem}
+
+/* 紫微宮位／解讀：共用於個人盤、雙人盤與嵌入式結果。 */
+.ziwei-icon{display:block;flex:none;overflow:visible}
+.ziwei-palace-label{display:inline-flex;align-items:center;gap:.25rem;vertical-align:middle;max-width:100%;overflow-wrap:anywhere}
+.ziwei-palace-label .ziwei-icon{width:24px;height:24px}
+.ziwei-cell .ziwei-palace-label .ziwei-icon{width:18px;height:18px}
+.ziwei-cell .ziwei-palace-label{gap:.15rem}
+.ziwei-pair-heading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:.35rem;padding:.35rem 0 .65rem;text-align:center}
+.ziwei-person{min-width:0;overflow-wrap:anywhere}
+.ziwei-person-heading{display:grid;justify-items:center;gap:.15rem;line-height:1.35}
+.ziwei-person-heading .ziwei-icon{width:40px;height:40px}
+.ziwei-person-heading strong{font-size:1.03rem}
+.ziwei-person-heading>span{font-size:.88rem;font-weight:650}
+.ziwei-person-stars{display:grid;gap:.35rem;margin-top:.5rem;padding:.45rem .25rem;border-radius:9px;background:rgba(127,143,161,.09);font-size:.93rem;line-height:1.35}
+.ziwei-person-stars>div{display:grid;gap:.12rem}
+.ziwei-person-stars small{display:block;font-size:.8rem}
+.ziwei-pair-cross{padding-top:.75rem;color:var(--muted);font-size:1.2rem;font-weight:700}
+.ziwei-comparison .ziwei-context{font-size:.9rem;margin:.55rem 0 .8rem;line-height:1.55}
+.ziwei-combo{display:grid;gap:.38rem;margin:.55rem 0}
+.ziwei-combo+.ziwei-combo{border-top:1px solid var(--line);padding-top:.75rem;margin-top:.75rem}
+.ziwei-combo>p{text-align:center}
+.ziwei-reading{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:.5rem;padding:.55rem .55rem;border-radius:9px;min-width:0;line-height:1.5}
+.ziwei-reading-stars{background:rgba(145,125,199,.10)}
+.ziwei-reading-life{background:rgba(71,163,137,.10)}
+.ziwei-reading>.ziwei-icon{width:30px;height:30px}
+.ziwei-reading strong{display:block;font-size:.93rem;line-height:1.4}
+.ziwei-reading div{min-width:0;overflow-wrap:anywhere}
+.ziwei-comparison .ziwei-reading p,.ziwei-details .ziwei-reading p{margin:.18rem 0 0;font-size:.94rem;line-height:1.55}
+.ziwei-incoming-heading{display:flex;align-items:center;gap:.45rem;margin-bottom:.5rem}
+.ziwei-incoming-heading>div{min-width:0;overflow-wrap:anywhere}
+.ziwei-incoming-heading .ziwei-icon{width:36px;height:36px}
+.ziwei-incoming-heading+.ziwei-reading{margin-bottom:.35rem}

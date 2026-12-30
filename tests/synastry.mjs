@@ -43,7 +43,7 @@ const person = () => {
 };
 const ziContext = vm.createContext({}, {codeGeneration:{strings:false,wasm:false}});
 ziContext.self = ziContext;
-vm.runInContext(load('iztro.min.js') + '\n' + load('ziwei.js'), ziContext);
+vm.runInContext(load('iztro.min.js') + '\n' + load('icons.js') + '\n' + load('ziwei.js'), ziContext);
 const ziApi = vm.runInContext('rpZiwei', ziContext);
 const zBirth = {date:'2000-01-01',time:'12:00',gender:'male'};
 const z = ziApi.calculate(zBirth);
@@ -111,6 +111,11 @@ for (let lang=0;lang<5;lang++) {
   assert.doesNotMatch(renderTopic([],['sun']),/class="ziwei-combo"/);
   const actual=ziApi.render(z,z,tr);
   assert.ok(actual.includes(tr('synastry.zi_star_reading'))&&actual.includes(tr('synastry.zi_life_reading')));
+  for (const key of z.palaces.map(p=>p.key)) assert.ok(actual.includes('data-emblem="'+key+'"'),key);
+  const embedded=renderTopic(['emperor','advisor'],['sun','warrior']);
+  assert.equal((embedded.match(/class="ziwei-person"/g)||[]).length,2);
+  assert.equal((embedded.match(/data-emblem="stars"/g)||[]).length,4);
+  assert.equal((embedded.match(/data-emblem="life"/g)||[]).length,4);
   for (const kind of [0,60,90,120,180]) {
     const own=astro.aspect('Sun','Moon',kind,false,tr),pair=astro.aspect('Sun','Moon',kind,true,tr);
     assert.notEqual(own.text,pair.text);
@@ -194,6 +199,10 @@ const icons = vm.runInContext('rpAstroIcons', iconContext);
 for (const body of ['Sun','Moon','Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune','Pluto','Ascendant','Midheaven']) assert.match(icons.planet(body), /<(circle|path|ellipse|g) /);
 for (const angle of [0,60,90,120,180]) assert.match(icons.aspect(angle), /rotate/);
 assert.equal(new Set([0,60,90,120,180].map(icons.aspect)).size, 5);
+const emblems = ['soul','parents','spirit','property','career','friends','surface','health','wealth','children','spouse','siblings','stars','life'];
+assert.equal(new Set(emblems.map(icons.ziwei)).size,14);
+for (const key of emblems) assert.match(icons.ziwei(key), /<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*<(path|circle|rect|ellipse) /);
+assert.equal(icons.ziwei('unknown'),'');
 first.fields.date.value = '2001-01-01';
 await form.listeners.submit({ preventDefault() {} });
 assert.equal(requests.filter(([,method]) => method === 'PUT').length, 1);
