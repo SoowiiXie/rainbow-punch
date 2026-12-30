@@ -546,3 +546,15 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 [data-friendly-shop] .friendly-shop-links{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.35rem;align-items:stretch}
 [data-friendly-shop] .friendly-shop-links .button{display:flex;align-items:center;justify-content:center;gap:.25rem;min-width:0;min-height:44px;padding:.35rem .2rem;font-size:clamp(.75rem,3.2vw,.93rem);line-height:1.25;white-space:normal;text-align:center}
 [data-friendly-shop] .friendly-shop-links .nav-icon{width:1rem;height:1rem}[data-friendly-shop] .friendly-shop-links .button span{min-width:0;overflow-wrap:anywhere}
+/* 友好店家：每張卡片是一間店面，上方遮雨棚輪流換色，優惠是一張券。 */
+.admin-card.friendly-shop{overflow:hidden;padding-top:0;border-radius:16px}
+.friendly-shop-awning{height:2.4rem;margin:0 calc(-1 * clamp(1rem,3vw,1.5rem)) .9rem;background:repeating-linear-gradient(90deg,#d9493a 0 12.5%,#ffe9c2 0 25%);-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 11px) no-repeat,radial-gradient(50% 100% at 50% 0,#000 97%,#0000) left bottom/12.5% 11px repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - 11px) no-repeat,radial-gradient(50% 100% at 50% 0,#000 97%,#0000) left bottom/12.5% 11px repeat-x}
+.friendly-shop:nth-of-type(3n+2) .friendly-shop-awning{background-image:repeating-linear-gradient(90deg,#16806f 0 12.5%,#d9f3e8 0 25%)}
+.friendly-shop:nth-of-type(3n) .friendly-shop-awning{background-image:repeating-linear-gradient(90deg,#6b3fc0 0 12.5%,#ebe6f9 0 25%)}
+.friendly-shop h2{margin-top:0;text-wrap:balance}
+.friendly-shop h2 span{flex:0 1 auto;word-break:keep-all;overflow-wrap:anywhere}
+[data-friendly-shop] .friendly-shop-links .button span{word-break:keep-all}
+.friendly-shop-offer{position:relative;margin-block:1rem;padding:.8rem 1.4rem;border:2px dashed #b7791f;border-radius:12px;background:#fff4d6;color:#3d2a06;overflow-wrap:anywhere}
+.friendly-shop-offer h3{margin:0 0 .3rem;color:#7a4a00}.friendly-shop-offer p{margin:0;font-weight:700}
+.friendly-shop-offer::before,.friendly-shop-offer::after{content:"";position:absolute;top:calc(50% - 10px);width:20px;height:20px;border:2px dashed #b7791f;border-radius:50%;background:#fff}
+.friendly-shop-offer::before{left:-12px}.friendly-shop-offer::after{right:-12px}
