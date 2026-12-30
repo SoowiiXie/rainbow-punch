@@ -158,7 +158,7 @@ const member = await links(as.one);
 assert.deepEqual(member.nav, memberLinks);
 for (const name of ['plain', 'finance', 'owner']) assert.deepEqual((await links(as[name])).nav, [...memberLinks, '/central'], name + ' 保留個人功能並多出後台');
 assert.deepEqual((await links(as.paused)).nav, memberLinks);
-assert.deepEqual(menu(member.html).sort(), ['/activities', '/attendance', '/breakfast', '/calendar', '/dispatch', '/feedback', '/fees', '/members', '/race-entry', '/river', '/routes', '/synastry', '/training'], '沒有功能因導覽簡化而失去入口（公開首頁已刻意移除，阿水 2026/12/26）');
+assert.deepEqual(menu(member.html).sort(), ['/activities', '/attendance', '/breakfast', '/calendar', '/dispatch', '/feedback', '/fees', '/friendly-shops', '/members', '/race-entry', '/river', '/routes', '/synastry', '/training'], '沒有功能因導覽簡化而失去入口（公開首頁已刻意移除，阿水 2026/12/26）');
 assert.match(guest.html, /data-account-menu data-viewer="member" hidden/);
 assert.match(member.html, /data-account-menu data-viewer="member">/);
 const synastry = (await links(as.one, '/synastry')).html;
@@ -166,6 +166,17 @@ assert.match(synastry, /id="synastry-app"/);
 assert.match(synastry, /src="\/synastry\.js" defer/);
 assert.match((await links(null, '/synastry')).html, /data-login-needed/);
 assert.doesNotMatch((await links(null, '/synastry')).html, /id="synastry-app"/);
+const shops = (await links(as.one, '/friendly-shops')).html;
+assert.match(shops, /data-friendly-shop/);
+assert.match(shops, /VoiLa Viet 法菲利 歐越料理/);
+assert.match(shops, /彩重隊員可以得到老闆友善的點頭打招呼優惠/);
+assert.match(shops, /https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=/);
+assert.match(shops, /tel:\+886223020207/);
+assert.match(shops, /href="\/breakfast"[\s\S]*?href="\/friendly-shops"/);
+const shopGuest = (await links(null, '/friendly-shops')).html;
+assert.match(shopGuest, /data-login-needed/);
+assert.doesNotMatch(shopGuest, /data-friendly-shop|VoiLa Viet 法菲利/);
+
 assert.doesNotMatch((await links(null, '/dispatch')).html, /dispatch=1"(?! data-viewer="staff" hidden)/, '訪客看不到幹部排船管理入口');
 for (const [cookie, viewer] of [[as.one, 'member'], [as.plain, 'staff']]) assert.equal((await data(cookie, '/api/notifications/count')).viewer, viewer);
 // 未登入直接開啟受保護頁面：頁面不含資料，API 拒絕。

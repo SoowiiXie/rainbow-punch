@@ -1,0 +1,8 @@
+{
+  "friendlyshops.title": ["友好店家", "Friendly businesses", "友好店舗", "ร้านค้าพันธมิตร", "친선 상점"],
+  "friendlyshops.intro": ["支持隊員經營的店家與彩重合作店家。", "Support businesses run by teammates and Rainbow Punch's local partners.", "チームメンバーのお店やRainbow Punchの協力店舗を応援しましょう。", "อุดหนุนร้านของเพื่อนร่วมทีมและร้านพันธมิตรของ Rainbow Punch", "팀원이 운영하는 가게와 Rainbow Punch 협력 상점을 응원해 주세요."],
+  "friendlyshops.offer": ["彩重隊員優惠", "Rainbow Punch member offer", "Rainbow Punchメンバー特典", "สิทธิพิเศษสำหรับสมาชิก Rainbow Punch", "Rainbow Punch 팀원 혜택"],
+  "friendlyshops.maps": ["Google 地圖", "Google Maps", "Google マップ", "Google Maps", "Google 지도"],
+  "friendlyshops.voila_description": ["融合歐陸與越南風味的巷弄餐廳，主打手工窯烤佛卡夏，也有西班牙海鮮飯及越式河粉。", "A neighborhood restaurant blending European and Vietnamese flavors, featuring handmade oven-baked focaccia, Spanish seafood paella and Vietnamese pho.", "欧州とベトナムの味を融合した路地裏のレストラン。手作り窯焼きフォカッチャやスペイン風シーフードパエリア、ベトナムのフォーが楽しめます。", "ร้านอาหารในซอยที่ผสมผสานรสชาติยุโรปและเวียดนาม มีฟอคคาเซียอบเตาทำมือ ข้าวสเปนซีฟู้ด และเฝอเวียดนาม", "유럽과 베트남 풍미를 결합한 골목 레스토랑. 수제 화덕 포카치아, 스페인식 해산물 파에야와 베트남 쌀국수를 선보입니다."],
+  "friendlyshops.voila_offer": ["彩重隊員可以得到老闆友善的點頭打招呼優惠", "Rainbow Punch members enjoy a friendly nod and hello from the owner.", "Rainbow Punchメンバーには、店主の親しみある会釈と挨拶の特典があります。", "สมาชิก Rainbow Punch รับสิทธิพิเศษเป็นการพยักหน้าและทักทายอย่างเป็นมิตรจากเจ้าของร้าน", "Rainbow Punch 팀원은 사장님의 친절한 끄덕임과 인사를 혜택으로 받을 수 있습니다."]
+}

@@ -98,6 +98,9 @@ async function page(url, env, request) {
     title = msg('breakfast.title');
     content = breakfastPage(viewer, t);
     if (viewer !== 'guest') script = '<script src="/breakfast.js" defer></script>';
+  } else if (path === '/friendly-shops') {
+    title = msg('friendlyshops.title');
+    content = friendlyShopsPage(viewer, t);
   } else if (path === '/notices') {
     title = msg('notices.all_notices');
     content = noticesPage(t);
