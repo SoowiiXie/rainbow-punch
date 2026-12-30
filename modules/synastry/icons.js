@@ -47,5 +47,7 @@ var rpAstroIcons = (() => {
     life: ['#93c5b0','<path d="M14 25c0-4-4-5-4-11a10 10 0 1 1 20 0c0 6-4 7-4 11Z" fill="#fff0bb" stroke="#527b6b"/><path d="M15 28h10m-8 3h6m-3-6v-7l-4-3m4 3 4-3" fill="none" stroke="#527b6b" stroke-width="1.7" stroke-linecap="round"/>']
   };
   const ziwei = key => Object.hasOwn(ziweiIcons,key) ? `<svg class="ziwei-icon" data-emblem="${key}" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true" focusable="false">${disk(...ziweiIcons[key])}</svg>` : '';
-  return { planet, aspect, body, combination, ziwei };
+  // A compact gold-and-plum star seal, separate from the round palace/reading emblems.
+  const ziweiStar = () => '<svg class="ziwei-star-icon" data-emblem="star" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9Z" fill="#eec777" stroke="#775b91" stroke-width="1.25" stroke-linejoin="round"/><path d="M12 5 12 12 5 12 10 10Z" fill="#fff0c3"/><circle cx="12" cy="12" r="2" fill="#9478bc"/></svg>';
+  return { planet, aspect, body, combination, ziwei, ziweiStar };
 })();

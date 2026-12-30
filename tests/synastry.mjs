@@ -115,6 +115,8 @@ for (let lang=0;lang<5;lang++) {
   const embedded=renderTopic(['emperor','advisor'],['sun','warrior']);
   assert.equal((embedded.match(/class="ziwei-person"/g)||[]).length,2);
   assert.equal((embedded.match(/data-emblem="stars"/g)||[]).length,4);
+  assert.equal((embedded.match(/data-emblem="star"/g)||[]).length,8);
+  assert.match(actual,/data-emblem="star"/);
   assert.equal((embedded.match(/data-emblem="life"/g)||[]).length,1);
   assert.equal((embedded.match(/class="ziwei-life-item"/g)||[]).length,3);
   assert.equal(embedded.split(tr('synastry.zi_advice_plan')).length-1,1);
@@ -218,6 +220,8 @@ const emblems = ['soul','parents','spirit','property','career','friends','surfac
 assert.equal(new Set(emblems.map(icons.ziwei)).size,14);
 for (const key of emblems) assert.match(icons.ziwei(key), /<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*<(path|circle|rect|ellipse) /);
 assert.equal(icons.ziwei('unknown'),'');
+assert.match(icons.ziweiStar(), /data-emblem="star"[^>]*aria-hidden="true"/);
+assert.notEqual(icons.ziweiStar(),icons.ziwei('stars'));
 first.fields.date.value = '2001-01-01';
 await form.listeners.submit({ preventDefault() {} });
 assert.equal(requests.filter(([,method]) => method === 'PUT').length, 1);

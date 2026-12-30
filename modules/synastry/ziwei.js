@@ -187,7 +187,8 @@ var rpZiwei = (() => {
     const pairNote = (kind,area,from,to) => ({A:t('synastry.zi_pair_lu',{area,from,to}),B:t('synastry.zi_pair_quan',{area,from,to}),C:t('synastry.zi_pair_ke',{area,from,to}),D:t('synastry.zi_pair_ji',{area,from,to})})[kind];
     const [labelA,labelB] = labels;
     const localized = {emperor:t('synastry.zi_star_emperor'),advisor:t('synastry.zi_star_advisor'),sun:t('synastry.zi_star_sun'),warrior:t('synastry.zi_star_warrior'),fortunate:t('synastry.zi_star_fortunate'),judge:t('synastry.zi_star_judge'),empress:t('synastry.zi_star_empress'),moon:t('synastry.zi_star_moon'),wolf:t('synastry.zi_star_wolf'),advocator:t('synastry.zi_star_advocator'),minister:t('synastry.zi_star_minister'),sage:t('synastry.zi_star_sage'),marshal:t('synastry.zi_star_marshal'),rebel:t('synastry.zi_star_rebel'),scholar:t('synastry.zi_star_scholar'),artist:t('synastry.zi_star_artist'),officer:t('synastry.zi_star_officer'),helper:t('synastry.zi_star_helper')};
-    const starLabel = s => escape(matchResult ? localized[s.id] : s.name) + (mutations[s.mutagen] ? ' <span class="ziwei-mutation ziwei-mut-'+s.mutagen+'">'+mutations[s.mutagen][0]+'</span>' : '');
+    const starMark = rpAstroIcons.ziweiStar();
+    const starLabel = s => starMark+escape(matchResult ? localized[s.id] : s.name) + (mutations[s.mutagen] ? ' <span class="ziwei-mutation ziwei-mut-'+s.mutagen+'">'+mutations[s.mutagen][0]+'</span>' : '');
     const fullStar = s => starLabel(s)+(s.brightness?' ('+escape(s.brightness)+')':'');
     const mainStars = (p,full=false) => p.major.length ? p.major.map(full ? fullStar : starLabel).join(' · ') : t('synastry.zi_empty');
     const details = (title,content) => '<details class="admin-card synastry-result-fold"><summary>'+title+'</summary>'+content+'</details>';
@@ -219,7 +220,7 @@ var rpZiwei = (() => {
         const key=value[1];
         if (!groups.has(key)) groups.set(key,[]);
         groups.get(key).push(pairName(a,b));
-        return '<div class="ziwei-combo">'+(pairs.size>1?'<p><b>'+pairName(a,b)+'</b></p>':'')+
+        return '<div class="ziwei-combo">'+(pairs.size>1?'<p><b>'+starMark+pairName(a,b)+'</b></p>':'')+
           reading('stars',starHeading,value[0])+'</div>';
       }).join('');
       if (!groups.size) return stars;
@@ -232,7 +233,7 @@ var rpZiwei = (() => {
       '<div class="ziwei-person"><div class="ziwei-person-heading">'+rpAstroIcons.ziwei(key)+'<strong>'+escape(names[key])+'</strong><span>'+escape(label)+'</span></div>'+
       '<div class="ziwei-person-stars">'+(group.stars.length?group.stars.map(s=>'<div><b>'+starLabel(s)+'</b><small>'+escape(themes[s.id]||'')+'</small></div>').join(''):escape(t('synastry.zi_empty')))+(group.borrowed?'<small>'+escape(t('synastry.zi_borrowed'))+'</small>':'')+'</div></div>';
     const paired = topics.map(x=>'<article class="ziwei-comparison"><div class="ziwei-pair-heading">'+personPalace(x.left,labelA,x.a)+'<span class="ziwei-pair-cross" aria-hidden="true">×</span>'+personPalace(x.right,labelB,x.b)+'</div><p class="ziwei-context">'+escape(meanings[x.key])+'</p>'+pairInterpretations(x)+(x.shared.length?'<small>'+t('synastry.zi_shared')+' '+x.shared.map(starLabel).join(' · ')+'</small>':'')+'</article>').join('');
-    const incoming = (rows,from,to) => rows.map(row=>'<article class="ziwei-comparison"><div class="ziwei-incoming-heading">'+rpAstroIcons.ziwei(row.palace)+'<div><strong>'+escape(matchResult ? localized[row.star] : row.star)+' · '+mutations[row.kind][0]+' → '+escape(names[row.palace])+'</strong><p>'+escape(themes[row.id||row.star]||'')+'</p></div></div>'+reading('stars',starHeading,pairNote(row.kind,areas[row.palace],from,to))+reading('life',lifeHeading,examples[row.palace])+'</article>').join('');
+    const incoming = (rows,from,to) => rows.map(row=>'<article class="ziwei-comparison"><div class="ziwei-incoming-heading">'+rpAstroIcons.ziwei(row.palace)+'<div><strong>'+starMark+escape(matchResult ? localized[row.star] : row.star)+' · '+mutations[row.kind][0]+' → '+escape(names[row.palace])+'</strong><p>'+escape(themes[row.id||row.star]||'')+'</p></div></div>'+reading('stars',starHeading,pairNote(row.kind,areas[row.palace],from,to))+reading('life',lifeHeading,examples[row.palace])+'</article>').join('');
     // Embedded results already have a collapsible parent; use plain content without an admin card.
     const comparisonSection = matchResult ? (title,content) => '<section class="match-astro-section"><h4>'+title+'</h4>'+content+'</section>' : details;
     const sections=comparisonSection(t('synastry.zi_pair'),paired)+comparisonSection(t('synastry.zi_mutual')+' ('+escape(labelA)+' → '+escape(labelB)+')',incoming(ab,labelA,labelB))+comparisonSection(t('synastry.zi_mutual')+' ('+escape(labelB)+' → '+escape(labelA)+')',incoming(ba,labelB,labelA));

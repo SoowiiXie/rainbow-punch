@@ -48,3 +48,7 @@
 .ziwei-life-items{display:grid;gap:.45rem;margin-top:.3rem}
 .ziwei-life-item+.ziwei-life-item{border-top:1px solid rgba(71,163,137,.24);padding-top:.45rem}
 .ziwei-life-item small{display:block;font-size:.82rem;font-weight:700;line-height:1.4}
+
+/* 星曜本身用金色星芒，不與圓形宮位或星曜解讀混淆。 */
+.ziwei-star-icon{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.14em;margin-inline-end:.22em;flex:none}
+.ziwei-cell .ziwei-star-icon{width:.82em;height:.82em;margin-inline-end:.1em}
