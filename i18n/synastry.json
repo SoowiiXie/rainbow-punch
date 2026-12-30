@@ -1510,5 +1510,810 @@
     "例えば、親しい同世代との交流を保ちつつ互いの境界を尊重しましょう。",
     "เช่น ติดต่อคนสนิทวัยใกล้กันและเคารพขอบเขตของกันและกัน",
     "예를 들어 가까운 또래와 연락을 유지하며 서로의 경계를 존중하세요."
+  ],
+  "synastry.zi_star_reading": [
+    "星曜解讀",
+    "Star interpretation",
+    "星の解釈",
+    "คำอธิบายดาว",
+    "별 해석"
+  ],
+  "synastry.zi_life_reading": [
+    "生活解讀",
+    "Everyday interpretation",
+    "日常生活の解釈",
+    "คำอธิบายในชีวิตประจำวัน",
+    "일상생활 해석"
+  ],
+  "synastry.zi_advice_roles": [
+    "遇到共同決定，先分配誰負責提案、誰負責執行，輪流做最後決定。",
+    "For shared decisions, assign planning and action roles and take turns making the final call.",
+    "共同の決定では提案役と実行役を分け、最終判断を交代で担当してみましょう。",
+    "เมื่อต้องตัดสินใจร่วมกัน ให้แบ่งหน้าที่เสนอแผนและลงมือ แล้วผลัดกันตัดสินใจขั้นสุดท้าย",
+    "공동 결정에서는 제안과 실행 역할을 나누고 최종 결정을 번갈아 맡아 보세요."
+  ],
+  "synastry.zi_advice_plan": [
+    "先商量共同目標、可用資源及期限，再各自選擇合適的做法。",
+    "Agree on goals, resources and timing before choosing your approaches.",
+    "目標、使える資源、期限を話し合ってから、それぞれの方法を選びましょう。",
+    "ตกลงเป้าหมาย ทรัพยากร และเวลาก่อนเลือกวิธีของแต่ละคน",
+    "공동 목표와 자원, 기한을 먼저 상의한 뒤 각자 방법을 선택해 보세요."
+  ],
+  "synastry.zi_advice_pace": [
+    "先約好何時需要決定，讓想多考慮的人有時間，也不讓另一方無限等待。",
+    "Set a decision deadline so one can reflect without leaving the other waiting indefinitely.",
+    "決定の期限を決め、考える時間を確保しながら相手を待たせすぎないようにしましょう。",
+    "กำหนดเวลาตัดสินใจเพื่อให้มีเวลาคิดโดยไม่ให้อีกฝ่ายรอไม่สิ้นสุด",
+    "결정 기한을 정해 생각할 시간을 주되 상대를 끝없이 기다리게 하지 마세요."
+  ],
+  "synastry.zi_advice_boundary": [
+    "把不能接受的事和可以商量的事說清楚，避免把自己的原則當成對方的義務。",
+    "Distinguish non-negotiables from preferences; do not assume your rules bind the other person.",
+    "譲れないことと相談できることを分け、自分の原則を相手の義務にしないようにしましょう。",
+    "แยกสิ่งที่ยอมไม่ได้จากสิ่งที่ต่อรองได้ อย่าถือว่าหลักของตนเป็นหน้าที่ของอีกฝ่าย",
+    "양보할 수 없는 것과 상의할 수 있는 것을 구분하고 자신의 원칙을 상대의 의무로 여기지 마세요."
+  ],
+  "synastry.zi_advice_care": [
+    "直接詢問對方想被陪伴、被聆聽還是需要實際幫忙，不必猜測或勉強付出。",
+    "Ask whether the other wants company, listening or practical help rather than guessing or overgiving.",
+    "一緒にいること、傾聴、実際の手助けのどれを望むか尋ね、無理に尽くさないようにしましょう。",
+    "ถามตรงๆ ว่าอยากให้อยู่เป็นเพื่อน รับฟัง หรือช่วยลงมือ อย่าเดาหรือฝืนทุ่มเท",
+    "함께 있어 주기, 들어 주기, 실제 도움 중 무엇을 원하는지 물어보고 추측하거나 무리하지 마세요."
+  ],
+  "synastry.zi_advice_space": [
+    "安排共同喜歡的活動，也保留各自的興趣、朋友及獨處時間。",
+    "Plan shared activities while protecting individual interests, friendships and time alone.",
+    "共通の活動を計画しつつ、各自の趣味、友人、一人の時間も大切にしましょう。",
+    "วางแผนกิจกรรมร่วมกัน พร้อมรักษางานอดิเรก เพื่อน และเวลาส่วนตัว",
+    "함께하는 활동을 계획하면서 각자의 취미, 친구, 혼자만의 시간도 존중하세요."
+  ],
+  "synastry.zi_advice_listen": [
+    "先確認自己理解了對方的意思，再提出不同意見；把討論焦點放在事情而不是人。",
+    "Check that you understood the other before disagreeing; discuss the issue rather than the person.",
+    "反対意見を述べる前に相手の意図を確認し、人ではなく問題に焦点を当てましょう。",
+    "ทวนความเข้าใจอีกฝ่ายก่อนเห็นต่าง และเน้นประเด็นไม่ใช่ตัวบุคคล",
+    "다른 의견을 내기 전에 상대의 뜻을 확인하고 사람보다 문제에 집중하세요."
+  ],
+  "synastry.zi_advice_change": [
+    "先區分哪些值得保留、哪些想調整，從小規模試行開始，再一起檢討。",
+    "Identify what to keep and what to change, try a small experiment, then review it together.",
+    "残すものと変えるものを分け、小さく試してから一緒に振り返りましょう。",
+    "แยกสิ่งที่ควรรักษากับสิ่งที่อยากเปลี่ยน ทดลองเล็กๆ แล้วทบทวนร่วมกัน",
+    "유지할 것과 바꿀 것을 나누고 작은 시도부터 한 뒤 함께 검토하세요."
+  ],
+  "synastry.zi_combo_emperor_emperor": [
+    "雙方都重視主導與尊嚴",
+    "Both value leadership and dignity",
+    "双方が主導権と尊厳を重視",
+    "ทั้งคู่ให้ความสำคัญกับการนำและศักดิ์ศรี",
+    "둘 다 주도권과 존엄을 중시"
+  ],
+  "synastry.zi_combo_emperor_advisor": [
+    "定方向與靈活謀劃互補",
+    "Direction meets flexible strategy",
+    "方向づけと柔軟な策が補い合う",
+    "การกำหนดทิศทางเสริมกับการวางแผนที่ยืดหยุ่น",
+    "방향 설정과 유연한 전략이 보완"
+  ],
+  "synastry.zi_combo_emperor_sun": [
+    "領導與熱心付出相互呼應",
+    "Leadership meets generous initiative",
+    "統率力と積極的な奉仕が響き合う",
+    "การนำสอดคล้องกับความทุ่มเท",
+    "리더십과 적극적인 헌신이 조화"
+  ],
+  "synastry.zi_combo_emperor_warrior": [
+    "掌握方向與務實執行互補",
+    "Direction complements practical action",
+    "方向性と実行力が補い合う",
+    "ทิศทางเสริมกับการลงมือจริง",
+    "방향성과 실천력이 보완"
+  ],
+  "synastry.zi_combo_emperor_fortunate": [
+    "主導與隨和可能步調不同",
+    "Leadership and ease may differ in pace",
+    "主導性とおおらかさでペースが異なる",
+    "การนำและความสบายๆ อาจมีจังหวะต่างกัน",
+    "주도적인 태도와 여유로운 태도의 속도가 다를 수 있음"
+  ],
+  "synastry.zi_combo_emperor_judge": [
+    "權責與原則容易交涉",
+    "Authority and principles may need negotiation",
+    "権限と原則の調整が必要",
+    "อำนาจหน้าที่และหลักการอาจต้องตกลงกัน",
+    "권한과 원칙의 조율이 필요"
+  ],
+  "synastry.zi_combo_emperor_empress": [
+    "決策與穩定管理相互支援",
+    "Decision-making meets steady stewardship",
+    "意思決定と安定した管理が支え合う",
+    "การตัดสินใจและการดูแลอย่างมั่นคงเกื้อหนุนกัน",
+    "의사 결정과 안정적인 관리가 서로 지원"
+  ],
+  "synastry.zi_combo_emperor_moon": [
+    "主導與細膩感受需要兼顧",
+    "Leadership needs room for sensitivity",
+    "主導性と繊細な感受性への配慮が必要",
+    "การนำควรเผื่อพื้นที่ให้ความละเอียดอ่อน",
+    "주도성과 섬세한 감정 모두 배려 필요"
+  ],
+  "synastry.zi_combo_emperor_wolf": [
+    "秩序與探索新鮮事物互相刺激",
+    "Order meets curiosity and novelty",
+    "秩序と新鮮さへの探究が刺激し合う",
+    "ระเบียบและความอยากลองสิ่งใหม่กระตุ้นกัน",
+    "질서와 새로운 것에 대한 호기심이 자극"
+  ],
+  "synastry.zi_combo_emperor_advocator": [
+    "主張與質疑可能帶來辯論",
+    "Conviction meets questioning",
+    "主張と疑問が議論につながりやすい",
+    "จุดยืนและการตั้งคำถามอาจนำไปสู่การถกเถียง",
+    "주장과 질문이 토론으로 이어질 수 있음"
+  ],
+  "synastry.zi_combo_emperor_minister": [
+    "統率與協調有分工空間",
+    "Leadership and mediation can share roles",
+    "統率と調整で役割分担できる",
+    "การนำและการประสานงานแบ่งหน้าที่กันได้",
+    "통솔과 조율의 역할 분담 가능"
+  ],
+  "synastry.zi_combo_emperor_sage": [
+    "領導與守護原則都具份量",
+    "Leadership meets protective principles",
+    "統率と守るべき原則がともに強い",
+    "การนำและหลักการปกป้องต่างมีน้ำหนัก",
+    "리더십과 보호 원칙 모두 중요"
+  ],
+  "synastry.zi_combo_emperor_marshal": [
+    "統率與果斷行動可能競逐主導",
+    "Leadership and decisiveness may compete",
+    "統率と決断力が主導権を競うことも",
+    "การนำและความเด็ดขาดอาจแย่งบทบาทกัน",
+    "통솔과 결단력이 주도권을 경쟁할 수 있음"
+  ],
+  "synastry.zi_combo_emperor_rebel": [
+    "維持秩序與打破舊框架互相拉扯",
+    "Order meets the urge to reinvent",
+    "秩序維持と改革志向がせめぎ合う",
+    "การรักษาระเบียบกับการปรับเปลี่ยนอาจขัดกัน",
+    "질서 유지와 혁신 욕구가 맞부딪힘"
+  ],
+  "synastry.zi_combo_advisor_advisor": [
+    "雙方善於想辦法但可能反覆改案",
+    "Both strategize but may revise endlessly",
+    "双方が工夫する一方で変更が続くことも",
+    "ทั้งคู่คิดแผนเก่งแต่อาจเปลี่ยนแผนบ่อย",
+    "둘 다 전략에 능하나 계획을 자주 바꿀 수 있음"
+  ],
+  "synastry.zi_combo_advisor_sun": [
+    "靈活思考與積極行動可以接力",
+    "Flexible thinking meets proactive action",
+    "柔軟な思考と積極的な行動がつながる",
+    "ความคิดยืดหยุ่นเสริมกับการลงมือเชิงรุก",
+    "유연한 사고와 적극적 행동이 연결"
+  ],
+  "synastry.zi_combo_advisor_warrior": [
+    "多方考量與結果導向互補",
+    "Options meet result-oriented action",
+    "多角的な検討と成果重視が補い合う",
+    "การพิจารณาหลายทางเสริมกับการมุ่งผลลัพธ์",
+    "다각적 검토와 결과 지향이 보완"
+  ],
+  "synastry.zi_combo_advisor_fortunate": [
+    "思考變動與安逸需求步調有別",
+    "Mental variety meets a need for ease",
+    "変化する思考と安らぎのペースが異なる",
+    "ความคิดที่เปลี่ยนแปลงพบกับความต้องการความสบาย",
+    "변화하는 사고와 편안함의 속도가 다름"
+  ],
+  "synastry.zi_combo_advisor_judge": [
+    "彈性策略與原則界線需要協調",
+    "Flexible tactics meet firm boundaries",
+    "柔軟な策と明確な境界の調整が必要",
+    "กลยุทธ์ยืดหยุ่นต้องประสานกับขอบเขต",
+    "유연한 전략과 원칙의 조율이 필요"
+  ],
+  "synastry.zi_combo_advisor_empress": [
+    "變通與穩健可以互相校正",
+    "Adaptability balances steadiness",
+    "臨機応変さと堅実さが補い合う",
+    "ความปรับตัวได้ถ่วงดุลความมั่นคง",
+    "적응력과 안정성이 균형을 이룸"
+  ],
+  "synastry.zi_combo_advisor_moon": [
+    "思緒繁多與內心感受彼此牽動",
+    "Active thinking meets inward sensitivity",
+    "多忙な思考と内面の感受性が影響し合う",
+    "ความคิดมากมายเชื่อมโยงกับความรู้สึกภายใน",
+    "활발한 사고와 내면의 감수성이 상호 작용"
+  ],
+  "synastry.zi_combo_advisor_wolf": [
+    "好奇與探索相互激發",
+    "Curiosity fuels exploration",
+    "好奇心と探究心が刺激し合う",
+    "ความอยากรู้และการสำรวจกระตุ้นกัน",
+    "호기심과 탐구심이 서로 자극"
+  ],
+  "synastry.zi_combo_advisor_advocator": [
+    "分析與辯證容易產生長談",
+    "Analysis and debate invite lengthy discussion",
+    "分析と議論で話が長くなりやすい",
+    "การวิเคราะห์และการถกเถียงอาจยืดเยื้อ",
+    "분석과 논쟁으로 대화가 길어질 수 있음"
+  ],
+  "synastry.zi_combo_advisor_minister": [
+    "出主意與居中協調相互補位",
+    "Ideas meet diplomatic coordination",
+    "発案と調整が補い合う",
+    "การเสนอไอเดียเสริมกับการประสานงาน",
+    "아이디어와 중재가 보완"
+  ],
+  "synastry.zi_combo_advisor_sage": [
+    "求變與守原則形成制衡",
+    "Adaptability balances protective principles",
+    "変化志向と原則重視が均衡を取る",
+    "การปรับเปลี่ยนถ่วงดุลกับหลักการ",
+    "변화와 원칙 중시가 균형"
+  ],
+  "synastry.zi_combo_advisor_marshal": [
+    "反覆推演與迅速決斷節奏不同",
+    "Deliberation and quick decisions differ in pace",
+    "熟考と即断でペースが異なる",
+    "การไตร่ตรองกับการตัดสินใจเร็วมีจังหวะต่างกัน",
+    "숙고와 빠른 결단의 속도가 다름"
+  ],
+  "synastry.zi_combo_advisor_rebel": [
+    "善於變通與樂於重建容易催生新方向",
+    "Adaptability and reinvention spark new directions",
+    "柔軟性と再構築が新しい方向を生む",
+    "การปรับตัวและการสร้างใหม่ก่อทิศทางใหม่",
+    "적응과 재구성이 새 방향을 촉진"
+  ],
+  "synastry.zi_combo_sun_sun": [
+    "雙方都願付出也可能忽略自身需要",
+    "Both give readily and may neglect themselves",
+    "双方が尽くす一方で自分を後回しにしがち",
+    "ทั้งคู่พร้อมทุ่มเทแต่อาจลืมความต้องการตนเอง",
+    "둘 다 헌신하나 자기 필요를 놓칠 수 있음"
+  ],
+  "synastry.zi_combo_sun_warrior": [
+    "熱心付出與實際成果可以相互支持",
+    "Generosity meets practical results",
+    "献身と実際の成果が支え合う",
+    "ความทุ่มเทและผลลัพธ์จริงเกื้อหนุนกัน",
+    "헌신과 실질적인 성과가 서로 지원"
+  ],
+  "synastry.zi_combo_sun_fortunate": [
+    "積極外向與悠然自在的節奏不同",
+    "Outward energy meets a relaxed pace",
+    "積極性とゆったりしたペースが異なる",
+    "พลังเชิงรุกและจังหวะสบายๆ แตกต่างกัน",
+    "적극성과 여유의 속도가 다름"
+  ],
+  "synastry.zi_combo_sun_judge": [
+    "熱情與原則有時互相考驗",
+    "Warmth and principles may test each other",
+    "熱意と原則が互いを試すことも",
+    "ความกระตือรือร้นกับหลักการอาจทดสอบกัน",
+    "열정과 원칙이 서로 시험할 수 있음"
+  ],
+  "synastry.zi_combo_sun_empress": [
+    "熱心行動與穩定後援互補",
+    "Active generosity meets steady support",
+    "積極的な奉仕と安定した支援が補い合う",
+    "การทุ่มเทเชิงรุกเสริมกับการสนับสนุนที่มั่นคง",
+    "적극적 헌신과 안정적인 지원이 보완"
+  ],
+  "synastry.zi_combo_sun_moon": [
+    "外在熱情與內在細膩互相映照",
+    "Outward warmth meets inward sensitivity",
+    "外向的な温かさと内面の繊細さが映し合う",
+    "ความอบอุ่นภายนอกสะท้อนความละเอียดอ่อนภายใน",
+    "외향적 온기와 내면의 섬세함이 상응"
+  ],
+  "synastry.zi_combo_sun_wolf": [
+    "熱情與社交探索容易帶動共同活動",
+    "Warmth and sociability spark shared activities",
+    "熱意と社交性が共同活動を促す",
+    "ความกระตือรือร้นและการเข้าสังคมส่งเสริมกิจกรรมร่วม",
+    "열정과 사교성이 공동 활동을 촉진"
+  ],
+  "synastry.zi_combo_sun_advocator": [
+    "熱心表達與追問細節可能有落差",
+    "Warm expression meets probing questions",
+    "熱心な表現と細かな問いに差が出ることも",
+    "การแสดงออกอย่างอบอุ่นพบกับคำถามเจาะลึก",
+    "열정적 표현과 세부 질문에 차이가 생김"
+  ],
+  "synastry.zi_combo_sun_minister": [
+    "主動付出與公平協調相互配合",
+    "Initiative meets fair coordination",
+    "積極的な奉仕と公平な調整がかみ合う",
+    "ความริเริ่มเข้ากับการประสานอย่างเป็นธรรม",
+    "적극적 헌신과 공정한 조율이 조화"
+  ],
+  "synastry.zi_combo_sun_sage": [
+    "樂於付出與守護他人共享照顧主題",
+    "Generosity and protection share a caring theme",
+    "奉仕と守護に共通するケアの主題",
+    "ความทุ่มเทและการปกป้องมีธีมการดูแลร่วมกัน",
+    "헌신과 보호 모두 돌봄의 주제"
+  ],
+  "synastry.zi_combo_sun_marshal": [
+    "熱心推動與果斷突破可能過於急切",
+    "Enthusiasm and decisiveness may rush things",
+    "熱意と決断力で急ぎすぎることも",
+    "ความกระตือรือร้นและความเด็ดขาดอาจเร่งเกินไป",
+    "열정과 결단력으로 서두를 수 있음"
+  ],
+  "synastry.zi_combo_sun_rebel": [
+    "照亮方向與改革行動可共同開路",
+    "Encouragement and reform can open new paths",
+    "励ましと改革が新しい道を開く",
+    "การให้กำลังใจและการปฏิรูปเปิดทางใหม่ได้",
+    "격려와 혁신이 새 길을 열 수 있음"
+  ],
+  "synastry.zi_combo_warrior_warrior": [
+    "雙方務實重效率但可能忽略情緒",
+    "Both value efficiency and may overlook feelings",
+    "効率重視で感情を見落としがち",
+    "ทั้งคู่เน้นประสิทธิภาพแต่อาจมองข้ามความรู้สึก",
+    "둘 다 효율을 중시하나 감정을 놓칠 수 있음"
+  ],
+  "synastry.zi_combo_warrior_fortunate": [
+    "效率與享受當下的需求不同",
+    "Efficiency meets a preference for ease",
+    "効率と今を楽しむ姿勢が異なる",
+    "ประสิทธิภาพพบกับความต้องการผ่อนคลาย",
+    "효율과 여유를 즐기는 욕구가 다름"
+  ],
+  "synastry.zi_combo_warrior_judge": [
+    "執行力與原則都可能不易退讓",
+    "Practical resolve and principles may be firm",
+    "実行力と原則で譲りにくいことも",
+    "ความมุ่งมั่นลงมือและหลักการอาจไม่ยอมถอย",
+    "실행력과 원칙 모두 양보가 어려울 수 있음"
+  ],
+  "synastry.zi_combo_warrior_empress": [
+    "執行與資源管理偏向穩健",
+    "Execution and stewardship favor stability",
+    "実行と資源管理で安定を重視",
+    "การลงมือและจัดการทรัพยากรเน้นความมั่นคง",
+    "실행과 자원 관리가 안정을 중시"
+  ],
+  "synastry.zi_combo_warrior_moon": [
+    "實際成果與情感安全感需要並重",
+    "Practical results need emotional security too",
+    "成果と心の安心を両方大切に",
+    "ผลลัพธ์จริงควรคู่กับความมั่นคงทางใจ",
+    "실질적 성과와 정서적 안정 모두 중요"
+  ],
+  "synastry.zi_combo_warrior_wolf": [
+    "資源投入與多樣興趣需要平衡",
+    "Resource allocation meets varied interests",
+    "資源配分と多様な関心の均衡が必要",
+    "การจัดสรรทรัพยากรต้องสมดุลกับความสนใจหลากหลาย",
+    "자원 배분과 다양한 관심사의 균형 필요"
+  ],
+  "synastry.zi_combo_warrior_advocator": [
+    "實作導向與語言辯證各有重點",
+    "Action and verbal reasoning have different priorities",
+    "実践と議論で重点が異なる",
+    "การลงมือและการถกเหตุผลมีจุดเน้นต่างกัน",
+    "실천과 언어적 논증의 중점이 다름"
+  ],
+  "synastry.zi_combo_warrior_minister": [
+    "執行與協調制度相互補位",
+    "Execution meets coordination",
+    "実行と調整が補い合う",
+    "การลงมือเสริมกับการประสานงาน",
+    "실행과 조율이 보완"
+  ],
+  "synastry.zi_combo_warrior_sage": [
+    "務實判斷與照顧原則可能拉扯",
+    "Practical judgment meets protective principles",
+    "実利的判断と守る原則がせめぎ合う",
+    "การตัดสินเชิงปฏิบัติกับหลักการปกป้องอาจขัดกัน",
+    "실용적 판단과 보호 원칙이 충돌할 수 있음"
+  ],
+  "synastry.zi_combo_warrior_marshal": [
+    "高效率與快決斷容易推進也易過急",
+    "Efficiency and decisiveness may rush progress",
+    "効率と即断で進みやすいが急ぎすぎることも",
+    "ประสิทธิภาพกับความเด็ดขาดช่วยให้เร็วแต่อาจรีบไป",
+    "효율과 결단력이 추진하나 과속할 수 있음"
+  ],
+  "synastry.zi_combo_warrior_rebel": [
+    "務實建設與破舊立新能形成循環",
+    "Practical building meets reinvention",
+    "堅実な構築と改革が循環する",
+    "การสร้างอย่างเป็นรูปธรรมเสริมกับการปรับใหม่",
+    "실용적 구축과 혁신이 순환"
+  ],
+  "synastry.zi_combo_fortunate_fortunate": [
+    "雙方重視舒適和氣但可能迴避難題",
+    "Both value comfort and may avoid hard topics",
+    "双方が安らぎを重視し難題を避けがち",
+    "ทั้งคู่รักความสบายแต่อาจเลี่ยงเรื่องยาก",
+    "둘 다 편안함을 중시하나 어려운 문제를 피할 수 있음"
+  ],
+  "synastry.zi_combo_fortunate_judge": [
+    "隨和與原則明確需要找出界線",
+    "Ease meets clear boundaries",
+    "おおらかさと明確な境界の調整が必要",
+    "ความสบายๆ ต้องหาสมดุลกับขอบเขต",
+    "여유와 명확한 경계의 조율 필요"
+  ],
+  "synastry.zi_combo_fortunate_empress": [
+    "安逸與穩定都重視生活品質",
+    "Ease and stability favor quality of life",
+    "安らぎと安定が生活の質を重視",
+    "ความสบายและความมั่นคงเน้นคุณภาพชีวิต",
+    "편안함과 안정 모두 삶의 질을 중시"
+  ],
+  "synastry.zi_combo_fortunate_moon": [
+    "溫和與細膩都偏向情感照顧",
+    "Gentleness and sensitivity favor emotional care",
+    "穏やかさと繊細さが心のケアを重視",
+    "ความอ่อนโยนและละเอียดอ่อนเน้นการดูแลใจ",
+    "온화함과 섬세함이 정서적 돌봄을 중시"
+  ],
+  "synastry.zi_combo_fortunate_wolf": [
+    "享受生活與探索樂趣相互吸引",
+    "Comfort and curiosity encourage enjoyment",
+    "安らぎと好奇心が楽しみを広げる",
+    "ความสบายและความอยากรู้นำความสนุกมาให้",
+    "편안함과 호기심이 즐거움을 넓힘"
+  ],
+  "synastry.zi_combo_fortunate_advocator": [
+    "求和與追問真相可能不在同頻",
+    "Harmony and probing questions may clash",
+    "和を求める姿勢と問いかけがずれることも",
+    "การรักความกลมเกลียวกับการถามเจาะลึกอาจไม่เข้ากัน",
+    "화합과 심층 질문이 어긋날 수 있음"
+  ],
+  "synastry.zi_combo_fortunate_minister": [
+    "和氣與協調容易創造舒服環境",
+    "Ease and mediation favor a welcoming atmosphere",
+    "穏やかさと調整が居心地を作る",
+    "ความเป็นมิตรและการประสานสร้างบรรยากาศสบาย",
+    "온화함과 중재가 편안한 분위기를 조성"
+  ],
+  "synastry.zi_combo_fortunate_sage": [
+    "隨和與守護有互相照應的空間",
+    "Gentleness and protection can support each other",
+    "穏やかさと守護が支え合える",
+    "ความอ่อนโยนกับการปกป้องเกื้อหนุนกันได้",
+    "온화함과 보호가 서로 지원"
+  ],
+  "synastry.zi_combo_fortunate_marshal": [
+    "從容與果斷的速度反差明顯",
+    "Relaxed and decisive approaches differ in pace",
+    "ゆったりした姿勢と即断の差が大きい",
+    "ความผ่อนคลายกับความเด็ดขาดมีจังหวะต่างกันชัด",
+    "여유로운 태도와 결단력의 속도 차이가 큼"
+  ],
+  "synastry.zi_combo_fortunate_rebel": [
+    "維持舒適與追求翻新需要協調",
+    "Comfort meets the urge to reinvent",
+    "安らぎと改革志向の調整が必要",
+    "ความสบายต้องประสานกับความต้องการปรับใหม่",
+    "편안함과 혁신 욕구의 조율 필요"
+  ],
+  "synastry.zi_combo_judge_judge": [
+    "雙方重視原則與界線也可能僵持",
+    "Both value boundaries and may become rigid",
+    "双方が原則を重視し膠着することも",
+    "ทั้งคู่ยึดหลักการและขอบเขตจนอาจติดขัด",
+    "둘 다 원칙과 경계를 중시해 교착될 수 있음"
+  ],
+  "synastry.zi_combo_judge_empress": [
+    "原則與穩健管理能共同建立規範",
+    "Principles and stewardship can establish structure",
+    "原則と堅実な管理が仕組みを作る",
+    "หลักการและการจัดการมั่นคงสร้างกติกาได้",
+    "원칙과 안정적 관리가 규칙을 수립"
+  ],
+  "synastry.zi_combo_judge_moon": [
+    "清楚界線與細膩情感需兼顧",
+    "Firm boundaries need emotional sensitivity",
+    "明確な境界と繊細な感情への配慮が必要",
+    "ขอบเขตชัดเจนควรคำนึงถึงความรู้สึกละเอียดอ่อน",
+    "명확한 경계와 섬세한 감정 모두 배려"
+  ],
+  "synastry.zi_combo_judge_wolf": [
+    "原則與多元欲望可能形成拉扯",
+    "Principles meet varied desires",
+    "原則と多様な欲求がせめぎ合う",
+    "หลักการกับความต้องการหลากหลายอาจขัดกัน",
+    "원칙과 다양한 욕구가 대립할 수 있음"
+  ],
+  "synastry.zi_combo_judge_advocator": [
+    "價值判斷與辯證容易引起爭論",
+    "Values and debate can spark disagreements",
+    "価値判断と議論が対立を生むことも",
+    "การตัดสินคุณค่าและการถกเถียงอาจขัดแย้ง",
+    "가치 판단과 논쟁이 갈등을 일으킬 수 있음"
+  ],
+  "synastry.zi_combo_judge_minister": [
+    "原則與公平協調可建立共同規則",
+    "Principles and mediation can build shared rules",
+    "原則と公平な調整が共通ルールを作る",
+    "หลักการและการประสานอย่างเป็นธรรมสร้างกติการ่วม",
+    "원칙과 공정한 조율이 공동 규칙을 만듦"
+  ],
+  "synastry.zi_combo_judge_sage": [
+    "重視原則與保護責任的立場可能同中有異",
+    "Principles and duty may differ despite overlap",
+    "原則と守る責任は共通しつつ異なることも",
+    "หลักการและหน้าที่ปกป้องอาจต่างกันแม้คล้ายกัน",
+    "원칙과 보호 책임은 공통점에도 다를 수 있음"
+  ],
+  "synastry.zi_combo_judge_marshal": [
+    "堅守原則與果斷行動容易互不相讓",
+    "Firm principles and decisive action may compete",
+    "原則を守る姿勢と即断が譲らないことも",
+    "การยึดหลักกับการลงมือเด็ดขาดอาจไม่ยอมกัน",
+    "원칙과 결단력이 서로 양보하지 않을 수 있음"
+  ],
+  "synastry.zi_combo_judge_rebel": [
+    "維繫界線與重塑規則可相互挑戰",
+    "Boundaries meet rule-changing innovation",
+    "境界維持とルール改革が互いに挑む",
+    "การรักษาขอบเขตกับการเปลี่ยนกติกาท้าทายกัน",
+    "경계 유지와 규칙 혁신이 상호 도전"
+  ],
+  "synastry.zi_combo_empress_empress": [
+    "雙方偏好穩定與資源累積",
+    "Both favor stability and resource building",
+    "双方が安定と資源の蓄積を好む",
+    "ทั้งคู่ชอบความมั่นคงและสะสมทรัพยากร",
+    "둘 다 안정과 자원 축적을 선호"
+  ],
+  "synastry.zi_combo_empress_moon": [
+    "外在安定與內心安全感容易互補",
+    "Outer stability meets inner security",
+    "外の安定と内面の安心が補い合う",
+    "ความมั่นคงภายนอกเสริมความมั่นคงทางใจ",
+    "외적 안정과 내적 안정감이 보완"
+  ],
+  "synastry.zi_combo_empress_wolf": [
+    "穩健管理與多元享受需要取捨",
+    "Steady stewardship meets varied pleasures",
+    "堅実な管理と多様な楽しみの取捨選択が必要",
+    "การจัดการมั่นคงต้องสมดุลกับความสนุกหลายแบบ",
+    "안정적 관리와 다양한 즐거움의 균형 필요"
+  ],
+  "synastry.zi_combo_empress_advocator": [
+    "重實際安定與追求解釋的方式不同",
+    "Practical stability meets questioning",
+    "実際の安定と説明を求める姿勢が異なる",
+    "ความมั่นคงเชิงปฏิบัติกับการตั้งคำถามต่างกัน",
+    "실질적 안정과 질문하는 방식이 다름"
+  ],
+  "synastry.zi_combo_empress_minister": [
+    "管理資源與協調人事可良好分工",
+    "Stewardship and mediation can share roles",
+    "資源管理と人の調整で分担できる",
+    "การจัดการทรัพยากรกับการประสานคนแบ่งหน้าที่ได้",
+    "자원 관리와 대인 조율의 분담 가능"
+  ],
+  "synastry.zi_combo_empress_sage": [
+    "穩定後援與守護責任相互支援",
+    "Stable support and protection reinforce each other",
+    "安定した支援と守護が支え合う",
+    "การสนับสนุนที่มั่นคงและการปกป้องเสริมกัน",
+    "안정적인 지원과 보호가 상호 강화"
+  ],
+  "synastry.zi_combo_empress_marshal": [
+    "穩健累積與迅速突破的節奏不同",
+    "Steady accumulation and rapid action differ",
+    "堅実な蓄積と迅速な突破でペースが異なる",
+    "การสะสมมั่นคงกับการบุกเร็วมีจังหวะต่างกัน",
+    "꾸준한 축적과 빠른 돌파의 속도가 다름"
+  ],
+  "synastry.zi_combo_empress_rebel": [
+    "守成與改革可能形成最明顯的拉扯",
+    "Preservation and reform may strongly contrast",
+    "現状維持と改革が強く対照をなす",
+    "การรักษาสิ่งเดิมกับการปฏิรูปอาจต่างกันมาก",
+    "유지와 혁신이 뚜렷이 대조될 수 있음"
+  ],
+  "synastry.zi_combo_moon_moon": [
+    "雙方細膩但可能都等對方先開口",
+    "Both are sensitive and may wait for the other",
+    "双方が繊細で相手の言葉を待ちがち",
+    "ทั้งคู่ละเอียดอ่อนและอาจรอให้อีกฝ่ายพูดก่อน",
+    "둘 다 섬세해 상대가 먼저 말하길 기다릴 수 있음"
+  ],
+  "synastry.zi_combo_moon_wolf": [
+    "內在安全感與向外探索需要平衡",
+    "Inner security meets outward exploration",
+    "内面の安心と外への探究の均衡が必要",
+    "ความมั่นคงทางใจกับการสำรวจภายนอกต้องสมดุล",
+    "내적 안정감과 외부 탐구의 균형 필요"
+  ],
+  "synastry.zi_combo_moon_advocator": [
+    "細膩感受與直接追問可能互相誤讀",
+    "Sensitive feelings and probing may be misread",
+    "繊細な気持ちと直接の問いが誤解されることも",
+    "ความรู้สึกละเอียดอ่อนกับคำถามตรงอาจเข้าใจผิดกัน",
+    "섬세한 감정과 직설적 질문이 오해될 수 있음"
+  ],
+  "synastry.zi_combo_moon_minister": [
+    "細膩與體察公平容易帶來照應",
+    "Sensitivity and fairness encourage consideration",
+    "繊細さと公平さが気配りにつながる",
+    "ความละเอียดอ่อนและความเป็นธรรมส่งเสริมความใส่ใจ",
+    "섬세함과 공정함이 배려를 촉진"
+  ],
+  "synastry.zi_combo_moon_sage": [
+    "情緒安全感與守護意願彼此呼應",
+    "Emotional security meets protective care",
+    "心の安心と守りたい気持ちが響き合う",
+    "ความมั่นคงทางใจสอดคล้องกับความอยากดูแล",
+    "정서적 안정과 보호 의지가 상응"
+  ],
+  "synastry.zi_combo_moon_marshal": [
+    "需要安全感與快速決斷可能步調不同",
+    "Security needs and fast decisions differ in pace",
+    "安心を求める姿勢と即断でペースが異なる",
+    "ความต้องการความมั่นคงกับการตัดสินใจเร็วมีจังหวะต่างกัน",
+    "안정 욕구와 빠른 결정의 속도가 다름"
+  ],
+  "synastry.zi_combo_moon_rebel": [
+    "內心安定與打破現狀需要磨合",
+    "Inner stability meets disruptive change",
+    "内面の安定と現状打破のすり合わせが必要",
+    "ความมั่นคงภายในต้องปรับตัวกับการเปลี่ยนแปลง",
+    "내적 안정과 현상 타파의 조율 필요"
+  ],
+  "synastry.zi_combo_wolf_wolf": [
+    "雙方喜愛探索但容易分心",
+    "Both enjoy exploration and may get distracted",
+    "双方が探究を好み注意が散りがち",
+    "ทั้งคู่ชอบสำรวจแต่อาจเสียสมาธิ",
+    "둘 다 탐구를 좋아하나 산만해질 수 있음"
+  ],
+  "synastry.zi_combo_wolf_advocator": [
+    "多元興趣與辯證可以激發話題",
+    "Varied interests and debate spark conversation",
+    "多様な関心と議論が話題を生む",
+    "ความสนใจหลากหลายและการถกเถียงสร้างหัวข้อคุย",
+    "다양한 관심사와 논쟁이 대화를 촉진"
+  ],
+  "synastry.zi_combo_wolf_minister": [
+    "社交探索與公平協調可共同拓展人際",
+    "Social exploration and mediation broaden connections",
+    "社交と調整が人間関係を広げる",
+    "การเข้าสังคมและการประสานขยายความสัมพันธ์",
+    "사교와 조율이 관계를 넓힘"
+  ],
+  "synastry.zi_combo_wolf_sage": [
+    "追求新鮮與守護原則容易產生張力",
+    "Novelty meets protective principles",
+    "新鮮さと守る原則が緊張を生むことも",
+    "ความแปลกใหม่กับหลักการปกป้องอาจตึงเครียด",
+    "새로움과 보호 원칙이 긴장을 만들 수 있음"
+  ],
+  "synastry.zi_combo_wolf_marshal": [
+    "探索慾與行動力容易快速推進",
+    "Curiosity and decisive action accelerate progress",
+    "探究心と行動力で展開が速くなる",
+    "ความอยากสำรวจกับการลงมือช่วยให้เดินหน้าเร็ว",
+    "탐구심과 행동력이 빠른 추진을 이끎"
+  ],
+  "synastry.zi_combo_wolf_rebel": [
+    "探索新事物與重建框架相互激發",
+    "Novelty and reinvention stimulate each other",
+    "新しいものへの探究と改革が刺激し合う",
+    "การสำรวจสิ่งใหม่กับการสร้างใหม่กระตุ้นกัน",
+    "새로움의 탐구와 혁신이 서로 자극"
+  ],
+  "synastry.zi_combo_advocator_advocator": [
+    "雙方擅長表達與質疑也容易辯到忘記目的",
+    "Both question and debate, sometimes losing the point",
+    "双方が議論を好み目的を忘れることも",
+    "ทั้งคู่ชอบถามและถกจนอาจลืมจุดประสงค์",
+    "둘 다 토론에 능하나 목적을 잊을 수 있음"
+  ],
+  "synastry.zi_combo_advocator_minister": [
+    "直接辯證與居中調和可相互校正",
+    "Direct debate balances mediation",
+    "率直な議論と調整が補い合う",
+    "การถกตรงไปตรงมาถ่วงดุลกับการไกล่เกลี่ย",
+    "직접적 논쟁과 중재가 균형"
+  ],
+  "synastry.zi_combo_advocator_sage": [
+    "追問真相與守護信念可能彼此挑戰",
+    "Questioning meets protective convictions",
+    "問いかけと守る信念が互いを試す",
+    "การค้นหาความจริงกับความเชื่อที่ยึดมั่นท้าทายกัน",
+    "질문과 보호적 신념이 서로 도전"
+  ],
+  "synastry.zi_combo_advocator_marshal": [
+    "想辯清楚與想快速行動節奏不同",
+    "Debate and swift action differ in pace",
+    "議論と迅速な行動でペースが異なる",
+    "การถกให้ชัดกับการลงมือเร็วมีจังหวะต่างกัน",
+    "논쟁과 빠른 행동의 속도가 다름"
+  ],
+  "synastry.zi_combo_advocator_rebel": [
+    "檢視問題與重建方案可以互補",
+    "Questioning and rebuilding can complement",
+    "問題の検証と再構築が補い合う",
+    "การตรวจสอบปัญหาและสร้างใหม่เสริมกัน",
+    "문제 검토와 재구성이 보완"
+  ],
+  "synastry.zi_combo_minister_minister": [
+    "雙方重視公平協調但容易互相禮讓",
+    "Both seek fairness and may defer to each other",
+    "双方が公平を重視し譲り合いすぎることも",
+    "ทั้งคู่เน้นความเป็นธรรมแต่อาจเกรงใจกันเกินไป",
+    "둘 다 공정성을 중시하나 서로 지나치게 양보"
+  ],
+  "synastry.zi_combo_minister_sage": [
+    "公平協調與原則守護可以互補",
+    "Fair mediation meets protective principles",
+    "公平な調整と原則の守護が補い合う",
+    "การประสานอย่างเป็นธรรมเสริมกับการรักษาหลักการ",
+    "공정한 조율과 원칙 보호가 보완"
+  ],
+  "synastry.zi_combo_minister_marshal": [
+    "居中協調與快速決斷可形成分工",
+    "Mediation and quick decisions can share roles",
+    "調整と即断で役割分担できる",
+    "การประสานและตัดสินใจเร็วแบ่งบทบาทได้",
+    "중재와 빠른 결단의 역할 분담 가능"
+  ],
+  "synastry.zi_combo_minister_rebel": [
+    "維持公平秩序與大幅改革需要磨合",
+    "Fair order meets major reform",
+    "公平な秩序と大きな改革の調整が必要",
+    "ระเบียบที่เป็นธรรมต้องประสานกับการปฏิรูปใหญ่",
+    "공정한 질서와 큰 혁신의 조율 필요"
+  ],
+  "synastry.zi_combo_sage_sage": [
+    "雙方都重視守護也可能過度承擔",
+    "Both protect and may take on too much",
+    "双方が守護を重視し抱え込みすぎることも",
+    "ทั้งคู่ให้ความสำคัญกับการปกป้องแต่อาจแบกมากไป",
+    "둘 다 보호를 중시하나 과도하게 책임질 수 있음"
+  ],
+  "synastry.zi_combo_sage_marshal": [
+    "保護原則與果斷挑戰需要協調",
+    "Protective principles meet decisive challenges",
+    "守る原則と果断な挑戦の調整が必要",
+    "หลักการปกป้องต้องประสานกับความท้าทายที่เด็ดขาด",
+    "보호 원칙과 결단력 있는 도전의 조율 필요"
+  ],
+  "synastry.zi_combo_sage_rebel": [
+    "守護既有價值與重建制度互相考驗",
+    "Preserving values meets rebuilding systems",
+    "価値の守護と仕組みの再構築が互いを試す",
+    "การรักษาคุณค่าเดิมกับการสร้างระบบใหม่ท้าทายกัน",
+    "기존 가치 보호와 제도 재구성이 상호 시험"
+  ],
+  "synastry.zi_combo_marshal_marshal": [
+    "雙方果斷獨立但可能競逐決策權",
+    "Both are decisive and may compete for control",
+    "双方が果断で主導権を競うことも",
+    "ทั้งคู่เด็ดขาดและอาจแย่งอำนาจตัดสินใจ",
+    "둘 다 결단력 있고 주도권을 경쟁할 수 있음"
+  ],
+  "synastry.zi_combo_marshal_rebel": [
+    "突破障礙與重啟框架容易共同求變",
+    "Bold action and reinvention encourage change",
+    "突破力と再構築が変化を促す",
+    "การฝ่าอุปสรรคและการสร้างใหม่ส่งเสริมการเปลี่ยนแปลง",
+    "돌파력과 재구성이 변화를 촉진"
+  ],
+  "synastry.zi_combo_rebel_rebel": [
+    "雙方都有重建傾向須留意變動幅度",
+    "Both favor reinvention and may change too much",
+    "双方が改革志向で変化の幅に注意が必要",
+    "ทั้งคู่ชอบสร้างใหม่จึงควรระวังการเปลี่ยนมากเกินไป",
+    "둘 다 혁신을 선호하므로 변화 폭에 주의"
   ]
 }

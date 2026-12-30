@@ -90,6 +90,27 @@ for (let lang=0;lang<5;lang++) {
     notes.add(expected);
   }
   assert.equal(notes.size,48);
+  // All 105 major-star pairs, both orders, in all five languages.
+  const majorIds='emperor advisor sun warrior fortunate judge empress moon wolf advocator minister sage marshal rebel'.split(' ');
+  const topic=(a,b,borrowed=false)=>({key:'personality',left:'soul',right:'soul',a:{stars:a.map(id=>({id,name:id})),borrowed},b:{stars:b.map(id=>({id,name:id})),borrowed:false},shared:[]});
+  const renderTopic=(a,b,borrowed=false)=>ziApi.renderMatch({topics:[topic(a,b,borrowed)],ab:[],ba:[]},tr,['Alice','Bob']);
+  const pairTexts=new Set();
+  for (let i=0;i<majorIds.length;i++) for (let j=i;j<majorIds.length;j++) {
+    const a=majorIds[i],b=majorIds[j], key='synastry.zi_combo_'+a+'_'+b;
+    const note=tr(key);
+    pairTexts.add(note);
+    for (const html of [renderTopic([a],[b]),renderTopic([b],[a])]) {
+      assert.ok(html.includes(note),key);
+      assert.ok(html.includes(tr('synastry.zi_star_reading'))&&html.includes(tr('synastry.zi_life_reading')));
+      assert.equal((html.match(/class="ziwei-combo"/g)||[]).length,1);
+    }
+  }
+  assert.equal(pairTexts.size,105);
+  assert.equal((renderTopic(['emperor','advisor'],['advisor','emperor'],true).match(/class="ziwei-combo"/g)||[]).length,3);
+  assert.equal((renderTopic(['emperor','advisor'],['sun','warrior']).match(/class="ziwei-combo"/g)||[]).length,4);
+  assert.doesNotMatch(renderTopic([],['sun']),/class="ziwei-combo"/);
+  const actual=ziApi.render(z,z,tr);
+  assert.ok(actual.includes(tr('synastry.zi_star_reading'))&&actual.includes(tr('synastry.zi_life_reading')));
   for (const kind of [0,60,90,120,180]) {
     const own=astro.aspect('Sun','Moon',kind,false,tr),pair=astro.aspect('Sun','Moon',kind,true,tr);
     assert.notEqual(own.text,pair.text);
@@ -97,7 +118,7 @@ for (let lang=0;lang<5;lang++) {
     assert.doesNotMatch(pair.text+own.text,/\{[ab]\}/);
   }
 }
-console.log('通過：五語 48 種四化落宮、單人及雙人西洋解讀、雙向暱稱及 HTML 跳脫。');
+console.log('通過：五語 105 種主星組合及 48 種四化落宮、單人及雙人西洋解讀、雙向暱稱及 HTML 跳脫。');
 
 assert.equal(ziApi.major(z,'parents').borrowed,true);
 for (const lang of ['en','ja','ko','th']) {

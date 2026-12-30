@@ -66,6 +66,116 @@ var rpZiwei = (() => {
     return {topics,ab:changes(a,b),ba:changes(b,a)};
   }
   const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // Unordered major-star pairs: fourteen stars, including identical pairs (105).
+  function majorInterpretations(t) {
+    return {
+      'emperor:emperor': [t('synastry.zi_combo_emperor_emperor'),'roles'],
+      'emperor:advisor': [t('synastry.zi_combo_emperor_advisor'),'plan'],
+      'emperor:sun': [t('synastry.zi_combo_emperor_sun'),'roles'],
+      'emperor:warrior': [t('synastry.zi_combo_emperor_warrior'),'plan'],
+      'emperor:fortunate': [t('synastry.zi_combo_emperor_fortunate'),'pace'],
+      'emperor:judge': [t('synastry.zi_combo_emperor_judge'),'boundary'],
+      'emperor:empress': [t('synastry.zi_combo_emperor_empress'),'roles'],
+      'emperor:moon': [t('synastry.zi_combo_emperor_moon'),'care'],
+      'emperor:wolf': [t('synastry.zi_combo_emperor_wolf'),'space'],
+      'emperor:advocator': [t('synastry.zi_combo_emperor_advocator'),'listen'],
+      'emperor:minister': [t('synastry.zi_combo_emperor_minister'),'roles'],
+      'emperor:sage': [t('synastry.zi_combo_emperor_sage'),'boundary'],
+      'emperor:marshal': [t('synastry.zi_combo_emperor_marshal'),'roles'],
+      'emperor:rebel': [t('synastry.zi_combo_emperor_rebel'),'change'],
+      'advisor:advisor': [t('synastry.zi_combo_advisor_advisor'),'plan'],
+      'advisor:sun': [t('synastry.zi_combo_advisor_sun'),'pace'],
+      'advisor:warrior': [t('synastry.zi_combo_advisor_warrior'),'plan'],
+      'advisor:fortunate': [t('synastry.zi_combo_advisor_fortunate'),'pace'],
+      'advisor:judge': [t('synastry.zi_combo_advisor_judge'),'boundary'],
+      'advisor:empress': [t('synastry.zi_combo_advisor_empress'),'plan'],
+      'advisor:moon': [t('synastry.zi_combo_advisor_moon'),'care'],
+      'advisor:wolf': [t('synastry.zi_combo_advisor_wolf'),'space'],
+      'advisor:advocator': [t('synastry.zi_combo_advisor_advocator'),'listen'],
+      'advisor:minister': [t('synastry.zi_combo_advisor_minister'),'roles'],
+      'advisor:sage': [t('synastry.zi_combo_advisor_sage'),'boundary'],
+      'advisor:marshal': [t('synastry.zi_combo_advisor_marshal'),'pace'],
+      'advisor:rebel': [t('synastry.zi_combo_advisor_rebel'),'change'],
+      'sun:sun': [t('synastry.zi_combo_sun_sun'),'care'],
+      'sun:warrior': [t('synastry.zi_combo_sun_warrior'),'roles'],
+      'sun:fortunate': [t('synastry.zi_combo_sun_fortunate'),'pace'],
+      'sun:judge': [t('synastry.zi_combo_sun_judge'),'boundary'],
+      'sun:empress': [t('synastry.zi_combo_sun_empress'),'roles'],
+      'sun:moon': [t('synastry.zi_combo_sun_moon'),'care'],
+      'sun:wolf': [t('synastry.zi_combo_sun_wolf'),'space'],
+      'sun:advocator': [t('synastry.zi_combo_sun_advocator'),'listen'],
+      'sun:minister': [t('synastry.zi_combo_sun_minister'),'roles'],
+      'sun:sage': [t('synastry.zi_combo_sun_sage'),'care'],
+      'sun:marshal': [t('synastry.zi_combo_sun_marshal'),'pace'],
+      'sun:rebel': [t('synastry.zi_combo_sun_rebel'),'change'],
+      'warrior:warrior': [t('synastry.zi_combo_warrior_warrior'),'plan'],
+      'warrior:fortunate': [t('synastry.zi_combo_warrior_fortunate'),'pace'],
+      'warrior:judge': [t('synastry.zi_combo_warrior_judge'),'boundary'],
+      'warrior:empress': [t('synastry.zi_combo_warrior_empress'),'plan'],
+      'warrior:moon': [t('synastry.zi_combo_warrior_moon'),'care'],
+      'warrior:wolf': [t('synastry.zi_combo_warrior_wolf'),'plan'],
+      'warrior:advocator': [t('synastry.zi_combo_warrior_advocator'),'listen'],
+      'warrior:minister': [t('synastry.zi_combo_warrior_minister'),'roles'],
+      'warrior:sage': [t('synastry.zi_combo_warrior_sage'),'boundary'],
+      'warrior:marshal': [t('synastry.zi_combo_warrior_marshal'),'pace'],
+      'warrior:rebel': [t('synastry.zi_combo_warrior_rebel'),'change'],
+      'fortunate:fortunate': [t('synastry.zi_combo_fortunate_fortunate'),'care'],
+      'fortunate:judge': [t('synastry.zi_combo_fortunate_judge'),'boundary'],
+      'fortunate:empress': [t('synastry.zi_combo_fortunate_empress'),'care'],
+      'fortunate:moon': [t('synastry.zi_combo_fortunate_moon'),'care'],
+      'fortunate:wolf': [t('synastry.zi_combo_fortunate_wolf'),'space'],
+      'fortunate:advocator': [t('synastry.zi_combo_fortunate_advocator'),'listen'],
+      'fortunate:minister': [t('synastry.zi_combo_fortunate_minister'),'roles'],
+      'fortunate:sage': [t('synastry.zi_combo_fortunate_sage'),'care'],
+      'fortunate:marshal': [t('synastry.zi_combo_fortunate_marshal'),'pace'],
+      'fortunate:rebel': [t('synastry.zi_combo_fortunate_rebel'),'change'],
+      'judge:judge': [t('synastry.zi_combo_judge_judge'),'boundary'],
+      'judge:empress': [t('synastry.zi_combo_judge_empress'),'roles'],
+      'judge:moon': [t('synastry.zi_combo_judge_moon'),'care'],
+      'judge:wolf': [t('synastry.zi_combo_judge_wolf'),'boundary'],
+      'judge:advocator': [t('synastry.zi_combo_judge_advocator'),'listen'],
+      'judge:minister': [t('synastry.zi_combo_judge_minister'),'roles'],
+      'judge:sage': [t('synastry.zi_combo_judge_sage'),'boundary'],
+      'judge:marshal': [t('synastry.zi_combo_judge_marshal'),'roles'],
+      'judge:rebel': [t('synastry.zi_combo_judge_rebel'),'change'],
+      'empress:empress': [t('synastry.zi_combo_empress_empress'),'plan'],
+      'empress:moon': [t('synastry.zi_combo_empress_moon'),'care'],
+      'empress:wolf': [t('synastry.zi_combo_empress_wolf'),'plan'],
+      'empress:advocator': [t('synastry.zi_combo_empress_advocator'),'listen'],
+      'empress:minister': [t('synastry.zi_combo_empress_minister'),'roles'],
+      'empress:sage': [t('synastry.zi_combo_empress_sage'),'care'],
+      'empress:marshal': [t('synastry.zi_combo_empress_marshal'),'pace'],
+      'empress:rebel': [t('synastry.zi_combo_empress_rebel'),'change'],
+      'moon:moon': [t('synastry.zi_combo_moon_moon'),'care'],
+      'moon:wolf': [t('synastry.zi_combo_moon_wolf'),'space'],
+      'moon:advocator': [t('synastry.zi_combo_moon_advocator'),'listen'],
+      'moon:minister': [t('synastry.zi_combo_moon_minister'),'care'],
+      'moon:sage': [t('synastry.zi_combo_moon_sage'),'care'],
+      'moon:marshal': [t('synastry.zi_combo_moon_marshal'),'pace'],
+      'moon:rebel': [t('synastry.zi_combo_moon_rebel'),'change'],
+      'wolf:wolf': [t('synastry.zi_combo_wolf_wolf'),'space'],
+      'wolf:advocator': [t('synastry.zi_combo_wolf_advocator'),'listen'],
+      'wolf:minister': [t('synastry.zi_combo_wolf_minister'),'space'],
+      'wolf:sage': [t('synastry.zi_combo_wolf_sage'),'boundary'],
+      'wolf:marshal': [t('synastry.zi_combo_wolf_marshal'),'pace'],
+      'wolf:rebel': [t('synastry.zi_combo_wolf_rebel'),'change'],
+      'advocator:advocator': [t('synastry.zi_combo_advocator_advocator'),'listen'],
+      'advocator:minister': [t('synastry.zi_combo_advocator_minister'),'listen'],
+      'advocator:sage': [t('synastry.zi_combo_advocator_sage'),'boundary'],
+      'advocator:marshal': [t('synastry.zi_combo_advocator_marshal'),'pace'],
+      'advocator:rebel': [t('synastry.zi_combo_advocator_rebel'),'change'],
+      'minister:minister': [t('synastry.zi_combo_minister_minister'),'roles'],
+      'minister:sage': [t('synastry.zi_combo_minister_sage'),'boundary'],
+      'minister:marshal': [t('synastry.zi_combo_minister_marshal'),'roles'],
+      'minister:rebel': [t('synastry.zi_combo_minister_rebel'),'change'],
+      'sage:sage': [t('synastry.zi_combo_sage_sage'),'care'],
+      'sage:marshal': [t('synastry.zi_combo_sage_marshal'),'boundary'],
+      'sage:rebel': [t('synastry.zi_combo_sage_rebel'),'change'],
+      'marshal:marshal': [t('synastry.zi_combo_marshal_marshal'),'roles'],
+      'marshal:rebel': [t('synastry.zi_combo_marshal_rebel'),'change'],
+      'rebel:rebel': [t('synastry.zi_combo_rebel_rebel'),'change'],
+    };
+  }
   function render(a,b,t,matchResult,labels = ['A','B']) {
     const names = {soul:t('synastry.zi_soul'),parents:t('synastry.zi_parents'),spirit:t('synastry.zi_spirit'),property:t('synastry.zi_property'),career:t('synastry.zi_career'),friends:t('synastry.zi_friends'),surface:t('synastry.zi_surface'),health:t('synastry.zi_health'),wealth:t('synastry.zi_wealth'),children:t('synastry.zi_children'),spouse:t('synastry.zi_spouse'),siblings:t('synastry.zi_siblings')};
     const meanings = {personality:t('synastry.zi_personality_note'),relationship:t('synastry.zi_relationship_note'),spirit:t('synastry.zi_spirit_note'),money:t('synastry.zi_money_note'),home:t('synastry.zi_home_note'),social:t('synastry.zi_social_note')};
@@ -90,7 +200,24 @@ var rpZiwei = (() => {
     };
     if (!b && !matchResult) return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+chart(a,t('synastry.natal'));
     const {topics,ab,ba}=matchResult || compare(a,b);
-    const paired = topics.map(x=>'<article class="ziwei-comparison"><h3>'+names[x.left]+' ('+escape(labelA)+') × '+names[x.right]+' ('+escape(labelB)+')</h3><p><b>'+escape(labelA)+'</b> · '+describe(x.a)+'</p><p><b>'+escape(labelB)+'</b> · '+describe(x.b)+'</p><p>'+meanings[x.key]+'</p>'+(x.shared.length?'<small>'+t('synastry.zi_shared')+' '+x.shared.map(starLabel).join(' · ')+'</small>':'')+'</article>').join('');
+    const combos = majorInterpretations(t);
+    const advice = {roles:t('synastry.zi_advice_roles'),plan:t('synastry.zi_advice_plan'),pace:t('synastry.zi_advice_pace'),boundary:t('synastry.zi_advice_boundary'),care:t('synastry.zi_advice_care'),space:t('synastry.zi_advice_space'),listen:t('synastry.zi_advice_listen'),change:t('synastry.zi_advice_change')};
+    const starHeading = t('synastry.zi_star_reading'), lifeHeading = t('synastry.zi_life_reading');
+    function pairInterpretations(x) {
+      const pairs = new Map();
+      for (const a of x.a.stars) for (const b of x.b.stars) {
+        const i=ids.indexOf(a.id), j=ids.indexOf(b.id);
+        if (i<0 || j<0 || i>=14 || j>=14) continue;
+        const key=i<=j ? a.id+':'+b.id : b.id+':'+a.id;
+        if (!pairs.has(key)) pairs.set(key,{a,b,value:combos[key]});
+      }
+      return [...pairs.values()].map(({a,b,value}) =>
+        '<div class="ziwei-combo">'+(pairs.size>1?'<p><b>'+escape(localized[a.id])+' × '+escape(localized[b.id])+'</b></p>':'')+
+        '<p><strong>'+escape(starHeading)+'</strong><br>'+escape(value[0])+'</p>'+
+        '<p><strong>'+escape(lifeHeading)+'</strong><br>'+escape(advice[value[1]])+'</p></div>'
+      ).join('');
+    }
+    const paired = topics.map(x=>'<article class="ziwei-comparison"><h3>'+names[x.left]+' ('+escape(labelA)+') × '+names[x.right]+' ('+escape(labelB)+')</h3><p><b>'+escape(labelA)+'</b> · '+describe(x.a)+'</p><p><b>'+escape(labelB)+'</b> · '+describe(x.b)+'</p><p>'+meanings[x.key]+'</p>'+pairInterpretations(x)+(x.shared.length?'<small>'+t('synastry.zi_shared')+' '+x.shared.map(starLabel).join(' · ')+'</small>':'')+'</article>').join('');
     const incoming = (rows,from,to) => rows.map(row=>'<article class="ziwei-comparison"><strong>'+escape(matchResult ? localized[row.star] : row.star)+' · '+mutations[row.kind][0]+' → '+names[row.palace]+'</strong><p>'+escape(themes[row.id||row.star]||'')+'</p><p>'+escape(pairNote(row.kind,areas[row.palace],from,to))+' '+escape(examples[row.palace])+'</p></article>').join('');
     // Embedded results already have a collapsible parent; use plain content without an admin card.
     const comparisonSection = matchResult ? (title,content) => '<section class="match-astro-section"><h4>'+title+'</h4>'+content+'</section>' : details;
