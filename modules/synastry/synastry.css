@@ -11,6 +11,8 @@
 
 #synastry-app .synastry-remember { display: flex; align-items: center; gap: 8px; }
 #synastry-app .synastry-remember input { width: auto; }
+#synastry-app [data-record] > small, #synastry-app [data-match-note] { font-size: inherit; line-height: 1.65; color: #a8342e; }
+#synastry-app [data-record] > small { display: block; }
 
 /* 輸入區 */
 #synastry-app .admin-card { margin: 0; border-radius: 16px; }
