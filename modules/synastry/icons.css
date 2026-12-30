@@ -17,6 +17,10 @@
 .ziwei-palace-label .ziwei-icon{width:24px;height:24px}
 .ziwei-cell .ziwei-palace-label .ziwei-icon{width:18px;height:18px}
 .ziwei-cell .ziwei-palace-label{gap:.15rem}
+/* 每組宮位比較各自成卡；兩頁共用，保留內部星曜解讀收合。 */
+.ziwei-comparison-section>article.ziwei-comparison,.match-astro-section>article.ziwei-comparison{min-width:0;padding:.75rem .6rem;border:1px solid var(--line);border-radius:12px;background:rgba(127,143,161,.085)}
+.ziwei-comparison-section>article.ziwei-comparison+article.ziwei-comparison,.match-astro-section>article.ziwei-comparison+article.ziwei-comparison{margin-top:.85rem}
+.ziwei-comparison-section>article.ziwei-comparison>small:last-child,.match-astro-section>article.ziwei-comparison>small:last-child{display:block;margin-top:.45rem}
 .ziwei-pair-heading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:.35rem;padding:.35rem 0 .65rem;text-align:center}
 .ziwei-person{min-width:0;overflow-wrap:anywhere}
 .ziwei-person-heading{display:grid;justify-items:center;gap:.15rem;line-height:1.35}
