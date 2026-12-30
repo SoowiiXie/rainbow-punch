@@ -105,7 +105,7 @@ const cookie = (await worker.fetch(new Request('https://test.invalid/api/session
 const guest = await (await get('/routes')).text();
 assert.match(guest, /href="\/home\?next=\/routes"/);
 assert.doesNotMatch(guest, /routes-app|routes\.js/);
-for (const path of ['/routes', '/breakfast', '/feedback']) {
+for (const path of ['/routes', '/breakfast', '/friendly-shops', '/feedback']) {
   assert.match(await (await get(path)).text(), /data-login-needed/, '從外部連結進來、其實已登入時會重新載入');
   assert.doesNotMatch(await (await get(path, cookie)).text(), /data-login-needed/);
 }
@@ -113,8 +113,8 @@ const page = await get('/routes', cookie);
 assert.match(page.headers.get('Content-Security-Policy'), /img-src [^;]*https:\/\/wmts\.nlsc\.gov\.tw/);
 const html = await page.text();
 assert.match(html, /src="\/routes\.js" defer/);
-assert.match(html.replace(/<svg[^]*?<\/svg>/g, ''), /<a href="\/breakfast">[^<]*<\/a><a href="\/routes" aria-current="page">划船路線<\/a>/);
-for (const path of ['/home', '/official', '/breakfast', '/calendar']) assert.doesNotMatch((await get(path, cookie)).headers.get('Content-Security-Policy'), /nlsc/, path + ' 不開放圖磚網域');
+assert.match(html.replace(/<svg[^]*?<\/svg>/g, ''), /<a href="\/breakfast">[^<]*<\/a><a href="\/friendly-shops">[^<]*<\/a><a href="\/routes" aria-current="page">划船路線<\/a>/);
+for (const path of ['/home', '/official', '/breakfast', '/friendly-shops', '/calendar']) assert.doesNotMatch((await get(path, cookie)).headers.get('Content-Security-Policy'), /nlsc/, path + ' 不開放圖磚網域');
 const client = readFileSync(new URL('modules/routes/client.js', root), 'utf8') + readFileSync(new URL('modules/routes/track.js', root), 'utf8');
 assert.doesNotMatch(client, /HeartRate|gpxtpx|Cadence|FormData/, '程式不讀心率、槳頻，也不上傳原始檔');
 console.log('通過：軌跡解析、錯誤原因、自動修剪、減點、最快 500 公尺、地圖範圍、登入限制與圖磚來源。');
