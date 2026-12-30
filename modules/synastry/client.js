@@ -5,14 +5,53 @@
   const themes = { Sun: t('synastry.self'), Moon: t('synastry.emotions'), Mercury: t('synastry.communication'), Venus: t('synastry.affection'), Mars: t('synastry.action'), Jupiter: t('synastry.growth'), Saturn: t('synastry.responsibility'), Uranus: t('synastry.freedom'), Neptune: t('synastry.imagination'), Pluto: t('synastry.change'), Ascendant: t('synastry.expression'), Midheaven: t('synastry.ambition') };
   const signs = [t('synastry.aries'), t('synastry.taurus'), t('synastry.gemini'), t('synastry.cancer'), t('synastry.leo'), t('synastry.virgo'), t('synastry.libra'), t('synastry.scorpio'), t('synastry.sagittarius'), t('synastry.capricorn'), t('synastry.aquarius'), t('synastry.pisces')];
   const aspects = { 0: [t('synastry.conjunction'), t('synastry.merge')], 60: [t('synastry.sextile'), t('synastry.opportunity')], 90: [t('synastry.square'), t('synastry.friction')], 120: [t('synastry.trine'), t('synastry.ease')], 180: [t('synastry.opposition'), t('synastry.balance')] };
+  // 縣市行政中心附近的代表座標；來源及精度見 README。
+  const places = {
+    taipei: [t('synastry.place_taipei'), 25.038, 121.564],
+    new_taipei: [t('synastry.place_new_taipei'), 25.013, 121.463],
+    keelung: [t('synastry.place_keelung'), 25.131, 121.742],
+    taoyuan: [t('synastry.place_taoyuan'), 24.993, 121.301],
+    hsinchu_city: [t('synastry.place_hsinchu_city'), 24.802, 120.969],
+    hsinchu_county: [t('synastry.place_hsinchu_county'), 24.827, 121.013],
+    miaoli: [t('synastry.place_miaoli'), 24.560, 120.818],
+    taichung: [t('synastry.place_taichung'), 24.140, 120.648],
+    changhua: [t('synastry.place_changhua'), 24.076, 120.541],
+    nantou: [t('synastry.place_nantou'), 23.913, 120.685],
+    yunlin: [t('synastry.place_yunlin'), 23.708, 120.531],
+    chiayi_city: [t('synastry.place_chiayi_city'), 23.479, 120.452],
+    chiayi_county: [t('synastry.place_chiayi_county'), 23.459, 120.333],
+    tainan: [t('synastry.place_tainan'), 22.991, 120.227],
+    kaohsiung: [t('synastry.place_kaohsiung'), 22.627, 120.312],
+    pingtung: [t('synastry.place_pingtung'), 22.669, 120.488],
+    yilan: [t('synastry.place_yilan'), 24.735, 121.753],
+    hualien: [t('synastry.place_hualien'), 23.991, 121.601],
+    taitung: [t('synastry.place_taitung'), 22.755, 121.144],
+    penghu: [t('synastry.place_penghu'), 23.571, 119.566],
+    kinmen: [t('synastry.place_kinmen'), 24.433, 118.317],
+    lienchiang: [t('synastry.place_lienchiang'), 26.160, 119.950],
+  };
   const fields = title => `<fieldset class="admin-card"><legend>${title}</legend>
 <label>${t('synastry.date')}<input data-field="date" type="date" required></label>
 <label>${t('synastry.time')}<input data-field="time" type="time"></label>
 <label>${t('synastry.offset')}<input data-field="offset" type="number" min="-14" max="14" step="0.25" value="8" required></label>
+<label>${t('synastry.birthplace')}<select data-field="place"><option value="">${t('synastry.custom_place')}</option>${Object.entries(places).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
 <details><summary>${t('synastry.coordinates')}</summary><div class="synastry-fields">
 <label>${t('synastry.latitude')}<input data-field="latitude" type="number" min="-89.99" max="89.99" step="any" placeholder="25.03"></label>
 <label>${t('synastry.longitude')}<input data-field="longitude" type="number" min="-180" max="180" step="any" placeholder="121.56"></label></div><small>${t('synastry.coordinates_hint')}</small></details></fieldset>`;
   root.innerHTML = `<form><label>${t('synastry.mode')}<select data-mode><option value="pair">${t('synastry.pair')}</option><option value="single">${t('synastry.natal')}</option></select></label><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b">${fields(t('synastry.person_b'))}</div></div><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
+  for (const group of root.querySelectorAll('[data-person]')) {
+    const field = key => group.querySelector('[data-field="' + key + '"]');
+    const place = field('place'), latitude = field('latitude'), longitude = field('longitude');
+    place.addEventListener('change', () => {
+      if (Object.hasOwn(places, place.value)) {
+        const [, lat, lon] = places[place.value];
+        latitude.value = String(lat);
+        longitude.value = String(lon);
+      }
+      group.querySelector('details').open = true;
+    });
+    for (const coordinate of [latitude, longitude]) coordinate.addEventListener('input', () => { place.value = ''; });
+  }
   const mode = root.querySelector('[data-mode]');
   const second = root.querySelector('[data-person="b"]');
   const result = root.querySelector('[data-result]');

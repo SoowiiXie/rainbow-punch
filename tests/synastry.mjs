@@ -28,3 +28,45 @@ assert.throws(() => api.calculate({ date: '2021-02-29', offset: 8 }), /date/);
 assert.throws(() => api.calculate({ date: '2020-02-29', time: '24:00', offset: 8 }), /time/);
 assert.throws(() => api.calculate({ date: '2000-01-01', time: '12:00', offset: 8, latitude: 91, longitude: 0 }), /coordinates/);
 console.log('通過：十顆星體、時區、上升與宮位、未知時間、主要相位及無效輸入。');
+
+// 縣市選單使用實際前端事件：兩組出生地彼此獨立，選擇後仍可手動調整。
+const element = (value = '') => ({ value, listeners: {}, addEventListener(type, listener) { this.listeners[type] = listener; } });
+const person = () => {
+  const fields = { place: element(), latitude: element(), longitude: element(), offset: element('8') };
+  const details = { open: false };
+  return { fields, details, querySelector(selector) {
+    if (selector === 'details') return details;
+    return fields[selector.match(/data-field="(\w+)"/)?.[1]];
+  } };
+};
+const first = person(), second = person();
+const mode = element('pair'), form = element(), result = element();
+const root = { innerHTML: '', querySelectorAll: () => [first, second], querySelector(selector) {
+  return { '[data-mode]': mode, '[data-person="b"]': second, '[data-result]': result, form }[selector];
+} };
+vm.runInNewContext(load('client.js'), { document: { querySelector: () => root }, t: key => key });
+const counties = [...root.innerHTML.matchAll(/<option value="([a-z_]+)">synastry\.place_/g)].map(match => match[1]);
+assert.equal(counties.length, 44);
+assert.equal(new Set(counties).size, 22);
+for (const key of new Set(counties)) {
+  first.fields.place.value = key;
+  first.fields.place.listeners.change();
+  assert.ok(Number(first.fields.latitude.value) > 22 && Number(first.fields.latitude.value) < 27);
+  assert.ok(Number(first.fields.longitude.value) > 118 && Number(first.fields.longitude.value) < 122);
+}
+first.fields.place.value = 'taipei';
+first.fields.place.listeners.change();
+assert.equal(first.fields.latitude.value, '25.038');
+assert.equal(first.fields.longitude.value, '121.564');
+assert.equal(first.details.open, true);
+assert.equal(second.fields.latitude.value, '');
+second.fields.place.value = 'lienchiang';
+second.fields.place.listeners.change();
+assert.equal(second.fields.latitude.value, '26.16');
+first.fields.latitude.value = '25.1';
+first.fields.latitude.listeners.input();
+assert.equal(first.fields.place.value, '');
+assert.equal(first.fields.longitude.value, '121.564');
+assert.equal(second.fields.place.value, 'lienchiang');
+assert.equal(second.fields.offset.value, '8');
+console.log('通過：22 縣市、雙人獨立帶入、手動修改及離島。');

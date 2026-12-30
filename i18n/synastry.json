@@ -56,11 +56,11 @@
     "경도 (동 +, 서 −)"
   ],
   "synastry.coordinates_hint": [
-    "例如台北約 25.03、121.56；請填實際出生地與當時時差（含夏令時間）。",
-    "Taipei is about 25.03, 121.56. Use the actual birthplace and historical UTC offset, including daylight saving.",
-    "台北は約25.03、121.56。実際の出生地と当時の時差（夏時間を含む）を入力してください。",
-    "ไทเปประมาณ 25.03, 121.56 ใช้สถานที่เกิดจริงและเวลาต่าง UTC ในขณะนั้น รวมเวลาออมแสง",
-    "타이베이는 약 25.03, 121.56입니다. 실제 출생지와 당시 시차(서머타임 포함)를 입력하세요."
+    "縣市選單使用行政中心的約略座標，可自行修改；時差請填出生當時的實際時差（含夏令時間）。",
+    "County and city presets use approximate administrative-seat coordinates. Edit them freely; use the actual UTC offset at birth, including daylight saving.",
+    "県・市の選択肢は行政中心地の概算座標です。自由に変更でき、時差は出生時の実際の値（夏時間を含む）を入力してください。",
+    "ตัวเลือกเมืองและเทศมณฑลใช้พิกัดโดยประมาณของศูนย์บริหาร สามารถแก้ไขได้ ระบุเวลาต่าง UTC ตอนเกิดจริง รวมเวลาออมแสง",
+    "시·현 선택은 행정 중심지의 대략적인 좌표를 사용합니다. 자유롭게 수정하고 출생 당시의 실제 UTC 시차(서머타임 포함)를 입력하세요."
   ],
   "synastry.mode": [
     "計算方式",
@@ -502,5 +502,173 @@
     "補完と緊張があり、バランスを見つけることがテーマです。",
     "มีทั้งความเติมเต็มและแรงดึง เป้าหมายคือหาสมดุล",
     "상호 보완과 긴장이 공존하며 균형을 찾는 것이 주제입니다."
+  ],
+  "synastry.place_taipei": [
+    "臺北市",
+    "Taipei City",
+    "台北市",
+    "นครไทเป",
+    "타이베이시"
+  ],
+  "synastry.place_new_taipei": [
+    "新北市",
+    "New Taipei City",
+    "新北市",
+    "นครนิวไทเป",
+    "신베이시"
+  ],
+  "synastry.place_keelung": [
+    "基隆市",
+    "Keelung City",
+    "基隆市",
+    "เมืองจีหลง",
+    "지룽시"
+  ],
+  "synastry.place_taoyuan": [
+    "桃園市",
+    "Taoyuan City",
+    "桃園市",
+    "นครเถาหยวน",
+    "타오위안시"
+  ],
+  "synastry.place_hsinchu_city": [
+    "新竹市",
+    "Hsinchu City",
+    "新竹市",
+    "เมืองซินจู๋",
+    "신주시"
+  ],
+  "synastry.place_hsinchu_county": [
+    "新竹縣",
+    "Hsinchu County",
+    "新竹県",
+    "เทศมณฑลซินจู๋",
+    "신주현"
+  ],
+  "synastry.place_miaoli": [
+    "苗栗縣",
+    "Miaoli County",
+    "苗栗県",
+    "เทศมณฑลเหมียวลี่",
+    "먀오리현"
+  ],
+  "synastry.place_taichung": [
+    "臺中市",
+    "Taichung City",
+    "台中市",
+    "นครไถจง",
+    "타이중시"
+  ],
+  "synastry.place_changhua": [
+    "彰化縣",
+    "Changhua County",
+    "彰化県",
+    "เทศมณฑลจางฮว่า",
+    "장화현"
+  ],
+  "synastry.place_nantou": [
+    "南投縣",
+    "Nantou County",
+    "南投県",
+    "เทศมณฑลหนานโถว",
+    "난터우현"
+  ],
+  "synastry.place_yunlin": [
+    "雲林縣",
+    "Yunlin County",
+    "雲林県",
+    "เทศมณฑลหยุนหลิน",
+    "윈린현"
+  ],
+  "synastry.place_chiayi_city": [
+    "嘉義市",
+    "Chiayi City",
+    "嘉義市",
+    "เมืองเจียอี้",
+    "자이시"
+  ],
+  "synastry.place_chiayi_county": [
+    "嘉義縣",
+    "Chiayi County",
+    "嘉義県",
+    "เทศมณฑลเจียอี้",
+    "자이현"
+  ],
+  "synastry.place_tainan": [
+    "臺南市",
+    "Tainan City",
+    "台南市",
+    "นครไถหนาน",
+    "타이난시"
+  ],
+  "synastry.place_kaohsiung": [
+    "高雄市",
+    "Kaohsiung City",
+    "高雄市",
+    "นครเกาสง",
+    "가오슝시"
+  ],
+  "synastry.place_pingtung": [
+    "屏東縣",
+    "Pingtung County",
+    "屏東県",
+    "เทศมณฑลผิงตง",
+    "핑둥현"
+  ],
+  "synastry.place_yilan": [
+    "宜蘭縣",
+    "Yilan County",
+    "宜蘭県",
+    "เทศมณฑลอี๋หลาน",
+    "이란현"
+  ],
+  "synastry.place_hualien": [
+    "花蓮縣",
+    "Hualien County",
+    "花蓮県",
+    "เทศมณฑลฮวาเหลียน",
+    "화롄현"
+  ],
+  "synastry.place_taitung": [
+    "臺東縣",
+    "Taitung County",
+    "台東県",
+    "เทศมณฑลไถตง",
+    "타이둥현"
+  ],
+  "synastry.place_penghu": [
+    "澎湖縣",
+    "Penghu County",
+    "澎湖県",
+    "เทศมณฑลเผิงหู",
+    "펑후현"
+  ],
+  "synastry.place_kinmen": [
+    "金門縣",
+    "Kinmen County",
+    "金門県",
+    "เทศมณฑลจินเหมิน",
+    "진먼현"
+  ],
+  "synastry.place_lienchiang": [
+    "連江縣",
+    "Lienchiang County",
+    "連江県",
+    "เทศมณฑลเหลียนเจียง",
+    "롄장현"
+  ],
+  "synastry.birthplace": [
+    "出生地（台灣縣市）",
+    "Birthplace (Taiwan county / city)",
+    "出生地（台湾の県・市）",
+    "สถานที่เกิด (เมืองหรือเทศมณฑลในไต้หวัน)",
+    "출생지 (대만 시·현)"
+  ],
+  "synastry.custom_place": [
+    "自行輸入／未指定",
+    "Enter manually / unspecified",
+    "手入力／指定なし",
+    "กรอกเอง / ไม่ระบุ",
+    "직접 입력 / 미지정"
   ]
 }
