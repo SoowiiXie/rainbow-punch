@@ -461,6 +461,7 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
     me = await api();
     if (!me.joined) { pairs = []; forget(); return show('join'); }
     ({ matches: pairs } = await api('/matches'));
+    if (new URLSearchParams(location.search).get('tab') === 'pairs') return show('pairs');
     show('play');
     await deal();
   }

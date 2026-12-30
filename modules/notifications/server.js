@@ -52,7 +52,7 @@ async function notificationCountApi(request, env) {
 }
 
 // 接收者一律取自登入帳號；別人的通知與不存在的通知結果相同。
-async function notificationApi(request, env, url, method, account) {
+async function notificationApi(request, env, url, method, account, website = false) {
   const db = env.DB;
   if (url.pathname === '/api/notifications') {
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
@@ -61,6 +61,15 @@ async function notificationApi(request, env, url, method, account) {
     const { results } = await sql(db, 'SELECT id,type,title,body,target_url,created_at,read_at FROM notifications WHERE account_id=? AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT ?',
       account.id, before && Number(before), before && Number(before), notificationPageSize + 1).all();
     const items = results.slice(0, notificationPageSize);
+    // 站內且有功能權限時才展開中性通知；舊通知也適用。資料庫、推播與 MCP 不變。
+    if (website && items.some(item => item.type === matchNoticeType) && await matchViewer(env, account)) {
+      const language = requestLanguage(request);
+      for (const item of items) if (item.type === matchNoticeType) {
+        item.title = msg('match.notification_title').in(language);
+        item.body = msg('match.open_pairs').in(language);
+        item.target_url = '/match?tab=pairs';
+      }
+    }
     return json({ items, next: results.length > items.length ? items.at(-1).id : null, unread: await unreadCount(db, account.id) });
   }
   requireValue(url.pathname === '/api/notifications/read', 404, msg('common.feature_wasnt_found'));

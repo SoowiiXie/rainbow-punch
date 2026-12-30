@@ -35,7 +35,7 @@ async function api(request, env, url) {
   if (path === '/api/me/avatar') return avatarApi(request, env, method, account);
   if (path === '/api/me' || path.startsWith('/api/me/')) return selfApi(request, env, path, method, account);
   if (path === '/api/fees') return memberFeeApi(request, env, url, method, account);
-  if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account);
+  if (path === '/api/notifications' || path.startsWith('/api/notifications/')) return notificationApi(request, env, url, method, account, true);
   if (path === '/api/push' || path.startsWith('/api/push/')) return pushApi(request, env, path, method, account);
   if (path === '/api/synastry') return synastryApi(request, env, method, account);
   if (path === '/api/match' || path.startsWith('/api/match/')) return matchApi(request, env, path, method, account);

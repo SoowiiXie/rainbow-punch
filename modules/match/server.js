@@ -241,7 +241,7 @@ async function matchSwipe(env, account, viewer, { ref, like }) {
   return { matched: Boolean(person.paired), match: person.paired ? matchContact(person) : null };
 }
 
-// 站內通知與鎖定畫面都只有這一句，不得加入功能名稱、暱稱或「配對」。網址白名單在所有人都下載的腳本裡，所以不加 /match，改回首頁。
+// 儲存的通知及鎖定畫面保持中性。站內通知 API 只對已開放的本人展開功能名稱與配對清單連結。
 // 不寫入模擬隊員的通知。
 async function notifyMatch(env, pair) {
   const { results } = await sql(env.DB, `SELECT id FROM accounts WHERE id IN (?,?) AND member_id NOT GLOB '${matchSynthetic}'`, pair.low_id, pair.high_id).all();

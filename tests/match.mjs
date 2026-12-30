@@ -319,6 +319,17 @@ await join('both', { share_instagram: false });
 assert.ok(!JSON.stringify(await call('left', '/api/match/matches')).includes('ig-both'), '配對後才關閉也立即生效');
 await join('both', { share_instagram: true });
 for (const [who, amount] of [['both', 1], ['rightish', 1], ['left', 2]]) assert.deepEqual(notices(who), Array(amount).fill({ type: 'message.new', title: '你有一則新消息', body: '', target_url: '/home' }), who + ' 每次配對各一則通用通知');
+const matchNotices = async () => (await call('left','/api/notifications')).items.filter(item=>item.type==='message.new');
+assert.equal((await matchNotices()).length,2);
+assert.ok((await matchNotices()).every(item=>item.title==='Grinder 配對成功' && item.body==='看配對清單' && item.target_url==='/match?tab=pairs'));
+const prevCookie=cookies.left;
+cookies.left += '; rp_lang=en';
+assert.ok((await matchNotices()).every(item=>item.title==='New Grinder match'));
+cookies.left=prevCookie;
+mode('off');
+assert.ok((await matchNotices()).every(item=>item.title==='你有一則新消息' && item.target_url==='/home'));
+mode('all');
+
 
 // ---- 拿別人的 ref、不存在的 ref ----
 const gone = await call('left', '/api/match/swipes', 404, { ref: uuidRef, like: true });
