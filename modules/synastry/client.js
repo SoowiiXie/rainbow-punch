@@ -153,12 +153,15 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
   const signOf = point => signs[Math.floor(point.angle / 30)];
   const highlights = data => `<ul class="synastry-big">${['Sun', 'Moon', 'Ascendant'].map(name => data.points.find(point => point.body === name)).filter(Boolean).map(point => `<li>${rpAstroIcons.planet(point.body)}<span>${labels[point.body]}</span><strong>${signOf(point)}${point.uncertainSign ? ' *' : ''}</strong></li>`).join('')}</ul>`;
   const overview = (a, b) => `<section class="synastry-sky">${wheel(a, b)}${b ? `<div class="synastry-two"><div><h2><i class="synastry-dot a"></i>${t('synastry.person_a')}</h2>${highlights(a)}</div><div><h2><i class="synastry-dot b"></i>${t('synastry.person_b')}</h2>${highlights(b)}</div></div>` : highlights(a)}</section>`;
-  function chart(data, title) {
-    return `<section class="admin-card"><h2>${title}</h2>${data.approximate ? '<p>' + t('synastry.approximate') + '</p>' : ''}${data.ascendant === null ? '<p>' + t('synastry.no_houses') + '</p>' : '<p>' + t('synastry.equal_houses') + '</p>'}
-<table><thead><tr><th>${t('synastry.point')}</th><th>${t('synastry.position')}</th><th>${t('synastry.house')}</th></tr></thead><tbody>${data.points.map(p => `<tr><td>${rpAstroIcons.body(p.body, labels[p.body])}</td><td>${position(p.angle)}${p.uncertainSign ? ' *' : ''}</td><td>${p.house ?? '—'}</td></tr>`).join('')}</tbody></table>${data.points.some(p => p.uncertainSign) ? '<small>' + t('synastry.sign_change') + '</small>' : ''}</section>`;
+  const resultPanel = (title, content, folded = false) => folded
+    ? `<details class="admin-card synastry-result-fold"><summary>${title}</summary>${content}</details>`
+    : `<section class="admin-card"><h2>${title}</h2>${content}</section>`;
+  function chart(data, title, folded = false) {
+    return resultPanel(title, `${data.approximate ? '<p>' + t('synastry.approximate') + '</p>' : ''}${data.ascendant === null ? '<p>' + t('synastry.no_houses') + '</p>' : '<p>' + t('synastry.equal_houses') + '</p>'}
+<table><thead><tr><th>${t('synastry.point')}</th><th>${t('synastry.position')}</th><th>${t('synastry.house')}</th></tr></thead><tbody>${data.points.map(p => `<tr><td>${rpAstroIcons.body(p.body, labels[p.body])}</td><td>${position(p.angle)}${p.uncertainSign ? ' *' : ''}</td><td>${p.house ?? '—'}</td></tr>`).join('')}</tbody></table>${data.points.some(p => p.uncertainSign) ? '<small>' + t('synastry.sign_change') + '</small>' : ''}`, folded);
   }
-  function connections(list, title) {
-    return `<section class="admin-card"><h2>${title}</h2>${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => `<li class="kind-${kind}">${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret"><strong>${themes[a]} × ${themes[b]}：</strong><br>${aspects[kind][1]}</div></li>`).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}</section>`;
+  function connections(list, title, folded = false) {
+    return resultPanel(title, `${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => `<li class="kind-${kind}">${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret"><strong>${themes[a]} × ${themes[b]}：</strong><br>${aspects[kind][1]}</div></li>`).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}`, folded);
   }
   root.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -167,7 +170,7 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
       const birth = read('a');
       const a = rpSynastry.calculate(birth);
       const b = mode.value === 'pair' ? rpSynastry.calculate(read('b')) : null;
-      result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects')) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), t('synastry.natal_aspects')) : '');
+      result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects')) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal'), !!b) + connections(rpSynastry.compare(a), (b ? 'A · ' : '') + t('synastry.natal_aspects'), !!b) + (b ? chart(b, t('synastry.person_b'), true) + connections(rpSynastry.compare(b), 'B · ' + t('synastry.natal_aspects'), true) : '');
       result.querySelector?.('.synastry-sky')?.scrollIntoView({ block: 'start' });
       if (!b && remember.checked) {
         if (birth.date !== ownBirthday) { saveStatus.textContent = t('synastry.trial_only'); return; }
