@@ -109,12 +109,56 @@
     return { date: value('date'), time: value('time'), offset: number('offset'), latitude: number('latitude'), longitude: number('longitude') };
   }
   const position = angle => signs[Math.floor(angle / 30)] + ' ' + (Math.floor((angle % 30) * 10) / 10).toFixed(1) + '°';
+  // 星盤圖：有上升點時放在左邊，沒有就從白羊 0° 起算；黃經逆時針增加。雙人時 A 在內圈、B 在外圈。
+  // 顏色寫成 SVG 屬性（CSP 擋行內 style），底色固定深藍，深淺色模式看起來一樣。
+  const kindColors = { 0: '#ffd166', 60: '#5fd4c4', 90: '#ff8a6b', 120: '#5fd4c4', 180: '#ff8a6b' };
+  const elementColors = ['#ff8a6b', '#a5cf7a', '#f3d477', '#7fbdf2']; // 火土風水
+  const glyphs = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+  function wheel(a, b) {
+    const base = a.ascendant ?? 0;
+    const at = (angle, radius) => {
+      const turn = (180 + angle - base) * Math.PI / 180;
+      return [(200 + radius * Math.cos(turn)).toFixed(1), (200 - radius * Math.sin(turn)).toFixed(1)];
+    };
+    const line = (angle, from, to, extra) => { const [x1, y1] = at(angle, from), [x2, y2] = at(angle, to); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`; };
+    const bodies = data => data.points.filter(point => point.body !== 'Ascendant' && point.body !== 'Midheaven');
+    // 靠太近的星體往兩邊推開，指向線仍指在實際度數上。
+    const spread = (points, gap) => {
+      const list = points.map(point => ({ ...point, shown: point.angle })).sort((x, y) => x.angle - y.angle);
+      for (let round = 0; round < 120; round++) for (let index = 0; index < list.length; index++) {
+        const left = list[index], right = list[(index + 1) % list.length];
+        const between = (right.shown - left.shown + 360) % 360;
+        if (between < gap) { const push = (gap - between) / 2; left.shown = (left.shown - push + 360) % 360; right.shown = (right.shown + push) % 360; }
+      }
+      return list;
+    };
+    const ring = (data, radius, size, tickFrom, tickTo, tone) => spread(bodies(data), size / radius * 63).map(point => {
+      const [x, y] = at(point.shown, radius);
+      return `${line(point.angle, tickFrom, tickTo, `stroke="${tone}" stroke-width="2"`)}<g transform="translate(${(x - size / 2).toFixed(1)} ${(y - size / 2).toFixed(1)}) scale(${(size / 32).toFixed(3)})">${rpAstroIcons.planet(point.body)}</g>`;
+    }).join('');
+    const inner = b ? 92 : 112;
+    const aspectLines = rpSynastry.compare(a, b ?? undefined).map(link => {
+      const from = a.points.find(point => point.body === link.a), to = (b ?? a).points.find(point => point.body === link.b);
+      if (!from || !to || !link.kind) return '';
+      const [x1, y1] = at(from.angle, inner), [x2, y2] = at(to.angle, inner);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${kindColors[link.kind]}" stroke-width="1.2" opacity="${(0.85 - link.orb / 14).toFixed(2)}"/>`;
+    }).join('');
+    return `<svg class="synastry-wheel" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+<circle cx="200" cy="200" r="198" fill="#0f1f38"/><circle cx="200" cy="200" r="166" fill="#152a49" stroke="#46618c"/><circle cx="200" cy="200" r="${inner}" fill="#0f1f38" stroke="#46618c"/>
+${glyphs.map((glyph, index) => { const [x, y] = at(index * 30 + 15, 182); return `${line(index * 30, 166, 198, 'stroke="#46618c"')}<text x="${x}" y="${y}" fill="${elementColors[index % 4]}" font-size="20" text-anchor="middle" dominant-baseline="central">${glyph}\uFE0E</text>`; }).join('')}
+${Array.from({ length: 72 }, (_, index) => line(index * 5, 166, index % 2 ? 163 : 160, 'stroke="#46618c"')).join('')}
+${a.ascendant === null ? '' : line(a.ascendant, inner, 166, 'stroke="#5fd4c4" stroke-width="2"') + line(a.ascendant + 180, inner, 166, 'stroke="#46618c"') + line(a.midheaven ?? a.points.find(point => point.body === 'Midheaven')?.angle ?? base, inner, 166, 'stroke="#b4a3ee" stroke-width="2"')}
+${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 166, 156, '#8fd0ff') : ring(a, 138, 28, 166, 154, '#ffd166')}</svg>`;
+  }
+  const signOf = point => signs[Math.floor(point.angle / 30)];
+  const highlights = data => `<ul class="synastry-big">${['Sun', 'Moon', 'Ascendant'].map(name => data.points.find(point => point.body === name)).filter(Boolean).map(point => `<li>${rpAstroIcons.planet(point.body)}<span>${labels[point.body]}</span><strong>${signOf(point)}${point.uncertainSign ? ' *' : ''}</strong></li>`).join('')}</ul>`;
+  const overview = (a, b) => `<section class="synastry-sky">${wheel(a, b)}${b ? `<div class="synastry-two"><div><h2><i class="synastry-dot a"></i>${t('synastry.person_a')}</h2>${highlights(a)}</div><div><h2><i class="synastry-dot b"></i>${t('synastry.person_b')}</h2>${highlights(b)}</div></div>` : highlights(a)}</section>`;
   function chart(data, title) {
     return `<section class="admin-card"><h2>${title}</h2>${data.approximate ? '<p>' + t('synastry.approximate') + '</p>' : ''}${data.ascendant === null ? '<p>' + t('synastry.no_houses') + '</p>' : '<p>' + t('synastry.equal_houses') + '</p>'}
 <table><thead><tr><th>${t('synastry.point')}</th><th>${t('synastry.position')}</th><th>${t('synastry.house')}</th></tr></thead><tbody>${data.points.map(p => `<tr><td>${rpAstroIcons.body(p.body, labels[p.body])}</td><td>${position(p.angle)}${p.uncertainSign ? ' *' : ''}</td><td>${p.house ?? '—'}</td></tr>`).join('')}</tbody></table>${data.points.some(p => p.uncertainSign) ? '<small>' + t('synastry.sign_change') + '</small>' : ''}</section>`;
   }
   function connections(list, title) {
-    return `<section class="admin-card"><h2>${title}</h2>${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => `<li>${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret">${themes[a]} × ${themes[b]}：${aspects[kind][1]}</div></li>`).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}</section>`;
+    return `<section class="admin-card"><h2>${title}</h2>${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => `<li class="kind-${kind}">${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret">${themes[a]} × ${themes[b]}：${aspects[kind][1]}</div></li>`).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}</section>`;
   }
   root.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -123,7 +167,8 @@
       const birth = read('a');
       const a = rpSynastry.calculate(birth);
       const b = mode.value === 'pair' ? rpSynastry.calculate(read('b')) : null;
-      result.innerHTML = (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects')) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), t('synastry.natal_aspects')) : '');
+      result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects')) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), t('synastry.natal_aspects')) : '');
+      result.querySelector?.('.synastry-sky')?.scrollIntoView({ block: 'start' });
       if (!b && remember.checked) {
         if (birth.date !== ownBirthday) { saveStatus.textContent = t('synastry.trial_only'); return; }
         if (!birth.time) { saveStatus.textContent = t('synastry.need_time'); return; }
