@@ -196,11 +196,11 @@ var rpZiwei = (() => {
     const palaceLabel = key => '<span class="ziwei-palace-label">'+rpAstroIcons.ziwei(key)+'<span>'+escape(names[key])+'</span></span>';
     const starHeading = t('synastry.zi_star_reading'), lifeHeading = t('synastry.zi_life_reading');
     const reading = (kind,heading,content) => '<div class="ziwei-reading ziwei-reading-'+kind+'">'+rpAstroIcons.ziwei(kind)+'<div><strong>'+escape(heading)+'</strong><p>'+escape(content)+'</p></div></div>';
-    const chart = (c,title) => {
+    const chart = (c,title,fold=false) => {
       const board = '<div class="ziwei-grid">'+c.palaces.map(p=>'<div class="ziwei-cell ziwei-p'+p.index+(p.key==='soul'?' ziwei-soul':'')+'"><small>'+escape(p.branch)+'</small><strong>'+palaceLabel(p.key)+(p.body?' · '+t('synastry.zi_body'):'')+'</strong><span>'+mainStars(p)+'</span></div>').join('')+'<div class="ziwei-center"><strong>'+title+'</strong><span>'+escape(c.element)+'</span><small>'+escape(c.lunar)+' · '+escape(c.time)+'</small></div></div>';
       const natal = p => reading('stars',starHeading,areas[p.key])+'<p>'+describe(major(c,p.key))+'</p>'+c.stars.filter(s=>s.palace===p.key&&mutations[s.mutagen]).map(s=>'<p><strong>'+starLabel(s)+'</strong> · '+escape(themes[s.id]||'')+'<br>'+escape(natalNote(s.mutagen,areas[p.key]))+'</p>').join('');
       const list = '<div class="ziwei-details">'+c.palaces.map(p=>'<details class="ziwei-palace"'+(p.key==='soul'?' open':'')+'><summary><h3>'+palaceLabel(p.key)+' · '+escape(p.branch)+'</h3><span>'+mainStars(p,true)+'</span></summary>'+natal(p)+'<small>'+[...p.minor,...p.misc].map(fullStar).join(' · ')+'</small></details>').join('')+'</div>';
-      return '<section class="admin-card ziwei-chart"><h2>'+title+'</h2>'+board+'</section>'+details(title+' · '+t('synastry.zi_details'),list);
+      return (fold ? details(title,board) : '<section class="admin-card ziwei-chart"><h2>'+title+'</h2>'+board+'</section>')+details(title+' · '+t('synastry.zi_details'),list);
     };
     if (!b && !matchResult) return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+chart(a,t('synastry.natal'));
     const {topics,ab,ba}=matchResult || compare(a,b);
@@ -237,10 +237,10 @@ var rpZiwei = (() => {
     const paired = topics.map(x=>'<article class="ziwei-comparison"><div class="ziwei-pair-heading">'+personPalace(x.left,labelA,x.a)+'<span class="ziwei-pair-cross" aria-hidden="true">×</span>'+personPalace(x.right,labelB,x.b)+'</div><p class="ziwei-context">'+escape(meanings[x.key])+'</p>'+pairInterpretations(x)+(x.shared.length?'<small>'+t('synastry.zi_shared')+' '+x.shared.map(starLabel).join(' · ')+'</small>':'')+'</article>').join('');
     const incoming = (rows,from,to) => rows.map(row=>'<details class="ziwei-advice-group ziwei-incoming-group"><summary><span class="ziwei-incoming-heading">'+rpAstroIcons.ziwei(row.palace)+'<span><strong>'+starMark+escape(matchResult ? localized[row.star] : row.star)+' · '+mutations[row.kind][0]+' → '+escape(names[row.palace])+'</strong><span class="ziwei-incoming-theme">'+escape(themes[row.id||row.star]||'')+'</span></span></span>'+chevron+'</summary><div class="ziwei-group-body">'+reading('stars',starHeading,pairNote(row.kind,areas[row.palace],from,to))+reading('life',lifeHeading,examples[row.palace])+'</div></details>').join('');
     // Embedded results already have a collapsible parent; use plain content without an admin card.
-    const comparisonSection = matchResult ? (title,content) => '<section class="match-astro-section"><h4>'+title+'</h4>'+content+'</section>' : details;
+    const comparisonSection = matchResult ? (title,content) => '<section class="match-astro-section"><h4>'+title+'</h4>'+content+'</section>' : (title,content) => '<section class="admin-card ziwei-comparison-section"><h2>'+title+'</h2>'+content+'</section>';
     const direction = (from,to) => t('synastry.zi_mutual')+'<span class="ziwei-direction">('+escape(from)+' → '+escape(to)+')</span>';
     const sections=comparisonSection(t('synastry.zi_pair'),paired)+comparisonSection(direction(labelA,labelB),incoming(ab,labelA,labelB))+comparisonSection(direction(labelB,labelA),incoming(ba,labelB,labelA));
-    return matchResult ? sections : '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+sections+chart(a,t('synastry.person_a'))+chart(b,t('synastry.person_b'));
+    return matchResult ? sections : '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+sections+chart(a,t('synastry.person_a'),true)+chart(b,t('synastry.person_b'),true);
   }
   return {calculate,compare,major,render,cache,validCache,fromCache,renderMatch:(result,t,labels)=>render(null,null,t,result,labels)};
 })();

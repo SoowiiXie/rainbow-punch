@@ -295,14 +295,24 @@ second.fields.gender.value = 'male';
 await form.listeners.submit({ preventDefault() {} });
 assert.match(result.innerHTML, /class="ziwei-grid"/);
 assert.equal((result.innerHTML.match(/class="ziwei-grid"/g)||[]).length,2);
-assertFolded('synastry.zi_pair');
-assertFolded('synastry.zi_mutual<span class="ziwei-direction">(A → B)</span>');
-assertFolded('synastry.zi_mutual<span class="ziwei-direction">(B → A)</span>');
+// 紫微合盤的比較區直接呈現，僅收合個別解讀和 A/B 本人星盤。
+for (const title of ['synastry.zi_pair','synastry.zi_mutual<span class="ziwei-direction">(A → B)</span>','synastry.zi_mutual<span class="ziwei-direction">(B → A)</span>']) {
+  assert.ok(result.innerHTML.includes('<section class="admin-card ziwei-comparison-section"><h2>'+title+'</h2>'));
+  assert.ok(!result.innerHTML.includes('<details class="admin-card synastry-result-fold"><summary>'+title+'</summary>'));
+}
+for (const title of ['synastry.person_a','synastry.person_b']) {
+  assertFolded(title);
+  assertFolded(title+' · synastry.zi_details');
+  assert.ok(result.innerHTML.includes('<details class="admin-card synastry-result-fold"><summary>'+title+'</summary><div class="ziwei-grid">'));
+}
+assert.equal((result.innerHTML.match(/<details class="ziwei-advice-group ziwei-incoming-group"><summary>/g)||[]).length,8);
+assert.doesNotMatch(result.innerHTML,/<details class="ziwei-advice-group"[^>]*\bopen\b/);
 assert.equal(requests.length, requestCount);
 mode.value = 'single';
 mode.listeners.change();
 await form.listeners.submit({ preventDefault() {} });
 assert.equal((result.innerHTML.match(/class="ziwei-grid"/g)||[]).length,1);
+assert.match(result.innerHTML,/<section class="admin-card ziwei-chart"><h2>synastry.natal<\/h2><div class="ziwei-grid">/);
 assert.equal(requests.length, requestCount);
 console.log('通過：紫微選擇、出生資料檢查、同性合盤、單人及不儲存試算。');
 

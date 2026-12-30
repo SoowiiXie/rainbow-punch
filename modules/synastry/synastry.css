@@ -66,6 +66,9 @@
 .ziwei-mutation{display:inline-block;padding:.04rem .2rem;border-radius:4px;font-weight:700;background:#218d7c22;color:inherit}.ziwei-mut-D{background:#e2603f22}
 .ziwei-comparison{border-top:1px solid var(--line);padding:.8rem 0}.ziwei-comparison h3{margin:.1rem 0 .5rem;font-size:1rem}.ziwei-comparison p{margin:.4rem 0;line-height:1.55}.ziwei-comparison small{color:var(--muted)}
 
+/* 合盤比較直接顯示，僅其內的解讀項目收合。 */
+#synastry-app .ziwei-comparison-section>h2{font-size:1.05rem;font-weight:750;margin:0 0 .8rem;line-height:1.5}
+
 /* 星曜明細一宮一列，點開才看解讀。 */
 .ziwei-palace{border-top:1px solid var(--line)}
 .ziwei-palace>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.15rem .6rem;min-height:52px;padding:.55rem 0;list-style:none;cursor:pointer}
