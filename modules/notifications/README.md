@@ -147,7 +147,7 @@ async function feeScheduledNotices(db, window) {
 | `notice.published` | 新增或編輯公告時勾選發送，通知看得到該公告的人 | modules/notices/server.js |
 | `feedback.received` | 收到新意見，只通知負責意見信箱的人，不含內容與姓名 | modules/feedback/server.js |
 | `member.registered` | 有人註冊完成，只通知超級管理員；點通知直接打開那個帳號加權限（阿水 12/28） | auth/registration.js |
-| `message.new` | Grinder 配對成立；站內本人顯示配對成功並連至清單，其他通道維持中性，見 [match](../match/README.md) | modules/match/server.js |
+| `message.new` | Ginder 配對成立；站內本人顯示配對成功並連至清單，其他通道維持中性，見 [match](../match/README.md) | modules/match/server.js |
 | `fee.registered` | 繳費由未登記變成已登記（本人或財務）；更換證明、財務更正不通知 | modules/fees/server.js |
 | `push.test` | 使用者在通知面板按「傳送測試通知」，只通知本人 | modules/notifications/push-test.js |
 

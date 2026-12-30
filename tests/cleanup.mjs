@@ -90,7 +90,7 @@ db.exec(`INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at,proof_ke
   INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,viewer_scope) VALUES ('${uuid(90)}','正式公告','內容','其他','2026-01-01',0,1,'t','boss','t','boss','member');
   INSERT INTO race_events(id,name,created_at,updated_at) VALUES ('${uuid(70)}','正式賽事','t','t');
   INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES ('${uuid(71)}','${uuid(70)}','real-alice','t','t')`);
-const joinGrinder = async (person, photo) => {
+const joinGinder = async (person, photo) => {
   await person.call('/api/match/profile', { consent: true }, 'PUT');
   await person.call('/api/match/photo', formOf({ file: png(photo) }));
 };
@@ -99,7 +99,7 @@ const recordChart = async person => {
   await person.call('/api/synastry', { consent: true, date: birthday, time: '10:17', offset: 8, latitude: 25.038, longitude: 121.564, angles: [280, 15, 290, 55, 90, 120, 320, 310, 300, 250, 30, 210] }, 'PUT');
 };
 await recordChart(alice);
-await joinGrinder(alice, 'a.png'); await joinGrinder(bob, 'b.png');
+await joinGinder(alice, 'a.png'); await joinGinder(bob, 'b.png');
 await alice.call('/api/match/cards'); await bob.call('/api/match/cards'); // 建立真人的卡片
 const route = (date, label, extra = {}) => ({ date, label, started_at: date + 'T00:00:00Z', points: Array.from({ length: 41 }, (_, index) => [Number((25 + index * 0.00027).toFixed(5)), 121.5, index * 10]), ...extra });
 const { id: tagId } = await boss.call('/api/admin/member-tags', { name: '正式公開 A' });
@@ -164,9 +164,9 @@ await boss.call('/api/admin/races/' + syn('race', 1) + '/links', { member_id: sy
 db.exec(`INSERT INTO race_fields(id,race_id,label,field_type,created_at,updated_at) VALUES ('f1','${syn('race', 1)}','舊欄位','text','t','t');
   INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('v1','${syn('entry', 1001)}','f1','x','t','t');
   INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('ra','${syn('entry', 1001)}','f1','race-attachments/old/x.pdf','x.pdf','application/pdf',1,'x','t','t')`);
-// Grinder：互相有興趣，並有人隱藏
+// Ginder：互相有興趣，並有人隱藏
 await recordChart(one);
-await joinGrinder(one, 'c.png'); await joinGrinder(two, 'd.png');
+await joinGinder(one, 'c.png'); await joinGinder(two, 'd.png');
 const swipe = async (person, target) => { await person.call('/api/match/cards'); return person.call('/api/match/swipes', { ref: row('SELECT ref FROM match_people WHERE account_id=?', target).ref, like: true }); };
 await swipe(alice, syn('account', 2)); await swipe(two, uuid(2));
 await swipe(alice, uuid(3));

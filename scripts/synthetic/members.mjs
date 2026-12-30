@@ -182,7 +182,7 @@ const pattern = kind => glob(kind).slice(6, -1);
 const itemPatterns = () => Object.fromEntries(['fee', 'activity', 'race', 'category', 'season', 'day'].map(kind => [kind, pattern(kind)]));
 
 // 合成項目連同計費規則、應收與相關紀錄全部移除（clearItems）；合成隊員在其他項目的紀錄也移除。真實隊員、帳號與正式項目的紀錄不動。
-// 帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派、Grinder）由外鍵 CASCADE 清除。
+// 帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派、Ginder）由外鍵 CASCADE 清除。
 // 外鍵是 SET NULL 的要在刪帳號與隊員之前清：刪完就認不出是誰的。新增資料表時 tests/cleanup.mjs 會檢查有沒有漏。
 export function cleanupSql() {
   return [
@@ -206,7 +206,7 @@ export function cleanupSql() {
 // 急用：立即停用所有合成幹部並登出。資料保留，之後仍可 cleanup；重跑 seed 不會重新啟用。
 export const disableStaffSql = () => `DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nDELETE FROM push_subscriptions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nUPDATE accounts SET active=0,auth_version=auth_version+1,version=version+1 WHERE id ${glob('account')} AND role<>'member' AND active=1;\n`;
 
-// 清除前要先從 R2 刪除的檔案：照片（含已刪除、待刪除與舊賽事附件）、繳款證明、活動封面、Grinder 照片。重複刪除沒有副作用。
+// 清除前要先從 R2 刪除的檔案：照片（含已刪除、待刪除與舊賽事附件）、繳款證明、活動封面、Ginder 照片。重複刪除沒有副作用。
 // D1 一次最多合併 5 段 SELECT，所以分兩組。
 export const objectsSql = `SELECT object_key FROM (SELECT object_key FROM member_race_attachments WHERE ${removable('member_id')} UNION ALL SELECT object_key FROM race_file_deletions WHERE ${removable('member_id')} UNION ALL SELECT object_key FROM race_attachments WHERE entry_id IN (SELECT id FROM race_entries WHERE race_id ${glob('race')} OR (${removable('member_id')}))) UNION SELECT object_key FROM (SELECT proof_key AS object_key FROM fee_entries WHERE proof_key IS NOT NULL AND (fee_id IN ${demoFees(itemPatterns())} OR (${removable('member_id')})) UNION ALL SELECT cover_key FROM activities WHERE cover_key IS NOT NULL AND id ${glob('activity')} UNION ALL SELECT object_key FROM match_photos WHERE account_id ${glob('account')});`;
 
@@ -245,7 +245,7 @@ export function previewSql() {
     count('需注意：真實隊員在合成練習日的出席（會清除）', `practice_attendance WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
     count('需注意：合成隊員在其他練習日的出席（會清除）', `practice_attendance WHERE practice_day_id NOT ${glob('day')} AND member_id ${glob('member')}`),
     count('需注意：真實隊員填寫合成練習日（意願會清除）', `practice_intentions WHERE practice_day_id ${glob('day')} AND member_id NOT ${glob('member')}`),
-    count('划船路線', `row_routes WHERE uploaded_by_account_id ${glob('account')}`), count('Grinder 加入', `match_profiles WHERE account_id ${glob('account')}`), count('具名意見', `feedback WHERE ${syntheticFeedback}`),
+    count('划船路線', `row_routes WHERE uploaded_by_account_id ${glob('account')}`), count('Ginder 加入', `match_profiles WHERE account_id ${glob('account')}`), count('具名意見', `feedback WHERE ${syntheticFeedback}`),
     count('需注意：真實隊員對合成隊員的有興趣與配對（會清除）', `match_swipes WHERE account_id NOT ${glob('account')} AND target_id ${glob('account')}`),
   ];
   return 'SELECT ' + items.join(',') + ';\n';

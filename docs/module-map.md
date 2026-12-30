@@ -22,8 +22,8 @@
 | 站內通知、排程通知、背景推播與 PWA | [notifications](../modules/notifications/README.md) | 全站頁首鈴鐺、/api/notifications、/api/push、/sw.js、/manifest.webmanifest、/central（自動通知） | tests/notifications.mjs、tests/push.mjs、tests/schedule.mjs |
 | 即時事件 WebSocket | [realtime](../modules/realtime/README.md) | /ws | tests/notifications.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/audit.mjs、tests/river.mjs |
-| 配對 Grinder | [match](../modules/match/README.md) | /match、/api/match | tests/match.mjs |
-| 迷阿論命 | [synastry](../modules/synastry/README.md) | /synastry、/api/synastry、個人選單、Grinder 配對 | tests/synastry.mjs、tests/match.mjs |
+| 配對 Ginder | [match](../modules/match/README.md) | /match、/api/match | tests/match.mjs |
+| 迷阿論命 | [synastry](../modules/synastry/README.md) | /synastry、/api/synastry、個人選單、Ginder 配對 | tests/synastry.mjs、tests/match.mjs |
 | 划船路線 | [routes](../modules/routes/README.md) | /routes、/api/routes | tests/routes.mjs、tests/routes-view.mjs |
 | 意見信箱 | [feedback](../modules/feedback/README.md) | /feedback、/api/feedback、/central | tests/feedback.mjs |
 | 友好店家 | [friendly-shops](../modules/friendly-shops/README.md) | /friendly-shops、/api/friendly-shops、個人選單、MCP | tests/beta-data.mjs、tests/connect.mjs、tests/permissions.mjs |

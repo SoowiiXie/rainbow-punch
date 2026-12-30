@@ -30,7 +30,7 @@
 - **活動與賽事**：報名、收費、賽務資料填一次每場帶出、報名前檢查缺件。
 - **繳費**：應繳、登記、證明與對帳。網站不經手金流。
 - **公告與通知**：公告、行事曆、推播、LINE Bot「歐噴槳」。
-- **隊內小工具**：Grinder 趣味交友、抽早餐、划船路線與里程、河道影像與天氣、意見信箱。
+- **隊內小工具**：Ginder 趣味交友、抽早餐、划船路線與里程、河道影像與天氣、意見信箱。
 - **連接 AI**：幹部用自己的 Claude、ChatGPT 或 Muse 查詢與處理隊務，只有本人的權限，修改記在本人名下。
 - **五種語言**：繁中、英、日、泰、韓。預設跟隨手機系統，也可以自己選。公告與活動由 AI 翻譯，幹部可以修正。繁中以外的介面還沒經母語者全面校對。
 - **深色模式**：可跟隨手機系統，或自己開關。
@@ -127,6 +127,7 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 - **Events and races:** sign-ups, plus a check for missing race documents.
 - **Payments:** members see what they owe and report transfers; officers reconcile them. The app does not process payments.
 - **Staying informed:** calendar, announcements, notifications and a LINE bot. (LINE is the main messaging app in Taiwan.)
+- **Ginder:** a lighthearted member-matching feature for eligible team members.
 - **Language and dark mode:** both can follow the phone's settings, or be set by hand.
 
 ### How AI is used

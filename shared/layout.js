@@ -83,7 +83,7 @@ function accountMenu(path, viewer, t, theme) {
   // 固定選單已有的頁面，個人選單不重複列（site.css，幹部後台沒有固定選單時仍列出）。
   const inBar = memberBarItems.map(([url]) => url);
   const link = (href, label, current) => `<a href="${href}"${inBar.includes(href) ? ' data-in-bar' : ''}${current ? ' aria-current="page"' : ''}>${navIcons[href] ?? ''}${label}</a>`;
-  // 不是隊務的功能收在「小工具」，點了才展開；正在看其中一頁時先展開。Grinder 由 match/client.js 補在 LINE Bot 後面。
+  // 不是隊務的功能收在「小工具」，點了才展開；正在看其中一頁時先展開。Ginder 由 match/client.js 補在 LINE Bot 後面。
   const extras = `<details class="account-extras" name="account-group"${['/river', '/breakfast', '/friendly-shops', '/routes', '/synastry'].includes(path) ? ' open' : ''}><summary>${extrasIcon}${t('common.extras')}</summary><div>${link('/river', t('common.river_cams'), path === '/river')}<a href="${lineBotUrl}" target="_blank" rel="noopener noreferrer">${lineBotIcon}LINE Bot</a>${link('/synastry', t('synastry.title'), path === '/synastry')}${link('/breakfast', t('breakfast.title'), path === '/breakfast')}${link('/friendly-shops', t('friendlyshops.title'), path === '/friendly-shops')}${link('/routes', t('routes.title'), path === '/routes')}</div></details>`;
   return `<details class="account-menu" data-account-menu${viewerAttribute(viewer, 'member')}><summary aria-label="${t('common.account_menu')}"><span class="account-avatar" data-account-initial aria-hidden="true">${navIcons['/members']}</span><span class="account-name" data-account-name></span></summary>
 <div class="account-panel">${routes.filter(route => route.viewer === 'member').sort((a, b) => Number(b.url === '/members') - Number(a.url === '/members')).map(({ url, nav }) => link(url, t(nav), url === path)).join('')}

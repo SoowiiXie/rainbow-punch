@@ -120,17 +120,17 @@ for (const who of ['left', 'captain']) {
   assert.deepEqual(await Promise.all(['/home', '/official', '/members', '/api/session', '/api/me/home'].map(path => call(who, path))), pages[who], '選單、頁面與登入資料完全沒變');
 }
 assert.deepEqual(await call('boss', '/api/notifications/count').then(({ match, ...rest }) => [match, Object.keys(rest)]), [true, statusKeys]);
-assert.match(await call('boss', '/match'), /src="\/match\.js"[\s\S]*<h1>Grinder<\/h1>/);
+assert.match(await call('boss', '/match'), /src="\/match\.js"[\s\S]*<h1>Ginder<\/h1>/);
 assert.match(await call('boss', '/match.js'), /i18nLoad\([\s\S]*match-app/);
 await call('boss', '/match.css');
-assert.match((await call('boss', '/api/synastry')).notice, /Grinder/);
+assert.match((await call('boss', '/api/synastry')).notice, /Ginder/);
 assert.equal((await call('left', '/api/synastry')).notice, undefined);
 await call(null, '/api/synastry', 401);
-assert.doesNotMatch(await call('left', '/synastry.js'), /Grinder|配對/);
+assert.doesNotMatch(await call('left', '/synastry.js'), /Ginder|配對/);
 
 // 所有人都能下載的檔案不得出現功能名稱、網址或文字代號。
 for (const path of ['/i18n/zh-TW/front.js', '/i18n/en/front.js', '/i18n/zh-TW/admin.js', '/navigation.js', '/notifications.js', '/members.js', '/home.js', '/admin.js', '/site.css', '/sw.js', '/official', '/home'])
-  assert.doesNotMatch(await call('left', path), /Grinder|左右為男|Left or Right|\/match\b|match\.(?:title|coming)|match-page|配對/, path);
+  assert.doesNotMatch(await call('left', path), /Ginder|左右為男|Left or Right|\/match\b|match\.(?:title|coming)|match-page|配對/, path);
 
 // ---- 指定帳號：只發模擬隊員與指定帳號 ----
 const cards = async who => (await call(who, '/api/match/cards')).cards;
@@ -368,10 +368,10 @@ await join('both', { share_instagram: true });
 for (const [who, amount] of [['both', 1], ['rightish', 1], ['left', 2]]) assert.deepEqual(notices(who), Array(amount).fill({ type: 'message.new', title: '你有一則新消息', body: '', target_url: '/home' }), who + ' 每次配對各一則通用通知');
 const matchNotices = async () => (await call('left','/api/notifications')).items.filter(item=>item.type==='message.new');
 assert.equal((await matchNotices()).length,2);
-assert.ok((await matchNotices()).every(item=>item.title==='Grinder 配對成功' && item.body==='看配對清單' && item.target_url==='/match?tab=pairs'));
+assert.ok((await matchNotices()).every(item=>item.title==='Ginder 配對成功' && item.body==='看配對清單' && item.target_url==='/match?tab=pairs'));
 const prevCookie=cookies.left;
 cookies.left += '; rp_lang=en';
-assert.ok((await matchNotices()).every(item=>item.title==='New Grinder match'));
+assert.ok((await matchNotices()).every(item=>item.title==='New Ginder match'));
 cookies.left=prevCookie;
 mode('off');
 assert.ok((await matchNotices()).every(item=>item.title==='你有一則新消息' && item.target_url==='/home'));
@@ -577,7 +577,7 @@ assert.equal((await call('left', '/api/match/matches')).matches.length, 1, '資�
 
 // ---- 後台、操作紀錄、匯出、MCP ----
 assert.equal(count("audit_log WHERE action LIKE '%match%' OR detail LIKE '%match%' OR target LIKE '%match%'"), 0, '不寫操作紀錄');
-for (const path of ['/api/admin/export', '/api/admin/accounts', '/api/admin/audit', '/api/admin/member-profiles']) assert.doesNotMatch(JSON.stringify(await call('captain', path)), /match_|"match|Grinder|左右為男|message\.new/, path);
+for (const path of ['/api/admin/export', '/api/admin/accounts', '/api/admin/audit', '/api/admin/member-profiles']) assert.doesNotMatch(JSON.stringify(await call('captain', path)), /match_|"match|Ginder|左右為男|message\.new/, path);
 for (const file of readdirSync(new URL('modules/', root), { recursive: true }).filter(name => name.endsWith('.js') && !name.startsWith('match/')).map(name => 'modules/' + name).concat('mcp/server.js', 'mcp/schema.js'))
   assert.doesNotMatch(readFileSync(new URL(file, root), 'utf8'), /match_(?:people|profiles|swipes|pairs|hidden|photos|access|settings)/, file + ' 不得讀取配對資料');
 assert.ok(logs.every(line => !names.some(name => line.includes(id(name)) || line.includes(refOf(name) ?? '不存在'))), '錯誤紀錄不含帳號與 ref');

@@ -23,7 +23,7 @@
 |---|---|---|
 | 註冊必填與選填 | 後端檢查 | `auth/registration.js` 的 `registerRequired` |
 | 誰看得到 | 依功能權限 | [權限說明](permissions.md) |
-| 體重 | 全隊隊員可見（排船公布快照、Grinder 基本卡）；幹部依職務另可查看 | `modules/dispatch/published.js`、`modules/match/server.js` |
+| 體重 | 全隊隊員可見（排船公布快照、Ginder 基本卡）；幹部依職務另可查看 | `modules/dispatch/published.js`、`modules/match/server.js` |
 | 緊急聯絡人、電話、生日、證號、地址、照片與證件 | 全體幹部可查看；修改限賽務與超管 | `modules/members/profiles.js` |
 | 誰還沒繳費 | 全體幹部唯讀；繳款方式、末五碼與證明限財務 | `modules/fees/server.js` 的 `feeStatus()` |
 | 附件 | 私人 R2，沒有公開網址，下載前驗權 | `modules/members/attachments.js` |
@@ -36,7 +36,7 @@
 
 1. 把決定寫進 `i18n/privacy.json`（五種語言）。
 2. `modules/members/privacy-notice.js` 換成新的版本代號（用日期）。
-3. `wrangler.jsonc` 的 `RP_PRIVACY_NOTICE` 填入相同代號，並加進 `modules/match/server.js` 的 `matchPrivacyVersions`（漏了 Grinder 會退回指定帳號）。`RP_REGISTRATION` 選擇 `invite`（只限持有效註冊連結或認領連結者，目前設定）或 `open`（所有人）；推送後自動部署。
+3. `wrangler.jsonc` 的 `RP_PRIVACY_NOTICE` 填入相同代號，並加進 `modules/match/server.js` 的 `matchPrivacyVersions`（漏了 Ginder 會退回指定帳號）。`RP_REGISTRATION` 選擇 `invite`（只限持有效註冊連結或認領連結者，目前設定）或 `open`（所有人）；推送後自動部署。
 4. 指定隊員：超管先建立主檔，再到隊員資料產生**認領連結**私下傳給本人。`invite` 時沒有連結的人無法註冊；認領連結會接上既有主檔，全隊註冊連結則新增主檔。
 5. 用全隊註冊連結（或 `open`）時，每次註冊都會新增一筆隊員主檔；已先建好主檔的人請用認領連結，避免重複。
 
