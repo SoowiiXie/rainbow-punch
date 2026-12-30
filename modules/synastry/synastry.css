@@ -1,6 +1,8 @@
 #synastry-app form, #synastry-app fieldset { display: grid; gap: 12px; min-width: 0; }
 #synastry-app label { display: grid; gap: 5px; }
 #synastry-app input, #synastry-app select { width: 100%; min-width: 0; }
+.synastry-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: end; }
+.synastry-options > label { min-width: 0; }
 .synastry-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; }
 #synastry-app [data-result] { display: grid; gap: 16px; margin-top: 20px; }
 .synastry-aspects { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }

@@ -73,7 +73,7 @@ console.log('通過：紫微十二宮、十四主星、生年四化、跨語一�
 const first = person(), second = person();
 const mode = element('single'), system = element('western'), ziHint = element(), form = element(), result = element(), record = element(), remember = element(), note = element(), saveStatus = element();
 let saved = null; const requests = [];
-const fetch = async (path, options) => { requests.push([path, options.method]); if (options.method === 'PUT') { const body = JSON.parse(options.body); saved = { time: body.time, offset: body.offset, latitude: body.latitude, longitude: body.longitude }; } else if (options.method === 'DELETE') saved = null; return { ok: true, json: async () => ({ birthday: '2000-01-01', profile: saved }) }; };
+const fetch = async (path, options) => { requests.push([path, options.method]); if (options.method === 'PUT') { const body = JSON.parse(options.body); saved = { time: body.time, offset: body.offset, latitude: body.latitude, longitude: body.longitude, gender: body.gender ?? saved?.gender ?? null }; } else if (options.method === 'DELETE') saved = null; return { ok: true, json: async () => ({ birthday: '2000-01-01', profile: saved }) }; };
 const root = { innerHTML: '', querySelectorAll: () => [first, second], querySelector(selector) {
   return { '[data-mode]': mode, '[data-system]': system, '[data-ziwei-hint]': ziHint, '[data-person="a"]': first, '[data-person="b"]': second, '[data-result]': result, '[data-record]': record, '[data-remember]': remember, '[data-match-note]': note, '[data-save-status]': saveStatus, form }[selector];
 } };
@@ -191,3 +191,33 @@ await form.listeners.submit({ preventDefault() {} });
 assert.equal((result.innerHTML.match(/class="ziwei-grid"/g)||[]).length,1);
 assert.equal(requests.length, requestCount);
 console.log('通過：紫微選擇、出生資料檢查、同性合盤、單人及不儲存試算。');
+
+// 性別跟本人出生資料一起保存及帶回；換生日或雙人試算不得覆蓋。
+first.fields.date.value = '2000-01-01';
+remember.checked = true;
+await form.listeners.submit({ preventDefault() {} });
+assert.equal(saved.gender, 'male');
+first.fields.gender.value = '';
+system.value = 'western';
+vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(first.fields.gender.value, 'male');
+assert.equal(remember.checked, true);
+assert.match(root.innerHTML, /class="synastry-options"[^]*data-system[^]*data-mode[^]*<\/div><p data-ziwei-hint/);
+await form.listeners.submit({ preventDefault() {} });
+assert.equal(saved.gender, 'male');
+system.value = 'ziwei';
+system.listeners.change();
+first.fields.date.value = '2001-01-01';
+first.fields.gender.value = 'female';
+await form.listeners.submit({ preventDefault() {} });
+assert.equal(saved.gender, 'male');
+assert.equal(saveStatus.textContent, 'synastry.trial_only');
+first.fields.date.value = '2000-01-01';
+remember.checked = false;
+await remember.listeners.change();
+assert.equal(saved.gender, 'male');
+await form.listeners.submit({ preventDefault() {} });
+assert.equal(saved, null);
+assert.equal(first.fields.gender.value, 'female');
+console.log('通過：排盤性別儲存、重新載入、西洋切換、其他生日試算及取消清除。');

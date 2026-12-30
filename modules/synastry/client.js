@@ -39,7 +39,7 @@
 <details><summary>${t('synastry.coordinates')}</summary><div class="synastry-fields">
 <label>${t('synastry.latitude')}<input data-field="latitude" type="number" min="-89.99" max="89.99" step="any" placeholder="25.03"></label>
 <label>${t('synastry.longitude')}<input data-field="longitude" type="number" min="-180" max="180" step="any" placeholder="121.56"></label></div><small>${t('synastry.coordinates_hint')}</small></details></fieldset>`;
-  root.innerHTML = `<form><label>${t('synastry.zi_system')}<select data-system><option value="western">${t('synastry.zi_western')}</option><option value="ziwei">${t('synastry.zi_title')}</option></select></label><p data-ziwei-hint hidden>${t('synastry.zi_input_hint')}</p><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p>${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
+  root.innerHTML = `<form><div class="synastry-options"><label>${t('synastry.zi_system')}<select data-system><option value="western">${t('synastry.zi_western')}</option><option value="ziwei">${t('synastry.zi_title')}</option></select></label><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label></div><p data-ziwei-hint hidden>${t('synastry.zi_input_hint')}</p><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p>${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
   for (const group of root.querySelectorAll('[data-person]')) {
     const field = key => group.querySelector('[data-field="' + key + '"]');
     const place = field('place'), latitude = field('latitude'), longitude = field('longitude');
@@ -96,6 +96,7 @@
       if (savedProfile) {
         remember.checked = true;
         firstField('time').value = savedProfile.time;
+        firstField('gender').value = savedProfile.gender ?? '';
         firstField('offset').value = String(savedProfile.offset);
         firstField('latitude').value = savedProfile.latitude ?? '';
         firstField('longitude').value = savedProfile.longitude ?? '';
@@ -115,7 +116,7 @@
     const group = root.querySelector('[data-person="' + person + '"]');
     const value = field => group.querySelector('[data-field="' + field + '"]').value;
     const number = field => value(field) === '' ? NaN : Number(value(field));
-    return { date: value('date'), time: value('time'), offset: number('offset'), latitude: number('latitude'), longitude: number('longitude') };
+    return { date: value('date'), time: value('time'), offset: number('offset'), latitude: number('latitude'), longitude: number('longitude'), gender: value('gender') || null };
   }
   const position = angle => signs[Math.floor(angle / 30)] + ' ' + (Math.floor((angle % 30) * 10) / 10).toFixed(1) + '°';
   // 星盤圖：有上升點時放在左邊，沒有就從白羊 0° 起算；黃經逆時針增加。雙人時 A 在內圈、B 在外圈。
@@ -178,8 +179,7 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
       const ziwei = system.value === 'ziwei';
       const personB = mode.value === 'pair' ? read('b') : null;
       if (ziwei) {
-        const input = (person,data) => ({...data,gender:root.querySelector('[data-person="'+person+'"]').querySelector('[data-field="gender"]').value});
-        const zA = input('a',birth), zB = personB && input('b',personB);
+        const zA = birth, zB = personB;
         if (!zA.time || !zA.gender || (zB && (!zB.time || !zB.gender))) {
           result.textContent = t('synastry.zi_missing');
           return;
