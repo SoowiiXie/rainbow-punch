@@ -95,6 +95,7 @@ assert.equal(saved.time, '12:00');
 assert.equal(saved.latitude, 25.1);
 assert.match(result.innerHTML, /class="astro-planet"/);
 assert.match(result.innerHTML, /class="astro-angle"/);
+assert.match(result.innerHTML, /class="astro-interpret"><strong>[^<]+：<\/strong><br>[^<]+<\/div>/);
 const iconContext = vm.createContext({});
 vm.runInContext(load('icons.js'), iconContext);
 const icons = vm.runInContext('rpAstroIcons', iconContext);

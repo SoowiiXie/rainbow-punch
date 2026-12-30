@@ -114,7 +114,7 @@
     const { aspects, houses, reverseHouses } = person.synastry;
     const houseList = (list, title) => list.length ? `<h4>${title}</h4><ul class="astro-house-list">${list.map(({ body, house }) => `<li>${rpAstroIcons.body(body,astroLabels[body])} · ${t('synastry.house')} ${house}</li>`).join('')}</ul>` : '';
     return `<details class="match-box match-astro"${open ? ' open' : ''}><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p>
-      ${aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],astroLabels[a],astroLabels[b],orb)}<p class="astro-interpret">${astroThemes[a]} × ${astroThemes[b]} · ${astroMeanings[kind]}</p></li>`).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`}
+      ${aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],astroLabels[a],astroLabels[b],orb)}<p class="astro-interpret"><strong>${astroThemes[a]} × ${astroThemes[b]}：</strong><br>${astroMeanings[kind]}</p></li>`).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`}
       ${houseList(houses, t('match.synastry_my_houses'))}${houseList(reverseHouses, t('match.synastry_their_houses'))}</details>`;
   }
   const toggle = (name, title, note, checked) => `<label class="match-switch"><b>${title}${note ? `<span>${note}</span>` : ''}</b><input type="checkbox" name="${name}"${checked ? ' checked' : ''}></label>`;
