@@ -33,6 +33,7 @@
   "match.hide_text": ["你們以後都不會看到對方，再看一次跳過的人時也一樣。他不會收到通知。", "You won't see each other again, even when you see skipped people again. They won't be notified.", "今後はお互いに表示されません。スキップした人をもう一度見るときも同じです。相手に通知は届きません。", "ทั้งสองฝ่ายจะไม่เห็นกันอีก แม้จะดูคนที่ข้ามไปอีกครั้ง อีกฝ่ายจะไม่ได้รับแจ้งเตือน", "앞으로 서로 보이지 않으며, 건너뛴 사람을 다시 볼 때도 마찬가지입니다. 상대에게 알림은 가지 않습니다."],
   "match.hide_title": ["不想看到{name}？", "Stop seeing {name}?", "{name}さんを表示しませんか？", "ไม่ต้องการเห็น {name} อีกใช่ไหม", "{name}님을 그만 볼까요?"],
   "match.hint": ["左右滑，或按下面的按鈕", "Swipe left or right, or use the buttons below", "左右にスワイプ、または下のボタンで選べます", "ปัดซ้ายขวา หรือกดปุ่มด้านล่าง", "좌우로 밀거나 아래 버튼을 누르세요"],
+  "match.join_synastry": ["雙方若都在「迷阿論命」記錄出生資料，配對成功後就能查看合盤結果。","If both of you save your birth details in Astro Readings, you can view your synastry results after matching.","双方が「星占い・命盤」で出生情報を保存していれば、マッチ成立後に相性鑑定の結果を確認できます。","หากทั้งคู่บันทึกข้อมูลเกิดใน อ่านดวงชะตา เมื่อจับคู่สำเร็จก็สามารถดูผลดวงคู่ได้","두 사람 모두 ‘별자리 운세’에 출생 정보를 기록하면 매칭 후 궁합 결과를 확인할 수 있습니다."],
   "match.join_first": ["你還沒有加入。", "You haven't joined yet.", "まだ参加していません。", "คุณยังไม่ได้เข้าร่วม", "아직 참여하지 않았습니다."],
   "match.keep_swiping": ["繼續滑", "Keep swiping", "続ける", "ปัดต่อ", "계속 넘기기"],
   "match.like": ["有興趣", "Interested", "気になる", "สนใจ", "관심 있음"],

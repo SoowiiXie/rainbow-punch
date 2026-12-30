@@ -148,7 +148,7 @@
       const enter = !me.eligible ? `<p class="match-note">${{ nickname: t('match.need_nickname'), birthday: t('match.need_birthday'), age: t('match.need_adult') }[me.reason] ?? t('match.need_member')}</p>${['nickname', 'birthday'].includes(me.reason) ? `<a class="match-main" href="/members">${t('match.open_profile')}</a>` : ''}`
         : `<div class="match-stack"><button type="button" class="match-main" data-do="join">${t('match.start')}</button><p class="match-small">${t('match.start_agree')}</p></div>`;
       return `<section class="match-join"><div class="match-hero">${boat(t('match.boat'))}</div><div class="match-wrap"><h2>${t('match.hero')}</h2>
-<div class="match-how"><p><strong>${t('match.swipe_left')}</strong>${t('match.swipe_left_text')}</p><p><strong>${t('match.swipe_right')}</strong>${t('match.swipe_right_text')}</p><p><strong>${t('match.mutual')}</strong>${t('match.mutual_text')}</p></div>
+<div class="match-how"><p><strong>${t('match.swipe_left')}</strong>${t('match.swipe_left_text')}</p><p><strong>${t('match.swipe_right')}</strong>${t('match.swipe_right_text')}</p><p><strong>${t('match.mutual')}</strong>${t('match.mutual_text')}<br>${t('match.join_synastry')}</p></div>
 <div><h3>${t('match.see_title')}</h3><dl>${see.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl><p class="match-small">${t('match.who_sees')}</p></div>
 ${enter}
 ${me.eligible ? `<div class="match-box"><h3>${t('match.basic_card')}</h3><p class="match-small">${me.show_weight ? t('match.basic_card_text') : t('match.basic_card_text_no_weight')}</p>${toggle('closed', t('match.hide_card'), me.visible ? '' : t('match.card_hidden'), !me.visible)}</div>` : ''}</div></section>`;
