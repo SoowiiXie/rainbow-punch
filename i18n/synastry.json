@@ -1,10 +1,10 @@
 {
   "synastry.title": [
-    "迷阿合盤",
-    "Astro Match",
-    "星占い相性診断",
-    "ดูดวงสมพงษ์",
-    "별자리 궁합"
+    "迷阿論命",
+    "Astro Readings",
+    "星占い・命盤",
+    "อ่านดวงชะตา",
+    "별자리 운세"
   ],
   "synastry.intro": [
     "純娛樂。試算在瀏覽器即時完成，只有自願勾選記錄才會儲存本人的出生資料。",
@@ -266,11 +266,11 @@
     "중천"
   ],
   "synastry.self": [
-    "自我認同",
-    "Identity",
-    "自己認識",
-    "ตัวตน",
-    "자아"
+    "自我認同與自信",
+    "identity and confidence",
+    "自分らしさと自信",
+    "ตัวตนและความมั่นใจ",
+    "정체성과 자신감"
   ],
   "synastry.emotions": [
     "情緒與安全感",
@@ -287,11 +287,11 @@
     "사고와 소통"
   ],
   "synastry.affection": [
-    "愛與審美",
-    "Affection and taste",
-    "愛情と美意識",
-    "ความรักและรสนิยม",
-    "애정과 취향"
+    "表達喜歡與親密需求",
+    "affection and intimacy needs",
+    "好意の伝え方と親密さへの欲求",
+    "การแสดงความชอบและความใกล้ชิด",
+    "애정 표현과 친밀감 욕구"
   ],
   "synastry.action": [
     "行動與慾望",
@@ -329,11 +329,11 @@
     "상상력과 이상"
   ],
   "synastry.change": [
-    "深層轉化",
-    "Transformation",
-    "深い変容",
-    "การเปลี่ยนแปลงลึกซึ้ง",
-    "깊은 변화"
+    "面對改變與掌控感",
+    "change and sense of control",
+    "変化への対応と主導感",
+    "การรับมือความเปลี่ยนแปลงและความรู้สึกควบคุม",
+    "변화에 대응하는 방식과 통제감"
   ],
   "synastry.expression": [
     "外在表現",
@@ -343,11 +343,11 @@
     "외적 표현"
   ],
   "synastry.ambition": [
-    "方向與抱負",
-    "Direction and ambition",
-    "方向性と抱負",
-    "ทิศทางและความมุ่งมั่น",
-    "방향과 포부"
+    "工作目標與人生方向",
+    "career goals and life direction",
+    "仕事の目標と人生の方向",
+    "เป้าหมายการงานและทิศทางชีวิต",
+    "직업 목표와 삶의 방향"
   ],
   "synastry.aries": [
     "牡羊",
@@ -469,39 +469,39 @@
     "충 180°"
   ],
   "synastry.merge": [
-    "兩個主題彼此強化，可能融合，也可能放大差異。",
-    "These themes amplify each other, blending together or intensifying differences.",
-    "二つのテーマが強め合い、融合したり違いが大きくなったりします。",
-    "สองเรื่องเสริมกัน อาจกลมกลืนหรือขยายความแตกต่าง",
-    "두 주제가 서로 강해져 조화를 이루거나 차이가 커질 수 있습니다."
+    "{a}與{b}容易互相放大，可能一拍即合，也可能太過強烈。相處時留意彼此是否需要一點空間。",
+    "{a} and {b} may amplify each other: strong chemistry or intensity. Give each other room.",
+    "「{a}」と「{b}」が互いに強まりやすく、意気投合する一方で強すぎることも。互いの余裕を大切に。",
+    "{a} และ {b} อาจส่งเสริมกันอย่างแรง ทั้งเข้ากันได้หรือเข้มข้นเกินไป ควรให้พื้นที่กัน",
+    "{a}와 {b}가 서로 강해져 잘 맞거나 지나치게 강렬할 수 있습니다. 서로에게 여유를 주세요."
   ],
   "synastry.opportunity": [
-    "容易找到合作機會，但仍需主動經營。",
-    "Opportunities for cooperation, with conscious effort needed.",
-    "協力の機会を見つけやすいものの、主体的な努力も必要です。",
-    "มีโอกาสร่วมมือ แต่ยังต้องใส่ใจลงมือ",
-    "협력 기회를 찾기 쉽지만 적극적인 노력이 필요합니다."
+    "{a}與{b}有合作的空間。不妨主動安排一次共同活動，看看能不能互相幫上忙。",
+    "{a} and {b} offer room to cooperate. Try a shared activity and see how you can help each other.",
+    "「{a}」と「{b}」は協力の余地があります。一緒に何かをして助け合えるか試してみましょう。",
+    "{a} และ {b} มีโอกาสร่วมมือ ลองทำกิจกรรมด้วยกันและดูว่าจะช่วยกันได้อย่างไร",
+    "{a}와 {b}는 협력할 여지가 있습니다. 함께 활동하며 서로 도울 방법을 찾아보세요."
   ],
   "synastry.friction": [
-    "容易遇到摩擦，是練習溝通與調整的主題。",
-    "Potential friction; an invitation to communicate and adjust.",
-    "摩擦が生じやすく、対話と調整のテーマになります。",
-    "อาจเกิดความขัดแย้ง เป็นโอกาสฝึกสื่อสารและปรับตัว",
-    "마찰이 생길 수 있어 소통과 조율을 연습할 주제입니다."
+    "{a}與{b}可能互相卡住；一方的習慣可能讓另一方不舒服。先說出各自的需求，再討論怎麼調整。",
+    "{a} and {b} may clash; one person’s habits can frustrate the other. Share needs before negotiating changes.",
+    "「{a}」と「{b}」がぶつかり、相手の習慣が気になることも。まず互いの希望を伝えて調整しましょう。",
+    "{a} และ {b} อาจขัดกัน นิสัยของฝ่ายหนึ่งอาจทำให้อีกฝ่ายไม่สบายใจ บอกความต้องการก่อนปรับตัว",
+    "{a}와 {b}가 충돌해 상대의 습관이 불편할 수 있습니다. 서로의 필요부터 말하고 조율하세요."
   ],
   "synastry.ease": [
-    "主題之間較自然流動，可能互相支持。",
-    "The themes flow naturally and may support each other.",
-    "テーマが自然に調和し、互いに支え合う可能性があります。",
-    "เรื่องทั้งสองไหลลื่นและอาจสนับสนุนกัน",
-    "두 주제가 자연스럽게 어울리고 서로 지지할 수 있습니다."
+    "{a}與{b}比較容易自然配合，可能不用太多解釋就能理解對方。也別忘了把感謝說出口。",
+    "{a} and {b} may fit naturally, with less need to explain yourselves. Remember to express appreciation.",
+    "「{a}」と「{b}」は自然にかみ合い、説明が少なくても理解し合えるかもしれません。感謝も伝えましょう。",
+    "{a} และ {b} อาจเข้ากันได้โดยธรรมชาติ ไม่ต้องอธิบายมากก็เข้าใจกัน อย่าลืมบอกความขอบคุณ",
+    "{a}와 {b}가 자연스럽게 맞아 설명 없이도 이해할 수 있습니다. 감사도 표현해 보세요."
   ],
   "synastry.balance": [
-    "存在互補與拉扯，重點是找到彼此的平衡。",
-    "Complementarity and tension; finding a balance is the theme.",
-    "補完と緊張があり、バランスを見つけることがテーマです。",
-    "มีทั้งความเติมเต็มและแรงดึง เป้าหมายคือหาสมดุล",
-    "상호 보완과 긴장이 공존하며 균형을 찾는 것이 주제입니다."
+    "{a}與{b}像兩端的拉力，可能互補，也可能各有堅持。不要急著分對錯，試試輪流配合。",
+    "{a} and {b} may complement each other or pull in opposite directions. Try taking turns rather than deciding who is right.",
+    "「{a}」と「{b}」は補い合うことも引っ張り合うことも。正しさを争うより、交互に相手に合わせてみましょう。",
+    "{a} และ {b} อาจเติมเต็มหรือดึงกันคนละทาง ลองผลัดกันปรับแทนการตัดสินว่าใครถูก",
+    "{a}와 {b}는 보완하거나 서로 다른 방향으로 끌 수 있습니다. 옳고 그름보다 번갈아 맞춰 보세요."
   ],
   "synastry.place_taipei": [
     "臺北市",
@@ -910,11 +910,11 @@
     "두 사람의 궁 비교"
   ],
   "synastry.zi_mutual": [
-    "生年四化互入",
-    "Birth-year transformations",
-    "生年四化の相互作用",
-    "การแปรดาวสี่ประการระหว่างดวง",
-    "생년사화 상호 작용"
+    "四化互入（彼此可能影響的生活領域）",
+    "Four transformations (areas of mutual influence)",
+    "四化の相互作用（影響し合う生活領域）",
+    "อิทธิพลสี่แปรผัน (ด้านชีวิตที่อาจส่งผลต่อกัน)",
+    "사화의 상호 작용(서로 영향을 줄 수 있는 생활 영역)"
   ],
   "synastry.zi_borrowed": [
     "借對宮主星",
@@ -1001,32 +1001,32 @@
     "화기"
   ],
   "synastry.zi_lu_note": [
-    "此宮位象徵容易感受到資源、好感或支持的主題。",
-    "This palace symbolises themes of resources, goodwill or support.",
-    "資源、好意、支援を感じやすい主題です。",
-    "เรือนนี้สื่อถึงทรัพยากร ความชอบ หรือการสนับสนุน",
-    "이 궁은 자원, 호감, 지원의 주제를 상징합니다."
+    "在「{area}」這方面，可能比較願意投入時間、給自己資源，也容易從中獲得滿足。",
+    "You may enjoy investing time and resources in {area}, finding satisfaction there.",
+    "「{area}」に時間や力を注ぐことに喜びを感じやすいかもしれません。",
+    "คุณอาจเต็มใจทุ่มเวลาและทรัพยากรให้กับ{area} และรู้สึกพอใจจากสิ่งนั้น",
+    "{area}에 시간과 자원을 쓰며 만족을 느낄 수 있습니다."
   ],
   "synastry.zi_quan_note": [
-    "此宮位象徵主動性、責任及協調主導權的主題。",
-    "This palace symbolises initiative, responsibility and negotiating agency.",
-    "主体性、責任、主導権の調整を象徴します。",
-    "เรือนนี้สื่อถึงการริเริ่ม ความรับผิดชอบ และการประสานอำนาจ",
-    "이 궁은 주도성, 책임, 주도권 조율의 주제를 상징합니다."
+    "在「{area}」這方面，可能想自己掌握進度、承擔責任；也要留意是否給自己太多壓力。",
+    "You may want control and responsibility in {area}; notice when you put too much pressure on yourself.",
+    "「{area}」では自分で進めたり責任を負ったりしやすく、自分への負担にも注意しましょう。",
+    "คุณอาจอยากควบคุมความคืบหน้าและรับผิดชอบเรื่อง{area} ระวังอย่ากดดันตัวเองมากเกินไป",
+    "{area}에서 주도권과 책임을 맡고 싶을 수 있으니 자신에게 과한 부담을 주지 않도록 합니다."
   ],
   "synastry.zi_ke_note": [
-    "此宮位象徵理解、認同及學習交流的主題。",
-    "This palace symbolises understanding, recognition and learning together.",
-    "理解、承認、学び合いを象徴します。",
-    "เรือนนี้สื่อถึงความเข้าใจ การยอมรับ และการเรียนรู้ร่วมกัน",
-    "이 궁은 이해, 인정, 함께 배우는 주제를 상징합니다."
+    "在「{area}」這方面，可能願意學習、整理經驗，或透過分享獲得肯定。",
+    "You may enjoy learning, organizing experience or sharing ideas about {area}.",
+    "「{area}」について学んだり経験を整理して共有したりすることが励みになりそうです。",
+    "คุณอาจชอบเรียนรู้ รวบรวมประสบการณ์ หรือแบ่งปันความคิดเรื่อง{area}",
+    "{area}에 대해 배우고 경험을 정리하거나 나누며 보람을 느낄 수 있습니다."
   ],
   "synastry.zi_ji_note": [
-    "此宮位象徵牽掛、摩擦或需要耐心溝通的主題。",
-    "This palace symbolises concern, friction or a need for patient communication.",
-    "気がかり、摩擦、丁寧な対話の必要性を象徴します。",
-    "เรือนนี้สื่อถึงความกังวล ความขัดแย้ง หรือการสื่อสารอย่างอดทน",
-    "이 궁은 염려, 마찰, 인내심 있는 소통의 주제를 상징합니다."
+    "在「{area}」這方面，可能特別在意結果；遇到不如預期時，不妨先休息再調整。",
+    "You may be especially invested in {area}; if things do not go as hoped, pause and reassess.",
+    "「{area}」の結果が気になりやすいかもしれません。期待と違う時は一息ついて見直しましょう。",
+    "คุณอาจใส่ใจกับผลลัพธ์เรื่อง{area} เป็นพิเศษ หากไม่เป็นตามหวัง ลองพักแล้วค่อยปรับใหม่",
+    "{area}의 결과에 특히 마음을 쓸 수 있습니다. 기대와 다를 때는 잠시 쉬고 다시 살펴보세요."
   ],
   "synastry.zi_emperor": [
     "領導與統整",
@@ -1251,5 +1251,271 @@
     "右弼",
     "右弼",
     "우필"
+  ],
+  "synastry.zi_area_soul": [
+    "做決定與表達自己",
+    "individual choices and self-expression",
+    "自分の意思決定や自己表現",
+    "การตัดสินใจและการแสดงตัวตน",
+    "자기 결정과 표현"
+  ],
+  "synastry.zi_area_parents": [
+    "與長輩相處、照顧家人",
+    "getting along with elders and caring for family",
+    "目上の人との関係や家族の世話",
+    "การเข้ากับผู้ใหญ่และดูแลครอบครัว",
+    "어른들과의 관계 및 가족 돌봄"
+  ],
+  "synastry.zi_area_spirit": [
+    "放鬆、獨處與情緒充電",
+    "relaxation, alone time and emotional recovery",
+    "休息や一人の時間、心の充電",
+    "การพักผ่อน เวลาอยู่คนเดียว และเติมพลังใจ",
+    "휴식, 혼자만의 시간과 정서적 회복"
+  ],
+  "synastry.zi_area_property": [
+    "住家安排、家事與生活習慣",
+    "home arrangements, chores and habits",
+    "住まいや家事、生活習慣",
+    "การจัดบ้าน งานบ้าน และกิจวัตร",
+    "주거 환경, 집안일과 생활 습관"
+  ],
+  "synastry.zi_area_career": [
+    "工作選擇、目標與未來規劃",
+    "career choices, goals and future plans",
+    "仕事の選択や目標、将来設計",
+    "การเลือกงาน เป้าหมาย และแผนอนาคต",
+    "직업 선택, 목표 및 미래 계획"
+  ],
+  "synastry.zi_area_friends": [
+    "交朋友、團體活動與社交邀約",
+    "friendships, group activities and social invitations",
+    "友人関係やグループ活動、交流の誘い",
+    "มิตรภาพ กิจกรรมกลุ่ม และการชวนพบปะ",
+    "친구 관계, 단체 활동과 교류"
+  ],
+  "synastry.zi_area_surface": [
+    "一起外出、旅行與適應新環境",
+    "outings, travel and new environments",
+    "外出や旅行、新しい環境への適応",
+    "การออกไปข้างนอก การเดินทาง และปรับตัวกับสิ่งใหม่",
+    "외출, 여행과 새로운 환경 적응"
+  ],
+  "synastry.zi_area_health": [
+    "作息、休息與日常照顧",
+    "daily routines, rest and everyday care",
+    "生活リズムや休息、日常の気遣い",
+    "กิจวัตร การพักผ่อน และการดูแลในชีวิตประจำวัน",
+    "생활 리듬, 휴식과 일상적 돌봄"
+  ],
+  "synastry.zi_area_wealth": [
+    "花錢、存錢與分配預算",
+    "spending, saving and budgeting",
+    "支出や貯蓄、予算配分",
+    "การใช้เงิน การออม และจัดสรรงบประมาณ",
+    "소비, 저축과 예산 배분"
+  ],
+  "synastry.zi_area_children": [
+    "照顧晚輩、創作與共同計畫",
+    "caring for younger people, creativity and shared projects",
+    "年下の人の世話や創作、共同の計画",
+    "การดูแลคนรุ่นน้อง การสร้างสรรค์ และโครงการร่วมกัน",
+    "아랫세대 돌봄, 창작과 공동 계획"
+  ],
+  "synastry.zi_area_spouse": [
+    "親密相處、承諾與伴侶期待",
+    "intimacy, commitment and relationship expectations",
+    "親密な関係や約束、相手への期待",
+    "ความใกล้ชิด คำมั่น และความคาดหวังในความสัมพันธ์",
+    "친밀감, 약속과 관계에 대한 기대"
+  ],
+  "synastry.zi_area_siblings": [
+    "兄弟姊妹或親近同輩的互動",
+    "relationships with siblings or close peers",
+    "きょうだいや親しい同世代との関係",
+    "ความสัมพันธ์กับพี่น้องหรือคนสนิทวัยใกล้กัน",
+    "형제자매나 가까운 또래와의 관계"
+  ],
+  "synastry.zi_pair_lu": [
+    "{from} 可能在 {to} 的「{area}」方面給予支持，例如主動幫忙、分享資源或鼓勵對方。",
+    "{from} may support {to} in {area}, by offering help, sharing resources or encouragement.",
+    "{from}は{to}の「{area}」を手伝ったり、力を貸したり、励ましたりするかもしれません。",
+    "{from} อาจสนับสนุน {to} ในเรื่อง{area} ด้วยการช่วยเหลือ แบ่งปันทรัพยากร หรือให้กำลังใจ",
+    "{from}는 {to}의 {area}에 도움을 주거나 자원을 나누고 격려할 수 있습니다."
+  ],
+  "synastry.zi_pair_quan": [
+    "{from} 可能想帶領 {to} 處理「{area}」，例如主動提議或安排進度；記得讓 {to} 自己決定。",
+    "{from} may take the lead in {to}’s {area}, suggesting plans or setting the pace; leave space for {to} to decide.",
+    "{from}は{to}の「{area}」で提案や段取りを主導しやすいかもしれません。{to}自身の選択も尊重しましょう。",
+    "{from} อาจอยากนำ {to} ในเรื่อง{area} เช่น เสนอแผนหรือกำหนดจังหวะ แต่ควรให้ {to} ตัดสินใจเองด้วย",
+    "{from}는 {to}의 {area}에서 계획을 제안하거나 진행을 이끌 수 있습니다. {to}가 직접 결정할 여지를 남겨 주세요."
+  ],
+  "synastry.zi_pair_ke": [
+    "{from} 可能在 {to} 的「{area}」方面提供想法、經驗或肯定，適合互相學習與交換意見。",
+    "{from} may offer ideas, experience or reassurance about {to}’s {area}; a chance to learn from each other.",
+    "{from}は{to}の「{area}」に考えや経験、励ましを提供し、お互いに学ぶきっかけになるかもしれません。",
+    "{from} อาจให้แนวคิด ประสบการณ์ หรือคำยืนยันแก่ {to} ในเรื่อง{area} เป็นโอกาสเรียนรู้ซึ่งกันและกัน",
+    "{from}는 {to}의 {area}에 생각과 경험을 나누거나 인정해 주며 서로 배울 수 있습니다."
+  ],
+  "synastry.zi_pair_ji": [
+    "{from} 可能特別在意 {to} 的「{area}」，彼此期待不同時容易有誤會；先問對方需要什麼，不要替對方作決定。",
+    "{from} may be particularly concerned about {to}’s {area}; different expectations can cause misunderstandings. Ask what {to} needs instead of deciding for them.",
+    "{from}は{to}の「{area}」を気にかけやすく、期待の違いで誤解が生じることも。{to}の望みを先に聞きましょう。",
+    "{from} อาจใส่ใจเรื่อง{area} ของ {to} เป็นพิเศษ ความคาดหวังต่างกันอาจทำให้เข้าใจผิด ควรถาม {to} ก่อนตัดสินใจแทน",
+    "{from}는 {to}의 {area}에 유독 신경 쓸 수 있습니다. 기대가 다르면 오해가 생길 수 있으니 {to}가 원하는 것을 먼저 물어보세요."
+  ],
+  "synastry.zi_scholar": [
+    "整理資訊、學習與文字表達",
+    "organizing information, learning and writing",
+    "情報整理、学び、文章表現",
+    "จัดข้อมูล เรียนรู้ และเขียน",
+    "정보 정리, 학습과 글쓰기"
+  ],
+  "synastry.zi_artist": [
+    "感受細節、創意與情感表達",
+    "noticing details, creativity and emotional expression",
+    "細部への感性、創造性、感情表現",
+    "ใส่ใจรายละเอียด ความคิดสร้างสรรค์ และสื่ออารมณ์",
+    "세부 감각, 창의성과 감정 표현"
+  ],
+  "synastry.zi_officer": [
+    "主動協助、分擔工作",
+    "offering help and sharing tasks",
+    "自発的な協力と分担",
+    "ช่วยเหลือและแบ่งเบางาน",
+    "먼저 돕고 일을 나눔"
+  ],
+  "synastry.zi_helper": [
+    "陪伴支持、協調關係",
+    "companionship and coordinating relationships",
+    "寄り添いと関係調整",
+    "อยู่เคียงข้างและประสานความสัมพันธ์",
+    "곁에서 돕고 관계 조율"
+  ],
+  "synastry.natal_merge": [
+    "你可能會把{a}與{b}一起表現出來；當其中一項變強時，另一項也容易跟著放大。",
+    "You may express {a} and {b} together; when one intensifies, so can the other.",
+    "「{a}」と「{b}」を同時に表す傾向があり、一方が強まるともう一方も強まるかもしれません。",
+    "คุณอาจแสดง{a} และ {b} พร้อมกัน เมื่ออย่างหนึ่งเด่นขึ้น อีกอย่างอาจเด่นตาม",
+    "{a}와 {b}를 함께 표현할 수 있으며 하나가 강해지면 다른 하나도 강해질 수 있습니다."
+  ],
+  "synastry.natal_opportunity": [
+    "{a}與{b}可以互相幫忙；有意識地練習其中一項，可能讓另一項也更順手。",
+    "{a} and {b} may support each other; practicing one can make the other easier.",
+    "「{a}」と「{b}」は助け合えます。一方を意識して練習すると他方も扱いやすくなるかもしれません。",
+    "{a} และ {b} อาจช่วยกันได้ การฝึกอย่างหนึ่งอาจทำให้อีกอย่างง่ายขึ้น",
+    "{a}와 {b}는 서로 도움이 될 수 있습니다. 하나를 연습하면 다른 하나도 쉬워질 수 있습니다."
+  ],
+  "synastry.natal_friction": [
+    "你可能在{a}與{b}之間感到矛盾；遇到卡關時，先想想此刻真正需要的是哪一項。",
+    "You may feel tension between {a} and {b}; when stuck, ask which need matters most right now.",
+    "「{a}」と「{b}」の間で葛藤することも。行き詰まったら今どちらが必要か考えてみましょう。",
+    "คุณอาจรู้สึกขัดแย้งระหว่าง{a} และ {b} เมื่อติดขัด ลองถามว่าตอนนี้ต้องการสิ่งใดมากกว่า",
+    "{a}와 {b} 사이에서 갈등할 수 있습니다. 막힐 때는 지금 무엇이 더 필요한지 생각해 보세요."
+  ],
+  "synastry.natal_ease": [
+    "{a}與{b}可能自然配合，平時不一定察覺這項優勢。不妨在擅長的事情上多加運用。",
+    "{a} and {b} may work naturally together, an ease you barely notice. Try using it in things you do well.",
+    "「{a}」と「{b}」は自然にかみ合うかもしれません。普段気付かない強みを得意なことに生かしましょう。",
+    "{a} และ {b} อาจเข้ากันตามธรรมชาติจนคุณไม่ทันสังเกต ลองนำจุดแข็งนี้ไปใช้กับสิ่งที่ถนัด",
+    "{a}와 {b}가 자연스럽게 맞아 평소에는 장점을 놓칠 수 있습니다. 잘하는 일에 활용해 보세요."
+  ],
+  "synastry.natal_balance": [
+    "你可能在{a}與{b}之間來回拉扯；不必二選一，試著在不同情境給兩者各自的位置。",
+    "You may swing between {a} and {b}. Give each a place in different situations instead of choosing only one.",
+    "「{a}」と「{b}」の間で揺れることも。二者択一ではなく、場面に応じて両方を大切にしましょう。",
+    "คุณอาจสลับไปมาระหว่าง{a} และ {b} ไม่ต้องเลือกอย่างเดียว ลองให้แต่ละอย่างมีพื้นที่ตามสถานการณ์",
+    "{a}와 {b} 사이에서 갈팡질팡할 수 있습니다. 하나만 고르기보다 상황별로 각각의 역할을 주세요."
+  ],
+  "synastry.pair_names": [
+    "A：{a}　B：{b}",
+    "A: {a} · B: {b}",
+    "A：{a}　B：{b}",
+    "A: {a} · B: {b}",
+    "A: {a} · B: {b}"
+  ],
+  "synastry.zi_example_soul": [
+    "例如，遇到選擇時先聽彼此想法。",
+    "For example, hear each other out before making a choice.",
+    "例えば、選択の前に互いの考えを聞いてみましょう。",
+    "เช่น ฟังความคิดกันก่อนตัดสินใจ",
+    "예를 들어 선택하기 전에 서로의 생각을 들어 보세요."
+  ],
+  "synastry.zi_example_parents": [
+    "例如，討論看望家人及照顧長輩的安排。",
+    "For example, discuss family visits and caring for elders.",
+    "例えば、家族への訪問や目上の人の世話の予定を話しましょう。",
+    "เช่น คุยเรื่องเยี่ยมครอบครัวและดูแลผู้ใหญ่",
+    "예를 들어 가족 방문과 어른 돌봄 일정을 의논하세요."
+  ],
+  "synastry.zi_example_spirit": [
+    "例如，聊聊下班後想獨處還是一起放鬆。",
+    "For example, talk about wanting alone time or relaxing together after work.",
+    "例えば、仕事の後に一人で休むか一緒に過ごすか話しましょう。",
+    "เช่น คุยว่าหลังเลิกงานอยากอยู่คนเดียวหรือพักด้วยกัน",
+    "예를 들어 퇴근 후 혼자 쉴지 함께 쉴지 이야기하세요."
+  ],
+  "synastry.zi_example_property": [
+    "例如，先協調家事分工和對住家整潔的期待。",
+    "For example, agree on chores and expectations for tidiness.",
+    "例えば、家事の分担や家の片付けへの期待をすり合わせましょう。",
+    "เช่น ตกลงเรื่องแบ่งงานบ้านและความเรียบร้อย",
+    "예를 들어 집안일 분담과 청결에 대한 기대를 맞춰 보세요."
+  ],
+  "synastry.zi_example_career": [
+    "例如，先問對方是否想聽工作建議，再分享自己的經驗。",
+    "For example, ask whether career advice is wanted before sharing experience.",
+    "例えば、仕事の助言が欲しいか確認してから経験を共有しましょう。",
+    "เช่น ถามก่อนว่าอยากได้คำแนะนำเรื่องงานไหม แล้วค่อยเล่าประสบการณ์",
+    "예를 들어 업무 조언을 원하는지 먼저 물은 뒤 경험을 나누세요."
+  ],
+  "synastry.zi_example_friends": [
+    "例如，聚會邀約先確認彼此意願，也容許各自交朋友。",
+    "For example, check before making social plans and allow separate friendships.",
+    "例えば、交流の誘いは意向を確認し、別々の友人関係も尊重しましょう。",
+    "เช่น ถามความสมัครใจก่อนนัดสังสรรค์ และให้ต่างคนมีเพื่อนได้",
+    "예를 들어 모임 전 의사를 확인하고 각자의 친구 관계를 존중하세요."
+  ],
+  "synastry.zi_example_surface": [
+    "例如，旅行前一起確認行程、交通與自由活動時間。",
+    "For example, agree on the itinerary, transport and free time before traveling.",
+    "例えば、旅行前に日程、交通手段、自由時間を確認しましょう。",
+    "เช่น ตกลงแผนเที่ยว การเดินทาง และเวลาว่างก่อนออกเดินทาง",
+    "예를 들어 여행 전에 일정, 교통과 자유 시간을 확인하세요."
+  ],
+  "synastry.zi_example_health": [
+    "例如，確認彼此需要的休息時間和日常照顧方式。",
+    "For example, ask about rest time and preferred everyday care.",
+    "例えば、必要な休息時間や気遣いの仕方を確認しましょう。",
+    "เช่น ถามเรื่องเวลาพักและการดูแลในชีวิตประจำวันที่ต้องการ",
+    "예를 들어 필요한 휴식 시간과 원하는 일상 돌봄 방식을 물어보세요."
+  ],
+  "synastry.zi_example_wealth": [
+    "例如，約定聚餐或旅行的預算，以及各自負擔多少。",
+    "For example, agree on a meal or travel budget and how to split it.",
+    "例えば、食事や旅行の予算と費用分担を決めましょう。",
+    "เช่น ตกลงงบอาหารหรือเที่ยวและวิธีหารค่าใช้จ่าย",
+    "예를 들어 식사나 여행 예산과 분담액을 정하세요."
+  ],
+  "synastry.zi_example_children": [
+    "例如，先分配共同計畫的工作與時間，不要假設對方一定願意。",
+    "For example, divide project tasks and time without assuming agreement.",
+    "例えば、共同の計画の作業と時間を分け、相手の同意を当然と思わないように。",
+    "เช่น แบ่งงานและเวลาของโครงการร่วมกันโดยไม่คิดว่าอีกฝ่ายต้องยอม",
+    "예를 들어 공동 계획의 작업과 시간을 나누되 상대의 동의를 당연하게 여기지 마세요."
+  ],
+  "synastry.zi_example_spouse": [
+    "例如，聊聊怎樣的陪伴、承諾和私人空間會讓彼此安心。",
+    "For example, discuss what companionship, commitment and personal space mean to each of you.",
+    "例えば、どんな寄り添い方、約束、一人の時間に安心するか話しましょう。",
+    "เช่น คุยว่าการอยู่เคียงข้าง คำมั่น และพื้นที่ส่วนตัวแบบใดทำให้สบายใจ",
+    "예를 들어 어떤 동행, 약속, 개인 공간이 서로를 편안하게 하는지 이야기하세요."
+  ],
+  "synastry.zi_example_siblings": [
+    "例如，保持與親近同輩的聯絡，也尊重彼此的界線。",
+    "For example, stay in touch with close peers while respecting boundaries.",
+    "例えば、親しい同世代との交流を保ちつつ互いの境界を尊重しましょう。",
+    "เช่น ติดต่อคนสนิทวัยใกล้กันและเคารพขอบเขตของกันและกัน",
+    "예를 들어 가까운 또래와 연락을 유지하며 서로의 경계를 존중하세요."
   ]
 }

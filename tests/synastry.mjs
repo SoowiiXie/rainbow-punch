@@ -70,6 +70,35 @@ assert.equal(compared.ab.length,4);
 assert.match(ziApi.renderMatch(compared,key=>key),/synastry.zi_star_warrior/);
 assert.doesNotMatch(ziApi.renderMatch(compared,key=>key),/ziwei-grid|2000-01-01|12:00/);
 
+// Five languages: 48 palace/transformation combinations, real interpolation and escaped nicknames.
+const dictionary = JSON.parse(readFileSync(new URL('../i18n/synastry.json',import.meta.url),'utf8'));
+const astroContext=vm.createContext({});
+vm.runInContext(load('interpret.js'),astroContext);
+const astro=vm.runInContext('rpAstroText',astroContext);
+for (let lang=0;lang<5;lang++) {
+  const tr=(key,params={})=>dictionary[key][lang].replace(/\{(\w+)\}/g,(_,name)=>String(params[name]??''));
+  const notes=new Set();
+  for (const palace of z.palaces.map(p=>p.key)) for (const kind of ['A','B','C','D']) {
+    const row={kind,star:'warrior',id:'warrior',palace};
+    const html=ziApi.renderMatch({topics:[],ab:[row],ba:[row]},tr,['Alice<script>','Bob']);
+    assert.ok(html.includes('Alice&lt;script&gt; → Bob'));
+    assert.ok(html.includes('Bob → Alice&lt;script&gt;'));
+    assert.doesNotMatch(html,/<script>|\{(?:area|from|to)\}/);
+    const expected=tr('synastry.zi_pair_'+({A:'lu',B:'quan',C:'ke',D:'ji'}[kind]),{area:tr('synastry.zi_area_'+palace),from:'Alice&lt;script&gt;',to:'Bob'});
+    assert.ok(html.includes(expected));
+    assert.ok(html.includes(tr('synastry.zi_example_'+palace)));
+    notes.add(expected);
+  }
+  assert.equal(notes.size,48);
+  for (const kind of [0,60,90,120,180]) {
+    const own=astro.aspect('Sun','Moon',kind,false,tr),pair=astro.aspect('Sun','Moon',kind,true,tr);
+    assert.notEqual(own.text,pair.text);
+    assert.ok(pair.text.includes(tr('synastry.self'))&&own.text.includes(tr('synastry.emotions')));
+    assert.doesNotMatch(pair.text+own.text,/\{[ab]\}/);
+  }
+}
+console.log('通過：五語 48 種四化落宮、單人及雙人西洋解讀、雙向暱稱及 HTML 跳脫。');
+
 assert.equal(ziApi.major(z,'parents').borrowed,true);
 for (const lang of ['en','ja','ko','th']) {
   const other = ziApi.calculate(zBirth,lang);
@@ -89,7 +118,7 @@ const fetch = async (path, options) => { requests.push([path, options.method]); 
 const root = { innerHTML: '', querySelectorAll: () => [first, second], querySelector(selector) {
   return { '[data-mode]': mode, '[data-system]': system, '[data-person="a"]': first, '[data-person="b"]': second, '[data-result]': result, '[data-record]': record, '[data-remember]': remember, '[data-match-note]': note, '[data-save-status]': saveStatus, form }[selector];
 } };
-vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
+vm.runInNewContext(load('icons.js') + '\n' + load('interpret.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(first.fields.date.value, '2000-01-01');
 assert.equal(second.hidden, true);
@@ -212,7 +241,7 @@ assert.equal(saved.gender, 'male');
 assert.ok(ziApi.validCache(saved.ziwei));
 first.fields.gender.value = '';
 system.value = 'western';
-vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
+vm.runInNewContext(load('icons.js') + '\n' + load('interpret.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(first.fields.gender.value, 'male');
 assert.equal(remember.checked, true);

@@ -107,15 +107,13 @@
   };
   const astroLabels = { Sun: t('synastry.sun'), Moon: t('synastry.moon'), Mercury: t('synastry.mercury'), Venus: t('synastry.venus'), Mars: t('synastry.mars'), Jupiter: t('synastry.jupiter'), Saturn: t('synastry.saturn'), Uranus: t('synastry.uranus'), Neptune: t('synastry.neptune'), Pluto: t('synastry.pluto'), Ascendant: t('synastry.ascendant'), Midheaven: t('synastry.midheaven') };
   const astroKinds = { 0: t('synastry.conjunction'), 60: t('synastry.sextile'), 90: t('synastry.square'), 120: t('synastry.trine'), 180: t('synastry.opposition') };
-  const astroThemes = { Sun: t('synastry.self'), Moon: t('synastry.emotions'), Mercury: t('synastry.communication'), Venus: t('synastry.affection'), Mars: t('synastry.action'), Jupiter: t('synastry.growth'), Saturn: t('synastry.responsibility'), Uranus: t('synastry.freedom'), Neptune: t('synastry.imagination'), Pluto: t('synastry.change'), Ascendant: t('synastry.expression'), Midheaven: t('synastry.ambition') };
-  const astroMeanings = { 0: t('synastry.merge'), 60: t('synastry.opportunity'), 90: t('synastry.friction'), 120: t('synastry.ease'), 180: t('synastry.balance') };
   function astroResult(person, open = false) {
     if (!person.synastry) return '';
     const { aspects, houses, reverseHouses, ziwei } = person.synastry;
     const houseList = (list, title) => list.length ? `<h4>${title}</h4><ul class="astro-house-list">${list.map(({ body, house }) => `<li>${rpAstroIcons.body(body,astroLabels[body])} · ${t('synastry.house')} ${house}</li>`).join('')}</ul>` : '';
-    return `<details class="match-box match-astro"${open ? ' open' : ''}><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p><h3>${t('synastry.zi_western')}</h3>
-      ${aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],astroLabels[a],astroLabels[b],orb)}<p class="astro-interpret"><strong>${astroThemes[a]} × ${astroThemes[b]}：</strong><br>${astroMeanings[kind]}</p></li>`).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`}
-      ${houseList(houses, t('match.synastry_my_houses'))}${houseList(reverseHouses, t('match.synastry_their_houses'))}${ziwei ? '<section class="match-ziwei"><h3>'+t('synastry.zi_title')+'</h3>'+rpZiwei.renderMatch(ziwei,t)+'</section>' : ''}</details>`;
+    return `<details class="match-box match-astro"${open ? ' open' : ''}><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p><p class="match-small">${esc(t('synastry.pair_names',{a:me.nickname,b:person.nickname}))}</p><h3>${t('synastry.zi_western')}</h3>
+      ${aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => { const note = rpAstroText.aspect(a,b,kind,true,t); return `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],esc(me.nickname)+' · '+astroLabels[a],esc(person.nickname)+' · '+astroLabels[b],orb)}<p class="astro-interpret"><strong>${note.heading}：</strong><br>${note.text}</p></li>`; }).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`}
+      ${houseList(houses, t('match.synastry_my_houses'))}${houseList(reverseHouses, t('match.synastry_their_houses'))}${ziwei ? '<section class="match-ziwei"><h3>'+t('synastry.zi_title')+'</h3>'+rpZiwei.renderMatch(ziwei,t,[me.nickname,person.nickname])+'</section>' : ''}</details>`;
   }
   const toggle = (name, title, note, checked) => `<label class="match-switch"><b>${title}${note ? `<span>${note}</span>` : ''}</b><input type="checkbox" name="${name}"${checked ? ' checked' : ''}></label>`;
 

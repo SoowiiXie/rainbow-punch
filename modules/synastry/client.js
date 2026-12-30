@@ -2,9 +2,8 @@
   const root = document.querySelector('#synastry-app');
   if (!root) return;
   const labels = { Sun: t('synastry.sun'), Moon: t('synastry.moon'), Mercury: t('synastry.mercury'), Venus: t('synastry.venus'), Mars: t('synastry.mars'), Jupiter: t('synastry.jupiter'), Saturn: t('synastry.saturn'), Uranus: t('synastry.uranus'), Neptune: t('synastry.neptune'), Pluto: t('synastry.pluto'), Ascendant: t('synastry.ascendant'), Midheaven: t('synastry.midheaven') };
-  const themes = { Sun: t('synastry.self'), Moon: t('synastry.emotions'), Mercury: t('synastry.communication'), Venus: t('synastry.affection'), Mars: t('synastry.action'), Jupiter: t('synastry.growth'), Saturn: t('synastry.responsibility'), Uranus: t('synastry.freedom'), Neptune: t('synastry.imagination'), Pluto: t('synastry.change'), Ascendant: t('synastry.expression'), Midheaven: t('synastry.ambition') };
   const signs = [t('synastry.aries'), t('synastry.taurus'), t('synastry.gemini'), t('synastry.cancer'), t('synastry.leo'), t('synastry.virgo'), t('synastry.libra'), t('synastry.scorpio'), t('synastry.sagittarius'), t('synastry.capricorn'), t('synastry.aquarius'), t('synastry.pisces')];
-  const aspects = { 0: [t('synastry.conjunction'), t('synastry.merge')], 60: [t('synastry.sextile'), t('synastry.opportunity')], 90: [t('synastry.square'), t('synastry.friction')], 120: [t('synastry.trine'), t('synastry.ease')], 180: [t('synastry.opposition'), t('synastry.balance')] };
+  const aspects = { 0: [t('synastry.conjunction')], 60: [t('synastry.sextile')], 90: [t('synastry.square')], 120: [t('synastry.trine')], 180: [t('synastry.opposition')] };
   // 縣市行政中心附近的代表座標；來源及精度見 README。
   const places = {
     taipei: [t('synastry.place_taipei'), 25.038, 121.564],
@@ -167,8 +166,8 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
     return resultPanel(title, `${data.approximate ? '<p>' + t('synastry.approximate') + '</p>' : ''}${data.ascendant === null ? '<p>' + t('synastry.no_houses') + '</p>' : '<p>' + t('synastry.equal_houses') + '</p>'}
 <table><thead><tr><th>${t('synastry.point')}</th><th>${t('synastry.position')}</th><th>${t('synastry.house')}</th></tr></thead><tbody>${data.points.map(p => `<tr><td>${rpAstroIcons.body(p.body, labels[p.body])}</td><td>${position(p.angle)}${p.uncertainSign ? ' *' : ''}</td><td>${p.house ?? '—'}</td></tr>`).join('')}</tbody></table>${data.points.some(p => p.uncertainSign) ? '<small>' + t('synastry.sign_change') + '</small>' : ''}`);
   }
-  function connections(list, title) {
-    return resultPanel(title, `${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => `<li class="kind-${kind}">${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret"><strong>${themes[a]} × ${themes[b]}：</strong><br>${aspects[kind][1]}</div></li>`).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}`);
+  function connections(list, title, pair = false) {
+    return resultPanel(title, `${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => { const note = rpAstroText.aspect(a,b,kind,pair,t); return `<li class="kind-${kind}">${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret"><strong>${note.heading}：</strong><br>${note.text}</div></li>`; }).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}`);
   }
   root.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -198,7 +197,7 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
       }
       const a = !ziwei ? rpSynastry.calculate(birth) : null;
       const b = !ziwei && personB ? rpSynastry.calculate(personB) : null;
-      if (!ziwei) result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects')) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), (b ? 'A · ' : '') + t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), 'B · ' + t('synastry.natal_aspects')) : '');
+      if (!ziwei) result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects'), true) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), (b ? 'A · ' : '') + t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), 'B · ' + t('synastry.natal_aspects')) : '');
       result.querySelector?.('.synastry-sky')?.scrollIntoView({ block: 'start' });
       if (!personB && remember.checked) {
         if (birth.date !== ownBirthday) { saveStatus.textContent = t('synastry.trial_only'); return; }

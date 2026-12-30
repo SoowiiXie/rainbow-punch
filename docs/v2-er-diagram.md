@@ -892,7 +892,7 @@ erDiagram
 | --- | --- | --- |
 | `content_translations` | activity_id → activities.id（CASCADE）<br>notice_id → notices.id（CASCADE）<br>requested_by → accounts.id（SET NULL） | 索引（next_attempt_at），部分索引<br>唯一（notice_id, language）<br>唯一（activity_id, language） |
 
-## 12. 迷阿合盤
+## 12. 迷阿論命
 
 負責人：阿水。
 

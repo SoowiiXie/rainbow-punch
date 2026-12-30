@@ -243,6 +243,7 @@
       "modules/synastry/iztro.min.js",
       "modules/synastry/ziwei.js",
       "modules/synastry/icons.js",
+      "modules/synastry/interpret.js",
       "modules/match/client.js"
     ],
     "matchStyles": [
@@ -293,6 +294,7 @@
       "modules/synastry/ziwei.js",
       "modules/synastry/calculate.js",
       "modules/synastry/icons.js",
+      "modules/synastry/interpret.js",
       "modules/synastry/client.js"
     ],
     "synastryStyles": [
