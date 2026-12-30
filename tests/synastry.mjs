@@ -103,6 +103,8 @@ for (let lang=0;lang<5;lang++) {
       assert.ok(html.includes(note),key);
       assert.ok(html.includes(tr('synastry.zi_star_reading'))&&html.includes(tr('synastry.zi_life_reading')));
       assert.equal((html.match(/class="ziwei-combo"/g)||[]).length,1);
+      assert.match(html,/<details class="ziwei-advice-group"><summary>/);
+      assert.doesNotMatch(html,/<details class="ziwei-advice-group"[^>]*\bopen\b/);
     }
   }
   assert.equal(pairTexts.size,105);
@@ -114,25 +116,36 @@ for (let lang=0;lang<5;lang++) {
   for (const key of z.palaces.map(p=>p.key)) assert.ok(actual.includes('data-emblem="'+key+'"'),key);
   const embedded=renderTopic(['emperor','advisor'],['sun','warrior']);
   assert.equal((embedded.match(/class="ziwei-person"/g)||[]).length,2);
-  assert.equal((embedded.match(/data-emblem="stars"/g)||[]).length,4);
+  const grouped=html=>[...html.matchAll(/<details class="ziwei-advice-group"><summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g)].map(([,summary,body])=>({summary,body}));
+  const groupRows=grouped(embedded);
+  assert.equal(groupRows.length,3);
+  assert.equal((embedded.match(/data-emblem="stars"/g)||[]).length,3);
   assert.equal((embedded.match(/data-emblem="star"/g)||[]).length,8);
   assert.match(actual,/data-emblem="star"/);
-  assert.equal((embedded.match(/data-emblem="life"/g)||[]).length,1);
-  assert.equal((embedded.match(/class="ziwei-life-item"/g)||[]).length,3);
+  assert.equal((embedded.match(/data-emblem="life"/g)||[]).length,3);
   assert.equal(embedded.split(tr('synastry.zi_advice_plan')).length-1,1);
-  assert.ok(embedded.includes(tr('synastry.zi_star_emperor')+' × '+tr('synastry.zi_star_warrior')+' / '+tr('synastry.zi_star_advisor')+' × '+tr('synastry.zi_star_warrior')));
-  // The reported rebel/sun + rebel/advocator case shares the same advice.
+  const plan=groupRows.find(row=>row.body.includes(tr('synastry.zi_advice_plan')));
+  assert.ok(plan.summary.includes(tr('synastry.zi_star_emperor')+' × '+tr('synastry.zi_star_warrior')));
+  assert.ok(plan.summary.includes(tr('synastry.zi_star_advisor')+' × '+tr('synastry.zi_star_warrior')));
+  assert.equal((plan.body.match(/class="ziwei-combo"/g)||[]).length,2);
+  // Same advice shares a collapsed summary, while every distinct star interpretation survives.
   const duplicate=renderTopic(['rebel'],['sun','advocator']);
-  assert.equal((duplicate.match(/data-emblem="stars"/g)||[]).length,2);
+  const duplicateRows=grouped(duplicate);
+  assert.equal(duplicateRows.length,1);
+  assert.equal((duplicateRows[0].body.match(/class="ziwei-combo"/g)||[]).length,2);
   assert.equal((duplicate.match(/data-emblem="life"/g)||[]).length,1);
   assert.equal(duplicate.split(tr('synastry.zi_advice_change')).length-1,1);
-  assert.doesNotMatch(duplicate,/ziwei-life-item/);
+  assert.ok(duplicateRows[0].summary.includes(tr('synastry.zi_star_rebel')+' × '+tr('synastry.zi_star_sun')));
+  assert.ok(duplicateRows[0].summary.includes(tr('synastry.zi_star_rebel')+' × '+tr('synastry.zi_star_advocator')));
+  assert.ok(duplicateRows[0].body.includes(tr('synastry.zi_combo_sun_rebel'))&&duplicateRows[0].body.includes(tr('synastry.zi_combo_advocator_rebel')));
   const different=renderTopic(['emperor'],['advisor','sun']);
-  assert.equal((different.match(/class="ziwei-life-item"/g)||[]).length,2);
+  assert.equal(grouped(different).length,2);
   assert.ok(different.includes(tr('synastry.zi_advice_plan'))&&different.includes(tr('synastry.zi_advice_roles')));
-  assert.doesNotMatch(renderTopic([],['sun']),/data-emblem="life"/);
+  assert.doesNotMatch(renderTopic([],['sun']),/ziwei-advice-group/);
   const twoTopics=ziApi.renderMatch({topics:[topic(['rebel'],['sun','advocator']),topic(['rebel'],['sun','advocator'])],ab:[],ba:[]},tr);
-  assert.equal((twoTopics.match(/data-emblem="life"/g)||[]).length,2);
+  assert.equal(grouped(twoTopics).length,2);
+  assert.ok(grouped(actual).length>0);
+  assert.doesNotMatch(actual,/<details class="ziwei-advice-group"[^>]*\bopen\b/);
   for (const kind of [0,60,90,120,180]) {
     const own=astro.aspect('Sun','Moon',kind,false,tr),pair=astro.aspect('Sun','Moon',kind,true,tr);
     assert.notEqual(own.text,pair.text);

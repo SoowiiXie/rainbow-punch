@@ -216,18 +216,19 @@ var rpZiwei = (() => {
       }
       const pairName = (a,b) => escape(localized[a.id])+' × '+escape(localized[b.id]);
       const groups = new Map();
-      const stars = [...pairs.values()].map(({a,b,value}) => {
+      // Group within this palace comparison by stable advice ID, not translated text.
+      for (const {a,b,value} of pairs.values()) {
         const key=value[1];
         if (!groups.has(key)) groups.set(key,[]);
-        groups.get(key).push(pairName(a,b));
-        return '<div class="ziwei-combo">'+(pairs.size>1?'<p><b>'+starMark+pairName(a,b)+'</b></p>':'')+
-          reading('stars',starHeading,value[0])+'</div>';
-      }).join('');
-      if (!groups.size) return stars;
-      // A palace comparison gets one life-reading area; advice IDs, not translated text, identify duplicates.
-      if (groups.size===1) return stars+reading('life',lifeHeading,advice[groups.keys().next().value]);
-      return stars+'<div class="ziwei-reading ziwei-reading-life">'+rpAstroIcons.ziwei('life')+'<div><strong>'+escape(lifeHeading)+'</strong><div class="ziwei-life-items">'+
-        [...groups].map(([key,labels])=>'<div class="ziwei-life-item"><small>'+labels.join(' / ')+'</small><p>'+escape(advice[key])+'</p></div>').join('')+'</div></div></div>';
+        groups.get(key).push({label:pairName(a,b),text:value[0]});
+      }
+      return [...groups].map(([key,items]) =>
+        '<details class="ziwei-advice-group"><summary><span class="ziwei-group-labels">'+
+          items.map(item=>'<span>'+starMark+item.label+'</span>').join('')+'</span></summary>'+
+        '<div class="ziwei-group-body"><div class="ziwei-reading ziwei-reading-stars">'+rpAstroIcons.ziwei('stars')+'<div><strong>'+escape(starHeading)+'</strong>'+
+          items.map(item=>'<div class="ziwei-combo">'+(items.length>1?'<small>'+item.label+'</small>':'')+'<p>'+escape(item.text)+'</p></div>').join('')+'</div></div>'+
+        reading('life',lifeHeading,advice[key])+'</div></details>'
+      ).join('');
     }
     const personPalace = (key,label,group) =>
       '<div class="ziwei-person"><div class="ziwei-person-heading">'+rpAstroIcons.ziwei(key)+'<strong>'+escape(names[key])+'</strong><span>'+escape(label)+'</span></div>'+

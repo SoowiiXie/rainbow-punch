@@ -28,9 +28,6 @@
 .ziwei-person-stars small{display:block;font-size:.8rem}
 .ziwei-pair-cross{padding-top:.75rem;color:var(--muted);font-size:1.2rem;font-weight:700}
 .ziwei-comparison .ziwei-context{font-size:.9rem;margin:.55rem 0 .8rem;line-height:1.55}
-.ziwei-combo{display:grid;gap:.38rem;margin:.55rem 0}
-.ziwei-combo+.ziwei-combo{border-top:1px solid var(--line);padding-top:.75rem;margin-top:.75rem}
-.ziwei-combo>p{text-align:center}
 .ziwei-reading{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:.5rem;padding:.55rem .55rem;border-radius:9px;min-width:0;line-height:1.5}
 .ziwei-reading-stars{background:rgba(145,125,199,.10)}
 .ziwei-reading-life{background:rgba(71,163,137,.10)}
@@ -44,10 +41,19 @@
 .ziwei-incoming-heading+.ziwei-reading{margin-bottom:.35rem}
 #synastry-app .astro-more>summary,.match-astro .astro-more>summary{cursor:pointer;padding:.7rem 0;font-weight:750}
 
-/* 同一宮位的生活解讀集中顯示；不同建議仍保留對應星曜。 */
-.ziwei-life-items{display:grid;gap:.45rem;margin-top:.3rem}
-.ziwei-life-item+.ziwei-life-item{border-top:1px solid rgba(71,163,137,.24);padding-top:.45rem}
-.ziwei-life-item small{display:block;font-size:.82rem;font-weight:700;line-height:1.4}
+/* 同一宮位內依生活建議分組，原生 details 預設收合。 */
+.ziwei-advice-group{margin:.45rem 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ziwei-advice-group>summary,#synastry-app .ziwei-advice-group>summary,.match-astro .ziwei-advice-group>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.6rem;padding:.6rem .7rem;min-height:44px;list-style:none;cursor:pointer;font-weight:700;font-size:.95rem}
+.ziwei-advice-group>summary::-webkit-details-marker{display:none}
+.ziwei-advice-group>summary::marker{content:""}
+.match-astro .ziwei-advice-group>summary::before{display:none}
+.ziwei-advice-group>summary::after{content:"";width:.48rem;height:.48rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:.15rem}
+.ziwei-advice-group[open]>summary::after{transform:rotate(225deg)}
+.ziwei-group-labels{display:grid;gap:.25rem;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.ziwei-group-body{display:grid;gap:.4rem;padding:0 .55rem .55rem}
+.ziwei-combo{margin-top:.25rem}
+.ziwei-combo+.ziwei-combo{border-top:1px solid rgba(145,125,199,.24);padding-top:.45rem;margin-top:.45rem}
+.ziwei-combo small{display:block;font-size:.82rem;font-weight:700;line-height:1.4}
 
 /* 星曜本身用金色星芒，不與圓形宮位或星曜解讀混淆。 */
 .ziwei-star-icon{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.14em;margin-inline-end:.22em;flex:none}
