@@ -11,16 +11,20 @@
 
 #synastry-app .synastry-remember { display: flex; align-items: center; gap: 8px; }
 #synastry-app .synastry-remember input { width: auto; }
-#synastry-app [data-record] > small, #synastry-app [data-match-note] { font-size: inherit; line-height: 1.65; color: #a8342e; }
-#synastry-app [data-record] > small { display: block; }
+/* 出生資料說明用小字；只有後半段（配對後分享什麼）是紅字。 */
+#synastry-app [data-record] > small, #synastry-app [data-match-note], #synastry-app .synastry-note { font-size: .875rem; line-height: 1.6; }
+#synastry-app [data-record] > small { display: block; margin-top: 4px; color: var(--muted); }
+#synastry-app [data-match-note] { margin: .5rem 0 0; color: #a8342e; }
+#synastry-app .synastry-note { margin: .25rem 0; color: var(--muted); }
 
 /* 輸入區 */
 #synastry-app .admin-card { margin: 0; border-radius: 16px; }
-#synastry-app fieldset legend { float: left; width: 100%; padding: 0; font-size: 1.15rem; font-weight: 800; }
+#synastry-app fieldset legend { float: left; width: 100%; padding: 0; font-size: 1.05rem; font-weight: 800; }
 #synastry-app fieldset legend + * { clear: both; }
-#synastry-app label { font-weight: 700; }
-#synastry-app input:not([type=checkbox]), #synastry-app select { min-height: 46px; border-radius: 10px; font-weight: 400; }
-#synastry-app button[type=submit] { min-height: 54px; border-radius: 27px; font-size: 1.15rem; font-weight: 800; }
+#synastry-app label { font-size: .95rem; font-weight: 650; }
+#synastry-app input:not([type=checkbox]), #synastry-app select { min-height: 44px; padding: .5rem .65rem; border: 1px solid var(--edge); border-radius: 10px; background: white; color: var(--ink); font-size: 1rem; font-weight: 400; }
+#synastry-app summary { font-size: .95rem; }
+#synastry-app button[type=submit] { min-height: 50px; border-radius: 25px; font-size: 1.05rem; font-weight: 800; }
 
 /* 星盤圖與重點 */
 .synastry-sky { display: grid; gap: 14px; padding: 14px 12px 16px; border-radius: 20px; background: #0f1f38; color: #fff; scroll-margin-top: 12px; }
@@ -42,7 +46,7 @@
 #synastry-app th, #synastry-app td { padding: 8px 4px; border-bottom: 1px solid rgba(127,143,161,.35); text-align: left; }
 
 /* 雙人合盤的個人明細預設收合。 */
-#synastry-app .synastry-result-fold > summary { cursor: pointer; font-size: 1.15rem; font-weight: 750; padding-block: .2rem; }
+#synastry-app .synastry-result-fold > summary { cursor: pointer; font-size: 1.05rem; font-weight: 750; padding-block: .2rem; }
 #synastry-app .synastry-result-fold[open] > summary { margin-bottom: .8rem; }
 
 /* 標題旁的阿姨 logo */

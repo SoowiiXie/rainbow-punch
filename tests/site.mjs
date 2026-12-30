@@ -169,6 +169,8 @@ for (const role of ['admin', 'super']) {
   const { darkCss } = createRequire(import.meta.url)('../scripts/dark-css.cjs');
   const dark = await (await worker.fetch(new Request('https://rainbow.test/dark/site.css'), env)).text();
   assert.match(dark, /html:root\{color-scheme:dark/);
+  // 樣式清單併了好幾個檔案時，深色版仍要用模組自己的檔名提供。
+  assert.match((await worker.fetch(new Request('https://rainbow.test/dark/synastry.css'), env)).headers.get('Content-Type'), /text\/css/);
   assert.equal(darkCss('.a{padding:1rem;color:#fff;background:#ffda25}@media print{.a{color:#000}}'), 'html:root .a{color:#fff;background:#ffda25}', '鮮豔底色與上面的字不變，版面與列印不輸出');
   assert.equal(darkCss('.a{stroke:#17375e}'), '', '地圖底圖是淺色，路線不能換成淺色');
   assert.doesNotMatch(readFileSync(new URL('../shared/site.css', import.meta.url), 'utf8'), /prefers-color-scheme/, '深色由建置產生，不要手寫');

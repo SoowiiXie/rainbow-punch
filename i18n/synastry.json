@@ -27,6 +27,13 @@
     "เวลาเกิด (ไม่บังคับ)",
     "출생 시각 (선택)"
   ],
+  "synastry.time_required": [
+    "出生時間（紫微必填）",
+    "Birth time (required for Zi Wei)",
+    "出生時刻（紫微斗数は必須）",
+    "เวลาเกิด (จื่อเวยต้องกรอก)",
+    "출생 시각 (자미두수 필수)"
+  ],
   "synastry.offset": [
     "出生地當時的 UTC 時差（台灣通常 +8）",
     "UTC offset at birth (usually +8 in Taiwan)",

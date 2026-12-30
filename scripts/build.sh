@@ -20,10 +20,11 @@ for (const [binding, paths] of Object.entries(manifest.assets)) {
   appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(script) + ';\n');
 }
 // 每份樣式各自對應一份深色版；site.css 的變數其他樣式也會用到。
+// 網址跟著清單最後一個檔名（模組自己的樣式）；前面可以併入共用的圖示樣式。
 const { darkCss } = require(root + '/scripts/dark-css.cjs');
 const site = assemble(manifest.assets.styles);
-const dark = Object.fromEntries(Object.entries(manifest.assets).filter(([, paths]) => paths[0].endsWith('.css')).map(([binding, paths]) =>
-  ['/dark/' + paths[0].split('/').pop(), binding === 'styles' ? darkCss(site) + '\n' + assemble(['shared/dark-fixes.css']) : darkCss(assemble(paths), site)]));
+const dark = Object.fromEntries(Object.entries(manifest.assets).filter(([, paths]) => paths.at(-1).endsWith('.css')).map(([binding, paths]) =>
+  ['/dark/' + paths.at(-1).split('/').pop(), binding === 'styles' ? darkCss(site) + '\n' + assemble(['shared/dark-fixes.css']) : darkCss(assemble(paths), site)]));
 appendFileSync(output, '\nconst darkStyles = ' + JSON.stringify(dark) + ';\n');
 const imageTypes = { png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp' };
 // web/brand 為隊徽與載入圖示；web/app 為加入主畫面與系統通知用的中性圖示。

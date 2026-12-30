@@ -31,14 +31,14 @@
   };
   const fields = title => `<fieldset class="admin-card"><legend>${title}</legend>
 <label>${t('synastry.date')}<input data-field="date" type="date" required></label>
-<label>${t('synastry.time')}<input data-field="time" type="time"></label>
+<label><span data-time-label>${t('synastry.time')}</span><input data-field="time" type="time"></label>
 <label data-ziwei-gender hidden>${t('synastry.zi_gender')}<select data-field="gender" disabled><option value="">${t('synastry.zi_choose_gender')}</option><option value="male">${t('synastry.zi_male')}</option><option value="female">${t('synastry.zi_female')}</option></select></label>
 <label>${t('synastry.offset')}<input data-field="offset" type="number" min="-14" max="14" step="0.25" value="8" required></label>
 <label>${t('synastry.birthplace')}<select data-field="place"><option value="">${t('synastry.custom_place')}</option>${Object.entries(places).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
 <details><summary>${t('synastry.coordinates')}</summary><div class="synastry-fields">
 <label>${t('synastry.latitude')}<input data-field="latitude" type="number" min="-89.99" max="89.99" step="any" placeholder="25.03"></label>
 <label>${t('synastry.longitude')}<input data-field="longitude" type="number" min="-180" max="180" step="any" placeholder="121.56"></label></div><small>${t('synastry.coordinates_hint')}</small></details></fieldset>`;
-  root.innerHTML = `<form><div class="synastry-options"><label>${t('synastry.zi_system')}<select data-system><option value="western">${t('synastry.zi_western')}</option><option value="ziwei">${t('synastry.zi_title')}</option></select></label><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label></div><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p>${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
+  root.innerHTML = `<form><div class="synastry-options"><label>${t('synastry.zi_system')}<select data-system><option value="western">${t('synastry.zi_western')}</option><option value="ziwei">${t('synastry.zi_title')}</option></select></label><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label></div><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p class="synastry-note">${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
   for (const group of root.querySelectorAll('[data-person]')) {
     const field = key => group.querySelector('[data-field="' + key + '"]');
     const place = field('place'), latitude = field('latitude'), longitude = field('longitude');
@@ -79,6 +79,9 @@
     for (const group of root.querySelectorAll('[data-person]')) {
       group.querySelector('[data-ziwei-gender]').hidden = !ziwei;
       group.querySelector('[data-field="gender"]').disabled = !ziwei;
+      // 紫微一定要出生時間，欄位名稱跟著系統換。
+      const timeLabel = group.querySelector('[data-time-label]');
+      if (timeLabel) timeLabel.textContent = ziwei ? t('synastry.time_required') : t('synastry.time');
     }
     result.replaceChildren();
   }
