@@ -342,6 +342,21 @@ assert.ok(pairWithChart?.synastry.aspects.length, '剛成功的配對立即顯�
 assert.equal(pairWithChart.synastry.houses.length, 10);
 assert.equal(pairWithChart.synastry.ziwei.topics.length,7);
 assert.equal(pairWithChart.synastry.ziwei.ab.length,4);
+// Render the production result template for both newly matched and existing pairs.
+const matchClient=readFileSync(new URL('modules/match/client.js',root),'utf8');
+const astroSource=matchClient.slice(matchClient.indexOf('  const astroLabels ='),matchClient.indexOf('  const toggle ='));
+Object.assign(zContext,{t:key=>key,esc:value=>String(value),me:{nickname:'Test A'}});
+for(const name of ['icons.js','interpret.js'])vm.runInContext(readFileSync(new URL('modules/synastry/'+name,root),'utf8'),zContext);
+vm.runInContext(astroSource,zContext);
+const renderAstro=vm.runInContext('astroResult',zContext);
+const folded=renderAstro(pairWithChart);
+assert.doesNotMatch(folded,/<details[^>]*\bopen\b/);
+for(const title of ['synastry.title','synastry.zi_western','synastry.cross_aspects','match.synastry_my_houses','synastry.zi_title','synastry.zi_pair','synastry.zi_mutual'])assert.ok(folded.includes('<summary>'+title),title);
+assert.doesNotMatch(matchClient,/astroResult\(person,\s*true\)/);
+const westernOnly=renderAstro({...pairWithChart,synastry:{...pairWithChart.synastry,ziwei:undefined}});
+assert.doesNotMatch(westernOnly,/synastry.zi_title|<details[^>]*\bopen\b/);
+assert.equal(renderAstro({...pairWithChart,synastry:undefined}),'');
+
 for (const secret of [birth.date, '10:17', '11:23', '25.038', '121.564', 'angles', 'gender', 'female', 'ziwei_cache']) assert.ok(!JSON.stringify(pairWithChart).includes(secret));
 const matchedCharts = (await call('left', '/api/match/matches')).matches;
 assert.ok(matchedCharts[0].synastry?.aspects.length);

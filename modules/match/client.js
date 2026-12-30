@@ -107,13 +107,15 @@
   };
   const astroLabels = { Sun: t('synastry.sun'), Moon: t('synastry.moon'), Mercury: t('synastry.mercury'), Venus: t('synastry.venus'), Mars: t('synastry.mars'), Jupiter: t('synastry.jupiter'), Saturn: t('synastry.saturn'), Uranus: t('synastry.uranus'), Neptune: t('synastry.neptune'), Pluto: t('synastry.pluto'), Ascendant: t('synastry.ascendant'), Midheaven: t('synastry.midheaven') };
   const astroKinds = { 0: t('synastry.conjunction'), 60: t('synastry.sextile'), 90: t('synastry.square'), 120: t('synastry.trine'), 180: t('synastry.opposition') };
-  function astroResult(person, open = false) {
+  function astroResult(person) {
     if (!person.synastry) return '';
     const { aspects, houses, reverseHouses, ziwei } = person.synastry;
-    const houseList = (list, title) => list.length ? `<h4>${title}</h4><ul class="astro-house-list">${list.map(({ body, house }) => `<li>${rpAstroIcons.body(body,astroLabels[body])} · ${t('synastry.house')} ${house}</li>`).join('')}</ul>` : '';
-    return `<details class="match-box match-astro"${open ? ' open' : ''}><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p><p class="match-small">${esc(t('synastry.pair_names',{a:me.nickname,b:person.nickname}))}</p><h3>${t('synastry.zi_western')}</h3>
-      ${aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => { const note = rpAstroText.aspect(a,b,kind,true,t); return `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],esc(me.nickname)+' · '+astroLabels[a],esc(person.nickname)+' · '+astroLabels[b],orb)}<p class="astro-interpret"><strong>${note.heading}：</strong><br>${note.text}</p></li>`; }).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`}
-      ${houseList(houses, t('match.synastry_my_houses'))}${houseList(reverseHouses, t('match.synastry_their_houses'))}${ziwei ? '<section class="match-ziwei"><h3>'+t('synastry.zi_title')+'</h3>'+rpZiwei.renderMatch(ziwei,t,[me.nickname,person.nickname])+'</section>' : ''}</details>`;
+    const fold = (title, content, kind = '') => `<details class="match-astro-fold ${kind}"><summary>${title}</summary>${content}</details>`;
+    const houseList = (list, title) => list.length ? fold(title, `<ul class="astro-house-list">${list.map(({ body, house }) => `<li>${rpAstroIcons.body(body,astroLabels[body])} · ${t('synastry.house')} ${house}</li>`).join('')}</ul>`) : '';
+    const aspectList = aspects.length ? `<ul class="astro-match-aspects">${aspects.map(({ a, b, kind, orb }) => { const note = rpAstroText.aspect(a,b,kind,true,t); return `<li>${rpAstroIcons.combination(a,b,kind,astroKinds[kind],esc(me.nickname)+' · '+astroLabels[a],esc(person.nickname)+' · '+astroLabels[b],orb)}<p class="astro-interpret"><strong>${note.heading}：</strong><br>${note.text}</p></li>`; }).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`;
+    const western = fold(t('synastry.zi_western'), fold(t('synastry.cross_aspects'), aspectList) + houseList(houses,t('match.synastry_my_houses')) + houseList(reverseHouses,t('match.synastry_their_houses')));
+    const eastern = ziwei ? fold(t('synastry.zi_title'),rpZiwei.renderMatch(ziwei,t,[me.nickname,person.nickname]),'match-ziwei') : '';
+    return `<details class="match-box match-astro"><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p><p class="match-small">${esc(t('synastry.pair_names',{a:me.nickname,b:person.nickname}))}</p>${western}${eastern}</details>`;
   }
   const toggle = (name, title, note, checked) => `<label class="match-switch"><b>${title}${note ? `<span>${note}</span>` : ''}</b><input type="checkbox" name="${name}"${checked ? ' checked' : ''}></label>`;
 
@@ -294,7 +296,7 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
   function celebrate(person) {
     const mine = { nickname: me.nickname, label: me.profile.label, photo_url: me.profile.photo_url };
     const seat = item => `<figure>${picture(item)}<figcaption>${esc(item.nickname)}</figcaption></figure>`;
-    hitBox.innerHTML = `<div class="match-wrap"><h2>${t('match.matched')}</h2><div class="match-pair">${seat(mine)}${seat(person)}</div>${intro(person)}${contacts(person)}<div class="match-stack"><button type="button" class="match-plain" data-next="play" autofocus>${t('match.keep_swiping')}</button><button type="button" class="match-ghost" data-next="pairs">${t('match.open_pairs')}</button></div>${astroResult(person, true)}</div>`;
+    hitBox.innerHTML = `<div class="match-wrap"><h2>${t('match.matched')}</h2><div class="match-pair">${seat(mine)}${seat(person)}</div>${intro(person)}${contacts(person)}<div class="match-stack"><button type="button" class="match-plain" data-next="play" autofocus>${t('match.keep_swiping')}</button><button type="button" class="match-ghost" data-next="pairs">${t('match.open_pairs')}</button></div>${astroResult(person)}</div>`;
     if (!hitBox.open) hitBox.showModal();
   }
 
