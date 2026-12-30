@@ -551,6 +551,7 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 .friendly-shop-awning{height:2.4rem;margin:0 calc(-1 * clamp(1rem,3vw,1.5rem)) .9rem;background:repeating-linear-gradient(90deg,#d9493a 0 12.5%,#ffe9c2 0 25%);-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 11px) no-repeat,radial-gradient(50% 100% at 50% 0,#000 97%,#0000) left bottom/12.5% 11px repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - 11px) no-repeat,radial-gradient(50% 100% at 50% 0,#000 97%,#0000) left bottom/12.5% 11px repeat-x}
 .friendly-shop:nth-of-type(3n+2) .friendly-shop-awning{background-image:repeating-linear-gradient(90deg,#16806f 0 12.5%,#d9f3e8 0 25%)}
 .friendly-shop:nth-of-type(3n) .friendly-shop-awning{background-image:repeating-linear-gradient(90deg,#6b3fc0 0 12.5%,#ebe6f9 0 25%)}
+[data-shop-form] .friendly-shop-error{color:#a8342e;font-weight:700}[data-shop-form] [aria-invalid=true]{border:2px solid #a8342e}
 .friendly-shop h2{margin-top:0;text-wrap:balance}
 .friendly-shop h2 span{flex:0 1 auto;word-break:keep-all;overflow-wrap:anywhere}
 [data-friendly-shop] .friendly-shop-links .button span{word-break:keep-all}

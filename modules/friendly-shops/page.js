@@ -17,7 +17,10 @@ async function friendlyShopsPage(viewer, t, db, account) {
   // 預設店家的既有五語譯文保留；幹部新增或修改的文字依原文顯示。
   const localized = (shop, field) => shop.id === defaults.id && shop[field] === defaults[field] ? (field === 'description' ? t('friendlyshops.voila_description') : t('friendlyshops.voila_offer')) : shop[field];
   const editor = (shop = {}) => {
-    const field = (key, label, multiline = false) => `<label>${escapeHtml(label)}${multiline ? `<textarea name="${key}" rows="3">${escapeHtml(shop[key] ?? '')}</textarea>` : `<input name="${key}" value="${escapeHtml(shop[key] ?? '')}" ${key === 'name' ? 'required' : ''}>`}</label>`;
+    // 長度與網址格式和 server.js 一致，填的當下就擋，不用等送出。
+    const limits = { name: 100, address: 200, phone: 100, description: 3000, offer: 3000, map: 1500, facebook: 1500, instagram: 1500 };
+    const linked = key => ['map', 'facebook', 'instagram'].includes(key);
+    const field = (key, label, multiline = false) => `<label>${escapeHtml(label)}${multiline ? `<textarea name="${key}" rows="3" maxlength="${limits[key]}">${escapeHtml(shop[key] ?? '')}</textarea>` : `<input name="${key}" value="${escapeHtml(shop[key] ?? '')}" maxlength="${limits[key]}" ${key === 'name' ? 'required' : ''} ${linked(key) ? 'inputmode="url" autocapitalize="off" placeholder="https://" data-shop-link' : ''}>`}</label>${linked(key) ? '<small class="friendly-shop-error" role="alert" data-link-error hidden></small>' : ''}`;
     return `<details class="admin-card"><summary>${escapeHtml(shop.id ? shop.name : t('friendlyshops.add'))}</summary><form data-shop-form data-id="${escapeHtml(shop.id ?? '')}" data-version="${shop.version ?? ''}" class="admin-form">
       ${field('name', t('breakfast.name'))}${field('address', t('breakfast.address'))}${field('phone', t('common.phone'))}${field('description', t('common.description'), true)}${field('offer', t('friendlyshops.offer'), true)}${field('map', t('friendlyshops.maps'))}<small>${t('friendlyshops.map_help')}</small>${field('facebook', 'Facebook')}${field('instagram', 'Instagram')}
       <p role="status" data-shop-status></p><div class="admin-actions"><button type="submit">${t('common.save_changes')}</button>${shop.id ? `<button type="button" class="danger" data-shop-delete>${t('breakfast.delete')}</button>` : ''}</div></form></details>`;
