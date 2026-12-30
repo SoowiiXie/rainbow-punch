@@ -39,7 +39,7 @@
 <details><summary>${t('synastry.coordinates')}</summary><div class="synastry-fields">
 <label>${t('synastry.latitude')}<input data-field="latitude" type="number" min="-89.99" max="89.99" step="any" placeholder="25.03"></label>
 <label>${t('synastry.longitude')}<input data-field="longitude" type="number" min="-180" max="180" step="any" placeholder="121.56"></label></div><small>${t('synastry.coordinates_hint')}</small></details></fieldset>`;
-  root.innerHTML = `<form><div class="synastry-options"><label>${t('synastry.zi_system')}<select data-system><option value="western">${t('synastry.zi_western')}</option><option value="ziwei">${t('synastry.zi_title')}</option></select></label><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label></div><p data-ziwei-hint hidden>${t('synastry.zi_input_hint')}</p><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p>${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
+  root.innerHTML = `<form><div class="synastry-options"><label>${t('synastry.zi_system')}<select data-system><option value="western">${t('synastry.zi_western')}</option><option value="ziwei">${t('synastry.zi_title')}</option></select></label><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label></div><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p>${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
   for (const group of root.querySelectorAll('[data-person]')) {
     const field = key => group.querySelector('[data-field="' + key + '"]');
     const place = field('place'), latitude = field('latitude'), longitude = field('longitude');
@@ -77,7 +77,6 @@
     second.querySelector('fieldset').disabled = second.hidden;
     record.hidden = !second.hidden;
     const ziwei = system.value === 'ziwei';
-    root.querySelector('[data-ziwei-hint]').hidden = !ziwei;
     for (const group of root.querySelectorAll('[data-person]')) {
       group.querySelector('[data-ziwei-gender]').hidden = !ziwei;
       group.querySelector('[data-field="gender"]').disabled = !ziwei;

@@ -59,13 +59,12 @@ const rpZiwei = (() => {
       const list = '<div class="ziwei-details">'+c.palaces.map(p=>'<div><h3>'+names[p.key]+' · '+escape(p.branch)+'</h3><p>'+mainStars(p,true)+'</p><small>'+[...p.minor,...p.misc].map(fullStar).join(' · ')+'</small></div>').join('')+'</div>';
       return '<section class="admin-card ziwei-chart"><h2>'+title+'</h2>'+board+'</section>'+details(title+' · '+t('synastry.zi_details'),list);
     };
-    const intro = '<p>'+t('synastry.zi_method')+'</p>';
-    if (!b) return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong>'+intro+'</section>'+chart(a,t('synastry.natal'));
+    if (!b) return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+chart(a,t('synastry.natal'));
     const {topics,ab,ba}=compare(a,b);
     const describe = group => group.stars.map(s=>starLabel(s)+' <small>'+escape(themes[s.id]||'')+'</small>').join(' · ')+(group.borrowed?' <small>('+t('synastry.zi_borrowed')+')</small>':'');
     const paired = topics.map(x=>'<article class="ziwei-comparison"><h3>'+names[x.left]+' (A) × '+names[x.right]+' (B)</h3><p><b>A</b> · '+describe(x.a)+'</p><p><b>B</b> · '+describe(x.b)+'</p><p>'+meanings[x.key]+'</p>'+(x.shared.length?'<small>'+t('synastry.zi_shared')+' '+x.shared.map(starLabel).join(' · ')+'</small>':'')+'</article>').join('');
     const incoming = rows => rows.map(row=>'<article class="ziwei-comparison"><strong>'+escape(row.star)+' · '+mutations[row.kind][0]+' → '+names[row.palace]+'</strong><p>'+mutations[row.kind][1]+'</p></article>').join('');
-    return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong>'+intro+'</section>'+details(t('synastry.zi_pair'),paired)+details(t('synastry.zi_mutual')+' (A → B)',incoming(ab))+details(t('synastry.zi_mutual')+' (B → A)',incoming(ba))+chart(a,t('synastry.person_a'))+chart(b,t('synastry.person_b'));
+    return '<section class="synastry-sky ziwei-intro"><strong>'+t('synastry.zi_title')+'</strong></section>'+details(t('synastry.zi_pair'),paired)+details(t('synastry.zi_mutual')+' (A → B)',incoming(ab))+details(t('synastry.zi_mutual')+' (B → A)',incoming(ba))+chart(a,t('synastry.person_a'))+chart(b,t('synastry.person_b'));
   }
   return {calculate,compare,major,render};
 })();

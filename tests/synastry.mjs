@@ -71,11 +71,11 @@ assert.equal(ziApi.calculate({...zBirth,time:'23:00'}).palaces.length,12);
 console.log('通過：紫微十二宮、十四主星、生年四化、跨語一致、借星及雙向比較。');
 
 const first = person(), second = person();
-const mode = element('single'), system = element('western'), ziHint = element(), form = element(), result = element(), record = element(), remember = element(), note = element(), saveStatus = element();
+const mode = element('single'), system = element('western'), form = element(), result = element(), record = element(), remember = element(), note = element(), saveStatus = element();
 let saved = null; const requests = [];
 const fetch = async (path, options) => { requests.push([path, options.method]); if (options.method === 'PUT') { const body = JSON.parse(options.body); saved = { time: body.time, offset: body.offset, latitude: body.latitude, longitude: body.longitude, gender: body.gender ?? saved?.gender ?? null }; } else if (options.method === 'DELETE') saved = null; return { ok: true, json: async () => ({ birthday: '2000-01-01', profile: saved }) }; };
 const root = { innerHTML: '', querySelectorAll: () => [first, second], querySelector(selector) {
-  return { '[data-mode]': mode, '[data-system]': system, '[data-ziwei-hint]': ziHint, '[data-person="a"]': first, '[data-person="b"]': second, '[data-result]': result, '[data-record]': record, '[data-remember]': remember, '[data-match-note]': note, '[data-save-status]': saveStatus, form }[selector];
+  return { '[data-mode]': mode, '[data-system]': system, '[data-person="a"]': first, '[data-person="b"]': second, '[data-result]': result, '[data-record]': record, '[data-remember]': remember, '[data-match-note]': note, '[data-save-status]': saveStatus, form }[selector];
 } };
 vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
 await new Promise(resolve => setImmediate(resolve));
@@ -203,7 +203,7 @@ vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { qu
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(first.fields.gender.value, 'male');
 assert.equal(remember.checked, true);
-assert.match(root.innerHTML, /class="synastry-options"[^]*data-system[^]*data-mode[^]*<\/div><p data-ziwei-hint/);
+assert.match(root.innerHTML, /class="synastry-options"[^]*data-system[^]*data-mode[^]*<\/div><div class="synastry-fields"/);
 await form.listeners.submit({ preventDefault() {} });
 assert.equal(saved.gender, 'male');
 system.value = 'ziwei';
