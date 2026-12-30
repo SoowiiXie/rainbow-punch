@@ -94,7 +94,7 @@
 | 隊員主檔 | [members](../modules/members/README.md) | `dispatch_members`、`member_profiles`、`member_race_attachments`、`race_file_deletions`、`member_claim_links`、`member_tags`、`member_tag_links` | `/api/me`、`/api/me/race-data`、`/api/admin/member-profiles/*`、`/api/admin/member-tags` |
 | LINE Bot | [line](../modules/line/README.md) | `site_settings` 的 `line.attendance_group:*` | `/line/webhook` |
 | 通知、排程、推播、WebSocket | [notifications](../modules/notifications/README.md)、[realtime](../modules/realtime/README.md) | `notifications`、`push_subscriptions` | `/api/notifications`、`/api/push`、`/api/admin/schedule`、`/ws` |
-| 隊內小工具 | [match](../modules/match/README.md)、[synastry](../modules/synastry/README.md)、[breakfast](../modules/breakfast/README.md)、[routes](../modules/routes/README.md)、[feedback](../modules/feedback/README.md) | `match_*`、`row_routes`、`feedback`、`site_settings` | `/api/match`、`/api/breakfast`、`/api/routes`、`/api/feedback` |
+| 隊內小工具 | [match](../modules/match/README.md)、[synastry](../modules/synastry/README.md)、[breakfast](../modules/breakfast/README.md)、[routes](../modules/routes/README.md)、[feedback](../modules/feedback/README.md) | `match_*`、`synastry_profiles`、`row_routes`、`feedback`、`site_settings` | `/api/match`、`/api/synastry`、`/api/breakfast`、`/api/routes`、`/api/feedback` |
 | 共用、MCP、部署、備份 | [shared](../shared/README.md)、[mcp](../mcp/README.md)、[備份](backup-restore.md) | `site_settings`、`audit_log` | `/mcp`、`/connect` |
 
 - **共用函式**：`requireMemberId()`、`requirePermission()`、`can()`、`commitChange()`、`notify()`、`realtimePublish()`、`scheduledNotices`、`reminderProviders`、`safeReturnPath()`。

@@ -23,7 +23,7 @@
 | 即時事件 WebSocket | [realtime](../modules/realtime/README.md) | /ws | tests/notifications.mjs |
 | 稽核 | [audit](../modules/audit/README.md) | /central | tests/audit.mjs、tests/river.mjs |
 | 配對 Grinder | [match](../modules/match/README.md) | /match、/api/match | tests/match.mjs |
-| 迷阿合盤 | [synastry](../modules/synastry/README.md) | /synastry、個人選單 | tests/synastry.mjs |
+| 迷阿合盤 | [synastry](../modules/synastry/README.md) | /synastry、/api/synastry、個人選單、Grinder 配對 | tests/synastry.mjs、tests/match.mjs |
 | 划船路線 | [routes](../modules/routes/README.md) | /routes、/api/routes | tests/routes.mjs、tests/routes-view.mjs |
 | 意見信箱 | [feedback](../modules/feedback/README.md) | /feedback、/api/feedback、/central | tests/feedback.mjs |
 | 抽早餐 | [breakfast](../modules/breakfast/README.md) | /breakfast、個人選單、LINE「抽早餐」 | tests/breakfast.mjs、tests/line.mjs、tests/connect.mjs |

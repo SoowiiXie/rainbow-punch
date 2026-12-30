@@ -808,7 +808,7 @@ const unreadable = {
   '登入、密碼與註冊': ['/api/session', '/api/setup', '/api/line-login', '/api/password-reset', '/api/register', '/api/logout', '/api/password'],
   [promise]: ['/api/me', '/api/me/', '/api/me/race-data', '/api/me/race-data/clear', '/^\\/api\\/me\\/photo(?:\\/([a-f0-9-]{36}))?$/'],
   '本人在網站操作，沒有要查的內容': ['/api/me/privacy', '/api/me/avatar', '/api/me/training/intentions', '/api/notifications/read', '/api/push', '/api/push/', '/api/me/calendar/event.ics'],
-  '寫意見在網站': ['/api/feedback'], '隊員之間的私人功能': ['/api/match', '/api/match/'], 'GPS 地圖要在網站看': ['/api/routes/'],
+  '寫意見在網站': ['/api/feedback'], '隊員之間的私人功能': ['/api/match', '/api/match/', '/api/synastry'], 'GPS 地圖要在網站看': ['/api/routes/'],
 };
 const entrance = readFileSync(new URL('worker/index.js', root), 'utf8').split('requireStaff(account);');
 assert.equal(entrance.length, 2);

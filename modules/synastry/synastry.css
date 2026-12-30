@@ -6,3 +6,6 @@
 .synastry-aspects { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .synastry-aspects li { border-bottom: 1px solid currentColor; padding-bottom: 8px; }
 #synastry-app table { width: 100%; }
+
+#synastry-app .synastry-remember { display: flex; align-items: center; gap: 8px; }
+#synastry-app .synastry-remember input { width: auto; }

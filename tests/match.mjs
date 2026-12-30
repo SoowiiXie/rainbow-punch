@@ -122,6 +122,11 @@ assert.deepEqual(await call('boss', '/api/notifications/count').then(({ match, .
 assert.match(await call('boss', '/match'), /src="\/match\.js"[\s\S]*<h1>Grinder<\/h1>/);
 assert.match(await call('boss', '/match.js'), /i18nLoad\([\s\S]*match-app/);
 await call('boss', '/match.css');
+assert.match((await call('boss', '/api/synastry')).notice, /Grinder/);
+assert.equal((await call('left', '/api/synastry')).notice, undefined);
+await call(null, '/api/synastry', 401);
+assert.doesNotMatch(await call('left', '/synastry.js'), /Grinder|配對/);
+
 // 所有人都能下載的檔案不得出現功能名稱、網址或文字代號。
 for (const path of ['/i18n/zh-TW/front.js', '/i18n/en/front.js', '/i18n/zh-TW/admin.js', '/navigation.js', '/notifications.js', '/members.js', '/home.js', '/admin.js', '/site.css', '/sw.js', '/official', '/home'])
   assert.doesNotMatch(await call('left', path), /Grinder|左右為男|Left or Right|\/match\b|match\.(?:title|coming)|match-page|配對/, path);
@@ -276,11 +281,40 @@ beforeBatch = async () => { race.push(await swipe('both', 'left'), await swipe('
 race.push(await swipe('both', 'left'));
 assert.deepEqual(race.map(result => result.matched), [true, true, true]);
 assert.equal(count('match_pairs'), 1, '只成立一次');
+// 本人可記錄生日資料；只有雙方勾選且已成立配對才回傳相位與宮位，不含原始資料。
+const birth = { consent: true, date: '1990-01-01', time: '10:17', offset: 8, latitude: 25.038, longitude: 121.564, angles: [280, 15, 290, 55, 90, 120, 320, 310, 300, 250, 30, 210] };
+assert.equal((await call('left', '/api/synastry')).birthday, birth.date);
+assert.equal((await call('left', '/api/synastry')).profile, null);
+await call('left', '/api/synastry', 400, { ...birth, date: '1991-01-01' }, 'PUT');
+await call('left', '/api/synastry', 400, { ...birth, consent: false }, 'PUT');
+await call('left', '/api/synastry', 400, { ...birth, angles: [0] }, 'PUT');
+await call('left', '/api/synastry', 200, birth, 'PUT');
+assert.equal((await call('left', '/api/match/matches')).matches[0].synastry, undefined, '只有單方同意');
+assert.equal((await call('rightish', '/api/synastry')).profile, null, '另一人的本人 API 看不到');
+await call('rightish', '/api/synastry', 200, { ...birth, time: '11:23' }, 'PUT');
+assert.ok(!(await cards('rightish')).some(card => Object.hasOwn(card, 'synastry')), '未配對卡片不含合盤');
 const parallel = await Promise.all([swipe('left', 'rightish'), swipe('rightish', 'left'), swipe('left', 'rightish'), swipe('rightish', 'left')]);
 assert.ok(parallel.some(result => result.matched));
 assert.equal(count('match_pairs'), 2);
 assert.deepEqual(race[2].match, { ref: refOf('left'), nickname: '暱稱left', photo_url: null, line: 'line-left' }, '只給對方勾選的聯絡方式');
-assert.deepEqual((await call('left', '/api/match/matches')).matches, [{ ref: refOf('rightish'), nickname: '暱稱rightish', photo_url: null }, { ref: refOf('both'), nickname: '暱稱both', photo_url: null, instagram: 'ig-both' }]);
+const pairWithChart = parallel.find(item => item.matched && item.match.synastry)?.match;
+assert.ok(pairWithChart?.synastry.aspects.length, '剛成功的配對立即顯示');
+assert.equal(pairWithChart.synastry.houses.length, 10);
+for (const secret of [birth.date, '10:17', '11:23', '25.038', '121.564', 'angles']) assert.ok(!JSON.stringify(pairWithChart).includes(secret));
+const matchedCharts = (await call('left', '/api/match/matches')).matches;
+assert.ok(matchedCharts[0].synastry?.aspects.length);
+assert.equal(matchedCharts[1].synastry, undefined);
+assert.deepEqual(matchedCharts.map(({ synastry, ...contact }) => contact), [{ ref: refOf('rightish'), nickname: '暱稱rightish', photo_url: null }, { ref: refOf('both'), nickname: '暱稱both', photo_url: null, instagram: 'ig-both' }]);
+// 取消紀錄、生日更正都立即停止分享；刪除只作用於本人。
+db.prepare("UPDATE member_profiles SET birthday='1991-01-01' WHERE member_id=?").run('member-rightish');
+assert.equal((await call('left', '/api/match/matches')).matches[0].synastry, undefined);
+db.prepare("UPDATE member_profiles SET birthday='1990-01-01' WHERE member_id=?").run('member-rightish');
+await call('rightish', '/api/synastry', 200, undefined, 'DELETE');
+assert.equal((await call('left', '/api/match/matches')).matches[0].synastry, undefined);
+assert.equal((await call('left', '/api/synastry')).profile.time, '10:17');
+await call('left', '/api/synastry', 200, undefined, 'DELETE');
+assert.equal(count('synastry_profiles'), 0);
+assert.equal((await call('left', '/api/synastry')).birthday, '1990-01-01');
 await join('both', { share_instagram: false });
 assert.ok(!JSON.stringify(await call('left', '/api/match/matches')).includes('ig-both'), '配對後才關閉也立即生效');
 await join('both', { share_instagram: true });

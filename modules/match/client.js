@@ -105,6 +105,18 @@
     const list = contact('LINE ID', person.line, person.line) + contact('Instagram', '@' + String(person.instagram ?? '').replace(/^@/, ''), person.instagram);
     return list && `<div class="match-contacts">${list}</div>`;
   };
+  const astroLabels = { Sun: t('synastry.sun'), Moon: t('synastry.moon'), Mercury: t('synastry.mercury'), Venus: t('synastry.venus'), Mars: t('synastry.mars'), Jupiter: t('synastry.jupiter'), Saturn: t('synastry.saturn'), Uranus: t('synastry.uranus'), Neptune: t('synastry.neptune'), Pluto: t('synastry.pluto'), Ascendant: t('synastry.ascendant'), Midheaven: t('synastry.midheaven') };
+  const astroKinds = { 0: t('synastry.conjunction'), 60: t('synastry.sextile'), 90: t('synastry.square'), 120: t('synastry.trine'), 180: t('synastry.opposition') };
+  const astroThemes = { Sun: t('synastry.self'), Moon: t('synastry.emotions'), Mercury: t('synastry.communication'), Venus: t('synastry.affection'), Mars: t('synastry.action'), Jupiter: t('synastry.growth'), Saturn: t('synastry.responsibility'), Uranus: t('synastry.freedom'), Neptune: t('synastry.imagination'), Pluto: t('synastry.change'), Ascendant: t('synastry.expression'), Midheaven: t('synastry.ambition') };
+  const astroMeanings = { 0: t('synastry.merge'), 60: t('synastry.opportunity'), 90: t('synastry.friction'), 120: t('synastry.ease'), 180: t('synastry.balance') };
+  function astroResult(person, open = false) {
+    if (!person.synastry) return '';
+    const { aspects, houses, reverseHouses } = person.synastry;
+    const houseList = (list, title) => list.length ? `<h4>${title}</h4><p>${list.map(({ body, house }) => `${astroLabels[body]} · ${t('synastry.house')} ${house}`).join(' · ')}</p>` : '';
+    return `<details class="match-box match-astro"${open ? ' open' : ''}><summary>${t('synastry.title')}</summary><p class="match-small">${t('match.synastry_result_note')}</p>
+      ${aspects.length ? `<ul>${aspects.map(({ a, b, kind, orb }) => `<li><strong>${astroLabels[a]} · ${astroKinds[kind]} · ${astroLabels[b]}</strong> (${orb.toFixed(1)}°)<p>${astroThemes[a]} × ${astroThemes[b]} · ${astroMeanings[kind]}</p></li>`).join('')}</ul>` : `<p>${t('synastry.no_aspects')}</p>`}
+      ${houseList(houses, t('match.synastry_my_houses'))}${houseList(reverseHouses, t('match.synastry_their_houses'))}</details>`;
+  }
   const toggle = (name, title, note, checked) => `<label class="match-switch"><b>${title}${note ? `<span>${note}</span>` : ''}</b><input type="checkbox" name="${name}"${checked ? ' checked' : ''}></label>`;
 
   // 船上的字（match.boat，與功能名稱分開）兩字一排放進座位；字數多或有空格（例如英文）只畫空船。
@@ -143,7 +155,7 @@ ${me.eligible ? `<div class="match-box"><h3>${t('match.basic_card')}</h3><p clas
       return `<section class="match-empty"><svg viewBox="0 0 240 94" aria-hidden="true"><path d="M8 40q112 26 224-6-14 34-46 38H58Q22 70 8 40z" fill="#b9692f" stroke="#e9b878" stroke-width="5"/><path d="M80 14v50M120 14v52M160 12v50" stroke="#0c5560" stroke-width="6" stroke-linecap="round"/><path d="M10 86q14-9 28 0t28 0 28 0 28 0 28 0 28 0 28 0 24 0" fill="none" stroke="#0c5560" stroke-width="5" stroke-linecap="round"/></svg><h2>${t('match.done')}</h2><p>${t('match.done_text')}</p><button type="button" class="match-main" data-do="reset">${t('match.reset')}</button>${undoButton}</section>`;
     },
     pairs() {
-      const row = person => `<details class="match-row"><summary><span class="match-thumb">${picture(person)}</span><div><h3>${esc(person.nickname)}</h3>${intro(person)}</div><small>${t('match.see_contacts')}</small></summary><div>${contacts(person) || `<p class="match-small">${t('match.no_contact')}</p>`}<button type="button" class="match-quiet" data-do="unpair" data-ref="${person.ref}">${t('match.unpair')}</button></div></details>`;
+      const row = person => `<details class="match-row"><summary><span class="match-thumb">${picture(person)}</span><div><h3>${esc(person.nickname)}</h3>${intro(person)}</div><small>${t('match.see_contacts')}</small></summary><div>${contacts(person) || `<p class="match-small">${t('match.no_contact')}</p>`}${astroResult(person)}<button type="button" class="match-quiet" data-do="unpair" data-ref="${person.ref}">${t('match.unpair')}</button></div></details>`;
       return `<section class="match-wrap"><h2>${t('match.pairs_title')}</h2>${pairs.length ? pairs.map(row).join('') : `<p>${t('match.pairs_empty')}</p><button type="button" class="match-main" data-tab="play">${t('match.go_swipe')}</button>`}</section>`;
     },
     card() {
@@ -284,7 +296,7 @@ ${me.joined ? `<button type="button" class="match-plain" data-do="reset">${t('ma
   function celebrate(person) {
     const mine = { nickname: me.nickname, label: me.profile.label, photo_url: me.profile.photo_url };
     const seat = item => `<figure>${picture(item)}<figcaption>${esc(item.nickname)}</figcaption></figure>`;
-    hitBox.innerHTML = `<div class="match-wrap"><h2>${t('match.matched')}</h2><div class="match-pair">${seat(mine)}${seat(person)}</div>${intro(person)}${contacts(person)}<div class="match-stack"><button type="button" class="match-plain" data-next="play" autofocus>${t('match.keep_swiping')}</button><button type="button" class="match-ghost" data-next="pairs">${t('match.open_pairs')}</button></div></div>`;
+    hitBox.innerHTML = `<div class="match-wrap"><h2>${t('match.matched')}</h2><div class="match-pair">${seat(mine)}${seat(person)}</div>${intro(person)}${contacts(person)}<div class="match-stack"><button type="button" class="match-plain" data-next="play" autofocus>${t('match.keep_swiping')}</button><button type="button" class="match-ghost" data-next="pairs">${t('match.open_pairs')}</button></div>${astroResult(person, true)}</div>`;
     if (!hitBox.open) hitBox.showModal();
   }
 

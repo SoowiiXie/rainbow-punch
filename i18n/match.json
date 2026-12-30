@@ -113,5 +113,9 @@
   "match.upload": ["上傳照片", "Upload a photo", "写真をアップロード", "อัปโหลดรูป", "사진 올리기"],
   "match.use_line_photo": ["用 LINE 照片", "Use LINE photo", "LINE の写真を使う", "ใช้รูปจาก LINE", "LINE 사진 사용"],
   "match.weight_kg": ["{weight} 公斤", "{weight} kg", "{weight} kg", "{weight} กก.", "{weight} kg"],
-  "match.who_sees": ["只有一起玩的隊員看得到卡片，幹部後台看不到。", "Only members who play can see cards. They don't appear in the staff area.", "カードを見られるのは参加しているメンバーだけです。スタッフ用の管理画面には表示されません。", "เฉพาะสมาชิกที่ร่วมเล่นเท่านั้นที่เห็นการ์ด และไม่แสดงในหน้าจัดการของทีมงาน", "참여하는 팀원만 카드를 볼 수 있으며, 운영진 관리 화면에는 나오지 않습니다."]
+  "match.who_sees": ["只有一起玩的隊員看得到卡片，幹部後台看不到。", "Only members who play can see cards. They don't appear in the staff area.", "カードを見られるのは参加しているメンバーだけです。スタッフ用の管理画面には表示されません。", "เฉพาะสมาชิกที่ร่วมเล่นเท่านั้นที่เห็นการ์ด และไม่แสดงในหน้าจัดการของทีมงาน", "참여하는 팀원만 카드를 볼 수 있으며, 운영진 관리 화면에는 나오지 않습니다."],
+  "match.synastry_notice": ["若雙方都勾選記錄出生資料，Grinder 配對成功時便會自動顯示迷阿合盤結果，不會公開對方的出生日期、時間及座標。", "If both people save their birth details, Astro Match results appear when they match on Grinder. Birth dates, times and coordinates are not disclosed.", "双方が出生情報を記録すると、Grinderでマッチした際に相性図の結果を自動表示します。相手の生年月日・出生時刻・座標は公開しません。", "หากทั้งสองบันทึกข้อมูลเกิด เมื่อจับคู่ใน Grinder สำเร็จจะแสดงผลดูสมพงษ์อัตโนมัติ โดยไม่เปิดเผยวัน เวลา หรือพิกัดเกิด", "양쪽 모두 출생 정보를 기록하면 Grinder 매칭 시 궁합 결과가 자동으로 표시됩니다. 상대의 생년월일, 시각 및 좌표는 공개하지 않습니다."],
+  "match.synastry_result_note": ["雙方都同意記錄才會顯示，純娛樂。相位順序為自己 × 對方。", "Shown only when both opt in, for fun. Aspects are ordered you × them.", "双方の同意がある場合のみ表示します（娯楽用）。アスペクトの順序は自分×相手です。", "แสดงเมื่อทั้งสองยินยอม เพื่อความบันเทิง ลำดับมุมสัมพันธ์คือตนเอง × อีกฝ่าย", "양측이 동의한 경우에만 표시하며 재미를 위한 기능입니다. 각의 순서는 나 × 상대입니다."],
+  "match.synastry_my_houses": ["我的星體落入對方的宮位", "My planets in their houses", "自分の天体が入る相手のハウス", "ดาวของฉันในเรือนของอีกฝ่าย", "내 행성이 위치한 상대의 하우스"],
+  "match.synastry_their_houses": ["對方的星體落入我的宮位", "Their planets in my houses", "相手の天体が入る自分のハウス", "ดาวของอีกฝ่ายในเรือนของฉัน", "상대의 행성이 위치한 내 하우스"]
 }

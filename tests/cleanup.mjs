@@ -94,6 +94,11 @@ const joinGrinder = async (person, photo) => {
   await person.call('/api/match/profile', { consent: true }, 'PUT');
   await person.call('/api/match/photo', formOf({ file: png(photo) }));
 };
+const recordChart = async person => {
+  const { birthday } = await person.call('/api/synastry');
+  await person.call('/api/synastry', { consent: true, date: birthday, time: '10:17', offset: 8, latitude: 25.038, longitude: 121.564, angles: [280, 15, 290, 55, 90, 120, 320, 310, 300, 250, 30, 210] }, 'PUT');
+};
+await recordChart(alice);
 await joinGrinder(alice, 'a.png'); await joinGrinder(bob, 'b.png');
 await alice.call('/api/match/cards'); await bob.call('/api/match/cards'); // 建立真人的卡片
 const route = (date, label, extra = {}) => ({ date, label, started_at: date + 'T00:00:00Z', points: Array.from({ length: 41 }, (_, index) => [Number((25 + index * 0.00027).toFixed(5)), 121.5, index * 10]), ...extra });
@@ -160,6 +165,7 @@ db.exec(`INSERT INTO race_fields(id,race_id,label,field_type,created_at,updated_
   INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('v1','${syn('entry', 1001)}','f1','x','t','t');
   INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('ra','${syn('entry', 1001)}','f1','race-attachments/old/x.pdf','x.pdf','application/pdf',1,'x','t','t')`);
 // Grinder：互相有興趣，並有人隱藏
+await recordChart(one);
 await joinGrinder(one, 'c.png'); await joinGrinder(two, 'd.png');
 const swipe = async (person, target) => { await person.call('/api/match/cards'); return person.call('/api/match/swipes', { ref: row('SELECT ref FROM match_people WHERE account_id=?', target).ref, like: true }); };
 await swipe(alice, syn('account', 2)); await swipe(two, uuid(2));

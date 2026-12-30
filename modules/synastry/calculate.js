@@ -44,5 +44,16 @@ const rpSynastry = (() => {
     }));
     return results.sort((a, b) => a.orb - b.orb);
   }
-  return { calculate, compare, norm, distance };
+  const pointNames = [...planets, 'Ascendant', 'Midheaven'];
+  const validAngles = (angles, located) => Array.isArray(angles) && angles.length === (located ? 12 : 10) && angles.every(angle => Number.isFinite(angle) && angle >= 0 && angle < 360);
+  function fromAngles(angles) {
+    if (!validAngles(angles, angles?.length === 12)) return null;
+    return { points: angles.map((angle, i) => ({ body: pointNames[i], angle })), ascendant: angles[10] ?? null };
+  }
+  function overlay(source, target) {
+    return target.ascendant === null ? [] : source.points.filter(p => planets.includes(p.body)).map(p => ({
+      body: p.body, house: Math.floor(norm(p.angle - target.ascendant) / 30) + 1
+    }));
+  }
+  return { calculate, compare, norm, distance, validAngles, fromAngles, overlay };
 })();

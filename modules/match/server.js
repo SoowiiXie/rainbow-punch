@@ -63,7 +63,7 @@ const matchPhotoUrl = person => person.photo === 'upload' && person.object_key ?
 const matchCard = (person, viewer) => ({ ref: person.ref, nickname: person.nickname, weight: viewer.showWeight ? person.weight ?? undefined : undefined,
   ...(person.joined ? { label: person.label, bio: person.bio ?? undefined, photo_url: matchPhotoUrl(person) } : { side: matchSide(person.preference) }) });
 const matchContact = person => ({ ref: person.ref, nickname: person.nickname, bio: person.bio ?? undefined, photo_url: matchPhotoUrl(person),
-  line: person.share_line ? person.line_contact_id || undefined : undefined, instagram: person.share_instagram ? person.instagram_account || undefined : undefined });
+  line: person.share_line ? person.line_contact_id || undefined : undefined, instagram: person.share_instagram ? person.instagram_account || undefined : undefined, synastry: synastryMatchResult(person) });
 
 // ---- 本人 ----
 async function matchSelf(db, account) {
@@ -232,7 +232,7 @@ async function matchSwipe(env, account, viewer, { ref, like }) {
     sql(db, `INSERT INTO match_pairs (low_id,high_id,id,created_at) SELECT min(?,p.account_id),max(?,p.account_id),?,? FROM ${matchPeople} WHERE p.ref=? AND ${near} ` +
       'AND EXISTS (SELECT 1 FROM match_swipes w WHERE w.account_id=? AND w.target_id=p.account_id AND w.liked=1) AND EXISTS (SELECT 1 FROM match_swipes w WHERE w.account_id=p.account_id AND w.target_id=? AND w.liked=1) ON CONFLICT DO NOTHING RETURNING id,low_id,high_id',
       me, me, random(16), now, ref, ...nearBindings, me, me),
-    sql(db, `SELECT ${matchPersonFields},${paired} AS paired FROM ${matchPeople} WHERE p.ref=? AND ${near} AND EXISTS (SELECT 1 FROM match_swipes w WHERE w.account_id=? AND w.target_id=p.account_id)`, ...pairBindings, ref, ...nearBindings, me),
+    sql(db, `SELECT ${matchPersonFields},${paired} AS paired, ${synastryMatchFields} FROM ${matchPeople} WHERE p.ref=? AND ${near} AND EXISTS (SELECT 1 FROM match_swipes w WHERE w.account_id=? AND w.target_id=p.account_id)`, ...pairBindings, me, ref, ...nearBindings, me),
   ]);
   const [person] = shown.results;
   if (!person) throw matchGone();
@@ -252,7 +252,7 @@ async function matchList(db, account, viewer) {
   await requireMatchJoined(db, account);
   const me = viewer.id;
   const [near, ...bindings] = matchNear(viewer);
-  const { results } = await sql(db, `SELECT ${matchPersonFields} FROM ${matchPeople} JOIN match_pairs r ON (r.low_id=? AND r.high_id=p.account_id) OR (r.high_id=? AND r.low_id=p.account_id) WHERE ${near} ORDER BY r.created_at DESC`, me, me, ...bindings).all();
+  const { results } = await sql(db, `SELECT ${matchPersonFields}, ${synastryMatchFields} FROM ${matchPeople} JOIN match_pairs r ON (r.low_id=? AND r.high_id=p.account_id) OR (r.high_id=? AND r.low_id=p.account_id) WHERE ${near} ORDER BY r.created_at DESC`, me, me, me, ...bindings).all();
   return results.map(matchContact);
 }
 

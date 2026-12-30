@@ -47,6 +47,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 - 一句介紹 `bio`：加入的人才有，選填。最多 100 個字，以看到的字數計算（`Intl.Segmenter`），組合表情算一個字，另限 4096 位元組。存檔時換行改成空格、去頭尾空白、移除看不見的字元（保留組合表情需要的）。純文字原樣存取，**畫面顯示時一定要跳脫**，不解析網址或 HTML，也不送翻譯。退出時刪除。
 - 過濾：純左不配純左、純右不配純右，其他都可以。加入的人看標籤，沒加入的人看槳側；不顯示標籤的人不過濾。已配對的不受之後改標籤影響。
 - 滑到還沒加入的人照樣記錄，不通知、不透露，回應與對方沒興趣相同。對方加入後也喜歡才成立。
+- 雙方在[迷阿合盤](../synastry/README.md)勾選記錄自己的出生資料，成立配對時及配對清單回傳計算相位與可用宮位落點；一方取消、生日更正或解除配對即不再回傳，不傳原始生日、出生時間、座標、黃經。
 - 雙方都喜歡才成立，每一對只有一列；各收一則「你有一則新消息」，點了回首頁。通知類型為中性的 `message.new`，不得加入功能名稱、暱稱或「配對」。不寫入模擬隊員的通知。單方喜歡不通知，任何 API 都不會透露。
 - 看不到對象的原因（不存在、退出、停用、隱藏、標籤不合、不在開放範圍、自己）都回同一個 404 `match.no_longer_available`。卡片隨機排序。
 - 重複送出同一張卡不改變第一次的選擇。
@@ -72,7 +73,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | GET `/api/match/photo/:ref` | 圖片。只給本人、目前卡片看得到的人與已配對的人 |
 | GET `/api/match/cards` | `{ cards: [...] }`，最多 20 張；空陣列＝目前沒有了。基本卡 `{ ref, nickname, weight, side }`；完整卡 `{ ref, nickname, weight, label, bio, photo_url }` |
 | POST `/api/match/swipes` | `{ ref, like }` → `{ matched, match }`；`match` 格式同下一列，沒配對為 null |
-| GET `/api/match/matches` | `{ matches: [{ ref, nickname, bio, photo_url, line, instagram }] }`，新的在前 |
+| GET `/api/match/matches` | `{ matches: [{ ref, nickname, bio, photo_url, line, instagram, synastry }] }`（合盤僅雙方同意時回傳），新的在前 |
 | DELETE `/api/match/matches/:ref` | 解除配對 |
 | POST `/api/match/hide` | `{ ref }` 不想看到他 |
 | GET、PUT `/api/match/settings` | 只有指定帳號能用。`{ mode, show_weight }` → `{ mode, show_weight, blockers }`；`blockers` 為還不能開放給全部隊員的原因：`privacy_notice`、`registration_open` |

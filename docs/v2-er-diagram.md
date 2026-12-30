@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0055_member_tags.sql`，共 65 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0056_synastry_profiles.sql`，共 66 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -93,6 +93,8 @@ erDiagram
   dispatch_boats |o--o{ row_routes : boat_id
   accounts |o--o{ row_routes : uploaded_by_account_id
   accounts ||--o{ sessions : account_id
+  accounts ||--o| synastry_profiles : account_id
+  dispatch_members ||--o{ synastry_profiles : member_id
 ```
 
 沒有外鍵的資料表：`audit_log`、`feedback`、`login_limits`、`match_settings`、`notice_categories`、`river_cameras`、`site_settings`。
@@ -890,7 +892,30 @@ erDiagram
 | --- | --- | --- |
 | `content_translations` | activity_id → activities.id（CASCADE）<br>notice_id → notices.id（CASCADE）<br>requested_by → accounts.id（SET NULL） | 索引（next_attempt_at），部分索引<br>唯一（notice_id, language）<br>唯一（activity_id, language） |
 
-## 12. 配對
+## 12. 迷阿合盤
+
+負責人：阿水。
+
+```mermaid
+erDiagram
+  synastry_profiles {
+    text account_id PK, FK
+    text member_id FK
+    text birthday
+    text birth_time
+    real utc_offset
+    real latitude "可空"
+    real longitude "可空"
+    text angles
+    text updated_at
+  }
+```
+
+| 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
+| --- | --- | --- |
+| `synastry_profiles` | account_id → accounts.id（CASCADE）<br>member_id → dispatch_members.id（CASCADE） | — |
+
+## 13. 配對
 
 負責人：阿水。
 
@@ -965,7 +990,7 @@ erDiagram
 | `match_pairs` | high_id → match_profiles.account_id（CASCADE）<br>low_id → match_profiles.account_id（CASCADE） | 索引（high_id）<br>唯一（id） |
 | `match_hidden` | account_id → accounts.id（CASCADE）<br>target_id → accounts.id（CASCADE） | 索引（target_id） |
 
-## 13. 通知、設定、河道與稽核
+## 14. 通知、設定、河道與稽核
 
 負責人：阿水。
 

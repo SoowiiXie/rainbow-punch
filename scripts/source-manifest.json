@@ -102,6 +102,8 @@
     "modules/feedback/page.js",
     "modules/routes/server.js",
     "modules/breakfast/places.js",
+    "modules/synastry/calculate.js",
+    "modules/synastry/server.js",
     "modules/synastry/page.js",
     "modules/breakfast/page.js",
     "modules/breakfast/server.js",
