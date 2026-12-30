@@ -6,7 +6,7 @@
 
 台灣性別友善龍舟隊「彩虹重擊」的隊務管理網站。
 
-**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.2（包含 3.2）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
+**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.3（包含 3.3）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
 
 ![三個手機畫面：隊員首頁、船次與左右重量、連接 AI 頁（英文介面）](docs/images/readme-screens.webp)
 
@@ -39,7 +39,7 @@
 
 ### 版本與 AI 分工
 
-**1.0 到 3.2（包含 3.2）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
+**1.0 到 3.3（包含 3.3）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
 
 - **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)**（2026/12/22）：排船、賽事報名、繳費與 LINE Bot。**GPT 主導架構、排船與財務**，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與。
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、支援五種語言的介面與自動翻譯。**GPT 規劃**、Claude 開發。
@@ -49,7 +49,7 @@
 
 ### 資訊組分工
 
-3.2 之後由資訊組分工維護，細節見[功能分工](docs/module-ownership.md)。
+3.3 之後由資訊組分工維護，細節見[功能分工](docs/module-ownership.md)。
 
 - **阿水** [@SoowiiXie](https://github.com/SoowiiXie)：站主、架構、帳號、隊員、LINE、通知
 - **Tom** [@chunyaocheng](https://github.com/chunyaocheng)：財務
@@ -101,7 +101,7 @@ npm run build && npm test
 
 The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
-**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.2 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
+**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.3 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
 
 ![Three phone screens in English: a member's overview, a boat lineup with left and right weights, and the page for connecting an AI assistant](docs/images/readme-screens.webp)
 
@@ -150,7 +150,7 @@ Soowii set the direction and made the final decisions. The AI tools' roles by ve
 
 ### Who maintains it
 
-After 3.2, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [Alvin](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
+After 3.3, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [Alvin](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
 
 ### Development
 
