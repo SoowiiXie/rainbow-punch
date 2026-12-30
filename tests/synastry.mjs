@@ -85,6 +85,15 @@ for (let lang=0;lang<5;lang++) {
     assert.ok(html.includes('Bob → Alice&lt;script&gt;'));
     assert.doesNotMatch(html,/<script>|\{(?:area|from|to)\}/);
     const expected=tr('synastry.zi_pair_'+({A:'lu',B:'quan',C:'ke',D:'ji'}[kind]),{area:tr('synastry.zi_area_'+palace),from:'Alice&lt;script&gt;',to:'Bob'});
+    const incomingRows=[...html.matchAll(/<details class="ziwei-advice-group ziwei-incoming-group"><summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g)];
+    assert.equal(incomingRows.length,2);
+    for (const [,summary,body] of incomingRows) {
+      assert.match(summary,/class="ziwei-group-chevron"/);
+      assert.doesNotMatch(summary,/ziwei-reading/);
+      assert.match(body,/ziwei-reading-stars/);
+      assert.match(body,/ziwei-reading-life/);
+    }
+    assert.match(html,/class="ziwei-direction">\(Alice&lt;script&gt; → Bob\)<\/span>/);
     assert.ok(html.includes(expected));
     assert.ok(html.includes(tr('synastry.zi_example_'+palace)));
     notes.add(expected);
@@ -104,6 +113,7 @@ for (let lang=0;lang<5;lang++) {
       assert.ok(html.includes(tr('synastry.zi_star_reading'))&&html.includes(tr('synastry.zi_life_reading')));
       assert.equal((html.match(/class="ziwei-combo"/g)||[]).length,1);
       assert.match(html,/<details class="ziwei-advice-group"><summary>/);
+      assert.match(html,/<svg class="ziwei-group-chevron"/);
       assert.doesNotMatch(html,/<details class="ziwei-advice-group"[^>]*\bopen\b/);
     }
   }
@@ -145,6 +155,7 @@ for (let lang=0;lang<5;lang++) {
   const twoTopics=ziApi.renderMatch({topics:[topic(['rebel'],['sun','advocator']),topic(['rebel'],['sun','advocator'])],ab:[],ba:[]},tr);
   assert.equal(grouped(twoTopics).length,2);
   assert.ok(grouped(actual).length>0);
+  assert.equal((actual.match(/<details class="ziwei-advice-group ziwei-incoming-group"><summary>/g)||[]).length,8);
   assert.doesNotMatch(actual,/<details class="ziwei-advice-group"[^>]*\bopen\b/);
   for (const kind of [0,60,90,120,180]) {
     const own=astro.aspect('Sun','Moon',kind,false,tr),pair=astro.aspect('Sun','Moon',kind,true,tr);
@@ -285,8 +296,8 @@ await form.listeners.submit({ preventDefault() {} });
 assert.match(result.innerHTML, /class="ziwei-grid"/);
 assert.equal((result.innerHTML.match(/class="ziwei-grid"/g)||[]).length,2);
 assertFolded('synastry.zi_pair');
-assertFolded('synastry.zi_mutual (A → B)');
-assertFolded('synastry.zi_mutual (B → A)');
+assertFolded('synastry.zi_mutual<span class="ziwei-direction">(A → B)</span>');
+assertFolded('synastry.zi_mutual<span class="ziwei-direction">(B → A)</span>');
 assert.equal(requests.length, requestCount);
 mode.value = 'single';
 mode.listeners.change();
