@@ -27,7 +27,7 @@ function pick(texts, keys, index) {
 
 function buildI18n(root, manifest) {
   const { languages, texts } = readTexts(root);
-  const read = paths => paths.map(path => readFileSync(root + '/' + path, 'utf8')).join('\n');
+  const read = paths => paths.filter(path => path !== 'modules/synastry/iztro.min.js').map(path => readFileSync(root + '/' + path, 'utf8')).join('\n');
   const { styles, serviceWorkerScript, adminScript, dispatchScript, tableScript, matchScript, matchStyles, ...pages } = manifest.assets;
   const front = usedKeys(read(['shared/i18n-client.js', ...Object.values(pages).flat()]));
   const admin = new Set([...usedKeys(read([...adminScript, ...dispatchScript, ...tableScript]))].filter(key => !front.has(key)));

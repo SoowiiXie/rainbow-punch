@@ -733,5 +733,411 @@
     "会員の誕生日が変更されました。出生図を再計算して保存してください。",
     "วันเกิดสมาชิกเปลี่ยนแล้ว กรุณาคำนวณและบันทึกดวงอีกครั้ง",
     "회원 생일이 변경되었습니다. 출생 차트를 다시 계산해 저장하세요."
+  ],
+  "synastry.zi_system": [
+    "占星系統",
+    "Astrology system",
+    "占星術の種類",
+    "ระบบโหราศาสตร์",
+    "점성술 체계"
+  ],
+  "synastry.zi_western": [
+    "西洋占星",
+    "Western astrology",
+    "西洋占星術",
+    "โหราศาสตร์ตะวันตก",
+    "서양 점성술"
+  ],
+  "synastry.zi_title": [
+    "紫微斗數",
+    "Zi Wei Dou Shu",
+    "紫微斗数",
+    "จื่อเวยโต้วซู่",
+    "자미두수"
+  ],
+  "synastry.zi_gender": [
+    "排盤性別",
+    "Chart calculation sex",
+    "命盤計算上の性別",
+    "เพศสำหรับคำนวณดวง",
+    "명반 계산 성별"
+  ],
+  "synastry.zi_choose_gender": [
+    "請選擇",
+    "Choose",
+    "選択してください",
+    "โปรดเลือก",
+    "선택하세요"
+  ],
+  "synastry.zi_male": [
+    "男",
+    "Male",
+    "男",
+    "ชาย",
+    "남"
+  ],
+  "synastry.zi_female": [
+    "女",
+    "Female",
+    "女",
+    "หญิง",
+    "여"
+  ],
+  "synastry.zi_input_hint": [
+    "紫微以出生地當地鐘錶時間排盤，須知道出生時辰及選擇排盤性別；不做真太陽時校正。性別僅供排盤，這次選擇不會儲存。",
+    "Zi Wei uses local birth clock time, birth hour and chart calculation sex, without true solar time correction. This sex selection is not saved.",
+    "紫微斗数は出生地の現地時刻と計算上の性別を使用し、真太陽時補正は行いません。性別の選択は保存されません。",
+    "ใช้เวลาท้องถิ่นและเพศสำหรับคำนวณดวง โดยไม่ปรับเวลาสุริยะจริง การเลือกเพศนี้จะไม่ถูกบันทึก",
+    "출생지 현지 시각과 명반 계산 성별을 사용하며 진태양시 보정은 하지 않습니다. 성별 선택은 저장하지 않습니다."
+  ],
+  "synastry.zi_missing": [
+    "紫微排盤需要出生時間及排盤性別。",
+    "Zi Wei requires birth time and chart calculation sex.",
+    "紫微斗数には出生時刻と計算上の性別が必要です。",
+    "ต้องระบุเวลาเกิดและเพศสำหรับคำนวณดวง",
+    "자미두수에는 출생 시각과 명반 계산 성별이 필요합니다."
+  ],
+  "synastry.zi_method": [
+    "三合派本命盤、生年四化及主星互看。合盤解讀為彩重自訂的娛樂參考，不代表實際感情結果。",
+    "Natal chart in the San He tradition, birth-year transformations and major-star comparison. Compatibility interpretations are our own entertainment guide, not predictions.",
+    "三合派の本命盤、生年四化と主星の比較。相性解釈は娯楽向けの独自ルールで、実際の関係を予測するものではありません。",
+    "ผังดวงตามสำนักซานเหอ การแปรดาวสี่ประการตามปีเกิด และการเปรียบเทียบดาวหลัก คำแปลความเป็นแนวทางเพื่อความบันเทิงเท่านั้น",
+    "삼합파 본명반, 생년사화 및 주성 비교. 궁합 해석은 오락용 자체 규칙이며 실제 관계를 예측하지 않습니다."
+  ],
+  "synastry.zi_thai_names": [
+    "星曜專名依排盤庫以繁體中文顯示。",
+    "Star names are shown in Traditional Chinese.",
+    "星曜名は繁体字中国語で表示されます。",
+    "ชื่อดาวแสดงเป็นอักษรจีนตัวเต็มตามไลบรารี",
+    "별 이름은 번체 중국어로 표시됩니다."
+  ],
+  "synastry.zi_soul": [
+    "命宮",
+    "Life",
+    "命宮",
+    "วาสนา",
+    "명궁"
+  ],
+  "synastry.zi_parents": [
+    "父母宮",
+    "Parents",
+    "父母宮",
+    "บิดามารดา",
+    "부모궁"
+  ],
+  "synastry.zi_spirit": [
+    "福德宮",
+    "Inner life",
+    "福徳宮",
+    "จิตใจ",
+    "복덕궁"
+  ],
+  "synastry.zi_property": [
+    "田宅宮",
+    "Home",
+    "田宅宮",
+    "บ้านและทรัพย์สิน",
+    "전택궁"
+  ],
+  "synastry.zi_career": [
+    "官祿宮",
+    "Career",
+    "官禄宮",
+    "การงาน",
+    "관록궁"
+  ],
+  "synastry.zi_friends": [
+    "交友宮",
+    "Friends",
+    "交友宮",
+    "มิตรสหาย",
+    "교우궁"
+  ],
+  "synastry.zi_surface": [
+    "遷移宮",
+    "Outside world",
+    "遷移宮",
+    "การเดินทาง",
+    "천이궁"
+  ],
+  "synastry.zi_health": [
+    "疾厄宮",
+    "Wellbeing",
+    "疾厄宮",
+    "สุขภาวะ",
+    "질액궁"
+  ],
+  "synastry.zi_wealth": [
+    "財帛宮",
+    "Wealth",
+    "財帛宮",
+    "การเงิน",
+    "재백궁"
+  ],
+  "synastry.zi_children": [
+    "子女宮",
+    "Children",
+    "子女宮",
+    "บุตร",
+    "자녀궁"
+  ],
+  "synastry.zi_spouse": [
+    "夫妻宮",
+    "Partnership",
+    "夫妻宮",
+    "คู่ครอง",
+    "부처궁"
+  ],
+  "synastry.zi_siblings": [
+    "兄弟宮",
+    "Siblings",
+    "兄弟宮",
+    "พี่น้อง",
+    "형제궁"
+  ],
+  "synastry.zi_body": [
+    "身宮",
+    "Body",
+    "身宮",
+    "กาย",
+    "신궁"
+  ],
+  "synastry.zi_empty": [
+    "無主星",
+    "No major star",
+    "主星なし",
+    "ไม่มีดาวหลัก",
+    "주성 없음"
+  ],
+  "synastry.zi_details": [
+    "星曜明細",
+    "Star details",
+    "星曜の詳細",
+    "รายละเอียดดาว",
+    "별 세부 정보"
+  ],
+  "synastry.zi_pair": [
+    "雙人宮位比較",
+    "Palace comparison",
+    "二人の宮位比較",
+    "เปรียบเทียบเรือนชะตา",
+    "두 사람의 궁 비교"
+  ],
+  "synastry.zi_mutual": [
+    "生年四化互入",
+    "Birth-year transformations",
+    "生年四化の相互作用",
+    "การแปรดาวสี่ประการระหว่างดวง",
+    "생년사화 상호 작용"
+  ],
+  "synastry.zi_borrowed": [
+    "借對宮主星",
+    "Opposite-palace stars",
+    "対宮の主星",
+    "ดาวหลักจากเรือนตรงข้าม",
+    "대궁 주성 참조"
+  ],
+  "synastry.zi_shared": [
+    "共同主星：",
+    "Shared major stars:",
+    "共通の主星：",
+    "ดาวหลักร่วมกัน:",
+    "공통 주성:"
+  ],
+  "synastry.zi_personality_note": [
+    "從主星主題觀察雙方做決定及表達自我的方式，差異不等於不合。",
+    "Compare how each person makes decisions and expresses themselves; differences are not incompatibility.",
+    "主星の主題から意思決定と自己表現の違いを見ます。違いは不仲を意味しません。",
+    "เปรียบเทียบวิธีตัดสินใจและแสดงตัวตน ความแตกต่างไม่ได้หมายถึงไม่เข้ากัน",
+    "주성의 주제로 의사 결정과 자기표현 방식을 비교합니다. 차이가 불화를 뜻하지는 않습니다."
+  ],
+  "synastry.zi_relationship_note": [
+    "命宮代表個人特質，夫妻宮代表關係需求；雙向觀察彼此的期待與付出是否呼應。",
+    "Compare personal qualities with the other person's partnership needs, in both directions.",
+    "命宮の個性と相手の夫妻宮の関係への期待を双方向で比較します。",
+    "เปรียบเทียบบุคลิกกับความต้องการในความสัมพันธ์ของอีกฝ่ายทั้งสองทิศทาง",
+    "명궁의 개인적 특성과 상대의 관계 기대를 양방향으로 비교합니다."
+  ],
+  "synastry.zi_spirit_note": [
+    "觀察休息、內在需求與共同價值觀，找出能自在相處的方式。",
+    "Explore rest, inner needs and shared values to find comfortable ways to relate.",
+    "休息の仕方、内面的欲求、価値観から心地よい関係を考えます。",
+    "พิจารณาการพักผ่อน ความต้องการภายใน และค่านิยมร่วมกัน",
+    "휴식, 내면의 욕구, 가치관을 살펴 편안한 관계를 생각합니다."
+  ],
+  "synastry.zi_money_note": [
+    "觀察消費、儲蓄及資源安排的偏好，適合用來討論共同預算。",
+    "Compare preferences in spending, saving and resources as a conversation about shared budgets.",
+    "支出・貯蓄・資源配分の好みを比較し、共通の予算を話し合うきっかけにします。",
+    "เปรียบเทียบการใช้จ่าย การออม และจัดสรรทรัพยากรเพื่อพูดคุยเรื่องงบประมาณร่วมกัน",
+    "소비, 저축, 자원 배분 성향을 비교해 공동 예산을 이야기할 수 있습니다."
+  ],
+  "synastry.zi_home_note": [
+    "觀察日常生活、居住環境與家庭分工偏好。",
+    "Explore daily routines, living space and household preferences.",
+    "日常生活、住環境、家事分担の好みを見ます。",
+    "พิจารณากิจวัตร ที่อยู่อาศัย และการแบ่งหน้าที่ในบ้าน",
+    "일상, 거주 환경, 가사 분담의 선호를 살펴봅니다."
+  ],
+  "synastry.zi_social_note": [
+    "觀察社交圈、朋友互動及彼此保留私人空間的需求。",
+    "Explore social circles, friendships and personal space.",
+    "交友関係や個人の空間への欲求を見ます。",
+    "พิจารณาวงสังคม มิตรภาพ และพื้นที่ส่วนตัว",
+    "교우 관계와 개인 공간에 대한 욕구를 살펴봅니다."
+  ],
+  "synastry.zi_lu": [
+    "化祿",
+    "Lu · opportunity",
+    "化禄",
+    "ลู่ · โอกาส",
+    "화록"
+  ],
+  "synastry.zi_quan": [
+    "化權",
+    "Quan · agency",
+    "化権",
+    "เฉวียน · อำนาจ",
+    "화권"
+  ],
+  "synastry.zi_ke": [
+    "化科",
+    "Ke · recognition",
+    "化科",
+    "เคอ · การยอมรับ",
+    "화과"
+  ],
+  "synastry.zi_ji": [
+    "化忌",
+    "Ji · tension",
+    "化忌",
+    "จี้ · ความท้าทาย",
+    "화기"
+  ],
+  "synastry.zi_lu_note": [
+    "此宮位象徵容易感受到資源、好感或支持的主題。",
+    "This palace symbolises themes of resources, goodwill or support.",
+    "資源、好意、支援を感じやすい主題です。",
+    "เรือนนี้สื่อถึงทรัพยากร ความชอบ หรือการสนับสนุน",
+    "이 궁은 자원, 호감, 지원의 주제를 상징합니다."
+  ],
+  "synastry.zi_quan_note": [
+    "此宮位象徵主動性、責任及協調主導權的主題。",
+    "This palace symbolises initiative, responsibility and negotiating agency.",
+    "主体性、責任、主導権の調整を象徴します。",
+    "เรือนนี้สื่อถึงการริเริ่ม ความรับผิดชอบ และการประสานอำนาจ",
+    "이 궁은 주도성, 책임, 주도권 조율의 주제를 상징합니다."
+  ],
+  "synastry.zi_ke_note": [
+    "此宮位象徵理解、認同及學習交流的主題。",
+    "This palace symbolises understanding, recognition and learning together.",
+    "理解、承認、学び合いを象徴します。",
+    "เรือนนี้สื่อถึงความเข้าใจ การยอมรับ และการเรียนรู้ร่วมกัน",
+    "이 궁은 이해, 인정, 함께 배우는 주제를 상징합니다."
+  ],
+  "synastry.zi_ji_note": [
+    "此宮位象徵牽掛、摩擦或需要耐心溝通的主題。",
+    "This palace symbolises concern, friction or a need for patient communication.",
+    "気がかり、摩擦、丁寧な対話の必要性を象徴します。",
+    "เรือนนี้สื่อถึงความกังวล ความขัดแย้ง หรือการสื่อสารอย่างอดทน",
+    "이 궁은 염려, 마찰, 인내심 있는 소통의 주제를 상징합니다."
+  ],
+  "synastry.zi_emperor": [
+    "領導與統整",
+    "Leadership, coordination",
+    "統率・調整",
+    "ผู้นำและการประสานงาน",
+    "리더십·조율"
+  ],
+  "synastry.zi_advisor": [
+    "思考與變通",
+    "Reflection, adaptability",
+    "思考・柔軟性",
+    "การคิดและปรับตัว",
+    "사고·융통성"
+  ],
+  "synastry.zi_sun": [
+    "熱情與分享",
+    "Warmth, generosity",
+    "情熱・分かち合い",
+    "ความอบอุ่นและแบ่งปัน",
+    "열정·나눔"
+  ],
+  "synastry.zi_warrior": [
+    "務實與執行",
+    "Practicality, action",
+    "実務・実行",
+    "ความจริงจังและลงมือทำ",
+    "실용·실행"
+  ],
+  "synastry.zi_fortunate": [
+    "自在與和諧",
+    "Ease, harmony",
+    "気楽さ・調和",
+    "ผ่อนคลายและกลมกลืน",
+    "여유·조화"
+  ],
+  "synastry.zi_judge": [
+    "原則與情感",
+    "Principles, feelings",
+    "原則・感情",
+    "หลักการและความรู้สึก",
+    "원칙·감정"
+  ],
+  "synastry.zi_empress": [
+    "穩定與管理",
+    "Stability, management",
+    "安定・管理",
+    "ความมั่นคงและจัดการ",
+    "안정·관리"
+  ],
+  "synastry.zi_moon": [
+    "細膩與內省",
+    "Sensitivity, introspection",
+    "繊細さ・内省",
+    "ความละเอียดอ่อนและใคร่ครวญ",
+    "섬세함·내면 성찰"
+  ],
+  "synastry.zi_wolf": [
+    "探索與社交",
+    "Curiosity, sociability",
+    "探究・社交",
+    "การสำรวจและเข้าสังคม",
+    "탐구·사교"
+  ],
+  "synastry.zi_advocator": [
+    "表達與思辨",
+    "Expression, critical thinking",
+    "表現・議論",
+    "การแสดงออกและคิดวิเคราะห์",
+    "표현·비판적 사고"
+  ],
+  "synastry.zi_minister": [
+    "合作與平衡",
+    "Cooperation, balance",
+    "協力・均衡",
+    "ร่วมมือและสมดุล",
+    "협력·균형"
+  ],
+  "synastry.zi_sage": [
+    "照顧與原則",
+    "Care, principles",
+    "思いやり・原則",
+    "เอาใจใส่และหลักการ",
+    "돌봄·원칙"
+  ],
+  "synastry.zi_marshal": [
+    "果斷與挑戰",
+    "Decisiveness, challenge",
+    "決断・挑戦",
+    "เด็ดขาดและท้าทาย",
+    "결단·도전"
+  ],
+  "synastry.zi_rebel": [
+    "突破與革新",
+    "Breakthrough, renewal",
+    "突破・革新",
+    "การฝ่าฟันและเปลี่ยนแปลง",
+    "돌파·혁신"
   ]
 }

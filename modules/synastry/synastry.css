@@ -45,3 +45,15 @@
 .synastry-head { display: flex; align-items: center; gap: 14px; }
 .synastry-head h1 { margin: 0; }
 .synastry-logo { flex: none; width: 96px; height: 96px; }
+
+/* 紫微十二宮順序以地支固定，央格顯示五行局與出生時辰。 */
+#synastry-app [data-ziwei-gender][hidden],#synastry-app [data-ziwei-hint][hidden]{display:none}
+.ziwei-intro>strong{font-size:1.35rem}.ziwei-intro p{margin:0;line-height:1.55}
+.ziwei-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"p3 p4 p5 p6" "p2 mid mid p7" "p1 mid mid p8" "p0 p11 p10 p9";gap:3px;min-width:0}
+.ziwei-cell{border:1px solid var(--line);border-radius:6px;padding:.35rem .25rem;display:grid;gap:.25rem;align-content:start;min-width:0;overflow-wrap:anywhere;font-size:clamp(.7rem,2.7vw,.9rem);line-height:1.35}
+.ziwei-cell small{font-size:.7rem;color:var(--muted)}.ziwei-cell strong{color:inherit}.ziwei-soul{border:2px solid #b88c23;background:#d9a52016}
+.ziwei-center{grid-area:mid;display:grid;align-content:center;justify-items:center;text-align:center;gap:.5rem;padding:.45rem;min-width:0;overflow-wrap:anywhere}
+.ziwei-center strong{font-size:1.05rem}.ziwei-center small{color:var(--muted)}
+.ziwei-p0{grid-area:p0}.ziwei-p1{grid-area:p1}.ziwei-p2{grid-area:p2}.ziwei-p3{grid-area:p3}.ziwei-p4{grid-area:p4}.ziwei-p5{grid-area:p5}.ziwei-p6{grid-area:p6}.ziwei-p7{grid-area:p7}.ziwei-p8{grid-area:p8}.ziwei-p9{grid-area:p9}.ziwei-p10{grid-area:p10}.ziwei-p11{grid-area:p11}
+.ziwei-mutation{display:inline-block;padding:.04rem .2rem;border-radius:4px;font-weight:700;background:#218d7c22;color:inherit}.ziwei-mut-D{background:#e2603f22}
+.ziwei-details>div,.ziwei-comparison{border-top:1px solid var(--line);padding:.8rem 0}.ziwei-details h3,.ziwei-comparison h3{margin:.1rem 0 .5rem;font-size:1rem}.ziwei-details p,.ziwei-comparison p{margin:.4rem 0;line-height:1.55}.ziwei-comparison small{color:var(--muted)}

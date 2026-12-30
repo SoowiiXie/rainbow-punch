@@ -32,22 +32,52 @@ console.log('通過：十顆星體、時區、上升與宮位、未知時間、�
 // 縣市選單使用實際前端事件：兩組出生地彼此獨立，選擇後仍可手動調整。
 const element = (value = '') => ({ value, listeners: {}, replaceChildren() { this.innerHTML = ''; }, addEventListener(type, listener) { this.listeners[type] = listener; } });
 const person = () => {
-  const fields = { date: element(), time: element(), place: element(), latitude: element(), longitude: element(), offset: element('8') };
-  const details = { open: false }, fieldset = { disabled: false };
+  const fields = { date: element(), time: element(), place: element(), latitude: element(), longitude: element(), offset: element('8'), gender: element() };
+  const details = { open: false }, fieldset = { disabled: false }, genderLabel = {};
   return { fields, details, querySelector(selector) {
     if (selector === 'details') return details;
+    if (selector === '[data-ziwei-gender]') return genderLabel;
     if (selector === 'fieldset') return fieldset;
     return fields[selector.match(/data-field="(\w+)"/)?.[1]];
   } };
 };
+const ziContext = vm.createContext({}, {codeGeneration:{strings:false,wasm:false}});
+ziContext.self = ziContext;
+vm.runInContext(load('iztro.min.js') + '\n' + load('ziwei.js'), ziContext);
+const ziApi = vm.runInContext('rpZiwei', ziContext);
+const zBirth = {date:'2000-01-01',time:'12:00',gender:'male'};
+const z = ziApi.calculate(zBirth);
+assert.equal(z.palaces.length,12);
+assert.equal(z.palaces.reduce((n,p)=>n+p.major.length,0),14);
+assert.equal(z.palaces.find(p=>p.key==='soul').branch,'庚午');
+assert.equal(z.element,'土五局');
+assert.equal(z.lunar,'一九九九年冬月廿五');
+const same = ziApi.compare(z,z);
+assert.equal(same.ab.length,4);
+assert.equal(same.ba.length,4);
+assert.equal(same.ab[0].star,'武曲');
+assert.equal(same.ab[0].palace,'wealth');
+assert.equal(same.topics.length,7);
+assert.equal(ziApi.major(z,'parents').borrowed,true);
+for (const lang of ['en','ja','ko','th']) {
+  const other = ziApi.calculate(zBirth,lang);
+  assert.equal(JSON.stringify(other.palaces.map(p=>[p.key,p.major.map(s=>s.id)])),JSON.stringify(z.palaces.map(p=>[p.key,p.major.map(s=>s.id)])));
+  assert.equal(ziApi.compare(z,other).ab.length,4);
+}
+assert.throws(()=>ziApi.calculate({...zBirth,time:''}));
+assert.throws(()=>ziApi.calculate({...zBirth,date:'2001-02-29'}));
+assert.throws(()=>ziApi.calculate({...zBirth,gender:''}));
+assert.equal(ziApi.calculate({...zBirth,time:'23:00'}).palaces.length,12);
+console.log('通過：紫微十二宮、十四主星、生年四化、跨語一致、借星及雙向比較。');
+
 const first = person(), second = person();
-const mode = element('single'), form = element(), result = element(), record = element(), remember = element(), note = element(), saveStatus = element();
+const mode = element('single'), system = element('western'), ziHint = element(), form = element(), result = element(), record = element(), remember = element(), note = element(), saveStatus = element();
 let saved = null; const requests = [];
 const fetch = async (path, options) => { requests.push([path, options.method]); if (options.method === 'PUT') { const body = JSON.parse(options.body); saved = { time: body.time, offset: body.offset, latitude: body.latitude, longitude: body.longitude }; } else if (options.method === 'DELETE') saved = null; return { ok: true, json: async () => ({ birthday: '2000-01-01', profile: saved }) }; };
 const root = { innerHTML: '', querySelectorAll: () => [first, second], querySelector(selector) {
-  return { '[data-mode]': mode, '[data-person="a"]': first, '[data-person="b"]': second, '[data-result]': result, '[data-record]': record, '[data-remember]': remember, '[data-match-note]': note, '[data-save-status]': saveStatus, form }[selector];
+  return { '[data-mode]': mode, '[data-system]': system, '[data-ziwei-hint]': ziHint, '[data-person="a"]': first, '[data-person="b"]': second, '[data-result]': result, '[data-record]': record, '[data-remember]': remember, '[data-match-note]': note, '[data-save-status]': saveStatus, form }[selector];
 } };
-vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api });
+vm.runInNewContext(load('icons.js') + '\n' + load('client.js'), { document: { querySelector: () => root }, t: key => key, fetch, rpSynastry: api, rpZiwei: ziApi, i18nLanguage: () => 'zh-TW' });
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(first.fields.date.value, '2000-01-01');
 assert.equal(second.hidden, true);
@@ -140,3 +170,24 @@ await form.listeners.submit({ preventDefault() {} });
 assert.match(result.innerHTML, /<section class="synastry-sky">/);
 for (const title of ['synastry.cross_aspects', 'synastry.person_a', 'A · synastry.natal_aspects', 'synastry.person_b', 'B · synastry.natal_aspects']) assertFolded(title);
 console.log('通過：單人、雙人星盤及相位明細皆預設收合。');
+
+system.value = 'ziwei';
+system.listeners.change();
+const requestCount = requests.length;
+await form.listeners.submit({ preventDefault() {} });
+assert.equal(result.textContent, 'synastry.zi_missing');
+first.fields.gender.value = 'male';
+second.fields.gender.value = 'male';
+await form.listeners.submit({ preventDefault() {} });
+assert.match(result.innerHTML, /class="ziwei-grid"/);
+assert.equal((result.innerHTML.match(/class="ziwei-grid"/g)||[]).length,2);
+assertFolded('synastry.zi_pair');
+assertFolded('synastry.zi_mutual (A → B)');
+assertFolded('synastry.zi_mutual (B → A)');
+assert.equal(requests.length, requestCount);
+mode.value = 'single';
+mode.listeners.change();
+await form.listeners.submit({ preventDefault() {} });
+assert.equal((result.innerHTML.match(/class="ziwei-grid"/g)||[]).length,1);
+assert.equal(requests.length, requestCount);
+console.log('通過：紫微選擇、出生資料檢查、同性合盤、單人及不儲存試算。');

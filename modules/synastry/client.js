@@ -33,12 +33,13 @@
   const fields = title => `<fieldset class="admin-card"><legend>${title}</legend>
 <label>${t('synastry.date')}<input data-field="date" type="date" required></label>
 <label>${t('synastry.time')}<input data-field="time" type="time"></label>
+<label data-ziwei-gender hidden>${t('synastry.zi_gender')}<select data-field="gender" disabled><option value="">${t('synastry.zi_choose_gender')}</option><option value="male">${t('synastry.zi_male')}</option><option value="female">${t('synastry.zi_female')}</option></select></label>
 <label>${t('synastry.offset')}<input data-field="offset" type="number" min="-14" max="14" step="0.25" value="8" required></label>
 <label>${t('synastry.birthplace')}<select data-field="place"><option value="">${t('synastry.custom_place')}</option>${Object.entries(places).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
 <details><summary>${t('synastry.coordinates')}</summary><div class="synastry-fields">
 <label>${t('synastry.latitude')}<input data-field="latitude" type="number" min="-89.99" max="89.99" step="any" placeholder="25.03"></label>
 <label>${t('synastry.longitude')}<input data-field="longitude" type="number" min="-180" max="180" step="any" placeholder="121.56"></label></div><small>${t('synastry.coordinates_hint')}</small></details></fieldset>`;
-  root.innerHTML = `<form><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p>${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
+  root.innerHTML = `<form><label>${t('synastry.zi_system')}<select data-system><option value="western">${t('synastry.zi_western')}</option><option value="ziwei">${t('synastry.zi_title')}</option></select></label><p data-ziwei-hint hidden>${t('synastry.zi_input_hint')}</p><label>${t('synastry.mode')}<select data-mode><option value="single">${t('synastry.natal')}</option><option value="pair">${t('synastry.pair')}</option></select></label><div class="synastry-fields"><div data-person="a">${fields(t('synastry.person_a'))}</div><div data-person="b" hidden>${fields(t('synastry.person_b'))}</div></div><p>${t('synastry.default_birthday')}</p><section data-record><label class="synastry-remember"><input type="checkbox" data-remember disabled> ${t('synastry.remember')}</label><small>${t('synastry.remember_hint')}</small><p data-match-note hidden></p><p data-save-status role="status"></p></section><button type="submit" class="button dark">${t('synastry.calculate')}</button></form><div data-result aria-live="polite"></div>`;
   for (const group of root.querySelectorAll('[data-person]')) {
     const field = key => group.querySelector('[data-field="' + key + '"]');
     const place = field('place'), latitude = field('latitude'), longitude = field('longitude');
@@ -53,6 +54,7 @@
     for (const coordinate of [latitude, longitude]) coordinate.addEventListener('input', () => { place.value = ''; });
   }
   const mode = root.querySelector('[data-mode]');
+  const system = root.querySelector('[data-system]');
   const second = root.querySelector('[data-person="b"]');
   const result = root.querySelector('[data-result]');
   const record = root.querySelector('[data-record]');
@@ -74,9 +76,16 @@
     second.hidden = mode.value === 'single';
     second.querySelector('fieldset').disabled = second.hidden;
     record.hidden = !second.hidden;
+    const ziwei = system.value === 'ziwei';
+    root.querySelector('[data-ziwei-hint]').hidden = !ziwei;
+    for (const group of root.querySelectorAll('[data-person]')) {
+      group.querySelector('[data-ziwei-gender]').hidden = !ziwei;
+      group.querySelector('[data-field="gender"]').disabled = !ziwei;
+    }
     result.replaceChildren();
   }
   mode.addEventListener('change', showMode);
+  system.addEventListener('change', showMode);
   showMode();
   async function loadOwn() {
     try {
@@ -166,23 +175,35 @@ ${aspectLines}${b ? ring(a, 112, 22, inner, 100, '#ffd166') + ring(b, 143, 22, 1
     if (busy) return;
     try {
       const birth = read('a');
-      const a = rpSynastry.calculate(birth);
-      const b = mode.value === 'pair' ? rpSynastry.calculate(read('b')) : null;
-      result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects')) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), (b ? 'A · ' : '') + t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), 'B · ' + t('synastry.natal_aspects')) : '');
+      const ziwei = system.value === 'ziwei';
+      const personB = mode.value === 'pair' ? read('b') : null;
+      if (ziwei) {
+        const input = (person,data) => ({...data,gender:root.querySelector('[data-person="'+person+'"]').querySelector('[data-field="gender"]').value});
+        const zA = input('a',birth), zB = personB && input('b',personB);
+        if (!zA.time || !zA.gender || (zB && (!zB.time || !zB.gender))) {
+          result.textContent = t('synastry.zi_missing');
+          return;
+        }
+        const language = i18nLanguage();
+        result.innerHTML = rpZiwei.render(rpZiwei.calculate(zA,language),zB && rpZiwei.calculate(zB,language),t) + (language==='th' ? '<small>'+t('synastry.zi_thai_names')+'</small>' : '');
+      }
+      const a = !ziwei ? rpSynastry.calculate(birth) : null;
+      const b = !ziwei && personB ? rpSynastry.calculate(personB) : null;
+      if (!ziwei) result.innerHTML = overview(a, b) + (b ? (a.approximate || b.approximate ? '<p>' + t('synastry.approximate') + '</p>' : '') + connections(rpSynastry.compare(a, b), t('synastry.cross_aspects')) : '') + chart(a, b ? t('synastry.person_a') : t('synastry.natal')) + connections(rpSynastry.compare(a), (b ? 'A · ' : '') + t('synastry.natal_aspects')) + (b ? chart(b, t('synastry.person_b')) + connections(rpSynastry.compare(b), 'B · ' + t('synastry.natal_aspects')) : '');
       result.querySelector?.('.synastry-sky')?.scrollIntoView({ block: 'start' });
-      if (!b && remember.checked) {
+      if (!personB && remember.checked) {
         if (birth.date !== ownBirthday) { saveStatus.textContent = t('synastry.trial_only'); return; }
         if (!birth.time) { saveStatus.textContent = t('synastry.need_time'); return; }
         if (Number.isFinite(birth.latitude) !== Number.isFinite(birth.longitude)) { saveStatus.textContent = t('synastry.invalid'); return; }
         busy = true;
         remember.disabled = true;
         try {
-          const data = await call('PUT', { ...birth, consent: true, angles: a.points.map(point => point.angle) });
+          const data = await call('PUT', { ...birth, consent: true, angles: (a || rpSynastry.calculate(birth)).points.map(point => point.angle) });
           savedProfile = data.profile;
           saveStatus.textContent = t('synastry.saved');
         } catch (error) { saveStatus.textContent = error.message; }
         finally { busy = false; remember.disabled = !ownBirthday && !savedProfile; }
-      } else if (!b && savedProfile) {
+      } else if (!personB && savedProfile) {
         busy = true;
         remember.disabled = true;
         try {

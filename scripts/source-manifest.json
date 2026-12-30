@@ -284,6 +284,9 @@
     ],
     "synastryScript": [
       "modules/synastry/astronomy-engine.js",
+      "modules/synastry/iztro-notices.js",
+      "modules/synastry/iztro.min.js",
+      "modules/synastry/ziwei.js",
       "modules/synastry/calculate.js",
       "modules/synastry/icons.js",
       "modules/synastry/client.js"
