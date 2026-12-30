@@ -128,15 +128,15 @@ await form.listeners.submit({ preventDefault() {} });
 assert.equal(requests.filter(([,method]) => method === 'DELETE').length, 1);
 console.log('通過：預設本人生日、個人星盤、試算抽換、勾選儲存及取消清除。');
 
-// 雙人合盤保留共同結果展開，各自的兩項明細可獨立展開；個人模式不收合。
-assert.doesNotMatch(result.innerHTML, /synastry-result-fold/);
+// 單人、雙人的明細面板皆預設收合，頂部星盤圖維持展開。
+const assertFolded = title => assert.ok(result.innerHTML.includes('<details class="admin-card synastry-result-fold"><summary>' + title + '</summary>'));
+assert.match(result.innerHTML, /<section class="synastry-sky">/);
+for (const title of ['synastry.natal', 'synastry.natal_aspects']) assertFolded(title);
 mode.value = 'pair';
 mode.listeners.change();
 second.fields.date.value = '2000-01-01';
 second.fields.time.value = '12:00';
 await form.listeners.submit({ preventDefault() {} });
-assert.match(result.innerHTML, /<section class="admin-card"><h2>synastry.cross_aspects<\/h2>/);
-for (const title of ['synastry.person_a', 'A · synastry.natal_aspects', 'synastry.person_b', 'B · synastry.natal_aspects']) {
-  assert.ok(result.innerHTML.includes('<details class="admin-card synastry-result-fold"><summary>' + title + '</summary>'));
-}
-console.log('通過：雙人相位展開、個人星盤與本命相位預設收合。');
+assert.match(result.innerHTML, /<section class="synastry-sky">/);
+for (const title of ['synastry.cross_aspects', 'synastry.person_a', 'A · synastry.natal_aspects', 'synastry.person_b', 'B · synastry.natal_aspects']) assertFolded(title);
+console.log('通過：單人、雙人星盤及相位明細皆預設收合。');
