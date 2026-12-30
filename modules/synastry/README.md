@@ -9,4 +9,5 @@
 - Grinder 按原有開放與配對條件，雙方都記錄才在配對成功與配對清單顯示雙人相位及有座標的一方宮位落點。只傳計算結果，不傳對方的生日、時間、座標或黃經。取消勾選並送出、生日變動、解除配對後即不再回傳；生日變動後可重新儲存。未開放 Grinder 的人不會看到該功能名稱；勾選說明仍告知可能分享合盤結果。
 - `synastry_profiles` 只在完整 D1 備份，不列入每週受限業務 JSON；刪除不會移除先前已有的離線完整備份。無外部查詢或 AI 呼叫。
 - `astronomy-engine.js` 是 Astronomy Engine 2.1.19 原始未修改的瀏覽器 minified 發行檔（MIT，檔頭含授權），上游 https://github.com/cosinekitty/astronomy 。沒有新增 npm 安裝項或付費服務。
+- 星體與雙槳相位使用原創共用向量圖示（`icons.js`／`icons.css`），個人星盤、合盤與 Grinder 同樣呈現兩端星體、相位角度與實際偏差。地球圖示備用，地心星盤不計地球。
 - 本機：`npm run test:synastry`；五語介面及打包另由全站測試檢查。

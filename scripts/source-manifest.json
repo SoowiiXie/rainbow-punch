@@ -236,9 +236,11 @@
       "modules/members/client.js"
     ],
     "matchScript": [
+      "modules/synastry/icons.js",
       "modules/match/client.js"
     ],
     "matchStyles": [
+      "modules/synastry/icons.css",
       "modules/match/match.css"
     ],
     "joinScript": [
@@ -278,9 +280,11 @@
     "synastryScript": [
       "modules/synastry/astronomy-engine.js",
       "modules/synastry/calculate.js",
+      "modules/synastry/icons.js",
       "modules/synastry/client.js"
     ],
     "synastryStyles": [
+      "modules/synastry/icons.css",
       "modules/synastry/synastry.css"
     ]
   }

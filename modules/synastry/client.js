@@ -111,10 +111,10 @@
   const position = angle => signs[Math.floor(angle / 30)] + ' ' + (Math.floor((angle % 30) * 10) / 10).toFixed(1) + '°';
   function chart(data, title) {
     return `<section class="admin-card"><h2>${title}</h2>${data.approximate ? '<p>' + t('synastry.approximate') + '</p>' : ''}${data.ascendant === null ? '<p>' + t('synastry.no_houses') + '</p>' : '<p>' + t('synastry.equal_houses') + '</p>'}
-<table><thead><tr><th>${t('synastry.point')}</th><th>${t('synastry.position')}</th><th>${t('synastry.house')}</th></tr></thead><tbody>${data.points.map(p => `<tr><td>${labels[p.body]}</td><td>${position(p.angle)}${p.uncertainSign ? ' *' : ''}</td><td>${p.house ?? '—'}</td></tr>`).join('')}</tbody></table>${data.points.some(p => p.uncertainSign) ? '<small>' + t('synastry.sign_change') + '</small>' : ''}</section>`;
+<table><thead><tr><th>${t('synastry.point')}</th><th>${t('synastry.position')}</th><th>${t('synastry.house')}</th></tr></thead><tbody>${data.points.map(p => `<tr><td>${rpAstroIcons.body(p.body, labels[p.body])}</td><td>${position(p.angle)}${p.uncertainSign ? ' *' : ''}</td><td>${p.house ?? '—'}</td></tr>`).join('')}</tbody></table>${data.points.some(p => p.uncertainSign) ? '<small>' + t('synastry.sign_change') + '</small>' : ''}</section>`;
   }
   function connections(list, title) {
-    return `<section class="admin-card"><h2>${title}</h2>${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => `<li><strong>${labels[a]} · ${aspects[kind][0]} · ${labels[b]}</strong> <small>${orb.toFixed(1)}°</small><div>${themes[a]} × ${themes[b]}：${aspects[kind][1]}</div></li>`).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}</section>`;
+    return `<section class="admin-card"><h2>${title}</h2>${list.length ? `<ul class="synastry-aspects">${list.map(({ a, b, kind, orb }) => `<li>${rpAstroIcons.combination(a,b,kind,aspects[kind][0],labels[a],labels[b],orb)}<div class="astro-interpret">${themes[a]} × ${themes[b]}：${aspects[kind][1]}</div></li>`).join('')}</ul>` : '<p>' + t('synastry.no_aspects') + '</p>'}</section>`;
   }
   root.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
