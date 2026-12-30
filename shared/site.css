@@ -540,3 +540,6 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 .connect-try>h3{margin:1rem 0 .4rem;font-size:1.05rem}.connect-try>button{margin-bottom:1rem}.connect-try button{display:flex;justify-content:space-between;gap:.8rem;width:100%;margin-top:.5rem;text-align:start;line-height:1.5}.connect-try button small{flex:none;max-width:8.5em;color:var(--muted);font-weight:650;text-align:end;text-decoration:underline}
 .connect-list{margin:0 0 1rem;padding-inline-start:1.2rem;line-height:1.65}.connect-list li+li{margin-top:.5rem}
 .connect-code{overflow-wrap:anywhere}.connect-shot{margin:1rem 0}.connect-shot img{display:block;width:100%;max-width:22rem;height:auto;border:1px solid var(--line);border-radius:8px}.connect-shot figcaption{margin-top:.35rem;color:var(--muted)}
+
+/* 友好店家：圖示跟隨文字色、維持原本按鈕大小。 */
+.friendly-shop-contact{display:grid;gap:.4rem;margin-block:.9rem}.friendly-shop-contact:empty{display:none}.friendly-shop-contact p{display:flex;align-items:flex-start;gap:.5rem;margin:0;overflow-wrap:anywhere}.friendly-shop-contact p>.nav-icon{margin-top:.15rem}.friendly-shop-contact a{display:inline-flex;align-items:center;gap:.5rem}.friendly-shop-contact span{min-width:0}[data-friendly-shop] .admin-actions .button{gap:.4rem}
