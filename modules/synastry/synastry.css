@@ -40,3 +40,8 @@
 /* 雙人合盤的個人明細預設收合。 */
 #synastry-app .synastry-result-fold > summary { cursor: pointer; font-size: 1.15rem; font-weight: 750; padding-block: .2rem; }
 #synastry-app .synastry-result-fold[open] > summary { margin-bottom: .8rem; }
+
+/* 標題旁的阿姨 logo */
+.synastry-head { display: flex; align-items: center; gap: 14px; }
+.synastry-head h1 { margin: 0; }
+.synastry-logo { flex: none; width: 96px; height: 96px; }
