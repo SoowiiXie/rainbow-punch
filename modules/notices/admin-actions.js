@@ -20,6 +20,11 @@ async function noticesAdminSubmit(form, data, id, feedback) {
 
 async function noticesAdminClick(action, id, button) {
   switch (action) {
+      case 'notice-page':
+        session.noticePages[button.dataset.group] = Number(button.dataset.page);
+        adminFoldState.set('notices:' + button.dataset.group, true);
+        renderNotices();
+        break;
       case 'edit-notice':
         editNotice(session.notices.find(n => n.id === id));
         break;

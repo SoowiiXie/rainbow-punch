@@ -724,6 +724,28 @@ try {
   assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 7).items.length", context), 5);
   assert.equal(vm.runInContext("paginateMembers(Array.from({length:65},(_,i)=>i), 99).page", context), 7);
   assert.equal(vm.runInContext("paginateMembers([], 1).pages", context), 1);
+  // 公告依狀態獨立分頁：10 則不分頁、超過 10 則才出現翻頁，刪除最後一頁後回到有效頁。
+  vm.runInContext(`session.notices = [
+    ...Array.from({length:11}, (_,i) => ({id:'active-'+i, visible:true, publish_date:'2000-01-01'})),
+    ...Array.from({length:12}, (_,i) => ({id:'scheduled-'+i, visible:true, publish_date:'2999-01-01'})),
+    ...Array.from({length:10}, (_,i) => ({id:'ended-'+i, visible:true, publish_date:'2000-01-01', end_date:'2000-01-02'})),
+    ...Array.from({length:1}, (_,i) => ({id:'hidden-'+i, visible:false, publish_date:'2000-01-01'}))
+  ].map(n => ({title:n.id, category:'合成', body:'內容', viewer_scope:'member', ...n})); renderNotices();`, context);
+  const noticeCount = status => [...panel.innerHTML.matchAll(new RegExp('data-action="edit-notice" data-id="' + status + '-[0-9]+"', 'g'))].length;
+  assert.deepEqual(['active','scheduled','ended','hidden'].map(noticeCount), [10,10,10,1]);
+  assert.match(panel.innerHTML, /data-action="notice-page" data-group="active"/);
+  assert.match(panel.innerHTML, /data-action="notice-page" data-group="scheduled"/);
+  assert.doesNotMatch(panel.innerHTML, /data-action="notice-page" data-group="(?:ended|hidden)"/);
+  await vm.runInContext("noticesAdminClick('notice-page', '', {dataset:{group:'active',page:'2'}})", context);
+  assert.deepEqual(['active','scheduled','ended','hidden'].map(noticeCount), [1,10,10,1]);
+  assert.match(panel.innerHTML, /data-id="active-10"/);
+  await vm.runInContext("noticesAdminClick('notice-page', '', {dataset:{group:'scheduled',page:'2'}})", context);
+  assert.deepEqual(['active','scheduled'].map(noticeCount), [1,2]);
+  vm.runInContext("session.notices = session.notices.filter(n => n.id !== 'active-10'); renderNotices()", context);
+  assert.deepEqual(['active','scheduled'].map(noticeCount), [10,2]);
+  assert.equal(vm.runInContext("session.noticePages.active", context), 1);
+  assert.match(panel.innerHTML, /data-admin-fold="notices:scheduled" open/);
+
   vm.runInContext("session.tab = 'member-list'", context);
   await vm.runInContext('showMemberList()', context);
   assert.match(panel.innerHTML, /id="member-list-query"/);

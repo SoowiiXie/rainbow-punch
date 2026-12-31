@@ -25,14 +25,22 @@ const noticeAdminStatus = (n, date) => !n.visible ? 'hidden' : n.publish_date > 
 function noticeAdminGroups(notices, date = today()) {
   const groups = [['active', t('notices.showing_now')], ['scheduled', t('notices.scheduled')], ['ended', t('notices.ended')], ['hidden', t('notices.hidden')]];
   return groups.map(([status, label]) => {
-    const items = notices.filter(n => noticeAdminStatus(n, date) === status);
-    if (!items.length) return '';
-    return adminFoldGroup('notices:' + status, label + punct.open + items.length + punct.close,
+    const group = notices.filter(n => noticeAdminStatus(n, date) === status);
+    const { items, page, pages, total } = paginateMembers(group, session.noticePages[status] ?? 1, 10);
+    session.noticePages[status] = page;
+    if (!total) return '';
+    const controls = pages > 1 ? `<div class="admin-actions"><button class="subtle" type="button" data-action="notice-page" data-group="${status}" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('common.previous')}</button><span>${t('common.page_page_pages', { page, pages })}</span><button class="subtle" type="button" data-action="notice-page" data-group="${status}" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : '';
+    return adminFoldGroup('notices:' + status, label + punct.open + total + punct.close,
       '<ul class="admin-list admin-fold-list">' + items.map(n => `<li><details class="admin-fold-row" ${adminFoldAttrs('notice:' + n.id)}><summary><strong>${esc(n.title)}</strong> ${n.pinned ? '<span class="admin-tag">' + t('common.pinned') + '</span>' : ''}<span class="admin-fold-meta">${esc(noticeScopeOptions.find(([value]) => value === n.viewer_scope)?.[2])} · ${esc(n.category)} · ${dateText(n.publish_date)}</span></summary>
 <div class="admin-fold-body">${n.end_date ? '<p>' + t('notices.until_date', { date: esc(dateText(n.end_date)) }) + '</p>' : ''}
 <p class="pre-wrap">${esc(n.body)}</p><div class="admin-actions"><button type="button" class="subtle" data-action="edit-notice" data-id="${esc(n.id)}">${t('common.edit')}</button>
-<button type="button" class="danger" data-action="delete-notice" data-id="${esc(n.id)}">${t('notices.delete')}</button></div></div></details></li>`).join('') + '</ul>', status === 'active');
+<button type="button" class="danger" data-action="delete-notice" data-id="${esc(n.id)}">${t('notices.delete')}</button></div></div></details></li>`).join('') + '</ul>' + controls, status === 'active');
   }).join('') || '<p>' + t('notices.no_notices_yet') + '</p>';
+}
+
+function renderNotices() {
+  const target = document.querySelector('#notice-results');
+  if (target) target.innerHTML = noticeAdminGroups(session.notices);
 }
 
 async function showNotices() {
@@ -42,7 +50,7 @@ async function showNotices() {
   session.notices = notices;
   session.noticeCategories = categories;
   panel.innerHTML = `<section class="admin-card" id="editor">${adminAdd(t('common.add_notice'), noticeForm())}</section>
-<section class="admin-card"><h2>${t('notices.notice_list')}</h2>${noticeAdminGroups(notices)}</section>${categoryCard('notices', categories, t('notices.renaming_also_updates_notices_use_category'))}`;
+<section class="admin-card"><h2>${t('notices.notice_list')}</h2><div id="notice-results">${noticeAdminGroups(notices)}</div></section>${categoryCard('notices', categories, t('notices.renaming_also_updates_notices_use_category'))}`;
 }
 
 function editNotice(notice) {

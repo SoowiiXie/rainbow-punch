@@ -52,7 +52,7 @@ function initialAdminTab() {
   return ['home','training','activities','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','schedule','feedback','password'].includes(tab) ? tab : 'home';
 }
 
-const session = { account: null, tab: initialAdminTab(), notices: [], noticeCategories: [], accounts: [], accountQuery: '', accountPage: 1, accountOpen: new URLSearchParams(location.search).get('account'), cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
+const session = { account: null, tab: initialAdminTab(), notices: [], noticeCategories: [], noticePages: {}, accounts: [], accountQuery: '', accountPage: 1, accountOpen: new URLSearchParams(location.search).get('account'), cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
 const roleName = role => role === 'super' ? t('common.super_admin') : role === 'member' ? t('common.member') : t('common.staff');
 // 與 auth/access.js 的 permissionNames 對應；前端只決定顯示，實際驗權在伺服器。
 const permissionLabels = { dispatch: t('common.lineup_management'), training: t('common.training_management'), race: t('common.race_management'), activity: t('common.activity_management'), finance: t('common.finance_management'), administration: t('common.administration'), feedback: t('feedback.title'), member_management: t('common.member_management') };
@@ -189,6 +189,7 @@ function showLogin() {
   session.account = null;
   session.tab = initialAdminTab();
   session.cameras = [];
+  session.noticePages = {};
   session.accounts = [];
   session.accountQuery = '';
   session.accountPage = session.accountInactivePage = 1;

@@ -246,6 +246,7 @@ app.addEventListener('click', async event => {
       'account-line-unlink': authAdminClick,
       'clear-account': authAdminClick,
       'line-unlink': authAdminClick,
+      'notice-page': noticesAdminClick,
       'edit-notice': noticesAdminClick,
       'clear-notice': noticesAdminClick,
       'delete-notice': noticesAdminClick,
