@@ -16,6 +16,8 @@ const { values: opts } = parseArgs({ options: {
 } });
 if (opts.help) { console.log('node scripts/preview/run.mjs [--serve] [--no-build] [--lang zh-TW|en|ja|th|ko] [--theme light|dark] [--width 390 --height 844 --dpr 2] [--pages /home,/calendar] [--user syn-member-001|preview-cap|public] [--wait-for CSS] [--scroll-to CSS] [--out .preview] [--port 8877]\n未指定 --pages 時擷取 README 三聯圖。'); process.exit(0); }
 const locales = { 'zh-TW': 'zh-TW', en: 'en-US', ja: 'ja-JP', th: 'th-TH', ko: 'ko-KR' };
+// 前端 html lang 用 BCP 47 寫法（繁中 zh-Hant-TW），與 rp_lang 代碼不同；兩種寫法都接受。
+const htmlLangs = { 'zh-TW': ['zh-TW', 'zh-Hant-TW'], en: ['en'], ja: ['ja'], th: ['th'], ko: ['ko'] };
 if (!locales[opts.lang] || !['light', 'dark'].includes(opts.theme)) throw new Error('不支援的語系或主題，請看 --help');
 const width = Number(opts.width), height = Number(opts.height), dpr = Number(opts.dpr), port = Number(opts.port);
 if (![width, height].every(n => Number.isInteger(n) && n > 0) || !Number.isFinite(dpr) || dpr <= 0 || !Number.isInteger(port) || port < 0 || port > 65535) throw new Error('尺寸、DPR 或連接埠不正確');
@@ -84,7 +86,8 @@ if (opts.serve) {
       const page = await pageFor(user);
       await page.goto(preview.origin + path, { waitUntil: 'domcontentloaded' });
       if (new URL(page.url()).origin !== preview.origin || new URL(page.url()).pathname !== new URL(path, preview.origin).pathname) throw new Error(`${path} 轉址至 ${page.url()}，請確認帳號權限或目的頁`);
-      if (await page.locator('html').getAttribute('lang') !== opts.lang) throw new Error(`${path} 語系不符`);
+      const htmlLang = await page.locator('html').getAttribute('lang');
+      if (!htmlLangs[opts.lang].includes(htmlLang)) throw new Error(`${path} 語系不符：html lang=${htmlLang}，預期 ${htmlLangs[opts.lang].join(' 或 ')}`);
       if (path === '/home') {
         const home = await page.evaluate(async () => { const response = await fetch('/api/me/home'); if (!response.ok) throw new Error(`首頁 API: ${response.status}`); return response.json(); });
         if (readme && !home.next_practice?.forecast_place) throw new Error('展示首頁缺少練習氣象地點');
