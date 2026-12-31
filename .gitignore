@@ -2,3 +2,5 @@ dist/
 site.tar.gz
 .wrangler/
 .dev.vars*
+
+.preview/
