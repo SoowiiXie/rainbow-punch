@@ -1,15 +1,19 @@
+const memberEditPart = (label, content) => `<details class="member-optional member-edit-part"><summary>${label}</summary><div class="member-edit-part-body">${content}</div></details>`;
+
 function memberProfileForm(member = {}) {
   return `<form class="admin-form" data-form="member-profile" data-id="${esc(member.member_id)}" data-version="${esc(member.version ?? 0)}" data-member-version="${esc(member.member_version)}">
 <div class="form-grid"><label>${t('common.full_name')}<input name="name" maxlength="100" value="${esc(member.name)}" ${member.name ? 'required' : ''} placeholder="${t('members.legal_name_optional')}"></label>
-<label>${t('common.nationality')}<select name="nationality"><option value="">${t('common.not_set')}</option>${nationalityCodes.map(code => `<option value="${code}"${member.nationality === code ? ' selected' : ''}>${esc(nationalityName(code, i18nLanguage()))}</option>`).join('')}</select></label>
+</div>
+${memberEditPart(t('members.identity_details'), `<div class="form-grid"><label>${t('common.nationality')}<select name="nationality"><option value="">${t('common.not_set')}</option>${nationalityCodes.map(code => `<option value="${code}"${member.nationality === code ? ' selected' : ''}>${esc(nationalityName(code, i18nLanguage()))}</option>`).join('')}</select></label>
 <label>${t('common.sex')}<select name="sex">${[['', t('common.not_set')], ['male', t('common.male')], ['female', t('common.female')]].map(([value, label]) => `<option value="${value}"${(member.sex ?? '') === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+<label>${t('common.date_birth')}<input name="birthday" type="date" value="${esc(member.birthday)}"></label>
 <label>${t('common.national_id_arc_number')}<input name="national_id" maxlength="20" value="${esc(member.national_id)}" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-<label>${t('common.phone')}<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="${t('members.mobile_number')}"></label>
+</div>`)}
+${memberEditPart(t('members.contact_details'), `<div class="form-grid"><label>${t('common.phone')}<input name="contact" maxlength="200" value="${esc(member.contact)}" placeholder="${t('members.mobile_number')}"></label>
 <label>${t('common.emergency_contact')}<input name="emergency_contact_name" maxlength="100" value="${esc(member.emergency_contact_name)}" placeholder="${t('common.full_name')}"></label>
 <label>${t('common.emergency_contact_phone')}<input name="emergency_contact_phone" maxlength="40" value="${esc(member.emergency_contact_phone)}" placeholder="${t('members.phone')}"></label>
-<label>${t('common.date_birth')}<input name="birthday" type="date" value="${esc(member.birthday)}"></label>
-<label>${t('common.address')}<input name="address" maxlength="300" value="${esc(member.address)}" autocomplete="off"></label></div>
-<label>${t('common.notes')}<textarea name="notes" rows="2" maxlength="1200" placeholder="${t('members.optional_race_notes')}">${esc(member.notes)}</textarea></label>
+<label>${t('common.address')}<input name="address" maxlength="300" value="${esc(member.address)}" autocomplete="off"></label></div>`)}
+${memberEditPart(t('common.notes'), `<label>${t('common.notes')}<textarea name="notes" rows="2" maxlength="1200" placeholder="${t('members.optional_race_notes')}">${esc(member.notes)}</textarea></label>`)}
 <small>${t('members.race_details_kept_long_term_filled')}</small>
 <p><small>${t('members.race_details_last_updated')}${member.updated_at ? esc(i18nDateTime(member.updated_at, 'medium')) : t('members.not_entered_yet')}</small></p>
 <div class="admin-actions"><button>${t('members.save_race_details')}</button>
@@ -50,9 +54,10 @@ function memberMasterForm(member = {}) {
 <label>${t('members.nickname')}<input name="nickname" maxlength="100" value="${esc(member.nickname)}"><small>${t('members.nickname_rule')}</small></label>
 <label>${t('members.usual_weight_kg')}<input name="weight" inputmode="decimal" value="${esc(member.weight ?? '')}" placeholder="${t('members.optional')}"></label>
 <label>${t('common.paddling_side')}<select name="preference">${memberPreferences.map(([v,l]) => `<option value="${esc(v)}" ${member.preference === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-${manages || !editing ? `<label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="${t('members.id_for_friend_search_not_public')}"></label>
-<label>${t('members.instagram_account')}<input name="instagram_account" maxlength="100" value="${esc(member.instagram_account)}" placeholder="${t('members.not_public')}"></label>` : ''}</div>
-${editing && session.account?.role === 'super' ? memberAccountPanel(member) + memberBotPanel(member) : ''}
+</div>
+${manages || !editing ? memberEditPart(t('members.social_accounts'), `<div class="form-grid"><label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="${t('members.id_for_friend_search_not_public')}"></label>
+<label>${t('members.instagram_account')}<input name="instagram_account" maxlength="100" value="${esc(member.instagram_account)}" placeholder="${t('members.not_public')}"></label></div>`) : ''}
+${editing && session.account?.role === 'super' ? `<details class="member-optional member-edit-part" ${adminFoldAttrs('member-account:' + member.member_id)}><summary>${t('common.accounts_permissions')}</summary><div class="member-edit-part-body">${memberAccountPanel(member)}${memberBotPanel(member)}</div></details>` : ''}
 ${manages ? `<label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>${t('members.active_member')}</label>` : ''}
 <p><small>${manages || !editing ? t('members.social_accounts_only_for_team_contact') : ''}${editing ? t('members.basic_details_last_updated') + (member.member_updated_at ? esc(i18nDateTime(member.member_updated_at, 'medium')) : t('members.not_updated_yet')) : ''}</small></p>
 <small>${editing ? can('race') ? t('members.edit_name_notes_under_race_details') : '' : t('members.new_members_appear_in_lineup_roster')}</small>
@@ -80,7 +85,7 @@ async function showMembers() {
 <div class="admin-actions"><button type="button" data-action="new-member">${t('members.add_member')}</button>
 <a class="button subtle" data-admin-tab="member-list" href="/central?admin=member-list">${t('members.go_member_list')}</a></div></section>
 <div id="member-editor"></div>
-<section class="admin-card"><h2>${t('members.paste_members_in_bulk')}</h2>${memberImportForm()}</section>`;
+<section class="admin-card">${adminFoldGroup('member-import', t('members.paste_members_in_bulk'),memberImportForm())}</section>`;
 }
 
 // 百人規模先前端篩選分頁（API 一次回全部名冊）；未來千人規模再改後端分頁。
@@ -150,13 +155,12 @@ async function showMemberList() {
 <div class="admin-actions"><button type="button" class="subtle" data-action="new-member">${t('members.add_member')}</button><button type="button" class="subtle" data-action="member-tags-open">${t('members.tagging')}</button></div></div>
 <div id="member-list-results">${memberListResults()}</div></section>
 <div id="member-editor"></div>
-<section class="admin-card" id="member-profile-editor"><h2>${t('members.member_race_details')}</h2>
-<p>${can('race') ? t('members.race_details_kept_long_term_arent') : t('members.pick_member_view_race_details')}</p></section>`;
+<section class="admin-card" id="member-profile-editor"></section>`;
 }
 
 function editMember(member = {}) {
   const editor = document.querySelector('#member-editor');
-  editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? t('members.edit_basic_details') : t('members.add_member')}</h2>${memberMasterForm(member)}${memberTagPanel(member)}</section>`;
+  editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? esc(raceMemberName(member)) + ' · ' + t('members.edit_basic_details') : t('members.add_member')}</h2>${memberMasterForm(member)}${memberTagPanel(member)}</section>`;
   editor.scrollIntoView({ block: 'start' });
   editor.querySelector('input').focus({ preventScroll: true });
 }
@@ -189,8 +193,8 @@ async function loadMemberRaces(memberId) {
   try {
     const { races } = await api('/admin/member-profiles/' + encodeURIComponent(memberId) + '/races');
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
-    target.innerHTML = races.length ? '<h3>' + t('members.past_races') + '</h3>' + races.map(race => {
-      return `<p>${esc(race.race_name)}${punct.pipe}${esc(race.group_name ?? t('common.no_division_chosen'))}</p>`; }).join('') : '';
+    target.innerHTML = races.length ? memberEditPart(t('members.past_races') + punct.open + races.length + punct.close, races.map(race => {
+      return `<p>${esc(race.race_name)}${punct.pipe}${esc(race.group_name ?? t('common.no_division_chosen'))}</p>`; }).join('')) : '';
     const slot = document.querySelector('#member-race-link-slot');
     if (slot && races.length) slot.innerHTML = races.map(race =>
       '<button class="subtle" type="button" data-action="member-race-link" data-race-id="' + esc(race.race_id) + '" data-member-id="' + esc(memberId) + '">' + t('members.create_info_link') + (races.length > 1 ? punct.open + esc(race.race_name) + punct.close : '') + '</button>').join('');
@@ -199,6 +203,7 @@ async function loadMemberRaces(memberId) {
   }
 }
 
+const memberReadFacts = rows => `<dl class="member-facts">${rows.map(([label,value]) => `<dt>${label}</dt><dd>${value ? esc(value) : t('common.not_set')}</dd>`).join('')}</dl>`;
 // 沒有賽務管理的幹部：同一位置只供查看。
 async function viewMemberProfile(member) {
   const viewer = document.querySelector('#member-profile-editor');
@@ -210,8 +215,13 @@ async function viewMemberProfile(member) {
     [t('common.emergency_contact'), profile.emergency_contact_name], [t('common.emergency_contact_phone'), profile.emergency_contact_phone],
     [t('common.date_birth'), profile.birthday], [t('common.address'), profile.address], [t('common.notes'), profile.notes]];
   viewer.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>
-<dl class="member-facts">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value ? esc(value) : t('common.not_set')}</dd>`).join('')}</dl>${memberTagPanel(member)}
-<div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>`;
+<dl class="member-facts"><dt>${rows[0][0]}</dt><dd>${rows[0][1] ? esc(rows[0][1]) : t('common.not_set')}</dd></dl>
+${memberEditPart(t('members.identity_details'), memberReadFacts([rows[1],rows[2],rows[3],rows[7]]))}
+${memberEditPart(t('members.contact_details'), memberReadFacts([rows[4],rows[5],rows[6],rows[8]]))}
+${memberEditPart(t('common.notes'), memberReadFacts([rows[9]]))}
+${memberTagPanel(member)}
+${memberEditPart(t('members.race_attachments'), `<div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>`)}`;
+  viewer.insertAdjacentHTML('beforeend', `<div class="admin-actions"><button type="button" class="subtle" data-action="clear-member-profile">${t('common.close')}</button></div>`);
   viewer.scrollIntoView({ block: 'start' });
   loadMemberAttachments(member.member_id);
 }
@@ -225,7 +235,7 @@ async function editMemberProfile(member) {
   member = { ...member, national_id, address };
   editor.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>${memberTagPanel(member)}${memberProfileForm(member)}
 <div id="member-race-link-result"></div>
-<div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>
+${memberEditPart(t('members.race_attachments'), `<div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>`)}
 <div id="member-races"></div>`;
   editor.querySelector('input').focus();
   loadMemberAttachments(member.member_id);

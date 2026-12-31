@@ -64,10 +64,18 @@ await call('coach', '/api/admin/audit', 403); await call('a1', '/api/admin/audit
 assert.equal(db.prepare('SELECT count(*) n FROM audit_log').get().n, 10, '查看不會寫入');
 
 const panel = { isConnected: true, innerHTML: '' };
-const context = { document: { querySelector: () => panel }, api: async () => page, esc: value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]),
+const context = { URLSearchParams, document: { querySelector: () => panel }, api: async () => page, esc: value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]),
   events: { 'training.intention_updated': '隊員更新練習意願' }, permissionLabels: {}, console };
 await vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/audit/admin.js', root), 'utf8') + ';showAudit()', context);
-const rows = panel.innerHTML.split('<li>').slice(1).reverse().map(row => row.split('<details')[0].replace(/<\/?b>/g, '!').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+const strip = value => value.replace(/<\/?b>/g, '!').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const renderedRows = panel.innerHTML.split('<li>').slice(1).reverse();
+const rows = renderedRows.map(row => {
+  const [head,body] = row.split('<div class="admin-fold-body">'), [title,actor] = head.split('<span class="admin-fold-meta">');
+  return [strip(title),strip(body.split('<details class="audit-raw">')[0]),strip(actor)].filter(Boolean).join(' ');
+});
+assert.equal(renderedRows.length,10);
+assert.ok(renderedRows.every(row=>row.startsWith('<details class="admin-fold-row">')), '每筆紀錄預設收合');
+assert.match(panel.innerHTML,/data-form="audit-filter"/);
 assert.match(rows[0], /^隊員更新練習意願 1\/17（日）：未填寫 → 參加 #001 暱稱1 · /, '操作本人時不重複寫對象');
 assert.match(rows[1], /合成聚餐 #002 暱稱2：未登記 → 已登記 · 隊服上衣 M×2、找不到名稱（可能已刪除）：已報名 → 不參加/);
 assert.match(rows[2], /1\/9（六） #001 暱稱1：預設有到 → 請假 user-coach/);
@@ -79,4 +87,31 @@ assert.match(rows[8], /2027-01-09 合成一號 #001 暱稱1 → #002 暱稱2/, '
 assert.match(rows[9], /找不到名稱（可能已刪除） → #002 暱稱2/);
 assert.ok(panel.innerHTML.includes('&lt;b&gt;分類&lt;/b&gt;') && !panel.innerHTML.includes('<b>分類'), '內容一律轉義');
 assert.equal(panel.innerHTML.match(/<details class="audit-raw">/g).length, 10, '原文仍查得到');
-console.log('通過：操作紀錄的名稱、句子、已刪除項目、看不懂的格式、權限與轉義。');
+// 跨頁篩選以台灣日期為準，組合條件先於分頁；舊呼叫仍可用。
+const history = db.prepare("INSERT INTO audit_log(actor,occurred_at,action,target,detail) VALUES (?,?,?,?,'{}')");
+history.run('user-boss','2027-03-09T16:00:00.000Z','fee_entry.updated','合成');
+history.run('user-boss','2027-03-10T16:00:00.000Z','fee_entry.updated','隔天');
+for (let i=0;i<23;i++) history.run('user-boss','2027-03-10T03:00:00.000Z','fee.payment_manual','合成'+i);
+for (let i=0;i<12;i++) history.run('user-coach','2027-03-10T04:00:00.000Z','training.attendance_marked','其他'+i);
+const filter = '/api/admin/audit?limit=10&category=fees&actor=user-boss&from=2027-03-10&to=2027-03-10';
+const filtered1 = await call('boss',filter);
+const filtered2 = await call('boss',filter+'&before='+filtered1.next);
+const filtered3 = await call('boss',filter+'&before='+filtered2.next);
+assert.deepEqual([filtered1.entries.length,filtered2.entries.length,filtered3.entries.length],[10,10,4]);
+assert.equal(filtered3.next,null);
+const filtered = [...filtered1.entries,...filtered2.entries,...filtered3.entries];
+assert.equal(new Set(filtered.map(log=>log.id)).size,24);
+assert.ok(filtered.every(log=>log.actor==='user-boss' && log.action.startsWith('fee')));
+assert.ok(filtered.some(log=>log.occurred_at==='2027-03-09T16:00:00.000Z'));
+assert.ok(!filtered.some(log=>log.target==='隔天'));
+assert.ok(filtered1.actors.some(({actor})=>actor==='user-coach'));
+assert.ok(filtered1.actors.some(({actor})=>actor==='system'));
+assert.equal((await call('boss','/api/admin/audit?limit=10&category=other')).entries.some(log=>log.action==='something.new'),true);
+assert.equal((await call('boss','/api/admin/audit?limit=10&actor=does-not-exist')).entries.length,0);
+await call('boss','/api/admin/audit?from=2027-02-30',400);
+await call('boss','/api/admin/audit?from=2027-03-11&to=2027-03-10',400);
+await call('boss','/api/admin/audit?category=invalid',400);
+await call('coach',filter,403);
+assert.equal((await call('boss','/api/admin/audit')).entries.length,47,'未指定 limit 的既有呼叫維持 50 筆');
+
+console.log('通過：操作紀錄名稱、明細收合、五語介面、台灣日期與操作者／類別組合篩選、跨頁、權限及轉義。');

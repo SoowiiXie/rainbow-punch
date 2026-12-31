@@ -91,7 +91,7 @@ async function membersAdminClick(action, id, button) {
         session.memberProfiles = (await api('/admin/member-profiles')).members;
         editMember(session.memberProfiles.find(item => item.member_id === id));
         const slot = document.querySelector('[data-claim-result]');
-        if (slot) slot.innerHTML = '<label>' + t('members.claim_link_valid_for_7_days') + '<input readonly value="' + esc(created.url) + '"></label>';
+        if (slot) { slot.closest('details').open = true; slot.innerHTML = '<label>' + t('members.claim_link_valid_for_7_days') + '<input readonly value="' + esc(created.url) + '"></label>'; }
         message(t('members.claim_link_created_previous_link_no'));
         break;
       }

@@ -186,6 +186,7 @@ function usernameInput(autocomplete = 'off', value = '') {
 
 function showLogin() {
   adminFoldState.clear();
+  resetAuditView();
   resetRaceRoster();
   document.body.classList.remove('admin-signed-in');
   session.account = null;

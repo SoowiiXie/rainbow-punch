@@ -40,20 +40,53 @@ function auditTarget({ action, actor, target }, names) {
   return /^[a-z0-9_.:-]+$/i.test(target) && !action.startsWith('account.') ? '' : target;
 }
 
-async function showAudit(before) {
-  const panel = document.querySelector('#panel');
-  const page = await api('/admin/audit' + (before ? '?before=' + encodeURIComponent(before) : ''));
-  if (!panel.isConnected) return;
+const auditState = { filters: {}, cursors: [null], requestId: 0 };
+function resetAuditView() { Object.assign(auditState, { filters: {}, cursors: [null], requestId: auditState.requestId + 1 }); }
+const auditActorLabel = (actor, name) => actor === 'system' ? t('audit.system') : name ?? actor;
+const auditCategoryLabels = () => ({
+  accounts: t('common.accounts_permissions'), members: t('common.member_records'), notices: t('admin.notices'),
+  activities: t('common.activity_management'), fees: t('admin.payments'), training: t('common.training_management'),
+  dispatch: t('common.lineup_management'), races: t('common.race_management'), river: t('admin.cameras'),
+  staff: t('common.staff_home'), schedule: t('common.automatic_notifications'), other: t('audit.other_action'),
+});
+function auditFilterForm(actors, filters) {
+  const labels = auditCategoryLabels();
+  const options = (values, selected) => '<option value="">' + t('common.all') + '</option>' + values.map(([key,label]) => '<option value="' + esc(key) + '"' + (key === selected ? ' selected' : '') + '>' + esc(label) + '</option>').join('');
+  const actorOptions = actors.map(({actor,name}) => [actor,auditActorLabel(actor,name)]);
+  // 同名職稱仍可區分，僅在同名時補帳號。
+  const duplicates = new Map();
+  for (const [,label] of actorOptions) duplicates.set(label,(duplicates.get(label) ?? 0)+1);
+  const choices = actorOptions.map(([actor,label])=>[actor,duplicates.get(label)>1 ? label + punct.open + actor + punct.close : label]).sort((a,b)=>a[1].localeCompare(b[1],i18nLanguage()));
+  if (filters.actor && !choices.some(([actor])=>actor===filters.actor)) choices.push([filters.actor,filters.actor]);
+  return `<form class="admin-form" data-form="audit-filter"><div class="audit-filter-grid">
+  <label>${t('common.start_date')}<input type="date" name="from" value="${esc(filters.from)}"></label>
+  <label>${t('common.end_date')}<input type="date" name="to" value="${esc(filters.to)}"></label>
+  <label>${t('audit.actor')}<select name="actor">${options(choices, filters.actor)}</select></label>
+  <label>${t('audit.category')}<select name="category">${options(Object.entries(labels),filters.category)}</select></label></div>
+  <div class="admin-actions"><button>${t('audit.filter')}</button><button type="button" class="subtle" data-action="audit-reset">${t('audit.reset_filter')}</button></div></form>`;
+}
+
+async function showAudit(filters = auditState.filters, cursors = auditState.cursors) {
+  const panel = document.querySelector('#panel'), requestId = ++auditState.requestId;
+  const params = new URLSearchParams({ limit: '10' });
+  for (const [key,value] of Object.entries(filters)) if (value) params.set(key,value);
+  const before = cursors.at(-1);
+  if (before) params.set('before',before);
+  const page = await api('/admin/audit?' + params);
+  if (!panel.isConnected || requestId !== auditState.requestId) return;
+  Object.assign(auditState,{filters,cursors});
   const { names } = page;
   const row = log => {
     const target = auditTarget(log, names), summary = auditSummary(log, names);
-    return `<li><strong>${esc(events[log.action] ?? t('audit.other_action'))}</strong>${target ? ` <span>${esc(target)}</span>` : ''}
-${summary ? `<p>${esc(summary)}</p>` : ''}<p class="audit-by">${esc(log.actor === 'system' ? t('audit.system') : names[log.actor] ?? log.actor)} · <time datetime="${esc(log.occurred_at)}">${esc(logDate.format(new Date(log.occurred_at)))}</time></p>
-<details class="audit-raw"><summary>${t('audit.raw_entry')}</summary><p>${[log.action, log.actor, log.target, log.detail].filter(Boolean).map(esc).join('<br>')}</p></details></li>`;
+    return `<li><details class="admin-fold-row"><summary><strong>${esc(events[log.action] ?? t('audit.other_action'))}</strong>${target ? ` <span>${esc(target)}</span>` : ''}
+<span class="admin-fold-meta">${esc(auditActorLabel(log.actor,names[log.actor]))} · <time datetime="${esc(log.occurred_at)}">${esc(logDate.format(new Date(log.occurred_at)))}</time></span></summary>
+<div class="admin-fold-body">${summary ? `<p>${esc(summary)}</p>` : ''}
+<details class="audit-raw"><summary>${t('audit.raw_entry')}</summary><p>${[log.action, log.actor, log.target, log.detail].filter(Boolean).map(esc).join('<br>')}</p></details></div></details></li>`;
   };
   panel.innerHTML = `<section class="admin-card">
-${page.entries.length ? `<ul class="admin-list">${page.entries.map(row).join('')}</ul>` : '<p>' + t('audit.no_activity_recorded_yet') + '</p>'}
-<div class="admin-actions">${before ? '<button class="subtle" type="button" data-action="audit-page">' + t('audit.back_latest') + '</button>' : ''}
-${page.next ? `<button type="button" data-action="audit-page" data-id="${page.next}">${t('audit.older_entries')}</button>` : ''}</div></section>`;
+${auditFilterForm(page.actors ?? [],filters)}
+${page.entries.length ? `<ul class="admin-list admin-fold-list">${page.entries.map(row).join('')}</ul>` : '<p>' + (Object.values(filters).some(Boolean) ? t('audit.no_matching_entries') : t('audit.no_activity_recorded_yet')) + '</p>'}
+<div class="admin-actions">
+${before ? '<button class="subtle" type="button" data-action="audit-page" data-direction="latest">' + t('audit.back_latest') + '</button><button class="subtle" type="button" data-action="audit-page" data-direction="previous">' + t('common.previous') + '</button>' : ''}
+${page.next ? `<button type="button" data-action="audit-page" data-id="${page.next}">${t('common.next')}</button>` : ''}</div></section>`;
 }
-

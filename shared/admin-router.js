@@ -56,6 +56,7 @@ app.addEventListener('submit', async event => {
       'registration-link': authAdminSubmit,
       'schedule': scheduleAdminSubmit,
       'marquee': staffTickerSubmit,
+      'audit-filter': auditAdminSubmit,
       'notice': noticesAdminSubmit,
       'fee-item': feesAdminSubmit,
       'fee-method': feesAdminSubmit,
@@ -346,6 +347,7 @@ app.addEventListener('click', async event => {
       'edit-camera': riverAdminClick,
       'clear-camera': riverAdminClick,
       'audit-page': auditAdminClick,
+      'audit-reset': auditAdminClick,
       'feedback-filter': feedbackAdminClick,
       'feedback-page': feedbackAdminClick,
       'feedback-handle': feedbackAdminClick

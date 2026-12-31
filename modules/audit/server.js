@@ -16,13 +16,49 @@ async function auditNames(db, rows) {
   return Object.fromEntries(results.filter(row => row.name).map(row => [row.id, row.name]));
 }
 
+// 功能類別對應操作代碼的前綴；其他（含將來的新代碼）仍可查到。
+const auditCategoryPrefixes = {
+  accounts: ['account','privacy','registration_link','member_claim','ai'],
+  members: ['member','member_profile','member_tag','member_race_data','line_binding'],
+  notices: ['notice','notice_category','translation'],
+  activities: ['activity','activity_category'],
+  fees: ['fee','fee_method','fee_entry'],
+  training: ['training','line'],
+  dispatch: ['dispatch'],
+  races: ['race','race_field','race_entry','race_field_value','race_link','race_demo','race_officers','race_export','race_attachment','race_supplements'],
+  river: ['river'], staff: ['staff'], schedule: ['schedule'],
+  other: [],
+};
+
 async function auditPageApi(request, db, method) {
-    if (method === 'GET') {
-      const before = Number(new URL(request.url).searchParams.get('before') ?? Number.MAX_SAFE_INTEGER);
-      requireValue(Number.isSafeInteger(before) && before > 0, 400, msg('audit.invalid_activity_log_page'));
-      const rows = (await sql(db, 'SELECT id, actor, occurred_at, action, target, detail FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 51', before).all()).results;
-      const entries = rows.slice(0, 50);
-      return json({ entries, names: await auditNames(db, entries), next: rows.length > 50 ? rows[49].id : null });
+  if (method === 'GET') {
+    const params = new URL(request.url).searchParams;
+    const before = Number(params.get('before') ?? Number.MAX_SAFE_INTEGER);
+    requireValue(Number.isSafeInteger(before) && before > 0, 400, msg('audit.invalid_activity_log_page'));
+    const { from = '', to = '', actor = '', category = '' } = Object.fromEntries(params);
+    const validDate = value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value);
+    requireValue(validDate(from) && validDate(to) && (!from || !to || from <= to) && (!category || Object.hasOwn(auditCategoryPrefixes, category)), 400, msg('audit.invalid_filter'));
+    // 日期依台灣日曆，SQL 篩選在分頁之前執行；不把原始明細或人名以外資料送進選項。
+    const conditions = ['id < ?'], bindings = [before];
+    if (from) { conditions.push("date(occurred_at,'+8 hours') >= ?"); bindings.push(from); }
+    if (to) { conditions.push("date(occurred_at,'+8 hours') <= ?"); bindings.push(to); }
+    if (actor) { conditions.push('actor = ?'); bindings.push(actor); }
+    if (category) {
+      const prefixes = category === 'other' ? Object.values(auditCategoryPrefixes).flat() : auditCategoryPrefixes[category];
+      conditions.push("(CASE WHEN action='dispatch.member' THEN 'member' ELSE substr(action,1,instr(action||'.','.')-1) END) " + (category === 'other' ? 'NOT IN' : 'IN') + ' (SELECT value FROM json_each(?))');
+      bindings.push(JSON.stringify(prefixes));
     }
+    // 舊呼叫預設 50 筆不變；後台採每頁 10 筆。
+    const limit = params.get('limit') === '10' ? 10 : 50;
+    const rows = (await sql(db, 'SELECT id, actor, occurred_at, action, target, detail FROM audit_log WHERE ' + conditions.join(' AND ') + ' ORDER BY id DESC LIMIT ?', ...bindings, limit + 1).all()).results;
+    const entries = rows.slice(0, limit);
+    const result = { entries, names: await auditNames(db, entries), next: rows.length > limit ? rows[limit - 1].id : null };
+    if (limit === 10) {
+      const { results: actors } = await sql(db, 'SELECT DISTINCT actor FROM audit_log ORDER BY actor').all();
+      const actorNames = await auditNames(db, actors.map(({ actor }) => ({ actor, target: '', detail: null })));
+      result.actors = actors.map(({ actor }) => ({ actor, name: actorNames[actor] ?? null }));
+    }
+    return json(result);
+  }
   throw new RequestError(404, msg('common.feature_wasnt_found'));
 }
