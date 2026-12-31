@@ -73,11 +73,23 @@ ${response ? `<details class="training-more"${opened.has(day.id) ? ' open' : ''}
   }
 
   function render() {
+    // 重新繪製草稿時保留群組狀態；依已送出的意願分組，避免填一日就移到另一組。
+    const groupOpen = new Map([...root.querySelectorAll('[data-training-group]')].map(group => [group.dataset.trainingGroup, group.open]));
     const { member, today, days } = data;
     const upcoming = days.filter(day => day.practice_date >= today);
     const past = days.filter(day => day.practice_date < today);
     const open = member.active ? upcoming.filter(day => day.state === 'open') : [];
-    const months = [...new Set(upcoming.map(day => day.practice_date.slice(0, 7)))];
+    const pending = open.filter(day => !day.response);
+    const answered = open.filter(day => day.response);
+    const waiting = upcoming.filter(day => day.state === 'not_open');
+    const readonly = member.active ? [] : upcoming.filter(day => day.state === 'open');
+    const closed = upcoming.filter(day => day.state !== 'not_open' && day.state !== 'open');
+    const group = (key, label, rows, initiallyOpen = false) => {
+      if (!rows.length) return '';
+      const months = [...new Set(rows.map(day => day.practice_date.slice(0, 7)))];
+      const expanded = (groupOpen.get(key) ?? initiallyOpen) || (picking && (key === 'pending' || key === 'answered')) || rows.some(day => drafts.has(day.id));
+      return `<details class="admin-card member-optional training-group" data-training-group="${key}"${expanded ? ' open' : ''}><summary>${label}</summary>${months.map(month => `<h3 class="training-month">${i18nMonth(month)}</h3>${rows.filter(day => day.practice_date.startsWith(month)).map(dayCard).join('')}`).join('')}</details>`;
+    };
     const unfilled = open.filter(day => !current(day).response).length;
     root.innerHTML = `<section class="admin-card"><h2>${member.linked ? '#' + String(member.serial_no).padStart(3, '0') + ' ' : ''}${esc(member.nickname)}</h2>
 ${member.active ? `<p>${open.length ? (unfilled ? t('training.can_answer_count_day_unfilled_still', { count: open.length, unfilled }) : t('training.can_answer_count_day_all_done', { count: open.length })) : t('training.no_practice_days_open_for_answers')}</p>`
@@ -87,8 +99,12 @@ ${member.linked ? rpLiveRate.markup() : ''}${(data.fees ?? []).map(feeText).join
 ${open.length > 1 ? `<div class="admin-actions"><button type="button" class="subtle" data-training="pick-mode" aria-pressed="${picking}">${picking ? t('training.finish_answering_in_bulk') : t('training.answer_several_days')}</button></div>
 ${picking ? `<div class="training-batch"><p>${t('training.tick_days_then_set_one_answer', { picked: '<span data-picked>' + picked.size + '</span>' })}</p><div class="admin-actions"><button type="button" class="subtle" data-training="pick-empty">${t('training.select_unanswered')}</button><button type="button" class="subtle" data-training="pick-all">${t('training.select_all')}</button><button type="button" class="subtle" data-training="pick-none">${t('training.clear_selection')}</button></div>
 <div class="training-choices" role="group" aria-label="${t('training.answer_for_selected_days')}">${choices('batch')}</div></div>` : ''}` : ''}</section>
-${months.map(month => `<section class="admin-card"><h2>${i18nMonth(month)}</h2>${upcoming.filter(day => day.practice_date.startsWith(month)).map(dayCard).join('')}</section>`).join('')}
-${past.length ? `<section class="admin-card"><details><summary>${t('training.past_practice_days_count', { count: past.length })}</summary>${past.map(dayCard).join('')}</details></section>` : ''}
+${group('pending', t('training.member_pending_group', { count: pending.length }), pending, true)}
+${group('answered', t('training.member_answered_group', { count: answered.length }), answered)}
+${group('waiting', t('training.member_waiting_group', { count: waiting.length }), waiting)}
+${group('readonly', t('training.member_readonly_group', { count: readonly.length }), readonly)}
+${group('closed', t('training.member_closed_group', { count: closed.length }), closed)}
+${group('past', t('training.past_practice_days_count', { count: past.length }), past)}
 <div class="training-bar" role="status" aria-live="polite" ${drafts.size ? '' : 'hidden'}>${drafts.size ? bar() : ''}</div>`;
   }
 
@@ -108,7 +124,8 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
       data = await api('/me/training');
       const kept = drafts;
       drafts = new Map();
-      for (const [id, value] of kept) if (dayOf(id)?.state === 'open') draft(dayOf(id), value);
+      for (const [id, value] of kept) if (data.member.active && dayOf(id)?.state === 'open') draft(dayOf(id), value);
+      picked = new Set([...picked].filter(id => data.member.active && dayOf(id)?.state === 'open'));
       say(t('training.message_latest_status_now_loaded_check', { message: error.message }), 'error');
     }
     render();
@@ -144,7 +161,7 @@ ${past.length ? `<section class="admin-card"><details><summary>${t('training.pas
     if (!button) return;
     const { training: action, value } = button.dataset;
     const day = button.closest('[data-day]')?.dataset.day;
-    const open = data.days.filter(item => item.state === 'open');
+    const open = data.days.filter(item => data.member.active && item.practice_date >= data.today && item.state === 'open');
     if (action === 'submit') {
       button.disabled = true;
       try { await submit(); }

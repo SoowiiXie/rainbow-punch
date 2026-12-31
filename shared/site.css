@@ -565,3 +565,6 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 .friendly-shop-offer h3{margin:0 0 .3rem;color:#7a4a00}.friendly-shop-offer p{margin:0;font-weight:700}
 .friendly-shop-offer::before,.friendly-shop-offer::after{content:"";position:absolute;top:calc(50% - 10px);width:20px;height:20px;border:2px dashed #b7791f;border-radius:50%;background:#fff}
 .friendly-shop-offer::before{left:-12px}.friendly-shop-offer::after{right:-12px}
+
+/* 隊員清單：分組與歷史分頁 */
+.training-month{font-size:.95rem;color:var(--muted);margin:.8rem 0 .35rem}.training-group>summary,.activity-group>summary{overflow-wrap:anywhere}.member-page-controls{align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap}.member-page-controls span{font-size:.9rem;color:var(--muted)}

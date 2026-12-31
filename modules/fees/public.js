@@ -99,31 +99,74 @@
   }
   paidAmount.addEventListener('input',showDifference);
   // 本人全部款項；合計與每項待繳金額由伺服器計算，與隊員首頁、LINE Bot 相同。
-  const stateText=f=>f.review&&!f.due?t('fees.payment_reported_waiting_for_finance'):f.paid&&f.due?t('fees.reported_due_still_due', { due: money(f.due) }):f.paid?t('fees.payment_reported_2'):f.due?money(f.due):f.fee_kind==='voluntary'?t('fees.optional_registration'):t('fees.nothing_pay');
+  const stateText=f=>f.due?(f.paid?t('fees.reported_due_still_due', { due: money(f.due) }):money(f.due))
+    :f.review?t('fees.payment_reported_2'):!f.paid&&f.fee_kind==='voluntary'?money(f.amount):'';
   // 一項一列，點了在那一列下面展開繳費內容；再點一次收起。
   function feeRow(f){
     const row=document.createElement('li'), button=document.createElement('button'), name=document.createElement('strong'), state=document.createElement('span');
-    button.type='button'; button.className='fee-row'; button.dataset.fee=f.id; name.textContent=f.name; state.textContent=stateText(f); state.dataset.due=f.due?'1':'0';
-    button.append(name,state); row.append(button);
+    button.type='button'; button.className='fee-row'; button.dataset.fee=f.id; button.setAttribute('aria-expanded','false'); name.textContent=f.name; state.textContent=stateText(f); state.dataset.due=f.due?'1':'0';
+    button.append(name); if(state.textContent) button.append(state); row.append(button);
     button.addEventListener('click',()=>{if(submitting) return;chosen=chosen===f.id?'':f.id;selectItem();button.scrollIntoView({block:'nearest'});});
     return row;
   }
-  // 待繳在前，已繳收在下面。
+  // 依伺服器的 due、paid、review 分組；不把登記繳款當成已對帳。
+  const historyPageSize=10;
+  const groupPages=new Map(), groupOpen=new Map();
   function showSummary(summary){
+    for(const group of summaryBox.querySelectorAll('[data-fee-group]')) groupOpen.set(group.dataset.feeGroup,group.open);
     itemsBox.append(details); // 清單重畫前先移出來，畫好再放回選中的那一列
     summaryBox.hidden=!items.length||Boolean(presetFee);
     if(summaryBox.hidden) return;
-    const total=document.createElement('div'), list=document.createElement('ul');
+    const total=document.createElement('div');
     total.className='fee-total';
     total.innerHTML='<span>' + t('fees.total_unpaid') + '</span><strong></strong>';
     total.querySelector('strong').textContent=money(summary.total);
-    const done=items.filter(f=>f.paid&&!f.due);
-    list.append(...items.filter(f=>f.due).map(feeRow),...items.filter(f=>!f.due&&!f.paid).map(feeRow));
-    summaryBox.replaceChildren(total,list);
-    if(!done.length) return;
-    const group=document.createElement('details'), heading=document.createElement('summary'), doneList=document.createElement('ul');
-    group.className='fee-done'; heading.textContent=t('fees.paid_group', { count: done.length });
-    doneList.append(...done.map(feeRow)); group.append(heading,doneList); summaryBox.append(group);
+    summaryBox.replaceChildren(total);
+    const due=items.filter(f=>f.due>0);
+    const review=items.filter(f=>!f.due&&f.review);
+    const optional=items.filter(f=>!f.due&&!f.review&&!f.paid&&f.fee_kind==='voluntary');
+    const free=items.filter(f=>!f.due&&!f.review&&!f.paid&&f.fee_kind!=='voluntary');
+    const paid=items.filter(f=>!f.due&&!f.review&&f.paid);
+    addGroup('due', t('fees.payments_due_count_item', { count: due.length }), due, true);
+    addGroup('review', t('fees.member_review_group', { count: review.length }), review, true);
+    addGroup('optional', t('fees.member_optional_group', { count: optional.length }), optional, true);
+    addGroup('paid', t('fees.paid_group', { count: paid.length }), paid, false, true);
+    addGroup('free', t('fees.member_free_group', { count: free.length }), free, false, true);
+  }
+  function addGroup(key,label,rows,initiallyOpen,paged=false){
+    if(!rows.length) return;
+    const group=document.createElement('details'), heading=document.createElement('summary'), list=document.createElement('ul'), nav=document.createElement('div');
+    const selectedIndex=rows.findIndex(f=>f.id===chosen);
+    const pages=paged?Math.ceil(rows.length/historyPageSize):1;
+    let page=selectedIndex>=0&&paged?Math.floor(selectedIndex/historyPageSize)+1:Math.min(groupPages.get(key)??1,pages);
+    group.className='fee-done'; group.dataset.feeGroup=key; heading.textContent=label;
+    group.open=selectedIndex>=0||(groupOpen.get(key)??initiallyOpen);
+    nav.className='admin-actions member-page-controls';
+    function draw(){
+      groupPages.set(key,page);
+      const visible=paged?rows.slice((page-1)*historyPageSize,page*historyPageSize):rows;
+      list.replaceChildren(...visible.map(feeRow));
+      // 只有這一組被換頁；其他收費項目的表單和預覽不重畫。
+      if(pages>1){
+        const prev=document.createElement('button'), next=document.createElement('button'), index=document.createElement('span');
+        for(const button of [prev,next]){button.type='button';button.className='subtle';}
+        prev.textContent=t('common.previous');prev.disabled=page===1;
+        next.textContent=t('common.next');next.disabled=page===pages;
+        index.setAttribute('role','status');index.textContent=t('common.page_page_pages',{page,pages});
+        function go(step){
+          if(submitting||page+step<1||page+step>pages) return;
+          if(rows.some(f=>f.id===chosen)){
+            itemsBox.append(details);chosen='';selectItem();
+          }
+          page+=step;draw();heading.focus({preventScroll:true});group.scrollIntoView({block:'start'});
+        }
+        prev.addEventListener('click',()=>go(-1));next.addEventListener('click',()=>go(1));
+        nav.replaceChildren(prev,index,next);
+      }
+    }
+    group.append(heading,list);
+    if(pages>1) group.append(nav);
+    draw();summaryBox.append(group);
   }
   function placeDetails(){
     for(const button of summaryBox.querySelectorAll('[data-fee]')){
@@ -173,7 +216,7 @@
       status.textContent=items.length?'':presetFee?t('fees.arent_on_list_for_fee_item'):t('fees.theres_nothing_pay_right_now');
       itemsBox.hidden=!items.length;
       showSummary(data.summary);
-      if(items.length===1){chosen=items[0].id;selectItem();if(presetFee) byId('fee-title').textContent=items[0].name;}
+      if(items.length===1&&(presetFee||items[0].due||items[0].review||(!items[0].paid&&items[0].fee_kind==='voluntary'))){chosen=items[0].id;selectItem();if(presetFee) byId('fee-title').textContent=items[0].name;}
     }catch(error){status.textContent=error.message;}
   }
   form.addEventListener('submit',async event=>{

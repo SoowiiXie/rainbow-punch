@@ -26,12 +26,45 @@
   const { when, cover, tags, card, money } = window.rpActivityCards;
   const shown = window.rpTranslation;
 
+  const activityPageSize = 10;
+  const activityGroups = items => {
+    const groups = { active: [], waiting: [], closed: [], ended: [], cancelled: [] };
+    for (const item of items) {
+      const key = item.state === 'cancelled' ? 'cancelled'
+        : item.state === 'open' || item.can_join || item.can_decline ? 'active'
+        : item.ended ? 'ended' : item.state === 'not_open' ? 'waiting' : 'closed';
+      groups[key].push(item);
+    }
+    const date = item => item.list_date ?? '';
+    const ascending = (a, b) => (date(a) || '9999').localeCompare(date(b) || '9999');
+    groups.active.sort(ascending);
+    groups.waiting.sort(ascending);
+    groups.closed.sort(ascending);
+    groups.ended.sort((a, b) => date(b).localeCompare(date(a)));
+    groups.cancelled.sort((a, b) => date(b).localeCompare(date(a)));
+    return groups;
+  };
+
+  function activityGroupPage(key, rows, offset = 1) {
+    // 仍可報名／修改及尚未開放的活動全部保留；歷史與截止清單各自分頁。
+    const size = key === 'active' || key === 'waiting' ? Math.max(rows.length, 1) : activityPageSize;
+    const pages = Math.max(1, Math.ceil(rows.length / size));
+    const current = Math.max(1, Math.min(offset, pages));
+    return `<ul class="activity-list">${rows.slice((current - 1) * size, current * size).map(card).join('')}</ul>${pages > 1 ? `<div class="admin-actions member-page-controls"><button type="button" class="subtle" data-activity-page="${current - 1}" ${current === 1 ? 'disabled' : ''}>${t('common.previous')}</button><span role="status">${t('common.page_page_pages', { page: current, pages })}</span><button type="button" class="subtle" data-activity-page="${current + 1}" ${current === pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : ''}`;
+  }
+
   function renderList() {
-    const upcoming = page.activities.filter(item => !item.ended).sort((a, b) => (a.list_date ?? '9999').localeCompare(b.list_date ?? '9999'));
-    const ended = page.activities.filter(item => item.ended);
-    const list = items => `<ul class="activity-list">${items.map(card).join('')}</ul>`;
-    root.innerHTML = `${upcoming.length ? list(upcoming) : '<section class="admin-card"><p>' + t('common.no_activities_right_now') + '</p></section>'}
-${ended.length ? `<details class="member-optional"><summary>${t('activities.past_activities_count', { count: ended.length })}</summary>${list(ended)}</details>` : ''}`;
+    const groups = activityGroups(page.activities);
+    const labels = {
+      active: t('activities.member_group_active', { count: groups.active.length }),
+      waiting: t('activities.member_group_waiting', { count: groups.waiting.length }),
+      closed: t('activities.member_group_closed', { count: groups.closed.length }),
+      ended: t('activities.past_activities_count', { count: groups.ended.length }),
+      cancelled: t('activities.admin_group_cancelled', { count: groups.cancelled.length })
+    };
+    root.innerHTML = page.activities.length ? Object.entries(groups).filter(([, rows]) => rows.length).map(([key, rows]) =>
+      `<details class="admin-card member-optional activity-group" data-activity-group="${key}"${key === 'active' ? ' open' : ''}><summary>${labels[key]}</summary><div data-activity-group-content>${activityGroupPage(key, rows)}</div></details>`).join('')
+      : '<section class="admin-card"><p>' + t('common.no_activities_right_now') + '</p></section>';
   }
 
   // 收費方案：只有一個時直接顯示金額，多個時必須自己選。金額一律由伺服器提供。
@@ -143,6 +176,15 @@ ${ended.length ? `<details class="member-optional"><summary>${t('activities.past
     if (event.target.name === 'activity-fee') root.querySelector('[data-activity-effect]').innerHTML = effect(page.activity);
   });
   root.addEventListener('click', async event => {
+    const paging = event.target.closest('button[data-activity-page]');
+    if (paging) {
+      const group = paging.closest('[data-activity-group]');
+      const key = group.dataset.activityGroup;
+      group.querySelector('[data-activity-group-content]').innerHTML = activityGroupPage(key, activityGroups(page.activities)[key], Number(paging.dataset.activityPage));
+      group.querySelector('summary').focus({ preventScroll: true });
+      group.scrollIntoView({ block: 'start' });
+      return;
+    }
     const ordering = event.target.closest('button[data-order]');
     if (ordering) return orderClick(ordering);
     const button = event.target.closest('button[data-activity]');

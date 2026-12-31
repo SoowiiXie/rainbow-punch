@@ -9,7 +9,7 @@
 - server.js：幹部 API、`practiceCandidates()`、通知。
 - attendance.js、attendance-admin.js：出席（見下方「出席」）。
 - stats.js：出席率統計；stats-view.js 共用畫面片段；stats-client.js 本人元件與 `/attendance` 頁；live-rate.js 即時出席率的畫面與動畫；stats-admin.js 後台統計（見下方「出席率」）。
-- page.js、client.js：隊員頁 `/training`，已填過的日子把備註與清除收成一行（有備註就直接顯示內容），三個選項一直看得到、可直接改；admin.js、admin-actions.js：後台「訓練管理」。只有一個進行中的賽季時直接打開（按「全部賽季」才回列表）；「加入練習日期」在最上面、平常收合，接著是待完成的出席紀錄與練習日；練習日依今天起 14 天內、較晚、過往分組（首個非空區塊展開，各組每頁 10 日），日期摘要保留意願及出席狀態，各日收合、批次勾選跨頁保留；意願名單篩選後每頁 10 人。批次修改與賽季設定收合。 地點用共用的 `venueField()`（[shared](../../shared/README.md)），批次修改與「備註」是不同欄位；要清空地點選「不填」。
+- page.js、client.js：隊員頁 `/training`，依已送出的回覆分組：待填寫預設展開，已填寫可修改、待開放、已截止／取消、過去及僅供查看收合，各組內按月份顯示。未送出草稿不移組，批次模式打開可填寫組，已填過的日子仍能展開備註及清除；三個選項維持同一排、可直接改；admin.js、admin-actions.js：後台「訓練管理」。只有一個進行中的賽季時直接打開（按「全部賽季」才回列表）；「加入練習日期」在最上面、平常收合，接著是待完成的出席紀錄與練習日；練習日依今天起 14 天內、較晚、過往分組（首個非空區塊展開，各組每頁 10 日），日期摘要保留意願及出席狀態，各日收合、批次勾選跨頁保留；意願名單篩選後每頁 10 人。批次修改與賽季設定收合。 地點用共用的 `venueField()`（[shared](../../shared/README.md)），批次修改與「備註」是不同欄位；要清空地點選「不填」。
 - 測試 `npm run test:training`、`npm run test:attendance`、`npm run test:attendance-stats`（固定時鐘，全部合成資料）。
 
 ## 資料表（0033）
