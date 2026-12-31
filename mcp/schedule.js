@@ -165,7 +165,7 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
 // ---- 活動 ----
 const mcpActivityFields = ['title', 'description', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'registration_opens_at', 'registration_closes_at', 'modification_closes_at'];
 const mcpActivityView = activity => ({ id: activity.id, kind: activity.collect ? 'order' : activity.kind, ...mcpPick(activity, ['title', 'status', 'category', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'race_id', 'joined_count', 'version']),
-  registration_opens_at: mcpLocalTime(activity.registration_opens_at), registration_closes_at: mcpLocalTime(activity.registration_closes_at), modification_closes_at: mcpLocalTime(activity.modification_closes_at), auto_notify: Boolean(activity.auto_notify_from), fee: activity.fee });
+  registration_opens_at: mcpLocalTime(activity.registration_opens_at), registration_closes_at: mcpLocalTime(activity.registration_closes_at), modification_closes_at: mcpLocalTime(activity.modification_closes_at), auto_notify: Boolean(activity.auto_notify_from), has_cover: Boolean(activity.cover_url), fee: activity.fee });
 const mcpActivityResult = ({ activity, orders, members }) => ({ activity: { ...mcpActivityView(activity), description: activity.description }, counts: { joined: members.filter(member => member.status === 'joined').length, declined: members.filter(member => member.status === 'declined').length }, ...(orders ? { orders } : {}) });
 
 // 全體幹部：與本人在 /activities 看到的相同，不含草稿、報名人數與別人的報名。
@@ -234,7 +234,7 @@ async function siteMcpActivityQuery(env, args, actor) {
 
 const mcpActivityActions = {
   create: ['kind', 'category', 'race_id', ...mcpActivityFields], update: ['activity_id', 'version', 'category', 'notify', 'auto_notify', ...mcpActivityFields],
-  set_status: ['activity_id', 'version', 'status', 'notify'], delete_draft: ['activity_id', 'version'],
+  set_cover: ['activity_id', 'version', 'cover_type', 'cover_base64'], set_status: ['activity_id', 'version', 'status', 'notify'], delete_draft: ['activity_id', 'version'],
   set_fees: ['activity_id', 'fee_version', 'mode', 'options', 'products'], charge: ['activity_id', 'fee_version', 'member_ids', 'fee_option_id'],
   set_registration: ['activity_id', 'version', 'member_id', 'registration', 'fee_option_id', 'lines', 'fee_amount'],
   create_category: ['name', 'sort_order'], update_category: ['category_id', 'version', 'name', 'sort_order', 'active'],
@@ -259,7 +259,22 @@ async function siteMcpActivityManage(env, args, actor) {
   }
   mcpNeed(args, 'activity_id');
   const path = '/' + encodeURIComponent(activity_id);
-  if (['update', 'set_status', 'delete_draft', 'set_registration'].includes(action)) mcpNeed(args, 'version');
+  if (['update', 'set_cover', 'set_status', 'delete_draft', 'set_registration'].includes(action)) mcpNeed(args, 'version');
+  if (action === 'set_cover') {
+    mcpNeed(args, 'cover_type', 'cover_base64');
+    // 沿用後台權限和版本守衛；把實際檔案轉為同一個 multipart 上傳流程。
+    requireValue(canManageActivities(actor), 403, msg('activities.need_activity_management_race_management_permiss'));
+    const activity = await activityRow(db, activity_id);
+    await requireActivityAccess(db, actor, activity);
+    requireValue(activity.version === version, 409, msg('common.data_has_changed_refresh_try_again'));
+    let decoded;
+    try { decoded = atob(args.cover_base64); } catch { throw new RequestError(400, '封面 Base64 格式不正確，請提供實際檔案的標準 Base64。'); }
+    requireValue(decoded.length > 0 && btoa(decoded) === args.cover_base64, 400, '封面 Base64 格式不正確，請提供實際檔案的標準 Base64。');
+    const form = new FormData();
+    form.append('file', new Blob([Uint8Array.from(decoded, char => char.charCodeAt(0))], { type: args.cover_type }), args.cover_type === 'image/jpeg' ? 'cover.jpg' : 'cover.png');
+    await changeActivityCover(new Request('https://internal.invalid/api/admin/activities' + path + '/cover', { method: 'POST', body: form }), env, 'POST', activity, actor);
+    return mcpActivityResult(await activityAdminDetail(db, activity_id, actor));
+  }
   if (action === 'update') {
     mcpNeed(args, 'notify');
     const prior = await activityRow(db, activity_id);

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
+import { demoImage } from '../scripts/synthetic/covers.mjs';
 
 const RealDate = Date;
 let shift = 0;
@@ -20,7 +21,9 @@ const statement = (query, args = []) => {
 };
 const batch = statements => { const before = queries; db.exec('BEGIN'); try { const result = statements.map(s => s.run()); queries = before + 1; db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
 const aiCalls = [];
-const env = { AI: { run: async (model, input) => { aiCalls.push(input); throw new Error('合成：翻譯服務沒有回應'); } }, DB: { prepare: statement, batch }, RP_CLOUDFLARE_HOSTED: '1' };
+const covers = new Map();
+const ATTACHMENTS = { put: async (key, value) => covers.set(key, value), get: async key => covers.has(key) ? { body: covers.get(key) } : null, delete: async key => covers.delete(key) };
+const env = { ATTACHMENTS, AI: { run: async (model, input) => { aiCalls.push(input); throw new Error('合成：翻譯服務沒有回應'); } }, DB: { prepare: statement, batch }, RP_CLOUDFLARE_HOSTED: '1' };
 const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const origin = 'https://rp.invalid';
@@ -781,16 +784,51 @@ const shown = (await ok('fun', 'activity_query', { section: 'activity', activity
 for (const [auto_notify, version] of [[true, shown.version], [false, shown.version + 1]]) assert.equal((await ok('fun', 'activity_manage', { action: 'update', activity_id: shop.id, version, auto_notify, notify: false })).activity.auto_notify, auto_notify);
 assert.ok('automaticNotifications' in await ok('boss', 'site_query', { section: 'settings' }));
 
+// ---- 活動封面：真正 PNG 位元組經 OAuth MCP JSON-RPC 上傳，再由網站的登入端點讀回；不接真實 R2 ----
+const coverDraft = (await ok('fun', 'activity_manage', { action: 'create', kind: 'general', title: '合成封面上傳測試', start_date: day(40), registration_closes_at: day(39) + 'T12:00' })).activity;
+assert.equal(coverDraft.has_cover, false);
+const coverImage = await demoImage(1), secondCover = await demoImage(2);
+const coverArgs = { action: 'set_cover', activity_id: coverDraft.id, version: coverDraft.version, cover_type: 'image/png', cover_base64: Buffer.from(coverImage).toString('base64') };
+await fails('officer', 'activity_manage', coverArgs, 403);
+await fails('money', 'activity_manage', coverArgs);
+await fails('fun', 'activity_manage', { ...coverArgs, cover_base64: 'not-valid!' }, 400);
+await fails('fun', 'activity_manage', { ...coverArgs, cover_type: 'image/jpeg' }, 400);
+await fails('fun', 'activity_manage', { ...coverArgs, cover_base64: 'A'.repeat(340004) }, 400);
+assert.equal(covers.size, 0, '拒絕的上傳未寫入 R2');
+const firstCover = await ok('fun', 'activity_manage', coverArgs);
+assert.equal(firstCover.activity.has_cover, true);
+assert.equal(firstCover.activity.version, coverDraft.version + 1);
+assert.doesNotMatch(JSON.stringify(firstCover), /cover_key|cover_base64|activity-covers/);
+const firstKey = row('SELECT cover_key FROM activities WHERE id=?', coverDraft.id).cover_key;
+assert.deepEqual([...covers.get(firstKey)], [...coverImage]);
+await fails('fun', 'activity_manage', coverArgs, 409); // 不能用舊版本覆蓋
+assert.equal(covers.size, 1);
+const replacement = (await ok('fun', 'activity_manage', { ...coverArgs, version: firstCover.activity.version, cover_base64: Buffer.from(secondCover).toString('base64') })).activity;
+assert.equal(covers.size, 1, '更換後舊檔已刪除');
+assert.ok(!covers.has(firstKey));
+const queried = (await ok('fun', 'activity_query', { section: 'activity', activity_id: coverDraft.id })).activity;
+assert.equal(queried.has_cover, true);
+assert.equal(queried.version, replacement.version);
+assert.equal(row("SELECT count(*) n FROM audit_log WHERE actor='user-fun' AND action='activity.cover_updated' AND target=?", coverDraft.id).n, 2);
+// 私有草稿對普通隊員不可取得；發布後可正常透過網站讀回，不會透過 MCP 回傳圖片。
+const coverPath = '/api/activities/' + coverDraft.id + '/cover';
+assert.equal((await raw(coverPath, { headers: { Cookie: cookies.member } })).status, 403);
+await ok('fun', 'activity_manage', { action: 'set_status', activity_id: coverDraft.id, version: replacement.version, status: 'published', notify: false });
+const coverResponse = await raw(coverPath, { headers: { Cookie: cookies.member } });
+assert.equal(coverResponse.status, 200);
+assert.equal(coverResponse.headers.get('Content-Type'), 'image/png');
+assert.deepEqual(new Uint8Array(await coverResponse.arrayBuffer()), secondCover, '實際傳輸後可讀回完全相同的圖片');
+
 // ---- 後台每一種修改都要決定給不給 AI ----
 // 清單取自操作紀錄的事件（shared/admin-core.js 的 events）。新增後台功能時會在這裡失敗：接上 AI 工具就填工具名稱，不接就寫原因。
-const personal = '隊員本人的操作', privateData = '證件與賽務個資', payment = '收款、繳款登記與費率，由財務決定', files = 'AI 不能傳檔案', retired = '已停用的舊功能';
+const personal = '隊員本人的操作', privateData = '證件與賽務個資', payment = '收款、繳款登記與費率，由財務決定', files = '下載匯出檔案仍在網站操作', retired = '已停用的舊功能';
 const coverage = {
   account_manage: ['account.created', 'account.username_changed', 'account.position_changed', 'account.role_changed', 'account.permissions_changed', 'account.enabled', 'account.disabled', 'account.password_reset', 'account.member_linked', 'account.member_unlinked', 'account.line_unlinked'],
   race_manage: ['race.created', 'race.updated', 'race_entry.created', 'race_entry.updated', 'race_entry.removed', 'race_entry.group_updated', 'race_officers.updated'],
   fee_manage: ['fee.created', 'fee.updated', 'fee_entry.added', 'fee_entry.updated', 'fee_entry.removed', 'fee.reviewed'],
   shared_manage: ['staff.marquee_updated', 'breakfast.saved', 'breakfast.removed', 'member_tag.created', 'member_tag.updated', 'member_tag.archived', 'member_tag.restored', 'member_tag.members_updated'], content_manage: ['notice.created', 'notice.updated', 'notice.deleted', 'notice.published', 'notice.hidden', 'notice_category.created', 'notice_category.updated', 'river.created', 'river.updated', 'friendlyshops.saved', 'friendlyshops.removed'],
   member_manage: ['dispatch.member'], dispatch_manage: ['dispatch.practice', 'dispatch.boat', 'dispatch.publish', 'dispatch.unpublish', 'dispatch.privacy', 'dispatch.delete'], dispatch_import: ['dispatch.import'],
-  activity_manage: ['activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
+  activity_manage: ['activity.cover_updated', 'activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
   training_manage: ['training.season_created', 'training.season_updated', 'training.season_opened', 'training.season_closed', 'training.season_deleted', 'training.days_added', 'training.days_updated', 'training.day_deleted', 'training.intention_proxied', 'training.exception_granted', 'training.exception_revoked', 'training.attendance_marked', 'training.attendance_finalized', 'training.attendance_corrected'],
   my_manage: ['training.intention_updated'], system_manage: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'schedule.updated'],
   translation_manage: ['translation.requested', 'translation.edited', 'translation.removed'],
@@ -800,7 +838,7 @@ const excluded = {
   [privateData]: ['member_profile.updated', 'race_export.created', 'race_attachment.uploaded', 'race_attachment.deleted', 'race_supplements.purged', 'member_race_data.purged'],
   [submission]: ['race.submitted', 'race.submission_cleared'],
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
-  [files]: ['activity.cover_updated', 'activity.orders_exported', 'fee.exported'],
+  [files]: ['activity.orders_exported', 'fee.exported'],
   '設定一次就好，在後台改': ['dispatch.sheet'],
   '只在 LINE 群組內操作': ['line.attendance_enabled', 'line.attendance_disabled'],
   [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_link.created', 'race_link.revoked', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],

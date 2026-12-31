@@ -61,7 +61,7 @@ flowchart LR
 | 賽事活動：建立與連結 | `race` |
 | 賽事活動：編輯、發布、取消、名單 | `race`，或該場 `race_officers` |
 
-`activity` 看不到賽事活動，也不能讀取賽務資料、證號與選手證照片。管理名單只有編號與暱稱。
+`activity` 看不到賽事活動，也不能讀取賽務資料、證號與選手證照片。管理名單只有編號與暱稱。MCP `activity_manage` 的 `set_cover` 沿用相同權限、版本守衛與 JPG／PNG 上傳流程；需傳原始圖片的 Base64（受 MCP JSON 限制，最多 255000 bytes），回傳 `has_cover` 及新版本。不傳圖片或 R2 鍵值給 AI，不影響網站 5 MB 上傳以及既有備份範圍。詳見 [MCP](../../mcp/README.md)。
 
 ## API
 
