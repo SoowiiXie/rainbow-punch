@@ -63,7 +63,7 @@ async function trainingAdminSubmit(form, data, id) {
 async function trainingAdminClick(action, id, button) {
   const { season } = trainingState.season ?? {};
   switch (action) {
-    case 'training-open': Object.assign(trainingState, { plan: null, picked: new Set() }); await showTrainingSeason(id); break;
+    case 'training-open': Object.assign(trainingState, { plan: null, picked: new Set(), dayPages: {} }); await showTrainingSeason(id); break;
     case 'training-back': resetTrainingView(); trainingState.list = true; await showTraining(); break;
     case 'training-status': {
       const notify = Boolean(button.closest('section').querySelector('input[name="notify"]')?.checked);
@@ -86,7 +86,16 @@ async function trainingAdminClick(action, id, button) {
       for (const box of document.querySelectorAll('[data-training-row]')) box.checked = trainingState.picked.has(box.dataset.trainingRow);
       document.querySelector('[data-training-picked]').textContent = trainingState.picked.size;
       break;
-    case 'training-day': Object.assign(trainingState, { filter: 'all', query: '', editing: null }); await showTrainingDay(id); break;
+    case 'training-day-page':
+      trainingState.dayPages[button.dataset.group] = Number(button.dataset.page);
+      adminFoldState.set('training:days:' + button.dataset.group, true);
+      renderTrainingDayGroups();
+      break;
+    case 'training-member-page':
+      trainingState.memberPage = Number(button.dataset.page);
+      renderTrainingMembers();
+      break;
+    case 'training-day': Object.assign(trainingState, { filter: 'all', query: '', editing: null, memberPage: 1 }); await showTrainingDay(id); break;
     case 'training-day-back': trainingState.day = null; await showTraining(); break;
     case 'training-day-delete':
       if (!confirm(t('training.delete_practice_day_2'))) break;

@@ -70,6 +70,8 @@ const adminAdd = (label, form) => `<details class="admin-add"><summary>＋ ${lab
 const adminFoldState = new Map();
 const adminFoldAttrs = (key, defaultOpen = false, forceOpen = false) => `data-admin-fold="${esc(key)}" ${forceOpen || (adminFoldState.get(key) ?? defaultOpen) ? 'open' : ''}`;
 const adminFoldGroup = (key, label, content, defaultOpen = false, forceOpen = false) => `<details class="member-optional admin-fold-group" ${adminFoldAttrs(key, defaultOpen, forceOpen)}><summary>${label}</summary>${content}</details>`;
+// 共用清單分頁：各模組保有自己的篩選、選取與頁碼。
+const adminPageControls = (action, group, page, pages, attr = 'data-action') => pages > 1 ? `<div class="admin-actions"><button class="subtle" type="button" ${attr}="${action}" data-group="${esc(group)}" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('common.previous')}</button><span>${t('common.page_page_pages', { page, pages })}</span><button class="subtle" type="button" ${attr}="${action}" data-group="${esc(group)}" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : '';
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
 
 class ApiError extends Error {

@@ -240,6 +240,8 @@
   "training.opens_opens_at": ["{opens_at} 開放", "opens {opens_at}", "{opens_at} 受付開始", "เปิดรับ {opens_at}", "{opens_at} 시작"],
   "training.opens_opens_at_2": ["{opens_at} 開放填寫", "opens {opens_at}", "{opens_at} 受付開始", "เปิดให้ตอบ {opens_at}", "{opens_at} 응답 시작"],
   "training.paddler": ["槳手", "Paddler", "漕ぎ手", "ฝีพาย", "패들러"],
+  "training.next_two_weeks": ["近期 · 14 天內", "Next 14 days", "直近14日間", "ภายใน 14 วัน", "앞으로 14일"],
+  "training.later_practice_days": ["較晚練習日", "Later practice days", "それ以降の練習日", "วันซ้อมหลังจากนั้น", "이후 훈련일"],
   "training.past": ["已過去", "Past", "終了", "ผ่านไปแล้ว", "지남"],
   "training.past_practice_days_count": ["已過去的練習日（{count}）", "Past practice days ({count})", "過去の練習日（{count}）", "วันซ้อมที่ผ่านไปแล้ว ({count})", "지난 훈련일({count})"],
   "training.pending_day": ["{pending} 日", "{pending, day, days}", "{pending} 日", "{pending} วัน", "{pending}일"],

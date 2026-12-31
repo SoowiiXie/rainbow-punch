@@ -1,4 +1,4 @@
-const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[],query:'',filter:'all',methodFilter:'all',sort:'serial'};
+const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[],query:'',filter:'all',methodFilter:'all',sort:'serial',itemPages:{},entryPage:1};
 const feeMemberLabel = m => '#'+String(m.serial_no ?? '').padStart(3,'0')+' '+[m.nickname,m.name].filter(Boolean).join('／');
 const feeKindLabel = kind=>kind==='voluntary'?t('fees.optional_registration'):t('fees.required_payment');
 function feeShareLink(id){const url=new URL('/fees',location.origin);url.searchParams.set('fee',id);return url.href;}
@@ -37,17 +37,44 @@ function editFeeMethod(m={}) {
   if (target) target.innerHTML = m.id ? '<h2>' + t('fees.edit_payment_method') + '</h2>' + feeMethodForm(m) : adminAdd(t('common.add_payment_method'), feeMethodForm());
   target?.scrollIntoView({block:'nearest'});
 }
+function feeItemRow(f) {
+  // 摘要保留財務待辦與金額，來源、預設金額及操作展開再看。
+  const facts = f.fee_kind === 'voluntary' ? [t('fees.paid_count_registered', { paid_count: f.paid_count })]
+    : [t('fees.total_amount_due', { total_amount: feeMoney(f.total_amount) }), t('fees.paid_count_paid', { paid_count: f.paid_count })];
+  facts.push(t('fees.paid_total_reported', { paid_total: feeMoney(f.paid_total) }));
+  if (f.mismatch_count) facts.push(t('fees.mismatch_count_amount_doesnt_match', { mismatch_count: f.mismatch_count }));
+  const detail = [feeKindLabel(f.fee_kind), f.source ? feeSourceLabel[f.source] : t('fees.default_default_amount', { default_amount: feeMoney(f.default_amount) }),
+    f.fee_kind === 'voluntary' ? t('fees.member_count_can_register', { member_count: f.member_count }) : t('fees.member_count_member', { member_count: f.member_count })];
+  return `<li><details class="admin-fold-row" ${adminFoldAttrs('fee-item:' + f.id)}><summary><strong>${esc(f.name)}</strong>${f.review_count ? ` <span class="admin-tag" data-tone="warning">${t('fees.review_count_need_finance', { review_count: f.review_count })}</span>` : ''}<span class="admin-fold-meta">${facts.join(punct.pipe)}</span></summary><div class="admin-fold-body"><p>${detail.join(punct.pipe)}</p><div class="admin-actions">${f.source ? '' : `<button class="subtle" data-action="fee-edit" data-id="${esc(f.id)}">${t('common.edit')}</button>`}<button class="subtle" data-action="fee-roster" data-id="${esc(f.id)}">${t('fees.payment_list')}</button><button class="subtle" data-action="fee-share" data-id="${esc(f.id)}">${t('fees.copy_payment_link')}</button></div></div></details></li>`;
+}
+
+function feeItemGroups(items) {
+  return [[true, 'active', t('common.active')], [false, 'inactive', t('common.inactive_2')]].map(([active,key,label]) => {
+    const group = items.filter(f => Boolean(f.active) === active);
+    const {items:rows,page,pages,total} = paginateMembers(group, feeState.itemPages[key] ?? 1);
+    feeState.itemPages[key] = page;
+    return total ? adminFoldGroup('fees:items:' + key, label + punct.open + total + punct.close,
+      '<ul class="admin-list admin-fold-list">' + rows.map(feeItemRow).join('') + '</ul>' + adminPageControls('fee-item-page',key,page,pages), active) : '';
+  }).join('') || '<p>' + t('fees.no_fee_items_yet') + '</p>';
+}
+
+function renderFeeItems() {
+  const target = document.querySelector('#fee-items');
+  if (target) target.innerHTML = feeItemGroups(feeState.items);
+}
+
 async function showFees() {
   const panel = document.querySelector('#panel');
   const [{items,registration_enabled},{methods},{seasons}] = await Promise.all([api('/admin/fees'),api('/admin/fees/methods'),api('/admin/fees/seasons')]);
   if (!panel.isConnected || session.tab !== 'fees') return;
   Object.assign(feeState,{items,methods,current:null,candidates:[],selected:new Set(),query:'',filter:'all',methodFilter:'all',sort:'serial'});
-  panel.innerHTML = `<section class="admin-card"><h2>${t('fees.payment_reporting_for_members')}</h2><p>${registration_enabled?t('fees.payment_reporting_open'):t('fees.not_open_yet_view_only')}</p><button class="subtle" data-action="fee-registration" data-id="${registration_enabled?'0':'1'}">${registration_enabled?t('fees.close_payment_reporting'):t('fees.open_payment_reporting')}</button></section>
-<section class="admin-card"><h2>${t('fees.season_practice_fees_provisional_rule')}</h2><p>${t('fees.amount_due_days_answered_going_not')}</p>${seasons.length?seasons.map(feeSeasonCard).join(''):'<p>' + t('fees.no_seasons_yet') + '</p>'}</section>
-<section class="admin-card" id="fee-editor">${adminAdd(t('common.add_fee_item'), feeItemForm())}</section>
-<section class="admin-card"><h2>${t('fees.fee_item')}</h2>${items.length ? items.map(f=>`<div class="admin-list"><strong>${esc(f.name)}</strong>${f.source?` <span class="admin-tag">${feeSourceLabel[f.source]}</span>`:''}${f.review_count?` <span class="admin-tag">${t('fees.review_count_need_finance', { review_count: f.review_count })}</span>`:''}<p>${f.active ? t('common.active') : t('common.inactive_2')}${punct.pipe}${[feeKindLabel(f.fee_kind), ...(f.source?[]:[t('fees.default_default_amount', { default_amount: feeMoney(f.default_amount) })]), ...(f.fee_kind==='voluntary'?[t('fees.member_count_can_register', { member_count: f.member_count }), t('fees.paid_count_registered', { paid_count: f.paid_count })]:[t('fees.member_count_member', { member_count: f.member_count }), t('fees.total_amount_due', { total_amount: feeMoney(f.total_amount) }), t('fees.paid_count_paid', { paid_count: f.paid_count })]), t('fees.paid_total_reported', { paid_total: feeMoney(f.paid_total) }), ...(f.mismatch_count?[t('fees.mismatch_count_amount_doesnt_match', { mismatch_count: f.mismatch_count })]:[])].join(punct.pipe)}</p><div class="admin-actions">${f.source?'':`<button class="subtle" data-action="fee-edit" data-id="${esc(f.id)}">${t('common.edit')}</button>`}<button class="subtle" data-action="fee-roster" data-id="${esc(f.id)}">${t('fees.payment_list')}</button><button class="subtle" data-action="fee-share" data-id="${esc(f.id)}">${t('fees.copy_payment_link')}</button></div></div>`).join('') : '<p>' + t('fees.no_fee_items_yet') + '</p>'}</section>
+  const reporting = registration_enabled ? t('fees.payment_reporting_open') : t('fees.not_open_yet_view_only');
+  panel.innerHTML = `<section class="admin-card" id="fee-editor">${adminAdd(t('common.add_fee_item'), feeItemForm())}</section>
+<section class="admin-card"><h2>${t('fees.fee_item')}</h2><div id="fee-items">${feeItemGroups(items)}</div></section>
+<section class="admin-card">${adminFoldGroup('fees:reporting', t('fees.payment_reporting_for_members') + punct.pipe + reporting, `<div class="admin-actions"><button class="subtle" data-action="fee-registration" data-id="${registration_enabled?'0':'1'}">${registration_enabled?t('fees.close_payment_reporting'):t('fees.open_payment_reporting')}</button></div>`)}</section>
+<section class="admin-card">${adminFoldGroup('fees:season-settings', t('fees.season_practice_fees_provisional_rule'), '<p>' + t('fees.amount_due_days_answered_going_not') + '</p>' + (seasons.length ? seasons.map(feeSeasonCard).join('') : '<p>' + t('fees.no_seasons_yet') + '</p>'))}</section>
 <section class="admin-card" id="fee-method-editor">${adminAdd(t('common.add_payment_method'), feeMethodForm())}</section>
-<section class="admin-card"><h2>${t('fees.payment_method')}</h2>${methods.map(m=>`<div class="admin-list"><strong>${esc(m.name)}${punct.pipe}${m.active ? t('common.active') : t('common.inactive_2')}</strong><p class="pre-wrap">${esc(m.instructions || t('fees.no_payment_instructions_yet'))}</p><button class="subtle" data-action="fee-method-edit" data-id="${esc(m.id)}">${t('common.edit')}</button></div>`).join('')}</section>`;
+<section class="admin-card">${adminFoldGroup('fees:methods', t('fees.payment_method') + punct.open + methods.length + punct.close, methods.map(m=>`<div class="admin-list"><strong>${esc(m.name)}${m.active ? '' : punct.pipe + t('common.inactive_2')}</strong><p class="pre-wrap">${esc(m.instructions || t('fees.no_payment_instructions_yet'))}</p><button class="subtle" data-action="fee-method-edit" data-id="${esc(m.id)}">${t('common.edit')}</button></div>`).join(''))}</section>`;
 }
 function feeCandidateRows(query='') {
   const q=query.trim().toLowerCase().replace(/^#/,'');
@@ -111,12 +138,17 @@ function feeFilterResult(rows,state){
   return {visible,paidCount:visible.filter(row=>row.dataset.status==='paid').length,
     total:visible.reduce((sum,row)=>sum+(row.dataset.status==='paid'?Number(row.dataset.paidAmount):0),0)};
 }
-function filterFeeEntries(){
+function filterFeeEntries(resetPage = true){
   const list=document.querySelector('#fee-entry-list');
   if(!list)return;
   const rows=Array.from(list.querySelectorAll('[data-fee-entry]'));
   const {visible,paidCount,total}=feeFilterResult(rows,feeState);
-  const matches=new Set(visible);
+  if (resetPage) feeState.entryPage = 1;
+  const {items,page,pages} = paginateMembers(visible, feeState.entryPage ?? 1);
+  feeState.entryPage = page;
+  const matches=new Set(items);
+  const controls=document.querySelector('#fee-entry-pages');
+  if(controls)controls.innerHTML=adminPageControls('fee-entry-page','entries',page,pages);
   for(const row of rows)row.hidden=!matches.has(row);
   for(const row of visible)list.append(row);
   for(const button of document.querySelectorAll('[data-action="fee-filter"]'))button.setAttribute('aria-pressed',String(button.dataset.id===feeState.filter));
@@ -127,7 +159,7 @@ async function showFeeEntries(id=feeState.current){
   const panel=document.querySelector('#panel');
   const [{item,entries,candidates,changes},{methods}]=await Promise.all([api('/admin/fees/'+encodeURIComponent(id)+'/entries'),api('/admin/fees/methods')]);
   if(!panel.isConnected||session.tab!=='fees') return;
-  if(feeState.current!==id){feeState.query='';feeState.filter='all';feeState.methodFilter='all';feeState.sort='serial';}
+  if(feeState.current!==id){feeState.query='';feeState.filter='all';feeState.methodFilter='all';feeState.sort='serial';feeState.entryPage=1;}
   if(feeState.methodFilter!=='all'&&!methods.some(m=>m.id===feeState.methodFilter&&(m.active||entries.some(e=>e.payment_method_id===m.id)))) feeState.methodFilter='all';
   Object.assign(feeState,{current:id,candidates,methods,selected:new Set()});
   const voluntary=item.fee_kind==='voluntary', paid=entries.filter(e=>e.paid_at), unpaid=entries.filter(e=>!e.paid_at), mismatched=paid.filter(e=>e.paid_amount!==e.amount);
@@ -145,7 +177,7 @@ ${notes.length?`<p>${notes.join(punct.pipe)}</p>`:''}
 <label>${t('fees.payment_method')}<select id="fee-method-filter"><option value="all">${t('fees.all_methods')}</option>${methods.filter(m=>m.active||entries.some(e=>e.payment_method_id===m.id)).map(m=>`<option value="${esc(m.id)}" ${feeState.methodFilter===m.id?'selected':''}>${esc(m.name)}${m.active?'':t('common.inactive_3')}</option>`).join('')}</select></label>
 <label>${t('common.order')}<select id="fee-sort">${[['serial',t('fees.number')],['paid_desc',t('fees.amount_reported_high_low')],['paid_asc',t('fees.amount_reported_low_high')],['amount_desc',t('fees.amount_due_high_low')],['amount_asc',t('fees.amount_due_low_high')]].map(([key,label])=>`<option value="${key}" ${feeState.sort===key?'selected':''}>${label}</option>`).join('')}</select></label></div>
 <p id="fee-filter-count" role="status"></p>
-</section><div id="fee-entry-list">${entries.map(e=>feeEntryRow(e,id,item.fee_kind,methods,item.source)).join('')}</div>
+</section><div id="fee-entry-list">${entries.map(e=>feeEntryRow(e,id,item.fee_kind,methods,item.source)).join('')}</div><div id="fee-entry-pages"></div>
 ${item.source?`<section class="admin-card"><h2>${t('fees.charge_history')}</h2><p>${item.source==='season'?t('fees.list_amounts_calculated_from_practice_answers'):t('fees.list_amounts_calculated_from_activity_registrati')}</p>${changes.length?`<ul class="admin-list">${changes.map(c=>`<li>${esc(feeMemberLabel(c))}${punct.colon}${feeMoney(c.previous_amount)} → ${feeMoney(c.next_amount)}${c.paid?t('fees.payment_already_reported_at_time'):''}<p>${[feeReasonLabel[c.reason]??esc(c.reason),c.detail&&esc(c.detail),i18nDateTime(c.changed_at, 'medium')].filter(Boolean).join(punct.pipe)}</p></li>`).join('')}</ul>`:'<p>' + t('fees.no_changes_yet') + '</p>'}</section>`:`<section class="admin-card"><h2>${t('fees.add_members')}</h2><form class="admin-form" data-form="fee-add"><label>${t('common.search_members')}<input id="fee-member-query" type="search" placeholder="${t('common.no_nickname_name')}"></label><div class="admin-actions"><button class="subtle" type="button" data-action="fee-select-all">${t('fees.select_everyone_shown')}</button><button class="subtle" type="button" data-action="fee-select-none">${t('fees.clear_all')}</button></div><div id="fee-member-picker">${feeCandidateRows()}</div><div class="admin-actions"><button>${t('common.add_payment_list')}</button></div></form></section>`}`;
-  filterFeeEntries();
+  filterFeeEntries(false);
 }

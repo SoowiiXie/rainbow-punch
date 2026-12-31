@@ -4,7 +4,7 @@ function initialDispatchView() {
   const params = new URLSearchParams(location.search);
   const tab = params.has('import') ? 'import' : params.get('tab');
   return { tab:['boats','import','settings'].includes(tab) ? tab : 'boats', data:null,
-    previews:[], year:taiwanYear(), editor:null, selection:new Set(), pasted:'', clipboard:null,
+    previews:[], year:taiwanYear(), editor:null, selection:new Set(), sessionPages:{}, pasted:'', clipboard:null,
     exampleBackup:null, board:null, resume:null, sourceKey:'', settingsKey:'dispatch.sheet', saving:false };
 }
 
@@ -220,32 +220,51 @@ function publishForm(ids) {
   ${list.some(boat => !day(boat.practiceId).cancelled) ? checkbox('notify', t('dispatch.notify_members_affected'), true) + `<div class="admin-actions"><button>${t('dispatch.publish_now')}</button>` : '<div class="admin-actions">'}<button type="button" data-d="close" class="subtle">${t('common.cancel')}</button></div></form></section>`;
 }
 
+function dispatchSessionGroups(practices, date = today()) {
+  const sorted = [...practices].sort((a,b) => a.date.localeCompare(b.date) || a.starts.localeCompare(b.starts));
+  const upcoming = sorted.filter(p => p.date >= date), past = sorted.filter(p => p.date < date).reverse();
+  const row = p => {
+    const boats = dispatch.data.boats.filter(boat => boat.practiceId === p.id);
+    const published = boats.filter(boat => boat.snapshotId && boat.visible && !boat.changed).length;
+    return `<li><details class="admin-fold-row" ${adminFoldAttrs('dispatch:practice:' + p.id)}><summary><strong>${d(practiceCaption(p))}</strong>${p.cancelled ? ' <span class="admin-tag" data-tone="warning">' + t('common.practice_cancelled') + '</span>' : ''}<span class="admin-fold-meta">${t('dispatch.session_published_count', { published, total: boats.length })}${boardDraft(p.id) ? ' · ' + t('dispatch.has_unsaved_seats') : ''}</span></summary><div class="admin-fold-body">${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}
+    <div class="admin-actions">${boats.length ? `<button type="button" data-d="open-board" data-id="${p.id}">${t('dispatch.lineup')}</button>` : ''}<button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">${t('dispatch.edit_session')}</button>
+    ${p.date >= today() && !p.cancelled ? `<button type="button"${boats.length ? ' class="subtle"' : ''} data-d="new-boat" data-id="${p.id}">${t('dispatch.create_boat_here')}</button>` : ''}
+    ${boats.length ? '' : `<button type="button" class="subtle" data-d="delete-practice" data-id="${p.id}">${t('dispatch.delete_empty_session')}</button>`}</div>
+    ${p.cancelled && boats.length ? `<p><small>${t('dispatch.days_practice_cancelled_so_cant_published')}</small></p>` : ''}
+    ${boats.length ? '<ul class="admin-list admin-fold-list">' + boats.map(boat => `<li${p.cancelled ? '' : ' class="admin-check-fold-row"'}>${p.cancelled ? '' : `<label class="admin-fold-check" title="${esc(t('dispatch.add_batch'))}"><input type="checkbox" name="batchBoat" value="${d(boat.id)}" aria-label="${esc(t('dispatch.add_batch') + ' ' + boat.name)}" ${dispatch.selection.has(boat.id) ? 'checked' : ''}></label>`}<details class="admin-fold-row" ${adminFoldAttrs('dispatch:boat:' + boat.id)}><summary><strong>${d(boat.name)}</strong><span class="admin-fold-meta">${t('dispatch.boat_status_rows_row', { boat_status: boatStatus(boat), rows: boat.rows })}</span></summary><div class="admin-fold-body">
+    <div class="admin-actions"><button type="button" class="subtle" data-d="edit-boat" data-id="${boat.id}">${t('dispatch.edit_boat_details')}</button>
+    <button type="button" class="subtle" data-d="copy-boat" data-id="${boat.id}">${t('dispatch.copy')}</button>
+    ${p.cancelled ? '' : `<button type="button"${boat.snapshotId && boat.visible && !boat.changed ? ' class="subtle"' : ''} data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? t('dispatch.publish_again') : t('dispatch.publish_2')}</button>`}
+    ${boat.snapshotId ? `<button type="button" class="subtle" data-d="unpublish" data-id="${boat.id}">${t('dispatch.unpublish')}</button>` :
+      `<button type="button" class="subtle" data-d="delete-boat" data-id="${boat.id}">${t('common.delete_draft')}</button>`}
+    </div>
+    <details><summary>${t('dispatch.seat_map_weights')}</summary>${dragonMarkup(boat)}${weightsMarkup(boat.weights)}</details></div></details></li>`).join('') + '</ul>' : ''}</div></details></li>`;
+  };
+  return [['upcoming', t('dispatch.upcoming_sessions'), upcoming], ['past', t('dispatch.past_sessions'), past]].map(([key,label,values]) => {
+    const {items,page,pages,total} = paginateMembers(values, dispatch.sessionPages[key] ?? 1);
+    dispatch.sessionPages[key] = page;
+    return total ? adminFoldGroup('dispatch:sessions:' + key, label + punct.open + total + punct.close,
+      '<ul class="admin-list admin-fold-list">' + items.map(row).join('') + '</ul>' + adminPageControls('session-page',key,page,pages,'data-d'), key === 'upcoming' || !upcoming.length) : '';
+  }).join('');
+}
+function updateDispatchBatchCount(root) {
+  const count = root.querySelector('[data-dispatch-batch-count]');
+  if (count) count.textContent = t('dispatch.batch_selected_count', { count: dispatch.selection.size });
+}
+
 function boatsTab() {
   if (dispatch.board) return boardMarkup(); // 排船時只顯示排船板，避免與單船表單同時修改
+  // 刪除已不存在的船次，保留跨頁選取。
+  dispatch.selection = new Set([...dispatch.selection].filter(id => dispatch.data.boats.some(boat => boat.id === id)));
   return `<section class="admin-card"><h2>${t('dispatch.practices_boats')}</h2><div class="admin-actions">
   <button type="button" data-d="new-practice">${t('dispatch.add_practice_session')}</button>
   <button type="button" class="subtle" data-d="new-boat">${t('dispatch.create_boat')}</button>
   <a class="button subtle" href="/dispatch">${t('common.my_boats')}</a></div></section>
   <div data-d-editor>${dispatch.editor ?? ''}</div>
   ${dispatch.data.practices.length ? `<section class="admin-card"><h2>${t('dispatch.saved_sessions')}</h2><div class="admin-actions">
-  <button type="button" class="subtle" data-d="batch-publish">${t('dispatch.publish_ticked_boats')}</button></div>
-  <ul class="admin-list">${dispatch.data.practices.map(p => {
-    const boats = dispatch.data.boats.filter(boat => boat.practiceId === p.id);
-    return `<li><strong>${d(practiceCaption(p))}</strong>${p.cancelled ? ' <span class="admin-tag" data-tone="warning">' + t('common.practice_cancelled') + '</span>' : ''}${p.notes ? '<p>' + d(p.notes) + '</p>' : ''}
-    <div class="admin-actions">${boats.length ? `<button type="button" data-d="open-board" data-id="${p.id}">${t('dispatch.lineup')}</button>${boardDraft(p.id) ? `<span class="admin-tag" data-tone="warning">${t('dispatch.has_unsaved_seats')}</span>` : ''}` : ''}<button type="button" data-d="edit-practice" data-id="${p.id}" class="subtle">${t('dispatch.edit_session')}</button>
-    ${p.date >= today() && !p.cancelled ? `<button type="button"${boats.length ? ' class="subtle"' : ''} data-d="new-boat" data-id="${p.id}">${t('dispatch.create_boat_here')}</button>` : ''}
-    ${boats.length ? '' : `<button type="button" class="subtle" data-d="delete-practice" data-id="${p.id}">${t('dispatch.delete_empty_session')}</button>`}</div>
-    ${p.cancelled && boats.length ? `<p><small>${t('dispatch.days_practice_cancelled_so_cant_published')}</small></p>` : ''}
-    ${boats.map(boat => `<article class="boat-list-item">
-    <div class="section-head"><h3>${d(boat.name)}</h3><span>${t('dispatch.boat_status_rows_row', { boat_status: boatStatus(boat), rows: boat.rows })}</span></div>
-    <div class="admin-actions"><button type="button" class="subtle" data-d="edit-boat" data-id="${boat.id}">${t('dispatch.edit_boat_details')}</button>
-    <button type="button" class="subtle" data-d="copy-boat" data-id="${boat.id}">${t('dispatch.copy')}</button>
-    ${p.cancelled ? '' : `<button type="button"${boat.snapshotId && boat.visible && !boat.changed ? ' class="subtle"' : ''} data-d="publish-dialog" data-id="${boat.id}">${boat.snapshotId ? t('dispatch.publish_again') : t('dispatch.publish_2')}</button>`}
-    ${boat.snapshotId ? `<button type="button" class="subtle" data-d="unpublish" data-id="${boat.id}">${t('dispatch.unpublish')}</button>` :
-      `<button type="button" class="subtle" data-d="delete-boat" data-id="${boat.id}">${t('common.delete_draft')}</button>`}
-    ${p.cancelled ? '' : `<label class="check"><input type="checkbox" name="batchBoat" value="${boat.id}" ${dispatch.selection.has(boat.id) ? 'checked' : ''}>${t('dispatch.add_batch')}</label>`}</div>
-    <details><summary>${t('dispatch.seat_map_weights')}</summary>${dragonMarkup(boat)}${weightsMarkup(boat.weights)}</details></article>`).join('')}</li>`;
-  }).join('')}</ul></section>` : '<p class="empty">' + t('dispatch.no_practice_sessions_yet_add_one') + '</p>'}`;
+  <button type="button" class="subtle" data-d="batch-publish">${t('dispatch.publish_ticked_boats')}</button>
+  <button type="button" class="subtle" data-d="batch-clear">${t('training.clear_selection')}</button><span data-dispatch-batch-count role="status">${t('dispatch.batch_selected_count', { count: dispatch.selection.size })}</span></div>
+  <div data-dispatch-sessions>${dispatchSessionGroups(dispatch.data.practices)}</div></section>` : '<p class="empty">' + t('dispatch.no_practice_sessions_yet_add_one') + '</p>'}`;
 }
 
 function comparable(value) {
@@ -633,6 +652,18 @@ async function dispatchClick(event) {
       case 'remove-seat': button.closest('[data-seat]').remove(); break;
       case 'preview': drawing(button.closest('form,[data-import-card]')); break;
       case 'publish-dialog': openEditor(publishForm([boat.id])); break;
+      case 'session-page': {
+        const group = button.dataset.group;
+        dispatch.sessionPages[group] = Number(button.dataset.page);
+        adminFoldState.set('dispatch:sessions:' + group, true);
+        root.querySelector('[data-dispatch-sessions]').innerHTML = dispatchSessionGroups(dispatch.data.practices);
+        break;
+      }
+      case 'batch-clear':
+        dispatch.selection.clear();
+        for (const input of root.querySelectorAll('input[name="batchBoat"]')) input.checked = false;
+        updateDispatchBatchCount(root);
+        break;
       case 'batch-publish': {
         const checked = [...dispatch.selection].filter(value => dispatch.data.boats.some(b => b.id === value));
         if (!checked.length) throw new Error(t('dispatch.tick_boats_publish_first'));
@@ -738,6 +769,7 @@ function dispatchChange(event) {
   if (element.name === 'batchBoat') {
     if (element.checked) dispatch.selection.add(element.value);
     else dispatch.selection.delete(element.value);
+    updateDispatchBatchCount(root);
   }
   if (element.name === 'memberId' && element.value) {
     const member = dispatch.data.members.find(m => m.id === element.value);

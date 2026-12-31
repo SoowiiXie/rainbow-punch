@@ -745,6 +745,58 @@ try {
   assert.deepEqual(['active','scheduled'].map(noticeCount), [10,2]);
   assert.equal(vm.runInContext("session.noticePages.active", context), 1);
   assert.match(panel.innerHTML, /data-admin-fold="notices:scheduled" open/);
+  // 後台財務、訓練與排船：各自分頁不改全量資料、跨頁選取、權限或管理入口。
+  vm.runInContext(`feeState.items = [
+    ...Array.from({length:11}, (_,i)=>({id:'fee-a-'+i,name:'合成應繳'+i,active:true})),
+    ...Array.from({length:12}, (_,i)=>({id:'fee-i-'+i,name:'合成停用'+i,active:false}))
+  ].map(f=>({fee_kind:'required',default_amount:100,total_amount:500,paid_total:200,paid_count:2,member_count:5,mismatch_count:1,review_count:1,...f})); renderFeeItems();`,context);
+  const actionCount = (html, action, prefix, attr='data-action') => [...html.matchAll(new RegExp(attr+'="'+action+'" data-id="'+prefix+'[0-9]+"','g'))].length;
+  assert.deepEqual(['fee-a-','fee-i-'].map(prefix=>actionCount(panel.innerHTML,'fee-roster',prefix)),[10,10]);
+  assert.match(panel.innerHTML,/data-admin-fold="fees:items:active" open/);
+  assert.match(panel.innerHTML,/data-action="fee-item-page"/);
+  assert.match(panel.innerHTML,/金額不符/);
+  await vm.runInContext("feesAdminClick('fee-item-page','',{dataset:{group:'active',page:'2'}})", context);
+  assert.deepEqual(['fee-a-','fee-i-'].map(prefix=>actionCount(panel.innerHTML,'fee-roster',prefix)),[1,10]);
+  // 實際日期分組與同一批跨頁勾選；唯讀排船幹部沒有代填／出席按鈕。
+  vm.runInContext(`session.account = { role:'super' };
+    const syntheticDay = delta => new Date(Date.parse(today()+'T00:00:00Z')+delta*86400000).toISOString().slice(0,10);
+    trainingState.season = {season:{id:'synthetic-season'}, today:today(),days:[
+      ...Array.from({length:11},(_,i)=>({id:'near-'+i,practice_date:syntheticDay(i),state:'open'})),
+      ...Array.from({length:12},(_,i)=>({id:'later-'+i,practice_date:syntheticDay(14+i),state:'not_open'})),
+      {id:'past-0',practice_date:syntheticDay(-1),state:'closed'}
+    ].map(day=>({counts:{yes:2,no:0,maybe:0,none:1},attendance_state:'upcoming',opens_at:'2027-01-01T00:00:00Z',closes_at:'2027-01-01T12:00:00Z',...day}))};
+    trainingState.picked.add('near-0'); renderTrainingDayGroups();`,context);
+  assert.deepEqual(['near-','later-','past-'].map(prefix=>actionCount(panel.innerHTML,'training-day',prefix)),[10,10,1]);
+  assert.match(panel.innerHTML,/data-training-row="near-0"[^>]*checked/);
+  await vm.runInContext("trainingAdminClick('training-day-page','',{dataset:{group:'near',page:'2'}})",context);
+  assert.deepEqual(['near-','later-','past-'].map(prefix=>actionCount(panel.innerHTML,'training-day',prefix)),[1,10,1]);
+  vm.runInContext("trainingState.picked.add('near-10')",context);
+  await vm.runInContext("trainingAdminClick('training-day-page','',{dataset:{group:'near',page:'1'}})",context);
+  assert.match(panel.innerHTML,/data-training-row="near-0"[^>]*checked/);
+  assert.equal(vm.runInContext("trainingState.picked.size",context),2);
+  const readOnlyDays = vm.runInContext("trainingDayGroups(trainingState.season.days,false)",context);
+  assert.doesNotMatch(readOnlyDays,/data-training-row|data-action="attendance-open"/);
+  assert.match(readOnlyDays,/data-action="training-day"/);
+  // 船次跨頁選取使用同一個 Set，公布確認仍從全量船次取值。
+  vm.runInContext(readFileSync(new URL('../modules/dispatch/table.js', import.meta.url),'utf8'),context);
+  vm.runInContext(await request('/dispatch.js', 200),context);
+  vm.runInContext(`dispatch.data = {practices:[
+    ...Array.from({length:11},(_,i)=>({id:'practice-a-'+i,date:syntheticDay(i),starts:'09:00',ends:'10:30',venue:'合成'})),
+    ...Array.from({length:11},(_,i)=>({id:'practice-p-'+i,date:syntheticDay(-i-1),starts:'09:00',ends:'10:30',venue:'合成'}))
+  ]}; dispatch.data.boats = dispatch.data.practices.map(p=>({id:'boat-'+p.id,practiceId:p.id,name:'合成船',rows:1,seats:[],links:[],weights:weightSummary([],null)}));
+  dispatch.selection.add('boat-practice-a-0');`,context);
+  const dispatchList = () => vm.runInContext("dispatchSessionGroups(dispatch.data.practices)",context);
+  const firstBoats = dispatchList();
+  assert.deepEqual(['practice-a-','practice-p-'].map(prefix=>actionCount(firstBoats,'open-board',prefix,'data-d')),[10,10]);
+  assert.match(firstBoats,/name="batchBoat" value="boat-practice-a-0"[^>]*checked/);
+  vm.runInContext("dispatch.sessionPages.upcoming=2; dispatch.selection.add('boat-practice-a-10')",context);
+  const nextBoats = dispatchList();
+  assert.deepEqual(['practice-a-','practice-p-'].map(prefix=>actionCount(nextBoats,'open-board',prefix,'data-d')),[1,10]);
+  assert.match(nextBoats,/name="batchBoat" value="boat-practice-a-10"[^>]*checked/);
+  const publishBoth = vm.runInContext("publishForm([...dispatch.selection])",context);
+  assert.match(publishBoth,/name="publishBoat" value="boat-practice-a-0"/);
+  assert.match(publishBoth,/name="publishBoat" value="boat-practice-a-10"/);
+
 
   vm.runInContext("session.tab = 'member-list'", context);
   await vm.runInContext('showMemberList()', context);

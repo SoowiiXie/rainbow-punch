@@ -50,6 +50,15 @@ async function feesAdminClick(action, id, button) {
         try{await navigator.clipboard.writeText(link);message(t('fees.payment_link_copied'));}catch{prompt(t('fees.copy_payment_link_2'),link);}
         break;
       }
+      case 'fee-item-page':
+        feeState.itemPages[button.dataset.group] = Number(button.dataset.page);
+        adminFoldState.set('fees:items:' + button.dataset.group, true);
+        renderFeeItems();
+        break;
+      case 'fee-entry-page':
+        feeState.entryPage = Number(button.dataset.page);
+        filterFeeEntries(false);
+        break;
       case 'fee-edit': editFee(feeState.items.find(f=>f.id===id)); break;
       case 'fee-clear': editFee(); break;
       case 'fee-method-edit': editFeeMethod(feeState.methods.find(m=>m.id===id)); break;
