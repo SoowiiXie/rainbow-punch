@@ -4,6 +4,7 @@
   "audit.back_latest": ["回到最新", "Back to latest", "最新に戻る", "กลับไปล่าสุด", "최신으로"],
   "audit.before_after": ["{before} → {after}", "{before} → {after}", "{before} → {after}", "{before} → {after}", "{before} → {after}"],
   "audit.category": ["功能類別", "Feature category", "機能カテゴリ", "หมวดหมู่ฟังก์ชัน", "기능 분류"],
+  "audit.clear_selection": ["清除選取", "Clear selection", "選択を解除", "ล้างที่เลือก", "선택 해제"],
   "audit.filter": ["篩選", "Filter", "絞り込み", "กรอง", "필터"],
   "audit.invalid_activity_log_page": ["操作紀錄分頁有誤。", "Invalid activity log page.", "操作履歴のページ指定が正しくありません。", "หมายเลขหน้าประวัติไม่ถูกต้อง", "작업 기록 페이지가 올바르지 않습니다."],
   "audit.invalid_filter": ["篩選條件有誤，請確認日期範圍與功能類別。", "Invalid filters. Check the date range and feature category.", "絞り込み条件が正しくありません。日付の範囲と機能カテゴリを確認してください。", "ตัวกรองไม่ถูกต้อง โปรดตรวจสอบช่วงวันที่และหมวดหมู่ฟังก์ชัน", "필터가 올바르지 않습니다. 날짜 범위와 기능 분류를 확인하세요."],
@@ -16,5 +17,7 @@
   "audit.raw_entry": ["原始紀錄", "Raw entry", "元の記録", "ข้อมูลดิบ", "원본 기록"],
   "audit.reset_filter": ["清除篩選", "Clear filters", "絞り込みを解除", "ล้างตัวกรอง", "필터 초기화"],
   "audit.season_fee": ["每日 {rate}，上限 {cap}", "{rate} a day, capped at {cap}", "1 日 {rate}、上限 {cap}", "วันละ {rate} สูงสุด {cap}", "하루 {rate}, 상한 {cap}"],
+  "audit.select_all": ["全選", "Select all", "すべて選択", "เลือกทั้งหมด", "전체 선택"],
+  "audit.self": ["自己", "You", "自分", "คุณ", "나"],
   "audit.system": ["系統自動", "Automatic (system)", "システムによる自動処理", "ระบบอัตโนมัติ", "시스템 자동"]
 }

@@ -49,20 +49,52 @@ const auditCategoryLabels = () => ({
   dispatch: t('common.lineup_management'), races: t('common.race_management'), river: t('admin.cameras'),
   staff: t('common.staff_home'), schedule: t('common.automatic_notifications'), other: t('audit.other_action'),
 });
+function auditValues(filters, name) {
+  return { include: filters[name] ? JSON.parse(filters[name]) : null, exclude: filters['exclude_' + name] ? JSON.parse(filters['exclude_' + name]) : [] };
+}
+const auditPickedText = (count,total) => count === total ? t('common.all') : count + ' / ' + total;
+function auditMultiSelect(name,title,choices,filters) {
+  const { include, exclude } = auditValues(filters,name);
+  const checked = key => (include === null || include.includes(key)) && !exclude.includes(key);
+  const count = choices.filter(([key])=>checked(key)).length;
+  return `<details class="audit-multi-select" data-audit-multi="${name}"><summary><strong>${title}</strong> <span data-audit-picked>${auditPickedText(count,choices.length)}</span></summary>
+<div class="audit-multi-content"><div class="admin-actions"><button type="button" class="subtle" data-audit-select="all">${t('audit.select_all')}</button><button type="button" class="subtle" data-audit-select="clear">${t('audit.clear_selection')}</button></div>
+<div class="audit-multi-choices">${choices.map(([key,label])=>`<label class="check"><input type="checkbox" name="${name}" value="${esc(key)}" ${checked(key) ? 'checked' : ''}>${esc(label)}</label>`).join('')}</div></div></details>`;
+}
+function bindAuditSelections(panel) {
+  for (const group of panel.querySelectorAll('[data-audit-multi]')) {
+    const boxes = [...group.querySelectorAll('input[type="checkbox"]')];
+    const update = () => { group.querySelector('[data-audit-picked]').textContent = auditPickedText(boxes.filter(box=>box.checked).length,boxes.length); };
+    group.addEventListener('change',update);
+    group.addEventListener('click',event=>{
+      const button = event.target.closest('[data-audit-select]');
+      if (!button) return;
+      for (const box of boxes) box.checked = button.dataset.auditSelect === 'all';
+      update();
+    });
+  }
+}
+// 除了全選／全不選外，送包含或排除之中較短的一側，避免上百人時過長的 URL。
+function auditSelectionParams(name, boxes) {
+  const selected = boxes.filter(box=>box.checked).map(box=>box.value), unselected = boxes.filter(box=>!box.checked).map(box=>box.value);
+  if (!unselected.length) return {};
+  return selected.length <= unselected.length ? { [name]: JSON.stringify(selected) } : { ['exclude_' + name]: JSON.stringify(unselected) };
+}
 function auditFilterForm(actors, filters) {
-  const labels = auditCategoryLabels();
-  const options = (values, selected) => '<option value="">' + t('common.all') + '</option>' + values.map(([key,label]) => '<option value="' + esc(key) + '"' + (key === selected ? ' selected' : '') + '>' + esc(label) + '</option>').join('');
+  const labels = auditCategoryLabels(), self = session.account?.username;
   const actorOptions = actors.map(({actor,name}) => [actor,auditActorLabel(actor,name)]);
-  // 同名職稱仍可區分，僅在同名時補帳號。
+  // 自己置頂，同名職稱仍可區分，僅在同名時補帳號。
   const duplicates = new Map();
   for (const [,label] of actorOptions) duplicates.set(label,(duplicates.get(label) ?? 0)+1);
-  const choices = actorOptions.map(([actor,label])=>[actor,duplicates.get(label)>1 ? label + punct.open + actor + punct.close : label]).sort((a,b)=>a[1].localeCompare(b[1],i18nLanguage()));
-  if (filters.actor && !choices.some(([actor])=>actor===filters.actor)) choices.push([filters.actor,filters.actor]);
+  const choices = actorOptions.map(([actor,label])=>[actor,(duplicates.get(label)>1 ? label + punct.open + actor + punct.close : label) + (actor===self ? ' ' + punct.open + t('audit.self') + punct.close : '')]);
+  const {include,exclude} = auditValues(filters,'actors');
+  for (const actor of [...(include ?? []),...exclude]) if (!choices.some(([key])=>key===actor)) choices.push([actor,actor]);
+  choices.sort((a,b)=>Number(b[0]===self)-Number(a[0]===self) || a[1].localeCompare(b[1],i18nLanguage()));
   return `<form class="admin-form" data-form="audit-filter"><div class="audit-filter-grid">
   <label>${t('common.start_date')}<input type="date" name="from" value="${esc(filters.from)}"></label>
   <label>${t('common.end_date')}<input type="date" name="to" value="${esc(filters.to)}"></label>
-  <label>${t('audit.actor')}<select name="actor">${options(choices, filters.actor)}</select></label>
-  <label>${t('audit.category')}<select name="category">${options(Object.entries(labels),filters.category)}</select></label></div>
+  ${auditMultiSelect('actors',t('audit.actor'),choices,filters)}
+  ${auditMultiSelect('categories',t('audit.category'),Object.entries(labels),filters)}</div>
   <div class="admin-actions"><button>${t('audit.filter')}</button><button type="button" class="subtle" data-action="audit-reset">${t('audit.reset_filter')}</button></div></form>`;
 }
 
@@ -89,4 +121,5 @@ ${page.entries.length ? `<ul class="admin-list admin-fold-list">${page.entries.m
 <div class="admin-actions">
 ${before ? '<button class="subtle" type="button" data-action="audit-page" data-direction="latest">' + t('audit.back_latest') + '</button><button class="subtle" type="button" data-action="audit-page" data-direction="previous">' + t('common.previous') + '</button>' : ''}
 ${page.next ? `<button type="button" data-action="audit-page" data-id="${page.next}">${t('common.next')}</button>` : ''}</div></section>`;
+  bindAuditSelections(panel);
 }

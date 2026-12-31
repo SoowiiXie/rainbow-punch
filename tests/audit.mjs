@@ -58,15 +58,16 @@ add('user-boss', 'notice_category.created', '<b>分類</b>');
 add('user-a2', 'route.replaced', '2027-01-09 合成一號', { previous: 'user-a1', distance_m: 1200 });
 add('user-a2', 'route.replaced', '2027-01-09 合成一號', { previous: null, distance_m: 1200 });
 
-const page = await call('boss', '/api/admin/audit');
+const page = await call('boss', '/api/admin/audit?limit=10');
 assert.deepEqual(page.names, { 'user-a1': '#001 暱稱1', 'user-a2': '#002 暱稱2', m1: '#001 暱稱1', m2: '#002 暱稱2', [activity]: '合成聚餐' }, '只有本頁用到的名稱，不含真名與已刪除的項目');
 await call('coach', '/api/admin/audit', 403); await call('a1', '/api/admin/audit', 403); await call(null, '/api/admin/audit', 401);
 assert.equal(db.prepare('SELECT count(*) n FROM audit_log').get().n, 10, '查看不會寫入');
 
-const panel = { isConnected: true, innerHTML: '' };
-const context = { URLSearchParams, document: { querySelector: () => panel }, api: async () => page, esc: value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]),
+const panel = { isConnected: true, innerHTML: '', querySelectorAll:()=>[] };
+const context = { URLSearchParams, session:{account:{username:'user-boss'}}, document: { querySelector: () => panel }, api: async () => page, esc: value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]),
   events: { 'training.intention_updated': '隊員更新練習意願' }, permissionLabels: {}, console };
-await vm.runInNewContext(browserI18n() + readFileSync(new URL('modules/audit/admin.js', root), 'utf8') + ';showAudit()', context);
+const auditContext = vm.createContext(context);
+await vm.runInContext(browserI18n() + readFileSync(new URL('modules/audit/admin.js', root), 'utf8') + ';showAudit()', auditContext);
 const strip = value => value.replace(/<\/?b>/g, '!').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const renderedRows = panel.innerHTML.split('<li>').slice(1).reverse();
 const rows = renderedRows.map(row => {
@@ -76,6 +77,17 @@ const rows = renderedRows.map(row => {
 assert.equal(renderedRows.length,10);
 assert.ok(renderedRows.every(row=>row.startsWith('<details class="admin-fold-row">')), '每筆紀錄預設收合');
 assert.match(panel.innerHTML,/data-form="audit-filter"/);
+assert.match(panel.innerHTML,/value="user-boss" checked>user-boss （自己）/);
+assert.match(panel.innerHTML,/data-audit-select="all"/);
+assert.match(panel.innerHTML,/data-audit-select="clear"/);
+assert.ok([...panel.innerHTML.matchAll(/type="checkbox" name="(?:actors|categories)" value="[^"]+" ([^>]*)>/g)].every(match=>match[1]==='checked'));
+const encoded = (name, values) => name + '=' + encodeURIComponent(JSON.stringify(values));
+const query = (options) => '/api/admin/audit?limit=10&' + options.join('&');
+const encodeSelection = boxes=>JSON.parse(vm.runInContext('JSON.stringify(auditSelectionParams("actors",'+JSON.stringify(boxes)+'))',auditContext));
+assert.deepEqual(encodeSelection(['a','b','c'].map(value=>({value,checked:true}))),{});
+assert.deepEqual(encodeSelection(['a','b','c'].map(value=>({value,checked:value!=='a'}))),{exclude_actors:'["a"]'});
+assert.deepEqual(encodeSelection(['a','b','c'].map(value=>({value,checked:false}))),{actors:'[]'});
+assert.match(vm.runInContext(`auditFilterForm([{actor:"user-boss",name:null},{actor:"user-coach",name:null}],{exclude_actors:'["user-boss"]'})`,auditContext),/value="user-boss" >/);
 assert.match(rows[0], /^隊員更新練習意願 1\/17（日）：未填寫 → 參加 #001 暱稱1 · /, '操作本人時不重複寫對象');
 assert.match(rows[1], /合成聚餐 #002 暱稱2：未登記 → 已登記 · 隊服上衣 M×2、找不到名稱（可能已刪除）：已報名 → 不參加/);
 assert.match(rows[2], /1\/9（六） #001 暱稱1：預設有到 → 請假 user-coach/);
@@ -108,10 +120,33 @@ assert.ok(filtered1.actors.some(({actor})=>actor==='user-coach'));
 assert.ok(filtered1.actors.some(({actor})=>actor==='system'));
 assert.equal((await call('boss','/api/admin/audit?limit=10&category=other')).entries.some(log=>log.action==='something.new'),true);
 assert.equal((await call('boss','/api/admin/audit?limit=10&actor=does-not-exist')).entries.length,0);
+// Excel 式複選：排除自己、包含多類、清空為零，且分頁不會重新混入自己。
+const exceptSelf = query([encoded('exclude_actors',['user-boss'])]);
+const exceptFirst = await call('boss',exceptSelf);
+const exceptNext = await call('boss',exceptSelf+'&before='+exceptFirst.next);
+assert.ok(exceptFirst.next);
+assert.ok([...exceptFirst.entries,...exceptNext.entries].every(log=>log.actor!=='user-boss'));
+assert.equal(new Set([...exceptFirst.entries,...exceptNext.entries].map(log=>log.id)).size,17);
+const multiple = await call('boss',query([encoded('actors',['user-boss','user-coach']),encoded('categories',['fees','training'])]));
+assert.equal(multiple.entries.length,10);
+assert.ok(multiple.entries.every(log=>['user-boss','user-coach'].includes(log.actor)&&/^(fee|training)/.test(log.action)));
+const multiOther = await call('boss',query([encoded('categories',['notices','other'])]));
+assert.ok(multiOther.entries.some(log=>log.action==='something.new'));
+assert.ok(multiOther.entries.some(log=>log.action==='notice_category.created'));
+const excludeCategory = await call('boss',query([encoded('exclude_categories',['fees','training'])]));
+assert.ok(excludeCategory.entries.every(log=>! /^(fee|training)/.test(log.action)));
+assert.equal((await call('boss',query([encoded('actors',[])]) )).entries.length,0);
+assert.equal((await call('boss',query([encoded('categories',[])]) )).entries.length,0);
+assert.equal((await call('boss',query([encoded('exclude_actors',[])]) )).entries.length,10);
+await call('boss',query([encoded('actors',['x']),encoded('exclude_actors',['y'])]),400);
+await call('boss',query([encoded('categories',['invalid'])]),400);
+await call('boss',query([encoded('actors',[42])]),400);
+await call('boss','/api/admin/audit?actors=broken',400);
+await call('coach',exceptSelf,403);
 await call('boss','/api/admin/audit?from=2027-02-30',400);
 await call('boss','/api/admin/audit?from=2027-03-11&to=2027-03-10',400);
 await call('boss','/api/admin/audit?category=invalid',400);
 await call('coach',filter,403);
 assert.equal((await call('boss','/api/admin/audit')).entries.length,47,'未指定 limit 的既有呼叫維持 50 筆');
 
-console.log('通過：操作紀錄名稱、明細收合、五語介面、台灣日期與操作者／類別組合篩選、跨頁、權限及轉義。');
+console.log('通過：操作紀錄名稱、明細收合、台灣日期、操作者／類別多選、排除本人、清空選取、跨頁、權限及轉義。');

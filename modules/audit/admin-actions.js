@@ -1,5 +1,7 @@
 async function auditAdminSubmit(form, data) {
-  const filters = Object.fromEntries(['from','to','actor','category'].map(key=>[key,data[key] ?? '']));
+  const filters = { from: data.from ?? '', to: data.to ?? '',
+    ...auditSelectionParams('actors',[...form.querySelectorAll('input[name="actors"]')]),
+    ...auditSelectionParams('categories',[...form.querySelectorAll('input[name="categories"]')]) };
   await showAudit(filters,[null]);
 }
 async function auditAdminClick(action, id, button) {

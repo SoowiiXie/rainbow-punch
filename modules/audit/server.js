@@ -30,6 +30,18 @@ const auditCategoryPrefixes = {
   other: [],
 };
 
+// 多選區分「沒有條件」及「沒有勾選任何項目」。排除清單讓全選後取消少數人時仍送出很短的查詢。
+function auditFilterSelection(params, name, legacy, allowed) {
+  const included = params.get(name), excluded = params.get('exclude_' + name);
+  const validMode = !(included !== null && excluded !== null) && (!legacy || (included === null && excluded === null));
+  requireValue(validMode, 400, msg('audit.invalid_filter'));
+  if (included === null && excluded === null) return { values: legacy ? [legacy] : null, exclude: false };
+  let values;
+  try { values = JSON.parse(included ?? excluded); } catch { values = null; }
+  requireValue(Array.isArray(values) && values.every(value=>typeof value==='string' && value && (!allowed || allowed.includes(value))), 400, msg('audit.invalid_filter'));
+  return { values: [...new Set(values)], exclude: excluded !== null };
+}
+
 async function auditPageApi(request, db, method) {
   if (method === 'GET') {
     const params = new URL(request.url).searchParams;
@@ -42,11 +54,21 @@ async function auditPageApi(request, db, method) {
     const conditions = ['id < ?'], bindings = [before];
     if (from) { conditions.push("date(occurred_at,'+8 hours') >= ?"); bindings.push(from); }
     if (to) { conditions.push("date(occurred_at,'+8 hours') <= ?"); bindings.push(to); }
-    if (actor) { conditions.push('actor = ?'); bindings.push(actor); }
-    if (category) {
-      const prefixes = category === 'other' ? Object.values(auditCategoryPrefixes).flat() : auditCategoryPrefixes[category];
-      conditions.push("(CASE WHEN action='dispatch.member' THEN 'member' ELSE substr(action,1,instr(action||'.','.')-1) END) " + (category === 'other' ? 'NOT IN' : 'IN') + ' (SELECT value FROM json_each(?))');
-      bindings.push(JSON.stringify(prefixes));
+    const actors = auditFilterSelection(params,'actors',actor);
+    if (actors.values !== null) {
+      conditions.push('actor ' + (actors.exclude ? 'NOT IN' : 'IN') + ' (SELECT value FROM json_each(?))');
+      bindings.push(JSON.stringify(actors.values));
+    }
+    const keys = Object.keys(auditCategoryPrefixes);
+    const selection = auditFilterSelection(params,'categories',category,keys);
+    if (selection.values !== null) {
+      const selected = selection.exclude ? keys.filter(key=>!selection.values.includes(key)) : selection.values;
+      const prefixes = selected.flatMap(key=>auditCategoryPrefixes[key]);
+      const categoryOf = "(CASE WHEN action='dispatch.member' THEN 'member' ELSE substr(action,1,instr(action||'.','.')-1) END)";
+      const parts = [];
+      if (prefixes.length) { parts.push(categoryOf + ' IN (SELECT value FROM json_each(?))'); bindings.push(JSON.stringify(prefixes)); }
+      if (selected.includes('other')) { parts.push(categoryOf + ' NOT IN (SELECT value FROM json_each(?))'); bindings.push(JSON.stringify(Object.values(auditCategoryPrefixes).flat())); }
+      conditions.push(parts.length ? '(' + parts.join(' OR ') + ')' : '0=1');
     }
     // 舊呼叫預設 50 筆不變；後台採每頁 10 筆。
     const limit = params.get('limit') === '10' ? 10 : 50;
