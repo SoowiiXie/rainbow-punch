@@ -6,7 +6,7 @@
 - supplement.js：限時補件連結、本人賽事與缺件 `GET /api/me/races`、首頁提醒；/race-entry 頁面在 modules/members/client.js，寫回沿用 `/api/me` 與 `/api/me/photo`。
 - admin.js / admin-actions.js：賽事及名單畫面與增改操作。隊員個人資料、照片本體及 R2 共用工具在 modules/members/。
 - /api/admin/races/*、/race-entry；race_events、race_entries、race_officers、race_links 與 member_profiles / member_race_attachments。
-- 後台名單每人先列送件狀態、缺件與組別；完整資料、照片與移出名單在「資料、證件與移出名單」。已有名單時，選人區收在「新增或移出隊員」。
+- 後台賽事依連結活動的發布狀態及未連結活動分組，個別賽事預設收合。不以舊賽事日期推斷進度。名單摘要保留送件／缺件狀態及組別，各人詳細缺件、組別編輯、證件與移出名單收合；可依姓名、暱稱、流水號及送件／缺件狀態篩選。批次勾選只選畫面中的未送件者，切換篩選會取消不再顯示者的勾選。已有名單時，選人區收在「新增或移出隊員」。
 - 每場只保存名單與組別；共用賽務資料不複製。補件預設七天，可撤銷重發；照片共用、5MB、原檔保存不清 EXIF（阿水 2026/12/26 決定：隊員自願上傳，不另處理）。歷史截止日等欄位未刪表，勿誤啟用舊流程。
 - 固定欄位含身分證字號／居留證號碼；報名賽事必填（見下方報名前檢查），名單顯示遮罩、CSV 為完整號碼（超管、`race` 權限與被指派的單場賽務可下載該場 CSV，請妥善保管）。
 - 權限：race 可管理全部賽事；未具 race 者依 `race_officers` 處理單場；指派限超管。

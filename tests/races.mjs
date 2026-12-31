@@ -629,7 +629,7 @@ try {
   const source = await request('/admin.js', 200);
   assert.match(await request('/central?admin=races', 200), /src="\/admin\.js"/);
   const panel = { isConnected: true, innerHTML: '' };
-  const stub = { document: { querySelector: () => panel, addEventListener() {}, body: { dataset: {} } }, window: { addEventListener() {} },
+  const stub = { document: { querySelector: () => panel, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } }, window: { addEventListener() {} },
     location: { search: '?admin=races' }, URLSearchParams, Intl,
     fetch: (url, config) => worker.fetch(new Request('https://test.invalid' + url, {
       ...config, headers: { Cookie: cookies[superActor] },
@@ -668,6 +668,11 @@ try {
   assert.doesNotMatch(panel.innerHTML, /data-form="race-submission"/);
   assert.match(panel.innerHTML, /範例賽事（測試）/);
   await vm.runInContext(`showRaceEntries('${created.id}')`, context);
+  assert.match(panel.innerHTML, /id="race-entry-query"/);
+  assert.match(panel.innerHTML, /id="race-entry-filter"/);
+  assert.equal(vm.runInContext("raceEntryMatches({member_name:'合成姓名',member_nickname:'測試',submitted:false,missing:['地址'],attachments:[]}, '#007', 'missing', 7)", context), true);
+  assert.equal(vm.runInContext("raceEntryMatches({member_name:'合成姓名',member_nickname:'測試',submitted:true,missing:[],attachments:[]}, '測試', 'missing', 7)", context), false);
+  assert.equal(vm.runInContext("raceEntryMatches({member_name:'合成姓名',member_nickname:'測試',submitted:false,missing:['地址'],attachments:[]}, '其他人', 'all', 7)", context), false);
   assert.match(panel.innerHTML, /報名名單/);
   assert.match(panel.innerHTML, /合成隊員/);
   assert.doesNotMatch(panel.innerHTML, /data-form="race-entry-process"/);
@@ -743,17 +748,10 @@ try {
   assert.match(thumbResults, /aria-label="尚無選手證照片">無照片</);
   assert.match(thumbResults, /aria-label="選手證照片為 PDF 檔，無法預覽">PDF</);
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
-  // Thumbnail sits right of the name; serials are zero-padded to 3 digits.
-  assert.ok(thumbResults.indexOf('#001 縮圖（合成縮圖）') < thumbResults.indexOf('class="member-thumb"'));
-  assert.ok(thumbResults.indexOf('member-row-actions') < thumbResults.indexOf('class="member-thumb"'), '縮圖獨立於按鈕列');
-  // Layout: thumbnail pinned top-right (absolute, out of flow) so the edit
-  // buttons and row height are identical with or without a photo; name/meta
-  // reserve the thumbnail width, actions span the full row right-aligned.
-  const siteCss = readFileSync(new URL('../shared/site.css', import.meta.url), 'utf8');
-  assert.match(siteCss, /\.member-row-admin\{position:relative;display:grid;[^}]*grid-auto-rows:auto;[^}]*min-height:112px\}/);
-  assert.match(siteCss, /\.member-thumb-link\{position:absolute;top:\.55rem;right:\.7rem/);
-  assert.match(siteCss, /\.member-row-admin \.member-name,\.member-row-admin \.member-meta\{max-width:calc\(100% - 60px\)/);
-  assert.match(siteCss, /\.member-row-admin \.member-row-actions\{justify-content:flex-end;align-self:end;margin-left:0\}/);
+  // The thumbnail and file link remain available in each member's expandable detail.
+  assert.match(thumbResults, /data-admin-fold="member:thumb-1"/);
+  assert.match(thumbResults, /#001 縮圖（合成縮圖）/);
+  assert.match(thumbResults, /data-action="edit-member" data-id="thumb-1"/);
   assert.match(thumbResults, /#002 無圖（合成無圖）/);
   assert.equal(vm.runInContext("formatSerial(1) + '/' + formatSerial(12) + '/' + formatSerial(123) + '/' + formatSerial(1234)", context), '001/012/123/1234');
   assert.equal(vm.runInContext(`filterMembers([

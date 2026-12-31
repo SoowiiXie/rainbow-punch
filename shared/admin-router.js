@@ -18,6 +18,17 @@ async function handleError(error, target) {
   message(error instanceof ApiError ? error.message : t('admin.cant_connect_try_again_later'), true, target);
 }
 
+// 編輯、取消與名單返回時讓使用者回到原本的資料列，不必從頭找。
+const adminFormFoldPrefix = { notice: 'notice:', race: 'race:', 'edit-account': 'account:', reset: 'account:', 'account-member': 'account:', 'member-create': 'member:', 'member-profile': 'member:', 'race-entry-group': 'race-entry:' };
+function restoreAdminFold(key) {
+  if (!key) return false;
+  const item = [...document.querySelectorAll('[data-admin-fold]')].find(row => row.dataset.adminFold === key);
+  if (!item?.getClientRects().length) return false;
+  item.querySelector('summary')?.focus({ preventScroll: true });
+  item.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
 app.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
@@ -77,12 +88,19 @@ app.addEventListener('submit', async event => {
       'camera': riverAdminSubmit
     };
     if (Object.hasOwn(handlers, form.dataset.form)) await handlers[form.dataset.form](form, data, id, feedback);
+    const prefix = adminFormFoldPrefix[form.dataset.form];
+    if (id && prefix && !form.isConnected) restoreAdminFold(prefix + id);
   } catch (error) {
     await handleError(error, feedback);
   } finally {
     if (button) button.disabled = false;
   }
 });
+
+app.addEventListener('toggle', event => {
+  const item = event.target;
+  if (item.isConnected && item.dataset?.adminFold) adminFoldState.set(item.dataset.adminFold, item.open);
+}, true);
 
 app.addEventListener('input', event => {
   trainingAdminInput(event.target);
@@ -103,8 +121,13 @@ app.addEventListener('input', event => {
     const picker = document.querySelector('#race-member-picker');
     if (picker) picker.innerHTML = raceMemberPicker(event.target.value);
   }
+  if (event.target.id === 'race-entry-query') {
+    raceRosterView.query = event.target.value;
+    filterRaceRoster();
+  }
   if (event.target.id === 'account-query') {
     session.accountQuery = event.target.value;
+    session.accountPage = session.accountInactivePage = 1;
     renderAccounts();
   }
   if (event.target.id === 'member-list-query') {
@@ -127,6 +150,11 @@ app.addEventListener('change', async event => {
     const bank=event.target.value==='bank_transfer',other=event.target.value==='other';
     finance.querySelector('[data-fee-bank]').hidden=!bank;finance.elements.bank_last5.required=bank;finance.elements.bank_last5.disabled=!bank;
     finance.querySelector('[data-fee-other]').hidden=!other;finance.elements.note.disabled=!other;return;
+  }
+  if (event.target.id === 'race-entry-filter') {
+    raceRosterView.filter = event.target.value;
+    filterRaceRoster();
+    return;
   }
   if (event.target.id === 'member-list-status') {
     session.memberListStatus = event.target.value;
@@ -200,6 +228,9 @@ app.addEventListener('click', async event => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const { action, id } = button.dataset;
+  const form = button.closest('form[data-form]');
+  const cancelPrefix = action.startsWith('clear-') && form ? adminFormFoldPrefix[form.dataset.form] : null;
+  const returnKey = action === 'back-races' ? 'race:' + session.raceEntryRaceId : cancelPrefix && form.dataset.id ? cancelPrefix + form.dataset.id : null;
   message();
   button.disabled = true;
   try {
@@ -316,7 +347,7 @@ app.addEventListener('click', async event => {
     };
     if (Object.hasOwn(handlers, action)) await handlers[action](action, id, button);
     // 換到另一層畫面時從最上面看起，不停在前一頁的捲動位置。
-    if (['member-tags-open', 'member-tags-back', 'fee-roster', 'fee-back', 'training-open', 'training-back', 'training-day', 'training-day-back', 'attendance-open', 'attendance-back', 'attendance-stats-open', 'attendance-stats-back', 'activity-open', 'activity-back', 'race-entries', 'back-races'].includes(action)) globalThis.scrollTo?.(0, 0);
+    if (!restoreAdminFold(returnKey) && ['member-tags-open', 'member-tags-back', 'fee-roster', 'fee-back', 'training-open', 'training-back', 'training-day', 'training-day-back', 'attendance-open', 'attendance-back', 'attendance-stats-open', 'attendance-stats-back', 'activity-open', 'activity-back', 'race-entries', 'back-races'].includes(action)) globalThis.scrollTo?.(0, 0);
   } catch (error) {
     await handleError(error);
   } finally {

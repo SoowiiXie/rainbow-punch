@@ -17,14 +17,13 @@ ${editing ? '<button type="button" class="subtle" data-action="clear-account">' 
 
 function accountRow(a) {
   const access = a.role === 'super' ? t('auth.all_permissions') : a.role === 'member' ? '' : a.permissions.map(code => permissionLabels[code]).join(punct.list) || t('auth.no_permissions_assigned');
-  return `<li>
-<strong>${esc(accountTitle(a))}</strong><p>${esc(a.username)} · ${roleName(a.role)} · ${a.active ? t('common.active') : t('common.inactive_2')}${a.mustChange && a.active ? ' ' + t('auth.must_change_password') : ''}</p>${access ? `<p>${t('auth.permissions_access', { access: esc(access) })}</p>` : ''}
+  return `<li><details class="admin-fold-row" ${adminFoldAttrs('account:' + a.id)}><summary><strong>${esc(accountTitle(a))}</strong><span class="admin-fold-meta">${esc(a.username)} · ${roleName(a.role)}${a.active ? '' : ' · ' + t('common.inactive_2')}${a.mustChange && a.active ? ' · ' + t('auth.must_change_password') : ''}${!a.member ? ' · ' + t('auth.not_linked') : ''}</span></summary><div class="admin-fold-body">${access ? `<p>${t('auth.permissions_access', { access: esc(access) })}</p>` : ''}
 <p>${t('auth.member_record')}${a.member ? '#' + formatSerial(a.member.serial_no) + ' ' + esc(a.member.nickname) : t('auth.not_linked')}</p>${a.line ? lineIdentityRow(a.line, t('common.line_linked')) : ''}
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-account" data-id="${a.id}">${t('auth.edit_permissions')}</button>
 ${a.id === session.account.id ? '' : `<button type="button" class="subtle" data-action="reset" data-id="${a.id}">${t('common.reset_password')}</button>`}
 ${a.member ? a.role === 'member' ? '' : `<button type="button" class="subtle" data-action="account-member-unlink" data-id="${a.id}">${t('auth.unlink_member_record')}</button>`
     : `<button type="button" class="subtle" data-action="account-member" data-id="${a.id}">${t('auth.link_member_record')}</button>`}
-${a.line ? `<button type="button" class="subtle" data-action="account-line-unlink" data-id="${a.id}">${t('auth.unlink_line')}</button>` : ''}</div></li>`;
+${a.line ? `<button type="button" class="subtle" data-action="account-line-unlink" data-id="${a.id}">${t('auth.unlink_line')}</button>` : ''}</div></div></details></li>`;
 }
 
 function filterAccounts(accounts, query) {
@@ -34,16 +33,23 @@ function filterAccounts(accounts, query) {
     (/^\d+$/.test(serial) && Number(serial) === a.member?.serial_no));
 }
 
-// 幹部全部列出；隊員帳號較多，沿用隊員清單的分頁。
+// 幹部全部列出；一般隊員及停用帳號各自分頁。搜尋時展開符合的分類。
 function accountResults() {
   const found = filterAccounts(session.accounts, session.accountQuery);
-  const staff = found.filter(a => a.role !== 'member');
-  const { items, page, pages, total } = paginateMembers(found.filter(a => a.role === 'member'), session.accountPage);
-  session.accountPage = page;
-  return `<h3>${t('auth.staff_count', { count: staff.length })}</h3>${staff.length ? `<ul class="admin-list">${staff.map(accountRow).join('')}</ul>` : '<p>' + t('auth.no_matching_staff_accounts') + '</p>'}
-<h3>${t('auth.members_total', { total })}</h3>${total ? `<ul class="admin-list">${items.map(accountRow).join('')}</ul>
-<div class="admin-actions"><button class="subtle" type="button" data-action="account-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('common.previous')}</button><span>${t('common.page_page_pages', { page, pages })}</span>
-<button class="subtle" type="button" data-action="account-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : '<p>' + t('auth.no_matching_member_accounts') + '</p>'}`;
+  const staff = found.filter(a => a.active && a.role !== 'member');
+  const members = found.filter(a => a.active && a.role === 'member');
+  const inactive = found.filter(a => !a.active);
+  const searching = Boolean(session.accountQuery.trim());
+  const list = rows => '<ul class="admin-list admin-fold-list">' + rows.map(accountRow).join('') + '</ul>';
+  const paged = (rows, key, label, pageField) => {
+    const { items, page, pages } = paginateMembers(rows, session[pageField] ?? 1);
+    session[pageField] = page;
+    return rows.length ? adminFoldGroup('accounts:' + key, label, list(items) + (pages > 1 ? `<div class="admin-actions"><button class="subtle" type="button" data-action="account-page" data-group="${key}" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('common.previous')}</button><span>${t('common.page_page_pages', { page, pages })}</span><button class="subtle" type="button" data-action="account-page" data-group="${key}" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : ''), false, searching) : '';
+  };
+  return (staff.length ? adminFoldGroup('accounts:staff', t('auth.staff_count', { count: staff.length }), list(staff), true, searching) : '') +
+    paged(members, 'members', t('auth.members_total', { total: members.length }), 'accountPage') +
+    paged(inactive, 'inactive', t('auth.inactive_accounts_count', { count: inactive.length }), 'accountInactivePage') ||
+    '<p>' + t('auth.no_matching_staff_accounts') + '</p><p>' + t('auth.no_matching_member_accounts') + '</p>';
 }
 
 function renderAccounts() {
@@ -53,12 +59,12 @@ function renderAccounts() {
 
 // 全隊註冊連結：只在產生當下看得到完整網址，之後只能換新。
 function registrationLinkCard(link, url) {
-  return `<h2>${t('auth.registration_link_title')}</h2><p>${t('auth.registration_link_text')}</p>
+  return `<details class="member-optional" ${adminFoldAttrs('accounts:registration', false, Boolean(url))}><summary>${t('auth.registration_link_title')}</summary><p>${t('auth.registration_link_text')}</p>
 ${url ? `<div class="admin-form"><label>${t('auth.registration_link_url')}<input id="registration-link-url" readonly value="${esc(url)}"></label></div><p><small>${t('auth.registration_link_once')}</small></p>
 <div class="admin-actions"><button type="button" data-action="registration-link-copy">${t('auth.registration_link_copy')}</button></div>` : ''}
 <p>${link ? t('auth.registration_link_until', { time: esc(momentText(link.expires_at)) }) : t('auth.registration_link_none')}</p>
 <form data-form="registration-link" data-current="${link ? 1 : ''}" class="admin-form"><label>${t('auth.registration_link_days')}<input name="days" type="number" min="1" max="30" value="30" required></label>
-<div class="admin-actions"><button${url ? ' class="subtle"' : ''}>${link ? t('auth.registration_link_renew') : t('auth.registration_link_create')}</button>${link ? `<button type="button" class="subtle" data-action="registration-link-revoke">${t('auth.registration_link_revoke')}</button>` : ''}</div></form>`;
+<div class="admin-actions"><button${url ? ' class="subtle"' : ''}>${link ? t('auth.registration_link_renew') : t('auth.registration_link_create')}</button>${link ? `<button type="button" class="subtle" data-action="registration-link-revoke">${t('auth.registration_link_revoke')}</button>` : ''}</div></form></details>`;
 }
 
 async function copyRegistrationLink() {
@@ -72,11 +78,10 @@ async function showAccounts() {
   const [{ accounts }, { link }] = await Promise.all([api('/admin/accounts'), api('/admin/registration-link')]);
   if (!panel.isConnected) return;
   session.accounts = accounts;
-  panel.innerHTML = `<section class="admin-card" id="registration-link">${registrationLinkCard(link)}</section>
-<section class="admin-card" id="editor"><h2>${t('auth.add_staff_account')}</h2><p>${t('auth.if_member_has_already_registered_dont')}</p>
-<details class="member-optional"><summary>${t('auth.open_form')}</summary>${accountForm()}</details></section>
+  panel.innerHTML = `<section class="admin-card" id="editor">${adminAdd(t('auth.add_staff_account'), '<p>' + t('auth.if_member_has_already_registered_dont') + '</p>' + accountForm())}</section>
 <section class="admin-card"><h2>${t('common.accounts_permissions')}</h2><div class="admin-form"><label>${t('auth.search_accounts')}<input id="account-query" type="search" value="${esc(session.accountQuery)}" placeholder="${t('auth.username_title_nickname_number_line_name')}"></label></div>
-<div id="account-results">${accountResults()}</div></section>`;
+<div id="account-results">${accountResults()}</div></section>
+<section class="admin-card" id="registration-link">${registrationLinkCard(link)}</section>`;
   // 從「有人註冊了」的通知點進來：直接打開那個帳號，只開一次。
   const opened = accounts.find(account => account.id === session.accountOpen);
   session.accountOpen = null;
@@ -98,6 +103,11 @@ async function editAccountMember(account) {
 
 function editAccount(account, reset = false) {
   const editor = document.querySelector('#editor');
+  if (!account) {
+    editor.innerHTML = adminAdd(t('auth.add_staff_account'), '<p>' + t('auth.if_member_has_already_registered_dont') + '</p>' + accountForm());
+    editor.querySelector('summary').focus();
+    return;
+  }
   const resetForm = reset ? `<form data-form="reset" data-id="${esc(account.id)}" class="admin-form"><p>${esc(accountLabel(account))}</p>
 ${passwordInput('password', t('auth.reset_password_at_least_4_characters'))}<p>${t('auth.after_saving_account_must_log_in')}</p>
 <div class="admin-actions"><button>${t('common.reset_password')}</button><button type="button" class="subtle" data-action="clear-account">${t('common.cancel')}</button></div></form>` : '';

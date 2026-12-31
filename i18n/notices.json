@@ -1,4 +1,5 @@
 {
+  "notices.showing_now": ["顯示中", "Currently visible", "表示中", "กำลังแสดง", "표시 중"],
   "notices.active_notices_shown_chosen_audience_from": ["啟用的公告會在發布日期到達後，顯示給可見範圍內的人。隊員可自行註冊，隊內公告請勿放個人資料。", "Active notices are shown to the chosen audience from the publish date. Anyone on the team can register, so please don't put personal information in team notices.", "有効なお知らせは、公開日になると公開範囲の人に表示されます。メンバーは自分で登録できるため、チーム内のお知らせに個人情報を書かないでください。", "ประกาศที่เปิดใช้จะแสดงต่อผู้ที่อยู่ในขอบเขตเมื่อถึงวันที่เผยแพร่ สมาชิกลงทะเบียนเองได้ จึงกรุณาอย่าใส่ข้อมูลส่วนบุคคลในประกาศภายในทีม", "사용 중인 공지는 게시일부터 공개 범위의 사람에게 표시됩니다. 팀원은 직접 가입할 수 있으므로 팀 공지에 개인정보를 넣지 마세요."],
   "notices.all_notices": ["全部公告", "All notices", "すべてのお知らせ", "ประกาศทั้งหมด", "전체 공지"],
   "notices.button_text": ["按鈕文字", "Button text", "ボタンの文字", "ข้อความบนปุ่ม", "버튼 문구"],

@@ -82,7 +82,7 @@ async function authAdminClick(action, id, button) {
         message(t('auth.registration_link_revoked'));
         break;
       case 'account-page':
-        session.accountPage = Number(button.dataset.page);
+        session[button.dataset.group === 'inactive' ? 'accountInactivePage' : 'accountPage'] = Number(button.dataset.page);
         renderAccounts();
         break;
       case 'edit-account':

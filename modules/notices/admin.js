@@ -20,17 +20,29 @@ ${translationCheckbox()}
 ${notice.id ? '<button type="button" class="subtle" data-action="clear-notice">' + t('common.cancel_editing') + '</button>' : ''}</div></form>`;
 }
 
+// 與隊員公告的有效日期定義一致：發布當天與截止當天都算顯示中。
+const noticeAdminStatus = (n, date) => !n.visible ? 'hidden' : n.publish_date > date ? 'scheduled' : n.end_date && n.end_date < date ? 'ended' : 'active';
+function noticeAdminGroups(notices, date = today()) {
+  const groups = [['active', t('notices.showing_now')], ['scheduled', t('notices.scheduled')], ['ended', t('notices.ended')], ['hidden', t('notices.hidden')]];
+  return groups.map(([status, label]) => {
+    const items = notices.filter(n => noticeAdminStatus(n, date) === status);
+    if (!items.length) return '';
+    return adminFoldGroup('notices:' + status, label + punct.open + items.length + punct.close,
+      '<ul class="admin-list admin-fold-list">' + items.map(n => `<li><details class="admin-fold-row" ${adminFoldAttrs('notice:' + n.id)}><summary><strong>${esc(n.title)}</strong> ${n.pinned ? '<span class="admin-tag">' + t('common.pinned') + '</span>' : ''}<span class="admin-fold-meta">${esc(noticeScopeOptions.find(([value]) => value === n.viewer_scope)?.[2])} · ${esc(n.category)} · ${dateText(n.publish_date)}</span></summary>
+<div class="admin-fold-body">${n.end_date ? '<p>' + t('notices.until_date', { date: esc(dateText(n.end_date)) }) + '</p>' : ''}
+<p class="pre-wrap">${esc(n.body)}</p><div class="admin-actions"><button type="button" class="subtle" data-action="edit-notice" data-id="${esc(n.id)}">${t('common.edit')}</button>
+<button type="button" class="danger" data-action="delete-notice" data-id="${esc(n.id)}">${t('notices.delete')}</button></div></div></details></li>`).join('') + '</ul>', status === 'active');
+  }).join('') || '<p>' + t('notices.no_notices_yet') + '</p>';
+}
+
 async function showNotices() {
   const panel = document.querySelector('#panel');
   const { notices, categories } = await api('/admin/notices');
-  if (!panel.isConnected) return;
+  if (!panel.isConnected || session.tab !== 'notices') return;
   session.notices = notices;
   session.noticeCategories = categories;
   panel.innerHTML = `<section class="admin-card" id="editor">${adminAdd(t('common.add_notice'), noticeForm())}</section>
-<section class="admin-card"><h2>${t('notices.notice_list')}</h2>${session.notices.length ? `<ul class="admin-list">${session.notices.map(n => `<li>
-<strong>${esc(n.title)}</strong><p>${esc(noticeScopeOptions.find(([value]) => value === n.viewer_scope)?.[2])} · ${esc(n.category)} · ${esc(n.publish_date)} · ${!n.visible ? t('notices.hidden') : n.publish_date > today() ? t('notices.scheduled') : n.end_date && n.end_date < today() ? t('notices.ended') : t('common.published')}${n.end_date ? ' · ' + t('notices.until_date', { date: esc(n.end_date) }) : ''}${n.pinned ? ' · ' + t('common.pinned') : ''}</p>
-<div class="admin-actions"><button type="button" class="subtle" data-action="edit-notice" data-id="${n.id}">${t('common.edit')}</button>
-<button type="button" class="danger" data-action="delete-notice" data-id="${n.id}">${t('notices.delete')}</button></div></li>`).join('')}</ul>` : '<p>' + t('notices.no_notices_yet') + '</p>'}</section>${categoryCard('notices', categories, t('notices.renaming_also_updates_notices_use_category'))}`;
+<section class="admin-card"><h2>${t('notices.notice_list')}</h2>${noticeAdminGroups(notices)}</section>${categoryCard('notices', categories, t('notices.renaming_also_updates_notices_use_category'))}`;
 }
 
 function editNotice(notice) {

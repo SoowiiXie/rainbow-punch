@@ -66,6 +66,10 @@ const localInput = iso => iso ? new Date(Date.parse(iso) + 8 * 3600000).toISOStr
 const momentText = i18nMoment;
 // 先看列表再新增：新增表單平常收成一個按鈕，點了才展開。編輯時由各頁換成展開的表單。
 const adminAdd = (label, form) => `<details class="admin-add"><summary>＋ ${label}</summary>${form}</details>`;
+// 後台各清單的折疊狀態只存在這次操作的記憶體，不寫入網站或帳號資料。
+const adminFoldState = new Map();
+const adminFoldAttrs = (key, defaultOpen = false, forceOpen = false) => `data-admin-fold="${esc(key)}" ${forceOpen || (adminFoldState.get(key) ?? defaultOpen) ? 'open' : ''}`;
+const adminFoldGroup = (key, label, content, defaultOpen = false, forceOpen = false) => `<details class="member-optional admin-fold-group" ${adminFoldAttrs(key, defaultOpen, forceOpen)}><summary>${label}</summary>${content}</details>`;
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', dateStyle: 'short' }).format(new Date());
 
 class ApiError extends Error {
@@ -179,13 +183,15 @@ function usernameInput(autocomplete = 'off', value = '') {
 }
 
 function showLogin() {
+  adminFoldState.clear();
+  resetRaceRoster();
   document.body.classList.remove('admin-signed-in');
   session.account = null;
   session.tab = initialAdminTab();
   session.cameras = [];
   session.accounts = [];
   session.accountQuery = '';
-  session.accountPage = 1;
+  session.accountPage = session.accountInactivePage = 1;
   session.races = [];
   session.raceFields = [];
   session.raceFieldRaceId = null;

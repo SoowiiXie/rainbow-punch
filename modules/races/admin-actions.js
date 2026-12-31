@@ -58,6 +58,7 @@ async function racesAdminClick(action, id, button) {
         session.raceFieldRaceId = null;
         session.raceFields = [];
         session.raceEntryRaceId = null;
+        resetRaceRoster();
         session.raceEntries = [];
         session.raceMembers = [];
         session.raceLinks = [];
@@ -72,7 +73,7 @@ async function racesAdminClick(action, id, button) {
         break;
       }
       case 'select-unsubmitted':
-        document.querySelectorAll('[data-submission]').forEach(box => { box.checked = !session.raceEntries.find(entry => entry.id === box.dataset.submission).submitted; });
+        document.querySelectorAll('[data-race-entry-row]:not([hidden]) [data-submission]').forEach(box => { box.checked = !session.raceEntries.find(entry => entry.id === box.dataset.submission).submitted; });
         break;
       case 'mark-submitted':
       case 'unmark-submitted': {
