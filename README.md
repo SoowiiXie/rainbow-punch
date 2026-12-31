@@ -20,7 +20,7 @@
 
 - **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.3.1，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
 - **[3.2 公開展示／UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)**：目前展示 3.2 主線功能的獨立合成資料站，可用隊員體驗帳號 `uatmember`／`RainbowUAT2027` 登入體驗隊員介面及正常隊員功能（共用登入密碼不可變更）。無公開幹部帳號，請勿輸入真實資料。
-- **[1.0 歷史展示站](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)**：任何人都能試，但這是舊的 1.0。展示帳號寫在登入頁；資料是合成的，所有訪客共用，請勿填寫真實資料。
+- **[1.0 歷史展示站](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/campaign)**：任何人都能試，但這是舊的 1.0。展示帳號寫在登入頁；資料是合成的，所有訪客共用，請勿填寫真實資料。
 - **原始碼**：這個 Repository 就是最新版，舊版在 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases)。
 
 ### 主要功能
@@ -117,7 +117,7 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
 - **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.3.1, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
 - **[3.2 public demo / UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)** – independent demo of version 3.2 with synthetic data. Sign in as `uatmember` / `RainbowUAT2027` to try the member area and its features (the shared login password cannot be changed). No public staff account; do not enter real information.
-- **[Historical 1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
+- **[Historical 1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/campaign)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
 - **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
 
 ### What it does
