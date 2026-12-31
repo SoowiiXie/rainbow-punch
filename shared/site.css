@@ -315,6 +315,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 
 /* 練習意願：四種狀態以顏色加文字標示，不只靠顏色 */
 .training-chip{display:inline-flex;align-items:center;padding:.16rem .5rem;border:1px solid;border-radius:.25rem;font-size:.86rem;font-weight:700;white-space:nowrap}
+.training-day-counts{display:flex;flex-wrap:nowrap;gap:.15rem;margin-inline-start:0;container-type:inline-size}.training-day-counts .training-chip{font-size:min(.86rem,3.65cqi);padding:.16em .24em;flex:none}
 .training-chip[data-response="yes"]{background:#dfeafc;border-color:#2f62b0;color:#173f7a}.training-chip[data-response="no"]{background:#fde4df;border-color:#b23a2e;color:#7a1d14}
 .training-chip[data-response="maybe"]{background:#fff0c2;border-color:#a87a12;color:#5a3f00}.training-chip[data-response="none"]{background:#eeedf0;border-color:#827c8b;color:#4a4553}
 .training-day{padding:.8rem 0 .8rem .7rem;border-top:1px solid var(--line);border-left:4px solid #b5b0bc;overflow-wrap:anywhere}.training-day p{margin:.3rem 0}
