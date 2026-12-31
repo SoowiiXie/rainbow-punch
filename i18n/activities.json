@@ -1,4 +1,8 @@
 {
+  "activities.admin_group_active": ["進行中／待開放（{count}）", "Open or upcoming ({count})", "受付中・受付前（{count}）", "เปิดรับสมัครหรือรอเปิด ({count})", "신청 중·신청 예정({count})"],
+  "activities.admin_group_cancelled": ["已取消（{count}）", "Cancelled ({count})", "中止（{count}）", "ยกเลิกแล้ว ({count})", "취소됨({count})"],
+  "activities.admin_group_closed": ["已截止／已結束（{count}）", "Closed or finished ({count})", "受付終了・終了済み（{count}）", "ปิดรับสมัครหรือจบแล้ว ({count})", "신청 마감·종료({count})"],
+  "activities.admin_group_draft": ["草稿（{count}）", "Drafts ({count})", "下書き（{count}）", "ฉบับร่าง ({count})", "초안({count})"],
   "activities.account_isnt_linked_member_record_so": ["這個帳號尚未連結隊員資料，不能報名。", "This account isn't linked to a member record, so it can't register.", "このアカウントはメンバー情報と紐づいていないため、申し込めません。", "บัญชีนี้ยังไม่ได้เชื่อมข้อมูลสมาชิก จึงสมัครไม่ได้", "이 계정은 팀원 정보와 연결되지 않아 신청할 수 없습니다."],
   "activities.activity_cancelled_restore_before_editing": ["活動已取消；要修改請先恢復舉行。", "This activity is cancelled. Restore it before editing.", "イベントは中止されています。編集するには先に再開してください。", "กิจกรรมถูกยกเลิกแล้ว หากต้องการแก้ไขให้เปิดอีกครั้งก่อน", "취소된 활동입니다. 수정하려면 먼저 재개해 주세요."],
   "activities.activity_cover": ["活動封面", "Activity cover", "イベントのカバー画像", "ภาพปกกิจกรรม", "활동 표지"],

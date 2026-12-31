@@ -1,5 +1,7 @@
 // 2.0 第七階段 7-2：活動、報名、賽事名單一致性、公告分類、財務與行事曆契約。全部使用合成資料與固定時鐘。每次讀取前進 1 毫秒。
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
@@ -364,6 +366,35 @@ beforeBatch = () => db.exec("UPDATE notice_categories SET name='改掉' WHERE na
 await post({ category: '其他' }, 409);
 assert.ok((await mcp('content_manage', { kind: 'notice', action: 'create', fields: { title: 'MCP', body: 'x', category: '隊務公告', publish_date: '2027-03-01' } })).content);
 assert.match(JSON.stringify(await mcp('content_manage', { kind: 'notice', action: 'create', fields: { title: 'MCP', body: 'x', category: '不存在', publish_date: '2027-03-01' } })), /練習通知/, 'MCP 分類不符時列出可用名稱');
+
+// ---- 後台清單：同一排序處理一般活動、採買、未開放、期限及已取消 ----
+{
+  const now = '2027-03-01T02:00:00.000Z';
+  const base = { kind: 'general', status: 'published', created_at: '2027-02-01T08:00:00.000Z', joined_count: 0 };
+  const fixtures = [
+    { id: 'later', registration_closes_at: '2027-03-10T00:00:00.000Z', start_date: '2027-03-20' },
+    { id: 'draft-old', status: 'draft', created_at: '2027-02-01T08:00:00.000Z' },
+    { id: 'history-old', registration_closes_at: '2027-02-10T00:00:00.000Z', start_date: '2027-02-20' },
+    { id: 'cancelled-old', status: 'cancelled', cancelled_at: '2027-02-10T00:00:00.000Z' },
+    { id: 'order', collect: 'order', registration_closes_at: '2027-03-04T00:00:00.000Z' },
+    { id: 'draft-new', status: 'draft', created_at: '2027-02-28T08:00:00.000Z' },
+    { id: 'modification-open', registration_closes_at: '2027-02-28T00:00:00.000Z', modification_closes_at: '2027-03-02T00:00:00.000Z', start_date: '2027-03-08' },
+    { id: 'closed', registration_closes_at: now, start_date: '2027-03-05' },
+    { id: 'cancelled-new', status: 'cancelled', cancelled_at: '2027-02-28T00:00:00.000Z', registration_closes_at: '2027-03-15T00:00:00.000Z' },
+    { id: 'not-open', registration_opens_at: '2027-03-03T00:00:00.000Z', registration_closes_at: '2027-03-05T00:00:00.000Z' },
+  ].map(item => ({ ...base, ...item, title: item.id }));
+  const context = vm.createContext({ fixtures, now, esc: String, practiceVenueLabel: String });
+  vm.runInContext(browserI18n() + '\nconst dateText = i18nDate, momentText = i18nMoment;\n' + readFileSync(new URL('modules/activities/admin.js', root), 'utf8'), context);
+  const ids = vm.runInContext('JSON.stringify(Object.fromEntries(Object.entries(groupAdminActivities(fixtures, now)).map(([group, items]) => [group, items.map(item => item.id)])))', context);
+  assert.deepEqual(JSON.parse(ids), { draft: ['draft-new', 'draft-old'], active: ['modification-open', 'order', 'not-open', 'later'], closed: ['closed', 'history-old'], cancelled: ['cancelled-new', 'cancelled-old'] });
+  const html = vm.runInContext('renderAdminActivityGroups(fixtures, new Set(), now)', context);
+  assert.equal((html.match(/<details /g) ?? []).length, 4);
+  assert.doesNotMatch(html, /<details[^>]*\bopen\b/, '初次開啟各區皆收合');
+  assert.equal((html.match(/data-action="activity-open"/g) ?? []).length, fixtures.length, '所有可管理活動仍有原有管理入口');
+  const expanded = vm.runInContext("renderAdminActivityGroups(fixtures, new Set(['active']), now)", context);
+  assert.match(expanded, /data-activity-group="active" open/);
+  assert.equal((expanded.match(/<details[^>]*\bopen\b/g) ?? []).length, 1, '返回清單時可還原指定區塊');
+}
 
 // ---- 頁面與稽核 ----
 for (const path of ['/activities', '/activities?id=' + party.id, '/', '/dispatch']) assert.doesNotMatch((await call(null, path, 200)).text, /春季聚餐|春季錦標賽|暱稱\d/, path);

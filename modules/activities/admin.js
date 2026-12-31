@@ -1,5 +1,5 @@
 // 活動管理：一般活動（activity）與賽事（race 或單場賽務）共用入口，伺服器依權限只回傳可管理的活動。
-const activityState = { list: null, detail: null, query: '', filter: 'joined', order: null };
+const activityState = { list: null, detail: null, query: '', filter: 'joined', order: null, openGroups: new Set() };
 const resetActivityView = () => Object.assign(activityState, { list: null, detail: null, query: '', filter: 'joined', order: null });
 const activityStatuses = { draft: t('common.draft'), published: t('common.published'), cancelled: t('common.cancelled') };
 const activityNotifyBox = '<label class="check"><input type="checkbox" name="notify" checked>' + t('common.notify_members_in_app_enabled_push') + '</label>';
@@ -28,6 +28,39 @@ ${translationCheckbox()}
 <div class="admin-actions"><button>${item ? t('common.save_changes') : t('activities.create_draft')}</button></div></form>`;
 }
 
+// 後台依處理狀態分組；採買與一般活動共用截止時間，避免無活動日期的採買永遠排最後。
+function groupAdminActivities(activities, now = new Date().toISOString()) {
+  const groups = { draft: [], active: [], closed: [], cancelled: [] };
+  const today = new Date(Date.parse(now) + 8 * 3600000).toISOString().slice(0, 10);
+  const byDate = new Map();
+  for (const item of activities) {
+    const deadlines = [item.registration_closes_at, item.modification_closes_at].filter(Boolean).sort();
+    const next = deadlines.find(at => at > now), last = deadlines.at(-1);
+    const ended = !item.collect && (item.end_date ?? item.start_date ?? today) < today;
+    const group = item.status === 'draft' ? 'draft' : item.status === 'cancelled' ? 'cancelled' : ended || last && !next ? 'closed' : 'active';
+    const sortDate = group === 'draft' ? item.created_at : group === 'cancelled' ? item.cancelled_at ?? item.updated_at : group === 'closed' ? last ?? item.end_date ?? item.start_date : next;
+    byDate.set(item, sortDate ?? (group === 'active' ? '9999' : ''));
+    groups[group].push(item);
+  }
+  for (const [group, items] of Object.entries(groups)) items.sort((a, b) =>
+    (group === 'active' ? 1 : -1) * byDate.get(a).localeCompare(byDate.get(b)) ||
+    (b.created_at ?? '').localeCompare(a.created_at ?? '') || a.id.localeCompare(b.id));
+  return groups;
+}
+
+function renderAdminActivityGroups(activities, openGroups, now) {
+  const groups = groupAdminActivities(activities, now);
+  const headings = {
+    draft: t('activities.admin_group_draft', { count: groups.draft.length }),
+    active: t('activities.admin_group_active', { count: groups.active.length }),
+    closed: t('activities.admin_group_closed', { count: groups.closed.length }),
+    cancelled: t('activities.admin_group_cancelled', { count: groups.cancelled.length }),
+  };
+  return Object.entries(groups).filter(([, items]) => items.length).map(([group, items]) => `<details class="member-optional" data-activity-group="${group}" ${openGroups.has(group) ? 'open' : ''}><summary>${headings[group]}</summary><ul class="admin-list">${items.map(item => `<li><strong>${esc(item.title)}</strong> <span class="admin-tag">${activityStatuses[item.status]}</span>${item.kind === 'race' ? ' <span class="admin-tag">' + t('common.race') + '</span>' : ''}${item.collect ? ' <span class="admin-tag">' + t('activities.order_type') + '</span>' : ''}${item.category ? ` <span class="admin-tag">${esc(item.category)}</span>` : ''}
+<p>${[activityWhenText(item), item.venue && esc(practiceVenueLabel(item.venue)), item.registration_closes_at && t('activities.closes_registration_closes_at', { registration_closes_at: momentText(item.registration_closes_at) }), item.modification_closes_at && item.modification_closes_at !== item.registration_closes_at && t('activities.change_deadline') + punct.colon + momentText(item.modification_closes_at), item.collect ? t('activities.order_people_count', { count: item.joined_count }) : t('activities.joined_count_registered', { joined_count: item.joined_count })].filter(Boolean).join(' · ')}</p>
+<div class="admin-actions"><button type="button" class="subtle" data-action="activity-open" data-id="${item.id}">${t('activities.manage')}</button></div></li>`).join('')}</ul></details>`).join('');
+}
+
 async function showActivities() {
   if (activityState.detail) return showActivity(activityState.detail.activity.id);
   const panel = document.querySelector('#panel');
@@ -35,10 +68,14 @@ async function showActivities() {
   if (!panel.isConnected || session.tab !== 'activities') return;
   activityState.list = list;
   panel.innerHTML = `${can('activity', 'race') ? `<section class="admin-card">${adminAdd(t('common.add_activity'), `<p>${t('activities.create_draft_first_then_add_cover')}</p>${activityForm(null, list.categories, list.unlinked_races)}`)}</section>` : ''}
-<section class="admin-card"><h2>${t('common.activity')}</h2>${list.activities.length ? `<ul class="admin-list">${list.activities.map(item => `<li><strong>${esc(item.title)}</strong> <span class="admin-tag">${activityStatuses[item.status]}</span>${item.kind === 'race' ? ' <span class="admin-tag">' + t('common.race') + '</span>' : ''}${item.collect ? ' <span class="admin-tag">' + t('activities.order_type') + '</span>' : ''}${item.category ? ` <span class="admin-tag">${esc(item.category)}</span>` : ''}
-<p>${[activityWhenText(item), item.venue && esc(practiceVenueLabel(item.venue)), item.registration_closes_at && t('activities.closes_registration_closes_at', { registration_closes_at: momentText(item.registration_closes_at) }), item.collect ? t('activities.order_people_count', { count: item.joined_count }) : t('activities.joined_count_registered', { joined_count: item.joined_count })].filter(Boolean).join(' · ')}</p>
-<div class="admin-actions"><button type="button" class="subtle" data-action="activity-open" data-id="${item.id}">${t('activities.manage')}</button></div></li>`).join('')}</ul>` : '<p>' + t('activities.there_no_activities_manage') + '</p>'}</section>
+<section class="admin-card"><h2>${t('common.activity')}</h2>${list.activities.length ? renderAdminActivityGroups(list.activities, activityState.openGroups) : '<p>' + t('activities.there_no_activities_manage') + '</p>'}</section>
 ${can('activity') ? categoryCard('activities', list.categories, t('activities.categories_for_display_only_dont_affect')) : ''}`;
+  // 回到清單時保留本次操作已展開的分組；重新載入頁面則全部收合。
+  for (const details of panel.querySelectorAll('[data-activity-group]')) details.addEventListener('toggle', () => {
+    const group = details.dataset.activityGroup;
+    if (details.open) activityState.openGroups.add(group);
+    else activityState.openGroups.delete(group);
+  });
 }
 
 // 收費方案。金額只影響之後的報名；已報名但沒有計費的人要另外明確建立應收。
