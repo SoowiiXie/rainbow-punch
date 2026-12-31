@@ -19,6 +19,7 @@
 | 新增或修改介面文字 | [多語系](docs/i18n.md) 的前三步 |
 | 誰能看、誰能改 | [權限](docs/permissions.md) |
 | 在自己電腦看畫面、部署、設定、回復版本、migration | [系統架構第 5 節](docs/v2-architecture.md#5-開發部署與維運) |
+| 前端預覽、實際截圖、AI 環境重用與排錯 | [前端預覽經驗](docs/frontend-preview.md) |
 | 後台新功能要不要給 AI 用 | [MCP](mcp/README.md) |
 | 哪些功能是誰的、改別人的要先找誰 | [功能分工](docs/module-ownership.md) |
 | 只有真的手機才能確認的事 | [實機驗收單](docs/phone-check.md) |
