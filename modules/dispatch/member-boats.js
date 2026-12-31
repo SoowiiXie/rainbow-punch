@@ -26,7 +26,7 @@ window.rpBoats = (() => {
     return `<td class="boat-seat"${person.mine ? ' data-mine' : ''}${person.other ? ' data-other' : ''}><strong>${esc(person.name)}</strong> <span class="boat-kg">${kg(person.weight)}</span><small>${person.mine ? '<b>' + t('dispatch.seat') + '</b> · ' : ''}${sides[person.preference] ?? t('common.not_set')}${person.other ? ` <span class="seat-other">${t('dispatch.other_boat')}</span>` : ''}</small></td>`;
   }
 
-  function detail(boat) {
+  function detail(boat, compact = false) {
     const place = `${esc(practiceVenueLabel(boat.venue))} <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(boat.venue)}" target="_blank" rel="noopener noreferrer">${t('common.map')}</a>`;
     const head = `<h2>${esc(boat.name)}</h2><p class="boat-when"><strong>${dateLabel(boat.date)} ${boat.starts}–${boat.ends}</strong><br>${place}</p>`;
     if (boat.status === 'cancelled') return head + '<p class="boat-cancelled">' + t('dispatch.practice_cancelled_boats_lineup_no_longer') + '</p>';
@@ -34,13 +34,13 @@ window.rpBoats = (() => {
     return `${head}<p class="boat-mine">${t('dispatch.position_roles', { roles: boat.roles.map(role).join(punct.list) })}</p>
 ${boat.kind || boat.training ? `<p>${[boat.kind, boat.training].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
 <dl class="boat-staff">${boat.gather_at ? `<div><dt>${t('dispatch.gather')}</dt><dd>${esc(boat.gather_at)}</dd></div>` : ''}${boat.warmup_at || boat.warmup ? `<div><dt>${t('dispatch.warm_up')}</dt><dd>${esc(boat.warmup_at ?? '')}${boat.warmup ? ` <small>${esc(boat.warmup)}</small>` : ''}</dd></div>` : ''}<div${boat.roles.includes('coach') ? ' data-mine' : ''}><dt>${t('common.coach')}</dt><dd>${esc(boat.coach || t('common.not_assigned_2'))}</dd></div><div${boat.roles.includes('helm') ? ' data-mine' : ''}><dt>${t('common.steerer')}</dt><dd>${boat.helm ? esc(boat.helm) + ` <small>${kg(boat.helm_weight)}</small>` : t('common.not_assigned_2')}</dd></div></dl>
-<div class="boat-plan"><i aria-hidden="true"></i><i aria-hidden="true"></i><table class="boat-table"><thead><tr><th scope="col">${t('common.left')}</th><th scope="col">${t('dispatch.row')}</th><th scope="col">${t('common.right')}</th></tr></thead><tbody>${Array.from({ length: boat.rows }, (_, index) => `<tr>${seat(boat, 'L', index + 1)}<th scope="row">${index + 1}</th>${seat(boat, 'R', index + 1)}</tr>`).join('')}</tbody></table></div>
+${compact ? `<details class="member-optional home-boat-seats"><summary>${t('home.view_seats')}</summary>` : ''}<div class="boat-plan"><i aria-hidden="true"></i><i aria-hidden="true"></i><table class="boat-table"><thead><tr><th scope="col">${t('common.left')}</th><th scope="col">${t('dispatch.row')}</th><th scope="col">${t('common.right')}</th></tr></thead><tbody>${Array.from({ length: boat.rows }, (_, index) => `<tr>${seat(boat, 'L', index + 1)}<th scope="row">${index + 1}</th>${seat(boat, 'R', index + 1)}</tr>`).join('')}</tbody></table></div>
 ${boat.seats.some(item => item.other) ? `<p class="boat-legend"><span class="seat-other">${t('dispatch.other_boat')}</span> ${t('dispatch.other_boat_legend')}</p>` : ''}
 <dl class="boat-weights"><div><dt>${t('dispatch.left_side')}</dt><dd>${left} kg</dd></div><div><dt>${t('dispatch.right_side')}</dt><dd>${right} kg</dd></div><div><dt>${t('dispatch.difference')}</dt><dd>${Math.abs(difference)} kg</dd><dd class="boat-hint">${difference ? (difference > 0 ? t('dispatch.left_heavier') : t('dispatch.right_heavier')) : t('dispatch.balanced')}</dd></div><div><dt>${missing || helmMissing ? t('dispatch.known_total') : t('dispatch.total_2')}</dt><dd>${total} kg</dd>${boat.helm && !helmMissing ? '<dd class="boat-hint">' + t('dispatch.with_steerer') + '</dd>' : ''}</div></dl>
-<p><small>${missing ? t('dispatch.missing_person_has_no_weight_arent_2', { missing }) : ''}${t('dispatch.weights_from_when_lineup_was_published')}</small></p>`;
+<p><small>${missing ? t('dispatch.missing_person_has_no_weight_arent_2', { missing }) : ''}${t('dispatch.weights_from_when_lineup_was_published')}</small></p>${compact ? '</details>' : ''}`;
   }
 
-  function mount(root, { date = null, days = 100, history = true } = {}) {
+  function mount(root, { date = null, days = 100, history = true, compact = false } = {}) {
     const wanted = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && !Number.isNaN(Date.parse(date)) ? date : null;
     let past = Boolean(wanted && wanted < today());
     let boats = null;
@@ -75,7 +75,7 @@ ${boat.seats.some(item => item.other) ? `<p class="boat-legend"><span class="sea
       const missing = wanted && !boats.some(boat => boat.date === wanted);
       const tabs = boats.length > 1 ? `<div class="boat-tabs" role="group" aria-label="${t('dispatch.choose_boat')}">${boats.map((boat, index) => `<button type="button" class="subtle" data-boats-open="${index}" aria-pressed="${index === selected}"><strong>${dateLabel(boat.date)} ${boat.starts}</strong><span>${esc(boat.name)}${boat.status === 'cancelled' ? t('common.cancelled_2') : ''}</span></button>`).join('')}</div>` : '';
       root.innerHTML = `${missing ? `<p>${t('dispatch.no_published_boats_for_on_wanted', { wanted: dateLabel(wanted) })}</p>` : ''}${tabs}
-${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected])}</article>` : `<section class="admin-card"><p>${past ? t('dispatch.no_boats_for_in_last_100') : days < 30 ? t('dispatch.no_published_boats_for_in_next', { days }) : t('dispatch.no_published_boats_for_right_now')}</p>${linked ? '' : '<p>' + t('common.link_member_record_first') + '</p>'}</section>`}
+${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected], compact)}</article>` : `<section class="admin-card"><p>${past ? t('dispatch.no_boats_for_in_last_100') : days < 30 ? t('dispatch.no_published_boats_for_in_next', { days }) : t('dispatch.no_published_boats_for_right_now')}</p>${linked ? '' : '<p>' + t('common.link_member_record_first') + '</p>'}</section>`}
 ${history ? `<div class="admin-actions"><button type="button" class="subtle" data-boats-past>${past ? t('dispatch.back_upcoming_boats') : t('dispatch.see_past_boats')}</button></div>` : ''}`;
     }
 

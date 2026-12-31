@@ -75,7 +75,14 @@ ${member ? `${member.active ? '' : '<p class="home-inactive">' + t('home.member_
   // 置頂在前的五則；一則一行，點開是小視窗。其餘與已結束的在 /notices。
   const noticeRow = (item, index) => `<li><button type="button" class="home-notice-row" data-home-notice="${index}" aria-haspopup="dialog">${item.pinned ? `<span class="home-notice-pin">${t('common.pinned')}</span>` : ''}<strong>${esc(window.rpTranslation.title(item))}</strong><small>${dateLabel(item.publish_date)}</small></button></li>`;
   function events({ activities, dues, member }) {
-    const cards = [...(dues ?? []).map(dueCard), ...(activities?.items ?? []).map(item => activityCard(item, member))].slice(0, cardLimit);
+    const payments = (dues ?? []).slice(0, cardLimit);
+    const upcoming = (activities?.items ?? []).slice(0, cardLimit);
+    // 待繳和待報名交錯；兩類都有時，第一屏就看得到，不讓大量待繳擠掉活動。
+    const cards = [];
+    for (let i = 0; cards.length < cardLimit && (i < payments.length || i < upcoming.length); i++) {
+      if (payments[i]) cards.push(dueCard(payments[i]));
+      if (upcoming[i] && cards.length < cardLimit) cards.push(activityCard(upcoming[i], member));
+    }
     const pages = Math.ceil(cards.length / 2);
     const link = activities ? `<a href="/activities">${t('home.all_activities_total', { total: activities.total })}</a>` : '';
     return head(t('home.activities_payments'), link) + (cards.length ? `<ul class="home-news" tabindex="0" aria-label="${t('home.activities_payments_swipe_left_right')}">${cards.join('')}</ul>
@@ -109,7 +116,7 @@ ${card('boats', head(t('home.weeks_boats'), '<a href="/dispatch">' + t('home.all
     })();
     void weather(root, data.next_practice);
     // 元件各自載入，單一元件失敗不影響其他區塊。
-    void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false });
+    void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, history: false, compact: true });
     void window.rpCalendar?.mount(root.querySelector('[data-home-calendar]'));
     void window.rpAttendance?.mount(root.querySelector('[data-home-attendance]'), { compact: true });
     // 練習意願待辦：直接在首頁用月曆的小視窗逐日填；月曆還沒載入時照常前往練習意願頁。掛在 root，才會早於全站的換頁提示。

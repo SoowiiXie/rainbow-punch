@@ -568,3 +568,6 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 
 /* 隊員清單：分組與歷史分頁 */
 .training-month{font-size:.95rem;color:var(--muted);margin:.8rem 0 .35rem}.training-group>summary,.activity-group>summary{overflow-wrap:anywhere}.member-page-controls{align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap}.member-page-controls span{font-size:.9rem;color:var(--muted)}
+
+/* 首頁專用：座位表收合，出席率保留原資訊但縮減卡片高度。 */
+.home-boat-seats>summary{border-top:1px solid var(--line);margin-top:.65rem}.home-ready .attendance-compact{padding:.65rem .8rem}.home-ready .attendance-compact .live-rate{gap:.65rem}.home-ready .attendance-compact .live-rate svg{width:3.3rem;height:3.3rem}.home-ready .attendance-compact .live-value strong{font-size:1.6rem}
