@@ -1,5 +1,5 @@
 // 活動管理：一般活動（activity）與賽事（race 或單場賽務）共用入口，伺服器依權限只回傳可管理的活動。
-const activityState = { list: null, detail: null, query: '', filter: 'joined', order: null, openGroups: new Set() };
+const activityState = { list: null, detail: null, query: '', filter: 'joined', order: null, openGroups: new Set(['active']), openItems: new Set() };
 const resetActivityView = () => Object.assign(activityState, { list: null, detail: null, query: '', filter: 'joined', order: null });
 const activityStatuses = { draft: t('common.draft'), published: t('common.published'), cancelled: t('common.cancelled') };
 const activityNotifyBox = '<label class="check"><input type="checkbox" name="notify" checked>' + t('common.notify_members_in_app_enabled_push') + '</label>';
@@ -48,7 +48,7 @@ function groupAdminActivities(activities, now = new Date().toISOString()) {
   return groups;
 }
 
-function renderAdminActivityGroups(activities, openGroups, now) {
+function renderAdminActivityGroups(activities, openGroups = activityState.openGroups, now, openItems = activityState.openItems) {
   const groups = groupAdminActivities(activities, now);
   const headings = {
     draft: t('activities.admin_group_draft', { count: groups.draft.length }),
@@ -56,9 +56,17 @@ function renderAdminActivityGroups(activities, openGroups, now) {
     closed: t('activities.admin_group_closed', { count: groups.closed.length }),
     cancelled: t('activities.admin_group_cancelled', { count: groups.cancelled.length }),
   };
-  return Object.entries(groups).filter(([, items]) => items.length).map(([group, items]) => `<details class="member-optional" data-activity-group="${group}" ${openGroups.has(group) ? 'open' : ''}><summary>${headings[group]}</summary><ul class="admin-list">${items.map(item => `<li><strong>${esc(item.title)}</strong> <span class="admin-tag">${activityStatuses[item.status]}</span>${item.kind === 'race' ? ' <span class="admin-tag">' + t('common.race') + '</span>' : ''}${item.collect ? ' <span class="admin-tag">' + t('activities.order_type') + '</span>' : ''}${item.category ? ` <span class="admin-tag">${esc(item.category)}</span>` : ''}
-<p>${[activityWhenText(item), item.venue && esc(practiceVenueLabel(item.venue)), item.registration_closes_at && t('activities.closes_registration_closes_at', { registration_closes_at: momentText(item.registration_closes_at) }), item.modification_closes_at && item.modification_closes_at !== item.registration_closes_at && t('activities.change_deadline') + punct.colon + momentText(item.modification_closes_at), item.collect ? t('activities.order_people_count', { count: item.joined_count }) : t('activities.joined_count_registered', { joined_count: item.joined_count })].filter(Boolean).join(' · ')}</p>
-<div class="admin-actions"><button type="button" class="subtle" data-action="activity-open" data-id="${item.id}">${t('activities.manage')}</button></div></li>`).join('')}</ul></details>`).join('');
+  return Object.entries(groups).filter(([, items]) => items.length).map(([group, items]) => `<details class="member-optional" data-activity-group="${group}" ${openGroups.has(group) ? 'open' : ''}><summary>${headings[group]}</summary><ul class="admin-list activity-admin-list">${items.map(item => adminActivityListItem(item, openItems.has(item.id))).join('')}</ul></details>`).join('');
+}
+
+function adminActivityListItem(item, open) {
+  const when = [activityWhenText(item), item.venue && esc(practiceVenueLabel(item.venue))].filter(Boolean).join(' · ');
+  const deadlines = [item.registration_closes_at && t('activities.closes_registration_closes_at', { registration_closes_at: momentText(item.registration_closes_at) }), item.modification_closes_at && item.modification_closes_at !== item.registration_closes_at && t('activities.change_deadline') + punct.colon + momentText(item.modification_closes_at)].filter(Boolean);
+  return `<li><details class="member-optional" data-activity-item="${esc(item.id)}" ${open ? 'open' : ''}><summary>${esc(item.title)}</summary><div class="activity-admin-info">
+<div class="activity-admin-tags"><span class="admin-tag">${activityStatuses[item.status]}</span>${item.kind === 'race' ? '<span class="admin-tag">' + t('common.race') + '</span>' : ''}${item.collect ? '<span class="admin-tag">' + t('activities.order_type') + '</span>' : ''}${item.category ? `<span class="admin-tag">${esc(item.category)}</span>` : ''}</div>
+${when ? `<p>${when}</p>` : ''}${deadlines.map(text => `<p>${text}</p>`).join('')}
+<div class="admin-actions"><span>${item.collect ? t('activities.order_people_count', { count: item.joined_count }) : t('activities.joined_count_registered', { joined_count: item.joined_count })}</span><button type="button" class="subtle" data-action="activity-open" data-id="${esc(item.id)}">${t('activities.manage')}</button></div>
+</div></details></li>`;
 }
 
 async function showActivities() {
@@ -68,13 +76,15 @@ async function showActivities() {
   if (!panel.isConnected || session.tab !== 'activities') return;
   activityState.list = list;
   panel.innerHTML = `${can('activity', 'race') ? `<section class="admin-card">${adminAdd(t('common.add_activity'), `<p>${t('activities.create_draft_first_then_add_cover')}</p>${activityForm(null, list.categories, list.unlinked_races)}`)}</section>` : ''}
-<section class="admin-card"><h2>${t('common.activity')}</h2>${list.activities.length ? renderAdminActivityGroups(list.activities, activityState.openGroups) : '<p>' + t('activities.there_no_activities_manage') + '</p>'}</section>
+<section class="admin-card"><h2>${t('common.activity')}</h2>${list.activities.length ? renderAdminActivityGroups(list.activities) : '<p>' + t('activities.there_no_activities_manage') + '</p>'}</section>
 ${can('activity') ? categoryCard('activities', list.categories, t('activities.categories_for_display_only_dont_affect')) : ''}`;
-  // 回到清單時保留本次操作已展開的分組；重新載入頁面則全部收合。
-  for (const details of panel.querySelectorAll('[data-activity-group]')) details.addEventListener('toggle', () => {
-    const group = details.dataset.activityGroup;
-    if (details.open) activityState.openGroups.add(group);
-    else activityState.openGroups.delete(group);
+  // 初次只展開進行中；本次操作展開的分組與活動在返回清單時保留。
+  for (const details of panel.querySelectorAll('[data-activity-group], [data-activity-item]')) details.addEventListener('toggle', event => {
+    if (event.target !== details) return;
+    const key = details.dataset.activityGroup ?? details.dataset.activityItem;
+    const opened = details.dataset.activityGroup ? activityState.openGroups : activityState.openItems;
+    if (details.open) opened.add(key);
+    else opened.delete(key);
   });
 }
 

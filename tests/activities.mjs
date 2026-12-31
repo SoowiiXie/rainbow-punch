@@ -387,13 +387,17 @@ assert.match(JSON.stringify(await mcp('content_manage', { kind: 'notice', action
   vm.runInContext(browserI18n() + '\nconst dateText = i18nDate, momentText = i18nMoment;\n' + readFileSync(new URL('modules/activities/admin.js', root), 'utf8'), context);
   const ids = vm.runInContext('JSON.stringify(Object.fromEntries(Object.entries(groupAdminActivities(fixtures, now)).map(([group, items]) => [group, items.map(item => item.id)])))', context);
   assert.deepEqual(JSON.parse(ids), { draft: ['draft-new', 'draft-old'], active: ['modification-open', 'order', 'not-open', 'later'], closed: ['closed', 'history-old'], cancelled: ['cancelled-new', 'cancelled-old'] });
-  const html = vm.runInContext('renderAdminActivityGroups(fixtures, new Set(), now)', context);
-  assert.equal((html.match(/<details /g) ?? []).length, 4);
-  assert.doesNotMatch(html, /<details[^>]*\bopen\b/, '初次開啟各區皆收合');
+  const html = vm.runInContext('renderAdminActivityGroups(fixtures, undefined, now)', context);
+  assert.equal((html.match(/data-activity-group=/g) ?? []).length, 4);
+  assert.match(html, /data-activity-group="active" open/, '初次只展開進行中');
+  assert.equal((html.match(/<details[^>]*\sopen(?=[\s>])/g) ?? []).length, 1);
+  assert.equal((html.match(/data-activity-item=/g) ?? []).length, fixtures.length);
+  for (const item of fixtures) assert.ok(html.includes(`data-activity-item="${item.id}" ><summary>${item.title}</summary>`), '活動預設收合且標題只有名稱');
   assert.equal((html.match(/data-action="activity-open"/g) ?? []).length, fixtures.length, '所有可管理活動仍有原有管理入口');
-  const expanded = vm.runInContext("renderAdminActivityGroups(fixtures, new Set(['active']), now)", context);
-  assert.match(expanded, /data-activity-group="active" open/);
-  assert.equal((expanded.match(/<details[^>]*\bopen\b/g) ?? []).length, 1, '返回清單時可還原指定區塊');
+  const expanded = vm.runInContext("renderAdminActivityGroups(fixtures, new Set(['active', 'draft']), now, new Set(['order']))", context);
+  assert.match(expanded, /data-activity-group="draft" open/);
+  assert.match(expanded, /data-activity-item="order" open/);
+  assert.equal((expanded.match(/<details[^>]*\sopen(?=[\s>])/g) ?? []).length, 3, '返回清單時可還原分組與活動的展開狀態');
 }
 
 // ---- 頁面與稽核 ----
