@@ -64,6 +64,12 @@
 - `drizzle/`（migration）、`.github/`、`AGENTS.md`、`docs/module-*.md`、`wrangler.jsonc` 及 `scripts/`（`source-manifest.json` 除外）由站主或站主授權的 AI 修改；功能負責人可設計 SQL、提出需求或回報問題。migration 的下一筆編號是 `drizzle/` 最大編號加一，不補空號、不重新編號。
 - 以上是協作約定，不是 GitHub 的強制權限；`.github/CODEOWNERS` 只是負責人提示。
 
+## 版本發布（GitHub Release）
+
+- 站主要求「壓版號」時，先同步最新目標分支，核對既有 Tag、實際變更及部署結果；依專案慣例更新根目錄 README（中、英文）、交接文件版本與必要說明，推送並確認測試及部署。公開展示／UAT 的版本以實際發布版本為準，不隨正式站版號直接更改。
+- **預設由站主親自發布 Release**。AI 準備版本 Tag（如 `v3.4.0`）、目標提交、標題及發布說明，提供可直接點開、已正確 URL 編碼的 GitHub Release 預填連結（`https://github.com/SoowiiXie/rainbow-punch/releases/new?tag=...&target=...&title=...&body=...`）。不要求站主再手動複製整份內容，不因工具無法建立 Tag 而停止準備；不自行開瀏覽器、建立 Tag 或發布 Release，除非站主當次明確授權。若預填有平台限制，說明原因並提供最省事的替代方式。
+- 已發布的 Tag 與 Release 不自行移動、覆寫或重新發布。單純補正文件不額外壓版；一般 commit、push 及正式站自動部署仍照「提交與部署」執行。
+
 ## 完成後
 
 - 功能的行為、資料或接手位置變了，寫進該模組的 README。
