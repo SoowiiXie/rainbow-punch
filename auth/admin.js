@@ -15,10 +15,21 @@ ${editing ? `<label class="check"><input type="checkbox" name="active" ${account
 ${editing ? '<button type="button" class="subtle" data-action="clear-account">' + t('common.cancel_editing') + '</button>' : ''}</div></form>`;
 }
 
+// 主檔可能來自尚未註冊的隊員或舊資料；缺一項時只顯示另一項。
+function accountMemberName(member) {
+  const nickname = (member?.nickname ?? '').trim();
+  const name = (member?.name ?? '').trim();
+  return nickname && name && nickname !== name ? raceMemberName({ nickname, name }) : nickname || name;
+}
+
 function accountRow(a) {
+  const memberName = accountMemberName(a.member);
+  const title = a.position || memberName || a.username;
+  const meta = [a.position && memberName, roleName(a.role), !a.active && t('common.inactive_2'),
+    a.mustChange && a.active && t('auth.must_change_password'), !a.member && t('auth.not_linked')].filter(Boolean);
   const access = a.role === 'super' ? t('auth.all_permissions') : a.role === 'member' ? '' : a.permissions.map(code => permissionLabels[code]).join(punct.list) || t('auth.no_permissions_assigned');
-  return `<li><details class="admin-fold-row" ${adminFoldAttrs('account:' + a.id)}><summary><strong>${esc(accountTitle(a))}</strong><span class="admin-fold-meta">${esc(a.username)} · ${roleName(a.role)}${a.active ? '' : ' · ' + t('common.inactive_2')}${a.mustChange && a.active ? ' · ' + t('auth.must_change_password') : ''}${!a.member ? ' · ' + t('auth.not_linked') : ''}</span></summary><div class="admin-fold-body">${access ? `<p>${t('auth.permissions_access', { access: esc(access) })}</p>` : ''}
-<p>${t('auth.member_record')}${a.member ? '#' + formatSerial(a.member.serial_no) + ' ' + esc(a.member.nickname) : t('auth.not_linked')}</p>${a.line ? lineIdentityRow(a.line, t('common.line_linked')) : ''}
+  return `<li><details class="admin-fold-row" ${adminFoldAttrs('account:' + a.id)}><summary><strong>${esc(title)}</strong><span class="admin-fold-meta">${meta.map(esc).join(' · ')}</span></summary><div class="admin-fold-body"><p>${t('common.username')}${punct.colon}${esc(a.username)}</p>${access ? `<p>${t('auth.permissions_access', { access: esc(access) })}</p>` : ''}
+<p>${t('auth.member_record')}${a.member ? '#' + formatSerial(a.member.serial_no) + ' ' + esc(memberName) : t('auth.not_linked')}</p>${a.line ? lineIdentityRow(a.line, t('common.line_linked')) : ''}
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-account" data-id="${a.id}">${t('auth.edit_permissions')}</button>
 ${a.id === session.account.id ? '' : `<button type="button" class="subtle" data-action="reset" data-id="${a.id}">${t('common.reset_password')}</button>`}
 ${a.member ? a.role === 'member' ? '' : `<button type="button" class="subtle" data-action="account-member-unlink" data-id="${a.id}">${t('auth.unlink_member_record')}</button>`
@@ -29,7 +40,7 @@ ${a.line ? `<button type="button" class="subtle" data-action="account-line-unlin
 function filterAccounts(accounts, query) {
   const keyword = String(query ?? '').trim().toLowerCase();
   const serial = keyword.replace(/^#/, '');
-  return accounts.filter(a => !keyword || [a.username, a.position, a.member?.nickname, a.line?.name].some(value => (value ?? '').toLowerCase().includes(keyword)) ||
+  return accounts.filter(a => !keyword || [a.username, a.position, a.member?.nickname, a.member?.name, a.line?.name].some(value => (value ?? '').toLowerCase().includes(keyword)) ||
     (/^\d+$/.test(serial) && Number(serial) === a.member?.serial_no));
 }
 

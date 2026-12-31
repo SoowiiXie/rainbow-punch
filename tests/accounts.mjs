@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import vm from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import { seedSql, cleanupSql, passwordHashOf, syntheticId } from '../scripts/synthetic/members.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -115,6 +117,56 @@ assert.equal((await call('/api/admin/accounts', { cookie: owner, body: { usernam
 const created = await (await call('/api/admin/accounts', { cookie: owner, body: { username: 'new-admin', position: '合成', role: 'admin', password: 'abcd1234' } })).json();
 assert.equal((await call('/api/admin/accounts/' + created.id, { cookie: owner, method: 'PATCH', body: { role: 'member' } })).status, 400, '幹部不可改為 member');
 assert.equal(db.prepare('SELECT role FROM accounts WHERE id=?').get(created.id).role, 'admin');
+
+// 超管清單顯示連結主檔的暱稱與姓名；未連結的帳號仍可管理。
+const accountList = async () => (await (await call('/api/admin/accounts', { cookie: owner })).json()).accounts;
+const linked = (await accountList()).find(a => a.id === me.id);
+const record = db.prepare('SELECT nickname,name FROM dispatch_members WHERE id=?').get(me.memberId);
+assert.equal(linked.member.nickname, record.nickname);
+assert.equal(linked.member.name, record.name);
+assert.equal((await accountList()).find(a => a.id === created.id).member, null);
+assert.equal((await call('/api/admin/accounts', { cookie: changedStaff })).status, 403);
+
+// 用實際建置的管理介面檢查摘要、展開詳情和搜尋；不同語系均使用既有標點。
+const adminSource = await (await call('/admin.js')).text();
+for (const lang of ['zh-TW', 'en', 'ja', 'th', 'ko']) {
+  const panel = {};
+  const context = vm.createContext({ document: { querySelector: () => panel, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
+    window: { addEventListener() {} }, location: { search: '?admin=accounts' }, URLSearchParams, Intl });
+  vm.runInContext(browserI18n(lang), context);
+  vm.runInContext(adminSource.slice(0, adminSource.indexOf("app.addEventListener('submit'")), context);
+  vm.runInContext("session.account = { id: 'owner', role:'super' }", context);
+  const base = { ...linked, position: '公關', role: 'admin', permissions: [], active: true, mustChange: false };
+  const render = changes => {
+    context.fixture = { ...base, ...changes };
+    return vm.runInContext('accountRow(fixture)', context);
+  };
+  const summary = html => html.match(/<summary>(.*?)<\/summary>/s)[1];
+  const full = render({ member: { serial_no: 1, nickname: '暱稱甲', name: '姓名甲' } });
+  assert.match(summary(full), /公關.*暱稱甲.*姓名甲/, lang);
+  assert.ok(!summary(full).includes(base.username), lang);
+  assert.ok(full.split('</summary>')[1].includes(base.username), lang);
+  assert.match(full, /data-action="edit-account"/);
+  assert.match(full, /data-action="reset"/);
+  assert.match(summary(render({ member: { nickname: '暱稱甲', name: '姓名乙' } })), /公關.*暱稱甲.*姓名乙/);
+  for (const member of [{ nickname: '單名', name: '' }, { nickname: '', name: '單名' }, { nickname: '單名', name: '單名' }]) {
+    const short = summary(render({ member }));
+    assert.equal(short.match(/單名/g)?.length, 1, lang);
+    assert.ok(!short.includes(base.username), lang);
+  }
+  assert.match(summary(render({ position: '', member: { nickname: '暱稱甲', name: '姓名甲' } })), /暱稱甲.*姓名甲/);
+  assert.match(render({ member: null }), /data-action="account-member"/);
+  assert.ok(summary(render({ member: null })).includes(vm.runInContext("t('auth.not_linked')", context)));
+  assert.ok(summary(render({ position: '', member: null })).includes(base.username));
+  assert.ok(summary(render({ active: false })).includes(vm.runInContext("t('common.inactive_2')", context)));
+  assert.ok(summary(render({ mustChange: true })).includes(vm.runInContext("t('auth.must_change_password')", context)));
+  assert.match(summary(render({ member: { nickname: '<暱稱>', name: '姓名&' } })), /&lt;暱稱&gt;.*姓名&amp;/);
+  context.fixture = { ...base, member: { nickname: '暱稱甲', name: '另一姓名', serial_no: 1 } };
+  for (const keyword of ['另一姓名', '暱稱甲', '#001', base.username]) {
+    context.keyword = keyword;
+    assert.equal(vm.runInContext('filterAccounts([fixture], keyword).length', context), 1);
+  }
+}
 
 // 約束：一隊員一帳號、外鍵、角色值、職務複合主鍵。
 assert.throws(() => db.prepare("UPDATE accounts SET member_id=? WHERE id='old-super'").run(syntheticId('member', 1)), /UNIQUE/);

@@ -30,7 +30,7 @@ async function manageAccounts(db, method, id, reset, account, body) {
     const rows = await sql(db, 'SELECT ' + accountFields.split(',').map(key => 'accounts.' + key).join(',') + ',' + accountRoleCodes('accounts.id') + ',l.account_id AS line_bound,l.line_name,l.line_picture,m.serial_no,m.nickname,m.name AS member_name FROM accounts LEFT JOIN account_line_logins l ON l.account_id=accounts.id LEFT JOIN dispatch_members m ON m.id=accounts.member_id ORDER BY accounts.active DESC, CASE accounts.role WHEN \'super\' THEN 0 WHEN \'admin\' THEN 1 ELSE 2 END, accounts.username').all();
     return json({ accounts: rows.results.map(row => ({ ...accountView(row),
       line: row.line_bound ? { name: row.line_name, picture: row.line_picture } : null,
-      member: row.member_id ? { serial_no: row.serial_no, nickname: row.nickname || row.member_name } : null })) });
+      member: row.member_id ? { serial_no: row.serial_no, nickname: row.nickname || row.member_name, name: row.member_name } : null })) });
   }
   const actor = actorBindings(account);
   if (!id && method === 'POST') {
