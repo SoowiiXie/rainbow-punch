@@ -148,6 +148,18 @@ for (const lang of ['zh-TW', 'en', 'ja', 'th', 'ko']) {
   assert.ok(full.split('</summary>')[1].includes(base.username), lang);
   assert.match(full, /data-action="edit-account"/);
   assert.match(full, /data-action="reset"/);
+  for (const role of ['admin', 'super', 'member']) {
+    const html = render({ role, position: role === 'member' ? '模擬隊員' : '公關', member: { nickname: '暱稱甲', name: '姓名甲' } });
+    const label = vm.runInContext(`roleName('${role}')`, context);
+    assert.ok(!summary(html).includes(label), lang);
+    assert.ok(html.split('</summary>')[1].includes(label), lang);
+    if (role === 'member') {
+      assert.doesNotMatch(summary(html), /模擬隊員|admin-fold-meta/);
+      assert.match(summary(html), /暱稱甲.*姓名甲/);
+    }
+  }
+  assert.doesNotMatch(summary(render({ role: 'member', position: '隊員' })), /<strong>隊員<\/strong>/);
+
   assert.match(summary(render({ member: { nickname: '暱稱甲', name: '姓名乙' } })), /公關.*暱稱甲.*姓名乙/);
   for (const member of [{ nickname: '單名', name: '' }, { nickname: '', name: '單名' }, { nickname: '單名', name: '單名' }]) {
     const short = summary(render({ member }));

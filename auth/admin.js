@@ -24,11 +24,12 @@ function accountMemberName(member) {
 
 function accountRow(a) {
   const memberName = accountMemberName(a.member);
-  const title = a.position || memberName || a.username;
-  const meta = [a.position && memberName, roleName(a.role), !a.active && t('common.inactive_2'),
+  const position = a.role === 'member' ? '' : a.position;
+  const title = position || memberName || a.username;
+  const meta = [position && memberName, !a.active && t('common.inactive_2'),
     a.mustChange && a.active && t('auth.must_change_password'), !a.member && t('auth.not_linked')].filter(Boolean);
   const access = a.role === 'super' ? t('auth.all_permissions') : a.role === 'member' ? '' : a.permissions.map(code => permissionLabels[code]).join(punct.list) || t('auth.no_permissions_assigned');
-  return `<li><details class="admin-fold-row" ${adminFoldAttrs('account:' + a.id)}><summary><strong>${esc(title)}</strong><span class="admin-fold-meta">${meta.map(esc).join(' · ')}</span></summary><div class="admin-fold-body"><p>${t('common.username')}${punct.colon}${esc(a.username)}</p>${access ? `<p>${t('auth.permissions_access', { access: esc(access) })}</p>` : ''}
+  return `<li><details class="admin-fold-row" ${adminFoldAttrs('account:' + a.id)}><summary><strong>${esc(title)}</strong>${meta.length ? `<span class="admin-fold-meta">${meta.map(esc).join(' · ')}</span>` : ''}</summary><div class="admin-fold-body"><p>${t('common.username')}${punct.colon}${esc(a.username)}</p><p>${t('auth.account_level')}${punct.colon}${esc(roleName(a.role))}</p>${access ? `<p>${t('auth.permissions_access', { access: esc(access) })}</p>` : ''}
 <p>${t('auth.member_record')}${a.member ? '#' + formatSerial(a.member.serial_no) + ' ' + esc(memberName) : t('auth.not_linked')}</p>${a.line ? lineIdentityRow(a.line, t('common.line_linked')) : ''}
 <div class="admin-actions"><button type="button" class="subtle" data-action="edit-account" data-id="${a.id}">${t('auth.edit_permissions')}</button>
 ${a.id === session.account.id ? '' : `<button type="button" class="subtle" data-action="reset" data-id="${a.id}">${t('common.reset_password')}</button>`}
