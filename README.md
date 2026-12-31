@@ -6,19 +6,19 @@
 
 台灣性別友善龍舟隊「彩虹重擊」的隊務管理網站。
 
-**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.3（包含 3.3）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
+**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.3.1（包含 3.3.1）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
 
-![三個手機畫面：隊員首頁、船次與左右重量、連接 AI 頁（英文介面）](docs/images/readme-screens.webp)
+![三個手機畫面：隊員首頁、船次與左右重量、連接 AI 頁（繁中介面）](docs/images/readme-screens-zh-TW.webp)
 
-*英文介面，全部是合成資料。*
+*繁中介面，全部是合成資料（含示範氣象預報）。*
 
 **這是什麼**：一百多人的龍舟隊，由志工幹部管理。誰會來練習、誰坐哪裡、誰報名、誰繳費，以前靠試算表和群組訊息追；現在隊員用手機完成自己的事，幹部在同一個地方看。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
 
-**目前版本**：3.3，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
+**目前版本**：3.3.1，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
 
 ### 從哪裡進去
 
-- **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.3，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
+- **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.3.1，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
 - **[3.2 公開展示／UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)**：目前展示 3.2 主線功能的獨立合成資料站，可用隊員體驗帳號 `uatmember`／`RainbowUAT2027` 登入體驗隊員介面及正常隊員功能（共用登入密碼不可變更）。無公開幹部帳號，請勿輸入真實資料。
 - **[1.0 歷史展示站](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)**：任何人都能試，但這是舊的 1.0。展示帳號寫在登入頁；資料是合成的，所有訪客共用，請勿填寫真實資料。
 - **原始碼**：這個 Repository 就是最新版，舊版在 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases)。
@@ -39,17 +39,17 @@
 
 ### 版本與 AI 分工
 
-**1.0 到 3.3（包含 3.3）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
+**1.0 到 3.3.1（包含 3.3.1）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
 
 - **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)**（2026/12/22）：排船、賽事報名、繳費與 LINE Bot。**GPT 主導架構、排船與財務**，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與。
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、支援五種語言的介面與自動翻譯。**GPT 規劃**、Claude 開發。
 - **[2.1～2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)**（2026/12/25～27）：隊內小工具、開始可連接 AI。Claude、GPT、Muse、Grok、Copilot 協作。
 - **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)**（2026/12/27）：幹部可以用自己的 AI 操作隊務。**GPT 規劃**、Claude 開發，由 GPT 先前做的 ChatGPT 私人 MCP 改造而來。
-- **[3.1～3.3](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.3.0)**（2026/12/28～31）：手機排船、隊員標籤、深色模式、擴充 23 項 AI 工具的查詢能力與職權指南；早餐依碼頭篩選、全隊及個人里程、公告與活動預設翻譯及常用碼頭多語顯示，並建立 3.X 公開展示／隔離 UAT；新增迷阿論命與 Ginder 自願合盤、友好店家及行政 AI 管理，改善配對通知及深色模式切換。Claude、GPT 協作。
+- **[3.1～3.3.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.3.1)**（2026/12/28～31）：手機排船、隊員標籤、深色模式、擴充 23 項 AI 工具的查詢能力與職權指南；早餐依碼頭篩選、全隊及個人里程、公告與活動預設翻譯及常用碼頭多語顯示，並建立 3.X 公開展示／隔離 UAT；新增迷阿論命與 Ginder 自願合盤、友好店家及行政 AI 管理，改善配對通知及深色模式切換；3.3.1 更新中文版 README 的實際繁中介面截圖。Claude、GPT 協作。
 
 ### 資訊組分工
 
-3.3 之後由資訊組分工維護，細節見[功能分工](docs/module-ownership.md)。
+3.3.1 之後由資訊組分工維護，細節見[功能分工](docs/module-ownership.md)。
 
 - **阿水** [@SoowiiXie](https://github.com/SoowiiXie)：站主、架構、帳號、隊員、LINE、通知
 - **Tom** [@chunyaocheng](https://github.com/chunyaocheng)：財務
@@ -101,7 +101,7 @@ npm run build && npm test
 
 The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
-**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.3 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
+**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.3.1 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
 
 ![Three phone screens in English: a member's overview, a boat lineup with left and right weights, and the page for connecting an AI assistant](docs/images/readme-screens.webp)
 
@@ -111,11 +111,11 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
 **The app.** Members handle their own part on their phones, and volunteer officers see everything in one place. Officers can also connect their own AI assistant and run team tasks by chatting.
 
-**Status.** Version 3.3; the live site still runs mostly on synthetic data. The team beta is planned for January 2027.
+**Status.** Version 3.3.1; the live site still runs mostly on synthetic data. The team beta is planned for January 2027.
 
 ### Try it
 
-- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.3, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
+- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.3.1, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
 - **[3.2 public demo / UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)** – independent demo of version 3.2 with synthetic data. Sign in as `uatmember` / `RainbowUAT2027` to try the member area and its features (the shared login password cannot be changed). No public staff account; do not enter real information.
 - **[Historical 1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/central)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
 - **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
@@ -146,11 +146,11 @@ Soowii set the direction and made the final decisions. The AI tools' roles by ve
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)** (Dec 24, 2026) – rebuilt accounts and permissions; added practice, events, calendar and five languages. **GPT planned it** with Soowii; Claude developed it.
 - **[2.1 to 2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)** (Dec 25–27, 2026) – social features, rowing routes and the first AI connections. Claude, GPT, Muse, Grok and Copilot contributed.
 - **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. **GPT planned it** with Soowii; Claude developed it, building on the private ChatGPT connector that GPT had made earlier.
-- **[3.1–3.3](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.3.0)** (Dec 28–31, 2026) – easier mobile lineups, member tags, dark mode, expanded queries across 23 AI tools and role-based guidance, breakfast filtering by pier, team and personal rowing mileage, default announcement and event translation, multilingual pier labels, and the isolated public 3.X demo/UAT; added Astro Readings and opt-in Ginder compatibility, friendly shops with administrative AI management, clearer matching notifications, and improved dark-mode switching. Claude and GPT contributed.
+- **[3.1–3.3.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.3.1)** (Dec 28–31, 2026) – easier mobile lineups, member tags, dark mode, expanded queries across 23 AI tools and role-based guidance, breakfast filtering by pier, team and personal rowing mileage, default announcement and event translation, multilingual pier labels, and the isolated public 3.X demo/UAT; added Astro Readings and opt-in Ginder compatibility, friendly shops with administrative AI management, clearer matching notifications, and improved dark-mode switching; 3.3.1 updates the Chinese README with screenshots of the Traditional Chinese interface. Claude and GPT contributed.
 
 ### Who maintains it
 
-After 3.3, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [Alvin](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
+After 3.3.1, the team's tech group shares the work: [Soowii](https://github.com/SoowiiXie) (owner, architecture, accounts, LINE), [Tom](https://github.com/chunyaocheng) (payments), [Alvin](https://github.com/AlvinLiang0310) (practice, lineups, races) and [Kyle](https://github.com/kyletseng9681-alt) (announcements, events, front end).
 
 ### Development
 
