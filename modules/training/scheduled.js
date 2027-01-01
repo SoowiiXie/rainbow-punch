@@ -10,7 +10,7 @@ async function trainingScheduledNotices(db, window) {
   const opened = open.filter(day => day.opens_at && day.opens_at > day.auto_notify_from && scheduleDue(day.opens_at, window));
   for (const [key, days] of Map.groupBy(opened, day => day.season_id + ':' + day.opens_at)) {
     const closes = days.map(day => day.closes_at).sort()[0];
-    events.push({ due: days[0].opens_at, accounts: await activeMemberAccounts(db), type: 'practice.opening', title: '練習意願開放填寫',
+    events.push({ due: days[0].opens_at, summary: { name: days[0].season_name, practice_dates: days.map(day => day.practice_date) }, accounts: await activeMemberAccounts(db), type: 'practice.opening', title: '練習意願開放填寫',
       body: '「' + days[0].season_name + '」' + trainingDatesText(days) + '。最早於 ' + momentLabel(closes) + ' 截止。', url: '/training', key: 'practice.opening:' + key });
   }
   const reminded = open.filter(day => reminderApplies(day.closes_at, day.opens_at, day.auto_notify_from));
@@ -19,7 +19,7 @@ async function trainingScheduledNotices(db, window) {
     if (!due) continue;
     // 這些日期中還有任何一日未填寫或尚未確定的人。
     const accounts = await accountIds(sql(db, "SELECT a.id FROM accounts a JOIN dispatch_members m ON m.id=a.member_id WHERE a.active=1 AND m.active=1 AND EXISTS (SELECT 1 FROM json_each(?) e LEFT JOIN practice_intentions i ON i.practice_day_id=e.value AND i.member_id=m.id WHERE i.response IS NULL OR i.response='maybe')", JSON.stringify(days.map(day => day.id))));
-    events.push({ due, accounts, type: 'practice.closing', title: '練習意願即將截止', body: '「' + days[0].season_name + '」' + trainingDatesText(days) + '，' + momentLabel(days.map(day => day.closes_at).sort()[0]) + ' 截止。你還有日期未填寫或尚未確定。',
+    events.push({ due, summary: { name: days[0].season_name, practice_dates: days.map(day => day.practice_date) }, accounts, type: 'practice.closing', title: '練習意願即將截止', body: '「' + days[0].season_name + '」' + trainingDatesText(days) + '，' + momentLabel(days.map(day => day.closes_at).sort()[0]) + ' 截止。你還有日期未填寫或尚未確定。',
       url: '/training', key: 'practice.closing:' + key });
   }
   return events;

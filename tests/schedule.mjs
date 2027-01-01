@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { runInNewContext } from 'node:vm';
+import { browserI18n } from './i18n-context.mjs';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
 
 const RealDate = Date;
@@ -110,7 +112,7 @@ assert.deepEqual(published.map(([id, push, body]) => [names[Number(id.slice(-2))
 assert.deepEqual({ ...row("SELECT title,body,target_url FROM notifications WHERE type='practice.opening' LIMIT 1") }, { title: '練習意願開放填寫', body: '「春季」1/9（六）、1/10（日）、1/16（六）、1/17（日）等 8 日。最早於 1/6（三）23:59 截止。', target_url: '/training' });
 for (const time of ['20:15', '20:30', '22:45']) assert.deepEqual(await tick('2027-01-06T' + time), [], '重複掃描不重發');
 let run = (await call('owner', '/api/admin/schedule')).last_run;
-assert.deepEqual(run.sent.items, [{ type: 'practice.opening', count: 3 }]);
+assert.deepEqual(run.sent.items, [{ type: 'practice.opening', count: 3, summary: { name: '春季', practice_dates: ['2027-01-09', '2027-01-10', '2027-01-16', '2027-01-17', '2027-01-23', '2027-01-24', '2027-01-30', '2027-01-31'] } }]);
 assert.doesNotMatch(JSON.stringify(run), /m1|user-|暱稱/, '執行摘要不含個資');
 
 // ---- 截止前 24 小時：只提醒未填寫與尚未確定的人 ----
@@ -119,6 +121,7 @@ const answer = (member, date, response) => db.prepare("INSERT INTO practice_inte
 answer('m1', '2027-01-16', 'yes'); answer('m1', '2027-01-17', 'no'); answer('m2', '2027-01-16', 'yes'); answer('m2', '2027-01-17', 'maybe');
 assert.deepEqual(await tick('2027-01-12T23:58'), []);
 assert.deepEqual(await tick('2027-01-13T00:00'), ['three practice.closing', 'two practice.closing'], '六日同一截止時間合併');
+assert.deepEqual((await call('owner', '/api/admin/schedule')).last_run.sent.items, [{ type: 'practice.closing', count: 2, summary: { name: '春季', practice_dates: ['2027-01-16', '2027-01-17'] } }]);
 assert.match(row("SELECT body FROM notifications WHERE type='practice.closing'").body, /「春季」1\/16（六）、1\/17（日），1\/13（三）23:59 截止/);
 answer('m1', '2027-01-17', 'maybe');
 assert.deepEqual(await tick('2027-01-13T00:15'), ['one practice.closing'], '期間內改成尚未確定的人仍會收到一次');
@@ -195,6 +198,7 @@ await call('coach', activities + '/' + cancelled.id + '/status', 200, 'POST', { 
 const reply = (id, member, status) => db.prepare("INSERT INTO activity_registrations(activity_id,member_id,status,responded_at,updated_at) VALUES (?,?,?,'t','t')").run(id, member, status);
 assert.deepEqual(await tick('2027-04-02T11:59'), []);
 assert.deepEqual(await tick('2027-04-02T12:00'), ['one activity.opening', 'three activity.opening', 'two activity.opening'], '連結的賽事只通知一次');
+assert.deepEqual((await call('owner', '/api/admin/schedule')).last_run.sent.items, [{ type: 'activity.opening', count: 3, summary: { name: '合成盃' } }]);
 assert.deepEqual({ ...row("SELECT title,target_url FROM notifications WHERE type='activity.opening'") }, { title: '賽事開放報名', target_url: '/activities?id=' + race.id });
 assert.deepEqual(await tick('2027-04-02T12:15'), []);
 reply(race.id, 'm1', 'joined'); reply(race.id, 'm2', 'declined');
@@ -203,11 +207,13 @@ assert.deepEqual(await tick('2027-04-09T12:15'), []);
 // 報名期間短於 24 小時：開放通知即足夠。立即開放的活動由發布通知。
 at('2027-04-11T10:00');
 await activity('general', '快閃', '2027-04-12T12:00', '2027-04-13T06:00');
+await activity('general', '另一個快閃', '2027-04-12T12:00', '2027-04-13T06:00');
 mark = total();
 const instant = await activity('general', '立即', null, '2027-04-20T12:00');
 assert.equal(total() - mark, 3);
 assert.deepEqual(await tick('2027-04-11T10:15'), []);
-assert.deepEqual(await tick('2027-04-12T12:00'), ['one activity.opening', 'three activity.opening', 'two activity.opening']);
+assert.deepEqual(await tick('2027-04-12T12:00'), ['one activity.opening', 'one activity.opening', 'three activity.opening', 'three activity.opening', 'two activity.opening', 'two activity.opening']);
+assert.deepEqual((await call('owner', '/api/admin/schedule')).last_run.sent.items.map(item=>[item.summary.name,item.count]).sort(), [['另一個快閃',3],['快閃',3]].sort(), '同類型同時發送的事件分別記錄');
 assert.deepEqual(await tick('2027-04-12T12:15'), []);
 // 變更截止時間、個別關閉與重新開啟。
 at('2027-04-15T10:00');
@@ -226,11 +232,30 @@ await setMode('test');
 at('2027-04-23T10:00');
 await activity('general', '測試活動', '2027-04-24T12:00', '2027-04-28T12:00');
 assert.deepEqual(await tick('2027-04-24T12:00'), ['owner activity.opening']);
+assert.deepEqual((await call('owner', '/api/admin/schedule')).last_run.sent.items, [{ type: 'activity.opening', count: 1, summary: { name: '測試活動' }, test_expected: 3 }]);
 assert.deepEqual({ ...row("SELECT title,body FROM notifications WHERE account_id=? ORDER BY id DESC", uuid(6)) }, { title: '測試：活動開放報名', body: '（測試，正式啟用時會通知 3 人）「測試活動」 4/30（五），集合地點。4/28（三）12:00 報名截止。' });
 assert.deepEqual(await tick('2027-04-24T12:15'), []);
 assert.equal(published.length, 0);
 at('2027-04-24T12:20'); await setMode('on');
 assert.deepEqual(await tick('2027-04-24T12:30'), [], '由測試轉正式不會補發');
+assert.equal((await call('owner', '/api/admin/schedule')).last_run.sent.items[0].test_expected, 3, '歷史測試紀錄不隨當前模式改變');
+// 使用實際前端摘要函式，驗證舊紀錄與多項事件、測試人數及使用者文字跳脫。
+const scheduleUI = readFileSync(new URL('modules/notifications/admin.js', root), 'utf8');
+const format = runInNewContext(browserI18n() + scheduleUI + '\nconst dateText=i18nDate,momentText=i18nMoment; scheduleSentSummary;', {
+  esc: value=>String(value??'').replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]))
+});
+const when = utc('2027-04-24T12:00');
+const rendered = format({ at: when, items: [
+  { type: 'activity.opening', count: 74, summary: { name: '<新活動>' } },
+  { type: 'practice.closing', count: 3, summary: { name: '春季', practice_dates: ['2027-04-25'] } },
+  { type: 'activity.closing', count: 1, summary: { name: '採買', purchase: true }, test_expected: 3 }
+] });
+assert.match(rendered, /&lt;新活動&gt;/); assert.doesNotMatch(rendered, /<新活動>/);
+assert.match(rendered, /通知 74 人/); assert.match(rendered, /4\/25/);
+assert.match(rendered, /採買登記即將截止/); assert.match(rendered, /測試 1 人（正式預計 3 人）/);
+const legacy = format({ at: when, items: [{ type: 'activity.opening', count: 74 }] });
+assert.match(legacy, /通知 74 人/); assert.match(legacy, /舊紀錄未保存事件名稱/);
+
 await setMode('off');
 assert.deepEqual(await tick('2027-04-27T12:00'), []);
 

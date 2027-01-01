@@ -74,7 +74,7 @@ await notify(env, {
 | 去重 | 固定的 `key`；補償期間每次都會掃到同一事件，靠 `(account_id, event_key)` 只寫入一次 |
 | 截止提醒 | 截止前 24 小時一次（`reminderLeadHours`）；報名期間不足 24 小時就不提醒 |
 | 單次上限 | 一次最多新增約 300 則，其餘下一次處理，避免超過免費方案的單次限制 |
-| 執行摘要 | `schedule.last_run`：時間、類型、筆數，沒有收件人；空執行最多每小時寫一次。每次執行的紀錄在 Cloudflare 的 Cron 記錄 |
+| 執行摘要 | `schedule.last_run`：最近一次有新增通知的時間，每個事件的名稱、練習日期、類型、實際新增的站內通知人數（測試時另記正式預估人數）、不保存收件人名單及手機推播送達數；舊紀錄僅有類型和筆數，仍可顯示；空執行最多每小時寫一次。每次執行的紀錄在 Cloudflare 的 Cron 記錄 |
 
 ### 百人規模與免費方案
 
@@ -105,6 +105,7 @@ async function feeScheduledNotices(db, window) {
     due: reminderDue(item.closes_at),       // 到期時間（UTC ISO）
     members: item.unpaid_member_ids,        // 或 accounts，用法同 notify()
     type: 'fee.closing', title: '繳費即將截止', body: '「' + item.name + '」。', url: '/fees',
+    summary: { name: item.name },         // 超管執行摘要，僅業務識別文字，不含收件人、內文
     key: 'fee.closing:' + item.id + ':' + taipeiToday(item.closes_at), // 固定識別，不可用目前時間
   }));
 }

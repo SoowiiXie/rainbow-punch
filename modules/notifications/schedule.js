@@ -2,7 +2,7 @@
 //
 // 新增來源：在負責的模組寫 async (db, window) => 事件清單，加進 scheduledNotices；範例見同目錄 README.md。
 //   window：{ now, after }。只回傳「到期時間在 after 之後、now 以前」的事件，用 scheduleDue(到期時間, window) 判斷。
-//   事件：{ due, accounts 或 members, type, title, body, url, key }，due 為到期時間，其餘與 notify() 相同。
+//   事件：{ due, accounts 或 members, type, title, body, url, key, summary }，summary 為超管執行摘要（名稱、練習日期或採買類別），不傳給 notify()。
 //   key 必須固定（業務識別＋到期時間），不可用目前時間：到期後的補償期間內每次都會再掃到同一事件，靠 key 避免重複。
 //   每次都讀最新業務資料；已取消、已截止、幹部選擇不通知的，來源自行排除。
 const scheduledNotices = [trainingScheduledNotices, activityScheduledNotices];
@@ -44,17 +44,17 @@ async function runScheduledNotices(env) {
   const events = sources.flatMap(source => source.value ?? []).filter(event => scheduleDue(event.due, window)).sort((a, b) => a.due.localeCompare(b.due));
   const sent = [];
   let total = 0;
-  for (const { due, ...event } of events) {
+  for (const { due, summary, ...event } of events) {
     const expected = (event.accounts ?? event.members).length;
     if (!expected) continue;
     if (total && total + expected > scheduleRecipientLimit) { console.log('Schedule deferred to next run'); break; }
     const count = await notify(env, setting.mode === 'on' ? event : { ...event, members: undefined, accounts: [setting.test_account], title: '測試：' + event.title, body: '（測試，正式啟用時會通知 ' + expected + ' 人）' + event.body, key: 'schedule.test:' + event.key });
-    if (count) { total += count; sent.push({ type: event.type, count }); }
+    if (count) { total += count; sent.push({ type: event.type, count, ...(summary ? { summary } : {}), ...(setting.mode === 'test' ? { test_expected: expected } : {}) }); }
   }
   await recordScheduleRun(db, lastRun, now, sent, sources.filter(source => source.reason).length);
 }
 
-// 執行摘要只有時間、事件類型與筆數，沒有收件人。每次執行的完整紀錄在 Cloudflare 的 Cron 記錄。
+// 執行摘要只留事件名稱、日期、類型、實際新增筆數及測試預估人數，不留收件人或通知內文。每次執行的完整紀錄在 Cloudflare 的 Cron 記錄。
 async function recordScheduleRun(db, last, now, sent, failed) {
   if (!sent.length && !failed && last && last.checked_at > hoursFrom(now, -scheduleHeartbeatMinutes / 60)) return;
   const value = { checked_at: now, sent: sent.length ? { at: now, items: sent } : last?.sent ?? null, failed: failed ? { at: now, sources: failed } : last?.failed ?? null };
