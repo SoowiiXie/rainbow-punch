@@ -57,7 +57,7 @@ function auditMultiSelect(name,title,choices,filters) {
   const { include, exclude } = auditValues(filters,name);
   const checked = key => (include === null || include.includes(key)) && !exclude.includes(key);
   const count = choices.filter(([key])=>checked(key)).length;
-  return `<details class="audit-multi-select" data-audit-multi="${name}"><summary><strong>${title}</strong> <span data-audit-picked>${auditPickedText(count,choices.length)}</span></summary>
+  return `<details class="audit-multi-select" data-audit-multi="${name}"><summary><strong>${title}</strong><span data-audit-picked>${auditPickedText(count,choices.length)}</span></summary>
 <div class="audit-multi-content"><div class="admin-actions"><button type="button" class="subtle" data-audit-select="all">${t('audit.select_all')}</button><button type="button" class="subtle" data-audit-select="clear">${t('audit.clear_selection')}</button></div>
 <div class="audit-multi-choices">${choices.map(([key,label])=>`<label class="check"><input type="checkbox" name="${name}" value="${esc(key)}" ${checked(key) ? 'checked' : ''}>${esc(label)}</label>`).join('')}</div></div></details>`;
 }
@@ -95,7 +95,7 @@ function auditFilterForm(actors, filters) {
   <label>${t('common.end_date')}<input type="date" name="to" value="${esc(filters.to)}"></label>
   ${auditMultiSelect('actors',t('audit.actor'),choices,filters)}
   ${auditMultiSelect('categories',t('audit.category'),Object.entries(labels),filters)}</div>
-  <div class="admin-actions"><button>${t('audit.filter')}</button><button type="button" class="subtle" data-action="audit-reset">${t('audit.reset_filter')}</button></div></form>`;
+  <div class="admin-actions audit-filter-actions"><button>${t('audit.filter')}</button><button type="button" class="subtle" data-action="audit-reset">${t('audit.reset_filter')}</button></div></form>`;
 }
 
 async function showAudit(filters = auditState.filters, cursors = auditState.cursors) {
@@ -115,11 +115,14 @@ async function showAudit(filters = auditState.filters, cursors = auditState.curs
 <div class="admin-fold-body">${summary ? `<p>${esc(summary)}</p>` : ''}
 <details class="audit-raw"><summary>${t('audit.raw_entry')}</summary><p>${[log.action, log.actor, log.target, log.detail].filter(Boolean).map(esc).join('<br>')}</p></details></div></details></li>`;
   };
-  panel.innerHTML = `<section class="admin-card">
-${auditFilterForm(page.actors ?? [],filters)}
+  panel.innerHTML = `<section class="admin-card audit-filters">
+${auditFilterForm(page.actors ?? [],filters)}</section>
+<section class="admin-card audit-results">
 ${page.entries.length ? `<ul class="admin-list admin-fold-list">${page.entries.map(row).join('')}</ul>` : '<p>' + (Object.values(filters).some(Boolean) ? t('audit.no_matching_entries') : t('audit.no_activity_recorded_yet')) + '</p>'}
-<div class="admin-actions">
-${before ? '<button class="subtle" type="button" data-action="audit-page" data-direction="latest">' + t('audit.back_latest') + '</button><button class="subtle" type="button" data-action="audit-page" data-direction="previous">' + t('common.previous') + '</button>' : ''}
+<div class="admin-actions audit-pager">
+${cursors.length > 2 ? '<button class="subtle" type="button" data-action="audit-page" data-direction="latest">' + t('audit.back_latest') + '</button>' : ''}
+${before ? '<button class="subtle" type="button" data-action="audit-page" data-direction="previous">' + t('common.previous') + '</button>' : ''}
+${page.next || before ? `<span class="audit-page-number">${t('audit.page_number', {page: cursors.length})}</span>` : ''}
 ${page.next ? `<button type="button" data-action="audit-page" data-id="${page.next}">${t('common.next')}</button>` : ''}</div></section>`;
   bindAuditSelections(panel);
 }

@@ -6,7 +6,7 @@ const staffTodayItems = {
 };
 function staffTodayList(items) {
   const waiting = items.filter(item => item.count);
-  return waiting.length ? waiting.map(item => { const [tab, title, note] = staffTodayItems[item.key]; return `<a class="home-todo" data-admin-tab="${tab}" href="${adminHref(tab)}"><strong>${title(item)}</strong><small>${note(item)}</small></a>`; }).join('') : '<p>' + t('home.today_nothing') + '</p>';
+  return waiting.length ? waiting.map(item => { const [tab, title, note] = staffTodayItems[item.key]; return `<a class="home-todo staff-todo-row" data-admin-tab="${tab}" href="${adminHref(tab)}"><strong>${title(item)}</strong><small>${note(item)}</small></a>`; }).join('') : '<p class="staff-today-empty">' + t('home.today_nothing') + '</p>';
 }
 async function loadStaffToday() {
   const target = document.querySelector('[data-staff-today]');
@@ -55,7 +55,7 @@ async function loadStaffTicker() {
   try { marquee = await api('/admin/marquee'); }
   catch (error) { if (error.status === 401) throw error; return; }
   if (!target.isConnected) return;
-  target.innerHTML = `<div data-ticker-strip></div><details class="ticker-edit"><summary>${t('home.marquee_edit')}</summary><form class="admin-card" data-form="marquee"><label>${t('home.marquee')}<textarea name="text" rows="4" maxlength="500">${esc(marquee.items.join('\n'))}</textarea></label><p><small>${t('home.marquee_hint')}</small></p><button>${t('common.save_changes')}</button></form></details>`;
+  target.innerHTML = `<div data-ticker-strip></div><details class="ticker-edit admin-fold-row"><summary>${t('home.marquee_edit')}</summary><form class="admin-card" data-form="marquee"><label>${t('home.marquee')}<textarea name="text" rows="4" maxlength="500">${esc(marquee.items.join('\n'))}</textarea></label><p><small>${t('home.marquee_hint')}</small></p><button>${t('common.save_changes')}</button></form></details>`;
   const [strip, edit] = target.children;
   renderStaffTicker(strip, marquee.items);
   // 大家都能改：每次展開先取最新內容，避免用舊的蓋掉別人剛寫的。
@@ -80,7 +80,7 @@ async function showStaffHome() {
   const permissions = account.role === 'super' ? t('home.all_management_features') : account.permissions.map(code => permissionLabels[code]).join(punct.list) || t('common.not_assigned');
   const tracked = account.role === 'super' || ['training', 'dispatch', 'finance'].some(code => account.permissions.includes(code));
   // 功能都在上方選單，這裡只放共用訊息、待辦與自己的權限。
-  document.querySelector('#panel').innerHTML = `${tracked ? `<section class="admin-card staff-today"><h2>${t('home.today_title')}</h2><div data-staff-today role="status"><p>${t('common.loading')}</p></div></section>` : ''}<div data-staff-ticker></div><details class="member-optional staff-self" ${adminFoldAttrs('staff:self', account.role !== 'super' && !account.permissions.length && !account.raceOfficer)}><summary><strong>${esc(accountTitle(account))}</strong> · ${t('common.accounts_permissions')}</summary><p>${t('home.permissions_permissions', { permissions: esc(permissions) })}${account.raceOfficer ? punct.semicolon + t('home.also_assigned_race') : ''}</p>
-${account.role === 'super' || account.permissions.length || account.raceOfficer ? '' : '<p>' + t('home.can_use_staff_console_but_no') + '</p>'}</details>`;
+  document.querySelector('#panel').innerHTML = `${tracked ? `<section class="admin-card staff-today"><h2>${t('home.today_title')}</h2><div data-staff-today role="status"><p>${t('common.loading')}</p></div></section>` : ''}<div data-staff-ticker></div><details class="member-optional staff-self admin-fold-row" ${adminFoldAttrs('staff:self', account.role !== 'super' && !account.permissions.length && !account.raceOfficer)}><summary><strong>${t('common.accounts_permissions')}</strong> <span class="staff-role">${esc(accountTitle(account))}</span></summary><div class="admin-fold-body"><p>${t('home.permissions_permissions', { permissions: esc(permissions) })}${account.raceOfficer ? punct.semicolon + t('home.also_assigned_race') : ''}</p>
+${account.role === 'super' || account.permissions.length || account.raceOfficer ? '' : '<p>' + t('home.can_use_staff_console_but_no') + '</p>'}</div></details>`;
   await Promise.all([loadStaffTicker(), loadStaffToday()]);
 }

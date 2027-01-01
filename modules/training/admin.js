@@ -131,9 +131,9 @@ function renderTrainingDay() {
   for (const member of members) if (member.active) counts[member.response ?? 'none']++;
   document.querySelector('#panel').innerHTML = `<section class="admin-card"><p><button type="button" class="subtle" data-action="training-day-back">← ${esc(day.season_name)}</button></p>
 <h2>${t('training.answers_for_practice_date', { practice_date: dateText(day.practice_date) })} <span class="admin-tag">${trainingStates[day.state]}</span></h2><p>${[day.venue && esc(practiceVenueLabel(day.venue)), t('common.closes_closes_at', { closes_at: momentText(day.closes_at) })].filter(Boolean).join(' · ')}</p>
-<p>${trainingCounts(counts)}</p><p><small>${t('training.these_answers_only_not_lineups_attendance')}</small></p>
+<p class="training-day-counts training-intent-counts">${trainingCounts(counts)}</p><p><small>${t('training.these_answers_only_not_lineups_attendance')}</small></p>
 ${edit && members.every(member => !member.response) ? '<div class="admin-actions"><button type="button" class="danger" data-action="training-day-delete">' + t('training.delete_practice_day') + '</button></div>' : ''}</section>
-<section class="admin-card"><div class="admin-form"><label>${t('common.show')}<select id="training-filter">${Object.entries({ all: t('common.all'), ...trainingLabels }).map(([key, label]) => `<option value="${key}" ${trainingState.filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+<section class="admin-card"><div class="admin-form training-intent-filters"><label>${t('common.show')}<select id="training-filter">${Object.entries({ all: t('common.all'), ...trainingLabels }).map(([key, label]) => `<option value="${key}" ${trainingState.filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
 <label>${t('common.search_by_number_nickname')}<input id="training-query" type="search" value="${esc(trainingState.query)}"></label></div><div id="training-members"></div></section>`;
   renderTrainingMembers();
 }
@@ -156,10 +156,17 @@ function renderTrainingMembers() {
   trainingState.memberPage = page;
   const sides = { L: t('common.left'), R: t('common.right'), both: t('common.either'), 'L>R': t('common.left_right'), 'R>L': t('common.right_left') };
   const now = new Date().toISOString();
-  target.innerHTML = `<p>${t('common.count_person', { count: total })}</p><ul class="admin-list">${items.map(member => `<li><strong>#${String(member.serial_no).padStart(3, '0')} ${esc(member.nickname || member.name)}</strong> ${trainingChip(member.response ?? 'none')}
+  const row = member => {
+    const editable = can('training') && member.active && trainingState.day.day.status === 'scheduled';
+    const expanded = editable && trainingState.editing === member.member_id;
+    const meta = [sides[member.preference] ?? t('training.side_not_set'), member.weight && member.weight + ' kg', member.updated_at && t('common.updated_updated_at', { updated_at: momentText(member.updated_at) })].filter(Boolean).join(' · ');
+    return `<li><div class="training-intent-row"><div class="training-intent-person"><strong>#${String(member.serial_no).padStart(3, '0')} ${esc(member.nickname || member.name)}</strong> ${trainingChip(member.response ?? 'none')}
 ${[!member.active && t('common.inactive_2'), !member.registered && t('common.not_registered'), member.by_staff && t('common.entered_by_staff'), member.exception_expires_at > now && t('training.extended_until_exception_expires_at', { exception_expires_at: momentText(member.exception_expires_at) })].filter(Boolean).map(text => `<span class="admin-tag">${text}</span>`).join(' ')}
-<p>${[sides[member.preference] ?? t('training.side_not_set'), member.weight && member.weight + ' kg', member.updated_at && t('common.updated_updated_at', { updated_at: momentText(member.updated_at) })].filter(Boolean).join(' · ')}</p>${member.note ? `<p>${t('common.note_note', { note: esc(member.note) })}</p>` : ''}
-${can('training') && member.active && trainingState.day.day.status === 'scheduled' ? trainingState.editing === member.member_id ? trainingMemberEditor(member) : `<div class="admin-actions"><button type="button" class="subtle" data-action="training-edit" data-id="${esc(member.member_id)}">${t('training.enter_for_them_extend')}</button></div>` : ''}</li>`).join('')}</ul>${adminPageControls('training-member-page','members',page,pages)}`;
+<span class="admin-fold-meta">${meta}</span>${member.note ? `<p class="training-intent-note">${t('common.note_note', { note: esc(member.note) })}</p>` : ''}</div>
+${editable ? `<button type="button" class="subtle training-intent-action" data-action="training-edit" data-id="${esc(member.member_id)}" aria-expanded="${expanded}">${expanded ? t('common.close') : t('training.enter_for_them_extend')}</button>` : ''}</div>
+${expanded ? `<div class="admin-fold-body training-intent-editor">${trainingMemberEditor(member)}</div>` : ''}</li>`;
+  };
+  target.innerHTML = `<p class="training-intent-total">${t('common.count_person', { count: total })}</p><ul class="admin-list training-intent-list">${items.map(row).join('')}</ul>${adminPageControls('training-member-page','members',page,pages)}`;
 }
 
 // 勾選只更新計數，不自動展開上方表單，保留練習日的位置。
@@ -172,10 +179,10 @@ function updateTrainingPicked() {
 
 // 由 shared/admin-router.js 的共用 input／change 事件呼叫。
 function trainingAdminInput(target) {
-  if (target.id === 'training-query') { trainingState.query = target.value; trainingState.memberPage = 1; renderTrainingMembers(); }
+  if (target.id === 'training-query') { trainingState.query = target.value; trainingState.memberPage = 1; trainingState.editing = null; renderTrainingMembers(); }
 }
 function trainingAdminChange(target) {
-  if (target.id === 'training-filter') { trainingState.filter = target.value; trainingState.memberPage = 1; renderTrainingMembers(); }
+  if (target.id === 'training-filter') { trainingState.filter = target.value; trainingState.memberPage = 1; trainingState.editing = null; renderTrainingMembers(); }
   if (target.dataset.trainingRow) {
     if (target.checked) trainingState.picked.add(target.dataset.trainingRow); else trainingState.picked.delete(target.dataset.trainingRow);
     updateTrainingPicked();

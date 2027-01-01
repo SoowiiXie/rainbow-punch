@@ -181,6 +181,33 @@ const attendanceUI = vm.runInNewContext(browserI18n() + adminUI.slice(adminUI.in
 const roster = Array.from({ length: 23 }, (_, i) => ({ serial_no: i + 1, member_id: 'm' + (i + 1), nickname: '合成' + (i + 1), name: '姓名' + (i + 1), active: i !== 22, status: 'present', expected: true, on_roster: true, places: [], note: '', source: 'roster', season_rate: { percent: i, count: 1, days: 2 }, expected_rate: { percent: i, count: 1, days: 2 }, present: 1, no_show: 0, excused: 0, extra: 0 }));
 const htmlAt = id => targets[id].innerHTML;
 const occurrences = (id, pattern) => (htmlAt(id).match(pattern) || []).length;
+// 當日意願：同列摘要與代填、唯讀不提供編輯；再次點擊收合，搜尋及分頁清除開啟的編輯器。
+const intentTarget = { innerHTML: '' }, intentPanel = { innerHTML: '' };
+let canEditIntent = true;
+const intentUI = vm.runInNewContext(browserI18n() + adminUI.slice(adminUI.indexOf('const esc ='), adminUI.indexOf('const today =')) +
+  memberUI.match(/const memberListPageSize = \d+;/)[0] +
+  memberUI.slice(memberUI.indexOf('function paginateMembers('), memberUI.indexOf('// 只寫例外')) +
+  uiRead('modules/training/admin.js') + uiRead('modules/training/admin-actions.js') +
+  '\n({trainingState, renderTrainingDay, renderTrainingMembers, trainingAdminClick, trainingAdminInput});',
+  { document: { querySelector: id => id === '#panel' ? intentPanel : intentTarget }, can: () => canEditIntent, practiceVenueLabel: String });
+Object.assign(intentUI.trainingState, { day: { day: { id: 'practice', status: 'scheduled', state: 'open', practice_date: '2027-01-09', season_name: '合成', closes_at: '2027-01-07T04:00:00.000Z' }, members: roster.map((member, i) => ({...member, registered: true, response: 'yes', weight: 70, preference: 'L', note: i === 0 ? '<b>備註</b>' : ''})) } });
+intentUI.renderTrainingDay();
+assert.match(intentPanel.innerHTML, /training-intent-filters/);
+assert.equal((intentTarget.innerHTML.match(/data-action="training-edit"/g) || []).length, 10);
+assert.doesNotMatch(intentTarget.innerHTML, /data-form="training-intention"/);
+assert.match(intentTarget.innerHTML, /&lt;b&gt;備註&lt;\/b&gt;/);
+await intentUI.trainingAdminClick('training-edit', 'm1');
+assert.match(intentTarget.innerHTML, /aria-expanded="true"/);
+assert.match(intentTarget.innerHTML, /data-form="training-intention"/);
+assert.match(intentTarget.innerHTML, /data-form="training-exception"/);
+await intentUI.trainingAdminClick('training-edit', 'm1');
+assert.doesNotMatch(intentTarget.innerHTML, /data-form="training-intention"/);
+await intentUI.trainingAdminClick('training-edit', 'm1');
+intentUI.trainingAdminInput({id: 'training-query', value: '姓名1'});
+assert.equal(intentUI.trainingState.editing, null);
+canEditIntent = false;
+intentUI.renderTrainingMembers();
+assert.doesNotMatch(intentTarget.innerHTML, /data-action="training-edit"/);
 Object.assign(attendanceUI.attendanceView, { detail: { day: { id: 'practice', state: 'open' }, entries: roster, others: roster }, page: 1 });
 attendanceUI.renderAttendanceEntries();
 assert.equal(occurrences('#attendance-entries', /data-status="no_show"/g), 10);

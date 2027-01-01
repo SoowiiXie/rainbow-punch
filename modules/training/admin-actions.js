@@ -93,6 +93,7 @@ async function trainingAdminClick(action, id, button) {
       break;
     case 'training-member-page':
       trainingState.memberPage = Number(button.dataset.page);
+      trainingState.editing = null;
       renderTrainingMembers();
       break;
     case 'training-day': Object.assign(trainingState, { filter: 'all', query: '', editing: null, memberPage: 1 }); await showTrainingDay(id); break;
@@ -104,7 +105,7 @@ async function trainingAdminClick(action, id, button) {
       await showTraining();
       message(t('training.practice_day_deleted'));
       break;
-    case 'training-edit': trainingState.editing = id; renderTrainingMembers(); break;
+    case 'training-edit': trainingState.editing = trainingState.editing === id ? null : id; renderTrainingMembers(); break;
     case 'training-exception-revoke':
       trainingState.editing = null;
       await showTrainingDay(null, await api('/admin/training/days/' + trainingState.day.day.id + '/exceptions', 'DELETE', { member_id: id }));

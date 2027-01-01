@@ -77,6 +77,7 @@ const rows = renderedRows.map(row => {
 assert.equal(renderedRows.length,10);
 assert.ok(renderedRows.every(row=>row.startsWith('<details class="admin-fold-row">')), '每筆紀錄預設收合');
 assert.match(panel.innerHTML,/data-form="audit-filter"/);
+assert.match(panel.innerHTML,/class="admin-card audit-filters"[\s\S]*class="admin-card audit-results"/);
 assert.match(panel.innerHTML,/value="user-boss" checked>user-boss （自己）/);
 assert.match(panel.innerHTML,/data-audit-select="all"/);
 assert.match(panel.innerHTML,/data-audit-select="clear"/);
@@ -149,4 +150,11 @@ await call('boss','/api/admin/audit?category=invalid',400);
 await call('coach',filter,403);
 assert.equal((await call('boss','/api/admin/audit')).entries.length,47,'未指定 limit 的既有呼叫維持 50 筆');
 
+// 游標不提供總頁數；頁碼由目前導覽路徑得出。
+await vm.runInContext('showAudit({}, [null, "cursor-1", "cursor-2"])', auditContext);
+assert.match(panel.innerHTML, /第 3 頁/);
+assert.match(panel.innerHTML, /data-direction="latest"/);
+await vm.runInContext('showAudit({}, [null, "cursor-1"])', auditContext);
+assert.match(panel.innerHTML, /第 2 頁/);
+assert.doesNotMatch(panel.innerHTML, /data-direction="latest"/);
 console.log('通過：操作紀錄名稱、明細收合、台灣日期、操作者／類別多選、排除本人、清空選取、跨頁、權限及轉義。');
