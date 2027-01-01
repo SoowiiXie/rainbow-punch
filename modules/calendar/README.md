@@ -8,7 +8,7 @@
 - export.js：Google 日曆連結與 ICS 檔。
 - component.js：可重用的月曆元件；page.js：`/calendar` 頁的外框。手機在月曆上左右滑可換月份（與 ‹ › 相同）。點日期以 `<dialog>` 小視窗顯示當天事項，可修改意願時由按鈕選取狀態表示目前回覆，不重複列標籤，未填及唯讀時仍顯示目前意願；按「參加／尚未確定／不參加」立即送出；備註另外儲存。`?date=` 會直接打開那一天。送出後若還有未填的練習日，會出現「下一個未填」按鈕；對元件送出 `rp:answer` 事件則從第一個未填的日期開始。
 - 送出意願後，`PUT /api/me/training/intentions` 回傳的 `owed`（財務的 `feeSummary()`）大於 0 時，視窗內提醒本人未繳合計。只是提醒，不阻擋送出；行事曆事件本身仍不含欠費。
-- `shared/calendar-links.js`：「加入自己的行事曆」按鈕，行事曆與活動詳情共用。
+- `shared/calendar-links.js`：「加入行事曆」彈窗，行事曆與活動詳情共用；提供 Google 日曆與 Apple／Outlook（ICS），標題旁提示單次加入、不會同步。行事曆日期詳情有地點時與地圖並排。
 - 測試 `npm run test:calendar`。
 
 ## 顯示範圍（已定案）

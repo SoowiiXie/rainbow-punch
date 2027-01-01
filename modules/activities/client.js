@@ -176,6 +176,7 @@
     if (event.target.name === 'activity-fee') root.querySelector('[data-activity-effect]').innerHTML = effect(page.activity);
   });
   root.addEventListener('click', async event => {
+    if (calendarExportClick(event)) return;
     const paging = event.target.closest('button[data-activity-page]');
     if (paging) {
       const group = paging.closest('[data-activity-group]');

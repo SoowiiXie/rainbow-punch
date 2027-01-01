@@ -119,11 +119,11 @@ ${intention.response ? `<details class="calendar-note"${note ? ' open' : ''}><su
 
     function detail(entry) {
       const { tone, text, cancelled } = look(entry);
-      const map = entry.location ? `<a class="button subtle" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(entry.location)}" target="_blank" rel="noopener noreferrer">${pin}${t('common.map')}</a>` : '';
+      const map = entry.location ? `<a class="button subtle calendar-map" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(entry.location)}" target="_blank" rel="noopener noreferrer">${pin}${t('common.map')}</a>` : '';
       const schedule = [when(entry), entry.location && esc(practiceVenueLabel(entry.location))].filter(Boolean).join(' · ');
       return `<article class="calendar-entry" data-tone="${tone}" data-calendar-entry="${esc(entry.key)}"><h3>${esc(entry.title)}${entry.source === 'practice' ? '' : ` <span class="calendar-kind">${kinds[entry.source]}</span>`}</h3>
 ${cancelled ? '<p><strong>' + t('common.cancelled') + '</strong></p>' : ''}${schedule ? `<p>${schedule}</p>` : ''}
-${entry.source === 'practice' ? practiceDetail(entry) : ''}<div class="calendar-links">${entry.source === 'practice' ? '' : `<a class="button dark" href="${esc(entry.detailUrl)}">${entry.source === 'boat' ? t('calendar.view_seats_crew') : entry.canEdit ? t('calendar.view_details_change_registration') : t('calendar.view_details')}</a>`}${calendarLinks(entry.export)}${map}</div></article>`;
+${entry.source === 'practice' ? practiceDetail(entry) : ''}<div class="calendar-links">${entry.source === 'practice' ? '' : `<a class="button dark calendar-detail-link" href="${esc(entry.detailUrl)}">${entry.source === 'boat' ? t('calendar.view_seats_crew') : entry.canEdit ? t('calendar.view_details_change_registration') : t('calendar.view_details')}</a>`}${calendarLinks(entry.export)}${map}</div></article>`;
     }
 
     function render() {
@@ -226,6 +226,7 @@ ${!data ? '<p>' + t('common.loading') + '</p>' : entries.length ? entries.map(de
       if (Math.abs(x) >= 48 && Math.abs(x) > Math.abs(y) * 2) void turn(nextMonth(x < 0 ? 1 : -1));
     });
     root.addEventListener('click', async event => {
+      if (calendarExportClick(event)) return;
       if (event.target === dialog) { if (leave()) dialog.close(); return; } // 點視窗外面
       const button = event.target.closest('button');
       if (!button || !root.contains(button)) return;

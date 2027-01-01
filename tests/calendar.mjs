@@ -214,5 +214,24 @@ const context = vm.createContext({ document: { querySelector: () => null, queryS
 vm.runInContext(browserI18n(), context);
 for (const path of ['/activities.js', '/calendar.js']) vm.runInContext((await call(null, path, 200)).text, context);
 assert.equal(typeof context.window.rpCalendar.mount, 'function');
+assert.equal(context.calendarLinks(null), '');
+const picker = context.calendarLinks(partyLinks);
+assert.match(picker, /data-calendar-export-open aria-haspopup="dialog"/);
+assert.match(picker, /<h2><span>加入行事曆<\/span><small>單次加入，不會同步<\/small><\/h2>/);
+assert.match(picker, /https:\/\/calendar.google.com/);
+assert.match(picker, /\/api\/me\/calendar\/event\.ics/);
+assert.match(picker, /Apple 日曆／Outlook 等/);
+const choiceDialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
+const choiceContainer = { querySelector: () => choiceDialog };
+const choiceEvent = kind => ({ target: { closest: selector => selector === '[data-calendar-export]' ? choiceContainer : selector.includes(kind) ? {} : null } });
+assert.equal(context.calendarExportClick(choiceEvent('data-calendar-export-open')), true);
+assert.equal(choiceDialog.open, true);
+assert.equal(context.calendarExportClick(choiceEvent('data-calendar-export-option')), true);
+assert.equal(choiceDialog.open, false);
+context.calendarExportClick(choiceEvent('data-calendar-export-open'));
+context.calendarExportClick(choiceEvent('data-calendar-export-close'));
+assert.equal(choiceDialog.open, false);
+assert.equal(context.calendarExportClick({ target: { closest: () => null } }), false);
+
 assert.equal(calendarExport(make({ status: 'cancelled' }), '2027-01-01', translator('zh-TW')), null);
 console.log('通過：行事曆來源合併、本人隔離、四種意願、跨月與同日多事件、賽事不重複、台灣時區、Google 連結與 ICS、船次來源相容。');

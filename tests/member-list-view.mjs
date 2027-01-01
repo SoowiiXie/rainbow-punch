@@ -41,7 +41,7 @@ const makeActivity = (id, state, ended = false, extra = {}) => ({ id, state, end
 let old = Array.from({ length: 12 }, (_, i) => makeActivity('history-' + i, 'closed', true));
 const activityData = { activities: [makeActivity('open-event', 'open'), makeActivity('editable-event', 'closed', false, { can_decline: true }), makeActivity('future-event', 'not_open'), makeActivity('closed-event', 'closed'), makeActivity('cancelled-event', 'cancelled', true), ...old] };
 run('activities/client.js', { document: { querySelector: s => s === '#activities-app' ? activities.root : flash() }, location: { href: 'http://localhost/activities' },
-  window: { rpActivityCards: { card: item => '<li>' + item.id + '</li>' }, rpTranslation: {} }, fetch: async () => response(activityData) });
+  window: { rpActivityCards: { card: item => '<li>' + item.id + '</li>' }, rpTranslation: {} }, calendarExportClick: () => false, fetch: async () => response(activityData) });
 await settle();
 groups = activities.groups();
 assert.match(groups.active, /open-event/); assert.match(groups.active, /editable-event/);
