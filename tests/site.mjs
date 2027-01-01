@@ -212,14 +212,20 @@ console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、�
   const { runInNewContext } = await import('node:vm');
   const source = readFileSync(new URL('../shared/places.js', import.meta.url), 'utf8');
   const store = new Map();
-  const visit = (address, { level = 'staff', y = 0, storage = store } = {}) => {
+  const visit = (address, { level = 'staff', y = 0, storage = store, overlay = false } = {}) => {
     const events = {}, timers = [], url = new URL(address, 'https://test.invalid');
     const on = (name, run) => { (events[name] ??= []).push(run); };
-    const context = { location: { origin: url.origin, pathname: url.pathname, search: url.search, hash: url.hash }, URL, sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, scrollY: y, setInterval: () => 1, clearInterval() {}, setTimeout: run => timers.push(run), clearTimeout() {}, addEventListener() {}, removeEventListener() {},
-      document: { addEventListener: on, querySelector: () => ({ dataset: { level } }) } };
+    const switched = [];
+    const context = { innerWidth: 390, getComputedStyle: el => ({ overflowX: el.overflowX ?? 'visible' }), location: { origin: url.origin, pathname: url.pathname, search: url.search, hash: url.hash }, URL, sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, scrollY: y, setInterval: () => 1, clearInterval() {}, setTimeout: run => timers.push(run), clearTimeout() {}, addEventListener() {}, removeEventListener() {},
+      document: { addEventListener: on, querySelector: selector => {
+        if (selector === '.top') return { dataset: { level } };
+        if (selector.startsWith('dialog[open]')) return overlay ? {} : null;
+        const home = selector.match(/href="(\/\w+)"/)?.[1];
+        return home ? { click: () => switched.push(home) } : null;
+      } } };
     context.window = { addEventListener: on }; 
     runInNewContext(source, context);
-    return { places: context.window.rpPlaces, context, timers, emit: (name, event = {}) => events[name].forEach(run => run(event)),
+    return { places: context.window.rpPlaces, context, timers, switched, emit: (name, event = {}) => (events[name] ?? []).forEach(run => run(event)),
       press(home, inNav = true) { const link = { href: 'https://test.invalid' + home, target: '', dataset: {}, closest: selector => selector === 'a[href]' ? link : inNav ? link : null }; this.emit('click', { button: 0, target: link }); this.emit('pagehide'); return link.href.replace('https://test.invalid', ''); } };
   };
   let page = visit('/central?admin=fees', { y: 900 });
@@ -242,5 +248,29 @@ console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、�
   assert.equal(JSON.parse(store.get('rp-places')).staff.y, 0, '在最上面待著就是最上面'); store.clear();
   const broken = { get() { throw new Error(); }, set() { throw new Error(); }, delete() { throw new Error(); } };
   page = visit('/home', { storage: broken }); assert.equal(page.press('/central'), '/central', '不能存時照常切換');
+  const gesture = (page, { x = 260, y = 200, dx = -110, dy = 5, target = { closest: () => null }, move, cancel = false, multi = false, duration = 250 } = {}) => {
+    const touch = (clientX, clientY) => ({ identifier: 1, clientX, clientY });
+    page.emit('touchstart', { target, touches: multi ? [touch(x, y), touch(x + 10, y)] : [touch(x, y)], timeStamp: 0 });
+    if (move) page.emit('touchmove', { touches: [touch(x + move[0], y + move[1])] });
+    if (cancel) page.emit('touchcancel');
+    page.emit('touchend', { touches: [], changedTouches: [touch(x + dx, y + dy)], timeStamp: duration });
+    return page.switched;
+  };
+  assert.deepEqual(gesture(visit('/home')), ['/central'], '左滑從隊員區切到幹部');
+  assert.deepEqual(gesture(visit('/central'), { x: 120, dx: 120 }), ['/home'], '右滑從幹部切到隊員');
+  assert.deepEqual(gesture(visit('/fees')), ['/central'], '隊員功能頁也能切換');
+  assert.deepEqual(gesture(visit('/calendar')), ['/central'], '月曆以外的區域仍可切換');
+  for (const path of ['/match', '/official']) assert.deepEqual(gesture(visit(path)), [], '不在切換區域：' + path);
+  for (const level of ['member', 'guest']) assert.deepEqual(gesture(visit('/home', { level })), []);
+  assert.deepEqual(gesture(visit('/home', { overlay: true })), [], '開啟彈窗或選單不切換');
+  for (const selector of ['[data-calendar]', '.home-news', '[data-board]', '[data-map]', '[data-no-area-swipe]', 'button']) {
+    assert.deepEqual(gesture(visit('/home'), { target: { closest: s => s.split(',').includes(selector) ? {} : null } }), [], selector);
+  }
+  const scrollable = { scrollWidth: 600, clientWidth: 300, overflowX: 'auto' };
+  assert.deepEqual(gesture(visit('/home'), { target: { closest: () => null, parentElement: scrollable } }), [], '橫向捲動區域不切換');
+  for (const options of [{ x: 20, dx: 110 }, { x: 375 }, { dx: 110 }, { dx: -30 }, { dy: 100 }, { move: [-5, 30] }, { multi: true }, { cancel: true }, { duration: 1000 }]) {
+    assert.deepEqual(gesture(visit('/home'), options), [], JSON.stringify(options));
+  }
+
 }
 console.log('通過：切換隊員專區與幹部後台的位置。');

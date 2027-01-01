@@ -72,5 +72,45 @@ window.rpPlaces = (() => {
     places.leaving = true;
     setTimeout(() => { places.leaving = false; }, 3000); // 連結被別的程式攔下、沒有真的離開時恢復
   }, true);
+  // 手機手勢與頁首切換共用原有的位置恢復；只在已列入切換範圍的頁面啟用。
+  // 新增有自己橫向手勢的元件時，可在容器標上 data-no-area-swipe。
+  if (here) {
+    let swipe = null;
+    const excluded = 'input,textarea,select,button,a,summary,[role="button"],[contenteditable],[draggable="true"],iframe,dialog,[role="dialog"],[data-calendar],.home-news,.boat-tabs,[data-board],[data-map],.routes-map,.leaflet-container,[data-no-area-swipe]';
+    const blocked = () => !staff() || places.leaving || document.querySelector('dialog[open],[data-account-menu][open],[data-notification-panel]:not([hidden])');
+    function ignores(target) {
+      if (!target.closest || target.closest(excluded)) return true;
+      for (let el = target; el && el !== document.body; el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 2 && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX)) return true;
+      }
+      return false;
+    }
+    document.addEventListener('touchstart', event => {
+      swipe = null;
+      if (event.touches.length !== 1 || blocked() || ignores(event.target) || window.getSelection?.()?.isCollapsed === false) return;
+      const touch = event.touches[0];
+      if (touch.clientX <= 24 || touch.clientX >= innerWidth - 24) return; // 保留系統的返回手勢
+      swipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY, time: event.timeStamp };
+    }, { passive: true });
+    document.addEventListener('touchmove', event => {
+      if (!swipe) return;
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || touch.identifier !== swipe.id ||
+          (Math.abs(touch.clientY - swipe.y) > 14 && Math.abs(touch.clientY - swipe.y) > Math.abs(touch.clientX - swipe.x))) swipe = null;
+    }, { passive: true });
+    document.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+    document.addEventListener('touchend', event => {
+      const start = swipe;
+      swipe = null;
+      if (!start || event.touches.length || blocked() || window.getSelection?.()?.isCollapsed === false) return;
+      const touch = Array.from(event.changedTouches).find(touch => touch.identifier === start.id);
+      if (!touch || event.timeStamp - start.time > 800) return;
+      const dx = touch.clientX - start.x, dy = Math.abs(touch.clientY - start.y);
+      if (Math.abs(dx) < 80 || Math.abs(dx) < dy * 1.7 || (here === 'member' ? dx > 0 : dx < 0)) return;
+      const home = here === 'member' ? '/central' : '/home';
+      const link = document.querySelector(`.top-inner nav a[href="${home}"],.top-inner nav a[data-place="${home}"]`);
+      if (link && !link.hidden) link.click();
+    }, { passive: true });
+  }
   return places;
 })();
