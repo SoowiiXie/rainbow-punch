@@ -24,9 +24,9 @@ ${memberEditPart(t('common.notes'), `<label>${t('common.notes')}<textarea name="
 const memberPreferences = [['',t('common.not_set')],['L',t('common.left')],['R',t('common.right')],['both',t('common.either')],['L>R',t('common.left_right')],['R>L',t('common.right_left')]];
 const memberPreferenceName = value => memberPreferences.find(([key]) => key === value)?.[1] ?? value;
 
-// LINE 官方沒有「直接開啟個人好友頁」的連結，改為複製 ID 並開啟加好友畫面。
+// 直接連到 LINE 官方加好友入口，點擊時同步複製 ID；個人 ID 不能推導出好友分享連結。
 function memberContactLinks(member) {
-  const line = member.line_contact_id ? `<button class="subtle" type="button" data-action="member-contact-line" data-id="${esc(member.member_id)}">${t('members.line_line_contact_id_copy', { line_contact_id: esc(member.line_contact_id) })}</button>` : '';
+  const line = member.line_contact_id ? `<a class="button subtle" href="https://line.me/R/nv/addFriends" target="_blank" rel="noopener noreferrer" data-member-contact-line data-id="${esc(member.member_id)}">${t('members.line_line_contact_id_copy', { line_contact_id: esc(member.line_contact_id) })}</a>` : '';
   const instagram = member.instagram_account ? `<a class="button subtle" href="https://www.instagram.com/${encodeURIComponent(member.instagram_account)}/" target="_blank" rel="noopener noreferrer">Instagram${punct.colon}${esc(member.instagram_account)}</a>` : '';
   return line || instagram ? `<span class="member-contacts">${line}${instagram}</span>` : '';
 }

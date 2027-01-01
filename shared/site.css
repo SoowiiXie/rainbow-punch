@@ -611,3 +611,7 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 /* 數字分頁控制視覺維持一致，內容保留可自然換行的空間。 */
 .central-page #panel .admin-actions:has(>button[data-page]){justify-content:center;gap:.6rem;margin-block:.3rem .1rem}
 .central-page #panel .admin-actions:has(>button[data-page])>span{font-size:.9rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* 隊員社群各半寬，長 ID 自然換行；只有一個時不留空欄。 */
+.central-page #panel .member-fold-body .member-contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;align-items:stretch;gap:.4rem}.central-page #panel .member-contacts>a{min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere;line-height:1.35}.central-page #panel .member-contacts>a:only-child{grid-column:1/-1;justify-self:start}
+.central-page #panel .training-batch-picked{margin-inline-start:.4rem;color:var(--muted);font-size:.87rem;font-weight:500;white-space:nowrap}.central-page #panel [data-training-batch]>summary{overflow-wrap:anywhere}

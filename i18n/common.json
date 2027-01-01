@@ -192,7 +192,7 @@
   "common.notes": ["備註", "Notes", "備考", "หมายเหตุ", "비고"],
   "common.notification_list": ["通知清單", "Notification list", "通知一覧", "รายการแจ้งเตือน", "알림 목록"],
   "common.notifications": ["通知", "Notifications", "通知", "การแจ้งเตือน", "알림"],
-  "common.notify_members_in_app_enabled_push": ["通知隊員（站內通知與已啟用的推播；測試時請取消勾選）", "Notify members (in-app and enabled push; untick when testing)", "メンバーに通知する（サイト内通知と有効なプッシュ通知。テスト時は外してください）", "แจ้งเตือนสมาชิก (ในเว็บไซต์และพุชที่เปิดไว้ กรุณาไม่ติ๊กเมื่อทดสอบ)", "팀원에게 알림(사이트 내 알림 및 켜 둔 푸시. 테스트할 때는 체크 해제)"],
+  "common.notify_members_in_app_enabled_push": ["通知隊員（站內通知與已啟用的推播）", "Notify members (in-app and enabled push)", "メンバーに通知する（サイト内通知と有効なプッシュ通知）", "แจ้งเตือนสมาชิก (ในเว็บไซต์และพุชที่เปิดไว้)", "팀원에게 알림(사이트 내 알림 및 켜 둔 푸시)"],
   "common.one_time_copy_later_changes_date": ["單次加入，不會同步", "One-time add · No sync", "1回のみ追加・同期なし", "เพิ่มครั้งเดียว ไม่ซิงค์", "한 번만 추가 · 동기화 안 됨"],
   "common.only_super_admins_can_manage_member": ["僅超級管理員可管理隊員資料。", "Only super admins can manage member records.", "メンバー情報を管理できるのはスーパー管理者だけです。", "เฉพาะผู้ดูแลระบบสูงสุดเท่านั้นที่จัดการข้อมูลสมาชิกได้", "최고 관리자만 팀원 정보를 관리할 수 있습니다."],
   "common.only_super_admins_can_use": ["僅超級管理員可以使用。", "Only super admins can use this.", "スーパー管理者だけが利用できます。", "เฉพาะผู้ดูแลระบบสูงสุดเท่านั้น", "최고 관리자만 사용할 수 있습니다."],

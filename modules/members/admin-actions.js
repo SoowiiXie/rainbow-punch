@@ -49,6 +49,15 @@ async function membersAdminSubmit(form, data, id, feedback) {
   }
 }
 
+// 原生 <a> 自己處理跳轉；點擊時啟動複製，不等額外確認。
+async function copyMemberLineContact(id) {
+  const lineId = session.memberProfiles.find(item => item.member_id === id)?.line_contact_id;
+  if (!lineId) return;
+  try { await navigator.clipboard.writeText(lineId); }
+  catch { prompt(t('members.copy_line_id_yourself'), lineId); return; }
+  message(t('members.copied_line_id_line_id_open_lines', { line_id: lineId }));
+}
+
 async function membersAdminClick(action, id, button) {
   switch (action) {
       case 'member-race-link': {
@@ -77,13 +86,6 @@ async function membersAdminClick(action, id, button) {
         const name = session.memberProfiles.find(item => item.member_id === id)?.line_name;
         if (!name) break;
         try { await navigator.clipboard.writeText(name); message(t('members.copied_line_name_name', { name })); } catch { prompt(t('members.copy_line_name_yourself'), name); }
-        break;
-      }
-      case 'member-contact-line': {
-        const lineId = session.memberProfiles.find(item => item.member_id === id)?.line_contact_id;
-        if (!lineId) break;
-        try { await navigator.clipboard.writeText(lineId); } catch { prompt(t('members.copy_line_id_yourself'), lineId); }
-        if (confirm(t('members.copied_line_id_line_id_open_lines', { line_id: lineId }))) window.open('https://line.me/R/nv/addFriends', '_blank', 'noopener,noreferrer');
         break;
       }
       case 'member-claim': {

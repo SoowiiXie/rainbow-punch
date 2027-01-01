@@ -774,6 +774,19 @@ try {
   await vm.runInContext("trainingAdminClick('training-day-page','',{dataset:{group:'near',page:'1'}})",context);
   assert.match(panel.innerHTML,/data-training-row="near-0"[^>]*checked/);
   assert.equal(vm.runInContext("trainingState.picked.size",context),2);
+  // 勾選第一筆不得自動展開批次表單；計數與預覽按鈕即時同步。
+  const pickedCount = { textContent: '' }, batchApply = { disabled: true }, batchFold = { open: false };
+  const originalQuery = stub.document.querySelector;
+  stub.document.querySelector = selector => ({ '[data-training-picked]':pickedCount, '[data-training-apply]':batchApply, '[data-training-batch]':batchFold })[selector] ?? panel;
+  vm.runInContext("trainingState.picked.clear(); trainingAdminChange({dataset:{trainingRow:'near-0'},checked:true})",context);
+  assert.equal(pickedCount.textContent,1);
+  assert.equal(batchApply.disabled,false);
+  assert.equal(batchFold.open,false);
+  vm.runInContext("trainingAdminChange({dataset:{trainingRow:'near-0'},checked:false})",context);
+  assert.equal(pickedCount.textContent,0);
+  assert.equal(batchApply.disabled,true);
+  assert.equal(batchFold.open,false);
+  stub.document.querySelector = originalQuery;
   const readOnlyDays = vm.runInContext("trainingDayGroups(trainingState.season.days,false)",context);
   assert.doesNotMatch(readOnlyDays,/data-training-row|data-action="attendance-open"/);
   assert.match(readOnlyDays,/data-action="training-day"/);
@@ -946,6 +959,7 @@ try {
   assert.match(masterFormHtml, /一般資料最後更新：2026\/12\/19.+10:00:00/);
   const contactLinks = vm.runInContext("memberContactLinks({ member_id:'m', line_contact_id:'<l>', instagram_account:'a/b' })", context);
   assert.match(contactLinks, /&lt;l&gt;/);
+  assert.match(contactLinks, /<a[^>]+href="https:\/\/line\.me\/R\/nv\/addFriends"[^>]+data-member-contact-line/);
   assert.match(contactLinks, /https:\/\/www\.instagram\.com\/a%2Fb\//);
   assert.match(vm.runInContext("memberProfileForm({ member_id:'m1', version:2, national_id:'A200000000' })", context), /name="national_id"[^>]*value="A200000000"/);
 

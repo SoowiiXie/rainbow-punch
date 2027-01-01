@@ -226,6 +226,13 @@ app.addEventListener('click', async event => {
     catch (error) { await handleError(error); }
     return;
   }
+  const lineContact = event.target.closest('a[data-member-contact-line]');
+  if (lineContact) {
+    // 保留原生連結的預設行為，讓手機瀏覽器直接交給 LINE。
+    try { await copyMemberLineContact(lineContact.dataset.id); }
+    catch (error) { await handleError(error); }
+    return;
+  }
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const { action, id } = button.dataset;
@@ -290,7 +297,6 @@ app.addEventListener('click', async event => {
       'member-claim': membersAdminClick,
       'member-claim-revoke': membersAdminClick,
       'member-line-copy': membersAdminClick,
-      'member-contact-line': membersAdminClick,
       'clear-member': membersAdminClick,
       'edit-member-profile': membersAdminClick,
       'view-member-profile': membersAdminClick,

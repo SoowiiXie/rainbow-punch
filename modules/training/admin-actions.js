@@ -84,7 +84,7 @@ async function trainingAdminClick(action, id, button) {
     case 'training-pick':
       trainingState.picked = new Set(id === 'future' ? trainingState.season.days.filter(day => day.practice_date >= trainingState.season.today).map(day => day.id) : []);
       for (const box of document.querySelectorAll('[data-training-row]')) box.checked = trainingState.picked.has(box.dataset.trainingRow);
-      document.querySelector('[data-training-picked]').textContent = trainingState.picked.size;
+      updateTrainingPicked();
       break;
     case 'training-day-page':
       trainingState.dayPages[button.dataset.group] = Number(button.dataset.page);

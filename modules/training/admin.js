@@ -109,10 +109,10 @@ ${years.length ? `<p class="dispatch-warning">${t('training.make_up_workdays_for
 <div class="admin-actions"><button>${t('training.preview_dates')}</button></div></form>${trainingState.plan ? trainingPlanCard(trainingState.plan) : ''}</details></section>` : '';
   document.querySelector('#panel').innerHTML = `${head}${add}
 ${edit ? attendanceDue(days) : ''}
-<section class="admin-card"><h2>${t('training.practice_days_count', { count: days.length })}</h2>${days.length ? `${edit ? `<details class="member-optional" data-training-batch${trainingState.picked.size ? ' open' : ''}><summary>${t('training.change_several_days')}</summary><form class="admin-form" data-form="training-change"><div class="admin-actions"><button type="button" class="subtle" data-action="training-pick" data-id="future">${t('training.select_upcoming')}</button><button type="button" class="subtle" data-action="training-pick" data-id="none">${t('training.clear_selection')}</button><span>${t('training.strongsize_selected', { strong: '<strong data-training-picked>', size: trainingState.picked.size })}</span></div>
+<section class="admin-card"><h2>${t('training.practice_days_count', { count: days.length })}</h2>${days.length ? `${edit ? `<details class="member-optional" data-training-batch ${adminFoldAttrs('training:batch:' + season.id)}><summary>${t('training.change_several_days')} <small class="training-batch-picked" aria-live="polite">${t('training.strongsize_selected', { strong: '<strong data-training-picked>', size: trainingState.picked.size })}</small></summary><form class="admin-form" data-form="training-change"><div class="admin-actions"><button type="button" class="subtle" data-action="training-pick" data-id="future">${t('training.select_upcoming')}</button><button type="button" class="subtle" data-action="training-pick" data-id="none">${t('training.clear_selection')}</button></div>
 <label>${t('training.for_selected_dates')}<select name="kind">${Object.entries(trainingChanges).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
 <label data-training-value="moment" hidden>${t('training.time')}<input type="datetime-local" name="moment"></label><label data-training-value="text" hidden>${t('training.text_blank_clear')}<input name="text" maxlength="500"></label>${venueField(t('common.location'), '', { required: true, blank: true, attributes: 'data-training-value="venue" hidden disabled' })}
-${trainingNotifyBox}<div class="admin-actions"><button>${t('training.preview_apply')}</button></div></form></details>` : ''}
+${trainingNotifyBox}<div class="admin-actions"><button data-training-apply ${trainingState.picked.size ? '' : 'disabled'}>${t('training.preview_apply')}</button></div></form></details>` : ''}
 <div id="training-day-results">${trainingDayGroups(days, edit)}</div>` : '<p>' + t('training.no_practice_days_yet') + '</p>'}</section>${settings}`;
 }
 
@@ -162,6 +162,14 @@ ${[!member.active && t('common.inactive_2'), !member.registered && t('common.not
 ${can('training') && member.active && trainingState.day.day.status === 'scheduled' ? trainingState.editing === member.member_id ? trainingMemberEditor(member) : `<div class="admin-actions"><button type="button" class="subtle" data-action="training-edit" data-id="${esc(member.member_id)}">${t('training.enter_for_them_extend')}</button></div>` : ''}</li>`).join('')}</ul>${adminPageControls('training-member-page','members',page,pages)}`;
 }
 
+// 勾選只更新計數，不自動展開上方表單，保留練習日的位置。
+function updateTrainingPicked() {
+  const count = document.querySelector('[data-training-picked]');
+  const apply = document.querySelector('[data-training-apply]');
+  if (count) count.textContent = trainingState.picked.size;
+  if (apply) apply.disabled = !trainingState.picked.size;
+}
+
 // 由 shared/admin-router.js 的共用 input／change 事件呼叫。
 function trainingAdminInput(target) {
   if (target.id === 'training-query') { trainingState.query = target.value; trainingState.memberPage = 1; renderTrainingMembers(); }
@@ -170,8 +178,7 @@ function trainingAdminChange(target) {
   if (target.id === 'training-filter') { trainingState.filter = target.value; trainingState.memberPage = 1; renderTrainingMembers(); }
   if (target.dataset.trainingRow) {
     if (target.checked) trainingState.picked.add(target.dataset.trainingRow); else trainingState.picked.delete(target.dataset.trainingRow);
-    document.querySelector('[data-training-picked]').textContent = trainingState.picked.size;
-    if (trainingState.picked.size) document.querySelector('[data-training-batch]').open = true;
+    updateTrainingPicked();
   }
   const form = target.closest?.('form[data-form]');
   if (form?.dataset.form === 'training-season' && target.name === 'mode') for (const field of form.querySelectorAll('[data-training-rule]')) field.hidden = field.dataset.trainingRule !== target.value;
