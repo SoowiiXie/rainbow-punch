@@ -77,11 +77,11 @@ assert.deepEqual((await (await request('/api/notices?theme=campaign')).json()).n
 const edit = fixture.prepare("SELECT * FROM notices WHERE title='WithLink'").get();
 assert.equal((await rpc('content_manage', { kind: 'notice', action: 'update', id: edit.id, expectedUpdatedAt: edit.updated_at, fields: { link_label: '更新報名' }, notify: false })).ok, true);
 const home = await html('/official');
-assert.match(home, /src="\/brand\/new-year-2027-sparkler\.webp" alt="2027"/);
-const seasonal = await request('/brand/new-year-2027-sparkler.webp');
+assert.match(home, /src="\/brand\/new-year-2027-firework-single\.webp" alt="2027"/);
+const seasonal = await request('/brand/new-year-2027-firework-single.webp');
 assert.equal(seasonal.status, 200);
 assert.equal(seasonal.headers.get('Content-Type'), 'image/webp');
-assert.deepEqual(Buffer.from(await seasonal.arrayBuffer()), readFileSync(new URL('../web/brand/new-year-2027-sparkler.webp', import.meta.url)));
+assert.deepEqual(Buffer.from(await seasonal.arrayBuffer()), readFileSync(new URL('../web/brand/new-year-2027-firework-single.webp', import.meta.url)));
 assert.match(home, /跟隨系統 - 繁體中文/);
 // 外面只有進站畫面：公開公告也不顯示，沒有隊務服務；只留登入與河道監控。
 assert.doesNotMatch(home, /SharedActivity|WithLink|CampaignOnly|id="notices"|team-links|example\.com\/form/);
