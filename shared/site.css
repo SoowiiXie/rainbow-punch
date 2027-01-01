@@ -575,3 +575,39 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 
 /* 首頁專用：座位表收合，出席率保留原資訊但縮減卡片高度。 */
 .home-boat-seats>summary{border-top:1px solid var(--line);margin-top:.65rem}.home-ready .attendance-compact{padding:.65rem .8rem}.home-ready .attendance-compact .live-rate{gap:.65rem}.home-ready .attendance-compact .live-rate svg{width:3.3rem;height:3.3rem}.home-ready .attendance-compact .live-value strong{font-size:1.6rem}
+
+/* 幹部後台：用留白、分隔線與一致的操作樣式區分內容，保留排船工作台及前台的專用版型。 */
+.central-page .admin-navigation h1{font-weight:850;letter-spacing:-.025em}
+.central-page #panel .admin-card:not(.board){border-radius:.75rem}
+.central-page #panel .admin-card:not(.board) h2{font-weight:800;line-height:1.3;margin-bottom:.75rem}
+.central-page #panel .admin-card:not(.board) h3{font-weight:750;line-height:1.35}
+.central-page #panel .admin-card:not(.board)>p:last-child{margin-bottom:0}
+.central-page #panel .admin-form:not(.board *){gap:.75rem}
+.central-page #panel .admin-form:not(.board *) label{min-width:0;line-height:1.4}
+.central-page #panel .admin-form:not(.board *) :is(input:not([type=checkbox],[type=radio]),select,textarea),.central-page #panel .audit-multi-select>summary{border-radius:.5rem}
+.central-page #panel :is(.admin-actions button,.admin-actions .button,.admin-form button,.admin-add>summary):not(.board *){border-radius:.5rem;font-weight:750;max-width:100%;overflow-wrap:anywhere}
+.central-page #panel .admin-actions:not(.board *){gap:.45rem}
+.central-page #panel .admin-tag:not(.board *){border-radius:.35rem;line-height:1.35}
+/* 同類型清單不再逐筆畫方框；不更動清單內的按鈕、勾選或編輯功能。 */
+.central-page #panel ul.admin-list{gap:0;margin-block:.35rem .75rem}
+.central-page #panel ul.admin-list>li{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.7rem .1rem;min-width:0}
+.central-page #panel ul.admin-list>li:last-child{border-bottom:0}
+.central-page #panel ul:is(.admin-fold-list,.activity-admin-list)>li{padding:0}
+/* 箭頭放右側，摘要文字與細節自然靠左對齊；群組仍使用原生收合標記。 */
+.central-page #panel :is(.admin-fold-row,.activity-admin-list>li>details)>summary{position:relative;min-height:44px;list-style:none;padding:.65rem 1.6rem .65rem .1rem;line-height:1.45}
+.central-page #panel :is(.admin-fold-row,.activity-admin-list>li>details)>summary::-webkit-details-marker{display:none}
+.central-page #panel :is(.admin-fold-row,.activity-admin-list>li>details)>summary::after{content:"";position:absolute;top:calc(1.35rem - .2rem);inset-inline-end:.35rem;width:.45rem;height:.45rem;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.central-page #panel :is(.admin-fold-row,.activity-admin-list>li>details)[open]>summary::after{transform:rotate(-135deg);top:1.45rem}
+.central-page #panel .admin-fold-meta{margin-inline-start:0;margin-top:.16rem;font-size:.87rem}
+.central-page #panel :is(.admin-fold-body,.activity-admin-info){padding:.3rem .1rem .8rem;border-top:0}
+.central-page #panel .admin-fold-group+.admin-fold-group{margin-top:.3rem;border-top:1px solid var(--line)}
+.central-page #panel .admin-fold-group>summary{padding:.6rem .1rem;line-height:1.4}
+.central-page #panel .admin-check-fold-row>.admin-fold-check,.central-page #panel .race-roster-checkbox{min-height:44px}
+.central-page #panel .admin-fold-body ul.admin-list{margin-inline-start:.45rem}
+/* 搜尋給足空間，其餘短篩選並排；即使沒有標籤也讓狀態欄填滿。 */
+.central-page #panel .form-grid:has(>label>#member-list-query){grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:.6rem}
+.central-page #panel .form-grid:has(>label>#member-list-query)>label:has(>#member-list-query),.central-page #panel .form-grid:has(>label>#member-list-query):not(:has(#member-list-tag))>label:has(>#member-list-status){grid-column:1/-1}
+.central-page #panel .form-grid:has(>label>#member-list-query)>label>select{min-width:0}
+/* 數字分頁控制視覺維持一致，內容保留可自然換行的空間。 */
+.central-page #panel .admin-actions:has(>button[data-page]){justify-content:center;gap:.6rem;margin-block:.3rem .1rem}
+.central-page #panel .admin-actions:has(>button[data-page])>span{font-size:.9rem;color:var(--muted);font-variant-numeric:tabular-nums}
