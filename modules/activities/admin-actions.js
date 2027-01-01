@@ -41,7 +41,8 @@ async function activitiesAdminClick(action, id, button) {
   switch (action) {
     case 'activity-fee-add': button.closest('form').querySelector('[data-activity-fee-list]').insertAdjacentHTML('beforeend', activityFeeRow()); break;
     case 'activity-fee-remove': button.closest('[data-fee-option]').remove(); break;
-    case 'activity-open': Object.assign(activityState, { query: '', filter: 'joined', order: null }); await showActivity(id); document.querySelector('#panel')?.scrollIntoView({ block: 'start' }); break; // 從長清單點進來時，回到這個活動的最上面。
+    case 'activity-roster-page': activityState.rosterPage = Number(button.dataset.page); filterActivityRosterPage(); break;
+    case 'activity-open': Object.assign(activityState, { query: '', filter: 'joined', order: null, rosterPage: 1 }); await showActivity(id); document.querySelector('#panel')?.scrollIntoView({ block: 'start' }); break; // 從長清單點進來時，回到這個活動的最上面。
     case 'activity-back': resetActivityView(); await showActivities(); break;
     case 'activity-status': {
       const notify = Boolean(button.closest('section').querySelector('input[name="notify"]')?.checked);
@@ -69,7 +70,7 @@ async function activitiesAdminClick(action, id, button) {
     case 'order-size-add': addOrderSizes(button.closest('[data-order-edit]')); break;
     case 'order-size-remove': button.closest('li').remove(); break;
     case 'order-everyone':
-      Object.assign(activityState, { filter: 'joined', query: '', order: null });
+      Object.assign(activityState, { filter: 'joined', query: '', order: null, rosterPage: 1 });
       document.querySelector('#activity-filter').value = 'joined';
       document.querySelector('#activity-query').value = '';
       renderActivityMembers();

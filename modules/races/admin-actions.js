@@ -72,8 +72,17 @@ async function racesAdminClick(action, id, button) {
         catch { message(t('races.copy_selected_link_yourself'), true); }
         break;
       }
+      case 'race-roster-page':
+        raceRosterView.page = Number(button.dataset.page);
+        filterRaceRoster(false);
+        break;
       case 'select-unsubmitted':
-        document.querySelectorAll('[data-race-entry-row]:not([hidden]) [data-submission]').forEach(box => { box.checked = !session.raceEntries.find(entry => entry.id === box.dataset.submission).submitted; });
+        document.querySelectorAll('[data-race-entry-row][data-roster-match="true"] [data-submission]').forEach(box => { box.checked = !session.raceEntries.find(entry => entry.id === box.dataset.submission).submitted; });
+        updateRaceSelectedCount();
+        break;
+      case 'clear-race-selection':
+        document.querySelectorAll('[data-submission]:checked').forEach(box => { box.checked = false; });
+        updateRaceSelectedCount();
         break;
       case 'mark-submitted':
       case 'unmark-submitted': {

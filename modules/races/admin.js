@@ -103,25 +103,38 @@ const raceEntryMissing = entry => [...entry.missing, ...[['id_front', t('common.
 const raceEntryReady = entry => !raceEntryMissing(entry).length && Boolean(entry.attachments?.some(item => item.kind === 'athlete'));
 
 // 縮合名單的單筆資料，搜尋及狀態篩選不重新載入 API。
-const raceRosterView = { raceId: null, query: '', filter: 'all' };
-const resetRaceRoster = () => Object.assign(raceRosterView, { raceId: null, query: '', filter: 'all' });
+const raceRosterView = { raceId: null, query: '', filter: 'all', page: 1 };
+const resetRaceRoster = () => Object.assign(raceRosterView, { raceId: null, query: '', filter: 'all', page: 1 });
 function raceEntryMatches(entry, query, filter, serial) {
   const q = query.trim().toLowerCase().replace(/^#/, '');
   return (!q || [entry.member_name, entry.member_nickname, serial == null ? '' : formatSerial(serial)].some(value => String(value ?? '').toLowerCase().includes(q))) &&
     (filter === 'all' || filter === 'submitted' && entry.submitted || filter === 'unsubmitted' && !entry.submitted || filter === 'missing' && !entry.submitted && !raceEntryReady(entry) || filter === 'ready' && !entry.submitted && raceEntryReady(entry));
 }
-function filterRaceRoster() {
+function updateRaceSelectedCount() {
+  const count = document.querySelector('[data-race-selected-count]');
+  if (count) count.textContent = t('races.roster_selected_count', { count: document.querySelectorAll('[data-submission]:checked').length });
+}
+function filterRaceRoster(resetPage = true) {
   const entries = new Map(session.raceEntries.map(entry => [entry.id, entry]));
   const serials = new Map(session.raceMembers.map(member => [member.id, member.serial_no]));
-  let count = 0;
-  for (const row of document.querySelectorAll('[data-race-entry-row]')) {
+  const rows = [...document.querySelectorAll('[data-race-entry-row]')];
+  const matching = rows.filter(row => {
     const entry = entries.get(row.dataset.raceEntryRow);
-    row.hidden = !raceEntryMatches(entry, raceRosterView.query, raceRosterView.filter, serials.get(entry.member_id));
-    if (row.hidden) row.querySelector('[data-submission]').checked = false;
-    else count++;
-  }
+    const matches = raceEntryMatches(entry, raceRosterView.query, raceRosterView.filter, serials.get(entry.member_id));
+    row.dataset.rosterMatch = String(matches);
+    if (!matches) row.querySelector('[data-submission]').checked = false;
+    return matches;
+  });
+  if (resetPage) raceRosterView.page = 1;
+  const { items, page, pages } = paginateMembers(matching, raceRosterView.page);
+  raceRosterView.page = page;
+  const visible = new Set(items);
+  for (const row of rows) row.hidden = !visible.has(row);
   const result = document.querySelector('[data-race-roster-count]');
-  if (result) result.textContent = count ? t('races.roster_matching_count', { count }) : t('races.no_matching_members_found');
+  if (result) result.textContent = matching.length ? t('races.roster_matching_count', { count: matching.length }) : t('races.no_matching_members_found');
+  const controls = document.querySelector('[data-race-roster-pages]');
+  if (controls) controls.innerHTML = adminPageControls('race-roster-page', 'roster', page, pages);
+  updateRaceSelectedCount();
 }
 function raceRosterFilters(entries) {
   const counts = { all: entries.length, unsubmitted: entries.filter(e => !e.submitted).length, missing: entries.filter(e => !e.submitted && !raceEntryReady(e)).length, ready: entries.filter(e => !e.submitted && raceEntryReady(e)).length, submitted: entries.filter(e => e.submitted).length };
@@ -134,7 +147,7 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
   const [{ entries, members, groups, fee }, { links }] = await Promise.all([
     api('/admin/races/' + raceId + '/entries'), api('/admin/races/' + raceId + '/links')]);
   if (!panel.isConnected || session.tab !== 'races') return;
-  if (raceRosterView.raceId !== raceId) Object.assign(raceRosterView, { raceId, query: '', filter: 'all' });
+  if (raceRosterView.raceId !== raceId) Object.assign(raceRosterView, { raceId, query: '', filter: 'all', page: 1 });
   session.raceEntryRaceId = raceId;
   session.raceEntries = entries;
   session.raceMembers = members;
@@ -144,7 +157,7 @@ async function showRaceEntries(raceId = session.raceEntryRaceId) {
 <details class="member-optional"${entries.length ? '' : ' open'}><summary>${t('races.choose_members')}</summary>${raceEntryForm()}${race?.activity_id ? '<p><small>' + t('races.members_can_register_for_race_themselves') + '</small></p>' : ''}</details>
 <a class="button subtle" href="/api/admin/races/${esc(raceId)}/export" download>${t('races.export_list_csv')}</a></section>
 <section class="admin-card"><h2>${t('races.members_missing_details')}</h2>${entries.length ? `${raceRosterFilters(entries)}<p><small>${t('races.submission_explained')}</small></p>
-<div class="admin-actions"><button class="subtle" type="button" data-action="select-unsubmitted">${t('races.select_all_unsubmitted')}</button><button type="button" data-action="mark-submitted">${t('races.mark_submitted')}</button><button class="subtle" type="button" data-action="unmark-submitted">${t('races.unmark_submitted')}</button></div><ul class="admin-list admin-fold-list attendance-list race-roster-list">${entries.map(entry => `<li data-race-entry-row="${esc(entry.id)}">
+<div class="admin-actions"><button class="subtle" type="button" data-action="select-unsubmitted">${t('races.select_all_unsubmitted')}</button><button class="subtle" type="button" data-action="clear-race-selection">${t('races.clear_roster_selection')}</button><span data-race-selected-count role="status"></span></div><div class="admin-actions"><button type="button" data-action="mark-submitted">${t('races.mark_submitted')}</button><button class="subtle" type="button" data-action="unmark-submitted">${t('races.unmark_submitted')}</button></div><ul class="admin-list admin-fold-list attendance-list race-roster-list">${entries.map(entry => `<li data-race-entry-row="${esc(entry.id)}">
 <label class="race-roster-checkbox"><input type="checkbox" data-submission="${esc(entry.id)}" aria-label="${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}"></label><details class="admin-fold-row" ${adminFoldAttrs('race-entry:' + entry.id)}><summary><strong>${esc(raceMemberName({ name: entry.member_name, nickname: entry.member_nickname }))}</strong><span class="admin-fold-meta"><span class="admin-tag" data-tone="${entry.submitted || raceEntryReady(entry) ? 'success' : 'warning'}">${entry.submitted ? t('races.submitted_filter') : t('races.not_submitted')}</span> ${entry.submitted ? '' : raceEntryReady(entry) ? t('races.ready_to_submit') : t('races.missing_details_filter')} · ${esc(entry.group_name || t('common.no_division_chosen'))}</span></summary><div class="admin-fold-body">${entry.submitted ? '<p>' + t('races.submitted_at', { time: i18nDateTime(entry.submitted_at) }) + '</p>' : ''}
 <p>${entry.submitted ? '' : raceEntryMissing(entry).length ? t('races.incomplete_missing_missing', { missing: esc(raceEntryMissing(entry).join(punct.list)) }) : t('races.all_required_fields_complete')}${entry.submitted || entry.attachments?.some(item => item.kind === 'athlete') ? '' : ' ' + t('races.no_race_photo')}${staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) ? ' · ' + staleWarning(entry.profile.updated_at, entry.attachments?.[0]?.created_at) : ''}</p>
 <form class="admin-form" data-form="race-entry-group" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}"><label>${t('races.race_division_chosen_by_staff_race_group_input', { race_group_input: raceGroupInput(entry, groups ?? []) })}${!entry.group_name && entry.previous_group ? `<small>${t('races.registered_again_previous_division_previous_grou', { previous_group: esc(entry.previous_group) })}</small>` : ''}</label></form>
@@ -156,7 +169,7 @@ ${entry.attachments?.length ? `<ul class="admin-list">${entry.attachments.map(it
 ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}?inline=1" target="_blank" rel="noopener"><img class="attachment-thumb" src="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}?inline=1" alt="${t('common.preview_filename', { filename: esc(item.filename) })}" loading="lazy"></a>` : ''}
 <div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}" download>${t('common.download_race_photo')}</a>
 <button class="danger" type="button" data-action="delete-race-attachment" data-id="${esc(item.id)}" data-entry-id="${esc(entry.id)}">${t('common.delete_race_photo')}</button></div></li>`).join('')}</ul>` : '<div class="attachment-placeholder">' + t('common.no_photo_yet') + '</div>'}
-<div class="admin-actions"><button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">${t('common.remove_from_list')}</button></div></details></div></details></li>`).join('')}</ul>` : '<p>' + t('races.no_members_yet_tick_them_above') + '</p>'}</section>
+<div class="admin-actions"><button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">${t('common.remove_from_list')}</button></div></details></div></details></li>`).join('')}</ul><div data-race-roster-pages></div>` : '<p>' + t('races.no_members_yet_tick_them_above') + '</p>'}</section>
 <section class="admin-card"><h2>${t('races.timed_links_for_missing_details')}</h2>
 <p>${t('races.create_personal_link_on_members_race')}</p>
 <form class="admin-form" data-form="race-link"><label>${t('races.member_for_info_link')}<select name="member_id" required><option value="">${t('common.select')}</option>${members.filter(member => member.active).map(member => `<option value="${esc(member.id)}">#${esc(String(member.serial_no ?? '').padStart(3, '0'))} ${esc(raceMemberName(member))}${member.ready ? '' : ' ' + t('races.details_incomplete')}</option>`).join('')}</select></label>
@@ -166,6 +179,6 @@ ${links.length ? `<ul class="admin-list">${links.map(link => `<li>
 <p>${{ active: t('races.valid'), expired: t('races.expired'), revoked: t('races.revoked') }[link.status] ?? esc(link.status)} ${t('races.expires_expires_at', { expires_at: esc(link.expires_at.replace('T', ' ').slice(0, 16)) })}${link.last_used_at ? ' ' + t('races.last_used_last_used_at', { last_used_at: esc(link.last_used_at.replace('T', ' ').slice(0, 16)) }) : ''}</p>
 ${link.status === 'active' ? `<div class="admin-actions"><button class="danger" type="button" data-action="revoke-race-link" data-id="${esc(link.id)}">${t('races.revoke_link')}</button></div>` : ''}
 </li>`).join('')}</ul>` : '<p>' + t('races.no_links_created_yet') + '</p>'}</section>`;
-  filterRaceRoster();
+  filterRaceRoster(false);
 }
 

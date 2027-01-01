@@ -152,6 +152,7 @@ app.addEventListener('change', async event => {
     finance.querySelector('[data-fee-bank]').hidden=!bank;finance.elements.bank_last5.required=bank;finance.elements.bank_last5.disabled=!bank;
     finance.querySelector('[data-fee-other]').hidden=!other;finance.elements.note.disabled=!other;return;
   }
+  if (event.target.matches?.('[data-submission]')) updateRaceSelectedCount();
   if (event.target.id === 'race-entry-filter') {
     raceRosterView.filter = event.target.value;
     filterRaceRoster();
@@ -266,6 +267,7 @@ app.addEventListener('click', async event => {
       'fee-method-clear': feesAdminClick,
       'fee-item-page': feesAdminClick,
       'fee-entry-page': feesAdminClick,
+      'fee-history-page': feesAdminClick,
       'fee-roster': feesAdminClick,
       'fee-back': feesAdminClick,
       'fee-filter': feesAdminClick,
@@ -285,6 +287,8 @@ app.addEventListener('click', async event => {
       'copy-race-link': racesAdminClick,
       'remove-race-entry': racesAdminClick,
       'select-unsubmitted': racesAdminClick,
+      'clear-race-selection': racesAdminClick,
+      'race-roster-page': racesAdminClick,
       'mark-submitted': racesAdminClick,
       'unmark-submitted': racesAdminClick,
       'delete-race-attachment': racesAdminClick,
@@ -310,6 +314,7 @@ app.addEventListener('click', async event => {
       'member-tag-archive': memberTagAdminClick,
       'member-tag-restore': memberTagAdminClick,
       'activity-open': activitiesAdminClick,
+      'activity-roster-page': activitiesAdminClick,
       'activity-back': activitiesAdminClick,
       'activity-status': activitiesAdminClick,
       'activity-delete': activitiesAdminClick,

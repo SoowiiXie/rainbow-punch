@@ -1,4 +1,4 @@
-const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[],query:'',filter:'all',methodFilter:'all',sort:'serial',itemPages:{},entryPage:1};
+const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[],query:'',filter:'all',methodFilter:'all',sort:'serial',itemPages:{},entryPage:1,historyPage:1,history:[]};
 const feeMemberLabel = m => '#'+String(m.serial_no ?? '').padStart(3,'0')+' '+[m.nickname,m.name].filter(Boolean).join('／');
 const feeKindLabel = kind=>kind==='voluntary'?t('fees.optional_registration'):t('fees.required_payment');
 function feeShareLink(id){const url=new URL('/fees',location.origin);url.searchParams.set('fee',id);return url.href;}
@@ -155,13 +155,22 @@ function filterFeeEntries(resetPage = true){
   const result=document.querySelector('#fee-filter-count');
   if(result)result.textContent=visible.length?t('fees.count_member_after_filtering_paid_count_reported', { count: visible.length, paid_count: paidCount, total: feeMoney(total) }):t('fees.no_matching_members_total_total', { total: feeMoney(0) });
 }
+function feeHistoryRows(changes = feeState.history) {
+  const {items,page,pages} = paginateMembers(changes,feeState.historyPage);
+  feeState.historyPage = page;
+  return items.length ? `<ul class="admin-list">${items.map(c=>`<li>${esc(feeMemberLabel(c))}${punct.colon}${feeMoney(c.previous_amount)} → ${feeMoney(c.next_amount)}${c.paid?t('fees.payment_already_reported_at_time'):''}<p>${[feeReasonLabel[c.reason]??esc(c.reason),c.detail&&esc(c.detail),i18nDateTime(c.changed_at, 'medium')].filter(Boolean).join(punct.pipe)}</p></li>`).join('')}</ul>${adminPageControls('fee-history-page','history',page,pages)}` : '<p>' + t('fees.no_changes_yet') + '</p>';
+}
+function renderFeeHistory(){
+  const target=document.querySelector('#fee-history-list');
+  if(target)target.innerHTML=feeHistoryRows();
+}
 async function showFeeEntries(id=feeState.current){
   const panel=document.querySelector('#panel');
   const [{item,entries,candidates,changes},{methods}]=await Promise.all([api('/admin/fees/'+encodeURIComponent(id)+'/entries'),api('/admin/fees/methods')]);
   if(!panel.isConnected||session.tab!=='fees') return;
-  if(feeState.current!==id){feeState.query='';feeState.filter='all';feeState.methodFilter='all';feeState.sort='serial';feeState.entryPage=1;}
+  if(feeState.current!==id){feeState.query='';feeState.filter='all';feeState.methodFilter='all';feeState.sort='serial';feeState.entryPage=1;feeState.historyPage=1;}
   if(feeState.methodFilter!=='all'&&!methods.some(m=>m.id===feeState.methodFilter&&(m.active||entries.some(e=>e.payment_method_id===m.id)))) feeState.methodFilter='all';
-  Object.assign(feeState,{current:id,candidates,methods,selected:new Set()});
+  Object.assign(feeState,{current:id,candidates,methods,selected:new Set(),history:changes});
   const voluntary=item.fee_kind==='voluntary', paid=entries.filter(e=>e.paid_at), unpaid=entries.filter(e=>!e.paid_at), mismatched=paid.filter(e=>e.paid_amount!==e.amount);
   const total=paid.reduce((sum,e)=>sum+e.paid_amount,0);
   // 點已繳費／未繳費直接篩選名單，再點一次看全部。
@@ -178,6 +187,6 @@ ${notes.length?`<p>${notes.join(punct.pipe)}</p>`:''}
 <label>${t('common.order')}<select id="fee-sort">${[['serial',t('fees.number')],['paid_desc',t('fees.amount_reported_high_low')],['paid_asc',t('fees.amount_reported_low_high')],['amount_desc',t('fees.amount_due_high_low')],['amount_asc',t('fees.amount_due_low_high')]].map(([key,label])=>`<option value="${key}" ${feeState.sort===key?'selected':''}>${label}</option>`).join('')}</select></label></div>
 <p id="fee-filter-count" role="status"></p>
 </section><div id="fee-entry-list">${entries.map(e=>feeEntryRow(e,id,item.fee_kind,methods,item.source)).join('')}</div><div id="fee-entry-pages"></div>
-${item.source?`<section class="admin-card"><h2>${t('fees.charge_history')}</h2><p>${item.source==='season'?t('fees.list_amounts_calculated_from_practice_answers'):t('fees.list_amounts_calculated_from_activity_registrati')}</p>${changes.length?`<ul class="admin-list">${changes.map(c=>`<li>${esc(feeMemberLabel(c))}${punct.colon}${feeMoney(c.previous_amount)} → ${feeMoney(c.next_amount)}${c.paid?t('fees.payment_already_reported_at_time'):''}<p>${[feeReasonLabel[c.reason]??esc(c.reason),c.detail&&esc(c.detail),i18nDateTime(c.changed_at, 'medium')].filter(Boolean).join(punct.pipe)}</p></li>`).join('')}</ul>`:'<p>' + t('fees.no_changes_yet') + '</p>'}</section>`:`<section class="admin-card"><h2>${t('fees.add_members')}</h2><form class="admin-form" data-form="fee-add"><label>${t('common.search_members')}<input id="fee-member-query" type="search" placeholder="${t('common.no_nickname_name')}"></label><div class="admin-actions"><button class="subtle" type="button" data-action="fee-select-all">${t('fees.select_everyone_shown')}</button><button class="subtle" type="button" data-action="fee-select-none">${t('fees.clear_all')}</button></div><div id="fee-member-picker">${feeCandidateRows()}</div><div class="admin-actions"><button>${t('common.add_payment_list')}</button></div></form></section>`}`;
+${item.source?`<section class="admin-card">${adminFoldGroup('fees:history:'+id,t('fees.charge_history')+punct.open+changes.length+punct.close,`<p>${item.source==='season'?t('fees.list_amounts_calculated_from_practice_answers'):t('fees.list_amounts_calculated_from_activity_registrati')}</p><div id="fee-history-list">${feeHistoryRows()}</div>`)}</section>`:`<section class="admin-card"><h2>${t('fees.add_members')}</h2><form class="admin-form" data-form="fee-add"><label>${t('common.search_members')}<input id="fee-member-query" type="search" placeholder="${t('common.no_nickname_name')}"></label><div class="admin-actions"><button class="subtle" type="button" data-action="fee-select-all">${t('fees.select_everyone_shown')}</button><button class="subtle" type="button" data-action="fee-select-none">${t('fees.clear_all')}</button></div><div id="fee-member-picker">${feeCandidateRows()}</div><div class="admin-actions"><button>${t('common.add_payment_list')}</button></div></form></section>`}`;
   filterFeeEntries(false);
 }

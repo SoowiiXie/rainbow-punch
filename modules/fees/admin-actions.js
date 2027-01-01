@@ -55,6 +55,10 @@ async function feesAdminClick(action, id, button) {
         adminFoldState.set('fees:items:' + button.dataset.group, true);
         renderFeeItems();
         break;
+      case 'fee-history-page':
+        feeState.historyPage = Number(button.dataset.page);
+        renderFeeHistory();
+        break;
       case 'fee-entry-page':
         feeState.entryPage = Number(button.dataset.page);
         filterFeeEntries(false);

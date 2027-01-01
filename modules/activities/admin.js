@@ -1,6 +1,6 @@
 // 活動管理：一般活動（activity）與賽事（race 或單場賽務）共用入口，伺服器依權限只回傳可管理的活動。
-const activityState = { list: null, detail: null, query: '', filter: 'joined', order: null, openGroups: new Set(['active']), openItems: new Set() };
-const resetActivityView = () => Object.assign(activityState, { list: null, detail: null, query: '', filter: 'joined', order: null });
+const activityState = { list: null, detail: null, query: '', filter: 'joined', order: null, rosterPage: 1, openGroups: new Set(['active']), openItems: new Set() };
+const resetActivityView = () => Object.assign(activityState, { list: null, detail: null, query: '', filter: 'joined', order: null, rosterPage: 1 });
 const activityStatuses = { draft: t('common.draft'), published: t('common.published'), cancelled: t('common.cancelled') };
 const activityNotifyBox = '<label class="check"><input type="checkbox" name="notify" checked>' + t('common.notify_members_in_app_enabled_push') + '</label>';
 const activityWhenText = item => item.collect ? '' : !item.start_date ? t('activities.date_announced') : dateText(item.start_date) + (item.start_time ? ' ' + item.start_time : '') + (item.end_date && item.end_date !== item.start_date ? ' – ' + dateText(item.end_date) + (item.end_time ? ' ' + item.end_time : '') : item.end_time ? '–' + item.end_time : '');
@@ -140,6 +140,7 @@ async function showActivity(id, detail) {
   const panel = document.querySelector('#panel');
   const next = detail ?? await api('/admin/activities/' + id);
   if (!panel.isConnected || session.tab !== 'activities') return;
+  if (activityState.detail?.activity.id !== next.activity.id) activityState.rosterPage = 1;
   activityState.detail = next;
   const { activity: item, categories, members } = next;
   // 平常打開是看誰報名了，名單排最前；草稿要先把內容填完，設定排前面。
@@ -176,19 +177,33 @@ function renderActivityMembers() {
     (!query || (String(member.serial_no).padStart(3, '0') + ' ' + member.nickname + ' ' + member.name).toLowerCase().includes(query)));
   const chip = item.collect ? { joined: ['yes', t('activities.order_signed_up')], declined: ['no', t('activities.order_withdrawn')] } : { joined: ['yes', t('common.registered')], declined: ['no', t('common.not_going')] };
   const editing = activityState.order;
-  target.innerHTML = `<p>${t('common.count_person', { count: shown.length })}</p><ul class="admin-list${item.collect ? '' : ' entry-list'}">${shown.map(member => { const [tone, text] = chip[member.status] ?? ['none', item.collect ? t('activities.order_status_none') : t('activities.no_answer')]; return `<li${editing === member.member_id ? ' data-order-member' : ''}><div><strong>#${String(member.serial_no).padStart(3, '0')} ${esc(member.nickname || member.name)}</strong>${activityState.filter === 'all' ? ` <span class="training-chip" data-response="${tone}">${text}</span>` : ''}
-${[!member.active && t('common.inactive_2'), !member.registered && t('common.not_registered'), member.by_staff && t('activities.entered_by_staff'), item.collect ? member.status === 'joined' && member.fee_amount > 0 && (member.paid ? t('activities.order_paid') : t('activities.order_unpaid')) : member.status === 'joined' && member.fee_amount !== null && esc(member.fee_option_name) + ' ' + activityMoney(member.fee_amount)].filter(Boolean).map(label => `<span class="admin-tag">${label}</span>`).join(' ')}${member.updated_at ? `<p><small>${t('common.updated_updated_at', { updated_at: momentText(member.updated_at) })}</small></p>` : ''}${item.collect && member.lines.length && editing !== member.member_id ? globalThis.rpOrderForm.table(member.lines) : ''}</div>
-${item.status === 'cancelled' ? '' : item.collect ? orderMemberActions(item, member) : `<div class="admin-actions">${member.status !== 'joined' ? member.active ? `<button type="button" class="subtle" data-action="activity-join" data-id="${esc(member.member_id)}">${t('activities.register_for_them')}</button>` : '' : `<button type="button" class="subtle" data-action="activity-decline" data-id="${esc(member.member_id)}">${t('activities.cancel_registration')}</button>`}</div>`}</li>`; }).join('')}</ul>`;
+  target.innerHTML = `<p>${t('common.count_person', { count: shown.length })}</p><ul class="admin-list${item.collect ? '' : ' entry-list'}">${shown.map(member => { const [tone, text] = chip[member.status] ?? ['none', item.collect ? t('activities.order_status_none') : t('activities.no_answer')]; return `<li data-activity-roster-row${editing === member.member_id ? ' data-order-member' : ''}><div><strong>#${String(member.serial_no).padStart(3, '0')} ${esc(member.nickname || member.name)}</strong>${activityState.filter === 'all' ? ` <span class="training-chip" data-response="${tone}">${text}</span>` : ''}
+${[!member.active && t('common.inactive_2'), !member.registered && t('common.not_registered'), member.by_staff && t('activities.entered_by_staff'), item.collect ? member.status === 'joined' && member.fee_amount > 0 && (member.paid ? t('activities.order_paid') : t('activities.order_unpaid')) : member.status === 'joined' && member.fee_amount !== null && esc(member.fee_option_name) + ' ' + activityMoney(member.fee_amount)].filter(Boolean).map(label => `<span class="admin-tag">${label}</span>`).join(' ')}${member.updated_at ? `<p><small>${t('common.updated_updated_at', { updated_at: momentText(member.updated_at) })}</small></p>` : ''}${item.collect && member.lines.length && editing !== member.member_id ? `<details class="member-optional" ${adminFoldAttrs('activity:order:' + item.id + ':' + member.member_id)}><summary>${t('activities.order_sum', { count: member.lines.reduce((sum,line) => sum + line.quantity, 0) })}${punct.pipe}${activityMoney(member.fee_amount)}</summary>${globalThis.rpOrderForm.table(member.lines)}</details>` : ''}</div>
+${item.status === 'cancelled' ? '' : item.collect ? orderMemberActions(item, member) : `<div class="admin-actions">${member.status !== 'joined' ? member.active ? `<button type="button" class="subtle" data-action="activity-join" data-id="${esc(member.member_id)}">${t('activities.register_for_them')}</button>` : '' : `<button type="button" class="subtle" data-action="activity-decline" data-id="${esc(member.member_id)}">${t('activities.cancel_registration')}</button>`}</div>`}</li>`; }).join('')}</ul><div data-activity-roster-pages></div>`;
+  filterActivityRosterPage();
   const form = target.querySelector('[data-order-form]');
   orderPicker = form && globalThis.rpOrderForm.mount(form, { items: item.fee.items, saved: members.find(member => member.member_id === editing).lines, note: t('activities.order_for_them_note'), submit: `<button type="button" class="order-submit" data-action="order-save" data-id="${esc(editing)}">${t('activities.confirm_submit')}</button>` });
 }
 
+// 只切換既有列的可見性，翻頁不重建採買編輯器或已填數量。
+function filterActivityRosterPage() {
+  const target = document.querySelector('#activity-members');
+  if (!target) return;
+  const rows = [...target.querySelectorAll('[data-activity-roster-row]')];
+  const { items, page, pages } = paginateMembers(rows, activityState.rosterPage);
+  activityState.rosterPage = page;
+  const visible = new Set(items);
+  for (const row of rows) row.hidden = !visible.has(row);
+  const controls = target.querySelector('[data-activity-roster-pages]');
+  if (controls) controls.innerHTML = adminPageControls('activity-roster-page', 'roster', page, pages);
+}
+
 // 由 shared/admin-router.js 的共用 input／change 事件呼叫。
 function activityAdminInput(target) {
-  if (target.id === 'activity-query') { activityState.query = target.value; renderActivityMembers(); }
+  if (target.id === 'activity-query') { activityState.query = target.value; activityState.rosterPage = 1; renderActivityMembers(); }
 }
 async function activityAdminChange(target) {
-  if (target.id === 'activity-filter') { activityState.filter = target.value; renderActivityMembers(); }
+  if (target.id === 'activity-filter') { activityState.filter = target.value; activityState.rosterPage = 1; renderActivityMembers(); }
   if (target.matches?.('[data-activity-fee-mode]')) target.form.querySelector('[data-activity-fee-options]').hidden = target.value !== 'priced';
   const form = target.closest?.('form[data-form="activity"]');
   if (form && target.name === 'kind') form.querySelector('[data-activity-race]').hidden = target.value !== 'race';

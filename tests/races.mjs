@@ -629,7 +629,7 @@ try {
   const source = await request('/admin.js', 200);
   assert.match(await request('/central?admin=races', 200), /src="\/admin\.js\?v=[0-9a-f]{12}"/);
   const panel = { isConnected: true, innerHTML: '' };
-  const stub = { document: { querySelector: () => panel, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } }, window: { addEventListener() {} },
+  const stub = { document: { querySelector: selector => selector === "[data-race-roster-pages]" ? { innerHTML: "" } : panel, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } }, window: { addEventListener() {} },
     location: { search: '?admin=races' }, URLSearchParams, Intl,
     fetch: (url, config) => worker.fetch(new Request('https://test.invalid' + url, {
       ...config, headers: { Cookie: cookies[superActor] },
@@ -790,6 +790,63 @@ try {
   const readOnlyDays = vm.runInContext("trainingDayGroups(trainingState.season.days,false)",context);
   assert.doesNotMatch(readOnlyDays,/data-training-row|data-action="attendance-open"/);
   assert.match(readOnlyDays,/data-action="training-day"/);
+  // 活動名單翻頁只隱藏既有節點，採買草稿不會因翻頁而被重建。
+  const rosterRows = Array.from({length:23},(_,i)=>({hidden:false, draft:i===0?'合成草稿':null}));
+  const rosterControls = {innerHTML:''};
+  const activityTarget = {querySelectorAll:()=>rosterRows, querySelector:()=>rosterControls};
+  const beforeRosterQuery = stub.document.querySelector, beforeRosterQueryAll = stub.document.querySelectorAll;
+  stub.document.querySelector = selector => selector === '#activity-members' ? activityTarget : panel;
+  vm.runInContext("activityState.rosterPage=1; filterActivityRosterPage()", context);
+  assert.equal(rosterRows.filter(row=>!row.hidden).length,10);
+  await vm.runInContext("activitiesAdminClick('activity-roster-page','',{dataset:{page:'3'}})",context);
+  assert.equal(rosterRows.filter(row=>!row.hidden).length,3);
+  assert.equal(rosterRows[0].hidden,true);
+  await vm.runInContext("activitiesAdminClick('activity-roster-page','',{dataset:{page:'1'}})",context);
+  assert.equal(rosterRows[0].draft,'合成草稿');
+  assert.equal(rosterRows[0].hidden,false);
+  assert.match(rosterControls.innerHTML,/data-action="activity-roster-page"/);
+  // 賽務全選只包含符合篩選的未送件者，跨頁保留，改篩選清除不符者。
+  const raceRows = Array.from({length:23},(_,i)=>{
+    const box = {checked:false,dataset:{submission:'synthetic-entry-'+i}};
+    return {dataset:{raceEntryRow:'synthetic-entry-'+i},hidden:false,box,querySelector:()=>box};
+  });
+  const raceCount = {}, raceSelected = {}, racePages = {innerHTML:''};
+  stub.document.querySelector = selector => ({ '[data-race-roster-count]':raceCount, '[data-race-selected-count]':raceSelected, '[data-race-roster-pages]':racePages })[selector] ?? panel;
+  stub.document.querySelectorAll = selector => {
+    if(selector==='[data-race-entry-row]') return raceRows;
+    if(selector==='[data-race-entry-row][data-roster-match="true"] [data-submission]') return raceRows.filter(row=>row.dataset.rosterMatch==='true').map(row=>row.box);
+    if(selector==='[data-submission]:checked') return raceRows.map(row=>row.box).filter(box=>box.checked);
+    return [];
+  };
+  vm.runInContext(`const oldRaceEntries=session.raceEntries,oldRaceMembers=session.raceMembers;
+    session.raceEntries=Array.from({length:23},(_,i)=>({id:'synthetic-entry-'+i,member_id:'synthetic-race-member-'+i,member_name:i<20?'合成甲':'合成乙',submitted:i===0,missing:[],attachments:[]}));
+    session.raceMembers=session.raceEntries.map((e,i)=>({id:e.member_id,serial_no:i+1}));
+    Object.assign(raceRosterView,{query:'',filter:'all',page:1}); filterRaceRoster();`,context);
+  assert.equal(raceRows.filter(row=>!row.hidden).length,10);
+  await vm.runInContext("racesAdminClick('select-unsubmitted','',{})",context);
+  assert.equal(raceRows.filter(row=>row.box.checked).length,22);
+  assert.match(raceSelected.textContent,/22/);
+  await vm.runInContext("racesAdminClick('race-roster-page','',{dataset:{page:'3'}})",context);
+  assert.equal(raceRows.filter(row=>!row.hidden).length,3);
+  assert.equal(raceRows.filter(row=>row.box.checked).length,22);
+  vm.runInContext("raceRosterView.query='合成乙'; filterRaceRoster()",context);
+  assert.equal(raceRows.filter(row=>!row.hidden).length,3);
+  assert.equal(raceRows.filter(row=>row.box.checked).length,3);
+  assert.match(raceCount.textContent,/3/);
+  await vm.runInContext("racesAdminClick('clear-race-selection','',{})",context);
+  assert.equal(raceRows.filter(row=>row.box.checked).length,0);
+  assert.match(raceSelected.textContent,/0/);
+  vm.runInContext("session.raceEntries=oldRaceEntries; session.raceMembers=oldRaceMembers; resetRaceRoster(); resetActivityView()",context);
+  stub.document.querySelector=beforeRosterQuery;
+  stub.document.querySelectorAll=beforeRosterQueryAll;
+  // 應收異動紀錄獨立分頁；不更動目前應繳名單的頁碼。
+  vm.runInContext(`feeState.history=Array.from({length:11},(_,i)=>({serial_no:i+1,name:'合成異動'+i,previous_amount:100,next_amount:200,reason:'synthetic',changed_at:'2027-01-01T00:00:00Z'})); feeState.historyPage=1; feeState.entryPage=3;`,context);
+  const historyFirst=vm.runInContext("feeHistoryRows()",context);
+  assert.equal((historyFirst.match(/<li>/g)||[]).length,10);
+  assert.match(historyFirst,/data-action="fee-history-page"/);
+  vm.runInContext("feeState.historyPage=2",context);
+  assert.equal((vm.runInContext("feeHistoryRows()",context).match(/<li>/g)||[]).length,1);
+  assert.equal(vm.runInContext("feeState.entryPage",context),3);
   // 船次跨頁選取使用同一個 Set，公布確認仍從全量船次取值。
   vm.runInContext(readFileSync(new URL('../modules/dispatch/table.js', import.meta.url),'utf8'),context);
   vm.runInContext(await request('/dispatch.js', 200),context);
