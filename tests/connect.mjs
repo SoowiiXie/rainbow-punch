@@ -192,7 +192,7 @@ await ok('coach', 'training_manage', { action: 'set_intention', date: next, memb
 await ok('coach', 'training_manage', { action: 'set_intention', date: next, member_id: 'm2', response: 'no' });
 await ok('coach', 'training_manage', { action: 'set_intention', date: next, member_id: 'm2', response: 'maybe' });
 const going = await ok('coach', 'training_query', { section: 'day', date: next, response: 'yes' });
-assert.deepEqual(going.members, [{ member_id: 'm1', serial_no: 1, name: '合成甲', response: 'yes', by_staff: true, has_note: true, weight: 60, preference: 'L', boats: [] }], '有排船權限時附體重與槳側');
+assert.deepEqual(going.members, [{ member_id: 'm1', serial_no: 1, name: '合成甲', response: 'yes', version: 1, by_staff: true, has_note: true, weight: 60, preference: 'L', boats: [] }], '有排船權限時附體重與槳側');
 assert.deepEqual([going.counts.yes, going.counts.maybe, going.counts.no], [1, 1, 0]);
 assert.doesNotMatch(JSON.stringify(going), /合成私事|合成真名/);
 assert.equal((await ok('coach', 'training_query', { section: 'day', date: next })).members.length, 2);
@@ -895,6 +895,78 @@ assert.deepEqual(Object.values(readable).filter(target => !everyone.includes(tar
 // 不給 AI 的事，「連接 AI」頁也要寫原因，幹部才不會以為是壞掉或還沒做。
 const connectPage = readFileSync(new URL('mcp/connect-client.js', root), 'utf8');
 for (const key of ['private_data', 'site_submission', 'site_payment', 'member_ai_note', 'group_staff', 'group_member', 'group_admin', 'group_training', 'group_finance']) assert.ok(connectPage.includes("t('connect." + key + "')"), key);
+
+// ---- MCP 與後台一致：回歸驗證（僅合成資料） ----
+const auditFiltered = await ok('boss', 'site_export', { action:'audit', exclude_self:true, categories:['training'], exclude_actors:['user-plain'], limit:100 });
+assert.ok(auditFiltered.items.length);
+assert.ok(auditFiltered.items.every(item => item.actor !== 'user-boss' && item.actor !== 'user-plain' && /^(training|line)\./.test(item.action)));
+assert.deepEqual((await ok('boss', 'site_export', { action:'audit', actors:[] })).items, []);
+assert.deepEqual((await ok('boss', 'site_export', { action:'audit', categories:[] })).items, []);
+await fails('boss', 'site_export', { action:'audit', actors:['user-coach'], exclude_actors:['user-plain'] }, 400);
+const auditSingle = await ok('boss', 'site_export', { action:'audit', actors:['user-coach'], exclude_categories:['accounts'], limit:100 });
+assert.ok(auditSingle.items.length && auditSingle.items.every(item => item.actor === 'user-coach' && !item.action.startsWith('ai.')));
+
+const endedNotice = (await board('admin', { name:'合成過期公告', status:'ended' }))[0];
+assert.deepEqual([endedNotice.state, endedNotice.ended, endedNotice.visible], ['ended', true, true]);
+assert.equal((await board('admin', { name:'合成排程公告', status:'scheduled' }))[0].state, 'scheduled');
+assert.ok(!(await board('plain', { status:'active' })).some(item => item.ended));
+await fails('plain', 'site_query', { section:'notices', status:'scheduled' }, 403);
+
+const completeness = (await ok('boss','site_query',{section:'members',completeness:true,limit:1})).completeness;
+assert.equal(completeness.active_members, row('SELECT count(*) n FROM dispatch_members WHERE active=1').n);
+assert.ok(completeness.missing_line > 0 && completeness.missing_race_data > 0);
+const socialMissing = (await ok('plain','site_query',{section:'members',missing:'social',completeness:true,limit:100}));
+assert.ok(socialMissing.items.every(item => (!item.has_line || !item.has_instagram) && !('race_ready' in item)));
+assert.ok(!('missing_race_data' in socialMissing.completeness));
+await fails('plain','site_query',{section:'members',missing:'race_data'},403);
+assert.ok((await ok('boss','site_query',{section:'members',missing:'race_data'})).items.every(item=>!item.race_ready));
+
+const nextSheet = await ok('coach','training_query',{section:'attendance',date:next});
+const nextM1 = nextSheet.entries.find(item=>item.member_id==='m1');
+assert.equal(nextM1.status,'pending');
+const noteSaved = await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m1',status:'present',note:'合成預先備註',version:nextM1.version}]});
+assert.equal(noteSaved.changed,true);
+let updatedSheet = await ok('coach','training_query',{section:'attendance',date:next});
+let nextEntry = updatedSheet.entries.find(item=>item.member_id==='m1');
+assert.deepEqual([nextEntry.status,nextEntry.has_note],['pending',true]);
+assert.doesNotMatch(JSON.stringify(updatedSheet), /合成預先備註/);
+await fails('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m1',note:'',version:nextM1.version}]},409);
+await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m1',note:'',version:nextEntry.version}]});
+const extraMember = updatedSheet.others.find(item=>item.member_id==='m3');
+assert.ok(extraMember);
+await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m3',status:'pending',version:0}]});
+nextEntry = (await ok('coach','training_query',{section:'attendance',date:next})).entries.find(item=>item.member_id==='m3');
+assert.equal(nextEntry.status,'pending');
+await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m3',status:'excused',version:nextEntry.version}]});
+nextEntry = (await ok('coach','training_query',{section:'attendance',date:next})).entries.find(item=>item.member_id==='m3');
+assert.equal(nextEntry.status,'excused');
+await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m3',status:'pending',version:nextEntry.version}]});
+await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m3',status:'remove'}]});
+const daysPreview = await ok('coach','training_manage',{action:'update_days',dates:[many[0]],change:{notes:'合成預覽'},notify:false,preview:true});
+await ok('coach','training_manage',{action:'update_days',dates:[many[0]],change:{notes:'合成變更'},notify:false});
+await fails('coach','training_manage',{action:'update_days',dates:[many[0]],day_versions:daysPreview.day_versions,change:{notes:'合成預覽'},notify:false},409);
+await fails('coach','training_manage',{action:'set_intention',date:next,member_id:'m1',response:'yes',version:0},409);
+
+const trialDate = day(500);
+const trialBoat = (name, memberId='m1', starts='07:00', ends='08:30') => ({name, rows:1, practice:{date:trialDate,venue:'合成碼頭',starts,ends},seats:[{side:'L',row:1,name:memberId==='m1'?'合成甲':'合成乙',memberId}]});
+const conflictPair = [trialBoat('合成衝突甲'),trialBoat('合成衝突乙')];
+const collision = await ok('coach','dispatch_import',{source:'structured',items:conflictPair});
+assert.ok(collision.preview.every(item=>item.status===409 && item.warnings.length));
+const collisionSave = await ok('coach','dispatch_import',{source:'structured',mode:'save',items:conflictPair});
+assert.ok(collisionSave.writes.every(item=>item.status===409 && !item.id));
+const uniqueBoat = await ok('coach','dispatch_import',{source:'structured',mode:'save',items:[conflictPair[0]]});
+assert.ok(uniqueBoat.writes[0].id);
+assert.equal((await ok('coach','dispatch_import',{source:'structured',items:[conflictPair[1]]})).preview[0].status,409);
+assert.ok(!(await ok('coach','dispatch_import',{source:'structured',items:[trialBoat('合成不重疊','m1','08:30','09:30')]})).preview[0].error);
+assert.ok((await ok('coach','dispatch_import',{source:'structured',items:[trialBoat('合成同名','m1','10:00','11:00'),trialBoat('合成同名','m2','10:00','11:00')]})).preview.every(item=>item.status===409));
+
+const publishedCover = (await ok('fun','activity_query',{section:'activity',activity_id:coverDraft.id})).activity;
+const removeCover = {action:'remove_cover',activity_id:coverDraft.id,version:publishedCover.version};
+await fails('officer','activity_manage',removeCover,403);
+await fails('fun','activity_manage',{...removeCover,version:replacement.version},409);
+assert.equal((await ok('fun','activity_manage',removeCover)).activity.has_cover,false);
+assert.equal(covers.size,0);
+assert.equal((await raw(coverPath,{headers:{Cookie:cookies.member}})).status,404);
 
 // ---- 到期、換發、外流與失效 ----
 const refresh = (token, extra = {}) => form('/oauth/token', { grant_type: 'refresh_token', refresh_token: token, client_id: client.client_id, ...extra });

@@ -184,7 +184,7 @@ async function mcpRows(db, source, args, filters, transform) {
   const offset = args.offset ?? 0;
   const active = filters.filter(([enabled]) => enabled);
   const rows = (await sql(db, source.select + (active.length ? ' WHERE ' + active.map(([, clause]) => clause).join(' AND ') : '') +
-    ' ORDER BY ' + source.order + ' LIMIT ? OFFSET ?', ...active.map(([, , value]) => value), limit + 1, offset).all()).results;
+    ' ORDER BY ' + source.order + ' LIMIT ? OFFSET ?', ...active.flatMap(([, , ...values]) => values), limit + 1, offset).all()).results;
   return { items: rows.slice(0, limit).map(transform ?? (value => value)), nextOffset: rows.length > limit ? offset + limit : null };
 }
 
@@ -194,7 +194,7 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'missing', 'completeness', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -253,10 +253,10 @@ const mcpHasName = (text, name) => !name || text.toLowerCase().includes(name.toL
 // 沒有行政權限的幹部：與本人在 /notices 看到的相同（同 visibleNotices 的可見範圍，另含已結束的），不含隱藏與還沒到發布日的。
 async function siteMcpMemberNotices(db, args, actor) {
   const { id, name, status, from, to } = args;
-  requireValue(status !== 'hidden', 403, '需要行政權限才能查隱藏的公告。');
+  requireValue(!['hidden','scheduled'].includes(status), 403, '需要行政權限才能查隱藏或排程中的公告。');
   const { notices } = await mcpResponse(await memberNoticeApi(db, actor));
-  return mcpPage(notices.filter(notice => (!id || notice.id === id) && mcpHasName(notice.title, name) && (!from || notice.publish_date >= from) && (!to || notice.publish_date <= to))
-    .map(notice => ({ ...notice, pinned: Boolean(notice.pinned) })), args);
+  return mcpPage(notices.filter(notice => (!id || notice.id === id) && mcpHasName(notice.title, name) && (!from || notice.publish_date >= from) && (!to || notice.publish_date <= to) && (status !== 'active' || !notice.ended) && (status !== 'ended' || notice.ended))
+    .map(notice => ({ ...notice, pinned: Boolean(notice.pinned), ended: Boolean(notice.ended), state: notice.ended ? 'ended' : 'active' })), args);
 }
 
 // 找不到人時的模糊搜尋：字面相近的排前面；完全不像的（雨天／Rainy）程式比不出來，把其他人的暱稱也給 AI 判斷，再由使用者確認。
@@ -290,7 +290,7 @@ async function siteMcpQuery(env, args, actor) {
   mcpFields(args, mcpQueryFields[args.section]);
   mcpDateFilter(args);
   const section = args.section;
-  const allowedStatus = { notices:['visible','hidden'], cameras:['active','inactive'], members:['active','inactive','registered','unregistered'],
+  const allowedStatus = { notices:['visible','hidden','active','scheduled','ended'], cameras:['active','inactive'], members:['active','inactive','registered','unregistered'],
     boats:['published','draft'], lineups:['published','draft'], snapshots:['visible','hidden'] };
   requireValue(!args.status || (allowedStatus[section] ?? []).includes(args.status), 400, '此查詢區段不支援選定的狀態。');
   if (section === 'overview') {
@@ -332,8 +332,15 @@ async function siteMcpQuery(env, args, actor) {
   if (section === 'activities') return siteMcpMemberActivities(db, args, actor);
   if (section === 'weather') return siteMcpPracticeWeather(env, args, actor);
   if (section === 'notices' && !can(actor, 'administration')) return siteMcpMemberNotices(db, args, actor);
-  if (section === 'notices') return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
-    [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible')], row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned) }));
+  if (section === 'notices') {
+    const date = taipeiToday(timestamp());
+    const state = "CASE WHEN visible=0 THEN 'hidden' WHEN publish_date>? THEN 'scheduled' WHEN end_date IS NOT NULL AND end_date<? THEN 'ended' ELSE 'active' END";
+    return mcpRows(db, { select:'SELECT ' + noticeFields + ' FROM notices', order:'pinned DESC,publish_date DESC,id' }, args,
+      [exactId(args), searchName(args,'title'), ...dateFilters(args,'publish_date'), ...stateFilter(args,'visible','hidden','visible'),
+        [['active','scheduled','ended'].includes(args.status), '(' + state + ')=?', date, date, args.status]],
+      row => ({ ...row, visible:Boolean(row.visible), pinned:Boolean(row.pinned), ended:Boolean(row.end_date && row.end_date < date),
+        state: !row.visible ? 'hidden' : row.publish_date > date ? 'scheduled' : row.end_date && row.end_date < date ? 'ended' : 'active' }));
+  }
   if (section === 'cameras' && !can(actor, 'administration')) {
     requireValue(args.status !== 'inactive', 403, '需要行政權限才能查停用的攝影機。');
     return mcpPage((await cameraList(env, true)).filter(camera => (!args.id || camera.id === args.id) && mcpHasName([camera.name, camera.location, camera.source_code].join(' '), args.name)), args);
@@ -352,12 +359,18 @@ async function siteMcpQuery(env, args, actor) {
     return siteMcpMatchNames(db, args.names);
   }
   if (section === 'members') {
-    const page = await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at' + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
-    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered)], row => ({ ...row, active:Boolean(row.active), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
+    const hasLine = "COALESCE(trim(line_contact_id),'')<>''", hasInstagram = "COALESCE(trim(instagram_account),'')<>''";
+    const raceAccess = can(actor, 'race');
+    requireValue(raceAccess || args.missing !== 'race_data', 403, '需要賽務權限才能查賽務資料完整度。');
+    const raceReady = 'id IN ' + raceReadyMembers;
+    const missing = { line: 'NOT (' + hasLine + ')', instagram: 'NOT (' + hasInstagram + ')', social: 'NOT (' + hasLine + ' AND ' + hasInstagram + ')', race_data: 'NOT (' + raceReady + ')' };
+    const page = await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at,' + hasLine + ' AS has_line,' + hasInstagram + ' AS has_instagram' + (raceAccess ? ',' + raceReady + ' AS race_ready' : '') + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
+    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered), [args.missing, missing[args.missing]]], row => ({ ...row, active:Boolean(row.active), has_line:Boolean(row.has_line), has_instagram:Boolean(row.has_instagram), ...(raceAccess ? { race_ready:Boolean(row.race_ready) } : {}), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
+    const completeness = args.completeness ? await sql(db, 'SELECT count(*) AS active_members, count(CASE WHEN ' + missing.line + ' THEN 1 END) AS missing_line, count(CASE WHEN ' + missing.instagram + ' THEN 1 END) AS missing_instagram, count(CASE WHEN ' + missing.social + ' THEN 1 END) AS missing_social' + (raceAccess ? ', count(CASE WHEN ' + missing.race_data + ' THEN 1 END) AS missing_race_data' : '') + ' FROM dispatch_members WHERE active=1').first() : undefined;
     const { tags, members: tagged } = await memberTagMap(db);
     const tagName = new Map(tags.map(tag => [tag.id, tag.name]));
     for (const item of page.items) if (tagged.has(item.id)) item.tags = tagged.get(item.id).map(id => tagName.get(id));
-    return { privacy: mcpPrivacyNote, ...page, ...(args.name && !page.items.length && !args.offset ? await mcpSimilarMembers(db, args.name) : {}) };
+    return { privacy: mcpPrivacyNote, ...page, ...(completeness ? { completeness } : {}), ...(args.name && !args.missing && !page.items.length && !args.offset ? await mcpSimilarMembers(db, args.name) : {}) };
   }
   if (section === 'practices') return mcpRows(db, { select:'SELECT *,' + practiceCancelled('dispatch_practices.date') + ' AS cancelled FROM dispatch_practices', order:'date DESC,starts,id' }, args,
     [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')], row => ({ ...row, cancelled:Boolean(row.cancelled) }));
@@ -569,29 +582,62 @@ async function siteMcpImport(bindings, args, actor) {
   const entries = items.filter(item => item && typeof item === 'object');
   const practices = (await sql(db, 'SELECT * FROM dispatch_practices WHERE id IN (SELECT value FROM json_each(?)) OR date IN (SELECT value FROM json_each(?))',
     JSON.stringify(entries.map(item => item.practiceId).filter(Boolean)), JSON.stringify(entries.map(item => item.practice?.date).filter(Boolean))).all()).results;
-  const boats = practices.length ? (await sql(db, 'SELECT id,version,practice_id,name_key FROM dispatch_boats WHERE practice_id IN (SELECT value FROM json_each(?))', JSON.stringify(practices.map(row => row.id))).all()).results : [];
+  const dates = [...new Set([...practices.map(row => row.date), ...entries.map(item => item.practice?.date).filter(Boolean)])];
+  const boats = (await sql(db, 'SELECT b.*,p.date,p.starts,p.ends FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id WHERE p.date IN (SELECT value FROM json_each(?)) OR b.id IN (SELECT value FROM json_each(?))', JSON.stringify(dates), JSON.stringify(entries.map(item => item.id).filter(Boolean))).all()).results;
+  const existing = boats.map(row => ({ ...row, boat:parseBoat(row) }));
+  for (const row of existing) row.occupants = boatOccupants(row.boat, row);
+  const candidates = [];
   const preview = [];
   for (const [index, item] of items.entries()) {
     try {
       mcpRequireVersion(item);
-      const { details, seats, warnings, unlinked } = boatData(item, members, new Set(members.map(member => member.id)));
+      const prior = item.id ? existing.find(row => row.id === item.id) : null;
+      requireValue(!item.id || prior, 404, '船次已不存在。');
+      requireValue(!prior || prior.version === item.version, 409, '船次版本已變更，請重新查詢。');
+      const { details, seats, warnings, unlinked } = boatData(prior ? keepLinks(item, prior.boat) : item, members, new Set(prior ? boatMemberIds({ boat:prior.boat }) : []));
       const source = item.practiceId ? practices.find(row => row.id === item.practiceId) : null;
-      const practice = source ?? (item.practice ? practiceData(item.practice) : null);
+      const practice = item.practiceId ? source : (item.practice ? practiceData(item.practice) : null);
       requireValue(practice, 400, '請提供日期、地點、開始與結束時間或既有場次 id。');
       const existingPractice = source ?? practices.find(row => row.date === practice.date && row.venue_key === practice.venueKey && row.starts === practice.starts && row.ends === practice.ends);
       const duplicate = existingPractice && boats.find(row => row.practice_id === existingPractice.id && row.name_key === normalizeName(details.name));
       const ambiguity = duplicate && duplicate.id !== item.id ? { message:'同一場次已有同名船次，更新須指明此 id 與 version。', id:duplicate.id, version:duplicate.version } : undefined;
-      preview.push({ index, name:details.name, date:practice.date, practiceId:existingPractice?.id, helm:details.helm, helmWeight:details.helmWeight, helmPreference:details.helmPreference, unlinked, warnings:[...(item.tableWarnings ?? []), ...warnings],
-        weights:weightSummary(seats, details.helmWeight), chart:mcpLineupChart({ ...details, seats, weights:weightSummary(seats, details.helmWeight) }, practice), ...(ambiguity ? { duplicate:ambiguity } : {}) });
+      const occupants = boatOccupants({ ...details, seats }, practice);
+      const record = { index, name:details.name, date:practice.date, practiceId:existingPractice?.id, helm:details.helm, helmWeight:details.helmWeight, helmPreference:details.helmPreference, unlinked, warnings:[...(item.tableWarnings ?? []), ...warnings],
+        weights:weightSummary(seats, details.helmWeight), chart:mcpLineupChart({ ...details, seats, weights:weightSummary(seats, details.helmWeight) }, practice), ...(ambiguity ? { duplicate:ambiguity } : {}) };
+      preview.push(record);
+      if (!ambiguity) candidates.push({ record, item, occupants, practice, nameKey:normalizeName(details.name), practiceKey:JSON.stringify([practice.date, existingPractice?.venue_key ?? practice.venueKey, practice.starts, practice.ends]) });
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
       preview.push({ index, status:error.status, error:error.message, warnings:item.tableWarnings ?? [] });
     }
   }
+  // 與儲存相同：槳手／已連結舵手不可時段重疊，教練不受限。兩筆互相衝突時都不儲存，
+  // 既有船仍照逐筆儲存的規則比對；跨船互換應走 dispatch_manage 的原子批次。
+  const flag = (record, message) => {
+    record.status = 409;
+    record.error = '匯入有衝突，請調整後再試。';
+    record.warnings.push(message);
+  };
+  for (const candidate of candidates) {
+    for (const row of existing) {
+      if (row.id === candidate.item.id) continue;
+      const person = boatClash(candidate.occupants, row.occupants);
+      if (person) flag(candidate.record, clashText({ person:person.name, boat:row.boat.name, starts:row.starts, ends:row.ends }));
+    }
+  }
+  for (let i = 0; i < candidates.length; i++) for (const right of candidates.slice(i + 1)) {
+    const left = candidates[i];
+    const duplicate = left.item.id && left.item.id === right.item.id || left.practiceKey === right.practiceKey && left.nameKey === right.nameKey;
+    const person = boatClash(left.occupants, right.occupants);
+    if (duplicate || person) {
+      flag(left.record, '同批「' + right.record.name + '」' + (duplicate ? '重複船次。' : '時段重疊：' + person.name));
+      flag(right.record, '同批「' + left.record.name + '」' + (duplicate ? '重複船次。' : '時段重疊：' + person.name));
+    }
+  }
   if (mode === 'preview') return { preview };
   const writes = [];
   for (const before of preview) {
-    if (before.error || before.duplicate) continue;
+    if (before.error || before.duplicate) { writes.push({ index:before.index, status:before.status ?? 409, error:before.error ?? before.duplicate.message }); continue; }
     if (!db.hasRoom(mode === 'publish' ? 16 : 6)) { writes.push(unprocessed(before.index)); continue; }
     try {
       const item = items[before.index];
@@ -662,14 +708,17 @@ async function siteMcpSystem(env, args, actor) {
 }
 
 async function siteMcpExport(env, args, actor) {
-  mcpFields(args, args.action === 'audit' ? ['from','to','event','target','actor','limit','offset'] : []);
+  mcpFields(args, args.action === 'audit' ? ['from','to','event','target','actor','actors','exclude_actors','category','categories','exclude_categories','exclude_self','limit','offset'] : []);
   if (args.action === 'scope') return { schemaVersion:5, transport:'單一 application/json 內嵌資源',
     includes:['公告','攝影機','隊員','場次','船次','座位','歷史發布快照','職位帳號基本資料','操作紀錄','非秘密設定','schema 及匯出時間'], excludes:['賽務個資（含證號）及附件','社群聯絡帳號','繳費名單、金額、末五碼及證明內容（財務 CSV 另行授權匯出）'] };
   if (args.action === 'audit') {
     mcpDateFilter(args);
+    const params = new URLSearchParams();
+    for (const name of ['actors','exclude_actors','categories','exclude_categories']) if (args[name] !== undefined) params.set(name, JSON.stringify(args[name]));
+    const selected = auditSelectionFilters(params, args.actor ?? '', args.category ?? '');
     const page = await mcpRows(env.DB, { select:'SELECT id,actor,occurred_at,action,target,detail FROM audit_log', order:'id DESC' }, args,
       [...dateFilters(args,"date(occurred_at,'+8 hours')"), [args.event,'action=?',args.event],
-        [args.target,'instr(lower(target),lower(?))>0',args.target], [args.actor,'actor=?',args.actor]]);
+        [args.target,'instr(lower(target),lower(?))>0',args.target], [args.exclude_self,'actor<>?',actor.username], ...selected]);
     // 紀錄只存編號；名稱與網站的操作紀錄頁用同一份對照。
     return { names: await auditNames(env.DB, page.items), items: page.items.map(({ detail, ...row }) => ({ ...row, occurred_at: mcpLocalTime(row.occurred_at), ...(detail ? { detail: JSON.parse(detail) } : {}) })), nextOffset: page.nextOffset };
   }

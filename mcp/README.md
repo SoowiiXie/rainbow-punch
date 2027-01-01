@@ -21,7 +21,7 @@
 - **座位圖**：`chart` 是用文字畫好的座位（`mcpLineupChart`），左邊補空格讓直線與排數對齊，寬度以手機程式碼區塊估算（中文 5：英數 3），附在 `site_query` 的 `lineups`、`my_query` 的 `boats`、`dispatch_manage` 存檔結果與 `dispatch_import` 預覽；AI 原樣顯示，還沒存的構想照同樣格式畫（阿水 12/28）。
 - **對收款明細**：`site_query` 的 `members` 帶 `names`（一次最多 300 個），LINE Pay 的「王*明」比對證件姓名，分成 `one`、`several`、`none`。只查詢，不登記繳款（阿水 12/28）。
 - **內容翻譯**：`content_manage` 公告、`activity_manage` 活動（含採買與賽事）、`race_manage` 已連結活動的改名，儲存原文預設由伺服器排入英日泰韓翻譯；含隊員個資必須傳 `translate: false`。不需另外呼叫 `translation_manage`，該工具保留手動補譯、修訂與移除。
-- **圖片**：`activity_manage` 的 `set_cover` 支援上傳／換活動封面；需活動 ID、最新 `version`、`cover_type`（`image/jpeg`／`image/png`）、`cover_base64`（實際檔案的標準 Base64，無 data URL 前綴）。MCP JSON 請求既有限制 350000 字，Base64 欄位最多 340000 字（原圖最多 255000 bytes，約 250 KB），不影響網站原有 5 MB 上傳。回傳 `has_cover` 及最新版本，不回傳圖片內容或 R2 鍵值；只在 AI 能取得實際位元組時使用，不猜造、不反覆重送。權限與網站相同，沿用既有 R2 與稽核；移除封面、付款證明及證件照片仍在網站操作。使用者給 AI 截圖並請它填寫內容仍照常支援。
+- **圖片**：`activity_manage` 的 `set_cover` 支援上傳／換活動封面；需活動 ID、最新 `version`、`cover_type`（`image/jpeg`／`image/png`）、`cover_base64`（實際檔案的標準 Base64，無 data URL 前綴）。MCP JSON 請求既有限制 350000 字，Base64 欄位最多 340000 字（原圖最多 255000 bytes，約 250 KB），不影響網站原有 5 MB 上傳。回傳 `has_cover` 及最新版本，不回傳圖片內容或 R2 鍵值；只在 AI 能取得實際位元組時使用，不猜造、不反覆重送。權限與網站相同，沿用既有 R2 與稽核；移除封面使用 `activity_manage.remove_cover`（活動 ID、最新 version），同樣沿用網站權限及稽核；付款證明及證件照片仍在網站操作。使用者給 AI 截圖並請它填寫內容仍照常支援。
 - **圖片上傳實測（2026/12/31）**：GPT 以實際 JPG 檔案的位元組產生 Base64，直接交給 `set_cover`，採買封面上傳成功並在隊員首頁顯示；Muse 回報自行產圖且透過 MCP 上傳一般聚餐封面成功，GPT 以正式站 `activity_query` 再確認已發布且 `has_cover: true`。Claude 可讀取原圖並壓縮為 512×512 JPG（47,766 bytes），但其當時 App 不允許工具的字串參數直接引用檔案內容，請求未到本站，草稿沒有封面。這是客戶端傳輸能力差異，不是本站按 AI 品牌限制；不同版本或環境可能改變。測試新客戶端時先確認工具定義有 `set_cover`（GPT 曾需要移除後重新連接才更新工具結構），在已授權測試活動以真實圖檔編碼上傳，再查 `has_cover` 及必要時看網站實際封面；若無法傳送，不手寫 Base64 或反覆重試，改由網站上傳。
 - **查詢次數**：免費方案每次請求最多 50 個 D1 查詢，工具不要逐筆查；一次多天、多人的用一句查完，或用 `meteredDb()` 分批。
 - **參數與錯誤**：用不到的參數一律退回，不默默忽略；錯誤訊息要列出可用的選項或欄位，讓 AI 自己改對。清單、數字、真假值被包成文字送來時，意思明確就直接還原（`mcpUnwrap`），不退回。版本衝突（409）另附 `hint` 請它重新查詢。
@@ -49,7 +49,7 @@
 | `content_manage` | 管理公告、公告分類、攝影機及友好店家（`kind=friendly_shop`，行政，新增修改刪除，修改刪除帶 id、version；公開店家地址電話非隊員資料），公告更新與刪除須帶查詢取得的 `updated_at`；顯示或修改公告須帶 `notify` |
 | `member_manage` | 批次新增隊員（全體幹部）或更新隊員，遇同名時回傳候選；刪除誤建且沒有任何紀錄的隊員。只有 `dispatch` 時能改既有隊員的暱稱、體重、槳側（同後台） |
 | `dispatch_manage` | 場次、船次、座位微調、複製、公布或取消公布（須帶 `notify`）；存完回傳版本，可直接公布。同一批連續修改的既有船次一起儲存（同排船板），兩船對調也能一次完成 |
-| `dispatch_import` | 結構化資料、TSV、已設定的 Sheets；預設預覽，公布須指定 `visible` 與 `notify` |
+| `dispatch_import` | 結構化資料、TSV、已設定的 Sheets；預設預覽（含重複船次與同時段的人員衝突），公布須指定 `visible` 與 `notify` |
 | `account_query` | 讀取帳號、權限、連結的隊員、有沒有連結 LINE 及版本，可用隊員暱稱或編號找；`role=staff` 列幹部、`permission` 列有某項權限的人、`from`／`to` 找新註冊的人（既有帳號未記錄時間保留為空值） |
 | `account_manage` | 超管限定；建立、改登入名稱、職位、角色（含卸任改回一般隊員）、功能權限、啟停、重設密碼、連結隊員主檔、解除 LINE。 |
 | `system_manage` | 全隊註冊連結、個人認領連結、排程通知開關（超管）。已有有效的註冊連結時，換新或停用要帶 `confirm=true`（網站也會先跳確認）；網址只回傳一次 |
@@ -58,13 +58,22 @@
 | `fee_query` 其他區段 / `fee_manage` | 限財務。查詢收費、名單、已登記金額與方式、練習費率（帶新費率只試算不儲存）；標示待處理的變動已處理；建立、編輯款項、加入／移出未繳名單與應繳額，不傳證明、末五碼或更改付款狀態 |
 | `training_query` | 賽季、練習日、某日誰會來（有 `dispatch` 時附體重、槳側與當天已排入的船）、某日出席名單、出席率、新增練習日前的試算（`training`；只有 `dispatch` 的人看得到賽季與意願，看不到出席） |
 | `training_manage` | 賽季（含刪除空賽季）、練習日、取消或恢復練習、代填與延長意願、點名、臨時補位與移出、不需出席、完成出席（`training`） |
-| `activity_query` / `activity_manage` | 活動、採買與賽事報名：建立、修改、上傳或更換封面（`set_cover`）、收費、公布、取消、代為報名、自動提醒開關、活動分類（`activity`；賽事為 `race` 或該場賽務） |
+| `activity_query` / `activity_manage` | 活動、採買與賽事報名：建立、修改、上傳／更換（`set_cover`）或移除（`remove_cover`）封面、收費、公布、取消、代為報名、自動提醒開關、活動分類（`activity`；賽事為 `race` 或該場賽務） |
 | `translation_manage` | 公告（`administration`）與活動（同活動管理）的譯文：由網站產生、存入修正或 AI 自己翻的、移除。在 `translation.js`，呼叫後台的翻譯介面；`source_key` 代表查詢時的原文，原文改過就退回 |
 | `site_export` | 查詢匯出範圍、操作紀錄（含改了什麼與名稱對照）或單一 MCP `application/json` 內嵌資源 |
 
+### 與後台一致的查詢與操作
+
+- `site_query.notices`：`state` 依臺北日期分成 `active`、`scheduled`、`ended`、`hidden`，可用 status 篩選；`visible` 仍為公告的啟用設定，不代表現在顯示中。未有行政權限仍不提供排程與隱藏公告。
+- `site_query.members`：所有幹部可查 `has_line`、`has_instagram`，不回傳帳號值；賽務權限才附 `race_ready`（依實際報名必要資料與附件判斷）。`missing` 可查 line、instagram、social（任一社群未填）、race_data（賽務權限）；`completeness=true` 統計全隊啟用中的隊員，不受篩選或分頁影響。社群尚未填不是違規；仍為選填。
+- `site_export.audit`：`actors`／`exclude_actors`、`categories`／`exclude_categories` 與後台操作紀錄共用分類與查詢邏輯，包含空陣列代表無勾選、排除空陣列代表全選。另可 `exclude_self=true` 排除自己；原有 actor、event、target 仍相容。
+- `dispatch_import`：預覽先找既有船及同批的時段重疊、同名重複、過期版本；有衝突的項目回傳 409，不儲存，未衝突項目仍可成功。既有公布快照仍由發布流程再次驗證；跨既有船互換用 `dispatch_manage` 批次儲存，避免逐筆中途衝突。
+- `training_manage.mark_attendance`：可恢復 pending、預先加入應到者、為未列名隊員以 expected=true 登記請假、只改備註（不改狀態）；預設有到者附備註不再略過。attendance 查詢附 version 與未在名單的 others，備註仍只有有無。已完成的紀錄沿用更正流程，未到練習日不可登記實際未到／到場。
+- 版本：出席項目與代填意願可送回查詢的 version；批次修改日期預覽回傳 day_versions，確認後原樣帶回。舊呼叫仍相容，未帶版本時使用目前版本；寫入最終由後台既有版本與交易守衛檢查。
+
 訓練與活動工具在 `schedule.js`，全部呼叫後台既有的介面，規則與後台相同。差別只有：
 
-- 日期直接用 `YYYY-MM-DD`，不必先查練習日編號；`update_days` 自動使用目前版本。
+- 日期直接用 `YYYY-MM-DD`，不必先查練習日編號；`update_days` 可帶預覽取得的 day_versions，舊呼叫省略時自動使用目前版本。
 - 時間一律是台灣時間，在 `connect.js` 送出前統一轉換；只有 `updated_at` 保留 UTC，因為更新公告要原樣帶回來核對版本。`update_season`、活動 `update` 沒提到的欄位沿用目前內容。
 - 會發通知的操作必須明確帶 `notify`，由 AI 先問使用者。後台沒帶時預設會通知，這裡沒帶就退回。
 - 意願與請假的備註不回傳，只標示有沒有寫；名單只有編號與顯示名稱，不含真實姓名（沒有暱稱時才用姓名）。

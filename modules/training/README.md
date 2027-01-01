@@ -196,3 +196,5 @@ void window.rpAttendance?.mount(root.querySelector('[data-home-attendance]'), { 
 ## 練習費（7-10，暫定）
 
 費率、公式與應收都在財務模組，見 [fees](../fees/README.md#自動應收7-100037)。本模組只在 `saveTrainingIntentions()` 與取消、恢復練習日的同一交易最後呼叫 `seasonFeeSync()`；沒有設定練習費的賽季不受影響。`GET /api/me/training` 附 `fees`（本人目前日數與應繳），只供顯示。**新增會改變意願或練習狀態的寫入時，也要呼叫 `seasonFeeSync()`。**
+
+- MCP 沿用出席登記及更正流程（`saveAttendance`），可先加應到者、恢復預設及只改備註；查詢只回傳備註有無與版本。代填意願、出席、練習日批次修改可傳查詢或預覽取得的版本，避免覆蓋其他幹部剛改的紀錄。

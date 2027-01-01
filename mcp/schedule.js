@@ -59,9 +59,9 @@ async function siteMcpTrainingQuery(env, args, actor) {
   mcpNeed(args, 'date');
   const { id } = await mcpPracticeDay(env.DB, date);
   if (section === 'attendance') {
-    const { day, roster_key, boats, counts, entries } = await mcpTraining(env, actor, '/days/' + id + '/attendance');
+    const { day, roster_key, boats, counts, entries, others } = await mcpTraining(env, actor, '/days/' + id + '/attendance');
     return { day: { date: day.practice_date, venue: day.venue, state: day.state, finalized_at: mcpLocalTime(day.finalized_at), version: day.version, roster_key }, counts, boats: boats.map(({ name, starts, ends }) => ({ name, starts, ends })),
-      entries: entries.map(entry => ({ ...mcpPerson(entry), status: entry.status, expected: entry.expected, boats: entry.places.map(place => place.boat), has_note: Boolean(entry.note) })) };
+      entries: entries.map(entry => ({ ...mcpPerson(entry), status: entry.status, expected: entry.expected, version: entry.version, boats: entry.places.map(place => place.boat), has_note: Boolean(entry.note) })), others: others.map(mcpPerson) };
   }
   const detail = await mcpTraining(env, actor, '/days/' + id);
   const answer = member => member.response ?? 'none';
@@ -77,15 +77,15 @@ async function siteMcpTrainingQuery(env, args, actor) {
   const counts = { yes: 0, maybe: 0, no: 0, none: 0 };
   for (const member of detail.members) if (member.active) counts[answer(member)]++;
   return { day: mcpDayView(detail.day), counts, members: detail.members.filter(member => response ? answer(member) === response : member.response)
-    .map(member => ({ ...mcpPerson(member), response: answer(member), by_staff: member.by_staff, has_note: Boolean(member.note), ...(member.exception_expires_at ? { extended_until: mcpLocalTime(member.exception_expires_at) } : {}), ...(member.registered || member.response ? {} : { registered: false }), ...(seating ? { weight: member.weight, preference: member.preference, boats: placed.get(member.member_id) ?? [] } : {}), ...(tagged.members.has(member.member_id) ? { tags: tagged.members.get(member.member_id).map(id => tagName.get(id)) } : {}), ...(member.active ? {} : { active: false }) })) };
+    .map(member => ({ ...mcpPerson(member), response: answer(member), version: member.version ?? 0, by_staff: member.by_staff, has_note: Boolean(member.note), ...(member.exception_expires_at ? { extended_until: mcpLocalTime(member.exception_expires_at) } : {}), ...(member.registered || member.response ? {} : { registered: false }), ...(seating ? { weight: member.weight, preference: member.preference, boats: placed.get(member.member_id) ?? [] } : {}), ...(tagged.members.has(member.member_id) ? { tags: tagged.members.get(member.member_id).map(id => tagName.get(id)) } : {}), ...(member.active ? {} : { active: false }) })) };
 }
 
 const mcpTrainingActions = {
   create_season: ['name', 'start_date', 'end_date', 'deadline_rule', 'default_open_at', 'notes'],
   update_season: ['season_id', 'version', 'name', 'start_date', 'end_date', 'deadline_rule', 'default_open_at', 'notes'],
   set_season_status: ['season_id', 'version', 'status', 'notify'], delete_season: ['season_id', 'version'], add_days: ['season_id', 'version', 'dates', 'venue', 'notify'],
-  update_days: ['dates', 'change', 'notify', 'preview', 'confirm_finalized'], delete_day: ['date', 'version'],
-  set_intention: ['date', 'member_id', 'response', 'note'], grant_extension: ['date', 'member_id', 'expires_at', 'notify'], revoke_extension: ['date', 'member_id'],
+  update_days: ['dates', 'day_versions', 'change', 'notify', 'preview', 'confirm_finalized'], delete_day: ['date', 'version'],
+  set_intention: ['date', 'member_id', 'response', 'note', 'version'], grant_extension: ['date', 'member_id', 'expires_at', 'notify'], revoke_extension: ['date', 'member_id'],
   mark_attendance: ['date', 'items'], finalize_attendance: ['date', 'version', 'roster_key'],
 };
 
@@ -118,9 +118,14 @@ async function siteMcpTrainingManage(env, args, actor) {
     mcpNeed(args, 'dates', 'change', 'notify');
     const days = await mcpPracticeDays(db, dates);
     requireValue(new Set(days.map(day => day.season_id)).size === 1, 400, '一次只能調整同一個賽季的練習日。');
+    if (args.day_versions) {
+      const supplied = new Map(args.day_versions.map(day => [day.date, day.version]));
+      requireValue(supplied.size === days.length && supplied.size === args.day_versions.length && days.every(day => supplied.has(day.practice_date)), 400, 'day_versions 須與 dates 一一對應。');
+      requireValue(days.every(day => supplied.get(day.practice_date) === day.version), 409, '練習日已變更，請重新預覽。');
+    }
     const { changed, changes, skipped } = await mcpTraining(env, actor, '/seasons/' + days[0].season_id + '/days', 'PATCH',
       { items: days.map(day => ({ id: day.id, version: day.version })), change: args.change, notify: notifying, preview: args.preview === true, confirm_finalized: args.confirm_finalized === true });
-    return { changed, changes: changes.map(item => ({ ...item, before: mcpLocalTime(item.before), after: mcpLocalTime(item.after) })), skipped };
+    return { changed, changes: changes.map(item => ({ ...item, before: mcpLocalTime(item.before), after: mcpLocalTime(item.after) })), skipped, ...(args.preview ? { day_versions: days.map(day => ({ date: day.practice_date, version: day.version })) } : {}) };
   }
   mcpNeed(args, 'date');
   const day = await mcpPracticeDay(db, date);
@@ -137,7 +142,7 @@ async function siteMcpTrainingManage(env, args, actor) {
     mcpNeed(args, 'response');
     const prior = await sql(db, 'SELECT note,version FROM practice_intentions WHERE practice_day_id=? AND member_id=?', day.id, member_id).first();
     const wanted = args.response === 'none' ? null : args.response;
-    await mcpTraining(env, actor, path + '/intentions', 'PUT', { member_id, response: wanted, note: args.note ?? (wanted ? prior?.note : null) ?? '', version: prior?.version ?? 0 });
+    await mcpTraining(env, actor, path + '/intentions', 'PUT', { member_id, response: wanted, note: args.note ?? (wanted ? prior?.note : null) ?? '', version: args.version ?? prior?.version ?? 0 });
     return { date, member_id, response: args.response };
   }
   if (action === 'grant_extension') { mcpNeed(args, 'expires_at', 'notify'); await mcpTraining(env, actor, path + '/exceptions', 'PUT', { member_id, expires_at: args.expires_at, notify: notifying }); }
@@ -149,14 +154,27 @@ async function siteMcpTrainingManage(env, args, actor) {
 async function mcpMarkAttendance(db, actor, dayId, items) {
   requirePermission(actor, 'training');
   const day = await attendanceDay(db, dayId);
+  const state = attendanceState(day, taipeiToday(timestamp()));
+  requireValue(!attendanceBlocked[state], 409, attendanceBlocked[state]);
   const { list } = await attendanceList(db, day);
+  requireValue(new Set(items.map(item => item.member_id)).size === items.length, 400, '同一人不能重複登記。');
   const unchanged = [];
   const writes = items.flatMap(item => {
     const current = list.get(item.member_id);
+    const version = current?.version ?? 0;
+    requireValue(item.version === undefined || item.version === version, 409, '出席紀錄已變更，請重新查詢。');
+    requireValue(item.status !== undefined || item.note !== undefined, 400, '請提供狀態或備註。');
+    requireValue(item.status !== undefined || current, 409, '不在當日名單，請先加入應到名單。');
     const substitute = item.status === 'substitute';
-    requireValue(current || substitute || !['present', 'not_expected', 'remove'].includes(item.status), 409, item.member_id + ' 不在當日名單；臨時補位請用 substitute。');
-    if (current?.status === 'pending' && ['present', 'substitute'].includes(item.status)) { unchanged.push(item.member_id); return []; }
-    return [{ member_id: item.member_id, status: substitute ? 'present' : item.status === 'remove' ? null : item.status, note: item.note, version: current?.version ?? 0 }];
+    requireValue(current || substitute || !['present', 'not_expected', 'remove'].includes(item.status) || item.status === 'present' && item.expected === true, 409, item.member_id + ' 不在當日名單；臨時補位請用 substitute。');
+    // 舊呼叫對預設有到的人不必逐一點名；若附備註則真正存入，不吞掉資料。
+    if (current?.status === 'pending' && ['present', 'substitute'].includes(item.status) && item.expected === undefined) {
+      if (item.note === undefined) { unchanged.push(item.member_id); return []; }
+      return [{ member_id:item.member_id, status:'pending', expected:true, note:item.note, version }];
+    }
+    return [{ member_id:item.member_id, status: substitute ? 'present' : item.status === 'remove' ? null : item.status ?? current.status,
+      expected: item.status === undefined ? current.expected : item.expected,
+      note: item.status === 'pending' ? item.note ?? '' : item.note, version }];
   });
   const changed = writes.length ? await saveAttendance(db, actor, dayId, writes, { correction: Boolean(day.attendance_finalized_at), via: 'mcp' }) : false;
   return { date: day.practice_date, changed, corrected: changed && Boolean(day.attendance_finalized_at), already_counted: unchanged };
@@ -234,7 +252,7 @@ async function siteMcpActivityQuery(env, args, actor) {
 
 const mcpActivityActions = {
   create: ['kind', 'category', 'race_id', 'translate', ...mcpActivityFields], update: ['activity_id', 'version', 'category', 'notify', 'auto_notify', 'translate', ...mcpActivityFields],
-  set_cover: ['activity_id', 'version', 'cover_type', 'cover_base64'], set_status: ['activity_id', 'version', 'status', 'notify'], delete_draft: ['activity_id', 'version'],
+  set_cover: ['activity_id', 'version', 'cover_type', 'cover_base64'], remove_cover: ['activity_id', 'version'], set_status: ['activity_id', 'version', 'status', 'notify'], delete_draft: ['activity_id', 'version'],
   set_fees: ['activity_id', 'fee_version', 'mode', 'options', 'products'], charge: ['activity_id', 'fee_version', 'member_ids', 'fee_option_id'],
   set_registration: ['activity_id', 'version', 'member_id', 'registration', 'fee_option_id', 'lines', 'fee_amount'],
   create_category: ['name', 'sort_order'], update_category: ['category_id', 'version', 'name', 'sort_order', 'active'],
@@ -259,14 +277,18 @@ async function siteMcpActivityManage(env, args, actor) {
   }
   mcpNeed(args, 'activity_id');
   const path = '/' + encodeURIComponent(activity_id);
-  if (['update', 'set_cover', 'set_status', 'delete_draft', 'set_registration'].includes(action)) mcpNeed(args, 'version');
-  if (action === 'set_cover') {
-    mcpNeed(args, 'cover_type', 'cover_base64');
+  if (['update', 'set_cover', 'remove_cover', 'set_status', 'delete_draft', 'set_registration'].includes(action)) mcpNeed(args, 'version');
+  if (action === 'set_cover' || action === 'remove_cover') {
     // 沿用後台權限和版本守衛；把實際檔案轉為同一個 multipart 上傳流程。
     requireValue(canManageActivities(actor), 403, msg('activities.need_activity_management_race_management_permiss'));
     const activity = await activityRow(db, activity_id);
     await requireActivityAccess(db, actor, activity);
     requireValue(activity.version === version, 409, msg('common.data_has_changed_refresh_try_again'));
+    if (action === 'remove_cover') {
+      await changeActivityCover(new Request('https://internal.invalid/api/admin/activities' + path + '/cover', { method: 'DELETE' }), env, 'DELETE', activity, actor);
+      return mcpActivityResult(await activityAdminDetail(db, activity_id, actor));
+    }
+    mcpNeed(args, 'cover_type', 'cover_base64');
     let decoded;
     try { decoded = atob(args.cover_base64); } catch { throw new RequestError(400, '封面 Base64 格式不正確，請提供實際檔案的標準 Base64。'); }
     requireValue(decoded.length > 0 && btoa(decoded) === args.cover_base64, 400, '封面 Base64 格式不正確，請提供實際檔案的標準 Base64。');

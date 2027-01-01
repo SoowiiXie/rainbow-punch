@@ -18,3 +18,5 @@
 ## 翻譯（7-12）
 
 公告表單預設勾選的「儲存後產生翻譯」（含隊員個資請取消）與編輯畫面的「翻譯」區塊由 [translation](../translation/README.md) 提供，網站及 MCP 的新增／原文修改均由伺服器預設排入翻譯，含個資明確傳 translate=false。`visibleNotices()` 永遠回傳原文；網站畫面另以 `withTranslations()` 附上目前語言的譯文，可見範圍不變。LINE 與 MCP 不附譯文。改標題或內文後舊譯文自動失效，只改置頂、分類或日期不受影響。
+
+- MCP 查詢另附 `state`（active／scheduled／ended／hidden）與 ended，依臺北日期判斷；visible 仍是原始啟用設定。
