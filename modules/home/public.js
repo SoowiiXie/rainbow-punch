@@ -5,7 +5,7 @@
 function officialHome(viewer, t) {
   return `<main id="main" class="official-home">
 <section class="landing"><div class="wrap landing-inner">
-<div class="landing-title"><p class="kicker">${t('home.dragon_boat_team')}</p><h1>彩虹重擊 <span lang="en">Rainbow Punch</span></h1><p class="official-motto">${t('home.paddle_together_move_forward_together')}</p><img class="landing-seasonal" src="/brand/new-year-2027.webp" alt="2027" width="538" height="180"></div>
+<div class="landing-title"><div class="landing-heading"><p class="kicker">${t('home.dragon_boat_team')}</p><h1>彩虹重擊 <span lang="en">Rainbow Punch</span></h1><p class="official-motto">${t('home.paddle_together_move_forward_together')}</p></div><img class="landing-seasonal" src="/brand/new-year-2027.webp" alt="2027" width="562" height="600"></div>
 <div class="landing-entry"><div class="actions"><a class="button landing-main" href="/home"><span${viewerAttribute(viewer, 'guest', true)}>${t('common.log_in_sign_up')}</span><span${viewerAttribute(viewer, 'member')}>${t('common.members')}</span></a>
 <a class="button landing-more" href="/central"${viewerAttribute(viewer, 'staff')}>${t('common.staff_console')}</a><a class="button landing-more" href="/river">${navIcons['/river']}${t('common.river_cams')}</a></div>
 ${languageLinks('/official', t, true)}</div>
