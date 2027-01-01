@@ -895,7 +895,7 @@ try {
   vm.runInContext(`session.savedProfiles = session.memberProfiles;
     session.memberProfiles = [
       { member_id:'thumb-1', serial_no:1, name:'合成縮圖', nickname:'縮圖', active:true, has_profile:true,
-        latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
+        latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', line_contact_id:'synthetic-line', instagram_account:'synthetic.ig' },
       { member_id:'thumb-2', serial_no:2, name:'合成無圖', nickname:'無圖', active:true, has_profile:false,
         latest_image_attachment_id:null },
       { member_id:'thumb-3', serial_no:3, name:'合成文件', nickname:'文件', active:true, has_profile:true,
@@ -907,6 +907,14 @@ try {
   assert.match(thumbResults, /aria-label="尚無選手證照片">無照片</);
   assert.match(thumbResults, /aria-label="選手證照片為 PDF 檔，無法預覽">PDF</);
   assert.equal(thumbResults.split('class="member-thumb"').length - 1, 1);
+  const completeRow = thumbResults.split('data-admin-fold="member:thumb-1"')[1].split('</li>')[0];
+  assert.equal((completeRow.match(/賽務資料已填齊/g) || []).length, 1, '已填齊只出現在摘要');
+  assert.match(completeRow, /class="member-detail-actions">[\s\S]*data-action="edit-member"[\s\S]*data-member-contact-line[\s\S]*data-action="edit-member-profile"[\s\S]*IG：synthetic\.ig[\s\S]*class="member-thumb-link"/);
+  assert.match(thumbResults, /class="member-gaps" data-done="false">還缺：/);
+  const readOnly = vm.runInContext("memberDetailActions({ member_id:'m', instagram_account:'synthetic.ig' }, false, false)", context);
+  assert.match(readOnly, /data-action="view-member-profile"/);
+  assert.doesNotMatch(readOnly, /data-action="edit-member"|data-action="edit-member-profile"|member-thumb-link|data-member-contact-line/);
+
   // The thumbnail and file link remain available in each member's expandable detail.
   assert.match(thumbResults, /data-admin-fold="member:thumb-1"/);
   assert.match(thumbResults, /#001 縮圖（合成縮圖）/);
@@ -1029,7 +1037,7 @@ try {
   assert.match(masterFormHtml, /name="instagram_account"[^>]*value="synthetic.ig"/);
   assert.match(masterFormHtml, /data-action="member-claim"/);
   assert.match(masterFormHtml, /一般資料最後更新：2026\/12\/19.+10:00:00/);
-  const contactLinks = vm.runInContext("memberContactLinks({ member_id:'m', line_contact_id:'<l>', instagram_account:'a/b' })", context);
+  const contactLinks = vm.runInContext("memberContactLinks({ member_id:'m', line_contact_id:'<l>', instagram_account:'a/b' }).join('')", context);
   assert.match(contactLinks, /&lt;l&gt;/);
   assert.match(contactLinks, /<a[^>]+href="https:\/\/line\.me\/R\/nv\/addFriends"[^>]+data-member-contact-line/);
   assert.match(contactLinks, /https:\/\/www\.instagram\.com\/a%2Fb\//);

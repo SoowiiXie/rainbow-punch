@@ -27,8 +27,8 @@ const memberPreferenceName = value => memberPreferences.find(([key]) => key === 
 // 直接連到 LINE 官方加好友入口，點擊時同步複製 ID；個人 ID 不能推導出好友分享連結。
 function memberContactLinks(member) {
   const line = member.line_contact_id ? `<a class="button subtle" href="https://line.me/R/nv/addFriends" target="_blank" rel="noopener noreferrer" data-member-contact-line data-id="${esc(member.member_id)}">${t('members.line_line_contact_id_copy', { line_contact_id: esc(member.line_contact_id) })}</a>` : '';
-  const instagram = member.instagram_account ? `<a class="button subtle" href="https://www.instagram.com/${encodeURIComponent(member.instagram_account)}/" target="_blank" rel="noopener noreferrer">Instagram${punct.colon}${esc(member.instagram_account)}</a>` : '';
-  return line || instagram ? `<span class="member-contacts">${line}${instagram}</span>` : '';
+  const instagram = member.instagram_account ? `<a class="button subtle" href="https://www.instagram.com/${encodeURIComponent(member.instagram_account)}/" target="_blank" rel="noopener noreferrer">IG${punct.colon}${esc(member.instagram_account)}</a>` : '';
+  return [line, instagram];
 }
 
 function memberAccountPanel(member) {
@@ -102,7 +102,17 @@ function memberGaps(member, compact = false) {
   if (member.has_profile === undefined) return '';
   const fields = [['nationality', t('common.nationality')], ['sex', t('common.sex')], ['birthday', t('common.date_birth')], ['has_national_id', t('common.national_id_arc_number')], ['contact', t('common.phone')], ['emergency_contact_name', t('common.emergency_contact')], ['emergency_contact_phone', t('common.emergency_contact_phone')], ['has_address', t('common.address')]];
   const gaps = member.has_profile ? fields.filter(([key]) => key in member && !member[key]).map(([, label]) => label) : [t('common.race_details')];
+  if (!compact && !gaps.length) return ''; // 已填齊在摘要顯示一次就好。
   return `<span class="member-gaps" data-done="${!gaps.length}">${gaps.length ? compact ? t('members.missing_fields_count', { count: gaps.length }) : t('members.still_missing', { items: gaps.join(punct.list) }) : t('members.race_details_complete')}</span>`;
+}
+
+// 常用操作與社群連結依閱讀順序並排，缺少權限或社群資料時不保留空格。
+function memberDetailActions(member, basic, race) {
+  const [line, instagram] = memberContactLinks(member);
+  const edit = basic ? `<button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">${t('members.edit_basic_details')}</button>` : '';
+  const profile = race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? t('members.edit_race_details') : t('members.add_race_details')}</button>` : `<button class="subtle" type="button" data-action="view-member-profile" data-id="${esc(member.member_id)}">${t('members.view_race_details')}</button>`;
+  const photo = member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${t('members.preview_race_member_names_race_photo', { race_member_name: esc(raceMemberName(member)) })}" loading="lazy"></a>` : !race ? '' : `<span class="member-thumb-link member-thumb-placeholder" role="img" aria-label="${member.has_attachment ? t('members.race_photo_pdf_cant_previewed') : t('members.no_race_photo_yet')}">${member.has_attachment ? 'PDF' : t('members.no_photo')}</span>`;
+  return `<div class="member-detail-actions">${edit}${line}${profile}${instagram}${photo}</div>`;
 }
 
 function memberListResults() {
@@ -113,10 +123,7 @@ function memberListResults() {
   session.memberListPage = page;
   return `<p>${t('members.count_member_total_matching_page_page', { count: session.memberProfiles.length, total, page, pages, member_list_page_size: memberListPageSize })}</p>
 ${items.length ? `<ul class="admin-list admin-fold-list member-list">${items.map(member => `<li><details class="admin-fold-row" ${adminFoldAttrs('member:' + member.member_id)}><summary><strong>#${formatSerial(member.serial_no)} ${esc(raceMemberName(member))}</strong><span class="admin-fold-meta">${memberFacts(member)} ${memberGaps(member, true)}${race && !member.has_attachment ? ' · ' + t('members.no_photo') : ''} ${memberTagChips(member.member_id)}</span></summary><div class="admin-fold-body member-fold-body">${memberGaps(member)}
-${memberContactLinks(member)}
-<span class="member-row-actions">${basic ? `<button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">${t('members.edit_basic_details')}</button>` : ''}
-${race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? t('members.edit_race_details') : t('members.add_race_details')}</button>` : `<button class="subtle" type="button" data-action="view-member-profile" data-id="${esc(member.member_id)}">${t('members.view_race_details')}</button>`}</span>
-${member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${t('members.preview_race_member_names_race_photo', { race_member_name: esc(raceMemberName(member)) })}" loading="lazy"></a>` : !race ? '' : `<span class="member-thumb-link member-thumb-placeholder" role="img" aria-label="${member.has_attachment ? t('members.race_photo_pdf_cant_previewed') : t('members.no_race_photo_yet')}">${member.has_attachment ? 'PDF' : t('members.no_photo')}</span>`}</div></details></li>`).join('')}</ul>` : '<p>' + t('common.no_matching_members') + '</p>'}
+${memberDetailActions(member, basic, race)}</div></details></li>`).join('')}</ul>` : '<p>' + t('common.no_matching_members') + '</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('common.previous')}</button>
 <span>${t('common.page_page_pages', { page, pages })}</span>
 <button class="subtle" type="button" data-action="member-list-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>${t('common.next')}</button></div>`;

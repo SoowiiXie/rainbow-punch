@@ -212,8 +212,6 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .member-meta{color:var(--muted);white-space:nowrap;font-size:.95rem}
 .member-edit{display:contents}.member-edit summary{margin-left:auto;cursor:pointer;white-space:nowrap;padding:.2rem .1rem}
 .member-edit form{flex-basis:100%;margin-top:.5rem}
-.member-row-actions{margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap}
-.member-row-actions button{padding:.3rem .55rem;min-height:44px;white-space:nowrap}
 @media(max-width:680px){.member-row{gap:.2rem .45rem}.member-name{max-width:60%}.member-meta{font-size:.88rem}}
 .attachment-thumb{display:block;max-width:240px;max-height:240px;width:auto;height:auto;margin:.35rem 0;border:1px solid var(--line);border-radius:4px;background:white}
 .member-gaps{font-size:.9rem;line-height:1.5}.member-gaps[data-done="false"]{color:#8a4b00}.member-gaps[data-done="true"]{color:var(--muted)}
@@ -257,7 +255,6 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .river-media-placeholder{display:grid;place-items:center;aspect-ratio:16/9;border-radius:.35rem;background:var(--paper);border:1px solid var(--line);color:var(--muted)}
 .river-media canvas:not([hidden])+.river-media-placeholder,.river-media iframe:not([hidden])+.river-media-placeholder{display:none}
 .line-thumb-placeholder{width:40px;height:40px;border-radius:50%;flex:none}
-.member-contacts{display:flex;flex-wrap:wrap;gap:.4rem;max-width:calc(100% - 60px)}.member-contacts .button,.member-contacts button{min-height:44px;padding:.3rem .55rem;font-size:.88rem;overflow-wrap:anywhere}
 
 .member-page{max-width:42rem}main.member-page{padding-block:1rem 3rem}.member-page>h1{font-size:clamp(1.9rem,7vw,2.6rem);letter-spacing:-.02em;line-height:1.2;margin-bottom:.7rem}
 .page-back{margin:0 0 .3rem}.page-back a{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;font-weight:650;text-decoration:none}.page-back a::before{content:"‹";font-size:1.6rem;line-height:1;transform:translateY(-.06em)}.page-back a:hover{text-decoration:underline}
@@ -300,7 +297,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 /* 後台緊湊列表：原生 details，摘要維持 44px 點擊高度；只折疊操作與細節。 */
 .admin-fold-list{gap:.4rem;margin:.25rem 0 .8rem}.admin-list.admin-fold-list>li{padding:0;min-width:0;border-radius:4px}
 .admin-fold-row>summary{min-height:44px;padding:.55rem .75rem;cursor:pointer;overflow-wrap:anywhere}.admin-fold-meta{display:block;font-size:.86rem;font-weight:400;color:var(--muted);line-height:1.45;margin-inline-start:1rem;margin-top:.15rem;overflow-wrap:anywhere}.member-list .admin-fold-meta .member-tags{display:contents}.member-list .admin-fold-meta .member-tag{vertical-align:middle;margin-inline-start:.3rem}
-.admin-fold-body{border-top:1px solid var(--line);padding:.4rem .75rem .75rem;min-width:0}.admin-fold-body .admin-actions{margin-top:.5rem}.admin-fold-body .member-row-actions{margin:.5rem 0 0;justify-content:flex-start}.member-fold-body .member-thumb-link{display:inline-block;margin-top:.5rem}.member-fold-body .member-contacts{margin-top:.35rem}
+.admin-fold-body{border-top:1px solid var(--line);padding:.4rem .75rem .75rem;min-width:0}.admin-fold-body .admin-actions{margin-top:.5rem}
 .admin-check-fold-row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start}.admin-fold-check{display:grid;place-items:center;min-height:44px;cursor:pointer}.admin-fold-check input{width:1.25rem;height:1.25rem;margin:0}.admin-check-fold-row>.admin-fold-row>summary{padding-inline-start:0}.race-roster-list>li{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start}.race-roster-list>li[hidden]{display:none}.race-roster-checkbox{display:grid;place-items:center;min-height:44px;cursor:pointer}.race-roster-checkbox input{width:1.15rem;height:1.15rem;margin:0}.race-roster-list .admin-fold-row>summary{padding-inline-start:0}.race-roster-list .admin-fold-meta{margin-inline-start:0}.race-roster-list .admin-fold-body{padding-inline-start:0}
 .member-form-body~.admin-actions{margin-top:.8rem}[data-photo]+h3,.member-optional>h3{margin-top:1.4rem}
 .member-reminder,.member-notice{padding-block:.8rem;border-top:1px solid var(--line);overflow-wrap:anywhere}.member-reminder h3,.member-notice h3{margin:0 0 .4rem}.member-reminder ul,.member-races{margin:.3rem 0 .7rem;padding-left:1.2rem}.member-notice p{margin:.2rem 0 .5rem}.member-races p{margin:.15rem 0 .6rem}.race-list-group .member-races{padding:0;list-style:none}.race-list-group .member-races li{padding:.45rem .1rem;border-top:1px solid var(--line);overflow-wrap:anywhere}.race-list-group .member-races li p{margin:.15rem 0 0;font-size:.9rem;color:var(--muted)}
@@ -484,7 +481,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .home-next{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .7rem}.home-next .home-label{width:100%;font-size:.85rem;opacity:.9}.home-next strong{font-size:1.15rem}.home-weather{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-bottom:.9rem}.home-weather>div{min-width:0;font-size:.95rem;line-height:1.4}.home-weather>div:empty{display:none}.home-weather small{display:block;opacity:.85;font-size:.8rem}
 .home-live{flex:none;display:inline-flex;align-items:center;gap:.4rem;min-height:44px;padding:.3rem .9rem;border:1.5px solid #ffffff8c;border-radius:2rem;background:#0d1c2e73;font-size:.92rem;font-weight:750;text-decoration:none}.home-live:hover{background:#ffffff26}
 .home-inactive{padding:.5rem .7rem;border-left:4px solid #ffda25;background:#ffffff1f}
-#member-list-results>p:first-child{margin-top:1rem}.home-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.home-hero .home-stat{display:grid;gap:.15rem;padding:.75rem .8rem;border-radius:.8rem;background:#fff;color:#102c49;text-decoration:none}.home-stat span{display:flex;align-items:center;gap:.35rem;font-size:.86rem;font-weight:650;color:#3d5468}.home-stat svg{flex:none;color:#1f7a5c}.home-stat strong{font-size:clamp(1.2rem,5.8vw,1.7rem);line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}.home-stat small{color:#47647d}
+#member-list-results>p:first-child{margin-block:.3rem .5rem}.home-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.home-hero .home-stat{display:grid;gap:.15rem;padding:.75rem .8rem;border-radius:.8rem;background:#fff;color:#102c49;text-decoration:none}.home-stat span{display:flex;align-items:center;gap:.35rem;font-size:.86rem;font-weight:650;color:#3d5468}.home-stat svg{flex:none;color:#1f7a5c}.home-stat strong{font-size:clamp(1.2rem,5.8vw,1.7rem);line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}.home-stat small{color:#47647d}
 .home-push-prompt{margin-top:.85rem;border:1px solid var(--line);border-radius:.85rem;padding:.65rem .85rem;background:#fff;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}.home-push-title{display:flex;align-items:center;gap:.45rem;min-width:0}.home-push-title svg{width:1.3rem;height:1.3rem;flex:none;color:#657586}.home-push-title .bell-gap{stroke:#fff;stroke-width:5}.home-push-actions{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}.home-push-actions button{min-height:44px;padding:.45rem .7rem}.home-push-prompt .notification-push-notice{flex-basis:100%}.home-push-prompt .notification-push-notice p{margin:.25rem 0}
 .home-columns{display:flex;flex-direction:column;gap:2rem;margin-top:1.4rem}.home-main,.home-side{display:contents}.home-ready .admin-card{margin:0;padding:0;border:0;border-radius:0;background:transparent}
 .home-reminders{order:1}.home-news{min-width:0}.admin-card.home-notices{order:2}.admin-card.home-news{order:3}.home-boats{order:4}.home-calendar{order:5}.home-attendance{order:6}
@@ -624,8 +621,14 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 .central-page #panel .admin-actions:has(>button[data-page]){justify-content:center;gap:.6rem;margin-block:.3rem .1rem}
 .central-page #panel .admin-actions:has(>button[data-page])>span{font-size:.9rem;color:var(--muted);font-variant-numeric:tabular-nums}
 
-/* 隊員社群各半寬，長 ID 自然換行；只有一個時不留空欄。 */
-.central-page #panel .member-fold-body .member-contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;align-items:stretch;gap:.4rem}.central-page #panel .member-contacts>a{min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere;line-height:1.35}.central-page #panel .member-contacts>a:only-child{grid-column:1/-1;justify-self:start}
+/* 隊員：兩列操作與聯絡，照片在右側跨列；缺少項目時自動填滿，不留空按鈕。 */
+.central-page #panel .member-detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin-top:.35rem;align-items:stretch}
+.central-page #panel .member-detail-actions:has(>.member-thumb-link){grid-template-columns:repeat(2,minmax(0,1fr)) clamp(48px,15vw,64px)}
+.central-page #panel .member-detail-actions>:is(button,.button){display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:.3rem .4rem;font-size:.9rem;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.central-page #panel .member-detail-actions>:is(button,.button):only-child,.central-page #panel .member-detail-actions>:is(button,.button):nth-child(3):last-child,.central-page #panel .member-detail-actions:has(>.member-thumb-link)>:is(button,.button):first-child:nth-last-child(2),.central-page #panel .member-detail-actions:has(>.member-thumb-link)>:is(button,.button):nth-child(3):nth-last-child(2){grid-column:1/3}
+.central-page #panel .member-detail-actions>.member-thumb-link{grid-column:3;grid-row:1;display:grid;place-items:center;align-self:center;width:100%;height:auto;aspect-ratio:1;overflow:hidden;margin:0;text-align:center}
+.central-page #panel .member-detail-actions:has(>:nth-child(4))>.member-thumb-link{grid-row:1/span 2;aspect-ratio:3/4}
+.central-page #panel .member-detail-actions .member-thumb{width:100%;height:100%;object-fit:contain;background:var(--paper)}
 .central-page #panel .training-batch-picked{margin-inline-start:.4rem;color:var(--muted);font-size:.87rem;font-weight:500;white-space:nowrap}.central-page #panel [data-training-batch]>summary{overflow-wrap:anywhere}
 
 /* 低頻管理功能：只在展開時完整顯示意見，狀態資訊置於設定前。 */
