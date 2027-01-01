@@ -89,7 +89,7 @@ const phone = await device('one-phone'), laptop = await device('one-laptop', 'up
 let one = await signIn('one');
 const two = await signIn('two');
 for (const path of ['/api/push', '/api/push/subscribe', '/api/push/check', '/api/push/unsubscribe']) await call(null, path, { body: path === '/api/push' ? undefined : phone, status: 401 });
-assert.deepEqual(await data(one, '/api/push', { status: 200 }), { key: publicKey, devices: 0 }, '預設不啟用');
+assert.deepEqual(await data(one, '/api/push', { status: 200 }), { key: publicKey, devices: 0, account_id: id.one }, '預設不啟用');
 for (const endpoint of ['http://fcm.googleapis.com/x', 'https://evil.invalid/x', 'https://fcm.googleapis.com.evil.invalid/x', 'https://evil-push.apple.com.invalid/x', 'https://xnotify.windows.com/x', 'https://fcm.googleapis.com:8443/x', 'https://user@fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://fcm.googleapis.com/' + 'x'.repeat(2100), 'x', 5, null]) await subscribe(one, { ...phone, endpoint }, 400);
 for (const keys of [undefined, {}, { ...phone.keys, auth: 'short' }, { ...phone.keys, p256dh: Buffer.from(new Uint8Array(65).fill(4)).toString('base64url') }]) await subscribe(one, { ...phone, keys }, 400);
 for (const extra of [{ account_id: id.two }, { session_hash: 'x' }]) await subscribe(one, { ...phone, ...extra }, 400);
@@ -132,7 +132,7 @@ await data(two, '/api/push/unsubscribe', { body: { endpoint: phone.endpoint }, s
 assert.equal(count('push_subscriptions', "account_id='" + id.one + "'"), 2, '不能取消別人的裝置');
 await subscribe(two, { endpoint: phone.endpoint, keys: await deviceKeys() }, 409);
 assert.equal(row('SELECT account_id FROM push_subscriptions WHERE endpoint=?', phone.endpoint).account_id, id.one, '只知道網址不能接管');
-assert.deepEqual(await data(two, '/api/push'), { key: publicKey, devices: 0 });
+assert.deepEqual(await data(two, '/api/push'), { key: publicKey, devices: 0, account_id: id.two });
 
 // ---- 停用單一裝置、登出、換帳號 ----
 await data(one, '/api/push/unsubscribe', { body: { endpoint: phone.endpoint }, status: 200 });
@@ -340,7 +340,7 @@ assert.match(html, /彩虹重擊/, '網站內原有品牌保留');
 const clientSource = readFileSync(new URL('modules/notifications/push-client.js', root), 'utf8');
 const never = () => new Promise(() => {});
 const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); };
-function browser({ permission = 'default', ask = async () => 'granted', register, ready, subscribePush, api = {}, standalone = true, language = 'zh-TW', userAgent = 'Android SamsungBrowser/31.0', supported = true } = {}) {
+function browser({ permission = 'default', ask = async () => 'granted', register, ready, subscribePush, api = {}, standalone = true, language = 'zh-TW', userAgent = 'Android SamsungBrowser/31.0', supported = true, stored = new Map(), accountId = 'account-one' } = {}) {
   const calls = [], timers = new Map(), events = new Map();
   let timer = 0, subscription = null;
   const Notification = { permission, requestPermission: () => { calls.push('ask'); return ask(Notification).then(value => (Notification.permission = value)); } };
@@ -350,11 +350,10 @@ function browser({ permission = 'default', ask = async () => 'granted', register
   const serviceWorker = { getRegistration: async () => registration, register: register ?? (async () => { calls.push('register'); return registration; }), get ready() { return ready?.() ?? Promise.resolve(registration); } };
   const document = { hidden: false, addEventListener: (name, handler) => events.set(handler, name), removeEventListener: (_, handler) => events.delete(handler) };
   const window = supported ? { PushManager: {}, Notification } : {};
-  const stored = new Map();
   const context = vm.createContext({ window, document, navigator: supported ? { userAgent, maxTouchPoints: 5, serviceWorker } : { userAgent, maxTouchPoints: 5 }, Notification, matchMedia: () => ({ matches: standalone }), atob, console: { warn() {} },
     localStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
     setTimeout: (work, delay) => { timers.set(++timer, { work, delay }); return timer; }, clearTimeout: key => timers.delete(key),
-    fetch: async path => { calls.push(path); const answer = { '/api/push': { key: publicKey, devices: 0 }, '/api/push/subscribe': { ok: true, devices: 1 }, '/api/push/check': { enabled: true }, '/api/push/unsubscribe': { ok: true, devices: 0 }, '/api/push/test': { ok: true, delay: 10 }, ...api }[path];
+    fetch: async path => { calls.push(path); const answer = { '/api/push': { key: publicKey, devices: 0, account_id: accountId }, '/api/push/subscribe': { ok: true, devices: 1 }, '/api/push/check': { enabled: true }, '/api/push/unsubscribe': { ok: true, devices: 0 }, '/api/push/test': { ok: true, delay: 10 }, ...api }[path];
       if (answer === 'offline') throw new TypeError('Failed to fetch');
       return { ok: !answer.error, status: answer.error ? 503 : 200, json: async () => answer }; } });
   vm.runInContext(browserI18n(language) + clientSource + '\nglobalThis.devicePush = devicePush;', context);
@@ -364,6 +363,34 @@ function browser({ permission = 'default', ask = async () => 'granted', register
   return { push: context.devicePush, calls, screens, timers, Notification, screen, changed: () => screens.push(screen()),
     elapse: limit => { for (const [key, { work, delay }] of [...timers]) if (delay <= limit) { timers.delete(key); work(); } },
     visible: () => { for (const [handler, name] of [...events]) if (name === 'visibilitychange') handler(); } };
+}
+// 首頁提醒獨立於通知面板；同裝置同帳號記住拒絕，其他帳號仍可看見。
+const preferences = new Map();
+let reminderPage = browser({ stored: preferences });
+await reminderPage.push.load();
+assert.match(reminderPage.push.reminder(), /尚未開啟手機推播/);
+assert.ok(!reminderPage.calls.includes('ask'), '首頁不主動要求權限');
+reminderPage.push.dismissReminder();
+assert.equal(reminderPage.push.reminder(), '');
+reminderPage = browser({ stored: preferences });
+await reminderPage.push.load();
+assert.equal(reminderPage.push.reminder(), '', '換頁仍記住不再提醒');
+const anotherAccount = browser({ stored: preferences, accountId: 'account-two' });
+await anotherAccount.push.load();
+assert.match(anotherAccount.push.reminder(), /尚未開啟手機推播/, '帳號間隔離');
+await reminderPage.push.run('enable', reminderPage.changed);
+assert.equal(reminderPage.push.reminder(), '', '啟用後隱藏');
+assert.equal(reminderPage.calls.filter(c => c === 'ask').length, 1, '只由點擊觸發權限');
+await reminderPage.push.forget();
+await reminderPage.push.load();
+assert.match(reminderPage.push.reminder(), /重新啟用手機推播/, '登出保留曾開啟的偏好');
+const again = browser({ stored: preferences });
+await again.push.load();
+assert.match(again.push.reminder(), /重新啟用手機推播/);
+for (const options of [{ supported: false }, { permission: 'denied' }, { api: { '/api/push': 'offline' } }]) {
+  const unavailable = browser(options);
+  await unavailable.push.load();
+  assert.equal(unavailable.push.reminder(), '', '不支援、封鎖或狀態未確認時不顯示提示');
 }
 const pressed = async options => { const page = browser(options); await page.push.load(); page.done = page.push.run('enable', page.changed); await settle(); return page; };
 

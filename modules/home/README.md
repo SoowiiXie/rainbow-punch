@@ -11,6 +11,8 @@
 
 ## 隊員首頁 `/home`
 
+- 摘要卡下方可顯示未開啟推播的精簡提醒，由通知模組確認本裝置狀態，提供開啟及不再提醒；詳見 [notifications](../notifications/README.md)。
+
 登入後的隊員入口。登入、註冊畫面由 `modules/members/client.js` 處理，登入後呼叫 `window.rpHome.mount(元素)`。
 
 | 區塊 | 資料來源 | 規則 |

@@ -32,3 +32,11 @@ html:root body .landing{background:linear-gradient(180deg,#060c1880 0,#060c1840 
 html:root body .landing-more{border-color:#ffffffb3}
 /* 迷阿星盤的 B 圓點要跟星盤圖上的藍色一致，不能自動壓深。 */
 html:root #synastry-app .synastry-dot.b{background:#8fd0ff}
+
+/* 推播：正常啟用為藍底，關閉為灰底與斜線。 */
+html:root .notification-panel .push-toggle[aria-pressed=true]{background:#285a84;color:#fff;border-color:#7ba9cb}
+html:root .notification-panel .push-toggle[aria-pressed=false]{background:#202a36;color:#a6b2bf;border-color:#627083}
+html:root .notification-panel .push-toggle[aria-pressed=false] .bell-gap{stroke:#202a36}
+html:root .home-push-prompt{background:#1a202b}
+html:root .home-push-title svg{color:#a6b2bf}
+html:root .home-push-title .bell-gap{stroke:#1a202b}

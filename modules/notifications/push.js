@@ -81,7 +81,7 @@ async function pushApi(request, env, path, method, account) {
   const devices = async () => (await sql(db, 'SELECT count(*) AS n FROM push_subscriptions WHERE account_id=? AND auth_version=?', account.id, account.auth_version).first()).n;
   if (path === '/api/push') {
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
-    return json({ key: (await vapid(env))?.publicKey ?? null, devices: await devices() });
+    return json({ key: (await vapid(env))?.publicKey ?? null, devices: await devices(), account_id: account.id });
   }
   const action = path.slice('/api/push/'.length);
   requireValue(['subscribe', 'check', 'unsubscribe', 'test'].includes(action), 404, msg('common.feature_wasnt_found'));

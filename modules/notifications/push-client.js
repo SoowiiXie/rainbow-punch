@@ -1,5 +1,5 @@
 // 這台裝置的背景推播：開關是通知面板標題列右角的鈴鐺（toggle），結果顯示在它下面（notice），說明與其他動作在清單下方（view）。
-// 只有按下鈴鐺開啟才會要求通知權限並安裝 Service Worker。
+// 只有本人按下鈴鐺或首頁開啟通知才會要求通知權限並安裝 Service Worker。
 // 每一步都可能沒有回應（例如已安裝的 App 不跳權限詢問，requestPermission() 也永遠不回覆），所以都有期限，並把進度與結果顯示在畫面上。
 const devicePush = (() => {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -17,6 +17,20 @@ const devicePush = (() => {
   let message = '';
   let near = 'bell'; // 進度與結果寫在剛按的按鈕附近：鈴鐺在上面，測試與全部停用在下面
   let attempt = 0;
+  let loading = null;
+  let manuallyOff = false;
+  const preferences = new Map();
+  const preferenceKey = () => state?.account_id ? 'rp-push-reminder:' + state.account_id : null;
+  function preference(value) {
+    const key = preferenceKey();
+    if (!key) return null;
+    if (value) {
+      preferences.set(key, value);
+      try { localStorage.setItem(key, value); } catch { /* 本頁仍可記住選擇 */ }
+      return value;
+    }
+    try { return localStorage.getItem(key) ?? preferences.get(key) ?? null; } catch { return preferences.get(key) ?? null; }
+  }
 
   // 顯示給使用者的文字放在 text；code 供回報問題時辨識停在哪一步，不含個資。
   const pushError = (code, text = t('notifications.push_failed_with_code', { code })) => Object.assign(new Error(code), { text });
@@ -38,32 +52,50 @@ const devicePush = (() => {
   // 每次換了登入，確認這台裝置的訂閱是否仍屬於目前帳號；不是就取消，避免收到前一位使用者的通知。
   async function sync(session) {
     if (!supported || busy || waiting || remembered() === session) return;
-    const subscription = await current();
-    if (subscription && !(await api('/check', { endpoint: subscription.endpoint })).enabled) await subscription.unsubscribe();
-    remember(session);
+    const mine = attempt;
+    const subscription = await limited('subscription', current());
+    if (mine !== attempt) return;
+    if (subscription) {
+      const status = await api('/check', { endpoint: subscription.endpoint });
+      if (mine !== attempt) return;
+      if (!status.enabled) await limited('subscription', subscription.unsubscribe());
+    }
+    if (mine === attempt) remember(session);
   }
 
   // 登出：伺服器已同時移除關聯，這裡取消瀏覽器端的訂閱，並放棄進行中的啟用。
-  async function forget() {
+  function reset() {
     attempt++;
     busy = message = '';
-    waiting = false;
+    waiting = loadFailed = manuallyOff = false;
+    state = loading = null;
+  }
+  async function forget() {
+    reset();
     remember(null);
-    state = null;
     await (await current())?.unsubscribe();
   }
 
   async function read() {
+    const mine = attempt;
     const [server, subscription] = await Promise.all([api(), limited('subscription', current())]);
+    if (mine !== attempt) return;
     // 以伺服器為準：可能已在別台裝置按「全部停用」。
     const enabled = Boolean(subscription) && (await api('/check', { endpoint: subscription.endpoint })).enabled;
-    if (subscription && !enabled) await subscription.unsubscribe();
+    if (mine !== attempt) return;
+    if (subscription && !enabled) await limited('subscription', subscription.unsubscribe());
+    if (mine !== attempt) return;
     state = { ...server, enabled: enabled && Notification.permission === 'granted' };
+    if (state.enabled) preference('enabled');
     loadFailed = false;
   }
   async function load() {
     if (!supported || busy || waiting) return;
-    try { await read(); } catch (error) { loadFailed = true; console.warn('Push status', error?.message); }
+    if (loading) return loading;
+    const mine = attempt;
+    const pending = read().catch(error => { if (mine === attempt) { loadFailed = true; console.warn('Push status', error?.message); } });
+    loading = pending;
+    try { await pending; } finally { if (loading === pending) loading = null; }
   }
 
   // 使用者從手機設定開啟權限後回到畫面，原本的詢問不一定會回覆，所以回來時也檢查一次。
@@ -98,7 +130,7 @@ const devicePush = (() => {
     let devices;
     try { ({ devices } = await api('/subscribe', { endpoint, keys })); }
     catch (error) { await subscription.unsubscribe(); throw error; }
-    if (live()) state = { ...state, enabled: true, devices };
+    if (live()) { state = { ...state, enabled: true, devices }; manuallyOff = false; preference('enabled'); }
     return t('notifications.push_ready_on_device');
   }
 
@@ -108,6 +140,7 @@ const devicePush = (() => {
     const { devices } = await api('/unsubscribe', { endpoint: subscription.endpoint });
     await subscription.unsubscribe();
     state = { ...state, enabled: false, devices };
+    manuallyOff = true;
     return ''; // 開關的結果由畫面中央的提示顯示
   }
 
@@ -115,6 +148,7 @@ const devicePush = (() => {
     const { devices } = await api('/unsubscribe', { all: true });
     await (await limited('subscription', current()))?.unsubscribe();
     state = { ...state, enabled: false, devices };
+    manuallyOff = true;
     return t('notifications.push_turned_off');
   }
 
@@ -159,7 +193,7 @@ const devicePush = (() => {
   function toggle() {
     if (!usable()) return '';
     const text = state.enabled ? t('notifications.push_turn_off') : t('notifications.push_turn_on');
-    return `<button type="button" class="push-toggle" data-push="${state.enabled ? 'disable' : 'enable'}" aria-pressed="${state.enabled}" aria-label="${t('notifications.push_on_device')}" title="${text}"${busy ? ' disabled aria-busy="true"' : ''}>${icon(state.enabled)}</button>`;
+    return `<button type="button" class="push-toggle" data-push="${state.enabled ? 'disable' : 'enable'}" aria-pressed="${state.enabled}" aria-label="${text}" title="${text}"${busy ? ' disabled aria-busy="true"' : ''}>${icon(state.enabled)}</button>`;
   }
 
   // 鈴鐺下面：進度、失敗原因、等不到權限時的指引。開啟時一併說明用瀏覽器開啟會露出網址，因為開關不在說明旁邊。
@@ -183,5 +217,13 @@ const devicePush = (() => {
       : '<p>' + t('notifications.off_turn_on_get_reminders_even') + `</p><p>${t('notifications.notification_only_says_team_notice_without')}${installed ? '' : t('notifications.if_enable_directly_in_browser_system')}</p>` + others());
   }
 
-  return { sync, forget, load, toggle, notice, view, icon, enabled: () => Boolean(state?.enabled), run, clear: () => { message = ''; } };
+  // 首頁只在確認這台裝置可啟用、未啟用且沒有拒絕提醒時顯示；不主動要求權限。
+  function reminder() {
+    if (loadFailed || !usable() || !state.account_id || state.enabled || manuallyOff || preference() === 'dismissed') return '';
+    const returning = preference() === 'enabled';
+    return `<section class="home-push-prompt"><div class="home-push-title">${icon(false)}<strong>${returning ? t('notifications.push_reminder_reenable') : t('notifications.push_reminder_title')}</strong></div>
+<div class="home-push-actions">${waiting ? '' : action('enable', t('notifications.push_turn_on'), false)}<button type="button" class="subtle" data-push-dismiss${busy || waiting ? ' disabled' : ''}>${t('notifications.push_reminder_dont_ask')}</button></div>${notice()}</section>`;
+  }
+
+  return { sync, reset, forget, load, toggle, notice, view, reminder, dismissReminder: () => preference('dismissed'), icon, enabled: () => Boolean(state?.enabled), run, clear: () => { message = ''; } };
 })();

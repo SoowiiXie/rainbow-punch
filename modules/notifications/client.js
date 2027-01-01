@@ -18,6 +18,9 @@
   let checkedAt = 0;
   let listStatus = '';
   let request = 0;
+  let pushSession = null;
+  let pushReady = Promise.resolve();
+  let homeReminder = null;
   // 從系統通知點進來時直接展開清單；尚未登入則等登入後展開。
   let openRequested = false;
   const address = new URL(location.href);
@@ -54,6 +57,9 @@
   }
 
   function signedOut() {
+    pushSession = null;
+    devicePush.reset();
+    redrawReminder();
     showExtra('match', false);
     announce('guest');
     siteRealtime.stop();
@@ -82,7 +88,12 @@
       showExtra('match', status.match === true);
       showUnread(status.unread);
       if (status.realtime) siteRealtime.start();
-      devicePush.sync(status.session).catch(() => {});
+      if (pushSession !== status.session) {
+        if (pushSession !== null) devicePush.reset();
+        pushSession = status.session;
+        pushReady = devicePush.sync(status.session).catch(() => {});
+        void refreshReminder();
+      }
       if (openRequested) { openRequested = false; await open(); }
       else if (!panel.hidden) await load();
     } catch { /* 暫時連不上：保留現有畫面，下次再查 */ }
@@ -152,11 +163,47 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
   }
 
   // 推播設定另外載入，失敗不影響通知清單，只在推播區塊顯示。
-  const redraw = () => { if (!panel.hidden) render(listStatus); };
-  async function showPush() {
-    await devicePush.load();
-    redraw();
+  function redrawReminder() {
+    if (!homeReminder?.isConnected) return;
+    const content = pushSession ? devicePush.reminder() : '';
+    if (homeReminder.innerHTML !== content) homeReminder.innerHTML = content;
+    homeReminder.hidden = !content;
   }
+  const redraw = () => { if (!panel.hidden) render(listStatus); redrawReminder(); };
+  async function showPush() {
+    const session = pushSession;
+    await pushReady;
+    if (!session || session !== pushSession) return;
+    await devicePush.load();
+    if (session === pushSession) redraw();
+  }
+  async function refreshReminder() {
+    if (homeReminder?.isConnected) await showPush();
+  }
+  async function runPush(target) {
+    const session = pushSession;
+    if (!session) return;
+    target.disabled = true;
+    const before = devicePush.enabled();
+    const switched = target.classList.contains('push-toggle');
+    if (!await devicePush.run(target.dataset.push, redraw) || session !== pushSession) return;
+    if (devicePush.enabled() !== before) showPushChange(!before);
+    await showPush();
+    if (switched && !panel.hidden) panel.querySelector('.push-toggle')?.focus({ preventScroll: true });
+  }
+  window.rpPushReminder = { mount(target) {
+    if (!target || target === homeReminder) return;
+    homeReminder = target;
+    target.addEventListener('click', event => {
+      const pressed = event.target.closest('button');
+      if (!pressed || !pushSession) return;
+      if (pressed.hasAttribute('data-push-dismiss')) {
+        devicePush.dismissReminder();
+        redrawReminder();
+      } else if (pressed.dataset.push) void runPush(pressed);
+    });
+    void refreshReminder();
+  } };
 
   // 開關推播後在畫面中央顯示結果，約 2 秒後自己消失，不擋操作。
   let hudTimer;
@@ -210,12 +257,7 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
     }
     target.disabled = true;
     if (target.dataset.push) {
-      const before = devicePush.enabled();
-      const switched = target.classList.contains('push-toggle');
-      if (!await devicePush.run(target.dataset.push, redraw)) return;
-      if (devicePush.enabled() !== before) showPushChange(!before);
-      await showPush();
-      if (switched && !panel.hidden) panel.querySelector('.push-toggle')?.focus({ preventScroll: true }); // 重新繪製後焦點留在鈴鐺
+      await runPush(target);
       return;
     }
     try {
@@ -251,6 +293,7 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     redraw(); // 可能剛從手機設定改過通知權限
+    void refreshReminder();
     // 停在登入表單時立刻查：App 用 LINE 登入，可能是在另一個瀏覽器完成後切回來。
     if (document.querySelector('.login-line') || Date.now() - checkedAt > 60000) refresh();
   });

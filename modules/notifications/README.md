@@ -165,19 +165,20 @@ async function feeScheduledNotices(db, window) {
 - `GET /api/notifications/count`：`{ signed_in, unread, realtime }`；未登入回 200 與 `signed_in: false`。
 - `GET /api/notifications?before=<id>`：由新到舊每頁 20 筆，`next` 為下一頁的 `before`。面板每次打開先列 10 則（`previewCount`），按「顯示更多」展開這 20 筆，再往前才載入下一頁；按鈕上的未讀數含尚未載入的，與看得到的未讀相加等於鈴鐺數字。「全部已讀」在標題右側，有未讀才顯示，範圍包含沒列出的。
 - `POST /api/notifications/read`：`{ id }` 單筆，或 `{ through }` 將該筆以前全部標為已讀。
-- `GET /api/push`、`POST /api/push/subscribe`、`check`、`unsubscribe`：這台裝置的推播訂閱，只處理本人的裝置。
+- `GET /api/push`、`POST /api/push/subscribe`、`check`、`unsubscribe`：這台裝置的推播訂閱，只處理本人的裝置。GET 另回本人 `account_id`，用於瀏覽器內的提醒偏好隔離。
 - `POST /api/push/test`：傳測試通知給自己，內容固定為 `{}`；回 202 `{ ok, delay }`、409 沒有啟用推播的裝置、429 一分鐘內已測試過。
 
 ## 背景推播
 
-- **開關是面板標題列最右邊的鈴鐺**（阿水，2026/12/28）：黃底加斜線是關著，淺藍是開著，按一下切換；不論有沒有「全部已讀」，位置都固定。切換成功時在畫面中央顯示「已開啟通知／已關閉通知」，約 2 秒消失（client.js 的 `showPushChange()`）。
+- **開關是面板標題列最右邊的鈴鐺**（阿水，2026/12/28）：灰底加斜線是關著，藍底白色振鈴是開著，按一下切換；不論有沒有「全部已讀」，位置都固定。切換成功時在畫面中央顯示「已開啟通知／已關閉通知」，約 2 秒消失（client.js 的 `showPushChange()`）。
 - 鈴鐺只在能開的時候出現；不支援、LINE 內開啟、權限被封鎖或讀不到狀態時不放，由清單下方說明怎麼處理。
 - 進度、失敗與等不到權限的指引寫在鈴鐺正下方（`notice()`）；「傳送測試通知」與「全部停用」仍在清單下方，結果也寫在那裡（`view()`）。
 - 用瀏覽器直接開啟時，按下鈴鐺會同時顯示「通知可能露出含隊名的網址」。這句原本就在按鈕旁邊，移動按鈕時不要漏掉。
 - **只寫是哪一類**（阿水，2026/12/24）：標題「Punch 通知：您有新消息」（Android 同一行仍會露出一小段網址，標題加長也擠不掉，2026/12/24 實測），內文例如「練習意願快截止了，記得填。」「繳費紀錄有更新，點開看看。」，五種語言在 `i18n/notifications.json` 的 `push_*`，由 push-texts.js 帶入 `/sw.js`。推播本身仍沒有內容，推播服務什麼都收不到；手機收到後由 service-worker.js 以登入身分讀 `/api/notifications`，只取最新一則的 `type`。已登出、連不到或超過 3 秒就顯示共用的「有一則新通知，點開看看。」，不會漏。
 - 點推播會打開通知清單；`service-worker.js` 的 `targets` 可讓某一類直接開固定頁面，目前只有意見信箱（`/central?admin=feedback`）。
 - 文字不得有隊名、姓名、金額、活動名稱或船名。新增事件時，`type` 的前半不在 `pushTexts().kinds` 就會用共用那句。
-- 訂閱預設關閉；使用者按下通知面板右上角的鈴鐺才要求權限並安裝 Service Worker。每帳號最多 10 台，可停用單一或全部裝置。
+- 首頁推播提醒（2027/01/01）：這台裝置可啟用且確認未啟用才顯示，非彈窗。「不再提醒」以瀏覽器 localStorage 按帳號記住；手動成功啟用後清除拒絕偏好，登出仍解除推播訂閱，下一次登入提醒重新開啟。手動停用當頁不再跳出提醒。權限被封鎖、不支援、未設定或狀態讀取失敗時不顯示。
+- 訂閱預設關閉；使用者按下通知面板右上角的鈴鐺或首頁「開啟通知」才要求權限並安裝 Service Worker。每帳號最多 10 台，可停用單一或全部裝置。
 - **瀏覽器可能完全不回覆**：已安裝的 App 有時不跳權限詢問，`requestPermission()` 也不結束（2026/12/23，Samsung Internet）。push-client.js 的每一步都有期限：權限 8 秒後顯示指引並可再試，其餘 20 秒後顯示失敗代碼。新增步驟時請包在 `limited()` 內，不要直接等待。
 - 啟用流程的狀態由 push-client.js 的 `view()` 顯示；進行中時 `load()` 與 `sync()` 不動作，避免把剛建立、還沒存到伺服器的訂閱取消。
 - 失敗代碼：`service-worker-timeout`、`service-worker-ready-timeout`、`subscription-timeout`、`subscribe-timeout`、`server-timeout`，或瀏覽器的錯誤名稱（例如 `AbortError` 表示連不上推播服務）。

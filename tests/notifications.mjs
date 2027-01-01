@@ -352,7 +352,7 @@ async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)
   const result = {};
   const context = vm.createContext({ document: { querySelector: () => bell, addEventListener() {}, dispatchEvent() {}, hidden: false }, location: { href: 'https://test.invalid/home' }, URL, CustomEvent: class {}, navigator: {}, siteRealtime: { start() {}, stop() {} },
     window: { addEventListener() {} }, rpHeader: initialUnread === undefined ? undefined : { current: () => ({ session: 's', unread: initialUnread }), patch() {}, update() {} },
-    devicePush: { sync: async () => {}, load: async () => {}, clear() {}, view: () => '', notice: () => '', toggle: () => '<button data-push="enable">' }, fetch: async (path, init) => { if (init?.body) result.marked = JSON.parse(init.body); return { ok: true, json: async () => structuredClone(replies[path]) }; } });
+    devicePush: { reset() {}, reminder: () => '', sync: async () => {}, load: async () => {}, clear() {}, view: () => '', notice: () => '', toggle: () => '<button data-push="enable">' }, fetch: async (path, init) => { if (init?.body) result.marked = JSON.parse(init.body); return { ok: true, json: async () => structuredClone(replies[path]) }; } });
   vm.runInContext(browserI18n() + readFileSync(new URL('modules/notifications/client.js', root), 'utf8'), context);
   if (initialUnread !== undefined) assert.equal(badge.textContent, initialUnread, '不等通知 API 就顯示快取未讀數');
   const settle = () => new Promise(resolve => setTimeout(resolve, 5));
