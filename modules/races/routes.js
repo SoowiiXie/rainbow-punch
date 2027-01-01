@@ -85,7 +85,7 @@ async function raceApi(request, env, method, id, account, child) {
   }
   if (id && method === 'PATCH') {
     const body = await bodyOf(request);
-    requireValue(Object.keys(body).every(key => ['name','groups','version'].includes(key)),
+    requireValue(Object.keys(body).every(key => ['name','groups','version','translate'].includes(key)),
       400, msg('races.races_only_have_name_divisions'));
     const prior = await draftRace(db, id);
     requireValue(body.version === prior.version, 409, msg('races.race_draft_has_been_changed_refresh'));
@@ -93,13 +93,15 @@ async function raceApi(request, env, method, id, account, child) {
     const groups = raceGroups(body.groups);
     const now = timestamp();
     // 已連結活動時，賽事名稱與活動名稱是同一個，兩邊一起改。
+    const activitySource = prior.activity_id && name !== prior.name ? await sql(db, 'SELECT description FROM activities WHERE id=?', prior.activity_id).first() : null;
     const renamed = prior.activity_id && name !== prior.name ? [sql(db, 'UPDATE activities SET title=?,updated_at=?,version=version+1 WHERE id=? AND EXISTS (SELECT 1 FROM race_events WHERE activity_id=activities.id AND name=? AND version=?)',
       name, now, prior.activity_id, name, prior.version + 1), feeNameSync(db, 'activity', prior.activity_id)] : [];
     await commitChange(db, sql(db,
       "UPDATE race_events SET name=?,groups_json=?,updated_at=?,version=version+1 WHERE id=? AND version=? AND status='draft' AND " + actorGuard,
       name, groups ? JSON.stringify(groups) : prior.groups_json, now, id, prior.version, ...actorBindings(account)),
       account, ['race.updated'], id, undefined, renamed);
-    return json({ ok:true, version:prior.version + 1 });
+    const translation_status = activitySource ? await autoTranslateContent(env, account, 'activity', prior.activity_id, { title: name, body: activitySource.description }, body.translate) : undefined;
+    return json({ ok:true, version:prior.version + 1, ...(translation_status ? { translation_status } : {}) });
   }
   throw new RequestError(405, msg('common.action_isnt_available_here'));
 }

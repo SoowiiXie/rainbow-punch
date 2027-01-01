@@ -36,7 +36,8 @@ async function manageNotices(db, method, id, account, body, env = null) {
       sql(db, 'INSERT INTO notices (' + noticeFields + ') SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ' + noticeCategoryGuard + ' AND ' + actorGuard,
         newId, ...values.slice(0, 8), now, account.username, now, account.username, values[8], values[9], values[2], ...actor),
       account, values[7] ? ['notice.created', 'notice.published'] : ['notice.created'], newId);
-    return json({ id: newId, ...(wanted ? { notified: await notifyNotice(env, newId) } : {}) }, 201);
+    const translation_status = await autoTranslateContent(env, account, 'notice', newId, { title: values[0], body: values[1] }, body.translate);
+    return json({ id: newId, translation_status, ...(wanted ? { notified: await notifyNotice(env, newId) } : {}) }, 201);
   }
   if (id && ['PATCH', 'DELETE'].includes(method)) {
     const prior = await sql(db, 'SELECT ' + noticeFields + ' FROM notices WHERE id = ?', id).first();
@@ -54,7 +55,8 @@ async function manageNotices(db, method, id, account, body, env = null) {
         sql(db, 'UPDATE notices SET title=?,body=?,category=?,publish_date=?,link_url=?,link_label=?,pinned=?,visible=?,viewer_scope=?,end_date=?,updated_at=?,updated_by=? WHERE id = ? AND updated_at = ? AND ' + noticeCategoryGuard + ' AND ' + actorGuard,
           ...values, modified, account.username, id, prior.updated_at, values[2], ...actor),
         account, events, id);
-      if (wanted) return json({ ok: true, notified: await notifyNotice(env, id) });
+      const translation_status = await autoTranslateContent(env, account, 'notice', id, { title: values[0], body: values[1] }, body.translate, values[0] !== prior.title || values[1] !== prior.body);
+      return json({ ok: true, translation_status, ...(wanted ? { notified: await notifyNotice(env, id) } : {}) });
     }
     return json({ ok: true });
   }

@@ -106,7 +106,8 @@ async function activityData(db, body, prior, collect = prior?.collect) {
 }
 
 // 新增活動。賽事可同時建立新的賽事，或連結既有賽事：原名單成為「已參加」，保留編號、組別、賽務指派與照片，來源記為 link，不通知也不視為新報名。
-async function createActivity(db, body, account) {
+async function createActivity(env, body, account) {
+  const db = env.DB;
   requireValue(['general', 'race'].includes(body.kind) && [undefined, null, 'order'].includes(body.collect) && (!body.collect || body.kind === 'general'), 400, msg('activities.choose_activity_type'));
   requirePermission(account, body.kind === 'race' ? 'race' : 'activity');
   const data = { ...await activityData(db, body, undefined, body.collect), collect: body.collect ?? null };
@@ -130,7 +131,8 @@ async function createActivity(db, body, account) {
     sql(db, "INSERT INTO activity_registration_changes (activity_id,member_id,registration_version,previous_status,next_status,source,changed_at,actor_account_id) SELECT activity_id,member_id,version,NULL,status,'link',?,? FROM activity_registrations WHERE activity_id=?", now, account.id, id));
   const results = await db.batch(writes);
   requireValue(results[0].meta.changes === 1, 409, msg('activities.race_already_linked_account_status_changed'));
-  return id;
+  const translation_status = await autoTranslateContent(env, account, 'activity', id, { title: data.title, body: data.description }, body.translate);
+  return { id, translation_status };
 }
 
 async function updateActivity(env, activity, body, account) {
@@ -148,9 +150,11 @@ async function updateActivity(env, activity, body, account) {
   await commitChange(db, sql(db, 'UPDATE activities SET ' + columns.map(key => key + '=?,').join('') + 'updated_at=?,version=version+1 WHERE id=? AND version=? AND status=? AND ' + actorGuard,
     ...Object.values(data), now, activity.id, body.version ?? 0, activity.status, ...actorBindings(account)), account, ['activity.updated'], activity.id, undefined,
     [...(activity.race_id && data.title !== activity.race_name ? [sql(db, 'UPDATE race_events SET name=?,updated_at=?,version=version+1 WHERE activity_id=? AND EXISTS (SELECT 1 FROM activities WHERE id=? AND version=? AND title=?)', data.title, now, activity.id, activity.id, (body.version ?? 0) + 1, data.title)] : []), feeNameSync(db, 'activity', activity.id)]);
+  const translation_status = await autoTranslateContent(env, account, 'activity', activity.id, { title: data.title, body: data.description }, body.translate, data.title !== activity.title || data.description !== activity.description);
   const moved = ['start_date', 'start_time', 'end_date', 'end_time', 'venue'].some(key => data[key] !== activity[key]);
   if (activity.status === 'published' && moved && notifyWanted(body)) await notify(env, { members: await joinedMembers(db, activity.id), type: 'activity.changed', title: '活動時間或地點異動',
     body: '「' + data.title + '」' + activityWhen(data) + '。', url: '/activities?id=' + activity.id, key: 'activity.changed:' + activity.id + ':' + activity.version });
+  return translation_status;
 }
 const joinedMembers = async (db, id) => (await sql(db, "SELECT member_id FROM activity_registrations WHERE activity_id=? AND status='joined'", id).all()).results.map(row => row.member_id);
 const activityWhen = ({ collect, start_date, start_time, venue }) => collect ? '' : (start_date ? ' ' + dateLabel(start_date) + (start_time ?? '') : ' 日期待公布') + (venue ? '，' + venue : '');
@@ -259,7 +263,10 @@ async function activityAdminApi(request, env, path, method, account) {
   requireValue(match, 404, msg('common.feature_wasnt_found'));
   const [, id, sub] = match;
   if (!id) {
-    if (method === 'POST') return json(await activityAdminDetail(db, await createActivity(db, await bodyOf(request), account), account), 201);
+    if (method === 'POST') {
+      const { id, translation_status } = await createActivity(env, await bodyOf(request), account);
+      return json({ ...await activityAdminDetail(db, id, account), translation_status }, 201);
+    }
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
     const race = can(account, 'race');
     const { results } = await sql(db, 'SELECT ' + activityColumns + ",(SELECT count(*) FROM activity_registrations g WHERE g.activity_id=a.id AND g.status='joined') AS joined_count" + activityFrom +
@@ -276,6 +283,7 @@ async function activityAdminApi(request, env, path, method, account) {
     requireValue(activity.collect, 404, msg('common.feature_wasnt_found'));
     return orderCsv(db, activity, (await activityAdminDetail(db, id, account)).members, account);
   }
+  let translation_status;
   if (sub === 'cover') await changeActivityCover(request, env, method, activity, account);
   else {
     const body = await bodyOf(request);
@@ -283,8 +291,8 @@ async function activityAdminApi(request, env, path, method, account) {
     else if (sub === 'registrations') await staffRegistration(env, activity, body, account);
     else if (sub === 'fees') await saveActivityFees(db, activity, body, account);
     else if (sub === 'charges') await chargeRegistrations(db, activity, body, account);
-    else if (method === 'PATCH') await updateActivity(env, activity, body, account);
+    else if (method === 'PATCH') translation_status = await updateActivity(env, activity, body, account);
     else { await deleteActivity(env, activity, body, account); return json({ ok: true }); }
   }
-  return json(await activityAdminDetail(db, id, account));
+  return json({ ...await activityAdminDetail(db, id, account), ...(translation_status ? { translation_status } : {}) });
 }

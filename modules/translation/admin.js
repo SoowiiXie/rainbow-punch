@@ -35,6 +35,13 @@ async function loadTranslations(type, id, until = Date.now() + 180000) {
   if (state.translations.some(item => item.status === 'pending' && !item.error) && Date.now() < until) setTimeout(() => { void loadTranslations(type, id, until).catch(() => {}); }, 5000);
 }
 
+// 儲存原文時由伺服器安排翻譯；僅回報結果，不另發請求。
+function translationSaveMessage(status) {
+  if (status === 'queued') return ' ' + t('translation.translating_now');
+  const reason = { private: t('translation.looks_like_personal_data'), unavailable: t('translation.service_not_set_up'), failed: t('common.cant_connect_try_again_later') }[status];
+  return reason ? ' ' + t('translation.saved_but_not_translated', { reason }) : '';
+}
+
 // 送出翻譯。不等待結果就回到畫面；原文已經儲存，翻譯失敗只會顯示訊息。
 async function generateTranslations(type, id, options = {}) {
   const sending = api('/admin/translations/' + type + '/' + id, 'POST', { confirmed: true, ...options });

@@ -160,7 +160,7 @@ const events = await memberActivityEvents(db, memberId, '2027-03-01', '2027-03-3
 
 ## 翻譯（7-12）
 
-活動名稱與說明在後台儲存時預設產生四種語言的翻譯（含隊員個資請取消勾選），見 [translation](../translation/README.md)。`title`、`description` 永遠是原文，畫面顯示用 `window.rpTranslation`；確認視窗以外的識別、報名、費用與日期都不使用譯文。分類、地點、方案名稱、行事曆與通知維持原文。權限與活動管理相同。
+活動名稱與說明無論網站、MCP 或直接 API 新增／修改，均由伺服器預設排入四種語言的翻譯（含隊員個資請取消勾選），見 [translation](../translation/README.md)。`title`、`description` 永遠是原文，畫面顯示用 `window.rpTranslation`；確認視窗以外的識別、報名、費用與日期都不使用譯文。分類、地點、方案名稱、行事曆與通知維持原文。權限與活動管理相同。
 
 ## 報名頁（2026/12/24）
 

@@ -62,6 +62,23 @@ async function requestTranslations(db, account, type, id, source, languages, reg
   return written.meta.changes;
 }
 
+// 所有原文寫入入口共用：預設翻譯，明確 false 才跳過。先持久化工作，再背景執行；未修改內容不重翻。
+async function autoTranslateContent(env, account, type, id, source, preference, changed = true) {
+  if (preference === false) return 'skipped';
+  if (!changed && preference !== true) return 'unchanged';
+  if (translationPrivate(source.title + '\n' + source.body)) return 'private';
+  if (!env?.AI) return 'unavailable';
+  try {
+    const queued = await requestTranslations(env.DB, account, type, id, source, translationLanguages, false);
+    if (!queued) return 'unchanged';
+    await background(env, runTranslations(env, { type, id }));
+    return 'queued';
+  } catch (error) {
+    console.error('Automatic translation queue failed', error?.name);
+    return 'failed';
+  }
+}
+
 const translationDay = () => timestamp().slice(0, 10); // 額度依 UTC 日期重置
 async function translationUsed(db) {
   const row = await sql(db, 'SELECT value FROM site_settings WHERE key=?', translationUsageKey).first();
@@ -103,7 +120,7 @@ async function runTranslations(env, { type, id, limit = 4 } = {}) {
   if (!env.AI) return;
   const db = env.DB;
   const spec = type && translationTypes[type];
-  const { results } = await sql(db, "SELECT id,language,source_title,source_body,attempts,version FROM content_translations WHERE status='pending' AND next_attempt_at<=?" + (spec ? ' AND ' + spec.column + '=?' : '') + ' ORDER BY next_attempt_at,id LIMIT ?',
+  const { results } = await sql(db, "SELECT id,language,source_title,source_body,attempts,version FROM content_translations WHERE status='pending' AND next_attempt_at<=? AND (" + Object.values(translationTypes).map(item => 'EXISTS (SELECT 1 FROM ' + item.table + ' s WHERE s.id=content_translations.' + item.column + ' AND s.' + item.title + '=source_title AND s.' + item.body + '=source_body)').join(' OR ') + ')'  + (spec ? ' AND ' + spec.column + '=?' : '') + ' ORDER BY next_attempt_at,id LIMIT ?',
     timestamp(), ...(spec ? [id] : []), limit).all();
   const expired = results.filter(row => row.attempts >= translationAttempts); // 每次都在執行途中中斷，不再重試
   if (expired.length) await sql(db, "UPDATE content_translations SET status='failed',error='busy',next_attempt_at=NULL,version=version+1 WHERE status='pending' AND attempts>=? AND id IN (SELECT value FROM json_each(?))", translationAttempts, JSON.stringify(expired.map(row => row.id))).run();

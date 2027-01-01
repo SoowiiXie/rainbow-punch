@@ -73,10 +73,10 @@ assert.ok(!translationKeepsFacts('6/12 至 6/13', '12/6 to 13/6'), '月日對調
 assert.ok(!translationKeepsFacts('見 https://a.example/1', 'see https://a.example/2'));
 assert.ok(translationTerms.every(terms => terms.length === i18nLanguages.length && terms.every(Boolean)), '用語表每列都有全部語言');
 
-// ---- 發布不受翻譯影響；翻譯只在幹部要求時執行 ----
+// ---- 明確不翻譯仍能發布；手動補譯及權限 ----
 const noticeBody = { title: '1/9（六）練習集合', body: '早上 8:30 在百齡碼頭集合。\n\n報名費 NT$ 1,200，詳情 https://example.com/a', category: '練習通知', publish_date: '2027-01-01', pinned: false, visible: true, viewer_scope: 'member' };
-const { id: notice } = await call('notices', '/api/admin/notices', 201, noticeBody);
-assert.deepEqual([calls.length, row('SELECT count(*) n FROM content_translations').n], [0, 0], '沒有要求就不翻譯');
+const { id: notice } = await call('notices', '/api/admin/notices', 201, { ...noticeBody, translate: false });
+assert.deepEqual([calls.length, row('SELECT count(*) n FROM content_translations').n], [0, 0], '明確取消就不翻譯');
 await cron();
 assert.equal(calls.length, 0, '排程不會自動翻譯既有內容');
 for (const actor of ['one', 'activity', 'race', 'finance']) { await translate(actor, 'notice', notice, 403); await call(actor, path('notice', notice), 403); }
@@ -135,7 +135,7 @@ later(11); await cron();
 assert.equal(itemOf(await call('notices', path('notice', notice)), 'en').status, 'done', '排程重試完成');
 
 // ---- 原文修改後，舊譯文立即失效 ----
-await call('notices', '/api/admin/notices/' + notice, 200, { body: '改到 9:00 集合。' }, 'PATCH');
+await call('notices', '/api/admin/notices/' + notice, 200, { body: '改到 9:00 集合。', translate: false }, 'PATCH');
 assert.equal((await home('one', 'ja')).translation, undefined);
 state = await call('notices', path('notice', notice));
 assert.ok(state.translations.every(item => item.status === 'outdated' && item.title));
@@ -163,7 +163,7 @@ assert.deepEqual([itemOf(state, 'ko').status, itemOf(state, 'ko').needs_review],
 behave = () => { throw new Error('InferenceUpstreamError: 3036: you have used up your daily free allocation of 10,000 neurons'); };
 state = await translate('notices', 'notice', notice, 200, { languages: ['th'] });
 assert.deepEqual([itemOf(state, 'th').status, itemOf(state, 'th').error, row("SELECT next_attempt_at n FROM content_translations WHERE language='th'").n], ['pending', 'quota', '2027-01-05T00:05:00.000Z']);
-await call('notices', '/api/admin/notices', 201, { ...noticeBody, title: '額度用完仍可發布' });
+await call('notices', '/api/admin/notices', 201, { ...noticeBody, title: '額度用完仍可發布', translate: false });
 assert.equal((await home('one', 'th')).translation, undefined);
 for (let day = 0; day < 4; day += 1) { later(24 * 60); await cron(); }
 assert.deepEqual(row("SELECT status,error,attempts FROM content_translations WHERE language='th'"), { status: 'failed', error: 'quota', attempts: 3 }, '最多三次');
@@ -209,7 +209,7 @@ env.AI = { run: fake };
 
 // ---- 活動與賽事 ----
 const admin = '/api/admin/activities';
-const make = async (actor, kind, title, description) => (await call(actor, admin, 201, { kind, title, description, venue: '秘密地點', start_date: '2027-05-01', registration_closes_at: '2027-04-10T23:59' })).activity;
+const make = async (actor, kind, title, description) => (await call(actor, admin, 201, { kind, title, description, venue: '秘密地點', start_date: '2027-05-01', registration_closes_at: '2027-04-10T23:59', translate: false })).activity;
 const party = await make('activity', 'general', '春酒 2/27', '18:00 開始，每人 NT$ 800');
 const cup = await make('race', 'race', '端午龍舟賽 2027', '');
 for (const actor of ['notices', 'race', 'one', 'officer']) await translate(actor, 'activity', party.id, 403);
@@ -250,6 +250,46 @@ assert.deepEqual(all('PRAGMA foreign_key_check'), []);
 const audits = JSON.stringify(all("SELECT * FROM audit_log WHERE action LIKE 'translation.%'"));
 for (const action of ['requested', 'edited', 'removed']) assert.ok(audits.includes('translation.' + action));
 assert.doesNotMatch(audits, /Checked|text |集合/, '稽核不含內容');
+// ---- 所有原文儲存入口預設翻譯，不依賴第二個請求 ----
+const done = { en: 'done', ja: 'done', th: 'done', ko: 'done' };
+const checkDone = async (actor, type, id) => assert.deepEqual(statuses(await call(actor, path(type, id))), done);
+const automaticNotice = await call('notices', '/api/admin/notices', 201, noticeBody);
+assert.equal(automaticNotice.translation_status, 'queued');
+await checkDone('notices', 'notice', automaticNotice.id);
+before = calls.length;
+const unchanged = await call('notices', '/api/admin/notices/' + automaticNotice.id, 200, { pinned: true }, 'PATCH');
+assert.equal(unchanged.translation_status, 'unchanged');
+assert.equal(calls.length, before);
+await call('notices', '/api/admin/notices/' + automaticNotice.id, 200, { body: '新說明 8:30' }, 'PATCH');
+await checkDone('notices', 'notice', automaticNotice.id);
+before = calls.length;
+const privateNotice = await call('notices', '/api/admin/notices', 201, { ...noticeBody, body: '電話 0912-345-678' });
+assert.equal(privateNotice.translation_status, 'private');
+assert.equal(calls.length, before);
+assert.ok(Object.values(statuses(await call('notices', path('notice', privateNotice.id)))).every(value => value === 'none'));
+
+const automaticActivity = await call('activity', admin, 201, { kind: 'general', title: '合成聚餐', description: '集合時間 18:30', start_date: '2027-05-01', registration_closes_at: '2027-04-10T23:59' });
+assert.equal(automaticActivity.translation_status, 'queued');
+await checkDone('activity', 'activity', automaticActivity.activity.id);
+const { id: aId, version: aVersion } = automaticActivity.activity;
+await call('activity', admin + '/' + aId, 200, { title: '改名聚餐', description: '集合時間 19:00', start_date: '2027-05-01', registration_closes_at: '2027-04-10T23:59', version: aVersion, notify: false }, 'PATCH');
+await checkDone('activity', 'activity', aId);
+const automaticRace = await call('race', admin, 201, { kind: 'race', title: '合成賽事' });
+const raceId = automaticRace.activity.race_id;
+const raceVersion = row('SELECT version FROM race_events WHERE id=?', raceId).version;
+await call('race', '/api/admin/races/' + raceId, 200, { name: '新合成賽事', version: raceVersion }, 'PATCH');
+await checkDone('race', 'activity', automaticRace.activity.id);
+
+// 原文已排程，但關閉翻譯並修改後不能再送出過時原文。
+const pending = [];
+const savedWithContext = await worker.fetch(new Request('https://test.invalid/api/admin/notices', { method: 'POST', headers: { Origin: 'https://test.invalid', Cookie: cookies.notices, 'Content-Type': 'application/json' }, body: JSON.stringify(noticeBody) }), { ...env, AI: { run: async () => { throw new Error('busy'); } } }, { waitUntil: task => pending.push(task) });
+assert.equal(savedWithContext.status, 201);
+const savedPending = await savedWithContext.json();
+await Promise.all(pending);
+await call('notices', '/api/admin/notices/' + savedPending.id, 200, { body: '不送出', translate: false }, 'PATCH');
+later(16); before = calls.length; await cron();
+assert.equal(calls.length, before, '過時的待翻原文不再送出');
+
 let limited = 0;
 for (let i = 0; i < 25; i += 1) if ((await worker.fetch(new Request('https://test.invalid' + path('activity', party.id), { method: 'POST', headers: { Origin: 'https://test.invalid', Cookie: cookies.activity, 'Content-Type': 'application/json' }, body: '{"confirmed":true}' }), env)).status === 429) limited += 1;
 assert.ok(limited > 0, '限制同一帳號的頻率');

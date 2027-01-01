@@ -3,10 +3,11 @@ async function racesAdminSubmit(form, data, id, feedback) {
   switch (form.dataset.form) {
       case 'race':
         if (id) data.version = Number(form.dataset.version);
-        await api('/admin/races' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
+        if (form.elements.translate) data.translate = Boolean(data.translate);
+        const savedRace = await api('/admin/races' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', data);
         if (session.tab === 'races') {
           await showRaces();
-          message(id ? t('races.race_draft_updated') : t('races.race_draft_added'));
+          message((id ? t('races.race_draft_updated') : t('races.race_draft_added')) + translationSaveMessage(savedRace.translation_status));
         }
         break;
       case 'race-entry':

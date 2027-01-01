@@ -380,7 +380,7 @@ async function siteMcpQuery(env, args, actor) {
 
 async function siteMcpContent(env, args, actor) {
   const { kind, action, id, version, expectedUpdatedAt } = args;
-  mcpFields(args, ['kind', 'id', ...(kind === 'notice' ? ['expectedUpdatedAt', ...(action === 'delete' ? [] : ['fields', 'notify'])] : ['version', 'fields'])]);
+  mcpFields(args, ['kind', 'id', ...(kind === 'notice' ? ['expectedUpdatedAt', ...(action === 'delete' ? [] : ['fields', 'notify', 'translate'])] : ['version', 'fields'])]);
   const fields = args.fields ?? {};
   const db = env.DB;
   requireValue(action === 'create' ? !id : id, 400, '新增不帶 id，修改或刪除須提供 id。');
@@ -397,7 +397,7 @@ async function siteMcpContent(env, args, actor) {
     requireValue(Object.keys(fields).every(key => allowed.includes(key)), 400, '公告欄位不符，可用：' + allowed.join('、') + '。');
     if (action === 'update' || fields.visible) mcpNeed(args, 'notify');
     const saved = await mcpResponse(await manageNotices(db, { create:'POST',update:'PATCH',delete:'DELETE' }[action],
-      id, actor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt, notify: args.notify }, env));
+      id, actor, { ...(action === 'create' ? { visible:false,pinned:false } : {}), ...fields, expectedUpdatedAt, notify: args.notify, translate: args.translate }, env));
     return { ...saved, ...(action === 'update' ? await mcpOutdatedTranslations(db, 'notice', id) : {}) };
   }
   requireValue(action !== 'delete', 400, kind === 'camera' ? '攝影機不能刪除，可停用。' : '分類不能刪除，可停用。');
@@ -730,7 +730,7 @@ async function siteMcpRaceQuery(env, args, actor) {
 async function siteMcpRaceManage(env, args, actor) {
   const { action, race_id, entry_id, fee_option_id, member_id, version, name, groups, group_name } = args;
   const permitted = {
-    create_race:['name','groups'], update_race:['race_id','version','name','groups'],
+    create_race:['name','groups'], update_race:['race_id','version','name','groups','translate'],
     add_member:['race_id','member_id','fee_option_id'], add_members:['race_id','member_ids','fee_option_id'], set_officers:['race_id','account_ids'], remove_member:['race_id','entry_id','version'],
     set_group:['race_id','entry_id','version','group_name'],
   }[action];
@@ -743,7 +743,7 @@ async function siteMcpRaceManage(env, args, actor) {
   requireValue(race_id, 400, '必須指定 race_id。');
   if (action === 'update_race') {
     requireValue(Number.isInteger(version) && (name !== undefined || groups !== undefined), 400, '須指定最新 version 及欲更新欄位。');
-    return mcpResponse(await raceApi(request('PATCH',{ name,groups,version }),env,'PATCH',race_id,actor));
+    return mcpResponse(await raceApi(request('PATCH',{ name,groups,version,translate: args.translate }),env,'PATCH',race_id,actor));
   }
   if (action === 'add_member') {
     requireValue(member_id,400,'必須指定 member_id。');

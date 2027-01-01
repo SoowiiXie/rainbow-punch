@@ -20,6 +20,7 @@
 - **找不到隊員時**：`site_query` 的 `members` 會附字面相近的（`similar`）與其他啟用中隊員的暱稱（`others`），像「雨天」登記成 Rainy 這種字面不像的由 AI 判斷，並先問使用者是不是（阿水 12/28）。
 - **座位圖**：`chart` 是用文字畫好的座位（`mcpLineupChart`），左邊補空格讓直線與排數對齊，寬度以手機程式碼區塊估算（中文 5：英數 3），附在 `site_query` 的 `lineups`、`my_query` 的 `boats`、`dispatch_manage` 存檔結果與 `dispatch_import` 預覽；AI 原樣顯示，還沒存的構想照同樣格式畫（阿水 12/28）。
 - **對收款明細**：`site_query` 的 `members` 帶 `names`（一次最多 300 個），LINE Pay 的「王*明」比對證件姓名，分成 `one`、`several`、`none`。只查詢，不登記繳款（阿水 12/28）。
+- **內容翻譯**：`content_manage` 公告、`activity_manage` 活動（含採買與賽事）、`race_manage` 已連結活動的改名，儲存原文預設由伺服器排入英日泰韓翻譯；含隊員個資必須傳 `translate: false`。不需另外呼叫 `translation_manage`，該工具保留手動補譯、修訂與移除。
 - **圖片**：`activity_manage` 的 `set_cover` 支援上傳／換活動封面；需活動 ID、最新 `version`、`cover_type`（`image/jpeg`／`image/png`）、`cover_base64`（實際檔案的標準 Base64，無 data URL 前綴）。MCP JSON 請求既有限制 350000 字，Base64 欄位最多 340000 字（原圖最多 255000 bytes，約 250 KB），不影響網站原有 5 MB 上傳。回傳 `has_cover` 及最新版本，不回傳圖片內容或 R2 鍵值；只在 AI 能取得實際位元組時使用，不猜造、不反覆重送。權限與網站相同，沿用既有 R2 與稽核；移除封面、付款證明及證件照片仍在網站操作。使用者給 AI 截圖並請它填寫內容仍照常支援。
 - **圖片上傳實測（2026/12/31）**：GPT 以實際 JPG 檔案的位元組產生 Base64，直接交給 `set_cover`，採買封面上傳成功並在隊員首頁顯示；Muse 回報自行產圖且透過 MCP 上傳一般聚餐封面成功，GPT 以正式站 `activity_query` 再確認已發布且 `has_cover: true`。Claude 可讀取原圖並壓縮為 512×512 JPG（47,766 bytes），但其當時 App 不允許工具的字串參數直接引用檔案內容，請求未到本站，草稿沒有封面。這是客戶端傳輸能力差異，不是本站按 AI 品牌限制；不同版本或環境可能改變。測試新客戶端時先確認工具定義有 `set_cover`（GPT 曾需要移除後重新連接才更新工具結構），在已授權測試活動以真實圖檔編碼上傳，再查 `has_cover` 及必要時看網站實際封面；若無法傳送，不手寫 Base64 或反覆重試，改由網站上傳。
 - **查詢次數**：免費方案每次請求最多 50 個 D1 查詢，工具不要逐筆查；一次多天、多人的用一句查完，或用 `meteredDb()` 分批。

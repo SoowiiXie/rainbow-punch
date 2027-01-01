@@ -6,6 +6,7 @@ function raceForm(race = {}) {
 <label>${t('races.race_name')}<input name="name" maxlength="120" required value="${esc(race.name)}"></label>
 <label>${t('races.boats_divisions_one_per_line_add')}<textarea name="groups" rows="4" maxlength="4000" placeholder="${t('races.mens_boat_1_10_mens_boat')}">${esc((race.groups ?? defaultRaceDivisions).join('\n'))}</textarea></label>
 <small>${t('races.after_creating_go_registration_list_pick')}</small>
+${race.activity_id ? translationCheckbox() : ''}
 <div class="admin-actions"><button>${race.id ? t('common.save_changes') : t('common.add_race')}</button>
 ${race.id ? '<button class="subtle" type="button" data-action="clear-race">' + t('common.cancel_editing') + '</button>' : ''}</div></form>`;
 }

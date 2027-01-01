@@ -27,12 +27,12 @@ async function activitiesAdminSubmit(form, data, id) {
     for (const key of ['start_date', 'start_time', 'end_date', 'end_time', 'venue']) delete fields[key];
     if (fields.kind) Object.assign(fields, { kind: 'general', collect: 'order' });
   }
-  const payload = { ...fields, ...(fields.kind === 'race' && raceId ? { race_id: raceId } : {}), ...(id ? { version: Number(form.dataset.version), notify: Boolean(notify), ...(form.elements.auto_notify ? { auto_notify: Boolean(automatic) } : {}) } : {}) };
+  const payload = { ...fields, translate: Boolean(translate), ...(fields.kind === 'race' && raceId ? { race_id: raceId } : {}), ...(id ? { version: Number(form.dataset.version), notify: Boolean(notify), ...(form.elements.auto_notify ? { auto_notify: Boolean(automatic) } : {}) } : {}) };
   if (payload.race_id && !confirm(t('activities.once_linked_existing_race_cant_undone'))) return;
-  await showActivity(null, await api('/admin/activities' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', payload));
+  const saved = await api('/admin/activities' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', payload);
+  await showActivity(null, saved);
   if (!id) globalThis.scrollTo?.(0, 0); // 草稿建好後從最上面看起，「發布」就在那裡
-  message((id ? t('activities.activity_updated') : t('activities.draft_created_check_then_press_publish')) + (translate ? t('translation.translating_now') : ''));
-  if (translate) void generateTranslations('activity', activityState.detail.activity.id);
+  message((id ? t('activities.activity_updated') : t('activities.draft_created_check_then_press_publish')) + translationSaveMessage(saved.translation_status));
 }
 
 async function activitiesAdminClick(action, id, button) {

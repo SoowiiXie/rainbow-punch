@@ -166,7 +166,7 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
 const mcpActivityFields = ['title', 'description', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'registration_opens_at', 'registration_closes_at', 'modification_closes_at'];
 const mcpActivityView = activity => ({ id: activity.id, kind: activity.collect ? 'order' : activity.kind, ...mcpPick(activity, ['title', 'status', 'category', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'race_id', 'joined_count', 'version']),
   registration_opens_at: mcpLocalTime(activity.registration_opens_at), registration_closes_at: mcpLocalTime(activity.registration_closes_at), modification_closes_at: mcpLocalTime(activity.modification_closes_at), auto_notify: Boolean(activity.auto_notify_from), has_cover: Boolean(activity.cover_url), fee: activity.fee });
-const mcpActivityResult = ({ activity, orders, members }) => ({ activity: { ...mcpActivityView(activity), description: activity.description }, counts: { joined: members.filter(member => member.status === 'joined').length, declined: members.filter(member => member.status === 'declined').length }, ...(orders ? { orders } : {}) });
+const mcpActivityResult = ({ activity, orders, members, translation_status }) => ({ ...(translation_status ? { translation_status } : {}), activity: { ...mcpActivityView(activity), description: activity.description }, counts: { joined: members.filter(member => member.status === 'joined').length, declined: members.filter(member => member.status === 'declined').length }, ...(orders ? { orders } : {}) });
 
 // 全體幹部：與本人在 /activities 看到的相同，不含草稿、報名人數與別人的報名。
 async function siteMcpMemberActivities(db, args, actor) {
@@ -233,7 +233,7 @@ async function siteMcpActivityQuery(env, args, actor) {
 }
 
 const mcpActivityActions = {
-  create: ['kind', 'category', 'race_id', ...mcpActivityFields], update: ['activity_id', 'version', 'category', 'notify', 'auto_notify', ...mcpActivityFields],
+  create: ['kind', 'category', 'race_id', 'translate', ...mcpActivityFields], update: ['activity_id', 'version', 'category', 'notify', 'auto_notify', 'translate', ...mcpActivityFields],
   set_cover: ['activity_id', 'version', 'cover_type', 'cover_base64'], set_status: ['activity_id', 'version', 'status', 'notify'], delete_draft: ['activity_id', 'version'],
   set_fees: ['activity_id', 'fee_version', 'mode', 'options', 'products'], charge: ['activity_id', 'fee_version', 'member_ids', 'fee_option_id'],
   set_registration: ['activity_id', 'version', 'member_id', 'registration', 'fee_option_id', 'lines', 'fee_amount'],
@@ -255,7 +255,7 @@ async function siteMcpActivityManage(env, args, actor) {
   };
   if (action === 'create') {
     mcpNeed(args, 'kind', 'title');
-    return mcpActivityResult(await mcpActivity(env, actor, '', 'POST', { ...mcpPick(args, mcpActivityFields), kind: kind === 'order' ? 'general' : kind, ...(kind === 'order' ? { collect: 'order' } : {}), ...(args.race_id ? { race_id: args.race_id } : {}), ...(category === undefined ? {} : { category_id: await categoryId() }) }));
+    return mcpActivityResult(await mcpActivity(env, actor, '', 'POST', { ...mcpPick(args, mcpActivityFields), translate: args.translate, kind: kind === 'order' ? 'general' : kind, ...(kind === 'order' ? { collect: 'order' } : {}), ...(args.race_id ? { race_id: args.race_id } : {}), ...(category === undefined ? {} : { category_id: await categoryId() }) }));
   }
   mcpNeed(args, 'activity_id');
   const path = '/' + encodeURIComponent(activity_id);
@@ -280,7 +280,7 @@ async function siteMcpActivityManage(env, args, actor) {
     const prior = await activityRow(db, activity_id);
     // 後台的編輯是整份送出；沒提到的欄位沿用目前內容，自動提醒也維持原狀。
     const current = { ...mcpPick(prior, mcpActivityFields), registration_opens_at: mcpLocalTime(prior.registration_opens_at), registration_closes_at: mcpLocalTime(prior.registration_closes_at), modification_closes_at: mcpLocalTime(prior.modification_closes_at) };
-    return { ...mcpActivityResult(await mcpActivity(env, actor, path, 'PATCH', { ...current, ...mcpPick(args, mcpActivityFields), category_id: category === undefined ? prior.category_id : await categoryId(), auto_notify: args.auto_notify ?? Boolean(prior.auto_notify_from), notify: args.notify, version })), ...await mcpOutdatedTranslations(db, 'activity', activity_id) };
+    return { ...mcpActivityResult(await mcpActivity(env, actor, path, 'PATCH', { ...current, ...mcpPick(args, mcpActivityFields), translate: args.translate, category_id: category === undefined ? prior.category_id : await categoryId(), auto_notify: args.auto_notify ?? Boolean(prior.auto_notify_from), notify: args.notify, version })), ...await mcpOutdatedTranslations(db, 'activity', activity_id) };
   }
   if (action === 'set_status') {
     mcpNeed(args, 'notify');
