@@ -23,11 +23,13 @@ for (const [binding, paths] of Object.entries(manifest.assets)) {
   compiled[binding] = script;
   appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(script) + ';\n');
 }
+// 簽署只在已登入頁面的固定行內腳本；不放寬其餘 CSP。
+appendFileSync(output, '\nconst headerPrepaintHash = ' + JSON.stringify(createHash('sha256').update(compiled.headerPrepaintScript).digest('base64')) + ';\n');
 // 每份樣式各自對應一份深色版；site.css 的變數其他樣式也會用到。
 // 網址跟著清單最後一個檔名（模組自己的樣式）；前面可以併入共用的圖示樣式。
 const { darkCss } = require(root + '/scripts/dark-css.cjs');
 const site = assemble(manifest.assets.styles);
-const dark = Object.fromEntries(Object.entries(manifest.assets).filter(([, paths]) => paths.at(-1).endsWith('.css')).map(([binding, paths]) =>
+const dark = Object.fromEntries(Object.entries(manifest.assets).filter(([binding, paths]) => binding !== 'pageTransitionStyles' && paths.at(-1).endsWith('.css')).map(([binding, paths]) =>
   ['/dark/' + paths.at(-1).split('/').pop(), binding === 'styles' ? darkCss(site) + '\n' + assemble(['shared/dark-fixes.css']) : darkCss(assemble(paths), site)]));
 appendFileSync(output, '\nconst darkStyles = ' + JSON.stringify(dark) + ';\n');
 // 公開且不含個資的 JS/CSS 才能使用長期快取；受限或依請求生成的資源仍由原路由供應。

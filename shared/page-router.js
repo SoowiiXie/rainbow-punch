@@ -127,7 +127,9 @@ async function page(url, env, request) {
     title = msg('common.page_not_found');
     content = '<main id="main" class="section wrap placeholder-page"><h1>' + t('common.page_not_found') + '</h1><a class="button dark" href="/official">' + t('common.go_home_page') + '</a></main>';
   }
-  return new Response(shell(title, content, path, script, viewer, t, requestTheme(request), viewer === 'guest' ? '' : account.token_hash?.slice(0, 16) ?? ''), { status, headers: {
+  const headerSession = viewer === 'guest' ? '' : account.token_hash?.slice(0, 16) ?? '';
+  if (headerSession) csp += "; script-src 'self' 'sha256-" + headerPrepaintHash + "'";
+  return new Response(shell(title, content, path, script, viewer, t, requestTheme(request), headerSession, status === 200), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': csp + '; img-src ' + imageSources + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',

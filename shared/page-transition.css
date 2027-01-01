@@ -1,0 +1,11 @@
+/* 同源整頁導覽的短轉場；頁首不位移或淡入，只有下方內容切換。 */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .top { view-transition-name: rp-header; }
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: 140ms; }
+  ::view-transition-group(rp-header) { animation-duration: 0s; z-index: 1; }
+  ::view-transition-old(rp-header) { animation: none; opacity: 0; }
+  ::view-transition-new(rp-header) { animation: none; }
+}

@@ -96,7 +96,7 @@ await open('__Host-rp_session=' + 'a'.repeat(64), 401);
 assert.equal(realtimeCalls, 0, '未登入不會建立物件');
 const guestHeader = await (await call(null, '/official')).text();
 assert.match(guestHeader, /data-notifications hidden/);
-assert.doesNotMatch(guestHeader, /data-header-session=/);
+assert.doesNotMatch(guestHeader, /data-header-session=|page-transition\.css|data-header-preview/);
 
 // ---- 連線條件 ----
 await call(one, '/ws', { status: 426 });
@@ -192,9 +192,17 @@ const again = await open(one);
 const status = await data(one, '/api/notifications/count');
 assert.match(status.session, /^[a-f0-9]{16}$/);
 for (const path of ['/home', '/central', '/river']) {
-  const header = await (await call(one, path)).text();
+  const response = await call(one, path);
+  const header = await response.text();
   assert.match(header, new RegExp('data-header-session="' + status.session + '"'));
   assert.match(header, /data-notifications><button/, '登入時鈴鐺直接顯示');
+  const prepaint = header.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(prepaint, '首次繪製前用行內腳本還原快取');
+  const { createHash } = await import('node:crypto');
+  const hash = createHash('sha256').update(prepaint).digest('base64');
+  assert.ok(response.headers.get('Content-Security-Policy').includes("'sha256-" + hash + "'"), '固定腳本有相符 CSP 雜湊');
+  assert.doesNotMatch(response.headers.get('Content-Security-Policy'), /unsafe-inline/);
+  assert.match(header, /href="\/page-transition\.css\?v=[a-f0-9]{12}"/);
 }
 const otherHeader = await (await call(two, '/home')).text();
 assert.doesNotMatch(otherHeader, new RegExp('data-header-session="' + status.session + '"'), '不同登入不共用快取代號');
@@ -269,6 +277,7 @@ assert.ok(!JSON.stringify([...objects.values()].map(({ sockets }) => sockets.map
 {
   const source = readFileSync(new URL('shared/navigation.js', root), 'utf8');
   const snippet = source.slice(source.indexOf('// 頁首快取'), source.indexOf('// 其他畫面的 LINE 頭像'));
+  const prepaint = readFileSync(new URL('shared/header-prepaint.js', root), 'utf8');
   const store = new Map();
   const thumbnail = 'data:image/jpeg;base64,AAAA';
   const profile = { session: 'a', name: '合成甲', picture: '/api/me/photo/p1?inline=1', unread: 5 };
@@ -278,23 +287,37 @@ assert.ok(!JSON.stringify([...objects.values()].map(({ sockets }) => sockets.map
   };
   function visit(session) {
     const handlers = {};
-    const avatar = { textContent: '', childNodes: [], replaceChildren(...nodes) { this.childNodes = nodes; this.image = nodes[0]; } };
-    const name = {}, summary = { setAttribute() {} }, logout = { addEventListener() {} };
+    const avatar = { get textContent() { return this.text ?? ''; }, set textContent(value) { this.text = value; this.replaceChildren(); },
+      childNodes: [], replaceChildren(...nodes) { this.childNodes = nodes; this.image = nodes[0]; },
+      querySelector: () => avatar.image?.preview ? avatar.image : null, contains: image => avatar.image === image };
+    const badge = { hidden: true }, name = {}, summary = { setAttribute() {} }, logout = { addEventListener() {} };
     const menu = { querySelector: selector => ({ '[data-account-initial]': avatar, '[data-account-name]': name, summary, '[data-account-logout]': logout })[selector] };
     const emit = (type, detail) => { for (const run of handlers[type] ?? []) run({ detail }); };
+    class FakeImage {
+      set src(url) { this.url = url; this.onload?.(); }
+      setAttribute(name) { if (name === 'data-header-preview') this.preview = true; }
+      addEventListener() {}
+      complete = true;
+      naturalWidth = 108;
+    }
+    const header = { dataset: { headerSession: session }, querySelector: selector => selector === '[data-unread]' ? badge : menu.querySelector(selector) };
     const context = vm.createContext({
-      document: { querySelector: selector => selector === '.top' ? { dataset: { headerSession: session } } : menu,
+      document: { querySelector: selector => selector === '.top' ? header : menu, createElement: () => new FakeImage(),
         querySelectorAll: () => [], addEventListener: (type, run) => (handlers[type] ??= []).push(run) },
       sessionStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) },
-      Image: class { set src(url) { this.url = url; this.onload(); } }, t: key => key
+      Image: FakeImage, t: key => key
     });
+    vm.runInContext(prepaint, context);
+    const firstImage = avatar.image, firstUnread = badge.textContent;
     vm.runInContext(snippet, context);
-    return { cache: context.rpHeader, avatar, name, emit };
+    return { cache: context.rpHeader, avatar, name, emit, firstImage, firstUnread };
   }
   seed();
   let view = visit('a');
   assert.equal(view.name.textContent, profile.name);
-  assert.equal(view.avatar.image.url, thumbnail, '不等 API 就顯示原本的縮圖');
+  assert.equal(view.firstImage.url, thumbnail, '不等共用 JS 就顯示原本的縮圖');
+  assert.equal(view.firstUnread, 5, '不等共用 JS 就顯示未讀數');
+  assert.equal(view.avatar.image, view.firstImage, '後續 JS 接手同一張照片');
   assert.equal(view.cache.current().unread, 5);
   view.cache.patch({ unread: 2 });
   assert.equal(JSON.parse(store.get('rp-header')).unread, 2);

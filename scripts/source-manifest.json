@@ -300,6 +300,12 @@
     "synastryStyles": [
       "modules/synastry/icons.css",
       "modules/synastry/synastry.css"
+    ],
+    "headerPrepaintScript": [
+      "shared/header-prepaint.js"
+    ],
+    "pageTransitionStyles": [
+      "shared/page-transition.css"
     ]
   },
   "publicAssets": {
@@ -330,6 +336,7 @@
     "/boats.js": "boatScript",
     "/attendance.js": "attendanceScript",
     "/home.js": "homeScript",
-    "/members.js": "memberScript"
+    "/members.js": "memberScript",
+    "/page-transition.css": "pageTransitionStyles"
   }
 }

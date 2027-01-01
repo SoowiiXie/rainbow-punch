@@ -101,14 +101,14 @@ const memberBar = (path, viewer, t) => path === '/central' ? '' : `<nav class="m
 // 先讓深色模式產生各自的連結，再替公開資源補上各自的內容版本。受限資源不在表內。
 const versionedAssets = html => html.replace(/(<script src="|<link rel="stylesheet" href=")(\/(?:dark\/)?[\w-]+\.(?:js|css))"/g,
   (tag, prefix, path) => Object.hasOwn(publicAssets, path) ? prefix + path + '?v=' + publicAssets[path].hash + '"' : tag);
-function shell(title, body, path, script, viewer, t, theme = 'auto', headerSession = '') {
+function shell(title, body, path, script, viewer, t, theme = 'auto', headerSession = '', transition = true) {
   const name = '彩虹重擊 Rainbow Punch';
   const titled = show => {
     const text = path === '/' || title === name ? name : show(title);
     return text.includes('彩虹重擊') ? text : text + '｜' + name;
   };
   const description = msg('common.rainbow_punch_dragon_boat_team_paddle');
-  return versionedAssets(withDarkStyles(`<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
+  const html = withDarkStyles(`<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${t(description)}">
 <meta property="og:type" content="website"><meta property="og:title" content="${titled(String)}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${publicSiteOrigin + path}">
@@ -128,8 +128,11 @@ ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, view
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a></nav>
 <div class="notifications" data-notifications${viewer === 'guest' ? ' hidden' : ''}><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="${t('common.notification_list')}" hidden></div></div>
-${languageMenu(path, viewer, t)}${themeToggle(path, viewer, theme, t)}${accountMenu(path, viewer, t, theme)}</div></header>${memberBar(path, viewer, t)}
-${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`, theme));
+${languageMenu(path, viewer, t)}${themeToggle(path, viewer, theme, t)}${accountMenu(path, viewer, t, theme)}</div></header>${headerSession ? `<script>${headerPrepaintScript}</script>` : ''}${memberBar(path, viewer, t)}
+${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`, theme);
+  // 只讓已確認身分的同源頁面參與跨頁轉場；受限功能與訪客頁沿用原生導覽。
+  return versionedAssets(headerSession && transition && path !== '/match'
+    ? html.replace('</head>', '<link rel="stylesheet" href="/page-transition.css"></head>') : html);
 }
 
 // 頁尾只放在進站畫面；隊員與幹部的頁面不顯示（阿水，2026/12/24）。

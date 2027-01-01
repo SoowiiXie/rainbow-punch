@@ -116,6 +116,28 @@ globalThis.rpHeader = (() => {
   document.addEventListener('rp:account', ({ detail: name }) => setName(name));
   const cached = rpHeader.current();
   if (cached) {
+    // 頁首先行繪製的照片直接接手，不清空或重新下載同一張。
+    const image = avatar.querySelector('[data-header-preview]');
+    if (image && cached.picture) {
+      const url = cached.picture;
+      wanted = url;
+      shown = true;
+      const complete = () => {
+        if (wanted === url && url.startsWith('/') && !thumb.get(url)) thumb.save(url, image);
+      };
+      const failed = () => {
+        if (wanted !== url) return;
+        shown = false;
+        avatar.textContent = initial;
+        mirror();
+      };
+      if (image.complete) {
+        if (image.naturalWidth) complete(); else failed();
+      } else {
+        image.addEventListener('load', complete, { once: true });
+        image.addEventListener('error', failed, { once: true });
+      }
+    }
     setName(cached.name ?? '');
     setPicture(cached.picture ?? null);
   }

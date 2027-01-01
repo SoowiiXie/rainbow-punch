@@ -123,6 +123,8 @@ assert.deepEqual(await call('boss', '/api/notifications/count').then(({ match, .
 assert.match(await call('boss', '/match'), /src="\/match\.js"[\s\S]*<h1>Ginder<\/h1>/);
 assert.match(await call('boss', '/match.js'), /i18nLoad\([\s\S]*match-app/);
 await call('boss', '/match.css');
+assert.doesNotMatch(await call('boss', '/match'), /page-transition\.css/);
+assert.equal((await raw('boss', '/match.js?v=old')).headers.get('Cache-Control'), 'no-store');
 assert.match((await call('boss', '/api/synastry')).notice, /Ginder/);
 assert.equal((await call('left', '/api/synastry')).notice, undefined);
 await call(null, '/api/synastry', 401);
