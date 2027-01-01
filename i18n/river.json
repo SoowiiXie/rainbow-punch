@@ -5,7 +5,6 @@
   "river.backup_view": ["備援觀看", "Backup view", "予備の閲覧先", "ดูจากแหล่งสำรอง", "예비 보기"],
   "river.backup_viewing_url": ["備援觀看網址", "Backup viewing URL", "予備の閲覧 URL", "URL สำรองสำหรับดู", "예비 보기 URL"],
   "river.camera_id": ["攝影機識別碼", "Camera ID", "カメラの識別コード", "รหัสกล้อง", "카메라 식별 코드"],
-  "river.camera_mode_labels_order_sort_order": ["· {camera_mode_labels} · 排序 {sort_order}", "· {camera_mode_labels} · order {sort_order}", "・{camera_mode_labels}・並び順 {sort_order}", "· {camera_mode_labels} · ลำดับ {sort_order}", "· {camera_mode_labels} · 순서 {sort_order}"],
   "river.camera_name": ["攝影機名稱", "Camera name", "カメラ名", "ชื่อกล้อง", "카메라 이름"],
   "river.camera_saved_public_page_will_use": ["攝影機已儲存，公開頁面會讀取新設定。", "Camera saved. The public page will use the new settings.", "カメラを保存しました。公開ページに新しい設定が反映されます。", "บันทึกกล้องแล้ว หน้าสาธารณะจะใช้การตั้งค่าใหม่", "카메라를 저장했습니다. 공개 페이지에 새 설정이 반영됩니다."],
   "river.chance_rain": ["降雨機率", "Chance of rain", "降水確率", "โอกาสฝน", "강수확률"],

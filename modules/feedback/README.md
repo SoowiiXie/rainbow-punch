@@ -31,7 +31,7 @@
 | 方法與路徑 | 內容 |
 |---|---|
 | `POST /api/feedback` | `{ text, anonymous }`，2,000 字內。`anonymous` 必填，沒有預設值。回 201 `{ ok }`，不回編號 |
-| `GET /api/admin/feedback?status=open&page=1` | 需要 `feedback` 權限。`status=all` 看全部；每頁 30 則，日期新的在前 |
+| `GET /api/admin/feedback?status=open&page=1` | 需要 `feedback` 權限。`status=all` 看全部；網站清單每頁 10 則（帶 `page_size=10`），預設 API 與 MCP 仍每頁 30 則，日期新的在前；個別意見預設收合、顯示兩行摘要，展開可閱讀全文與標記 |
 | `PATCH /api/admin/feedback/:id` | `{ handled }` |
 
 新意見用 `notify()` 通知具 `feedback` 權限的幹部與超級管理員，只寫「收到一則新意見」，站內與推播點了都直接打開後台分頁。即時通知是阿水 2026/12/26 的決定：審查曾建議改延遲彙總（防灌爆推播與時間相關性推測），阿水選擇維持即時，不要自行改成彙總。

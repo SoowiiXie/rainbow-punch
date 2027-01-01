@@ -20,21 +20,21 @@ function cameraForm(camera = {}) {
     <small>${t('river.addresses_must_use_https_for_live')}</small>
     <div class="admin-actions"><button>${t('river.save_camera')}</button>${camera.id ? '<button class="subtle" type="button" data-action="clear-camera">' + t('common.cancel_editing') + '</button>' : ''}</div>
   </form>`;
-  return camera.id ? `<h2>${t('common.edit_camera')}</h2>${form}` : adminAdd(t('common.add_camera'), form);
+  return camera.id ? form : adminAdd(t('common.add_camera'), form);
 }
 
 async function showCameras() {
   const panel = document.querySelector('#panel');
   const { cameras } = await api('/admin/river');
-  if (!panel.isConnected) return;
+  if (!panel.isConnected || session.tab !== 'river') return;
   session.cameras = cameras;
   panel.innerHTML = `<section class="admin-card" id="camera-editor">${cameraForm()}</section>
-  <section class="admin-card"><h2>${t('river.current_cameras')}</h2>
-  <p><a href="/river">${t('river.view_public_river_page')}</a></p>
-  ${session.cameras.length ? '<ul class="admin-list">' + session.cameras.map(camera =>
-    `<li><strong>${esc(camera.location)} · ${esc(camera.name)}</strong>
-    <p>${camera.active ? t('common.active') : t('common.inactive_2')} ${t('river.camera_mode_labels_order_sort_order', { camera_mode_labels: esc(cameraModeLabels[camera.mode]), sort_order: camera.sort_order })}</p>
-    <button class="subtle" type="button" data-action="edit-camera" data-id="${esc(camera.id)}">${t('common.edit')}</button></li>`).join('') + '</ul>' :
+  <section class="admin-card"><div class="section-head"><h2>${t('river.current_cameras')} ${punct.open}${cameras.length}${punct.close}</h2>
+  <a href="/river">${t('river.view_public_river_page')}</a></div>
+  ${cameras.length ? '<ul class="admin-list admin-fold-list">' + cameras.map(camera =>
+    `<li><details class="admin-fold-row" ${adminFoldAttrs('camera:' + camera.id)}><summary><strong>${esc(camera.location === camera.name ? camera.name : camera.location + ' · ' + camera.name)}</strong>
+    <span class="admin-fold-meta">${camera.active ? esc(cameraModeLabels[camera.mode]) : `<span class="admin-tag">${t('common.inactive_2')}</span> · ${esc(cameraModeLabels[camera.mode])}`}</span></summary>
+    <div class="admin-fold-body">${cameraForm(camera)}</div></details></li>`).join('') + '</ul>' :
     '<p>' + t('river.no_cameras_yet') + '</p>'}</section>`;
 }
 

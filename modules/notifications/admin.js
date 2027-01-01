@@ -9,12 +9,14 @@ async function showSchedule(updated) {
   const { mode, since, version, last_run: run } = state;
   const sent = run?.sent;
   panel.innerHTML = `<section class="admin-card">
-<p>${t('notifications.checks_every_every_minutes_minute_notifies_when', { every_minutes: state.every_minutes, reminder_hours: state.reminder_hours })}</p>
+<div class="section-head"><h2>${t('notifications.status')}</h2><span class="admin-tag" ${mode === 'on' ? 'data-tone="success"' : mode === 'test' ? 'data-tone="warning"' : ''}>${scheduleLabels[mode]}</span></div>
+${mode === 'off' ? '<p>' + t('notifications.off_right_now_so_nothing_being') + '</p>' : `<p>${t('notifications.current_mode_started_since', { since: momentText(since) })}</p>`}
+${run ? `<div class="schedule-run"><p>${t('notifications.last_record_checked_at_recorded_about_once', { checked_at: momentText(run.checked_at) })}</p><p>${t('notifications.last_sent')}${sent ? momentText(sent.at) + punct.comma + sent.items.map(item => t('notifications.schedule_types_count', { schedule_types: esc(scheduleTypes[item.type] ?? item.type), count: item.count })).join(punct.list) : t('notifications.nothing_sent_yet')}</p></div>${run.failed ? `<p class="dispatch-warning">${t('notifications.at_sources_source_couldnt_read_will', { at: momentText(run.failed.at), sources: run.failed.sources })}</p>` : ''}` : '<p>' + t('notifications.no_runs_recorded_yet_first_appears') + '</p>'}</section>
+<section class="admin-card">
 <form class="admin-form" data-form="schedule" data-version="${version}"><label>${t('notifications.mode')}<select name="mode">${Object.entries(scheduleLabels).map(([key, label]) => `<option value="${key}" ${key === mode ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-<p><small>${t('notifications.test_notifies_no_one_else_message')}</small></p>
-<div><button>${t('common.save_settings')}</button></div></form></section>
-<section class="admin-card"><h2>${t('notifications.status')}</h2>${mode === 'off' ? '<p>' + t('notifications.off_right_now_so_nothing_being') + '</p>' : `<p>${t('notifications.current_mode_started_since', { since: momentText(since) })}</p>`}
-${run ? `<p>${t('notifications.last_record_checked_at_recorded_about_once', { checked_at: momentText(run.checked_at) })}</p><p>${t('notifications.last_sent')}${sent ? momentText(sent.at) + punct.comma + sent.items.map(item => t('notifications.schedule_types_count', { schedule_types: esc(scheduleTypes[item.type] ?? item.type), count: item.count })).join(punct.list) : t('notifications.nothing_sent_yet')}</p>${run.failed ? `<p class="dispatch-warning">${t('notifications.at_sources_source_couldnt_read_will', { at: momentText(run.failed.at), sources: run.failed.sources })}</p>` : ''}` : '<p>' + t('notifications.no_runs_recorded_yet_first_appears') + '</p>'}</section>`;
+<small>${t('notifications.test_notifies_no_one_else_message')}</small>
+<div class="admin-actions"><button>${t('common.save_settings')}</button></div></form>
+<p class="schedule-rule"><small>${t('notifications.checks_every_every_minutes_minute_notifies_when', { every_minutes: state.every_minutes, reminder_hours: state.reminder_hours })}</small></p></section>`;
 }
 
 async function scheduleAdminSubmit(form, data) {

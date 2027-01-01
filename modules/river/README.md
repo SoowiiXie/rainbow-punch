@@ -10,4 +10,5 @@
   - 離碼頭多遠、拍到什麼只寫在 `description`，卡片顯示完整說明。
 - 只能外部看的卡片不留空白影像框；影像載入中或失敗的仍保留，避免畫面跳動。
 - 測試 npm run test:river、node tests/river-weather.mjs；外部影像即時可用性需站主實際驗收。
+- 後台攝影機清單直接展開該筆編輯，預設收合；摘要顯示地點、名稱、影像模式及停用狀態，排序與其他資料展開修改。
 - 管理來源欄位：`location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active`，模式 `embed`／`image`／`link`／`pending`；修改須帶 `id` 與 `version`。新部署可用 `RIVER_INITIAL_CAMERAS`（每筆含唯一 `id`）匯入一次，之後以後台為準。影像約每 60 秒更新，不保存畫面。

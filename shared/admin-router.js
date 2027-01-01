@@ -19,7 +19,7 @@ async function handleError(error, target) {
 }
 
 // 編輯、取消與名單返回時讓使用者回到原本的資料列，不必從頭找。
-const adminFormFoldPrefix = { notice: 'notice:', race: 'race:', 'edit-account': 'account:', reset: 'account:', 'account-member': 'account:', 'member-create': 'member:', 'member-profile': 'member:', 'race-entry-group': 'race-entry:' };
+const adminFormFoldPrefix = { camera: 'camera:', notice: 'notice:', race: 'race:', 'edit-account': 'account:', reset: 'account:', 'account-member': 'account:', 'member-create': 'member:', 'member-profile': 'member:', 'race-entry-group': 'race-entry:' };
 function restoreAdminFold(key) {
   if (!key) return false;
   const item = [...document.querySelectorAll('[data-admin-fold]')].find(row => row.dataset.adminFold === key);
@@ -355,7 +355,6 @@ app.addEventListener('click', async event => {
       'attendance-add': attendanceAdminClick,
       'attendance-edit': attendanceAdminClick,
       'attendance-finalize': attendanceAdminClick,
-      'edit-camera': riverAdminClick,
       'clear-camera': riverAdminClick,
       'audit-page': auditAdminClick,
       'audit-reset': auditAdminClick,

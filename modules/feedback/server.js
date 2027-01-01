@@ -34,10 +34,11 @@ async function feedbackAdminApi(request, db, url, method, account) {
   }
   const open = Number(url.searchParams.get('status') !== 'all');
   const page = Math.max(1, Number.parseInt(url.searchParams.get('page'), 10) || 1);
+  const pageSize = url.searchParams.get('page_size') === '10' ? 10 : feedbackPageSize;
   const [items, counts] = await db.batch([
-    sql(db, 'SELECT id,body,nickname,feedback_date AS date,handled FROM feedback WHERE ?=0 OR handled=0 ORDER BY feedback_date DESC,id LIMIT ? OFFSET ?', open, feedbackPageSize, (page - 1) * feedbackPageSize),
+    sql(db, 'SELECT id,body,nickname,feedback_date AS date,handled FROM feedback WHERE ?=0 OR handled=0 ORDER BY feedback_date DESC,id LIMIT ? OFFSET ?', open, pageSize, (page - 1) * pageSize),
     sql(db, 'SELECT count(*) AS total,COALESCE(sum(handled=0),0) AS open FROM feedback'),
   ]);
   const [{ total, open: waiting }] = counts.results;
-  return json({ items: items.results.map(item => ({ ...item, handled: Boolean(item.handled) })), open: waiting, total, page, pages: Math.max(1, Math.ceil((open ? waiting : total) / feedbackPageSize)) });
+  return json({ items: items.results.map(item => ({ ...item, handled: Boolean(item.handled) })), open: waiting, total, page, pages: Math.max(1, Math.ceil((open ? waiting : total) / pageSize)) });
 }

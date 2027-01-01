@@ -615,3 +615,12 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 /* 隊員社群各半寬，長 ID 自然換行；只有一個時不留空欄。 */
 .central-page #panel .member-fold-body .member-contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;align-items:stretch;gap:.4rem}.central-page #panel .member-contacts>a{min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere;line-height:1.35}.central-page #panel .member-contacts>a:only-child{grid-column:1/-1;justify-self:start}
 .central-page #panel .training-batch-picked{margin-inline-start:.4rem;color:var(--muted);font-size:.87rem;font-weight:500;white-space:nowrap}.central-page #panel [data-training-batch]>summary{overflow-wrap:anywhere}
+
+/* 低頻管理功能：只在展開時完整顯示意見，狀態資訊置於設定前。 */
+.central-page #panel .feedback-preview{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:650}
+.central-page #panel .feedback-row:not([open]) .feedback-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.central-page #panel .schedule-run{border-top:1px solid var(--line);margin-top:.65rem;padding-top:.55rem;color:var(--muted);font-size:.9rem}
+.central-page #panel .schedule-run p{margin:.35rem 0}
+.central-page #panel .schedule-rule{color:var(--muted);margin-top:1rem}
+.central-page #panel .section-head:has(>.admin-tag){align-items:center;gap:.5rem;flex-wrap:wrap}
+.central-page #panel .section-head:has(>.admin-tag)>h2{margin-bottom:0}

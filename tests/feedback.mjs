@@ -116,6 +116,11 @@ await call('owner', '/api/admin/feedback/' + uuid(901), { method: 'PATCH', body:
 for (let n = 0; n < 40; n++) db.prepare("INSERT INTO feedback VALUES (?,'分頁',NULL,'2019-01-01',0)").run(uuid(1000 + n));
 const second = (await call('owner', '/api/admin/feedback?page=2')).data;
 assert.deepEqual([second.pages, second.items.length], [2, first.open + 40 - 30]);
+const webFirst = (await call('owner', '/api/admin/feedback?page_size=10')).data;
+const webSecond = (await call('owner', '/api/admin/feedback?page_size=10&page=2')).data;
+assert.deepEqual([webFirst.pages, webFirst.items.length, webSecond.items.length], [Math.ceil((first.open + 40) / 10), 10, 10]);
+assert.equal(webFirst.open, first.open + 40);
+assert.ok(webSecond.items.every(item => !webFirst.items.some(previous => previous.id === item.id)));
 assert.ok(!rows("SELECT action FROM audit_log").some(item => /feedback/.test(item.action)));
 
 // ---- 頁面與入口 ----
