@@ -35,6 +35,7 @@
 
   function showUnread(count) {
     unread = count;
+    globalThis.rpHeader?.patch({ unread: count });
     badge.hidden = !count;
     badge.textContent = count > 99 ? '99+' : count;
     button.setAttribute('aria-label', count ? t('notifications.notifications_count_unread', { count }) : t('common.notifications'));
@@ -71,6 +72,9 @@
       const status = await api('/count');
       if (current !== request) return;
       if (!status.signed_in) { signedOut(); return; }
+      const prior = globalThis.rpHeader?.current();
+      if (prior && prior.session !== status.session) signedOut();
+      globalThis.rpHeader?.update(status);
       root.hidden = false;
       announce(status.viewer);
       document.dispatchEvent(new CustomEvent('rp:account', { detail: status.name }));
@@ -228,7 +232,11 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
   document.addEventListener('click', event => { if (!panel.hidden && !event.composedPath().includes(root)) close(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) { close(); button.focus(); } });
   document.addEventListener('rp:session', ({ detail }) => {
-    if (detail === '/logout') devicePush.forget().catch(() => {});
+    if (detail === '/logout') {
+      ++request;
+      signedOut();
+      devicePush.forget().catch(() => {});
+    }
     refresh();
   });
   navigator.serviceWorker?.addEventListener('message', ({ data }) => {
@@ -246,5 +254,13 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
     // 停在登入表單時立刻查：App 用 LINE 登入，可能是在另一個瀏覽器完成後切回來。
     if (document.querySelector('.login-line') || Date.now() - checkedAt > 60000) refresh();
   });
+  // 返回瀏覽器保留的舊頁面時，另一個帳號已登入就先隱藏舊資料，再重新確認。
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    if (globalThis.rpHeader?.changed()) signedOut();
+    refresh();
+  });
+  const cached = globalThis.rpHeader?.current();
+  if (cached) showUnread(cached.unread ?? 0);
   refresh();
 })();

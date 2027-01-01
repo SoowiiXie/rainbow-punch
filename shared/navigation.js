@@ -30,6 +30,33 @@ document.addEventListener('rp:viewer', ({ detail }) => {
   document.addEventListener('rp:viewer', ({ detail }) => { if (returned && detail !== 'guest' && document.querySelector('.login-line')) location.replace(location.href); });
 })();
 
+// 頁首快取只接回伺服器確認的同一次登入；代號不是登入憑證。
+globalThis.rpHeader = (() => {
+  const key = 'rp-header', thumbKey = 'rp-avatar';
+  let session = document.querySelector('.top')?.dataset.headerSession ?? '';
+  let state = null;
+  const read = () => { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } };
+  function erase() { try { sessionStorage.removeItem(key); sessionStorage.removeItem(thumbKey); } catch { /* 儲存不可用 */ } }
+  function clear() { session = ''; state = null; erase(); }
+  const saved = read();
+  if (session && saved?.session === session) state = saved;
+  else erase();
+  function patch(changes) {
+    if (!state || Object.entries(changes).every(([key, value]) => state[key] === value)) return;
+    state = { ...state, ...changes };
+    try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { /* 儲存不可用 */ }
+  }
+  function update(status) {
+    if (!status.session) return clear();
+    if (session !== status.session) { clear(); session = status.session; }
+    state ??= { session };
+    patch({ name: status.name, picture: status.picture ?? null, unread: status.unread });
+  }
+  document.addEventListener('rp:viewer', ({ detail }) => { if (detail === 'guest') clear(); });
+  document.addEventListener('rp:session', ({ detail }) => { if (detail === '/logout') clear(); });
+  return { current: () => state, update, patch, clear, changed: () => Boolean(session && read()?.session !== session) };
+})();
+
 // 個人選單：暱稱、點外面或按 Esc 收合、登出。
 (() => {
   const menu = document.querySelector('[data-account-menu]');
@@ -54,7 +81,8 @@ document.addEventListener('rp:viewer', ({ detail }) => {
   let shown = false;
   // 「我的資料」裡的預覽跟著右上角一起換。
   const mirror = () => { for (const preview of document.querySelectorAll('[data-avatar-preview]')) preview.replaceChildren(...[...avatar.childNodes].map(node => node.cloneNode(true))); };
-  document.addEventListener('rp:picture', ({ detail: url }) => {
+  function setPicture(url) {
+    rpHeader.patch({ picture: url ?? null });
     if (url === wanted) return mirror(); // 每次查未讀都會收到；同一張不重新下載，失敗的也不一直重試
     wanted = url;
     shown = false;
@@ -74,15 +102,23 @@ document.addEventListener('rp:viewer', ({ detail }) => {
       mirror();
     };
     image.src = small ?? url;
-  });
-  document.addEventListener('rp:viewer', ({ detail }) => { if (detail === 'guest') document.dispatchEvent(new CustomEvent('rp:picture', { detail: null })); });
-  document.addEventListener('rp:account', ({ detail: name }) => {
+  }
+  document.addEventListener('rp:picture', ({ detail: url }) => setPicture(url));
+  document.addEventListener('rp:viewer', ({ detail }) => { if (detail === 'guest') { setPicture(null); setName(''); } });
+  function setName(name) {
+    rpHeader.patch({ name });
     menu.querySelector('[data-account-name]').textContent = name;
     initial = [...name][0] ?? '';
     if (!shown) avatar.textContent = initial;
     mirror();
     menu.querySelector('summary').setAttribute('aria-label', t('common.names_menu', { name }));
-  });
+  }
+  document.addEventListener('rp:account', ({ detail: name }) => setName(name));
+  const cached = rpHeader.current();
+  if (cached) {
+    setName(cached.name ?? '');
+    setPicture(cached.picture ?? null);
+  }
   document.addEventListener('click', event => { if (menu.open && !event.composedPath().includes(menu)) menu.open = false; });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
   menu.querySelector('[data-account-logout]').addEventListener('click', async ({ currentTarget: button }) => {

@@ -56,7 +56,7 @@ async function page(url, env, request) {
     title = msg('common.river_cams');
     connect += ' https://api.open-meteo.com';
     script = '<script src="/river.js" defer></script>';
-    imageSources = "'self' https:";
+    imageSources = "'self' data: https:";
     csp += "; frame-src https://www.youtube.com https://www.youtube-nocookie.com";
   } else if (Object.hasOwn(memberViews, path)) {
     requireValue(request.method === 'GET', 405, msg('common.action_isnt_available_here'));
@@ -129,7 +129,7 @@ async function page(url, env, request) {
     title = msg('common.page_not_found');
     content = '<main id="main" class="section wrap placeholder-page"><h1>' + t('common.page_not_found') + '</h1><a class="button dark" href="/official">' + t('common.go_home_page') + '</a></main>';
   }
-  return new Response(shell(title, content, path, script, viewer, t, requestTheme(request)), { status, headers: {
+  return new Response(shell(title, content, path, script, viewer, t, requestTheme(request), viewer === 'guest' ? '' : account.token_hash?.slice(0, 16) ?? ''), { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': csp + '; img-src ' + imageSources + '; connect-src ' + connect,
     'Referrer-Policy': 'strict-origin-when-cross-origin',

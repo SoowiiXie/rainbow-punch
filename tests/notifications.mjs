@@ -94,7 +94,9 @@ await call(null, '/api/notifications/read', { body: { id: 1 }, status: 401 });
 await open(null, 401);
 await open('__Host-rp_session=' + 'a'.repeat(64), 401);
 assert.equal(realtimeCalls, 0, '未登入不會建立物件');
-assert.match(await (await call(null, '/official')).text(), /data-notifications hidden/);
+const guestHeader = await (await call(null, '/official')).text();
+assert.match(guestHeader, /data-notifications hidden/);
+assert.doesNotMatch(guestHeader, /data-header-session=/);
 
 // ---- 連線條件 ----
 await call(one, '/ws', { status: 426 });
@@ -189,6 +191,14 @@ realtimeDown = false;
 const again = await open(one);
 const status = await data(one, '/api/notifications/count');
 assert.match(status.session, /^[a-f0-9]{16}$/);
+for (const path of ['/home', '/central', '/river']) {
+  const header = await (await call(one, path)).text();
+  assert.match(header, new RegExp('data-header-session="' + status.session + '"'));
+  assert.match(header, /data-notifications><button/, '登入時鈴鐺直接顯示');
+}
+const otherHeader = await (await call(two, '/home')).text();
+assert.doesNotMatch(otherHeader, new RegExp('data-header-session="' + status.session + '"'), '不同登入不共用快取代號');
+
 assert.deepEqual(status, { signed_in: true, viewer: 'member', name: '暱稱1', unread: 2, realtime: true, session: status.session }, '重新連線後未讀正確');
 delete env.REALTIME;
 await open(one, 503);
@@ -255,8 +265,60 @@ assert.equal((await call(null, '/publish', { method: 'POST', body: {} })).status
 assert.match((await call(null, '/connect')).headers.get('Content-Type'), /text\/html/, '是連接 AI 的頁面，不會轉到即時連線物件');
 assert.ok(!JSON.stringify([...objects.values()].map(({ sockets }) => sockets.map(socket => socket.attachment))).includes('__Host'), '連線不保存 Cookie');
 
+// ---- 頁首快取：只在同一次登入還原；尚未確認通知 API 時就帶出頭像 ----
+{
+  const source = readFileSync(new URL('shared/navigation.js', root), 'utf8');
+  const snippet = source.slice(source.indexOf('// 頁首快取'), source.indexOf('// 其他畫面的 LINE 頭像'));
+  const store = new Map();
+  const thumbnail = 'data:image/jpeg;base64,AAAA';
+  const profile = { session: 'a', name: '合成甲', picture: '/api/me/photo/p1?inline=1', unread: 5 };
+  const seed = () => {
+    store.set('rp-header', JSON.stringify(profile));
+    store.set('rp-avatar', JSON.stringify({ url: profile.picture, data: thumbnail }));
+  };
+  function visit(session) {
+    const handlers = {};
+    const avatar = { textContent: '', childNodes: [], replaceChildren(...nodes) { this.childNodes = nodes; this.image = nodes[0]; } };
+    const name = {}, summary = { setAttribute() {} }, logout = { addEventListener() {} };
+    const menu = { querySelector: selector => ({ '[data-account-initial]': avatar, '[data-account-name]': name, summary, '[data-account-logout]': logout })[selector] };
+    const emit = (type, detail) => { for (const run of handlers[type] ?? []) run({ detail }); };
+    const context = vm.createContext({
+      document: { querySelector: selector => selector === '.top' ? { dataset: { headerSession: session } } : menu,
+        querySelectorAll: () => [], addEventListener: (type, run) => (handlers[type] ??= []).push(run) },
+      sessionStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) },
+      Image: class { set src(url) { this.url = url; this.onload(); } }, t: key => key
+    });
+    vm.runInContext(snippet, context);
+    return { cache: context.rpHeader, avatar, name, emit };
+  }
+  seed();
+  let view = visit('a');
+  assert.equal(view.name.textContent, profile.name);
+  assert.equal(view.avatar.image.url, thumbnail, '不等 API 就顯示原本的縮圖');
+  assert.equal(view.cache.current().unread, 5);
+  view.cache.patch({ unread: 2 });
+  assert.equal(JSON.parse(store.get('rp-header')).unread, 2);
+  view.cache.update({ ...profile, picture: null, unread: 0 });
+  view.emit('rp:picture', null);
+  assert.equal(JSON.parse(store.get('rp-header')).picture, null);
+  assert.equal(store.has('rp-avatar'), false, '照片移除時丟掉縮圖');
+  seed();
+  view = visit('b');
+  assert.equal(view.cache.current(), null);
+  assert.equal(view.avatar.image, undefined, '切換帳號不顯示先前照片');
+  assert.equal(store.has('rp-avatar'), false);
+  seed();
+  view = visit('');
+  assert.equal(view.cache.current(), null, '訪客不還原快取');
+  seed();
+  view = visit('a');
+  view.emit('rp:session', '/logout');
+  view.emit('rp:viewer', 'guest');
+  assert.equal(store.size, 0, '登出清除頁首及照片快取');
+}
+
 // ---- 通知面板：先列 10 則，未讀數與鈴鐺一致 ----
-async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)).keys()]] }) {
+async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)).keys()]], initialUnread }) {
   const element = () => { const handlers = {}; return { hidden: true, innerHTML: '', textContent: '', attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(name, handler) { handlers[name] = handler; }, querySelectorAll: () => [], handlers }; };
   const button = element(), badge = element(), panel = element();
   panel.querySelector = () => null;
@@ -266,14 +328,16 @@ async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)
   replies['/api/notifications/read'] = { unread: 0 };
   const result = {};
   const context = vm.createContext({ document: { querySelector: () => bell, addEventListener() {}, dispatchEvent() {}, hidden: false }, location: { href: 'https://test.invalid/home' }, URL, CustomEvent: class {}, navigator: {}, siteRealtime: { start() {}, stop() {} },
+    window: { addEventListener() {} }, rpHeader: initialUnread === undefined ? undefined : { current: () => ({ session: 's', unread: initialUnread }), patch() {}, update() {} },
     devicePush: { sync: async () => {}, load: async () => {}, clear() {}, view: () => '', notice: () => '', toggle: () => '<button data-push="enable">' }, fetch: async (path, init) => { if (init?.body) result.marked = JSON.parse(init.body); return { ok: true, json: async () => structuredClone(replies[path]) }; } });
   vm.runInContext(browserI18n() + readFileSync(new URL('modules/notifications/client.js', root), 'utf8'), context);
+  if (initialUnread !== undefined) assert.equal(badge.textContent, initialUnread, '不等通知 API 就顯示快取未讀數');
   const settle = () => new Promise(resolve => setTimeout(resolve, 5));
   await settle(); button.handlers.click(); await settle();
   const press = async (name, dataset = {}) => { const target = { dataset, hasAttribute: attribute => attribute === name, closest: selector => selector === 'button' ? target : null }; await panel.handlers.click({ target }); await settle(); };
   return Object.assign(result, { badge, panel, press, toggle: async () => { button.handlers.click(); await settle(); }, rows: () => (panel.innerHTML.match(/<li/g) ?? []).length });
 }
-let view = await openPanel({ total: 10, unread: [0] });
+let view = await openPanel({ total: 10, unread: [0], initialUnread: 8 });
 assert.deepEqual([view.rows(), view.badge.textContent, view.badge.hidden], [10, 1, false]); assert.match(view.panel.innerHTML, /data-read-all>全部已讀<[\s\S]*<ul>/, '在標題右側'); assert.doesNotMatch(view.panel.innerHTML, /data-more|data-older/);
 view = await openPanel({ total: 12, unread: [] });
 assert.deepEqual([view.rows(), view.badge.hidden], [10, true]); assert.match(view.panel.innerHTML, /data-more>顯示更多</); assert.doesNotMatch(view.panel.innerHTML, /data-read-all/, '沒有未讀就不顯示'); assert.match(view.panel.innerHTML, /notification-head">[^\n]*data-push="enable"[^\n]*<\/div>/, '沒有未讀時，推播鈴鐺照樣在標題列');

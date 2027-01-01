@@ -98,7 +98,7 @@ const barHomeIcon = navIcon('<path d="m3.5 11 8.5-7 8.5 7"/><path d="M6 9.5V20h1
 const memberBar = (path, viewer, t) => path === '/central' ? '' : `<nav class="member-bar" aria-label="${t('common.member_menu')}"${viewerAttribute(viewer, 'member')}><div class="wrap">${memberBarItems.map(([url, label, group]) => `<a href="${url}"${group.includes(path) ? ` aria-current="${url === path ? 'page' : 'true'}"` : ''}>${url === '/home' ? barHomeIcon : navIcons[url]}<span>${t(label)}</span></a>`).join('')}</div></nav>`;
 
 // 註冊連結、LINE 登入跳轉與認領頁不帶 theme，依系統設定。title 用 msg()：分頁標題依介面語言，分享預覽（og:）固定繁體中文，LINE 或 Facebook 抓預覽時才不會變成別的語言。
-function shell(title, body, path, script, viewer, t, theme = 'auto') {
+function shell(title, body, path, script, viewer, t, theme = 'auto', headerSession = '') {
   const name = '彩虹重擊 Rainbow Punch';
   const titled = show => {
     const text = path === '/' || title === name ? name : show(title);
@@ -113,7 +113,7 @@ function shell(title, body, path, script, viewer, t, theme = 'auto') {
 <meta name="theme-color" content="#0D1C2E"><link rel="icon" type="image/png" href="/brand/rainbow-punch-logo.png"><title>${titled(t)}</title><link rel="stylesheet" href="/site.css">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icon-180.png?v=2"><meta name="apple-mobile-web-app-title" content="${appName}">
 ${i18nScripts(t.language.code, path === '/central')}<script src="/navigation.js" defer></script><script src="/notifications.js" defer></script>${script}</head><body${path === '/central' ? ' class="central-page"' : ''}><a class="skip" href="#main">${t('common.skip_main_content')}</a>
-<header class="top" data-level="${viewer}"><div class="wrap top-inner">
+<header class="top" data-level="${viewer}"${headerSession ? ` data-header-session="${headerSession}"` : ''}><div class="wrap top-inner">
 <a class="brand" href="/official" aria-label="${t('common.rainbow_punch_home')}">${teamMark}<span>彩虹重擊 <small>RAINBOW PUNCH</small></span></a>
 <nav aria-label="${t('common.site_navigation')}">${navItem('/official', t('common.home'), navIcons.home, ['/', '/official'].includes(path), viewerAttribute(viewer, 'guest', true))}
 ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, viewer: minimum, bar, nav, guestNav }) => {
@@ -123,7 +123,7 @@ ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, view
   return navItem(url, label, navIcons[url], current, viewerAttribute(viewer, minimum, !bar));
 }).join('')}
 <a href="${instagram}" target="_blank" rel="noopener noreferrer"${viewerAttribute(viewer, 'guest', true)}>${navIcons.instagram}Instagram</a></nav>
-<div class="notifications" data-notifications hidden><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
+<div class="notifications" data-notifications${viewer === 'guest' ? ' hidden' : ''}><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="${t('common.notification_list')}" hidden></div></div>
 ${languageMenu(path, viewer, t)}${themeToggle(path, viewer, theme, t)}${accountMenu(path, viewer, t, theme)}</div></header>${memberBar(path, viewer, t)}
 ${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`, theme);
