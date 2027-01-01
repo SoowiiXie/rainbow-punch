@@ -242,21 +242,21 @@ function adminTabs(account) {
   // 每個入口對應一項功能權限；allowed() 不帶權限為超級管理員限定。
   const allowed = (...codes) => account.role === 'super' || codes.some(code => account.permissions?.includes(code));
   const tabs = [
-    [true, ['home', t('common.staff_home'), 'M4 11l8-7 8 7v9h-5v-6H9v6H4z']],
-    [allowed('administration'), ['notices', t('admin.notices'), 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2']],
-    [allowed('feedback'), ['feedback', t('feedback.title'), 'M4 5h16v12h-9l-5 4v-4H4zM8 9h8m-8 4h5']],
-    [allowed('training', 'dispatch'), ['training', t('common.training_management'), 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13']],
-    [allowed('dispatch'), ['dispatch', t('common.lineup_management'), 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0']],
-    [allowed('administration'), ['river', t('admin.cameras'), 'M3 6h12v12H3zM15 10l6-3v10l-6-3']],
-    [allowed('activity', 'race') || account.raceOfficer, ['activities', t('common.activity_management'), 'M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Zm10-3v2m0 3v2m0 3v2']],
-    [allowed('race') || account.raceOfficer, ['races', t('admin.races'), 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5']],
-    [allowed('finance'), ['fees', t('admin.payments'), 'M4 6h16v12H4zM4 10h16M8 14h4']],
-    [allowed('member_management'), ['members', t('common.member_records'), 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0']],
-    [true, ['member-list', t('common.member_list'), 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01']],
-    [allowed(), ['accounts', t('common.accounts_permissions'), 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2']],
-    [allowed(), ['schedule', t('common.automatic_notifications'), 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4.5l3 2M4 3 2 5m18-2 2 2']],
-    [allowed(), ['audit', t('common.activity_log'), 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8']],
-    [allowed(), ['export', t('admin.full_data_export'), 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5']],
+    [true, ['home', t('common.staff_home'), 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', 'team']],
+    [true, ['member-list', t('common.member_list'), 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01', 'team']],
+    [allowed('member_management'), ['members', t('common.member_records'), 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0', 'team']],
+    [allowed('administration'), ['notices', t('admin.notices'), 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2', 'team']],
+    [allowed('feedback'), ['feedback', t('feedback.title'), 'M4 5h16v12h-9l-5 4v-4H4zM8 9h8m-8 4h5', 'team']],
+    [allowed('training', 'dispatch'), ['training', t('common.training_management'), 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13', 'training']],
+    [allowed('dispatch'), ['dispatch', t('common.lineup_management'), 'M3 14h18l-4 5H7l-4-5Zm9 0V4l6 7h-6M4 22c2-1 3-1 5 0 2-1 4-1 6 0 2-1 3-1 5 0', 'training']],
+    [allowed('administration'), ['river', t('admin.cameras'), 'M3 6h12v12H3zM15 10l6-3v10l-6-3', 'training']],
+    [allowed('activity', 'race') || account.raceOfficer, ['activities', t('common.activity_management'), 'M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6Zm10-3v2m0 3v2m0 3v2', 'activity']],
+    [allowed('race') || account.raceOfficer, ['races', t('admin.races'), 'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M8 14h8m-8 3h5', 'activity']],
+    [allowed('finance'), ['fees', t('admin.payments'), 'M4 6h16v12H4zM4 10h16M8 14h4', 'activity']],
+    [allowed(), ['accounts', t('common.accounts_permissions'), 'M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 6a4 4 0 0 1 3 4v2', 'settings']],
+    [allowed(), ['schedule', t('common.automatic_notifications'), 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4.5l3 2M4 3 2 5m18-2 2 2', 'settings']],
+    [allowed(), ['audit', t('common.activity_log'), 'M7 4H4v16h16V4h-3M8 3h8v4H8zm0 9h8m-8 4h8', 'settings']],
+    [allowed(), ['export', t('admin.full_data_export'), 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5', 'settings']],
   ];
   return tabs.filter(([show]) => show).map(([, tab]) => tab);
 }
@@ -281,6 +281,26 @@ function adminHref(tab) {
   return esc(url.pathname + url.search);
 }
 
+// 先由 adminTabs() 依原權限過濾，再分組顯示，分組不是新的權限。
+function adminMenu(tabs, current) {
+  const sections = [...tabs,
+    ['password', t('admin.password_line_login'), 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2', 'settings'],
+    ['connect', t('connect.title'), 'M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4', 'settings'],
+  ];
+  const groups = [
+    ['team', t('admin.menu_team')],
+    ['training', t('admin.menu_training')],
+    ['activity', t('admin.menu_activity')],
+    ['settings', t('admin.menu_settings')],
+  ];
+  const link = ([key, title, icon]) => `<a ${key === 'connect' ? 'href="/connect"' : `data-admin-tab="${key}" href="${adminHref(key)}"`}${current === key ? ' aria-current="page"' : ''}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg><span>${esc(title)}</span></a>`;
+  return `<nav class="admin-sections" aria-label="${t('admin.management')}">${groups.map(([group, title]) => {
+    const entries = sections.filter(([, , , category]) => (category ?? 'settings') === group);
+    return entries.length ? `<section class="admin-menu-group" data-menu-group="${group}" aria-labelledby="admin-menu-${group}"><h2 id="admin-menu-${group}">${esc(title)}</h2><div class="admin-menu-links">${entries.map(link).join('')}</div></section>` : '';
+  }).join('')}</nav>`;
+}
+
 function showShell() {
   document.body.classList.add('admin-signed-in');
   const { account, tab } = session;
@@ -289,14 +309,9 @@ function showShell() {
   // 手機先收合，只顯示目前功能；寬螢幕直接展開。
   const wide = matchMedia('(min-width:601px)').matches;
   const title = account.mustChange ? t('admin.change_initial_password') : current;
-  const sections = [...tabs, ['password', t('admin.password_line_login'), 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2']];
   // 頁面標題就是目前的功能；登出與個人資料在右上角的個人選單。
   const toolbar = `<div class="admin-navigation"><h1>${esc(title)}</h1>
-    ${account.mustChange ? `<button type="button" class="subtle" data-action="logout">${t('common.log_out')}</button>` : `<details class="admin-menu"${wide ? ' open' : ''}><summary>${t('admin.menu')}</summary><nav class="admin-sections" aria-label="${t('admin.management')}">${sections.map(([key,title,icon]) => {
-      return `<a data-admin-tab="${key}" href="${adminHref(key)}"${tab === key ? ' aria-current="page"' : ''}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
-      <span>${title}</span></a>`;
-    }).join('')}<a href="/connect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>${t('connect.title')}</span></a></nav></details>`}
+    ${account.mustChange ? `<button type="button" class="subtle" data-action="logout">${t('common.log_out')}</button>` : `<details class="admin-menu"${wide ? ' open' : ''}><summary>${t('admin.menu')}</summary>${adminMenu(tabs, tab)}</details>`}
     </div>`;
   app.innerHTML = toolbar + '<div id="panel"></div>';
 }

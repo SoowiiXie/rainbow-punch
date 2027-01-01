@@ -379,3 +379,53 @@ console.log('通過：切換隊員專區與幹部後台的位置。');
   assert.equal(h.readAdminHistory(), null, '不可還原其他帳號的畫面');
   console.log('通過：後台內頁原生返回／前進、頁內返回、原清單與分頁位置、功能切換及帳號隔離。');
 }
+
+// 功能選單依用途而非權限角色分組；每個原本允許的入口都必須有且只有一個連結。
+{
+  const core = readFileSync(new URL('../shared/admin-core.js', import.meta.url), 'utf8');
+  const session = { account: {role: 'super'}, tab: 'training' };
+  const app = {innerHTML: ''};
+  const context = vm.createContext({ URL, location: {href: 'https://test.invalid/central?admin=training'}, dispatch: {tab: 'boats'},
+    t: key => key, esc: value => String(value), session, app, document: {body: {classList:{add(){}}}}, matchMedia: () => ({matches:false}) });
+  vm.runInContext(core.slice(core.indexOf('function adminTabs('), core.indexOf('async function changeAdminTab(')), context);
+  const menu = account => {
+    session.account = account;
+    vm.runInContext('showShell()', context);
+    const authorized = [...vm.runInContext('adminTabs(session.account).map(([key])=>key)', context)];
+    const actual = [...app.innerHTML.matchAll(/data-admin-tab="([^"]+)"/g)].map(match=>match[1]);
+    assert.deepEqual(actual.sort(), [...authorized,'password'].sort(), '分組後仍保有所有原本允許的入口且不重複');
+    assert.equal([...app.innerHTML.matchAll(/href="\/connect"/g)].length, 1);
+    return app.innerHTML;
+  };
+  let html = menu({role:'super'});
+  assert.match(html, /data-menu-group="team"[\s\S]*data-menu-group="training"[\s\S]*data-menu-group="activity"[\s\S]*data-menu-group="settings"/);
+  assert.match(html, /data-admin-tab="training" href="\/central\?admin=training" aria-current="page"/);
+  assert.match(html, /data-admin-tab="dispatch" href="\/central\?dispatch=1"/);
+  assert.match(html, /data-admin-tab="river" href="\/central\?river=1"/);
+  assert.match(html, /data-admin-tab="export" href="\/central\?export=1"/);
+  assert.doesNotMatch(html, /<details class="admin-menu"[^>]*\bopen\b/);
+  html = menu({role:'admin',permissions:[]});
+  assert.doesNotMatch(html, /data-menu-group="(?:training|activity)"/);
+  assert.doesNotMatch(html, /data-admin-tab="(?:accounts|schedule|audit|export)"/);
+  html = menu({role:'admin',permissions:['dispatch']});
+  assert.match(html, /data-admin-tab="training"/);
+  assert.match(html, /data-admin-tab="dispatch"/);
+  assert.doesNotMatch(html, /data-admin-tab="river"/);
+  html = menu({role:'admin',permissions:['finance']});
+  assert.match(html, /data-admin-tab="fees"/);
+  assert.doesNotMatch(html, /data-menu-group="training"/);
+  html = menu({role:'admin',permissions:[],raceOfficer:true});
+  assert.match(html, /data-admin-tab="activities"/);
+  assert.match(html, /data-admin-tab="races"/);
+  html = menu({role:'admin',permissions:['administration','feedback','member_management']});
+  assert.match(html, /data-admin-tab="notices"/);
+  assert.match(html, /data-admin-tab="feedback"/);
+  assert.match(html, /data-admin-tab="members"/);
+  assert.match(html, /data-admin-tab="river"/);
+  session.account = {role:'super',mustChange:true};
+  vm.runInContext('showShell()', context);
+  assert.doesNotMatch(app.innerHTML, /class="admin-sections"/);
+  assert.match(app.innerHTML, /data-action="logout"/);
+  assert.equal(vm.runInContext('adminTabs({role:"member"}).length',context),0);
+  console.log('通過：依用途分類、隱藏空分類、各幹部權限、原始連結與目前功能標示。');
+}
