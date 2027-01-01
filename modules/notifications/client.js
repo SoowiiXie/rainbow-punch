@@ -14,6 +14,7 @@
   // 每次打開先列最新幾則，避免把下方的推播設定擠掉；按「顯示更多」才展開其餘。
   const previewCount = 10;
   let expanded = false;
+  let unreadOnly = false;
   let checkedAt = 0;
   let listStatus = '';
   let request = 0;
@@ -104,16 +105,19 @@ ${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id
 
   function render(status = '') {
     listStatus = status;
-    const shown = expanded ? items : items.slice(0, previewCount);
-    const collapsed = shown.length < items.length;
+    const filtered = unreadOnly ? items.filter(item => !item.read_at) : items;
+    const shown = expanded ? filtered : filtered.slice(0, previewCount);
+    const collapsed = shown.length < filtered.length;
     // 未讀總數含尚未載入的較舊通知，這裡扣掉看得到的，讓鈴鐺數字和清單對得起來。
     const hiddenUnread = unread - shown.filter(item => !item.read_at).length;
     const more = collapsed ? '<button type="button" class="subtle" data-more>' + (hiddenUnread > 0 ? t('notifications.show_more_with_unread', { count: hiddenUnread }) : t('notifications.show_more')) + '</button>'
-      : next ? '<button type="button" class="subtle" data-older>' + t('notifications.load_older_notifications') + '</button>' : '';
+      : next && (!unreadOnly || hiddenUnread > 0) ? '<button type="button" class="subtle" data-older>' + (unreadOnly ? t('notifications.show_more_with_unread', { count: hiddenUnread }) : t('notifications.load_older_notifications')) + '</button>' : '';
     // 「全部已讀」包含沒列出與尚未載入的較舊通知。
     const readAll = unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : '';
-    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${readAll}${devicePush.toggle()}</div>${devicePush.notice()}
-${status ? `<p role="status">${esc(status)}</p>` : ''}${items.length ? `<ul>${shown.map(row).join('')}</ul>` : status ? '' : '<p>' + t('notifications.no_notifications') + '</p>'}
+    const empty = !unreadOnly ? 'notifications.no_notifications' : unread > 0 ? 'notifications.older_unread' : 'notifications.no_unread';
+    const filters = `<div class="notification-actions notification-filters"><button type="button" class="subtle" data-notification-filter="all" aria-pressed="${!unreadOnly}">${t('common.all')}</button><button type="button" class="subtle" data-notification-filter="unread" aria-pressed="${unreadOnly}">${t('notifications.filter_unread', { count: unread })}</button></div>`;
+    panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${readAll}${devicePush.toggle()}</div>${devicePush.notice()}${filters}
+${status ? `<p role="status">${esc(status)}</p>` : ''}${shown.length ? `<ul>${shown.map(row).join('')}</ul>` : status ? '' : '<p>' + t(empty) + '</p>'}
 ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.view()}`;
   }
 
@@ -135,6 +139,7 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     expanded = false;
+    unreadOnly = false;
     panel.scrollTop = 0;
     if (!items.length) render(t('common.loading'));
     devicePush.clear();
@@ -186,6 +191,13 @@ ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.vie
     }
     const target = event.target.closest('button');
     if (!target) return;
+    if (target.dataset.notificationFilter) {
+      unreadOnly = target.dataset.notificationFilter === 'unread';
+      expanded = false;
+      render(listStatus);
+      panel.querySelector('[data-notification-filter][aria-pressed="true"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (target.hasAttribute('data-more')) {
       expanded = true;
       render(listStatus);
