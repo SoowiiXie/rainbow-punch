@@ -248,12 +248,12 @@ console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、�
   assert.equal(JSON.parse(store.get('rp-places')).staff.y, 0, '在最上面待著就是最上面'); store.clear();
   const broken = { get() { throw new Error(); }, set() { throw new Error(); }, delete() { throw new Error(); } };
   page = visit('/home', { storage: broken }); assert.equal(page.press('/central'), '/central', '不能存時照常切換');
-  const gesture = (page, { x = 260, y = 200, dx = -110, dy = 5, target = { closest: () => null }, move, cancel = false, multi = false, duration = 250 } = {}) => {
+  const gesture = (page, { x = 260, y = 200, dx = -110, dy = 5, target = { closest: () => null }, move, cancel = false, multi = false, duration = 250, preventDefault = () => {} } = {}) => {
     const touch = (clientX, clientY) => ({ identifier: 1, clientX, clientY });
     page.emit('touchstart', { target, touches: multi ? [touch(x, y), touch(x + 10, y)] : [touch(x, y)], timeStamp: 0 });
     if (move) page.emit('touchmove', { touches: [touch(x + move[0], y + move[1])] });
     if (cancel) page.emit('touchcancel');
-    page.emit('touchend', { touches: [], changedTouches: [touch(x + dx, y + dy)], timeStamp: duration });
+    page.emit('touchend', { touches: [], changedTouches: [touch(x + dx, y + dy)], timeStamp: duration, cancelable: true, preventDefault });
     return page.switched;
   };
   assert.deepEqual(gesture(visit('/home')), ['/central'], '左滑從隊員區切到幹部');
@@ -263,7 +263,17 @@ console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、�
   for (const path of ['/match', '/official']) assert.deepEqual(gesture(visit(path)), [], '不在切換區域：' + path);
   for (const level of ['member', 'guest']) assert.deepEqual(gesture(visit('/home', { level })), []);
   assert.deepEqual(gesture(visit('/home', { overlay: true })), [], '開啟彈窗或選單不切換');
-  for (const selector of ['[data-calendar]', '.home-news', '[data-board]', '[data-map]', '[data-no-area-swipe]', 'button']) {
+  for (const selector of ['a', 'button', 'summary', '[role="button"]']) {
+    const target = { closest: s => s.split(',').includes(selector) ? {} : null };
+    let prevented = false;
+    const preventDefault = () => { prevented = true; };
+    assert.deepEqual(gesture(visit('/home'), { target, preventDefault }), ['/central'], selector + ' 可以開始滑動');
+    assert.equal(prevented, true, '切換時阻止原本的點擊');
+    prevented = false;
+    assert.deepEqual(gesture(visit('/home'), { target, dx: 0, dy: 0, preventDefault }), []);
+    assert.equal(prevented, false, '正常短按不受影響');
+  }
+  for (const selector of ['[data-calendar]', '.home-news', '[data-board]', '[data-map]', '[data-no-area-swipe]', 'input', 'textarea', 'select', '[contenteditable]']) {
     assert.deepEqual(gesture(visit('/home'), { target: { closest: s => s.split(',').includes(selector) ? {} : null } }), [], selector);
   }
   const scrollable = { scrollWidth: 600, clientWidth: 300, overflowX: 'auto' };

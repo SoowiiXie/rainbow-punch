@@ -76,7 +76,7 @@ window.rpPlaces = (() => {
   // 新增有自己橫向手勢的元件時，可在容器標上 data-no-area-swipe。
   if (here) {
     let swipe = null;
-    const excluded = 'input,textarea,select,button,a,summary,[role="button"],[contenteditable],[draggable="true"],iframe,dialog,[role="dialog"],[data-calendar],.home-news,.boat-tabs,[data-board],[data-map],.routes-map,.leaflet-container,[data-no-area-swipe]';
+    const excluded = 'input,textarea,select,[contenteditable],[draggable="true"],iframe,dialog,[role="dialog"],[data-calendar],.home-news,.boat-tabs,[data-board],[data-map],.routes-map,.leaflet-container,[data-no-area-swipe]';
     const blocked = () => !staff() || places.leaving || document.querySelector('dialog[open],[data-account-menu][open],[data-notification-panel]:not([hidden])');
     function ignores(target) {
       if (!target.closest || target.closest(excluded)) return true;
@@ -109,8 +109,12 @@ window.rpPlaces = (() => {
       if (Math.abs(dx) < 80 || Math.abs(dx) < dy * 1.7 || (here === 'member' ? dx > 0 : dx < 0)) return;
       const home = here === 'member' ? '/central' : '/home';
       const link = document.querySelector(`.top-inner nav a[href="${home}"],.top-inner nav a[data-place="${home}"]`);
-      if (link && !link.hidden) link.click();
-    }, { passive: true });
+      if (link && !link.hidden) {
+        // 一般連結、按鈕與收合標題可以開始滑動；判定成功後才阻止原本的點擊。
+        if (event.cancelable) event.preventDefault();
+        link.click();
+      }
+    }, { passive: false });
   }
   return places;
 })();
