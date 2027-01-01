@@ -241,10 +241,14 @@ assert.deepEqual(await tick('2027-04-24T12:30'), [], '由測試轉正式不會�
 assert.equal((await call('owner', '/api/admin/schedule')).last_run.sent.items[0].test_expected, 3, '歷史測試紀錄不隨當前模式改變');
 // 使用實際前端摘要函式，驗證舊紀錄與多項事件、測試人數及使用者文字跳脫。
 const scheduleUI = readFileSync(new URL('modules/notifications/admin.js', root), 'utf8');
-const format = runInNewContext(browserI18n() + scheduleUI + '\nconst dateText=i18nDate,momentText=i18nMoment; scheduleSentSummary;', {
+const { scheduleSentSummary: format, scheduleRunTimes } = runInNewContext(browserI18n() + scheduleUI + '\nconst dateText=i18nDate,momentText=i18nMoment; ({scheduleSentSummary, scheduleRunTimes});', {
   esc: value=>String(value??'').replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]))
 });
 const when = utc('2027-04-24T12:00');
+const times = scheduleRunTimes({ checked_at: when, sent: { at: when } });
+assert.match(times, /<dt>最近一次紀錄：<\/dt><dd>[^<]+<small>（無事件時約每小時更新一次）<\/small><\/dd>/);
+assert.match(times, /<dt>最近一次發送：<\/dt><dd>[^<]+<\/dd>/);
+assert.match(scheduleRunTimes({ checked_at: when, sent: null }), /還沒有發送過/);
 const rendered = format({ at: when, items: [
   { type: 'activity.opening', count: 74, summary: { name: '<新活動>' } },
   { type: 'practice.closing', count: 3, summary: { name: '春季', practice_dates: ['2027-04-25'] } },

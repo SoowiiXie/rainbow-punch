@@ -621,7 +621,7 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 .central-page #panel .feedback-preview{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:650}
 .central-page #panel .feedback-row:not([open]) .feedback-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .central-page #panel .schedule-run{border-top:1px solid var(--line);margin-top:.65rem;padding-top:.55rem;color:var(--muted);font-size:.9rem}
-.central-page #panel .schedule-run p{margin:.35rem 0}
+.central-page #panel .schedule-run-times{display:grid;grid-template-columns:fit-content(46%) minmax(0,1fr);gap:.55rem .2rem;margin:.35rem 0;line-height:1.5}.central-page #panel .schedule-run-times dt,.central-page #panel .schedule-run-times dd{margin:0;min-width:0;overflow-wrap:anywhere}.central-page #panel .schedule-run-times small{display:block;margin-top:.13rem;font-size:.85em}
 .central-page #panel .schedule-sent-list{color:var(--ink);overflow-wrap:anywhere}.central-page #panel .schedule-sent-list .admin-fold-meta{font-size:.9rem}
 .central-page #panel .schedule-rule{color:var(--muted);margin-top:1rem}
 .central-page #panel .section-head:has(>.admin-tag){align-items:center;gap:.5rem;flex-wrap:wrap}

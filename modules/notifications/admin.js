@@ -3,7 +3,7 @@ const scheduleLabels = { off: t('common.inactive_2'), test: t('notifications.tes
 const scheduleTypes = { 'practice.opening': t('notifications.practice_answers_opening'), 'practice.closing': t('notifications.practice_answers_closing_soon'), 'activity.opening': t('notifications.activity_race_registration_opening'), 'activity.closing': t('notifications.activity_race_registration_closing_soon') };
 
 function scheduleSentSummary(sent) {
-  if (!sent) return '<p>' + t('notifications.last_sent') + t('notifications.nothing_sent_yet') + '</p>';
+  if (!sent) return '';
   const items = sent.items.map(item => {
     const summary = item.summary;
     const type = summary?.purchase ? (item.type === 'activity.opening' ? t('notifications.schedule_purchase_opening') : t('notifications.schedule_purchase_closing')) : scheduleTypes[item.type] ?? item.type;
@@ -12,7 +12,11 @@ function scheduleSentSummary(sent) {
     const count = item.test_expected !== undefined ? t('notifications.schedule_test_count', { count: item.count, expected: item.test_expected }) : t('notifications.schedule_count', { count: item.count });
     return `<li>${names}${dates}<div${names ? ' class="admin-fold-meta"' : ''}>${esc(type)}${punct.pipe}${count}</div></li>`;
   }).join('');
-  return `<p>${t('notifications.last_sent')}${momentText(sent.at)}</p><ul class="admin-list schedule-sent-list">${items}</ul>${sent.items.some(item => !item.summary?.name) ? '<small>' + t('notifications.schedule_legacy_summary') + '</small>' : ''}`;
+  return `<ul class="admin-list schedule-sent-list">${items}</ul>${sent.items.some(item => !item.summary?.name) ? '<small>' + t('notifications.schedule_legacy_summary') + '</small>' : ''}`;
+}
+
+function scheduleRunTimes(run) {
+  return `<dl class="schedule-run-times"><dt>${t('notifications.last_record')}</dt><dd>${momentText(run.checked_at)}<small>${t('notifications.schedule_heartbeat_hint')}</small></dd><dt>${t('notifications.last_sent')}</dt><dd>${run.sent ? momentText(run.sent.at) : t('notifications.nothing_sent_yet')}</dd></dl>`;
 }
 
 async function showSchedule(updated) {
@@ -24,7 +28,7 @@ async function showSchedule(updated) {
   panel.innerHTML = `<section class="admin-card">
 <div class="section-head"><h2>${t('notifications.status')}</h2><span class="admin-tag" ${mode === 'on' ? 'data-tone="success"' : mode === 'test' ? 'data-tone="warning"' : ''}>${scheduleLabels[mode]}</span></div>
 ${mode === 'off' ? '<p>' + t('notifications.off_right_now_so_nothing_being') + '</p>' : `<p>${t('notifications.current_mode_started_since', { since: momentText(since) })}</p>`}
-${run ? `<div class="schedule-run"><p>${t('notifications.last_record_checked_at_recorded_about_once', { checked_at: momentText(run.checked_at) })}</p>${scheduleSentSummary(sent)}</div>${run.failed ? `<p class="dispatch-warning">${t('notifications.at_sources_source_couldnt_read_will', { at: momentText(run.failed.at), sources: run.failed.sources })}</p>` : ''}` : '<p>' + t('notifications.no_runs_recorded_yet_first_appears') + '</p>'}</section>
+${run ? `<div class="schedule-run">${scheduleRunTimes(run)}${scheduleSentSummary(sent)}</div>${run.failed ? `<p class="dispatch-warning">${t('notifications.at_sources_source_couldnt_read_will', { at: momentText(run.failed.at), sources: run.failed.sources })}</p>` : ''}` : '<p>' + t('notifications.no_runs_recorded_yet_first_appears') + '</p>'}</section>
 <section class="admin-card">
 <form class="admin-form" data-form="schedule" data-version="${version}"><label>${t('notifications.mode')}<select name="mode">${Object.entries(scheduleLabels).map(([key, label]) => `<option value="${key}" ${key === mode ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
 <small>${t('notifications.test_notifies_no_one_else_message')}</small>
