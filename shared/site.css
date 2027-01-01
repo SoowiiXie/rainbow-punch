@@ -626,3 +626,6 @@ body{min-height:100vh;min-height:100dvh;box-sizing:border-box}body:has(>footer){
 .central-page #panel .schedule-rule{color:var(--muted);margin-top:1rem}
 .central-page #panel .section-head:has(>.admin-tag){align-items:center;gap:.5rem;flex-wrap:wrap}
 .central-page #panel .section-head:has(>.admin-tag)>h2{margin-bottom:0}
+
+/* 出席統計以姓名為入口，兩種比率直接並排，停用標籤不另占一列。 */
+.central-page #panel .attendance-table .attendance-member-link{border:0;background:transparent;min-width:0;min-height:44px;padding:.2rem 1rem .2rem .1rem;position:relative;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;overflow-wrap:anywhere;font-weight:750}.central-page #panel .attendance-member-link::after{content:"";position:absolute;inset-inline-end:.25rem;width:.45rem;height:.45rem;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}.central-page #panel .attendance-table .attendance-cell{min-width:0;overflow-wrap:anywhere}.central-page #panel .attendance-table .attendance-cell strong{font-size:1.1rem}.central-page #panel #attendance-stats-query,.central-page #panel #attendance-stats-sort{min-width:0}

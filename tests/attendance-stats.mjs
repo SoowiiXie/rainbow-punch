@@ -167,6 +167,58 @@ assert.match(cards, /—/); assert.doesNotMatch(cards, /0%/);
 assert.match(page.attendanceBasis(), /暫定口徑/);
 assert.doesNotMatch(await call(null, '/attendance'), /暱稱|合成/);
 
+// ---- 後台清單：分頁只影響目前畫面，篩選及排序依全體資料；現場點名直接操作，歷史更正收合 ----
+const uiRead = path => readFileSync(new URL(path, root), 'utf8');
+const adminUI = uiRead('shared/admin-core.js');
+const memberUI = uiRead('modules/members/admin.js');
+const targets = Object.fromEntries(['#attendance-entries', '#attendance-others', '#attendance-stats-list', '#attendance-stats-history'].map(id => [id, { innerHTML: '', scrollIntoView() {} }]));
+const attendanceUI = vm.runInNewContext(browserI18n() + adminUI.slice(adminUI.indexOf('const esc ='), adminUI.indexOf('const today =')) +
+  memberUI.match(/const memberListPageSize = \d+;/)[0] +
+  memberUI.slice(memberUI.indexOf('function paginateMembers('), memberUI.indexOf('// 只寫例外')) +
+  uiRead('modules/training/stats-view.js') + uiRead('modules/training/attendance-admin.js') + uiRead('modules/training/stats-admin.js') +
+  '\n({attendanceView, attendanceStatsView, renderAttendanceEntries, renderAttendanceOthers, attendanceAdminClick, attendanceAdminInput, attendanceAdminChange, renderAttendanceStatsList, renderAttendanceStatsHistory, attendanceStatsClick, attendanceStatsInput, attendanceStatsChange, adminFoldState});',
+  { document: { querySelector: id => targets[id] || null } });
+const roster = Array.from({ length: 23 }, (_, i) => ({ serial_no: i + 1, member_id: 'm' + (i + 1), nickname: '合成' + (i + 1), name: '姓名' + (i + 1), active: i !== 22, status: 'present', expected: true, on_roster: true, places: [], note: '', source: 'roster', season_rate: { percent: i, count: 1, days: 2 }, expected_rate: { percent: i, count: 1, days: 2 }, present: 1, no_show: 0, excused: 0, extra: 0 }));
+const htmlAt = id => targets[id].innerHTML;
+const occurrences = (id, pattern) => (htmlAt(id).match(pattern) || []).length;
+Object.assign(attendanceUI.attendanceView, { detail: { day: { id: 'practice', state: 'open' }, entries: roster, others: roster }, page: 1 });
+attendanceUI.renderAttendanceEntries();
+assert.equal(occurrences('#attendance-entries', /data-status="no_show"/g), 10);
+assert.match(htmlAt('#attendance-entries'), /23 人/);
+assert.doesNotMatch(htmlAt('#attendance-entries'), /<details/);
+await attendanceUI.attendanceAdminClick('attendance-page', '', { dataset: { group: 'entries', page: '3' } });
+assert.equal(occurrences('#attendance-entries', /data-status="no_show"/g), 3);
+attendanceUI.attendanceAdminInput({ id: 'attendance-query', value: '姓名23' });
+assert.equal(attendanceUI.attendanceView.page, 1);
+assert.match(htmlAt('#attendance-entries'), /合成23/);
+attendanceUI.attendanceView.detail.day.state = 'finalized';
+attendanceUI.attendanceAdminInput({ id: 'attendance-query', value: '' });
+assert.equal(occurrences('#attendance-entries', /<details class="admin-fold-row"/g), 10);
+assert.doesNotMatch(htmlAt('#attendance-entries'), /<details[^>]*\bopen\b/);
+assert.equal(occurrences('#attendance-entries', /data-form="attendance-edit"/g), 10);
+attendanceUI.adminFoldState.set('attendance:practice:m1', true);
+attendanceUI.renderAttendanceEntries();
+assert.match(htmlAt('#attendance-entries'), /data-admin-fold="attendance:practice:m1" open/);
+attendanceUI.attendanceAdminInput({ id: 'attendance-add-query', value: '合成' });
+await attendanceUI.attendanceAdminClick('attendance-page', '', { dataset: { group: 'others', page: '3' } });
+assert.equal(occurrences('#attendance-others', /data-kind="extra"/g), 2);
+assert.doesNotMatch(htmlAt('#attendance-others'), /合成23/);
+Object.assign(attendanceUI.attendanceStatsView, { data: { members: roster, history: Array.from({ length: 23 }, (_, i) => ({ practice_date: '2027-01-' + String(i + 1).padStart(2, '0'), confirmed: true, expected: true, status: 'present', season_name: '合成' })) }, active: false });
+attendanceUI.renderAttendanceStatsList();
+assert.equal(occurrences('#attendance-stats-list', /data-action="attendance-stats-member"/g), 10);
+await attendanceUI.attendanceStatsClick('attendance-stats-page', '', { dataset: { group: 'members', page: '3' } });
+assert.equal(occurrences('#attendance-stats-list', /data-action="attendance-stats-member"/g), 3);
+await attendanceUI.attendanceStatsChange({ id: 'attendance-stats-sort', value: 'season_high' });
+assert.equal(attendanceUI.attendanceStatsView.page, 1);
+assert.ok(htmlAt('#attendance-stats-list').indexOf('data-id="m23"') < htmlAt('#attendance-stats-list').indexOf('data-id="m22"'));
+attendanceUI.attendanceStatsInput({ id: 'attendance-stats-query', value: '姓名1' });
+assert.match(htmlAt('#attendance-stats-list'), /11 人/);
+await attendanceUI.attendanceStatsChange({ id: 'attendance-stats-active', checked: true });
+attendanceUI.renderAttendanceStatsHistory();
+assert.equal(occurrences('#attendance-stats-history', /<li>/g), 10);
+await attendanceUI.attendanceStatsClick('attendance-stats-page', '', { dataset: { group: 'history', page: '3' } });
+assert.equal(occurrences('#attendance-stats-history', /<li>/g), 3);
+
 // ---- 即時出席率：填參加或在船次上先算有到，教練改了才扣；有沒有船位、練習前後都一樣 ----
 const live = async (name = 'a1') => { const { live: value } = await mine(name, 'from=2027-03-20&to=2027-04-30'); return [value.count, value.days, value.percent, value.present, value.planned]; };
 assert.deepEqual(await live(), [0, 0, null, 0, 0]);

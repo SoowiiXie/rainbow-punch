@@ -345,6 +345,8 @@ app.addEventListener('click', async event => {
       'training-edit': trainingAdminClick,
       'training-exception-revoke': trainingAdminClick,
       'attendance-open': attendanceAdminClick,
+      'attendance-page': attendanceAdminClick,
+      'attendance-stats-page': attendanceStatsClick,
       'attendance-stats-open': attendanceStatsClick,
       'attendance-stats-member': attendanceStatsClick,
       'attendance-stats-back': attendanceStatsClick,
