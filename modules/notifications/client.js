@@ -114,10 +114,10 @@ ${item.read_at ? '' : `<button type="button" class="subtle" data-read="${item.id
       : next && (!unreadOnly || hiddenUnread > 0) ? '<button type="button" class="subtle" data-older>' + (unreadOnly ? t('notifications.show_more_with_unread', { count: hiddenUnread }) : t('notifications.load_older_notifications')) + '</button>' : '';
     // 「全部已讀」包含沒列出與尚未載入的較舊通知。
     const readAll = unread && items.length ? '<button type="button" class="subtle" data-read-all>' + t('notifications.mark_all_as_read') + '</button>' : '';
-    const empty = !unreadOnly ? 'notifications.no_notifications' : unread > 0 ? 'notifications.older_unread' : 'notifications.no_unread';
+    const empty = !unreadOnly ? t('notifications.no_notifications') : unread > 0 ? t('notifications.older_unread') : t('notifications.no_unread');
     const filters = `<div class="notification-actions notification-filters"><button type="button" class="subtle" data-notification-filter="all" aria-pressed="${!unreadOnly}">${t('common.all')}</button><button type="button" class="subtle" data-notification-filter="unread" aria-pressed="${unreadOnly}">${t('notifications.filter_unread', { count: unread })}</button></div>`;
     panel.innerHTML = `<div class="notification-head"><strong>${t('common.notifications')}</strong>${readAll}${devicePush.toggle()}</div>${devicePush.notice()}${filters}
-${status ? `<p role="status">${esc(status)}</p>` : ''}${shown.length ? `<ul>${shown.map(row).join('')}</ul>` : status ? '' : '<p>' + t(empty) + '</p>'}
+${status ? `<p role="status">${esc(status)}</p>` : ''}${shown.length ? `<ul>${shown.map(row).join('')}</ul>` : status ? '' : '<p>' + empty + '</p>'}
 ${more ? `<div class="notification-actions">${more}</div>` : ''}${devicePush.view()}`;
   }
 

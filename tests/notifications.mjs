@@ -259,6 +259,7 @@ assert.ok(!JSON.stringify([...objects.values()].map(({ sockets }) => sockets.map
 async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)).keys()]] }) {
   const element = () => { const handlers = {}; return { hidden: true, innerHTML: '', textContent: '', attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(name, handler) { handlers[name] = handler; }, querySelectorAll: () => [], handlers }; };
   const button = element(), badge = element(), panel = element();
+  panel.querySelector = () => null;
   const bell = { ...element(), querySelector: selector => ({ button, '[data-unread]': badge, '[data-notification-panel]': panel })[selector] };
   const item = n => ({ id: total - n, type: 'test.synthetic', title: '第' + (n + 1) + '則', body: '', target_url: null, created_at: '2026-12-23T06:00:00.000Z', read_at: unread.includes(n) ? null : 'x' });
   const replies = { '/api/notifications/count': { signed_in: true, viewer: 'member', name: 'x', unread: unread.length, session: 's' }, '/api/notifications': { items: pages[0].map(item), next: pages[1] ? 5 : null, unread: unread.length }, '/api/notifications?before=5': { items: (pages[1] ?? []).map(item), next: null, unread: unread.length } };
@@ -269,7 +270,7 @@ async function openPanel({ total, unread, pages = [[...Array(Math.min(total, 20)
   vm.runInContext(browserI18n() + readFileSync(new URL('modules/notifications/client.js', root), 'utf8'), context);
   const settle = () => new Promise(resolve => setTimeout(resolve, 5));
   await settle(); button.handlers.click(); await settle();
-  const press = async name => { const target = { dataset: {}, hasAttribute: attribute => attribute === name, closest: selector => selector === 'button' ? target : null }; await panel.handlers.click({ target }); await settle(); };
+  const press = async (name, dataset = {}) => { const target = { dataset, hasAttribute: attribute => attribute === name, closest: selector => selector === 'button' ? target : null }; await panel.handlers.click({ target }); await settle(); };
   return Object.assign(result, { badge, panel, press, toggle: async () => { button.handlers.click(); await settle(); }, rows: () => (panel.innerHTML.match(/<li/g) ?? []).length });
 }
 let view = await openPanel({ total: 10, unread: [0] });
@@ -283,4 +284,10 @@ await view.press('data-more'); assert.equal(view.rows(), 20); assert.match(view.
 await view.press('data-older'); assert.equal(view.rows(), 25);
 await view.toggle(); await view.toggle(); assert.equal(view.rows(), 10, '重新打開恢復為 10 則');
 await view.press('data-read-all'); assert.deepEqual([view.badge.hidden, view.rows(), view.marked], [true, 10, { through: 25 }], '一次標記全部，含沒列出的'); assert.doesNotMatch(view.panel.innerHTML, /data-read-all|還有/);
+view = await openPanel({ total: 25, unread: [22], pages: [[...Array(20).keys()], [20, 21, 22, 23, 24]] });
+await view.press('data-notification-filter', { notificationFilter: 'unread' });
+assert.equal(view.rows(), 0); assert.match(view.panel.innerHTML, /data-older/, '即使首批沒有未讀，仍能載入較舊未讀');
+await view.press('data-older'); assert.equal(view.rows(), 1);
+await view.press('data-read-all'); assert.equal(view.rows(), 0); assert.match(view.panel.innerHTML, /沒有未讀通知/);
+await view.press('data-notification-filter', { notificationFilter: 'all' }); assert.equal(view.rows(), 10);
 console.log('通過：站內通知、防重複、本人隔離、已讀同步、分頁、即時連線、失效身分與服務異常，以及面板先列 10 則與未讀數一致。');
