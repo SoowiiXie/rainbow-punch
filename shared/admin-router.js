@@ -215,7 +215,8 @@ window.addEventListener('popstate', async () => {
   message();
   session.tab = initialAdminTab();
   if (session.tab === 'dispatch') dispatch.tab = initialDispatchView().tab;
-  try { await refresh(); }
+  const place = readAdminHistory()?.place;
+  try { await restoreAdminPlace(place); saveAdminHistory({ y: place?.y ?? 0 }); }
   catch (error) { await handleError(error); }
 });
 
@@ -237,6 +238,8 @@ app.addEventListener('click', async event => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const { action, id } = button.dataset;
+  const before = beginAdminChildNavigation(action);
+  if (adminReturnViaHistory(action, before)) return;
   const form = button.closest('form[data-form]');
   const cancelPrefix = action.startsWith('clear-') && form ? adminFormFoldPrefix[form.dataset.form] : null;
   const returnKey = action === 'back-races' ? 'race:' + session.raceEntryRaceId : cancelPrefix && form.dataset.id ? cancelPrefix + form.dataset.id : null;
@@ -367,6 +370,7 @@ app.addEventListener('click', async event => {
     if (Object.hasOwn(handlers, action)) await handlers[action](action, id, button);
     // 換到另一層畫面時從最上面看起，不停在前一頁的捲動位置。
     if (!restoreAdminFold(returnKey) && ['member-tags-open', 'member-tags-back', 'fee-roster', 'fee-back', 'training-open', 'training-back', 'training-day', 'training-day-back', 'attendance-open', 'attendance-back', 'attendance-stats-open', 'attendance-stats-back', 'activity-open', 'activity-back', 'race-entries', 'back-races'].includes(action)) globalThis.scrollTo?.(0, 0);
+    finishAdminChildNavigation(action, before);
   } catch (error) {
     await handleError(error);
   } finally {

@@ -308,3 +308,74 @@ console.log('通過：公開首頁、公告、導覽與卡片、分享資訊、�
 
 }
 console.log('通過：切換隊員專區與幹部後台的位置。');
+
+// 後台功能內頁用原生歷史，而不是直接跳回上一個功能。用原始函式及模擬瀏覽器歷史驗證。
+{
+  const stack = [null];
+  let i = 0;
+  const visited = [];
+  const history = {
+    get state() { return stack[i]; },
+    replaceState(state) { stack[i] = structuredClone(state); },
+    pushState(state) { stack.splice(i + 1); stack.push(structuredClone(state)); i++; },
+    back() { if (i > 0) i--; },
+    forward() { if (i + 1 < stack.length) i++; }
+  };
+  const session = { account: { username: 'test', role: 'super' }, tab: 'activities', races: [] };
+  const trainingState = {}, attendanceStatsView = {}, activityState = {}, feeState = {}, memberTagState = {};
+  const context = { window: { rpPlaces: { scroll: y => visited.push(y) } }, location: { href: 'https://test.invalid/central' }, history, session, trainingState, attendanceStatsView, activityState, feeState, memberTagState, dispatch: {}, scrollY: 0,
+    adminLocation: tab => '/central?admin=' + tab, adminTabs: () => ['training','activities','fees','races','member-list','dispatch'].map(key => [key]),
+    resetTrainingView: () => Object.assign(trainingState, { season: null, day: null, attendance: null, stats: false, list: false, dayPages: {} }),
+    resetActivityView: () => { activityState.detail = null; }, resetRaceRoster() {}, refresh: async () => {}, scrollTo: () => visited.push(0),
+    showFeeEntries: async id => { feeState.current = id; }, showRaceEntries: async id => { session.raceEntryRaceId = id; } };
+  const source = readFileSync(new URL('../shared/admin-place.js', import.meta.url), 'utf8');
+  const h = vm.runInNewContext(source + '\n({saveAdminHistory, beginAdminChildNavigation, adminReturnViaHistory, finishAdminChildNavigation, restoreAdminPlace, readAdminHistory})', context);
+  const navigate = (action, apply) => { const before = h.beginAdminChildNavigation(action); apply(); context.scrollY = 0; h.finishAdminChildNavigation(action, before); };
+  const restore = async () => { session.tab = history.state.rpAdmin.place.tab; await h.restoreAdminPlace(h.readAdminHistory().place); };
+  h.saveAdminHistory();
+  navigate('activity-open', () => { activityState.detail = { activity: { id: 'a1' } }; });
+  // 切換功能已有獨立歷史，訓練管理只有一個賽季時自動展開，不額外增加歷史。
+  session.tab = 'training'; history.pushState(null);
+  Object.assign(trainingState, { season: { season: { id: 's1' } }, dayPages: { past: 2 } });
+  context.scrollY = 800;
+  h.saveAdminHistory();
+  navigate('training-day', () => { trainingState.day = { day: { id: 'd1' } }; });
+  assert.equal(i, 3);
+  assert.equal(history.state.rpAdmin.place.view.day, 'd1');
+  history.back(); await restore();
+  assert.equal(session.tab, 'training'); assert.equal(trainingState.day, null); assert.equal(trainingState.season.season.id, 's1');
+  assert.equal(trainingState.dayPages.past, 2); assert.equal(visited.at(-1), 800);
+  history.forward(); await restore(); assert.equal(trainingState.day.day.id, 'd1');
+  // 頁內返回與手機返回共用一筆歷史，不會來回跳轉。
+  assert.equal(h.adminReturnViaHistory('training-day-back', h.beginAdminChildNavigation('training-day-back')), true);
+  await restore(); assert.equal(i, 2); assert.equal(trainingState.day, null);
+  history.back(); await restore(); assert.equal(session.tab, 'activities'); assert.equal(activityState.detail.activity.id, 'a1');
+  // 收合、分頁、儲存不增加歷史。
+  assert.equal(h.beginAdminChildNavigation('activity-roster-page'), null);
+  history.forward(); await restore();
+  navigate('attendance-open', () => { trainingState.attendance = 'd2'; });
+  history.back(); await restore(); assert.equal(trainingState.attendance, null);
+  history.forward(); await restore(); assert.equal(trainingState.attendance, 'd2');
+  history.back(); await restore();
+  // 從賽季列表進入統計，再查看單一隊員；兩次返回分別回到統計及列表。
+  Object.assign(trainingState, { season: null, list: true });
+  navigate('attendance-stats-open', () => { trainingState.stats = true; attendanceStatsView.member = null; });
+  navigate('attendance-stats-member', () => { attendanceStatsView.member = 'm1'; });
+  history.back(); await restore(); assert.equal(trainingState.stats, true); assert.equal(attendanceStatsView.member, null);
+  history.back(); await restore(); assert.equal(trainingState.stats, false); assert.equal(trainingState.list, true);
+  // 活動、繳費、賽事及標籤的返回也使用同一套內頁機制。
+  for (const [tab, action, back, apply, check] of [
+    ['fees', 'fee-roster', 'fee-back', () => { feeState.current = 'f1'; }, () => feeState.current],
+    ['races', 'race-entries', 'back-races', () => { session.races = [{ id: 'r1' }]; session.raceEntryRaceId = 'r1'; }, () => session.raceEntryRaceId],
+    ['member-list', 'member-tags-open', 'member-tags-back', () => { memberTagState.open = true; }, () => memberTagState.open]
+  ]) {
+    session.tab = tab; history.pushState(null); h.saveAdminHistory();
+    navigate(action, apply); assert.ok(check());
+    assert.equal(h.adminReturnViaHistory(back, h.beginAdminChildNavigation(back)), true);
+    await restore(); assert.ok(!check());
+    history.forward(); await restore(); assert.ok(check());
+  }
+  session.account = { username: 'different', role: 'super' };
+  assert.equal(h.readAdminHistory(), null, '不可還原其他帳號的畫面');
+  console.log('通過：後台內頁原生返回／前進、頁內返回、原清單與分頁位置、功能切換及帳號隔離。');
+}

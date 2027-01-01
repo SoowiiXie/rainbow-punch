@@ -273,7 +273,7 @@ function adminLocation(tab) {
 }
 
 function rememberAdminLocation() {
-  history.replaceState(null, '', adminLocation(session.tab));
+  history.replaceState(history.state, '', adminLocation(session.tab));
 }
 
 function adminHref(tab) {
@@ -305,11 +305,13 @@ async function changeAdminTab(next) {
   if (!session.account || session.account.mustChange || next === session.tab) return;
   if (next !== 'password' && !adminTabs(session.account).some(([key]) => key === next)) return;
   stashDispatchImport(document.querySelector('[data-dispatch-root]'));
+  saveAdminHistory();
   message();
   session.tab = next;
   history.pushState(null, '', adminLocation(next));
   const loading = refresh();
   document.querySelector(document.querySelector('.admin-menu')?.open ? '.admin-sections [aria-current="page"]' : '.admin-menu summary')?.focus({ preventScroll:true });
   await loading;
+  if (session.tab === next) saveAdminHistory();
 }
 
