@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import worker from '../dist/server/index.js';
+import { browserI18n } from './i18n-context.mjs';
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
@@ -321,6 +322,41 @@ assert.equal(filter(samples,{...state,filter:'unpaid'}).total,0);
 assert.equal(filter(samples,{...state,query:'does not match'}).visible.length,0);
 for(const [query,expected] of [['王*明',['2','1']],['王＊明',['2','1']],['王○明',['2','1']],['陳*明',[]],['*',[]]]) assert.deepEqual(ids(filter(samples,{...state,query})),expected,query);
 console.log('PASS: actual payment amount under/over, required proof, method/last-five filtering, amount sorting and filtered totals.');
+
+// 後台對帳摘要與選人操作：收合不影響篩選資料、證明或編輯權限。
+{
+const memberSearch = {value:'王*明'}, memberPicker = {innerHTML:''}, memberSelected = {textContent:''};
+const feeUI = {
+  document: {querySelector: selector=>({'#fee-member-query':memberSearch,'#fee-member-picker':memberPicker,'#fee-member-selected':memberSelected}[selector]),querySelectorAll:()=>[]},
+  esc: value=>String(value??'').replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char])),
+  adminFoldAttrs: key=>'data-admin-fold="'+key+'"'
+};
+const feesUI=runInNewContext(browserI18n()+readFileSync(new URL('../shared/name-mask.js',import.meta.url),'utf8')+adminSource+readFileSync(new URL('../modules/fees/admin-actions.js',import.meta.url),'utf8')+'\n({feeEntryRow,feeState,feesAdminClick,feeCandidateMatches})',feeUI);
+const demoEntry={member_id:'m1',serial_no:1,nickname:'合成甲',name:'王小明',active:true,amount:1000,paid_amount:800,paid_at:'2027-01-01',version:1,payment_method_id:'bank_transfer',payment_method_name:'轉帳',bank_last5:'00123',has_proof:true,review_reason:'amount_changed'};
+const entryHtml=feesUI.feeEntryRow(demoEntry,'fee1','required',[], 'activity');
+const summary=entryHtml.match(/<summary>([\s\S]*?)<\/summary>/)[1];
+assert.match(entryHtml, /<li data-fee-entry[^>]*data-mismatch="1"/);
+assert.match(entryHtml, /<details class="admin-fold-row" data-admin-fold="fee-entry:fee1:m1">/);
+assert.match(summary,/合成甲（王小明）/);
+assert.match(summary,/待財務處理/);assert.match(summary,/1,000/);assert.match(summary,/800/);assert.match(summary,/00123/);
+assert.doesNotMatch(summary,/查看證明|data-form|data-action/);
+assert.match(entryHtml,/查看證明/);assert.match(entryHtml,/data-action="fee-reviewed"/);assert.match(entryHtml,/data-form="fee-finance"/);
+assert.doesNotMatch(entryHtml,/data-form="fee-amount"/,'活動自動應收不開放手動修改');
+const unpaidHtml=feesUI.feeEntryRow({...demoEntry,paid_at:null,review_reason:null},'fee2','required',[],null);
+assert.match(unpaidHtml,/未繳費/);assert.match(unpaidHtml,/data-form="fee-amount"/);assert.match(unpaidHtml,/data-action="fee-member-remove"/);
+feesUI.feeState.candidates=[{id:'a',serial_no:1,name:'王小明',nickname:'甲'},{id:'b',serial_no:2,name:'王大明',nickname:'乙'},{id:'c',serial_no:3,name:'陳小明',nickname:'丙'},{id:'d',serial_no:4,name:'李小明',nickname:'丁'}];
+feesUI.feeState.selected.add('d');
+await feesUI.feesAdminClick('fee-select-all');
+assert.deepEqual([...feesUI.feeState.selected].sort(),['a','b','d'],'只加入搜尋結果，不誤選其他候選並保留先前勾選');
+assert.equal(memberSelected.textContent,'已選 3 人');
+memberSearch.value='陳*明';
+await feesUI.feesAdminClick('fee-select-all');
+assert.deepEqual([...feesUI.feeState.selected].sort(),['a','b','c','d']);
+await feesUI.feesAdminClick('fee-select-none');
+assert.equal(feesUI.feeState.selected.size,0);
+assert.equal(memberSelected.textContent,'已選 0 人');
+}
+
 
 
 // P6: authorized CSV, exact five-digit text, spreadsheet injection mitigation.

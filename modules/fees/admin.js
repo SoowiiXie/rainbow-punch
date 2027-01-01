@@ -1,5 +1,5 @@
 const feeState = {items:[],methods:[],current:null,selected:new Set(),candidates:[],query:'',filter:'all',methodFilter:'all',sort:'serial',itemPages:{},entryPage:1,historyPage:1,history:[]};
-const feeMemberLabel = m => '#'+String(m.serial_no ?? '').padStart(3,'0')+' '+[m.nickname,m.name].filter(Boolean).join('／');
+const feeMemberLabel = m => '#'+String(m.serial_no ?? '').padStart(3,'0')+' '+(m.nickname && m.name ? m.nickname+punct.open+m.name+punct.close : m.nickname || m.name || '');
 const feeKindLabel = kind=>kind==='voluntary'?t('fees.optional_registration'):t('fees.required_payment');
 function feeShareLink(id){const url=new URL('/fees',location.origin);url.searchParams.set('fee',id);return url.href;}
 const feeMoney = n => 'NT$ '+Number(n).toLocaleString('en-US');
@@ -76,16 +76,24 @@ async function showFees() {
 <section class="admin-card" id="fee-method-editor">${adminAdd(t('common.add_payment_method'), feeMethodForm())}</section>
 <section class="admin-card">${adminFoldGroup('fees:methods', t('fees.payment_method') + punct.open + methods.length + punct.close, methods.map(m=>`<div class="admin-list"><strong>${esc(m.name)}${m.active ? '' : punct.pipe + t('common.inactive_2')}</strong><p class="pre-wrap">${esc(m.instructions || t('fees.no_payment_instructions_yet'))}</p><button class="subtle" data-action="fee-method-edit" data-id="${esc(m.id)}">${t('common.edit')}</button></div>`).join(''))}</section>`;
 }
-function feeCandidateRows(query='') {
+function feeCandidateMatches(query='', candidates=feeState.candidates) {
   const q=query.trim().toLowerCase().replace(/^#/,'');
   const masked=maskedName(q);
-  const matches=feeState.candidates.filter(m=>!q||(masked?masked(m.name??''):feeMemberLabel(m).toLowerCase().includes(q)));
+  return candidates.filter(m=>!q||(masked?masked(m.name??''):feeMemberLabel(m).toLowerCase().includes(q)));
+}
+function feeCandidateRows(query='') {
+  const matches=feeCandidateMatches(query);
   return matches.length ? matches.map(m=>`<label class="check"><input type="checkbox" name="fee_member_ids" value="${esc(m.id)}" ${feeState.selected.has(m.id)?'checked':''}>${esc(feeMemberLabel(m))}</label>`).join('') : '<p>' + t('fees.no_matching_members_add') + '</p>';
+}
+function showFeeSelectionCount() {
+  const count=document.querySelector('#fee-member-selected');
+  if(count) count.textContent=t('fees.members_selected_count', { count: feeState.selected.size });
 }
 function syncFeeSelection() {
   for(const input of document.querySelectorAll('input[name="fee_member_ids"]')) {
     if(input.checked) feeState.selected.add(input.value); else feeState.selected.delete(input.value);
   }
+  showFeeSelectionCount();
 }
 
 function feePaymentPath(id,memberId){return '/admin/fees/'+encodeURIComponent(id)+'/entries/'+encodeURIComponent(memberId)+'/payment';}
@@ -104,16 +112,16 @@ function feePaymentForm(e,methods){
 function feeEntryRow(e,id,kind,methods,source){
   const paid=Boolean(e.paid_at), mismatch=paid&&e.paid_amount!==e.amount;
   const proof='/api/admin/fees/'+encodeURIComponent(id)+'/entries/'+encodeURIComponent(e.member_id)+'/proof';
-  return `<article class="admin-card" data-fee-entry data-name="${esc(feeMemberLabel(e).toLowerCase())}" data-legal-name="${esc(e.name)}" data-status="${paid?'paid':'unpaid'}" data-mismatch="${mismatch?'1':'0'}" data-review="${e.review_reason?'1':'0'}" data-method="${esc(e.payment_method_id)}" data-last5="${esc(e.bank_last5)}" data-serial="${esc(e.serial_no)}" data-amount="${esc(e.amount)}" data-paid-amount="${paid?esc(e.paid_amount):''}">
-<div class="attendance-head"><strong>${esc(feeMemberLabel(e))}${e.active?'':t('common.inactive_3')}</strong> <span class="admin-tag" data-tone="${paid?'success':'warning'}">${paid?(kind==='voluntary'?t('common.registered'):t('fees.paid')):(kind==='voluntary'?t('fees.not_registered'):t('fees.unpaid'))}</span></div>
-<p>${t('fees.due_amount', { amount: feeMoney(e.amount) })}${paid?punct.pipe + t('fees.reported_paid_amount', { paid_amount: feeMoney(e.paid_amount) }):''}${mismatch?punct.pipe + (e.paid_amount<e.amount?t('fees.amount_doesnt_match_amount_short', { amount: feeMoney(e.amount-e.paid_amount) }):t('fees.amount_doesnt_match_amount_over', { amount: feeMoney(e.paid_amount-e.amount) })):''}</p>
+  return `<li data-fee-entry data-name="${esc(feeMemberLabel(e).toLowerCase())}" data-legal-name="${esc(e.name)}" data-status="${paid?'paid':'unpaid'}" data-mismatch="${mismatch?'1':'0'}" data-review="${e.review_reason?'1':'0'}" data-method="${esc(e.payment_method_id)}" data-last5="${esc(e.bank_last5)}" data-serial="${esc(e.serial_no)}" data-amount="${esc(e.amount)}" data-paid-amount="${paid?esc(e.paid_amount):''}">
+<details class="admin-fold-row" ${adminFoldAttrs('fee-entry:'+id+':'+e.member_id)}><summary><strong>${esc(feeMemberLabel(e))}${e.active?'':t('common.inactive_3')}</strong> <span class="admin-tag" data-tone="${paid?'success':'warning'}">${paid?(kind==='voluntary'?t('common.registered'):t('fees.paid')):(kind==='voluntary'?t('fees.not_registered'):t('fees.unpaid'))}</span>${e.review_reason?` <span class="admin-tag" data-tone="warning">${t('fees.needs_finance')}</span>`:''}
+<span class="admin-fold-meta">${[paid&&!mismatch?feeMoney(e.amount):t('fees.due_amount',{amount:feeMoney(e.amount)}),mismatch?t('fees.reported_paid_amount',{paid_amount:feeMoney(e.paid_amount)}):'',mismatch?(e.paid_amount<e.amount?t('fees.amount_doesnt_match_amount_short',{amount:feeMoney(e.amount-e.paid_amount)}):t('fees.amount_doesnt_match_amount_over',{amount:feeMoney(e.paid_amount-e.amount)})):'',paid&&e.payment_method_name?esc(e.payment_method_name):'',paid&&e.bank_last5?t('fees.last_5_digits_bank_last5',{bank_last5:esc(e.bank_last5)}):''].filter(Boolean).join(punct.pipe)}</span></summary><div class="admin-fold-body">
 ${e.review_reason?`<p><strong>${feeReviewLabel[e.review_reason]}</strong></p><div class="admin-actions"><button type="button" class="subtle" data-action="fee-reviewed" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">${t('fees.mark_as_handled')}</button></div>`:''}
-${paid?`<p>${[esc(e.payment_method_name), ...(e.bank_last5?[t('fees.last_5_digits_bank_last5', { bank_last5: esc(e.bank_last5) })]:[]), ...(e.payment_note?[esc(e.payment_note)]:[]), ...(e.payment_updated_at?[t('fees.updated_time', { time: esc(i18nDateTime(e.payment_updated_at, 'medium')) })]:[])].join(punct.pipe)}${e.has_proof?`${punct.pipe}<a href="${esc(proof)}" target="_blank" rel="noopener">${t('fees.view_proof')}</a>`:punct.pipe + '<span class="proof-placeholder">' + t('fees.no_proof_yet') + '</span>'}</p>`:''}
+${paid?`<p>${[e.payment_note?esc(e.payment_note):'',e.payment_updated_at?t('fees.updated_time',{time:esc(i18nDateTime(e.payment_updated_at,'medium'))}):'',e.has_proof?`<a href="${esc(proof)}" target="_blank" rel="noopener">${t('fees.view_proof')}</a>`:'<span class="proof-placeholder">'+t('fees.no_proof_yet')+'</span>'].filter(Boolean).join(punct.pipe)}</p>`:''}
 <details class="fee-edit"><summary>${paid?t('fees.correct_payment_details'):t('fees.record_payment_manually')}</summary>${feePaymentForm(e,methods)}</details>
 ${source?'':`<details class="fee-edit"><summary>${paid?t('fees.adjust_amount_due'):t('fees.adjust_amount_due_remove_from_list')}</summary><form class="admin-form" data-form="fee-amount" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">
 <label>${t('fees.individual_amount_nt_blank_for_default')}<input type="number" min="0" step="1" name="amount_override" value="${esc(e.amount_override)}"></label>
 <div class="admin-actions"><button class="subtle">${t('fees.save_amount')}</button>${paid?'':`<button type="button" class="subtle" data-action="fee-member-remove" data-id="${esc(e.member_id)}" data-version="${esc(e.version)}">${t('common.remove_from_list')}</button>`}</div></form></details>`}
-</article>`;
+</div></details></li>`;
 }
 function feeFilterResult(rows,state){
   const q=state.query.trim().toLowerCase().replace(/^#/,''), masked=maskedName(q); // LINE Pay 的「王*明」比對證件姓名
@@ -148,6 +156,7 @@ function filterFeeEntries(resetPage = true){
   feeState.entryPage = page;
   const matches=new Set(items);
   const controls=document.querySelector('#fee-entry-pages');
+  list.closest('section').hidden=!visible.length;
   if(controls)controls.innerHTML=adminPageControls('fee-entry-page','entries',page,pages);
   for(const row of rows)row.hidden=!matches.has(row);
   for(const row of visible)list.append(row);
@@ -186,7 +195,8 @@ ${notes.length?`<p>${notes.join(punct.pipe)}</p>`:''}
 <label>${t('fees.payment_method')}<select id="fee-method-filter"><option value="all">${t('fees.all_methods')}</option>${methods.filter(m=>m.active||entries.some(e=>e.payment_method_id===m.id)).map(m=>`<option value="${esc(m.id)}" ${feeState.methodFilter===m.id?'selected':''}>${esc(m.name)}${m.active?'':t('common.inactive_3')}</option>`).join('')}</select></label>
 <label>${t('common.order')}<select id="fee-sort">${[['serial',t('fees.number')],['paid_desc',t('fees.amount_reported_high_low')],['paid_asc',t('fees.amount_reported_low_high')],['amount_desc',t('fees.amount_due_high_low')],['amount_asc',t('fees.amount_due_low_high')]].map(([key,label])=>`<option value="${key}" ${feeState.sort===key?'selected':''}>${label}</option>`).join('')}</select></label></div>
 <p id="fee-filter-count" role="status"></p>
-</section><div id="fee-entry-list">${entries.map(e=>feeEntryRow(e,id,item.fee_kind,methods,item.source)).join('')}</div><div id="fee-entry-pages"></div>
-${item.source?`<section class="admin-card">${adminFoldGroup('fees:history:'+id,t('fees.charge_history')+punct.open+changes.length+punct.close,`<p>${item.source==='season'?t('fees.list_amounts_calculated_from_practice_answers'):t('fees.list_amounts_calculated_from_activity_registrati')}</p><div id="fee-history-list">${feeHistoryRows()}</div>`)}</section>`:`<section class="admin-card"><h2>${t('fees.add_members')}</h2><form class="admin-form" data-form="fee-add"><label>${t('common.search_members')}<input id="fee-member-query" type="search" placeholder="${t('common.no_nickname_name')}"></label><div class="admin-actions"><button class="subtle" type="button" data-action="fee-select-all">${t('fees.select_everyone_shown')}</button><button class="subtle" type="button" data-action="fee-select-none">${t('fees.clear_all')}</button></div><div id="fee-member-picker">${feeCandidateRows()}</div><div class="admin-actions"><button>${t('common.add_payment_list')}</button></div></form></section>`}`;
+</section><section class="admin-card"><ul id="fee-entry-list" class="admin-list admin-fold-list">${entries.map(e=>feeEntryRow(e,id,item.fee_kind,methods,item.source)).join('')}</ul><div id="fee-entry-pages"></div></section>
+${item.source?`<section class="admin-card">${adminFoldGroup('fees:history:'+id,t('fees.charge_history')+punct.open+changes.length+punct.close,`<p>${item.source==='season'?t('fees.list_amounts_calculated_from_practice_answers'):t('fees.list_amounts_calculated_from_activity_registrati')}</p><div id="fee-history-list">${feeHistoryRows()}</div>`)}</section>`:`<section class="admin-card"><details class="admin-add" ${adminFoldAttrs('fees:add:'+id)}><summary>＋ ${t('fees.add_members')}</summary><form class="admin-form" data-form="fee-add"><label>${t('common.search_members')}<input id="fee-member-query" type="search" placeholder="${t('common.no_nickname_name')}"></label><div class="admin-actions"><button class="subtle" type="button" data-action="fee-select-all">${t('fees.select_everyone_shown')}</button><button class="subtle" type="button" data-action="fee-select-none">${t('fees.clear_all')}</button><span id="fee-member-selected" role="status">${t('fees.members_selected_count',{count:0})}</span></div><div id="fee-member-picker">${feeCandidateRows()}</div><div class="admin-actions"><button>${t('common.add_payment_list')}</button></div></form></details></section>`}`;
+  document.querySelector('#fee-member-picker')?.addEventListener('change',syncFeeSelection);
   filterFeeEntries(false);
 }

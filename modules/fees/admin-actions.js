@@ -71,8 +71,12 @@ async function feesAdminClick(action, id, button) {
       case 'fee-back': await showFees(); break;
       case 'fee-select-all':
       case 'fee-select-none':
-        feeState.selected=new Set(action==='fee-select-all'?feeState.candidates.map(m=>m.id):[]);
-        document.querySelector('#fee-member-picker').innerHTML=feeCandidateRows(document.querySelector('#fee-member-query').value); break;
+        syncFeeSelection();
+        if(action==='fee-select-all') {
+          for(const member of feeCandidateMatches(document.querySelector('#fee-member-query').value)) feeState.selected.add(member.id);
+        } else feeState.selected.clear();
+        document.querySelector('#fee-member-picker').innerHTML=feeCandidateRows(document.querySelector('#fee-member-query').value);
+        showFeeSelectionCount(); break;
       case 'fee-payment-revoke':
         if(confirm(t('fees.withdraw_payment_record_current_proof_deleted'))){
           await api(feePaymentPath(feeState.current,id),'DELETE',{version:Number(button.dataset.version)});
