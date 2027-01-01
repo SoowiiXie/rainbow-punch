@@ -466,7 +466,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   // 從其他網站點進來時瀏覽器不帶登入 Cookie：由頁面再確認一次。
   const strict = await j1.raw(join, { crossSite: true });
   assert.equal(strict.status, 200);
-  assert.match(await strict.text(), /src="\/join\.js"/);
+  assert.match(await strict.text(), /src="\/join\.js\?v=[0-9a-f]{12}"/);
   assert.match(await (await browser().raw('/join.js')).text(), /signed_in\) location\.replace\('\/home'\)/);
   // LINE 登入換了瀏覽器：暫存 Cookie 不在，資格從 state 找回，再按一次就能繼續。
   const opened = browser(), other = browser();

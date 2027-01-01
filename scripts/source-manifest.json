@@ -301,5 +301,35 @@
       "modules/synastry/icons.css",
       "modules/synastry/synastry.css"
     ]
+  },
+  "publicAssets": {
+    "/site.css": "styles",
+    "/synastry.css": "synastryStyles",
+    "/synastry.js": "synastryScript",
+    "/breakfast.css": "breakfastStyles",
+    "/breakfast.js": "breakfastScript",
+    "/friendly-shops.js": "friendlyShopScript",
+    "/join.js": "joinScript",
+    "/connect.js": "connectScript",
+    "/feedback.css": "feedbackStyles",
+    "/feedback.js": "feedbackScript",
+    "/routes.css": "routeStyles",
+    "/routes.js": "routeScript",
+    "/notices.css": "noticeStyles",
+    "/notices.js": "noticeScript",
+    "/admin.js": "adminScript",
+    "/dispatch.js": "dispatchScript",
+    "/dispatch-table.js": "tableScript",
+    "/river.js": "riverScript",
+    "/navigation.js": "navigationScript",
+    "/notifications.js": "notificationScript",
+    "/fees.js": "feeScript",
+    "/training.js": "trainingScript",
+    "/activities.js": "activityScript",
+    "/calendar.js": "calendarScript",
+    "/boats.js": "boatScript",
+    "/attendance.js": "attendanceScript",
+    "/home.js": "homeScript",
+    "/members.js": "memberScript"
   }
 }

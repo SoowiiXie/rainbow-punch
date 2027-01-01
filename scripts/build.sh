@@ -8,15 +8,19 @@ rm -rf "$dist_root"
 mkdir -p "$dist_root/server" "$dist_root/.openai"
 node - "$project_root" "$dist_root/server/index.js" <<'NODE'
 const { readFileSync, writeFileSync, appendFileSync, readdirSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const contentHash = source => createHash('sha256').update(source).digest('hex').slice(0, 12);
 const [root, output] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(root + '/scripts/source-manifest.json', 'utf8'));
 const assemble = paths => paths.map(path => readFileSync(root + '/' + path, 'utf8')).join('\n');
 const i18n = require(root + '/scripts/i18n.cjs').buildI18n(root, manifest);
 writeFileSync(output, 'const i18nLanguages = ' + JSON.stringify(i18n.languages) + ';\n' + assemble(manifest.server));
 appendFileSync(output, '\nconst i18nServerTexts = ' + JSON.stringify(i18n.serverTexts) + ';\nconst i18nAssets = ' + JSON.stringify(i18n.assets) + ';\nconst i18nMatchTexts = ' + JSON.stringify(i18n.matchTexts) + ';\n');
+const compiled = {};
 for (const [binding, paths] of Object.entries(manifest.assets)) {
   const source = assemble(paths);
   const script = binding === 'riverScript' ? source + '\nvoid loadRiverPage();\n' : source;
+  compiled[binding] = script;
   appendFileSync(output, '\nconst ' + binding + ' = ' + JSON.stringify(script) + ';\n');
 }
 // 每份樣式各自對應一份深色版；site.css 的變數其他樣式也會用到。
@@ -26,6 +30,16 @@ const site = assemble(manifest.assets.styles);
 const dark = Object.fromEntries(Object.entries(manifest.assets).filter(([, paths]) => paths.at(-1).endsWith('.css')).map(([binding, paths]) =>
   ['/dark/' + paths.at(-1).split('/').pop(), binding === 'styles' ? darkCss(site) + '\n' + assemble(['shared/dark-fixes.css']) : darkCss(assemble(paths), site)]));
 appendFileSync(output, '\nconst darkStyles = ' + JSON.stringify(dark) + ';\n');
+// 公開且不含個資的 JS/CSS 才能使用長期快取；受限或依請求生成的資源仍由原路由供應。
+const publicEntries = [];
+for (const [path, binding] of Object.entries(manifest.publicAssets)) {
+  if (!Object.hasOwn(compiled, binding)) throw new Error('Missing bundle: ' + binding);
+  publicEntries.push(JSON.stringify(path) + ': {source:' + binding + ',hash:' + JSON.stringify(contentHash(compiled[binding])) + '}');
+  const darkPath = '/dark' + path;
+  if (Object.hasOwn(dark, darkPath)) publicEntries.push(JSON.stringify(darkPath) + ': {source:darkStyles[' + JSON.stringify(darkPath) + '],hash:' + JSON.stringify(contentHash(dark[darkPath])) + '}');
+}
+appendFileSync(output, '\nconst publicAssets = {' + publicEntries.join(',') + '};\n');
+
 const imageTypes = { png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp' };
 // web/brand 為隊徽與載入圖示；web/app 為加入主畫面與系統通知用的中性圖示。
 for (const [binding, folder] of [['brandAssets', '/web/brand/'], ['appAssets', '/web/app/']]) {

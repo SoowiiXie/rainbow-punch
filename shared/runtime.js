@@ -4,6 +4,11 @@ const cookieName = '__Host-rp_session';
 const sessionLifetime = 400 * 24 * 60 * 60 * 1000; // 瀏覽器允許的 Cookie 上限；有在用就由 renewedSession() 延長，等於不會過期
 const hashRounds = 100000;
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+// 只有網址版本與當前內容雜湊一致，才允許瀏覽器長期快取。
+const staticAssetHeaders = (hash, version) => version === hash
+  ? { ...privateHeaders, 'Cache-Control': 'public, max-age=31536000, immutable' }
+  : privateHeaders;
+
 
 class RequestError extends Error {
   // text 可為固定字串或 msg()；message 一律是繁體中文，text 保留給需要依語系顯示的地方。

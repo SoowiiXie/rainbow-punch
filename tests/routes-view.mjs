@@ -112,7 +112,7 @@ for (const path of ['/routes', '/breakfast', '/friendly-shops', '/feedback']) {
 const page = await get('/routes', cookie);
 assert.match(page.headers.get('Content-Security-Policy'), /img-src [^;]*https:\/\/wmts\.nlsc\.gov\.tw/);
 const html = await page.text();
-assert.match(html, /src="\/routes\.js" defer/);
+assert.match(html, /src="\/routes\.js\?v=[0-9a-f]{12}" defer/);
 assert.match(html, /<a href="\/routes" aria-current="page"/, "個人選單保留划船路線並標示當前頁");
 for (const path of ['/home', '/official', '/breakfast', '/friendly-shops', '/calendar']) assert.doesNotMatch((await get(path, cookie)).headers.get('Content-Security-Policy'), /nlsc/, path + ' 不開放圖磚網域');
 const client = readFileSync(new URL('modules/routes/client.js', root), 'utf8') + readFileSync(new URL('modules/routes/track.js', root), 'utf8');

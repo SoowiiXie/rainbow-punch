@@ -98,6 +98,9 @@ const barHomeIcon = navIcon('<path d="m3.5 11 8.5-7 8.5 7"/><path d="M6 9.5V20h1
 const memberBar = (path, viewer, t) => path === '/central' ? '' : `<nav class="member-bar" aria-label="${t('common.member_menu')}"${viewerAttribute(viewer, 'member')}><div class="wrap">${memberBarItems.map(([url, label, group]) => `<a href="${url}"${group.includes(path) ? ` aria-current="${url === path ? 'page' : 'true'}"` : ''}>${url === '/home' ? barHomeIcon : navIcons[url]}<span>${t(label)}</span></a>`).join('')}</div></nav>`;
 
 // 註冊連結、LINE 登入跳轉與認領頁不帶 theme，依系統設定。title 用 msg()：分頁標題依介面語言，分享預覽（og:）固定繁體中文，LINE 或 Facebook 抓預覽時才不會變成別的語言。
+// 先讓深色模式產生各自的連結，再替公開資源補上各自的內容版本。受限資源不在表內。
+const versionedAssets = html => html.replace(/(<script src="|<link rel="stylesheet" href=")(\/(?:dark\/)?[\w-]+\.(?:js|css))"/g,
+  (tag, prefix, path) => Object.hasOwn(publicAssets, path) ? prefix + path + '?v=' + publicAssets[path].hash + '"' : tag);
 function shell(title, body, path, script, viewer, t, theme = 'auto', headerSession = '') {
   const name = '彩虹重擊 Rainbow Punch';
   const titled = show => {
@@ -105,7 +108,7 @@ function shell(title, body, path, script, viewer, t, theme = 'auto', headerSessi
     return text.includes('彩虹重擊') ? text : text + '｜' + name;
   };
   const description = msg('common.rainbow_punch_dragon_boat_team_paddle');
-  return withDarkStyles(`<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
+  return versionedAssets(withDarkStyles(`<!doctype html><html lang="${t.language.html}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${t(description)}">
 <meta property="og:type" content="website"><meta property="og:title" content="${titled(String)}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${publicSiteOrigin + path}">
@@ -126,7 +129,7 @@ ${routes.filter(route => route.bar || route.viewer === 'guest').map(({ url, view
 <div class="notifications" data-notifications${viewer === 'guest' ? ' hidden' : ''}><button type="button" aria-label="${t('common.notifications')}" aria-expanded="false" aria-controls="notification-panel">${bellIcon}<span class="notification-badge" data-unread hidden></span></button>
 <div id="notification-panel" class="notification-panel" data-notification-panel role="region" aria-label="${t('common.notification_list')}" hidden></div></div>
 ${languageMenu(path, viewer, t)}${themeToggle(path, viewer, theme, t)}${accountMenu(path, viewer, t, theme)}</div></header>${memberBar(path, viewer, t)}
-${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`, theme);
+${body}${siteLoading(t('common.changing_page'), true)}${['/', '/official'].includes(path) ? siteFooter(t) : ''}</body></html>`, theme));
 }
 
 // 頁尾只放在進站畫面；隊員與幹部的頁面不顯示（阿水，2026/12/24）。

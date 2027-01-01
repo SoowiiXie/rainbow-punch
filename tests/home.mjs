@@ -145,7 +145,7 @@ assert.deepEqual([view.notices, view.fees.count, view.next_practice.state], [nul
 // ---- 頁面與導覽 ----
 const page = await call('one', '/home');
 assert.match(await call(null, '/river'), /河道監控/);
-assert.deepEqual([...page.matchAll(/<script src="\/(\w+)\.js" defer>/g)].map(match => match[1]), ['navigation', 'notifications', 'home', 'boats', 'calendar', 'attendance', 'members'], 'members.js 最後執行');
+assert.deepEqual([...page.matchAll(/<script src="\/(\w+)\.js\?v=[0-9a-f]{12}" defer>/g)].map(match => match[1]), ['navigation', 'notifications', 'home', 'boats', 'calendar', 'attendance', 'members'], 'members.js 最後執行');
 assert.doesNotMatch(page, /暱稱|隊內公告|隊費|晚船/, 'HTML 不含個人資料');
 for (const name of ['home', 'boats', 'calendar', 'attendance']) assert.ok((await call(null, '/' + name + '.js')).length > 500);
 const header = html => html.match(/<header[\s\S]*?<\/header>/)[0];

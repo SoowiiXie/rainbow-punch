@@ -92,8 +92,8 @@ function errorResponse(text, status, request) {
 
 // 前端翻譯檔：只載入目前語言，網址帶內容雜湊，可長期快取。
 const i18nScripts = (code, admin) => ['front', ...(admin ? ['admin'] : [])].map(group => `<script src="/i18n/${code}/${group}.js?v=${i18nAssets[code][group].hash}" defer></script>`).join('');
-function i18nAsset(path) {
+function i18nAsset(path, version) {
   const [, code, group] = path.match(/^\/i18n\/([A-Za-z-]+)\/(front|admin)\.js$/) ?? [];
   requireValue(code && Object.hasOwn(i18nAssets, code), 404, msg('common.feature_wasnt_found'));
-  return new Response(i18nAssets[code][group].source, { headers: { ...privateHeaders, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': 'text/javascript; charset=utf-8' } });
+  return new Response(i18nAssets[code][group].source, { headers: { ...staticAssetHeaders(i18nAssets[code][group].hash, version), 'Content-Type': 'text/javascript; charset=utf-8' } });
 }

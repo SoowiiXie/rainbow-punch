@@ -21,16 +21,14 @@ async function page(url, env, request) {
     });
   }
   if (path === '/manifest.webmanifest') return new Response(JSON.stringify(webManifest), { headers: { ...privateHeaders, 'Content-Type': 'application/manifest+json; charset=utf-8' } });
-  if (path.startsWith('/i18n/')) return i18nAsset(path);
-  if (path !== '/dark/match.css' && Object.hasOwn(darkStyles, path)) return new Response(darkStyles[path], { headers: { ...privateHeaders, 'Content-Type': 'text/css; charset=utf-8' } });
+  if (path.startsWith('/i18n/')) return i18nAsset(path, url.searchParams.get('v'));
+  if (Object.hasOwn(publicAssets, path)) {
+    const { source, hash } = publicAssets[path];
+    return new Response(source, { headers: { ...staticAssetHeaders(hash, url.searchParams.get('v')), 'Content-Type': path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
+  }
   // Service Worker 沒有網頁可以取語言，由這裡依語言 Cookie 帶入推播文字。
   if (path === '/sw.js') return new Response('const pushTexts = ' + JSON.stringify(pushTexts(translator(requestLanguage(request)))) + ';\n' + serviceWorkerScript, { headers: { ...privateHeaders, 'Content-Type': 'text/javascript; charset=utf-8' } });
-  const assets = { '/site.css': styles, '/synastry.css': synastryStyles, '/synastry.js': synastryScript, '/breakfast.css': breakfastStyles, '/breakfast.js': breakfastScript, '/friendly-shops.js': friendlyShopScript, '/join.js': joinScript, '/connect.js': connectScript, '/feedback.css': feedbackStyles, '/feedback.js': feedbackScript, '/routes.css': routeStyles, '/routes.js': routeScript, '/notices.css': noticeStyles, '/notices.js': noticeScript, '/admin.js': adminScript, '/dispatch.js': dispatchScript, '/dispatch-table.js': tableScript,
-    '/river.js': riverScript, '/navigation.js': navigationScript, '/notifications.js': notificationScript, '/fees.js': feeScript, '/training.js': trainingScript, '/activities.js': activityScript, '/calendar.js': calendarScript, '/boats.js': boatScript, '/attendance.js': attendanceScript, '/home.js': homeScript, '/members.js': memberScript };
-  if (Object.hasOwn(assets, path)) {
-    const css = path.endsWith('.css');
-    return new Response(assets[path], { headers: { ...privateHeaders, 'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' } });
-  }
+
   const cameras = path === '/river' && url.searchParams.get('view') === 'full' ? await cameraList(env, true) : null;
   // LINE 導回等跨站導覽不帶登入 Cookie，這時先以訪客呈現，再由前端更新。
   const account = await getSession(db, request);

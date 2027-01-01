@@ -627,7 +627,7 @@ try {
   // Exercise the actual served admin script's tab selection and form/list rendering.
   // A small DOM stub is enough to check markup wiring, not a browser interaction test.
   const source = await request('/admin.js', 200);
-  assert.match(await request('/central?admin=races', 200), /src="\/admin\.js"/);
+  assert.match(await request('/central?admin=races', 200), /src="\/admin\.js\?v=[0-9a-f]{12}"/);
   const panel = { isConnected: true, innerHTML: '' };
   const stub = { document: { querySelector: () => panel, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } }, window: { addEventListener() {} },
     location: { search: '?admin=races' }, URLSearchParams, Intl,

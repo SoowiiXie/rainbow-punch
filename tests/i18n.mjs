@@ -186,15 +186,18 @@ for (const { code, html } of languages) for (const [who, list] of Object.entries
     const { text } = await call(who, path);
     assert.match(text, new RegExp('<html lang="' + html + '">'), code + path);
     for (const { name } of languages) assert.ok(text.includes('>' + name + '</a>'), code + path + ' 語言選單');
-    assert.match(text, new RegExp('<script src="/i18n/' + code + '/front\\.js\\?v=[0-9a-f]{12}" defer></script>(<script src="/i18n/' + code + '/admin\\.js[^>]+></script>)?<script src="/navigation\\.js"'), '翻譯檔排在其他腳本前');
-    assert.equal(text.includes('/admin.js?v='), path === '/central', '只有後台載入後台文字');
+    assert.match(text, new RegExp('<script src="/i18n/' + code + '/front\\.js\\?v=[0-9a-f]{12}" defer></script>(<script src="/i18n/' + code + '/admin\\.js[^>]+></script>)?<script src="/navigation\\.js\\?v=[0-9a-f]{12}"'), '翻譯檔排在其他腳本前');
+    assert.equal(text.includes('/i18n/' + code + '/admin.js?v='), path === '/central', '只有後台載入後台文字');
     assert.doesNotMatch(text, /undefined|\[object|\{[a-z_]+\}/, code + path);
     assert.match(text, /apple-mobile-web-app-title" content="Punch"/, '主畫面名稱維持中性');
     if (code !== 'zh-TW' && code !== 'ja') assert.doesNotMatch(text.replace(/<meta property="og:[^>]*>|彩虹重擊|繁體中文|日本語|語言 · Language/g, ''), /[\u3400-\u9fff]/, code + path + ' 有未翻譯的文字');
   }
 }
 for (const code of codes) for (const group of ['front', 'admin']) {
-  const { text, headers } = await call('guest', '/i18n/' + code + '/' + group + '.js');
+  const path = '/i18n/' + code + '/' + group + '.js';
+  const { text, headers } = await call('guest', path + '?v=' + i18n.assets[code][group].hash);
+  assert.equal((await call('guest', path)).headers.get('Cache-Control'), 'no-store');
+  assert.equal((await call('guest', path + '?v=old')).headers.get('Cache-Control'), 'no-store');
   assert.equal(text, i18n.assets[code][group].source);
   assert.match(headers.get('Cache-Control'), /immutable/);
 }

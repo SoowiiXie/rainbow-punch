@@ -165,7 +165,7 @@ assert.match(guest.html, /data-account-menu data-viewer="member" hidden/);
 assert.match(member.html, /data-account-menu data-viewer="member">/);
 const synastry = (await links(as.one, '/synastry')).html;
 assert.match(synastry, /id="synastry-app"/);
-assert.match(synastry, /src="\/synastry\.js" defer/);
+assert.match(synastry, /src="\/synastry\.js\?v=[0-9a-f]{12}" defer/);
 assert.match((await links(null, '/synastry')).html, /data-login-needed/);
 assert.doesNotMatch((await links(null, '/synastry')).html, /id="synastry-app"/);
 const shops = (await links(as.one, '/friendly-shops')).html;

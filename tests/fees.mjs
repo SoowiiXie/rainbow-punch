@@ -105,7 +105,7 @@ assert.equal(page.status,200);
 const html=await page.text();
 for(const name of ['fee-summary','fee-details','fee-closed','fee-login','fee-method','fee-amount','fee-other-note','fee-replace','fee-bank-last5','fee-paid-amount'])
   assert.ok(html.includes('id="'+name+'"'),name);
-assert.ok(html.includes('src="/fees.js"'));
+assert.match(html, /src="\/fees\.js\?v=[0-9a-f]{12}"/);
 assert.ok(html.includes('尚未開放繳費登記及上傳證明'));
 assert.ok(html.includes('type="file"'));assert.ok(html.includes('id="fee-payment-form"'));
 assert.equal((await worker.fetch(new Request('https://example.test/fees.js'),env)).status,200);

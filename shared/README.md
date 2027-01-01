@@ -16,7 +16,7 @@
   - 只存 `sessionStorage`（`rp-places`），登出、變成訪客就清；後台另外比對帳號。那一筆不在或沒有權限時回該功能第一層或首頁。後台新增「點進去看一筆」的畫面時，在 `adminPlace()`、`openAdminPlace()` 各加一行。表單填到一半的內容不記。
 - new-password.js：設定新密碼時的「再輸入一次」與「顯示密碼」，註冊、修改密碼、LINE 重設（modules/members/client.js）與後台修改密碼（admin-core.js）共用。只在前端比對，第二格沒有 `name`，不會送到伺服器；一般登入與超管設定初始密碼不用。
 - venue-field.js：練習地點欄位 `venueField()`，訓練的新增練習日與批次修改、排船的場次、建立船次與匯入預覽共用。常用地點 `practiceVenues` 保留原文值；選項與隊員頁面使用 `practiceVenueLabel()` 顯示固定五語名稱（共用 i18n 客戶端，不呼叫 AI）；選「其他」才出現輸入框。不預先選好；舊資料與匯入內容不在常用地點內時選「其他」並原樣帶出，不改名也不清空。可以不填的欄位才有「不填」。
-- scripts/source-manifest.json 決定組裝順序，同一 bundle 共用作用域，不直接在 dist 改程式。公開 URL 不變。
+- scripts/source-manifest.json 決定組裝順序，同一 bundle 共用作用域，不直接在 dist 改程式。公開 URL 不變。 publicAssets 列出允許長期快取的公開 JS/CSS，build 依實際內容產生雜湊；HTML 自動帶上版本，版本相符才 immutable，受限資源、HTML、API 與 Service Worker 維持不快取。
 - 共用改動影響多項功能，至少 npm run build && npm run validate，並依影響範圍執行既有測試。
 - i18n.js、i18n-core.js、i18n-client.js：多語系；用法與維護見 [docs/i18n.md](../docs/i18n.md)。語系選單在 layout.js 的 `languageMenu()`、`languageLinks()`。
 

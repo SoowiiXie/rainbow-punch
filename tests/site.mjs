@@ -150,7 +150,7 @@ for (const role of ['admin', 'super']) {
   // 深色模式：依 Cookie 決定深色樣式套不套用；原本的樣式不變，每份都有對應的深色版。
   const pageOf = cookie => worker.fetch(new Request('https://rainbow.test/official', { headers: cookie ? { Cookie: cookie } : {} }), env).then(response => response.text());
   for (const [cookie, media] of [['', 'screen and (prefers-color-scheme:dark)'], ['rp_theme=dark', 'screen'], ['rp_theme=light', 'not all'], ['rp_theme=other', 'screen and (prefers-color-scheme:dark)']])
-    assert.ok((await pageOf(cookie)).includes(`<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/dark/site.css" media="${media}">`), cookie);
+    assert.ok((await pageOf(cookie)).replace(/\?v=[0-9a-f]{12}/g, '').includes(`<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/dark/site.css" media="${media}">`), cookie);
   for (const [cookie, scheme] of [['', 'light dark'], ['rp_theme=dark', 'dark'], ['rp_theme=light', 'light']]) assert.ok((await pageOf(cookie)).includes(`<meta name="color-scheme" content="${scheme}">`), '先宣告底色，切換頁面不閃白');
   // 註冊連結等頁面自己呼叫 shell()，也要有深色，不能因為少帶參數而壞掉。
   const joining = await worker.fetch(new Request('https://rainbow.test/join/' + 'a'.repeat(40)), env);
@@ -160,6 +160,23 @@ for (const role of ['admin', 'super']) {
     const response = await change(query);
     assert.deepEqual([response.status, response.headers.get('Location')], [303, target]);
     assert.match(response.headers.get('Set-Cookie'), saved);
+  }
+  // 靜態資源版本與實際內容一致才能長期快取，HTML／API／動態資源不跟著快取。
+  {
+    const { createHash } = await import('node:crypto');
+    const page = await worker.fetch(new Request('https://rainbow.test/home'), env);
+    assert.equal(page.headers.get('Cache-Control'), 'no-store');
+    const html = await page.text();
+    const refs = [...html.matchAll(/(?:src|href)="(\/(?:dark\/)?[\w-]+\.(?:js|css))\?v=([0-9a-f]{12})"/g)];
+    assert.ok(refs.length > 5);
+    for (const [, path, version] of refs) {
+      const fetchAsset = suffix => worker.fetch(new Request('https://rainbow.test' + path + suffix), env);
+      const response = await fetchAsset('?v=' + version);
+      assert.match(response.headers.get('Cache-Control'), /max-age=31536000, immutable/);
+      assert.equal(createHash('sha256').update(await response.text()).digest('hex').slice(0, 12), version, path);
+      for (const suffix of ['', '?v=old']) assert.equal((await fetchAsset(suffix)).headers.get('Cache-Control'), 'no-store', path);
+    }
+    assert.equal((await worker.fetch(new Request('https://rainbow.test/sw.js?v=old'), env)).headers.get('Cache-Control'), 'no-store');
   }
   // 登入後三種主題都即時換 media 與 Cookie，不呼叫換頁。
   {

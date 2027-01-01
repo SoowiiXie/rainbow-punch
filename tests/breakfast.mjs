@@ -97,7 +97,7 @@ for (const cookie of [null, await signIn('fresh')]) { // 還沒改初始密碼�
 for (const name of ['member', 'captain']) {
   const cookie = await signIn(name);
   const page = await (await get('/breakfast', cookie)).text();
-  assert.match(page, /src="\/breakfast\.js" defer/);
+  assert.match(page, /src="\/breakfast\.js\?v=[0-9a-f]{12}" defer/);
   assert.match(page, /id="breakfast-app"/);
   for (const path of ['/home', '/official', '/members', '/central']) {
     const accountMenu = (await (await get(path, cookie)).text()).match(/data-account-menu[\s\S]*?<div class="account-panel">([\s\S]*?)<\/header>/)[1];
