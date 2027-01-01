@@ -697,21 +697,36 @@ try {
   assert.match(panel.innerHTML, /產生個人補件連結/);
   assert.match(panel.innerHTML, /data-action="revoke-race-link"/);
   assert.doesNotMatch(panel.innerHTML, /race-entry\/[A-Za-z0-9_-]{43}/);
-  assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='members')", context), true);
-  assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='members')", context), false);
-  vm.runInContext("session.tab = 'members'", context);
-  await vm.runInContext('showMembers()', context);
-  assert.match(panel.innerHTML, /隊員主檔/);
-  assert.match(panel.innerHTML, /認領連結/);
-  assert.match(panel.innerHTML, /隊員可用全隊註冊連結自行註冊/);
-  assert.match(panel.innerHTML, /data-action="new-member">新增隊員/);
-  assert.match(panel.innerHTML, /data-admin-tab="member-list"/);
-  assert.match(panel.innerHTML, /前往隊員清單/);
-  assert.doesNotMatch(panel.innerHTML, /data-action="edit-member"/);
-  assert.match(panel.innerHTML, /批次貼上隊員/);
-  assert.match(panel.innerHTML, /data-form="member-import"/);
-  assert.match(panel.innerHTML, /匯入隊員/);
-  assert.match(panel.innerHTML, /姓名或暱稱只有一筆相符時，允許更新該隊員/);
+  // One list for all staff; both old URLs resolve to the same list.
+  assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='members')", context), false);
+  for (const search of ['?admin=members', '?dispatch=1&tab=members']) {
+    stub.location.search = search;
+    assert.equal(vm.runInContext('initialAdminTab()', context), 'member-list');
+  }
+  stub.location.search = '?admin=races';
+  vm.runInContext("session.tab = 'member-list'", context);
+  for (const account of [
+    { role:'super' }, { role:'admin', permissions:['member_management'] },
+    { role:'admin', permissions:['dispatch'] }, { role:'admin', permissions:['race'] }, { role:'admin', permissions:[] }
+  ]) {
+    context.sessionAccount = account;
+    vm.runInContext('session.account = sessionAccount', context);
+    await vm.runInContext('showMemberList()', context);
+    assert.match(panel.innerHTML, /id="member-list-query"/);
+    assert.match(panel.innerHTML, /data-action="new-member"/);
+    assert.match(panel.innerHTML, /data-action="member-tags-open"/);
+    const manages = account.role === 'super' || account.permissions.includes('member_management');
+    if (manages) {
+      assert.match(panel.innerHTML, /data-admin-fold="member-import"[^>]*><summary>批次貼上隊員/);
+      assert.doesNotMatch(panel.innerHTML, /data-admin-fold="member-import"[^>]*\bopen\b/);
+      assert.match(panel.innerHTML, /data-form="member-import"/);
+      assert.match(panel.innerHTML, /姓名或暱稱只有一筆相符時，允許更新該隊員/);
+    } else {
+      assert.doesNotMatch(panel.innerHTML, /data-form="member-import"/);
+    }
+    assert.doesNotMatch(panel.innerHTML, /前往隊員清單/);
+  }
+  vm.runInContext("session.account = { role:'super' }", context);
   // Member list is a tab for every staff account with search, status filter and pagination.
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='member-list')", context), true);
   assert.equal(vm.runInContext("adminTabs({ role:'admin' }).some(([key]) => key==='member-list')", context), true, '所有幹部都能看基本清單');

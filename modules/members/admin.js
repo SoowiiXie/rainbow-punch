@@ -75,19 +75,6 @@ function memberImportForm() {
 <div data-member-import-result></div></form>`;
 }
 
-async function showMembers() {
-  const panel = document.querySelector('#panel');
-  const { members } = await api('/admin/member-profiles');
-  if (!panel.isConnected || session.tab !== 'members') return;
-  session.memberProfiles = members;
-  panel.innerHTML = `<section class="admin-card"><h2>${t('members.member_records')}</h2>
-<p>${t('members.members_can_register_themselves_staff_can', { count: members.length })}</p>
-<div class="admin-actions"><button type="button" data-action="new-member">${t('members.add_member')}</button>
-<a class="button subtle" data-admin-tab="member-list" href="/central?admin=member-list">${t('members.go_member_list')}</a></div></section>
-<div id="member-editor"></div>
-<section class="admin-card">${adminFoldGroup('member-import', t('members.paste_members_in_bulk'),memberImportForm())}</section>`;
-}
-
 // 百人規模先前端篩選分頁（API 一次回全部名冊）；未來千人規模再改後端分頁。
 const memberListPageSize = 10;
 const formatSerial = serial => serial == null ? '—' : String(serial).padStart(3, '0');
@@ -153,6 +140,7 @@ async function showMemberList() {
 <label>${t('members.status')}<select id="member-list-status">${[['all',t('common.all')],['active',t('common.active')],['inactive',t('common.inactive_2')]].map(([value,label]) =>
   `<option value="${value}" ${session.memberListStatus === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${tags.length ? `<label>${t('members.tags')}<select id="member-list-tag"><option value="">${t('common.all')}</option>${tags.map(tag => `<option value="${tag.id}" ${session.memberListTag === tag.id ? 'selected' : ''}>${esc(tag.name)}${punct.open}${tag.member_ids.length}${punct.close}</option>`).join('')}</select></label>` : ''}</div>
 <div class="admin-actions"><button type="button" class="subtle" data-action="new-member">${t('members.add_member')}</button><button type="button" class="subtle" data-action="member-tags-open">${t('members.tagging')}</button></div></div>
+${can('member_management') ? adminFoldGroup('member-import', t('members.paste_members_in_bulk'), memberImportForm()) : ''}
 <div id="member-list-results">${memberListResults()}</div></section>
 <div id="member-editor"></div>
 <section class="admin-card" id="member-profile-editor"></section>`;

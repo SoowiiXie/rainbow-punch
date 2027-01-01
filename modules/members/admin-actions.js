@@ -9,16 +9,14 @@ async function membersAdminSubmit(form, data, id, feedback) {
           !id && !can('member_management') ? data : can('member_management') ? { ...data, name: id ? form.dataset.name : data.name, id: id || undefined,
             version: Number(form.dataset.version), active: Boolean(data.active) } : { ...data, id, version: Number(form.dataset.version) });
         if (!id) {
-          session.tab = 'member-list';
           session.memberListQuery = '';
           session.memberListStatus = 'all';
           session.memberListPage = 1;
-          history.pushState(null, '', adminLocation('member-list'));
-          await refresh();
+          session.memberListTag = '';
+          await showMemberList();
           const member = session.memberProfiles.find(m => m.member_id === created.id);
           if (member && can('race')) await editMemberProfile(member);
-        } else if (session.tab === 'member-list') await showMemberList();
-        else await showMembers();
+        } else await showMemberList();
         message(id ? t('members.basic_details_updated') : t('members.member_added_they_now_in_lineup'));
         break;
       }
@@ -31,7 +29,7 @@ async function membersAdminSubmit(form, data, id, feedback) {
         const results = await apiBatch('/admin/dispatch/members/import', items);
         const successful = results.filter(result => result.id).length;
         const errors = results.filter(result => result.error).map(result => t('members.row_index_error', { index: result.index + 1, error: result.error }));
-        await showMembers();
+        await showMemberList();
         const target = document.querySelector('[data-member-import-result]');
         if (target) target.innerHTML = errors.length ? '<ul class="dispatch-warning">' + errors.map(error => '<li>' + esc(error) + '</li>').join('') + '</ul>' : '';
         message(t('members.added_updated_successful_member', { successful }) + (errors.length ? ' ' + errors.join(punct.semicolon) : ''), successful !== results.length);
@@ -41,8 +39,7 @@ async function membersAdminSubmit(form, data, id, feedback) {
         data.version = Number(form.dataset.version);
         data.member_version = Number(form.dataset.memberVersion);
         await api('/admin/member-profiles/' + encodeURIComponent(id), 'PUT', data);
-        if (session.tab === 'member-list') await showMemberList();
-        else await showMembers();
+        await showMemberList();
         message(t('members.race_details_saved'));
         break;
 
@@ -124,8 +121,7 @@ async function membersAdminClick(action, id, button) {
         await viewMemberProfile(session.memberProfiles.find(member => member.member_id === id));
         break;
       case 'clear-member-profile':
-        if (session.tab === 'member-list') await showMemberList();
-        else await showMembers();
+        await showMemberList();
         break;
       case 'member-list-page':
         session.memberListPage = Number(button.dataset.page);

@@ -46,10 +46,10 @@ function initialAdminTab() {
   const params = new URLSearchParams(location.search);
   if (params.has('river')) return 'river';
   if (params.has('export')) return 'export';
-  if (params.get('tab') === 'members') return 'members';
+  if (params.get('tab') === 'members' || params.get('admin') === 'members') return 'member-list';
   if (params.has('dispatch') || params.has('import')) return 'dispatch';
   const tab = params.get('admin');
-  return ['home','training','activities','dispatch','river','notices','races','fees','members','member-list','accounts','audit','export','schedule','feedback','password'].includes(tab) ? tab : 'home';
+  return ['home','training','activities','dispatch','river','notices','races','fees','member-list','accounts','audit','export','schedule','feedback','password'].includes(tab) ? tab : 'home';
 }
 
 const session = { account: null, tab: initialAdminTab(), notices: [], noticeCategories: [], noticePages: {}, accounts: [], accountQuery: '', accountPage: 1, accountOpen: new URLSearchParams(location.search).get('account'), cameras: [], races: [], raceFields: [], raceFieldRaceId: null, raceEntries: [], raceMembers: [], raceEntryRaceId: null, raceLinks: [], raceLinkOnce: null, raceAccounts: [], memberProfiles: [], memberListQuery: '', memberListStatus: 'all', memberListPage: 1 };
@@ -244,7 +244,6 @@ function adminTabs(account) {
   const tabs = [
     [true, ['home', t('common.staff_home'), 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', 'team']],
     [true, ['member-list', t('common.member_list'), 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01', 'team']],
-    [allowed('member_management'), ['members', t('common.member_records'), 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0', 'team']],
     [allowed('administration'), ['notices', t('admin.notices'), 'M3 9v4h4l9 4V5L7 9H3Zm4 4 2 6h3l-2-5m9-5 2-2m-2 6 2 2', 'team']],
     [allowed('feedback'), ['feedback', t('feedback.title'), 'M4 5h16v12h-9l-5 4v-4H4zM8 9h8m-8 4h5', 'team']],
     [allowed('training', 'dispatch'), ['training', t('common.training_management'), 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-7 8.5 2.2 2.2L15.5 13', 'training']],

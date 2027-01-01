@@ -7,7 +7,7 @@ async function refresh() {
   const panel = document.querySelector('#panel');
   const render = {
     home: showStaffHome, notices: showNotices, training: showTraining, activities: showActivities, dispatch: showDispatch, river: showCameras, export: showExport,
-    schedule: () => showSchedule(), accounts: showAccounts, audit: showAudit, feedback: showFeedback, races: showRaces, fees: showFees, members: showMembers, 'member-list': showMemberList,
+    schedule: () => showSchedule(), accounts: showAccounts, audit: showAudit, feedback: showFeedback, races: showRaces, fees: showFees, 'member-list': showMemberList,
   }[session.tab];
   try { await render(); }
   catch (error) { if (panel.isConnected) throw error; }
