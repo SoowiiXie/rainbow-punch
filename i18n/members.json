@@ -126,7 +126,7 @@
   "members.legal_name": ["證件姓名", "Name on your ID", "身分証明書の氏名", "ชื่อตามเอกสารประจำตัว", "신분증상 이름"],
   "members.legal_name_leave_blank_if_unknown": ["真實姓名，不知道請留空", "Legal name; leave blank if unknown", "本名（わからない場合は空欄）", "ชื่อจริง หากไม่ทราบให้เว้นว่าง", "실명, 모르면 비워 두세요"],
   "members.legal_name_optional": ["真實姓名，選填", "Legal name, optional", "本名（任意）", "ชื่อจริง ไม่บังคับ", "실명(선택)"],
-  "members.line_line_contact_id_copy": ["LINE：{line_contact_id}（複製並開啟）", "LINE: {line_contact_id} (copy & open)", "LINE：{line_contact_id}（コピーして開く）", "LINE: {line_contact_id} (คัดลอกและเปิด)", "LINE: {line_contact_id} (복사 및 열기)"],
+  "members.line_line_contact_id_copy": ["LINE：{line_contact_id}", "LINE: {line_contact_id}", "LINE：{line_contact_id}", "LINE: {line_contact_id}", "LINE: {line_contact_id}"],
   "members.line_not_linked": ["LINE 未綁定", "LINE not linked", "LINE 未連携", "ยังไม่ได้เชื่อมต่อ LINE", "LINE 연결 안 됨"],
   "members.line_verified": ["LINE 已驗證", "LINE verified", "LINE 認証済み", "ยืนยันด้วย LINE แล้ว", "LINE 인증 완료"],
   "members.link_may_have_expired_been_used": ["連結可能已過期、已使用或已撤銷。請重新開啟幹部傳給你的連結；若仍無法使用，請聯絡幹部重新產生。", "The link may have expired, been used or been revoked. Open the link from the staff again; if it still doesn't work, ask them for a new one.", "リンクの期限が切れたか、使用済みか、取り消された可能性があります。運営から届いたリンクをもう一度開き、それでも使えない場合は再発行を依頼してください。", "ลิงก์อาจหมดอายุ ถูกใช้ไปแล้ว หรือถูกยกเลิก กรุณาเปิดลิงก์ที่ทีมงานส่งให้อีกครั้ง หากยังใช้ไม่ได้กรุณาขอลิงก์ใหม่", "링크가 만료되었거나 이미 사용되었거나 취소되었을 수 있습니다. 운영진이 보낸 링크를 다시 열어 보고, 그래도 안 되면 새 링크를 요청해 주세요."],
