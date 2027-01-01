@@ -409,7 +409,7 @@ await notify(env, { members: [memberId], type: 'race.enrolled', title: '你已�
 
 **只要即時更新、不留紀錄**：`realtimePublish()` 與前端事件 `rp:realtime`，見 [realtime](../modules/realtime/README.md)。
 
-**時間到了才通知**：寫一個來源函式加進 `modules/notifications/schedule.js` 的 `scheduledNotices`，由同一個 Worker 的 Cron Trigger 每 15 分鐘執行，仍經 `notify()` 發送。開關在後台「自動通知」，見 [notifications](../modules/notifications/README.md#排程通知)。
+**時間到了才通知**：寫一個來源函式加進 `modules/notifications/schedule.js` 的 `scheduledNotices`，由同一個 Worker 的 Cron Trigger 每 15 分鐘執行，仍經 `notify()` 發送。開關在後台「排程通知」，見 [notifications](../modules/notifications/README.md#排程通知)。
 
 **個人行事曆**：各模組提供 `(db, memberId, from, to) => 事件清單`，加進 `modules/calendar/server.js` 的 `calendarProviders` 就會出現在月曆與匯出；沒有獨立資料表。格式見 [calendar](../modules/calendar/README.md)。
 

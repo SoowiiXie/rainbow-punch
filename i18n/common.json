@@ -27,7 +27,7 @@
   "common.administration": ["行政管理", "Administration", "総務管理", "จัดการงานทั่วไป", "행정 관리"],
   "common.all": ["全部", "All", "すべて", "ทั้งหมด", "전체"],
   "common.answers_closed_right_now": ["目前關閉填寫", "Answers are closed right now", "現在は受付を停止しています", "ขณะนี้ปิดรับคำตอบ", "현재 응답을 받지 않습니다"],
-  "common.automatic_notifications": ["自動通知", "Automatic notifications", "自動通知", "การแจ้งเตือนอัตโนมัติ", "자동 알림"],
+  "common.automatic_notifications": ["排程通知", "Scheduled notifications", "予約通知", "การแจ้งเตือนตามกำหนดเวลา", "예약 알림"],
   "common.back_member_home": ["回總覽", "Back to overview", "概要に戻る", "กลับไปภาพรวม", "한눈에 보기로"],
   "common.bar_boats": ["船次", "Boats", "乗艇", "เรือ", "배"],
   "common.bar_events": ["活動", "Events", "イベント", "กิจกรรม", "활동"],

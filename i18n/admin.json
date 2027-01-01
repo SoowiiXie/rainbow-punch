@@ -14,7 +14,7 @@
   "admin.category_added": ["分類已新增。", "Category added.", "カテゴリを追加しました。", "เพิ่มหมวดหมู่แล้ว", "분류를 추가했습니다."],
   "admin.category_updated": ["分類已更新。", "Category updated.", "カテゴリを更新しました。", "อัปเดตหมวดหมู่แล้ว", "분류를 수정했습니다."],
   "admin.change_account_level": ["修改帳號等級", "Change account level", "アカウント種別を変更", "เปลี่ยนระดับบัญชี", "계정 등급 변경"],
-  "admin.change_automatic_notification_settings": ["修改自動通知設定", "Change automatic notification settings", "自動通知の設定を変更", "แก้ไขการตั้งค่าแจ้งเตือนอัตโนมัติ", "자동 알림 설정 변경"],
+  "admin.change_automatic_notification_settings": ["修改排程通知設定", "Change scheduled notification settings", "予約通知の設定を変更", "แก้ไขการตั้งค่าการแจ้งเตือนตามกำหนดเวลา", "예약 알림 설정 변경"],
   "admin.change_initial_password": ["修改初始密碼", "Change initial password", "初期パスワードを変更", "เปลี่ยนรหัสผ่านเริ่มต้น", "초기 비밀번호 변경"],
   "admin.change_lineup_visibility": ["修改排船公開設定", "Change lineup visibility", "配艇の公開設定を変更", "เปลี่ยนการตั้งค่าเผยแพร่ผังเรือ", "배 편성 공개 설정 변경"],
   "admin.change_members_amount_due": ["修改個別應繳金額", "Change a member's amount due", "個別の支払額を変更", "แก้ไขยอดที่ต้องชำระรายบุคคล", "개별 납부 금액 수정"],

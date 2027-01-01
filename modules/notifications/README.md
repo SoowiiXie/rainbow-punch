@@ -14,8 +14,8 @@
 - server.js：`notify()` 與通知 API；recipients.js：收件人輔助函式；push.js：推播訂閱與傳送；push-test.js：[測試通知](#測試通知)。
 - client.js：頁首鈴鐺；預設顯示全部，可切換未讀篩選，較舊的未讀通知仍可透過載入更多查閱；`/api/notifications/count` 另回傳 `name`，以 `rp:account` 事件供個人選單顯示暱稱；push-client.js：這台裝置的推播設定；service-worker.js：輸出 /sw.js。
 - 資料表 `notifications`（0031）：以帳號為對象，`(account_id, event_key)` 唯一。`push_subscriptions`（0032）：一列為一台裝置的一個瀏覽器。
-- schedule.js：共用排程通知與設定 API；admin.js：後台「自動通知」（超管），先顯示目前模式及執行狀態，再顯示修改設定。見[排程通知](#排程通知)。
-- 同一個 Cron 也執行 members 的 `runRaceDataClears()`（中斷的賽務資料清除與檔案刪除重試）與 training 的 `autoFinalizeAttendance()`（練習隔天中午自動完成出席），與自動通知是否啟用無關。
+- schedule.js：共用排程通知與設定 API；admin.js：後台「排程通知」（超管），先顯示目前模式及執行狀態，再顯示修改設定。見[排程通知](#排程通知)。
+- 同一個 Cron 也執行 members 的 `runRaceDataClears()`（中斷的賽務資料清除與檔案刪除重試）與 training 的 `autoFinalizeAttendance()`（練習隔天中午自動完成出席），與排程通知是否啟用無關。
 - retention.js：[通知保留期限](#通知保留期限)。
 - 測試 npm run test:notifications、npm run test:push、npm run test:schedule。
 
@@ -62,13 +62,13 @@ await notify(env, {
 
 ## 排程通知
 
-需要「時間到了才通知」的事件都接這裡，不要另建 Cron、Worker 或通知中心。排程只決定時間與收件人，寫入、去重、即時更新與推播仍由 `notify()` 處理，也不使用 LINE 主動推播。
+需要「時間到了才通知」的事件都接這裡，不要另建 Cron、Worker 或通知中心。開關只管理練習意願及活動／賽事報名的開放與截止提醒，不影響公告、活動發布等即時通知。排程只決定時間與收件人，寫入、去重、即時更新與推播仍由 `notify()` 處理，也不使用 LINE 主動推播。
 
 **架構**：`wrangler.jsonc` 的 Cron Trigger 每 15 分鐘呼叫同一個 Worker 的 `scheduled()` → `runScheduledNotices()` → 各模組的來源函式 → `notify()`。
 
 | 規則 | 說明 |
 |---|---|
-| 開關 | 後台「自動通知」，限超管，存 `site_settings` 的 `schedule.notifications`。`off`（預設）、`test` 只通知按下啟用的超管並寫出正式人數、`on` |
+| 開關 | 後台「排程通知」，限超管，存 `site_settings` 的 `schedule.notifications`。`off`（預設）、`test` 只通知按下啟用的超管並寫出正式人數、`on` |
 | 不補發歷史 | 只處理「切換到目前模式之後」才到期的事件 |
 | 補償範圍 | 排程中斷時，只補最近 3 小時內到期、而且仍有效的事件 |
 | 去重 | 固定的 `key`；補償期間每次都會掃到同一事件，靠 `(account_id, event_key)` 只寫入一次 |
@@ -89,7 +89,7 @@ await notify(env, {
 | 分批 | 第一次 300 則、15 分鐘後 150 則，沒有重複 | — |
 
 - 7-9 前由 Worker 逐一呼叫物件：本機 workerd 量測 300 人次約 30～37ms，超過免費方案每次 10ms CPU，可能只寫入通知而漏送部分推播。改為轉送後不再隨人數增加，本機約 10～13ms（含模擬器本身的開銷，空執行約 3.5ms）。
-- **本機數字不等於正式環境**。啟用自動通知或第一次發布給全隊後，請到 Cloudflare 的 Worker Metrics 看 CPU 與 `exceededCpu`；若仍偶爾超過，先調低 `scheduleRecipientLimit`。
+- **本機數字不等於正式環境**。啟用排程通知或第一次發布給全隊後，請到 Cloudflare 的 Worker Metrics 看 CPU 與 `exceededCpu`；若仍偶爾超過，先調低 `scheduleRecipientLimit`。
 - 單一事件不拆批：收件人超過 300 時仍會一次處理完該事件。隊伍約 100 人，尚有餘裕。
 - 每日用量：全隊 100 人、一天 10 則通知約 1,000 次 Durable Object 請求，遠低於每日 100,000 次。
 
@@ -127,11 +127,11 @@ async function feeScheduledNotices(db, window) {
 | 通知 | 保留 | 判斷方式 |
 |---|---|---|
 | 使用者按「傳送測試通知」 | 7 天 | `type` 為 `push.test` |
-| 後台「自動通知」的測試模式 | 7 天 | `event_key` 以 `schedule.test:` 開頭 |
+| 後台「排程通知」的測試模式 | 7 天 | `event_key` 以 `schedule.test:` 開頭 |
 | 其餘全部通知 | 365 天 | 全部 |
 | 意見信箱 | 365 天 | `feedback_date` |
 
-- 沿用每 15 分鐘的 Cron，只在台灣時間 04:00 那一次執行，與自動通知是否啟用無關。
+- 沿用每 15 分鐘的 Cron，只在台灣時間 04:00 那一次執行，與排程通知是否啟用無關。
 - 其他業務需要期限時，由負責人決定天數，在清單加一筆並更新上表，例如 `{ days: 90, where: "type='dispatch.published'" }`。條件請用 `type` 或 `event_key`，不要用標題文字。
 
 ## 已接入
