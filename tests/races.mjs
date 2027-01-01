@@ -895,7 +895,7 @@ try {
   vm.runInContext(`session.savedProfiles = session.memberProfiles;
     session.memberProfiles = [
       { member_id:'thumb-1', serial_no:1, name:'合成縮圖', nickname:'縮圖', active:true, has_profile:true,
-        latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', line_contact_id:'synthetic-line', instagram_account:'synthetic.ig' },
+        latest_image_attachment_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', line_contact_id:'synthetic-line', instagram_account:'synthetic.ig', line_avatar:'https://profile.line-scdn.net/synthetic-avatar' },
       { member_id:'thumb-2', serial_no:2, name:'合成無圖', nickname:'無圖', active:true, has_profile:false,
         latest_image_attachment_id:null },
       { member_id:'thumb-3', serial_no:3, name:'合成文件', nickname:'文件', active:true, has_profile:true,
@@ -911,6 +911,30 @@ try {
   assert.equal((completeRow.match(/賽務資料已填齊/g) || []).length, 1, '已填齊只出現在摘要');
   assert.match(completeRow, /class="member-detail-actions">[\s\S]*data-action="edit-member"[\s\S]*data-member-contact-line[\s\S]*data-action="edit-member-profile"[\s\S]*IG：synthetic\.ig[\s\S]*class="member-thumb-link"/);
   assert.match(thumbResults, /class="member-gaps" data-done="false">還缺：/);
+  assert.match(completeRow, /class="member-list-avatar"[\s\S]*class="member-thumb member-list-avatar-image" src="https:\/\/profile.line-scdn.net\/synthetic-avatar"[\s\S]*#001 縮圖/);
+  const missingRow = thumbResults.split('data-admin-fold="member:thumb-2"')[1].split('</li>')[0];
+  assert.match(missingRow, /class="member-list-avatar"[^>]*><svg/);
+  assert.doesNotMatch(missingRow.split('</summary>')[0], /<img/);
+  assert.match(missingRow, /data-social-field="line_contact_id"[^>]*>＋ LINE<\/button>/);
+  assert.match(missingRow, /data-social-field="instagram_account"[^>]*>＋ IG<\/button>/);
+  assert.doesNotMatch(completeRow, /data-social-field=/);
+  vm.runInContext("session.account = {role:'admin', permissions:['dispatch']}", context);
+  assert.doesNotMatch(vm.runInContext("memberDetailActions({member_id:'m'}, true, false)", context), /data-social-field/);
+  assert.match(vm.runInContext("memberDetailActions({member_id:'m',line_contact_id:'existing'}, true, false)", context), /data-member-contact-line/);
+  vm.runInContext("session.account = {role:'super'}", context);
+  // 快捷入口使用原表單，展開社群區塊並聚焦點到的欄位。
+  const socialDetails = { open: false };
+  let focused = false, centered = false;
+  const socialInput = { closest: () => socialDetails, focus: () => { focused = true; }, scrollIntoView: options => { centered = options.block === 'center'; } };
+  const oldQuery = context.document.querySelector;
+  const editorStub = { innerHTML: '', querySelector: selector => selector === 'input[name="instagram_account"]' ? socialInput : null };
+  context.document.querySelector = selector => selector === '#member-editor' ? editorStub : oldQuery(selector);
+  await vm.runInContext("membersAdminClick('edit-member', 'thumb-2', {dataset:{socialField:'instagram_account'}})", context);
+  context.document.querySelector = oldQuery;
+  assert.equal(socialDetails.open, true);
+  assert.equal(focused, true);
+  assert.equal(centered, true);
+
   const readOnly = vm.runInContext("memberDetailActions({ member_id:'m', instagram_account:'synthetic.ig' }, false, false)", context);
   assert.match(readOnly, /data-action="view-member-profile"/);
   assert.doesNotMatch(readOnly, /data-action="edit-member"|data-action="edit-member-profile"|member-thumb-link|data-member-contact-line/);
@@ -1106,7 +1130,7 @@ try {
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'PATCH', { label: '不可修改', version: 1 });
   await request(aPath + '/fields/00000000-0000-0000-0000-000000000000', 403, officer, 'DELETE', { version: 1 });
   await request(aPath + '/officers', 403, officer, 'PUT', { account_ids: [] });
-  assert.deepEqual(Object.keys((await request(profilesPath, 200, officer)).members[0]).sort(), ['active', 'instagram_account', 'line_contact_id', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], '單場賽務只看得到基本清單');
+  assert.deepEqual(Object.keys((await request(profilesPath, 200, officer)).members[0]).sort(), ['active', 'instagram_account', 'line_avatar', 'line_contact_id', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], '單場賽務只看得到基本清單');
   await request(profilesPath + '/synthetic-member', 200, officer);
   await request(aPath, 403, officer, 'PATCH', { name: '不可修改', version: 1 });
   await request(path, 403, officer, 'POST', { name: '不可建立' });

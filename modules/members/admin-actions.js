@@ -76,9 +76,11 @@ async function membersAdminClick(action, id, button) {
       case 'new-member':
         editMember();
         break;
-      case 'edit-member':
-        editMember(session.memberProfiles.find(member => member.member_id === id));
+      case 'edit-member': {
+        const member = session.memberProfiles.find(item => item.member_id === id);
+        if (member && can('member_management', 'dispatch')) editMember(member, button.dataset.socialField);
         break;
+      }
       case 'member-line-copy': {
         const name = session.memberProfiles.find(item => item.member_id === id)?.line_name;
         if (!name) break;

@@ -87,9 +87,9 @@ async function memberLineUnbindApi(db, method, memberId, account) {
 // 基本清單給所有有效幹部，只供查看：編號、姓名、暱稱、啟用狀態、全隊都看得到的體重與槳側，以及聯絡用的 LINE ID、Instagram（阿水 2026/12/28）。
 // 賽務資料不隨清單下載，全體幹部都能開啟單一隊員查看（阿水 2026/12/26 決定）。
 // 其他欄位依權限加上：排船為體重、槳側；隊員管理再加註冊狀態；賽務再加賽務資料。
-// 登入帳號名稱、LINE 身分與認領連結僅超級管理員。
+// LINE 登入的頭像供幹部辨認隊員；登入帳號名稱、LINE 身分與認領連結仍僅超級管理員。
 const memberListFields = {
-  base: ['member_id', 'serial_no', 'name', 'nickname', 'active', 'weight', 'preference', 'line_contact_id', 'instagram_account'],
+  base: ['member_id', 'serial_no', 'name', 'nickname', 'active', 'weight', 'preference', 'line_contact_id', 'instagram_account', 'line_avatar'],
   dispatch: ['weight', 'preference', 'member_version', 'member_updated_at'],
   member_management: ['weight', 'preference', 'member_version', 'member_updated_at', 'registered'],
   race: ['weight', 'preference', 'member_version', 'member_updated_at', 'contact', 'emergency_contact_name', 'emergency_contact_phone', 'birthday', 'nationality', 'sex', 'has_national_id', 'has_address', 'notes', 'version', 'created_at', 'updated_at',
@@ -111,7 +111,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
       'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.nationality,p.sex,(p.national_id IS NOT NULL) AS has_national_id,(p.address IS NOT NULL) AS has_address,p.notes,' +
       'p.version,p.created_at,p.updated_at,' +
       'lb.bound_at AS line_bound_at,lb.display_name AS line_name,lb.picture_url AS line_picture,' +
-      'a.username AS account_username,a.role AS account_role,a.active AS account_active,l.line_name AS account_line_name,' +
+      'a.username AS account_username,a.role AS account_role,a.active AS account_active,l.line_name AS account_line_name,l.line_picture AS line_avatar,' +
       '(l.account_id IS NOT NULL) AS account_line_bound,c.expires_at AS claim_expires_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
       'LEFT JOIN line_bindings lb ON lb.member_id=m.id ' +
@@ -132,7 +132,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
       withAttachment.add(item.member_id);
       if (item.content_type.startsWith('image/') && !latestImage.has(item.member_id)) latestImage.set(item.member_id, item);
     }
-    return json({ members: rows.results.map(row => memberListView({ ...row, active: Boolean(row.active), registered: Boolean(row.account_username),
+    return json({ members: rows.results.map(row => memberListView({ ...row, line_avatar: lineAvatarUrl(row.line_avatar), active: Boolean(row.active), registered: Boolean(row.account_username),
       has_national_id: Boolean(row.has_national_id), has_address: Boolean(row.has_address), account_line_bound: Boolean(row.account_line_bound),
       has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
       latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,

@@ -25,9 +25,10 @@ const memberPreferences = [['',t('common.not_set')],['L',t('common.left')],['R',
 const memberPreferenceName = value => memberPreferences.find(([key]) => key === value)?.[1] ?? value;
 
 // 直接連到 LINE 官方加好友入口，點擊時同步複製 ID；個人 ID 不能推導出好友分享連結。
-function memberContactLinks(member) {
-  const line = member.line_contact_id ? `<a class="button subtle" href="https://line.me/R/nv/addFriends" target="_blank" rel="noopener noreferrer" data-member-contact-line data-id="${esc(member.member_id)}">${t('members.line_line_contact_id_copy', { line_contact_id: esc(member.line_contact_id) })}</a>` : '';
-  const instagram = member.instagram_account ? `<a class="button subtle" href="https://www.instagram.com/${encodeURIComponent(member.instagram_account)}/" target="_blank" rel="noopener noreferrer">IG${punct.colon}${esc(member.instagram_account)}</a>` : '';
+function memberContactLinks(member, manages = false) {
+  const addContact = (field, brand) => manages ? `<button class="subtle member-social-add" type="button" data-action="edit-member" data-id="${esc(member.member_id)}" data-social-field="${field}" aria-label="${t('members.add_social_account', { brand })}">＋ ${brand}</button>` : '';
+  const line = member.line_contact_id ? `<a class="button subtle" href="https://line.me/R/nv/addFriends" target="_blank" rel="noopener noreferrer" data-member-contact-line data-id="${esc(member.member_id)}">${t('members.line_line_contact_id_copy', { line_contact_id: esc(member.line_contact_id) })}</a>` : addContact('line_contact_id', 'LINE');
+  const instagram = member.instagram_account ? `<a class="button subtle" href="https://www.instagram.com/${encodeURIComponent(member.instagram_account)}/" target="_blank" rel="noopener noreferrer">IG${punct.colon}${esc(member.instagram_account)}</a>` : addContact('instagram_account', 'IG');
   return [line, instagram];
 }
 
@@ -106,13 +107,18 @@ function memberGaps(member, compact = false) {
   return `<span class="member-gaps" data-done="${!gaps.length}">${gaps.length ? compact ? t('members.missing_fields_count', { count: gaps.length }) : t('members.still_missing', { items: gaps.join(punct.list) }) : t('members.race_details_complete')}</span>`;
 }
 
-// 常用操作與社群連結依閱讀順序並排，缺少權限或社群資料時不保留空格。
+// 常用操作與社群連結依閱讀順序並排；只有可維護社群的幹部才有快速代填入口。
 function memberDetailActions(member, basic, race) {
-  const [line, instagram] = memberContactLinks(member);
+  const [line, instagram] = memberContactLinks(member, basic && can('member_management'));
   const edit = basic ? `<button class="subtle" type="button" data-action="edit-member" data-id="${esc(member.member_id)}">${t('members.edit_basic_details')}</button>` : '';
   const profile = race ? `<button class="subtle" type="button" data-action="edit-member-profile" data-id="${esc(member.member_id)}">${member.has_profile ? t('members.edit_race_details') : t('members.add_race_details')}</button>` : `<button class="subtle" type="button" data-action="view-member-profile" data-id="${esc(member.member_id)}">${t('members.view_race_details')}</button>`;
   const photo = member.latest_image_attachment_id ? `<a class="member-thumb-link" href="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" target="_blank" rel="noopener"><img class="member-thumb" src="/api/admin/member-profiles/${encodeURIComponent(member.member_id)}/attachments/${esc(member.latest_image_attachment_id)}?inline=1" alt="${t('members.preview_race_member_names_race_photo', { race_member_name: esc(raceMemberName(member)) })}" loading="lazy"></a>` : !race ? '' : `<span class="member-thumb-link member-thumb-placeholder" role="img" aria-label="${member.has_attachment ? t('members.race_photo_pdf_cant_previewed') : t('members.no_race_photo_yet')}">${member.has_attachment ? 'PDF' : t('members.no_photo')}</span>`;
   return `<div class="member-detail-actions">${edit}${line}${profile}${instagram}${photo}</div>`;
+}
+
+// 預設人像做為底層，LINE 圖床載入失敗時共用 member-thumb 的錯誤處理會留下預設人像。
+function memberListAvatar(member) {
+  return `<span class="member-list-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg>${member.line_avatar ? `<img class="member-thumb member-list-avatar-image" src="${esc(member.line_avatar)}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
 }
 
 function memberListResults() {
@@ -122,7 +128,7 @@ function memberListResults() {
   const { items, page, pages, total } = paginateMembers(filtered, session.memberListPage);
   session.memberListPage = page;
   return `<p>${t('members.count_member_total_matching_page_page', { count: session.memberProfiles.length, total, page, pages, member_list_page_size: memberListPageSize })}</p>
-${items.length ? `<ul class="admin-list admin-fold-list member-list">${items.map(member => `<li><details class="admin-fold-row" ${adminFoldAttrs('member:' + member.member_id)}><summary><strong>#${formatSerial(member.serial_no)} ${esc(raceMemberName(member))}</strong><span class="admin-fold-meta">${memberFacts(member)} ${memberGaps(member, true)}${race && !member.has_attachment ? ' · ' + t('members.no_photo') : ''} ${memberTagChips(member.member_id)}</span></summary><div class="admin-fold-body member-fold-body">${memberGaps(member)}
+${items.length ? `<ul class="admin-list admin-fold-list member-list">${items.map(member => `<li><details class="admin-fold-row" ${adminFoldAttrs('member:' + member.member_id)}><summary>${memberListAvatar(member)}<span class="member-list-summary"><strong>#${formatSerial(member.serial_no)} ${esc(raceMemberName(member))}</strong><span class="admin-fold-meta">${memberFacts(member)} ${memberGaps(member, true)}${race && !member.has_attachment ? ' · ' + t('members.no_photo') : ''} ${memberTagChips(member.member_id)}</span></span></summary><div class="admin-fold-body member-fold-body">${memberGaps(member)}
 ${memberDetailActions(member, basic, race)}</div></details></li>`).join('')}</ul>` : '<p>' + t('common.no_matching_members') + '</p>'}
 <div class="admin-actions"><button class="subtle" type="button" data-action="member-list-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('common.previous')}</button>
 <span>${t('common.page_page_pages', { page, pages })}</span>
@@ -153,11 +159,19 @@ ${can('member_management') ? adminFoldGroup('member-import', t('members.paste_me
 <section class="admin-card" id="member-profile-editor"></section>`;
 }
 
-function editMember(member = {}) {
+function editMember(member = {}, socialField = null) {
   const editor = document.querySelector('#member-editor');
   editor.innerHTML = `<section class="admin-card"><h2>${member.member_id ? esc(raceMemberName(member)) + ' · ' + t('members.edit_basic_details') : t('members.add_member')}</h2>${memberMasterForm(member)}${memberTagPanel(member)}</section>`;
-  editor.scrollIntoView({ block: 'start' });
-  editor.querySelector('input').focus({ preventScroll: true });
+  const field = can('member_management') && ['line_contact_id', 'instagram_account'].includes(socialField)
+    ? editor.querySelector(`input[name="${socialField}"]`) : null;
+  if (field) {
+    field.closest('details').open = true;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center' });
+  } else {
+    editor.scrollIntoView({ block: 'start' });
+    editor.querySelector('input').focus({ preventScroll: true });
+  }
 }
 
 function memberAttachmentList(attachments) {

@@ -46,7 +46,8 @@ const people = { owner: ['super', 1], plain: ['admin', 2], dispatch: ['admin', 3
 for (const [name, [role, n]] of Object.entries(people)) {
   db.prepare('INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,?,?,1,?,0,?)').run(uuid(n), 'user-' + name, '', role, hash, { member: 'm1', plain: 'm2' }[name] ?? null);
 }
-db.prepare("INSERT INTO account_line_logins(account_id,line_sub,line_name,linked_at) VALUES (?,'U-plain','合成 LINE','t')").run(uuid(2));
+const lineAvatar = 'https://profile.line-scdn.net/synthetic-avatar';
+db.prepare("INSERT INTO account_line_logins(account_id,line_sub,line_name,line_picture,linked_at) VALUES (?,'U-plain','合成 LINE',?,'t')").run(uuid(2), lineAvatar);
 db.prepare("INSERT INTO race_officers VALUES (?,?,'x','t')").run(uuid(70), uuid(8));
 
 const cookies = {};
@@ -170,10 +171,22 @@ for (const name of ['dispatch', 'member_management']) assert.doesNotMatch(await 
 for (const name of ['plain', 'officer', 'finance', 'administration', 'training', 'activity']) {
   const list = JSON.parse(await members(name)).members;
   assert.equal(list.length, row('SELECT count(*) n FROM dispatch_members').n, name);
-  for (const member of list) assert.deepEqual(Object.keys(member).sort(), ['active', 'instagram_account', 'line_contact_id', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], name);
+  for (const member of list) assert.deepEqual(Object.keys(member).sort(), ['active', 'instagram_account', 'line_avatar', 'line_contact_id', 'member_id', 'name', 'nickname', 'preference', 'serial_no', 'weight'], name);
 }
-assert.deepEqual(Object.keys(JSON.parse(await members('dispatch')).members[0]).sort(), ['active', 'instagram_account', 'line_contact_id', 'member_id', 'member_updated_at', 'member_version', 'name', 'nickname', 'preference', 'serial_no', 'weight']);
+assert.deepEqual(Object.keys(JSON.parse(await members('dispatch')).members[0]).sort(), ['active', 'instagram_account', 'line_avatar', 'line_contact_id', 'member_id', 'member_updated_at', 'member_version', 'name', 'nickname', 'preference', 'serial_no', 'weight']);
 for (const name of ['plain', 'finance', 'race', 'member_management']) assert.match(await members(name), new RegExp(secret.contact), name + '：LINE ID 全體幹部都看得到（阿水 2026/12/28）');
+// 只有 LINE 官方圖床頭像提供給幹部；其他登入資訊不在基本清單。
+for (const name of ['owner', 'plain', 'dispatch', 'finance', 'race', 'member_management']) {
+  const list = JSON.parse(await members(name)).members;
+  assert.equal(list.find(m=>m.member_id==='m2').line_avatar, lineAvatar, name);
+  assert.equal(list.find(m=>m.member_id==='m3').line_avatar, null, '未綁定沒有照片');
+  if (name !== 'owner') {
+    assert.doesNotMatch(JSON.stringify(list), /合成 LINE|U-plain|user-plain|account_line_name/);
+  }
+}
+db.prepare("UPDATE account_line_logins SET line_picture='https://example.invalid/synthetic' WHERE account_id=?").run(uuid(2));
+assert.equal(JSON.parse(await members('plain')).members.find(m=>m.member_id==='m2').line_avatar, null, '非 LINE 圖床不回傳');
+db.prepare('UPDATE account_line_logins SET line_picture=? WHERE account_id=?').run(lineAvatar, uuid(2));
 await call('member', '/api/admin/member-profiles', { status: 403 });
 assert.doesNotMatch(await members('race'), new RegExp(secret.national), '清單不含證號');
 assert.equal((await call('race', '/api/admin/member-profiles/m1')).data.national_id, secret.national);
