@@ -205,7 +205,7 @@ document.addEventListener('error', ({ target }) => {
     event.preventDefault();
     const choice = matchMedia(first.media).matches ? 'light' : 'dark';
     if (document.querySelector('.landing')) {
-      const picture = Object.assign(new Image(), { src: choice === 'dark' ? '/brand/landing-night.svg' : '/brand/landing.svg' });
+      const picture = Object.assign(new Image(), { src: choice === 'dark' ? '/brand/landing-night-2027.svg' : '/brand/landing-2027.svg' });
       await Promise.race([picture.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);
     }
     const apply = () => applyTheme(choice);

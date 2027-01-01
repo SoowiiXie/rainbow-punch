@@ -206,6 +206,7 @@ for (const role of ['admin', 'super']) {
   assert.match(await pageOf('rp_theme=dark'), /\/theme\?to=light&amp;/);
   assert.equal((await change('to=dark&next=/official')).headers.get('Location'), '/official');
   assert.equal((await worker.fetch(new Request('https://rainbow.test/brand/landing-night.svg'), env)).headers.get('Content-Type'), 'image/svg+xml');
+  assert.equal((await worker.fetch(new Request('https://rainbow.test/brand/landing-night-2027.svg'), env)).headers.get('Content-Type'), 'image/svg+xml');
   const { darkCss } = createRequire(import.meta.url)('../scripts/dark-css.cjs');
   const dark = await (await worker.fetch(new Request('https://rainbow.test/dark/site.css'), env)).text();
   assert.match(dark, /html:root\{color-scheme:dark/);
