@@ -244,13 +244,37 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
     mismatch: t('members.info_link_isnt_for_account_logged'),
     absent: t('members.not_on_list_for_race_in'),
   };
-  const raceList = races => races.length ? `<ul class="member-races">${races.map(race => `<li><strong>${esc(race.race_name)}</strong>${race.group_name ? `${punct.open}${esc(race.group_name)}${punct.close}` : ''}
-<p>${race.submitted ? t('common.submitted_to_organiser') : race.missing.length ? t('members.still_missing_missing', { missing: esc(race.missing.join(punct.list)) }) : t('members.all_details_complete')}</p></li>`).join('')}</ul>` : '<p>' + t('members.havent_been_selected_for_any_race') + '</p>';
+  let listedRaces = [];
+  const racePageSize = 10;
+  const racesIn = key => listedRaces.filter(race => Boolean(race.submitted) === (key === 'submitted')).sort((a, b) => key === 'pending' ? Number(Boolean(b.missing.length)) - Number(Boolean(a.missing.length)) : 0);
+  function racePage(key, requested = 1) {
+    const rows = racesIn(key);
+    const pages = Math.max(1, Math.ceil(rows.length / racePageSize));
+    const page = Math.min(pages, Math.max(1, requested));
+    const markup = rows.slice((page - 1) * racePageSize, page * racePageSize).map(race => `<li><strong>${esc(race.race_name)}</strong>${race.group_name ? `${punct.open}${esc(race.group_name)}${punct.close}` : ''}
+${race.submitted ? '' : `<p>${race.missing.length ? t('members.still_missing_missing', { missing: esc(race.missing.join(punct.list)) }) : t('members.all_details_complete')}</p>`}</li>`).join('');
+    return `<ul class="member-races">${markup}</ul>${pages > 1 ? `<div class="admin-actions member-page-controls"><button type="button" class="subtle" data-race-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${t('common.previous')}</button><span role="status">${t('common.page_page_pages', { page, pages })}</span><button type="button" class="subtle" data-race-page="${page + 1}" ${page === pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : ''}`;
+  }
+  function raceList(races, previous = {}) {
+    listedRaces = races;
+    return races.length ? ['pending', 'submitted'].map(key => {
+      const count = racesIn(key).length;
+      if (!count) return '';
+      const label = key === 'pending' ? t('races.not_submitted') : t('races.submitted_filter');
+      const open = previous[key]?.open ?? (key === 'pending' || !racesIn('pending').length);
+      const page = Math.min(Math.ceil(count / racePageSize), previous[key]?.page ?? 1);
+      return `<details class="member-optional race-list-group" data-race-group="${key}" data-page="${page}"${open ? ' open' : ''}><summary>${label}${punct.open}${count}${punct.close}</summary><div data-race-list-content>${racePage(key, page)}</div></details>`;
+    }).join('') : '<p>' + t('members.havent_been_selected_for_any_race') + '</p>';
+  }
   async function refreshRaces() {
     const kept = root.querySelector('[data-retention]');
     if (kept && !kept.contains(document.activeElement)) kept.innerHTML = retentionContent();
     const list = root.querySelector('[data-races]');
-    if (list) list.innerHTML = raceList((await api('/me/races')).races);
+    if (list) {
+      const { races } = await api('/me/races');
+      const previous = Object.fromEntries([...list.querySelectorAll('[data-race-group]')].map(group => [group.dataset.raceGroup, { open: group.open, page: Number(group.dataset.page) }]));
+      list.innerHTML = raceList(races, previous);
+    }
   }
 
   async function showRaces() {
@@ -269,7 +293,7 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
 ${formPart('contact', t('members.contact_details'), contactForm(me.member))}
 ${formPart('race', t('common.race_details'), raceForm(me.member))}
 ${part('files', t('members.race_files'), photoBody(), { status: partStatus('files'), open: !partState.files()[0] })}
-${part('retention', t('members.race_data_retention'), retentionBody())}${accountCard(account)}`;
+${part('retention', t('members.race_data_retention'), retentionBody())}`;
   }
 
   // ---- 忘記密碼：以 LINE 重新驗證 ----
@@ -412,6 +436,15 @@ ${privacy?.notice ? part('privacy', t('members.privacy_notice'), `<div data-priv
   });
 
   root.addEventListener('click', async event => {
+    const paging = event.target.closest('[data-race-page]');
+    if (paging) {
+      const group = paging.closest('[data-race-group]');
+      group.dataset.page = paging.dataset.racePage;
+      group.querySelector('[data-race-list-content]').innerHTML = racePage(group.dataset.raceGroup, Number(group.dataset.page));
+      group.querySelector('summary').focus({ preventScroll: true });
+      group.scrollIntoView({ block: 'start' });
+      return;
+    }
     const button = event.target.closest('[data-member-action]');
     if (!button) return;
     button.disabled = true;

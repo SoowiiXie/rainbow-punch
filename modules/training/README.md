@@ -162,7 +162,7 @@ await markAttendance(db, account, { date: '2027-01-09', memberId, status: 'no_sh
 - `markup()` 產生圓環、數字與組成；`seed(資料, mark)` 是載入時直接顯示，不跑動畫；`update(資料)` 在儲存成功後呼叫，約 0.6 秒滾動並短暫顯示差距，畫面上每一處一起變。
 - 連續更新以最後一次為準；載入前先取 `mark()`，較舊的載入結果不會蓋掉剛儲存的。儲存失敗時不呼叫 `update()`，數字不動。
 - 支援 `prefers-reduced-motion`；讀屏只唸最後結果。測試 `npm run test:live-rate-view`。
-- `/attendance` 上方是所選期間的 `live`，下方「正式出席紀錄」只列已完成練習的天數；兩種正式百分比留在後台「出席統計」。
+- `/attendance` 上方是所選期間的 `live`，下方「正式出席紀錄」只列已完成練習的天數；兩種正式百分比留在後台「出席統計」。本人歷史紀錄每頁 10 筆，切換期間從第一頁開始，統計仍涵蓋完整期間。
 
 前端不要自己計算。模擬阿海：起始 80%（8／10）→ 1/17 參加 81.8% → 1/23 參加 83.3% → 1/24 參加 84.6%；1/24 改不參加 76.9%。測試在 `tests/home-demo.mjs` 與 `tests/attendance-stats.mjs`。
 

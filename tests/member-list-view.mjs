@@ -156,3 +156,55 @@ const closedSheet = await calendarSheet('yes', false);
 assert.match(closedSheet, /class="training-chip" data-response="yes"/);
 assert.doesNotMatch(closedSheet, /data-calendar-response=/);
 console.log('通過：月曆意願可編輯、未填及唯讀三種狀態。');
+
+// 我的賽事：待補件優先、送件狀態分組且已送件可獨立翻頁，編輯區永遠可用。
+const raceView = rootView('race-group');
+raceView.root.dataset = { view: 'races' };
+const raceRows = [{ race_name: 'ready-race', missing: [], submitted: false }, { race_name: 'missing-race', missing: ['required-file'], submitted: false },
+  ...Array.from({ length: 12 }, (_, i) => ({ race_name: 'submitted-race-' + i, missing: [], submitted: true }))];
+run('members/client.js', { document: { querySelector: sel => sel === '#member-app' ? raceView.root : flash() }, location: { href: 'http://localhost/race-entry', pathname: '/race-entry', search: '' },
+  takeLineResult: () => null, safeReturnPath: x => x, FormData, raceCollects: { national_id: true, address: true, id_front: true, id_back: true }, nationalityCodes: ['TW'], nationalityName: x => x,
+  fetch: async path => response(path === '/api/session' ? { account: { memberId: 'synthetic', role: 'member' } } : path === '/api/me/races' ? { races: raceRows } : { member: { serial_no: 1, nickname: 'Synthetic', race_data: { pending: [] } } }) });
+await settle();
+assert.match(raceView.root.innerHTML, /data-race-group="pending" data-page="1" open>/);
+assert.match(raceView.root.innerHTML, /data-race-group="submitted" data-page="1">/);
+assert.ok(raceView.root.innerHTML.indexOf('missing-race') < raceView.root.innerHTML.indexOf('ready-race'));
+assert.match(raceView.root.innerHTML, /required-file/);
+assert.match(raceView.root.innerHTML, /data-part="files"[^>]*open/);
+assert.doesNotMatch(raceView.root.innerHTML, /submitted-race-10/);
+const pageTarget = () => ({ innerHTML: '' });
+const raceContent = pageTarget();
+const raceGroup = { dataset: { raceGroup: 'submitted', page: '1' }, querySelector: sel => sel === 'summary' ? { focus() {} } : raceContent, scrollIntoView() {} };
+await raceView.events.click({ target: { closest: sel => sel === '[data-race-page]' ? { dataset: { racePage: '2' }, closest: () => raceGroup } : null } });
+assert.match(raceContent.innerHTML, /submitted-race-10/); assert.match(raceContent.innerHTML, /submitted-race-11/);
+assert.doesNotMatch(raceContent.innerHTML, /missing-race/);
+
+// 本人出席紀錄：期間內完整統計不受分頁影響。
+const historyView = rootView('history');
+const historyRows = Array.from({ length: 12 }, (_, i) => ({ practice_date: '2027-01-' + String(12 - i).padStart(2, '0'), season_name: 'season', venue: 'venue-' + i, confirmed: true, status: 'present', expected: true }));
+const historyData = { stats: { season_rate: {}, expected_rate: {}, present: 12, expected: 12, no_show: 0, excused: 0 }, days: { pending: 0 }, history: historyRows, seasons: [{ id: 'synthetic', name: 'season' }], period: { season_ids: ['synthetic'] }, is_default: true, linked: true };
+const attendanceWindow = {};
+vm.runInNewContext(browserI18n() + readFileSync(new URL('../modules/training/stats-view.js', import.meta.url), 'utf8') + readFileSync(new URL('../modules/training/stats-client.js', import.meta.url), 'utf8'), {
+  document: { querySelectorAll: () => [] }, window: attendanceWindow, URLSearchParams, fetch: async () => response(historyData), rpLiveRate: { markup: () => '', mark() {}, seed() {} } });
+await attendanceWindow.rpAttendance.mount(historyView.root);
+assert.equal((historyView.root.innerHTML.match(/venue-/g) || []).length, 10);
+const historyContent = pageTarget(), historySection = { querySelector: s => s === 'h2' ? { focus() {} } : historyContent, scrollIntoView() {} };
+historyView.events.click({ target: { closest: () => ({ dataset: { historyPage: '2' }, closest: () => historySection }) } });
+assert.equal((historyContent.innerHTML.match(/venue-/g) || []).length, 2);
+assert.match(historyContent.innerHTML, /venue-10/);
+assert.match(historyContent.innerHTML, /venue-11/);
+
+// 划船路線：一天有多趟，跨頁仍能辨別開始時間，公里數與上傳區不受影響。
+const routeView = rootView('route-history');
+const routeRows = Array.from({ length: 12 }, (_, i) => ({ id: 'route-' + i, date: '2027-01-02', label: 'same-boat', started_at: new Date(Date.UTC(2027, 0, 2, i)).toISOString(), distance_m: 1000, duration_s: 1000 }));
+run('routes/client.js', { document: { querySelector: () => routeView.root }, location: { href: 'http://localhost/routes' },
+  fetch: async () => response({ season: null, own: { total_m: 12000 }, total: { distance_m: 12000 }, routes: routeRows }) });
+await settle();
+assert.equal((routeView.root.innerHTML.match(/class="routes-row"/g) || []).length, 10);
+assert.match(routeView.root.innerHTML, /same-boat 08:00/);
+assert.match(routeView.root.innerHTML, /data-file/);
+const routeContent = pageTarget(), routeSection = { querySelector: s => s === 'h2' ? { focus() {} } : routeContent, scrollIntoView() {} };
+routeView.events.click({ target: { closest: () => ({ dataset: { routePage: '2' }, closest: () => routeSection }) } });
+assert.equal((routeContent.innerHTML.match(/class="routes-row"/g) || []).length, 2);
+assert.match(routeContent.innerHTML, /id=route-10/); assert.match(routeContent.innerHTML, /same-boat 18:00/);
+console.log('通過：我的賽事缺件優先及分組分頁、本人出席紀錄及划船路線分頁。');

@@ -11,7 +11,7 @@
 .routes-upload{display:grid;justify-items:start;gap:.5rem;margin-block:1.3rem 1.8rem}.routes-upload label{position:relative;min-height:50px;padding-inline:1.6rem;overflow:hidden;cursor:pointer}
 .routes-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.routes-upload label:focus-within{outline:3px solid #0055c7;outline-offset:2px}
 .routes-upload details{width:100%}.routes-upload summary{min-height:44px;display:inline-flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
-.routes-day{margin-bottom:1.4rem}.routes-day h2{margin:0 0 .3rem;font-size:1.05rem}
+.routes-day{margin-bottom:1.4rem}.routes-day h3{margin:0 0 .3rem;font-size:1.05rem}
 .routes-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.1rem 1rem;padding:.8rem 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}.routes-row:last-child{border-bottom:1px solid var(--line)}
 .routes-row strong{overflow-wrap:anywhere}.routes-row span{font-weight:800;font-variant-numeric:tabular-nums}.routes-row small{grid-column:1/-1;color:var(--muted);font-size:.92rem}.routes-row:hover strong{text-decoration:underline}
 .routes-none{color:var(--muted)}

@@ -65,10 +65,27 @@ ${dot(points.at(-1), 'routes-end')}${dot(points[0], 'routes-start')}<path class=
     // 同一艘船同一天有兩趟時，加上開始時間區分。
     const again = route => days.get(route.date).filter(item => item.label === route.label).length > 1 && route.started_at;
     const row = route => `<a class="routes-row" href="/routes?id=${encodeURIComponent(route.id)}"><strong>${esc(route.label)}${again(route) ? ` ${startAt(route)}` : ''}</strong><span>${t('routes.km', { km: km(route.distance_m) })}</span><small>${clock(route.duration_s)}${route.best_500_s ? punct.pipe + t('routes.best_500_time', { time: clock(route.best_500_s) }) : ''}</small></a>`;
+    // 以路線筆數分頁；同日多趟仍保留日期與開始時間。
+    const pageSize = 10;
+    const pages = Math.max(1, Math.ceil(routes.length / pageSize));
+    function routePage(requested = 1) {
+      const page = Math.min(pages, Math.max(1, requested));
+      const pageDays = new Map();
+      for (const route of routes.slice((page - 1) * pageSize, page * pageSize)) pageDays.set(route.date, [...pageDays.get(route.date) ?? [], route]);
+      return [...pageDays].map(([date, items]) => `<section class="routes-day"><h3>${i18nDate(date)}</h3>${items.map(row).join('')}</section>`).join('') + (pages > 1 ? `<div class="admin-actions member-page-controls"><button type="button" class="subtle" data-route-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${t('common.previous')}</button><span role="status">${t('common.page_page_pages', { page, pages })}</span><button type="button" class="subtle" data-route-page="${page + 1}" ${page === pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : '');
+    }
     root.innerHTML = `${back('/home', t('common.back_member_home'))}<h1>${t('routes.title')}</h1>
 <section class="routes-season"><svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 96C70 96 60 40 140 44s70 62 140 50 60-70 140-66"/></svg>${own ? figures(mine) + (own.total_m ? '' : `<small>${t('routes.own_hint')}</small>`) : ''}${figures(team, own ? 'routes-team' : '')}<small>${t('routes.season_note')}</small></section>
 ${uploadBox()}
-${routes.length ? [...days].map(([date, items]) => `<section class="routes-day"><h2>${i18nDate(date)}</h2>${items.map(row).join('')}</section>`).join('') : `<p class="routes-none">${t('routes.none')}</p>`}`;
+${routes.length ? `<section data-route-history><h2 tabindex="-1">${t('routes.history')}${punct.open}${routes.length}${punct.close}</h2><div data-route-list>${routePage()}</div></section>` : `<p class="routes-none">${t('routes.none')}</p>`}`;
+    root.addEventListener('click', event => {
+      const paging = event.target.closest('[data-route-page]');
+      if (!paging) return;
+      const section = paging.closest('[data-route-history]');
+      section.querySelector('[data-route-list]').innerHTML = routePage(Number(paging.dataset.routePage));
+      section.querySelector('h2').focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    });
   }
 
   // ---- 上傳：選檔 → 修剪與預覽 → 送出。送出前都留在這支手機 ----
