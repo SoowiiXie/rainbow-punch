@@ -82,3 +82,77 @@ assert.equal(feeGroups.paid.open,false); assert.equal(feesIn(feeGroups.paid).len
 feeGroups.paid.children[2].children[2].events.click();
 assert.deepEqual(feesIn(feeGroups.paid), ['paid-10','paid-11']); assert.deepEqual(feesIn(feeGroups.due), ['due','partial']);
 console.log('通過：隊員練習意願草稿及批次操作、活動狀態與歷史分頁、繳費分組與獨立分頁。');
+
+// 公告：目前及歷史各自分頁，搜尋也包含未展開的歷史公告。
+const noticeElements = new Map();
+const noticeElement = key => {
+  if (!noticeElements.has(key)) noticeElements.set(key, { value: '', textContent: '', innerHTML: '', focus() {} });
+  return noticeElements.get(key);
+};
+const noticeHandlers = {};
+const noticeRoot = { innerHTML: '', querySelector: noticeElement, querySelectorAll: () => [], addEventListener: (event, handler) => { noticeHandlers[event] = handler; } };
+const makeNotice = (title, ended = false) => ({ title, ended, category: 'test', publish_date: '2027-01-01' });
+const noticeRows = [makeNotice('current-1'), ...Array.from({ length: 12 }, (_, i) => makeNotice('old-' + i, true))];
+let selectedNotice;
+const noticeWindow = { rpNotices: { esc: x => String(x), terms: q => q ? [q] : [], matches: (item, words) => words.every(word => item.title.includes(word)), mark: x => x, excerpt: () => '<span>excerpt</span>', tags: () => '', open: (_, item) => { selectedNotice = item; }, load: async () => noticeRows }, rpTranslation: { title: item => item.title } };
+run('notices/client.js', { document: { querySelector: () => noticeRoot }, window: noticeWindow });
+await settle();
+const notices = noticeElement('[data-groups]');
+assert.match(notices.innerHTML, /data-notice-group="current" open>/);
+assert.match(notices.innerHTML, /data-notice-group="ended">/);
+assert.equal((notices.innerHTML.match(/<li>/g) || []).length, 11);
+const noticePage = { innerHTML: '' };
+const noticeGroup = { dataset: { noticeGroup: 'ended' }, querySelector: s => s === 'summary' ? { focus() {} } : noticePage, scrollIntoView() {} };
+noticeHandlers.click({ target: { closest: s => s === '[data-notice-page]' ? { dataset: { noticePage: '2' }, closest: () => noticeGroup } : null } });
+assert.equal((noticePage.innerHTML.match(/<li>/g) || []).length, 2);
+assert.match(noticePage.innerHTML, /old-11/); assert.match(notices.innerHTML, /current-1/);
+noticeElement('[data-search]').value = 'old-11';
+noticeHandlers.input({ target: { matches: () => true } });
+assert.match(notices.innerHTML, /data-notice-group="ended" open>/);
+assert.match(notices.innerHTML, /old-11/); assert.doesNotMatch(notices.innerHTML, /current-1/);
+noticeHandlers.click({ target: { closest: s => s === '[data-notice]' ? { dataset: { notice: '0' } } : null } });
+assert.equal(selectedNotice.title, 'old-11');
+
+// 船次：取消不優先、選擇船次不重新查 API、切換歷史仍使用原有時間範圍。
+const boatView = rootView('unused');
+boatView.root.contains = () => true;
+const boatWindow = {};
+const date = days => new Date(Date.now() + 8 * 3600000 + days * 86400000).toISOString().slice(0, 10);
+const makeBoat = (id, days, status = 'published') => ({ id, name: id, date: date(days), starts: '08:00', ends: '09:30', venue: 'test', status, roles: [], seats: [], rows: 0, weights: { left: 0, right: 0, total: 0, difference: 0, missing: 0 } });
+const boatRequests = [];
+run('dispatch/member-boats.js', { document: { querySelectorAll: () => [], addEventListener() {} }, window: boatWindow, practiceVenueLabel: x => x,
+  fetch: async path => { boatRequests.push(path); return response({ boats: boatRequests.length === 1 ? [makeBoat('cancelled', 0, 'cancelled'), makeBoat('next-boat', 1), makeBoat('later-boat', 2)] : [makeBoat('past-boat', -1)] }); } });
+await boatWindow.rpBoats.mount(boatView.root);
+assert.match(boatView.root.innerHTML, /data-boats-period="upcoming" aria-pressed="true"/);
+assert.match(boatView.root.innerHTML, /<h2>next-boat<\/h2>/);
+boatView.events.change({ target: { matches: () => true, value: '2' } });
+assert.match(boatView.root.innerHTML, /<h2>later-boat<\/h2>/); assert.equal(boatRequests.length, 1);
+boatView.events.click({ target: { closest: () => ({ dataset: { boatsPeriod: 'past' } }) } });
+await settle();
+assert.match(boatView.root.innerHTML, /data-boats-period="past" aria-pressed="true"/);
+assert.match(boatView.root.innerHTML, /<h2>past-boat<\/h2>/);
+assert.match(boatRequests[1], new RegExp('to=' + date(-1) + '$'));
+console.log('通過：公告搜尋、獨立歷史分頁與正確開啟公告；船次切換期間與選擇。');
+
+// 月曆：可操作且已回答的狀態由選取按鈕表示；未填及唯讀仍顯示文字狀態。
+async function calendarSheet(answer, canEdit) {
+  const calendarWindow = {};
+  const view = { innerHTML: '' };
+  const dialog = { innerHTML: '', open: false, addEventListener() {}, showModal() { this.open = true; } };
+  const root = { children: [view, dialog], addEventListener() {} };
+  const day = date(1);
+  const entry = { key: 'practice:test', date: day, endDate: day, source: 'practice', status: 'open', allDay: true, title: 'practice', canEdit,
+    intention: { response: answer, state: canEdit ? 'open' : 'expired', note: '', closes_at: '2027-01-02T04:00:00Z' } };
+  run('calendar/component.js', { document: { querySelectorAll: () => [], addEventListener() {} }, window: calendarWindow,
+    rpLiveRate: { ensure() {}, markup: () => '' }, calendarLinks: () => '', fetch: async () => response({ member: { active: true, linked: true }, entries: [entry] }) });
+  await calendarWindow.rpCalendar.mount(root, { date: day });
+  return dialog.innerHTML;
+}
+const answeredSheet = await calendarSheet('yes', true);
+assert.match(answeredSheet, /data-calendar-response="yes"[^>]*aria-pressed="true"/);
+assert.doesNotMatch(answeredSheet, /class="training-chip"/);
+assert.match(await calendarSheet(null, true), /class="training-chip" data-response="none"/);
+const closedSheet = await calendarSheet('yes', false);
+assert.match(closedSheet, /class="training-chip" data-response="yes"/);
+assert.doesNotMatch(closedSheet, /data-calendar-response=/);
+console.log('通過：月曆意願可編輯、未填及唯讀三種狀態。');

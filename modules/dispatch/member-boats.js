@@ -41,7 +41,7 @@ ${boat.seats.some(item => item.other) ? `<p class="boat-legend"><span class="sea
   }
 
   function mount(root, { date = null, days = 100, history = true, compact = false } = {}) {
-    const wanted = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && !Number.isNaN(Date.parse(date)) ? date : null;
+    let wanted = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && !Number.isNaN(Date.parse(date)) ? date : null;
     let past = Boolean(wanted && wanted < today());
     let boats = null;
     let selected = 0;
@@ -73,12 +73,19 @@ ${boat.seats.some(item => item.other) ? `<p class="boat-legend"><span class="sea
         return;
       }
       const missing = wanted && !boats.some(boat => boat.date === wanted);
-      const tabs = boats.length > 1 ? `<div class="boat-tabs" role="group" aria-label="${t('dispatch.choose_boat')}">${boats.map((boat, index) => `<button type="button" class="subtle" data-boats-open="${index}" aria-pressed="${index === selected}"><strong>${dateLabel(boat.date)} ${boat.starts}</strong><span>${esc(boat.name)}${boat.status === 'cancelled' ? t('common.cancelled_2') : ''}</span></button>`).join('')}</div>` : '';
-      root.innerHTML = `${missing ? `<p>${t('dispatch.no_published_boats_for_on_wanted', { wanted: dateLabel(wanted) })}</p>` : ''}${tabs}
-${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected], compact)}</article>` : `<section class="admin-card"><p>${past ? t('dispatch.no_boats_for_in_last_100') : days < 30 ? t('dispatch.no_published_boats_for_in_next', { days }) : t('dispatch.no_published_boats_for_right_now')}</p>${linked ? '' : '<p>' + t('common.link_member_record_first') + '</p>'}</section>`}
-${history ? `<div class="admin-actions"><button type="button" class="subtle" data-boats-past>${past ? t('dispatch.back_upcoming_boats') : t('dispatch.see_past_boats')}</button></div>` : ''}`;
+      const periods = history ? `<div class="boat-period" role="group" aria-label="${t('dispatch.choose_boat')}"><button type="button" class="subtle" data-boats-period="upcoming" aria-pressed="${!past}">${t('dispatch.back_upcoming_boats')}</button><button type="button" class="subtle" data-boats-period="past" aria-pressed="${past}">${t('dispatch.see_past_boats')}</button></div>` : '';
+      const selector = boats.length > 1 && history ? `<label class="boat-picker">${t('dispatch.choose_boat')}<select data-boats-select>${boats.map((boat, index) => `<option value="${index}"${index === selected ? ' selected' : ''}>${esc(dateLabel(boat.date))} ${esc(boat.starts)} · ${esc(boat.name)}${boat.status === 'cancelled' ? t('common.cancelled_2') : ''}</option>`).join('')}</select></label>` : '';
+      const tabs = boats.length > 1 && !history ? `<div class="boat-tabs" role="group" aria-label="${t('dispatch.choose_boat')}">${boats.map((boat, index) => `<button type="button" class="subtle" data-boats-open="${index}" aria-pressed="${index === selected}"><strong>${dateLabel(boat.date)} ${boat.starts}</strong><span>${esc(boat.name)}${boat.status === 'cancelled' ? t('common.cancelled_2') : ''}</span></button>`).join('')}</div>` : '';
+      root.innerHTML = `${periods}${selector}${missing ? `<p>${t('dispatch.no_published_boats_for_on_wanted', { wanted: dateLabel(wanted) })}</p>` : ''}${tabs}
+${boats.length ? `<article class="admin-card my-boat" aria-live="polite">${detail(boats[selected], compact)}</article>` : `<section class="admin-card"><p>${past ? t('dispatch.no_boats_for_in_last_100') : days < 30 ? t('dispatch.no_published_boats_for_in_next', { days }) : t('dispatch.no_published_boats_for_right_now')}</p>${linked ? '' : '<p>' + t('common.link_member_record_first') + '</p>'}</section>`}`;
     }
 
+    root.addEventListener('change', event => {
+      if (!event.target.matches('[data-boats-select]')) return;
+      selected = Number(event.target.value);
+      render();
+      root.querySelector('[data-boats-select]')?.focus({ preventScroll: true });
+    });
     root.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button || !root.contains(button)) return;
@@ -86,7 +93,12 @@ ${history ? `<div class="admin-actions"><button type="button" class="subtle" dat
         selected = Number(button.dataset.boatsOpen);
         render();
         root.querySelector(`[data-boats-open="${selected}"]`)?.focus({ preventScroll: true });
-      } else if (button.dataset.boatsPast !== undefined) { past = !past; boats = null; button.disabled = true; void refresh(); }
+      } else if (button.dataset.boatsPeriod !== undefined) {
+        const nextPast = button.dataset.boatsPeriod === 'past';
+        if (nextPast === past) return;
+        past = nextPast; wanted = null; boats = null; button.disabled = true;
+        void refresh().then(() => root.querySelector('[data-boats-period][aria-pressed="true"]')?.focus({ preventScroll: true }));
+      }
       else if (button.dataset.boatsReload !== undefined) void refresh();
     });
     // 從其他視窗回來時取得最新公布內容。

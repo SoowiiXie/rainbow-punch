@@ -371,7 +371,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 .calendar-chip:is([data-tone="activity"],[data-tone="race"],[data-tone="boat"]){background:none}.calendar-chip[data-tone="activity"]{--bar:#2b7d57;--text:#1b513b}.calendar-chip[data-tone="race"]{--bar:#7446a8;--text:#4b2577}.calendar-chip[data-tone="boat"]{--bar:#102c49;--text:#102c49}
 .calendar-chip[data-cancelled]{--bar:#8a8f98;--text:#565c66;text-decoration:line-through}.calendar-long{display:none}.calendar-more{font-size:.74rem;text-align:center}
 @media(max-width:345px){.calendar-day .calendar-chip{padding-left:.1rem;border-left-width:2px;font-size:.7rem;letter-spacing:-.04em}}
-.calendar-legend{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .5rem;margin:.9rem 0 0;font-size:.85rem}.calendar-legend .calendar-chip{padding-right:.4rem}
+.calendar-legend{display:grid;gap:.35rem;margin:.9rem 0 0;font-size:.85rem}.calendar-legend>div{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .4rem}.calendar-legend .calendar-chip{padding-right:.4rem}
 @media(min-width:760px){.calendar-page{max-width:62rem}.calendar-day{min-height:5.6rem;padding:.3rem}.calendar-short{display:none}.calendar-long{display:block;overflow:hidden;text-overflow:ellipsis}}
 /* 小視窗：月曆點日期、首頁看公告共用；手機與電腦都置中 */
 .sheet{width:min(26rem,calc(100vw - 1.5rem));max-height:min(85vh,85dvh);padding:0 1.1rem 1.2rem;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:1rem;background:#fff;color:var(--ink);box-shadow:0 1rem 3rem #0d1c2e59}.sheet::backdrop{background:#0d1c2eb3}
@@ -388,6 +388,7 @@ body:not(.central-page) .dispatch-hero .kicker{color:#005fa7}
 /* 本人船次：左右對稱座位表 */
 .my-boat{max-width:44rem}.my-boat h2{font-size:clamp(1.5rem,5vw,2rem);letter-spacing:0;margin-bottom:.4rem}.boat-when{font-size:1.05rem}
 .boat-mine{padding:.6rem .8rem;background:#fff0c2;border-left:4px solid #d19a1c;font-size:1.05rem}.boat-cancelled{padding:.7rem .8rem;background:#fde4df;border-left:4px solid #b23a2e}
+.boat-period{display:flex;gap:.5rem;margin-bottom:.6rem}.boat-period button{flex:1;min-width:0;overflow-wrap:anywhere}.boat-period [aria-pressed="true"]{background:var(--navy);color:#fff}.boat-picker{display:grid;gap:.25rem;margin-bottom:.7rem;font-weight:650}.boat-picker select{width:100%;min-width:0}
 .boat-tabs{display:flex;gap:.5rem;overflow-x:auto;padding:.2rem .1rem .6rem;margin-bottom:.4rem}.boat-tabs button{flex:none;flex-direction:column;align-items:flex-start;gap:.1rem;text-align:left}.boat-tabs button span{font-weight:500;font-size:.88rem}.boat-tabs [aria-pressed="true"]{background:var(--navy);color:#fff}
 .boat-staff,.boat-weights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.7rem 0}.boat-staff div,.boat-weights div{padding:.5rem .7rem;border-radius:.4rem;background:#eef1f4;overflow-wrap:anywhere}.boat-staff dt,.boat-weights dt{font-size:.82rem;color:var(--muted)}.boat-staff dd,.boat-weights dd{margin:0;font-weight:800}.boat-staff small{font-weight:500}.boat-staff [data-mine]{background:#fff0c2;outline:2px solid #d19a1c}
 /* 兩側各一整片色塊（左橘、右紫），文字往中間靠；色塊只是裝飾，左右由表頭與位置表示 */
