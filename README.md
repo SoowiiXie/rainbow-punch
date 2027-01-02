@@ -6,7 +6,7 @@
 
 台灣性別友善龍舟隊「彩虹重擊」的隊務管理網站。
 
-**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.5.2（包含 3.5.2）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
+**作者：[阿水](https://github.com/SoowiiXie)**。1.0 到 3.5.3（包含 3.5.3）都由阿水獨立完成，搭配多個 AI 協作。**GPT** 主導 1.0 架構，並規劃 2.0 與 3.0。
 
 ![三個手機畫面：隊員首頁、船次與左右重量、連接 AI 頁（繁中介面）](docs/images/readme-screens-zh-TW-dark.webp)
 
@@ -14,11 +14,11 @@
 
 **這是什麼**：一百多人的龍舟隊，由志工幹部管理。誰會來練習、誰坐哪裡、誰報名、誰繳費，以前靠試算表和群組訊息追；現在隊員用手機完成自己的事，幹部在同一個地方看。隊員以男同志、女同志為主，歡迎不同性別與性傾向的夥伴。
 
-**目前版本**：3.5.2，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
+**目前版本**：3.5.3，網站裡仍以合成資料為主，預計 2027 年 1 月公測。
 
 ### 從哪裡進去
 
-- **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.5.2，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
+- **[正式網站](https://rainbow-punch.e64009117.workers.dev)**：3.5.3，隊員與幹部用。要有註冊連結才能註冊，請向隊長或幹部索取。
 - **[3.2 公開展示／UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)**：目前展示 3.2 主線功能的獨立合成資料站，可用隊員體驗帳號 `uatmember`／`RainbowUAT2027` 登入體驗隊員介面及正常隊員功能（共用登入密碼不可變更）。無公開幹部帳號，請勿輸入真實資料。
 - **[1.0 歷史展示站](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/campaign)**：任何人都能試，但這是舊的 1.0。展示帳號寫在登入頁；資料是合成的，所有訪客共用，請勿填寫真實資料。
 - **原始碼**：這個 Repository 就是最新版，舊版在 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases)。
@@ -39,18 +39,13 @@
 
 ### 版本與 AI 分工
 
-**1.0 到 3.5.2（包含 3.5.2）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
+**1.0 到 3.5.3（包含 3.5.3）都由阿水獨立完成**，方向與最後決定都由阿水負責。各版本搭配的 AI：
 
 - **[1.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v1.0.0)**（2026/12/22）：排船、賽事報名、繳費與 LINE Bot。**GPT 主導架構、排船與財務**，Muse 主導賽事與隊員登錄，Claude 負責 LINE Bot，Antigravity、Gemini、GitHub Copilot 參與。
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)**（2026/12/24）：重建帳號與權限，新增訓練、活動、行事曆、自動應收、支援五種語言的介面與自動翻譯。**GPT 規劃**、Claude 開發。
 - **[2.1～2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)**（2026/12/25～27）：隊內小工具、開始可連接 AI。Claude、GPT、Muse、Grok、Copilot 協作。
 - **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)**（2026/12/27）：幹部可以用自己的 AI 操作隊務。**GPT 規劃**、Claude 開發，由 GPT 先前做的 ChatGPT 私人 MCP 改造而來。
-- **[3.1～3.3.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.3.1)**（2026/12/28～31）：手機排船、隊員標籤、深色模式、擴充 23 項 AI 工具的查詢能力與職權指南；早餐依碼頭篩選、全隊及個人里程、公告與活動預設翻譯及常用碼頭多語顯示，並建立 3.X 公開展示／隔離 UAT；新增迷阿論命與 Ginder 自願合盤、友好店家及行政 AI 管理，改善配對通知及深色模式切換；3.3.1 更新中文版 README 的實際繁中介面截圖。Claude、GPT 協作。
-- **[3.4](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.4.0)**（2026/12/31）：活動封面可透過 AI 上傳、活動清單分組收合、README 五語截圖；三家 AI（Claude、GPT、Muse）共同研究並建立前端預覽與截圖共用工具。
-- **[3.4.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.4.1)**（2026/12/31）：後台清單 UI 精簡（公告、帳號、賽事、隊員、繳費、訓練、排船、幹部首頁）、公告獨立分頁、操作紀錄篩選（多選＋排除本人）。GPT 協作。
-- **[3.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.5.0)**（2027/01/02）：MCP 1.5.0（維持 23 項工具）新增智慧排船試算、訓練準備檢查，完善公布快照、活動／賽務、標籤及批次回報；改善前後台分頁、功能選單、返回導覽、通知與推播體驗，以及元旦視覺與頁面圖示。GPT、Claude 協作。
-- **[3.5.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.5.1)**（2027/01/02）：歐噴槳群組與批次點名、撤銷臨時遞補、超管群組及合格操作者查詢；移除舊 Bot 綁定、賽事自訂欄位、個人限時補件及冗餘設定欄位，統一 MCP 2.0.0（23 項工具）與 OAuth 驗權。48 組測試及正式唯讀驗收通過。GPT 協作。阿水獨立開發階段的最後一版。
-- **[3.5.2](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.5.2)**（2027/01/02）：補強資訊組開發護欄與協作入口，新增 CONTRIBUTING.md、原始碼登記完整性檢查、API／MCP 契約差異檢查與 migration 相容性檢查，規範轉成 CI 自動驗證。GPT、Muse 協作。
+- **[3.1～3.5.3](https://github.com/SoowiiXie/rainbow-punch/releases)**（2026/12/28～2027/01/02）：擴充五語隊務、手機排船、隊員標籤、活動與繳費、里程及隊內小工具；新增智慧排船、LINE 群組與批次點名、MCP 2.0.0（23 項工具），建立公開展示及隔離 UAT，清理舊架構與資料結構，完善自動化測試、CI 開發護欄及協作規範。Claude、GPT、Muse 協作。
 
 ### 資訊組分工
 
@@ -106,7 +101,7 @@ npm run build && npm test
 
 The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
-**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.5.2 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
+**Created by [Soowii](https://github.com/SoowiiXie)**, who built every version from 1.0 through 3.5.3 alone, working with several AI tools. **ChatGPT (GPT)** led the 1.0 architecture and planned 2.0 and 3.0.
 
 ![Three phone screens in English: a member's overview, a boat lineup with left and right weights, and the page for connecting an AI assistant](docs/images/readme-screens.webp)
 
@@ -116,11 +111,11 @@ The team management web app for an LGBTQ+ inclusive dragon boat team in Taiwan.
 
 **The app.** Members handle their own part on their phones, and volunteer officers see everything in one place. Officers can also connect their own AI assistant and run team tasks by chatting.
 
-**Status.** Version 3.5.2; the live site still runs mostly on synthetic data. The team beta is planned for January 2027.
+**Status.** Version 3.5.3; the live site still runs mostly on synthetic data. The team beta is planned for January 2027.
 
 ### Try it
 
-- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.5.2, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
+- **[Live site](https://rainbow-punch.e64009117.workers.dev)** – version 3.5.3, in five languages (the four besides Traditional Chinese have not been fully checked by native speakers). Accounts are by invitation, for team members only; visitors can see just the front page and the river camera.
 - **[3.2 public demo / UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)** – independent demo of version 3.2 with synthetic data. Sign in as `uatmember` / `RainbowUAT2027` to try the member area and its features (the shared login password cannot be changed). No public staff account; do not enter real information.
 - **[Historical 1.0 demo](https://rainbow-punch-1-0.shapedfrond3.chatgpt.site/campaign)** – open to anyone. This is the older version 1.0, in Traditional Chinese only. Demo accounts are shown on the sign-in page. All visitors share the same synthetic data, so please don't enter real information.
 - **Source code** – this repository is the current version. Earlier ones are under [Releases](https://github.com/SoowiiXie/rainbow-punch/releases).
@@ -151,12 +146,7 @@ Soowii set the direction and made the final decisions. The AI tools' roles by ve
 - **[2.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.0.0)** (Dec 24, 2026) – rebuilt accounts and permissions; added practice, events, calendar and five languages. **GPT planned it** with Soowii; Claude developed it.
 - **[2.1 to 2.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v2.5.0)** (Dec 25–27, 2026) – social features, rowing routes and the first AI connections. Claude, GPT, Muse, Grok and Copilot contributed.
 - **[3.0](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.0.0)** (Dec 27, 2026) – officers can run team tasks through their own AI. **GPT planned it** with Soowii; Claude developed it, building on the private ChatGPT connector that GPT had made earlier.
-- **[3.1–3.3.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.3.1)** (Dec 28–31, 2026) – easier mobile lineups, member tags, dark mode, expanded queries across 23 AI tools and role-based guidance, breakfast filtering by pier, team and personal rowing mileage, default announcement and event translation, multilingual pier labels, and the isolated public 3.X demo/UAT; added Astro Readings and opt-in Ginder compatibility, friendly shops with administrative AI management, clearer matching notifications, and improved dark-mode switching; 3.3.1 updates the Chinese README with screenshots of the Traditional Chinese interface. Claude and GPT contributed.
-- **[3.4](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.4.0)** (Dec 31, 2026) – event covers can be uploaded through an AI assistant, the event list groups and collapses by status, and the README gained screenshots in all five languages; Claude, GPT and Muse jointly researched and built shared front-end preview and screenshot tooling.
-- **[3.4.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.4.1)** (Dec 31, 2026) – streamlined staff list interfaces (announcements, accounts, races, members, payments, training, lineups and the staff home page), a dedicated announcements tab, and audit-log filters with multi-select and exclude-self. GPT contributed.
-- **[3.5](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.5.0)** (Jan 2, 2027) – MCP 1.5.0 retains 23 tools and adds lineup planning and practice readiness checks, with improved published snapshots, event and race queries, member-tag filters and batch results; refined member and staff pagination, navigation, notifications and push experience, plus New Year visuals and page icons. GPT and Claude contributed.
-- **[3.5.1](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.5.1)** (Jan 2, 2027) – LINE group and batch attendance, temporary substitute undo, super-admin group controls and eligible operator queries; removed legacy bot binding, race custom fields, individual entry extensions and redundant settings/columns. Unified MCP 2.0.0 (23 tools) and OAuth authorization. All 48 test suites and production read-only checks passed. GPT assisted. The final solo-development release by Soowii.
-- **[3.5.2](https://github.com/SoowiiXie/rainbow-punch/releases/tag/v3.5.2)** (Jan 2, 2027) – Strengthened development guardrails and collaboration entry points: CONTRIBUTING.md, source-manifest integrity checks, API/MCP contract diff checks, and migration compatibility checks enforced in CI. GPT and Muse assisted.
+- **[3.1–3.5.3](https://github.com/SoowiiXie/rainbow-punch/releases)** (Dec 28, 2026–Jan 2, 2027) – expanded multilingual team operations, mobile lineups, member tags, events, payments, mileage and team utilities; added lineup planning, LINE group and batch attendance, and MCP 2.0.0 (23 tools). Established the public demo and isolated UAT, retired legacy architecture and data structures, and strengthened automated tests, CI guardrails and collaboration guidelines. Claude, GPT and Muse contributed.
 
 ### Who maintains it
 

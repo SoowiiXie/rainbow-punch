@@ -17,10 +17,10 @@
 
 1. `git pull --ff-only origin main`，讀 [AGENTS.md](AGENTS.md)、[交接](docs/v2-handoff.md) 與自己模組的 README。
 2. Node.js 24（至少 22.16）、Bash；`npm run dev` 一鍵建置、啟動含合成資料的本機站。終端列出測試帳號與網址，不需帳號、憑證、瀏覽器自動化或 Wrangler。重啟重置資料；需要真正 Wrangler／D1／R2/DO 模擬時走[本機完整環境](docs/v2-architecture.md#5-開發部署與維運)。
-3. 修改後依風險測試：純 Markdown 確認連結；文案／圖示／CSS 做 build、validate（介面文字加 i18n）；單一功能再跑對應測試；跨功能、資料庫、權限走 `npm test`。新增 API／MCP、migration 的護欄也包含在全套測試。
+3. 修改後依風險測試：純 Markdown 執行 `npm run test:docs`；文案／圖示／CSS 做 build、validate（介面文字加 i18n）；單一功能再跑對應測試；跨功能、資料庫、權限走 `npm test`。新增 API／MCP、migration 的護欄也包含在全套測試。
 4. 意圖改變 API／MCP 契約且已協調時，`npm run contract:update` 後查看 diff，與程式一起提交；不是失敗就盲目更新。
 5. 提交前再次同步 main。AI commit 與 PR 用實際執行工具署名，例如 `GPT：修正排船`、`Muse：新增成就查詢`；自己提交可用自己的名稱。禁止提交密碼、帳號 ID、正式資料、dist 或本機資料庫。
 
-實際部署由 main 的既有流程處理，不必人工發布。若測試失敗，讀第一個錯誤，不需開瀏覽器或把整份 log 交給 AI。正式站執行的 commit 可查 [部署版本](https://rainbow-punch.e64009117.workers.dev/api/version)。
+實際部署由 main 的既有流程處理，不必人工發布。若測試失敗，先看第一個錯誤與單獨重跑指令；必要時 `npm test -- --verbose`，不需開瀏覽器或把整份 log 交給 AI。正式站執行的 commit 可查 [部署版本](https://rainbow-punch.e64009117.workers.dev/api/version)。
 
 上述是快速入口，細節以 [AGENTS.md](AGENTS.md) 為準；Harness 的執行方式及檢查邊界見 [開發護欄](docs/harness.md)。
