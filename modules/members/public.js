@@ -6,7 +6,7 @@ const memberViews = { '/home': ['home', msg('common.overview')], '/members': ['m
 
 function memberPage(path, t) {
   const [view, title] = memberViews[path];
-  return `<main id="main" class="section wrap member-page">${['me', 'races'].includes(view) ? '<p class="page-back"><a href="/home">' + t('common.back_member_home') + '</a></p>' : '<p class="kicker">' + t('common.rainbow_punch_dragon_boat_team') + '</p>'}<h1${view === 'home' ? ' class="sr-only"' : ''}>${t(title)}</h1>
+  return `<main id="main" class="section wrap member-page">${['me', 'races'].includes(view) ? '<p class="page-back"><a href="/home">' + t('common.back_member_home') + '</a></p>' : '<p class="kicker">' + t('common.rainbow_punch_dragon_boat_team') + '</p>'}${view === 'me' ? pageHead('profile', t(title)) : view === 'races' ? pageHead('races', t(title)) : '<h1' + (view === 'home' ? ' class="sr-only"' : '') + '>' + t(title) + '</h1>'}
 <div data-member-flash role="status" aria-live="polite"></div>
 <div id="member-app" data-view="${view}">${siteLoading(t('common.loading'))}</div>
 <noscript>${t('common.enable_javascript')}</noscript></main>`;
