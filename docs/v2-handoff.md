@@ -1,12 +1,12 @@
 # 彩虹重擊｜交接
 
-更新：2027/01/02。這一頁只寫**現況、有效的決定與還沒做的事**，讀完就能開工，不需要先前的聊天紀錄。規則細節在各模組 README；各負責人的入口、共用函式與未完成事項在[功能分工](module-ownership.md)；以前的進度在 [archive](archive/README.md)，不用讀。
+更新：2027/01/03。這一頁只寫**現況、有效的決定與還沒做的事**，讀完就能開工，不需要先前的聊天紀錄。規則細節在各模組 README；各負責人的入口、共用函式與未完成事項在[功能分工](module-ownership.md)；以前的進度在 [archive](archive/README.md)，不用讀。
 
 ## 現況
 
 | 項目 | 目前 |
 |---|---|
-| 版本 | 3.5.3：阿水獨立開發 1.0–3.5.3，3.6.0 起資訊組協作。版本歷程見 [README](../README.md) 與 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases) |
+| 版本 | 3.5.4：阿水獨立開發 1.0–3.5.4，3.6.0 起資訊組協作。版本歷程見 [README](../README.md) 與 [Releases](https://github.com/SoowiiXie/rainbow-punch/releases) |
 | 三個站 | 正式站：Cloudflare，跟著 `main`。1.0 展示站：公開，任何人可試。3.X ChatGPT Sites：[公開展示／隔離 UAT](https://rainbow-punch.shapedfrond3.chatgpt.site/home)，30 位合成隊員，公開隊員帳號可正常操作隊員功能（不可變更共用登入密碼）、幹部只限站主；Sites 原生私人 MCP 沿用 23 項工具，限站主 ChatGPT 身分查改 UAT（含重設站主密碼），不連正式站資料或外部服務 |
 | 部署 | 推 `main` 自動部署。Cloudflare 先跑 `npm test`，不過就不套 migration、不部署；GitHub Actions 只回報 |
 | 資料庫 | migration 到 0061，61 張業務表，下一號 0062 |
