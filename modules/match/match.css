@@ -21,7 +21,7 @@ body:has(.match-page){background:#dfefee}
 .match-note{padding:.8rem 1rem;border-radius:12px;background:#fff0d9;color:#522a10}
 .match-error{color:var(--bad);font-weight:700}
 .match-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem}
-.match-bar .page-back{margin:0}.match-bar h1{font-size:1.05rem;letter-spacing:0}
+.match-title{display:flex;align-items:center;gap:.5rem}.match-art{flex:none;width:52px;height:52px}.match-bar .page-back{margin:0}.match-bar h1{font-size:1.05rem;letter-spacing:0}
 .match-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding-inline:max(1rem,calc(50% - 15rem));background:#fff;border-block:1px solid var(--rule)}
 .match-page .match-tabs button{border-radius:0;border-bottom:3px solid transparent;padding-inline:.3rem;color:var(--soft-ink)}
 .match-page .match-tabs button[aria-current]{border-color:var(--go);color:var(--ink)}

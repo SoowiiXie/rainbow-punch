@@ -168,7 +168,7 @@ function riverCameraContent(cameras, origin, t) {
 
 function riverPage(cameras, origin, viewer, t) {
   return `<main id="main" class="section wrap member-page river-page"><p class="page-back"${viewerAttribute(viewer, 'member')}><a href="/home">${t('common.back_member_home')}</a></p>
-  <h1>${t('common.river_cams')}</h1><p>${t('river.river_images_for_reference_only_dont')}</p>
+  ${pageHead('river', t('common.river_cams'))}<p>${t('river.river_images_for_reference_only_dont')}</p>
   <div class="river-list"${cameras ? '' : ' data-river-loading aria-busy="true"'}>
   ${cameras ? riverCameraContent(cameras, origin, t) :
     siteLoading(t('river.loading_river_cameras')) + '<p class="river-list-fallback"><a href="/river?view=full">' + t('river.open_camera_list_directly') + '</a></p>'}

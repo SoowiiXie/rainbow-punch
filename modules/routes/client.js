@@ -74,7 +74,7 @@ ${dot(points.at(-1), 'routes-end')}${dot(points[0], 'routes-start')}<path class=
       for (const route of routes.slice((page - 1) * pageSize, page * pageSize)) pageDays.set(route.date, [...pageDays.get(route.date) ?? [], route]);
       return [...pageDays].map(([date, items]) => `<section class="routes-day"><h3>${i18nDate(date)}</h3>${items.map(row).join('')}</section>`).join('') + (pages > 1 ? `<div class="admin-actions member-page-controls"><button type="button" class="subtle" data-route-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${t('common.previous')}</button><span role="status">${t('common.page_page_pages', { page, pages })}</span><button type="button" class="subtle" data-route-page="${page + 1}" ${page === pages ? 'disabled' : ''}>${t('common.next')}</button></div>` : '');
     }
-    root.innerHTML = `${back('/home', t('common.back_member_home'))}<h1>${t('routes.title')}</h1>
+    root.innerHTML = `${back('/home', t('common.back_member_home'))}<div class="page-head"><img src="/brand/page-routes.svg" alt="" width="72" height="72"><h1>${t('routes.title')}</h1></div>
 <section class="routes-season"><svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 96C70 96 60 40 140 44s70 62 140 50 60-70 140-66"/></svg>${own ? figures(mine) + (own.total_m ? '' : `<small>${t('routes.own_hint')}</small>`) : ''}${figures(team, own ? 'routes-team' : '')}<small>${t('routes.season_note')}</small></section>
 ${uploadBox()}
 ${routes.length ? `<section data-route-history><h2 tabindex="-1">${t('routes.history')}${punct.open}${routes.length}${punct.close}</h2><div data-route-list>${routePage()}</div></section>` : `<p class="routes-none">${t('routes.none')}</p>`}`;
