@@ -32,7 +32,7 @@ function shiftedDemo(sql, days, now) {
     }).replaceAll(shiftDate(fixtureFriday, days) + 'T04:00:00.000Z', now);
 }
 
-export async function createPreview({ port = 0, now = new Date(), memberPassword = process.env.RP_PREVIEW_PASSWORD || password() } = {}) {
+export async function createPreview({ port = 0, now = new Date(), memberPassword = process.env.RP_PREVIEW_PASSWORD || password(), setupFixture } = {}) {
   const started = performance.now();
   const { default: worker } = await import('../../dist/server/index.js');
   const db = new DatabaseSync(':memory:');
@@ -50,6 +50,8 @@ export async function createPreview({ port = 0, now = new Date(), memberPassword
   const images = await Promise.all(demoImages.map((_, index) => demoImage(index)));
   const files = new Map(demoImages.map((key, index) => [key, images[index]]));
   db.exec(shiftedDemo(homeDemoSql({ sizes: images.map(image => image.length), now: fixtureNow }), dates.days, now.toISOString()));
+  // 測試可在隔離的資料庫準備 OAuth fixture；正式 Worker 不增加任何測試入口。
+  if (setupFixture) setupFixture(db);
   const statement = (query, args = []) => {
     const run = () => {
       const handle = db.prepare(query);

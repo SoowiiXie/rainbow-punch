@@ -16,8 +16,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      RP_MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@v4
+      - name: 取得 migration 比對基準
+        run: |
+          if [[ "$RP_MIGRATION_BASE" =~ ^[0-9a-f]{40}$ && ! "$RP_MIGRATION_BASE" =~ ^0+$ ]]; then
+            git cat-file -e "$RP_MIGRATION_BASE^{commit}" 2>/dev/null || git fetch --depth=1 origin "$RP_MIGRATION_BASE"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24

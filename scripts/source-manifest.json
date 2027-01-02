@@ -1,4 +1,5 @@
 {
+  "i18nRuntime": ["shared/i18n-core.js", "shared/i18n-client.js"],
   "server": [
     "shared/i18n-core.js",
     "shared/i18n.js",

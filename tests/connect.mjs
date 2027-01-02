@@ -1046,6 +1046,7 @@ const readable = {
   '/api/fees': 'my_query.fees', '/api/me/races': 'my_query.races', '/api/me/reminders': 'my_query.reminders', '/api/notifications': 'my_query.notifications', '/api/notifications/': 'my_query.notifications', '/api/notifications/count': 'my_query.notifications',
 };
 const unreadable = {
+  '部署版本識別是運維資訊，直接使用公開唯讀 API，不另增加 MCP 工具': ['/api/version'],
   '登入、密碼與註冊': ['/api/session', '/api/setup', '/api/line-login', '/api/password-reset', '/api/register', '/api/logout', '/api/password'],
   [promise]: ['/api/me', '/api/me/', '/api/me/race-data', '/api/me/race-data/clear', '/^\\/api\\/me\\/photo(?:\\/([a-f0-9-]{36}))?$/'],
   '本人在網站操作，沒有要查的內容': ['/api/me/privacy', '/api/me/avatar', '/api/me/training/intentions', '/api/notifications/read', '/api/push', '/api/push/', '/api/me/calendar/event.ics'],

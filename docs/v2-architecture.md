@@ -431,6 +431,8 @@ npm test                             # 建置、驗證與全部測試
 
 ### 在自己電腦看畫面
 
+快速開發：`npm run dev`（隔離記憶體合成站、隨機測試帳密、不需 Wrangler 或外部服務）；完整功能模擬仍用下列 Wrangler 流程。護欄與部署 commit 識別見 [Harness](harness.md)。
+
 不需要 Cloudflare 帳號，全程不碰正式站：
 
 ```bash

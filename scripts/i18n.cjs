@@ -29,12 +29,12 @@ function buildI18n(root, manifest) {
   const { languages, texts } = readTexts(root);
   const read = paths => paths.filter(path => path !== 'modules/synastry/iztro.min.js').map(path => readFileSync(root + '/' + path, 'utf8')).join('\n');
   const { styles, serviceWorkerScript, adminScript, dispatchScript, tableScript, matchScript, matchStyles, ...pages } = manifest.assets;
-  const front = usedKeys(read(['shared/i18n-client.js', ...Object.values(pages).flat()]));
+  const front = usedKeys(read([...manifest.i18nRuntime, ...Object.values(pages).flat()]));
   const admin = new Set([...usedKeys(read([...adminScript, ...dispatchScript, ...tableScript]))].filter(key => !front.has(key)));
   // 只給開放的人的文字，不放進任何人都能下載的翻譯檔（modules/match/page.js 送出）。
   const match = new Set([...usedKeys(read(matchScript))].filter(key => !front.has(key)));
   const server = usedKeys(read(manifest.server));
-  const runtime = read(['shared/i18n-core.js', 'shared/i18n-client.js']);
+  const runtime = read(manifest.i18nRuntime);
   const asset = source => ({ hash: createHash('sha256').update(source).digest('hex').slice(0, 12), source });
   const load = (language, keys, index) => 'i18nLoad(' + JSON.stringify(language) + ', ' + JSON.stringify(pick(texts, keys, index)) + ');\n';
   return {

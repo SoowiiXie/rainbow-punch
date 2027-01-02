@@ -4,17 +4,26 @@ set -euo pipefail
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 dist_root="$project_root/dist"
 
+node "$project_root/scripts/check-source-manifest.mjs"
+
 rm -rf "$dist_root"
 mkdir -p "$dist_root/server" "$dist_root/.openai"
 node - "$project_root" "$dist_root/server/index.js" <<'NODE'
 const { readFileSync, writeFileSync, appendFileSync, readdirSync } = require('node:fs');
 const { createHash } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const contentHash = source => createHash('sha256').update(source).digest('hex').slice(0, 12);
 const [root, output] = process.argv.slice(2);
+// 建置時寫入 checkout 的 commit；不以目前 main 或部署時間推測。
+let deploymentCommit;
+try { deploymentCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+catch { deploymentCommit = process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || 'unknown'; }
+if (!/^[a-f0-9]{40}$/.test(deploymentCommit)) deploymentCommit = 'unknown';
+if (deploymentCommit === 'unknown' && (process.env.WORKERS_CI_BRANCH === 'main' || process.env.GITHUB_ACTIONS === 'true')) throw new Error('正式建置無法識別 Git commit');
 const manifest = JSON.parse(readFileSync(root + '/scripts/source-manifest.json', 'utf8'));
 const assemble = paths => paths.map(path => readFileSync(root + '/' + path, 'utf8')).join('\n');
 const i18n = require(root + '/scripts/i18n.cjs').buildI18n(root, manifest);
-writeFileSync(output, 'const i18nLanguages = ' + JSON.stringify(i18n.languages) + ';\n' + assemble(manifest.server));
+writeFileSync(output, 'const deploymentCommit = ' + JSON.stringify(deploymentCommit) + ';\nconst i18nLanguages = ' + JSON.stringify(i18n.languages) + ';\n' + assemble(manifest.server));
 appendFileSync(output, '\nconst i18nServerTexts = ' + JSON.stringify(i18n.serverTexts) + ';\nconst i18nAssets = ' + JSON.stringify(i18n.assets) + ';\nconst i18nMatchTexts = ' + JSON.stringify(i18n.matchTexts) + ';\n');
 const compiled = {};
 for (const [binding, paths] of Object.entries(manifest.assets)) {

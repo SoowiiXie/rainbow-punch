@@ -2,6 +2,7 @@ async function api(request, env, url) {
   const db = env.DB;
   const path = url.pathname;
   const method = request.method;
+  if (path === '/api/version' && method === 'GET') return json({ commit: deploymentCommit }, 200, { 'Cache-Control': 'no-store' });
   if (path === '/api/notices' && method === 'GET') return json({ notices: await withTranslations(db, 'notice', await visibleNotices(db, await getSession(db, request)), requestLanguage(request)) });
   if (path === '/api/river' && method === 'GET') return json({ cameras: await cameraList(env, true) });
   if (path === '/api/river/cards' && method === 'GET') return json({
