@@ -36,6 +36,7 @@ assert.equal((await call(verify)).status, 401, '缺少簽章');
 const sent = [];
 let weatherFails = false;
 const profileCalls = [];
+const groupSummaryCalls = [];
 globalThis.fetch = async (url, init) => {
   if (String(url).includes('open-meteo')) {
     if (weatherFails) return new Response('x', { status: 500 });
@@ -48,6 +49,8 @@ globalThis.fetch = async (url, init) => {
     profileCalls.push(String(url));
     return Response.json({});
   }
+  const summary = /^https:\/\/api\.line\.me\/v2\/bot\/group\/([^/]+)\/summary$/.exec(String(url));
+  if (summary) { const id = decodeURIComponent(summary[1]); groupSummaryCalls.push(id); return Response.json({groupId:id,groupName:'合成群組'}); }
   sent.push({ url, init }); return new Response('{}');
 };
 const event = (text, source = { type: 'user', userId: 'U1' }) => JSON.stringify({ events: [{ type: 'message', replyToken: 'r1', source, message: { type: 'text', text } }] });
@@ -141,7 +144,7 @@ const movedAre = async source => {
 };
 {
   const { DB } = env;
-  env.DB = { prepare: () => assert.fail('舊指令不應查資料庫') };
+  env.DB = { prepare: query => { assert.equal(query,'SELECT value FROM site_settings WHERE key=?','除群組發現外舊指令不查資料庫'); return { bind: key => { assert.match(key,/^line\.group:/); return DB.prepare(query).bind(key); } }; } };
   await movedAre(u2);
   for (const type of ['group', 'room']) for (const text of Object.values(moved).flat()) assert.equal(await as(text, { type, groupId: 'G1', roomId: 'R1', userId: 'U1' }), null, type + ' 不回應：' + text);
   env.DB = DB;
@@ -177,7 +180,7 @@ for (const word of ['說明', 'help', '指令']) {
   const help = JSON.stringify(message);
   assert.ok(help.length < 50000);
   assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/?openExternalBrowser=1"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
-  for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '不需要另外綁定', '已有網站帳號', '原帳號密碼', '註冊或認領連結', '群組公告只顯示公開資訊', '啟用點名／停用點名', '停用全部點名', '被點名的隊員不必綁定 LINE 或加入該群組', '/home', '/members', '/fees', '/central?admin=training']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '點名狀態', '不需要另外綁定', '已有網站帳號', '原帳號密碼', '註冊或認領連結', '群組公告只顯示公開資訊', '啟用點名／停用點名', '停用全部點名', '被點名的隊員不必綁定 LINE 或加入該群組', '/home', '/members', '/fees', '/central?admin=training']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
   assert.ok(!help.includes('綁定 編號 暱稱'), '說明不再提舊綁定指令');
   assert.ok(!help.includes('而且只回公開資訊'), '群組說明不再忽略點名功能');
   // 個人查詢與修改改到網站，說明不再教這些指令
@@ -188,7 +191,7 @@ for (const word of ['說明', 'help', '指令']) {
 {
   let stored = null; // 還沒改過名單：用預設的 11 間
   const run = async (text, source, target = worker) => {
-    const listOnly = { ...env, DB: { prepare: query => { assert.match(query, /^SELECT value FROM site_settings WHERE key=\?$/, '抽早餐只讀名單'); return { bind: key => { assert.equal(key, 'breakfast.places'); return { first: async () => stored }; } }; } } };
+    const listOnly = { ...env, DB: { prepare: query => { assert.match(query, /^SELECT value FROM site_settings WHERE key=\?$/, '抽早餐只讀名單'); return { bind: key => { if (key.startsWith('line.group:')) return {first:async()=>({value:JSON.stringify({state:'joined',membershipAt:'2000-01-01T00:00:00.000Z',nameCheckedAt:'2999-01-01T00:00:00.000Z'})})}; assert.equal(key, 'breakfast.places'); return { first: async () => stored }; } }; } } };
     sent.length = 0;
     const body = event(text, source);
     assert.equal((await target.fetch(new Request('https://x.test/line/webhook', { method: 'POST', body, headers: { 'x-line-signature': sign(body) } }), listOnly)).status, 200);
@@ -295,5 +298,6 @@ assert.match((await as('我的綁定', { type: 'user', userId: 'U-moved' }))[0].
 db.exec("DELETE FROM account_line_logins WHERE line_sub='U-moved'");
 assert.match((await as('我的綁定', { type: 'user', userId: 'U-moved' }))[0].text, /還不認得你/);
 assert.equal(profileCalls.length, 0, '不再另外呼叫 LINE Profile API');
-assert.ok(sent.every(({ url }) => url === 'https://api.line.me/v2/bot/message/reply'), '只使用免費的 Reply API');
+assert.ok(sent.every(({ url }) => url === 'https://api.line.me/v2/bot/message/reply'), '回覆只使用免費的 Reply API');
+assert.ok(groupSummaryCalls.includes('G1'),'會查群組摘要');
 console.log('LINE webhook tests passed');

@@ -145,10 +145,14 @@ function lineUnbind() {
 async function lineBindingStatus(env, event) {
   if (!linePrivate(event)) return lineText('「我的綁定」只能在私人聊天使用，請點我的頭像另開聊天室，或到網站查看：' + lineSite('/members'));
   const account = await lineAccount(env, event);
-  if (!account) return lineText('LINE 綁定：尚未完成\n' + lineAccountProblem(account));
+  if (!account) return lineText('LINE 綁定：尚未完成\nLINE 點名操作：無權限\n群組點名設定：無權限\n' + lineAccountProblem(account));
   const member = account.member_id && await currentMember(env.DB, account);
   const problem = lineAccountProblem(account);
+  const role = { super:'超級管理員', admin:'幹部', member:'隊員' }[account.role] ?? '未知';
   return lineText(['LINE 綁定：已完成', '網站帳號：' + account.username, '隊員資料：' + (member ? lineMemberLabel(member) + (member.active ? '' : '（目前停用）') : '尚未連結'),
+    '網站身分：' + role + (account.position && account.position !== role ? '（' + account.position + '）' : '') + (account.active ? '' : '（停用）'),
+    'LINE 點名操作：' + (linePointAccess(account) ? '有權限（已啟用的群組）' : '無權限'),
+    '群組點名設定：' + (linePointAdmin(account) ? '有權限' : '無權限'),
     problem ?? '隊員首頁：' + lineSite('/home')].join('\n'));
 }
 
@@ -206,7 +210,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '歐噴槳說明：一�
   lineHelpBubble(2, '帳號與 LINE 登入', '#2b8a3e', [
     lineHelpItem('已有網站帳號', '用原帳號密碼登入，在「我的資料」綁定 LINE；幹部也可在「密碼與 LINE 登入」綁定。'),
     lineHelpItem('還沒有網站帳號', '使用隊上提供的註冊或認領連結，依流程以 LINE 註冊。'),
-    lineHelpItem('我的綁定', '私訊查看 LINE 與網站帳號的連結狀態'),
+    lineHelpItem('我的綁定', '私訊查看網站身分、LINE 綁定及本人點名權限'),
     lineHelpNote('網站完成 LINE 綁定後，歐噴槳直接認得你，不需要另外綁定。解除或更換 LINE 請聯絡超級管理員；幹部也可在網站自行解除。')], lineHelpLinks([['隊員首頁', lineSite('/home')]])),
   lineHelpBubble(3, '個人隊務功能', '#1971c2', [
     lineHelpItem('隊員首頁', '提醒、練習、船次、活動與行事曆'),
@@ -216,6 +220,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '歐噴槳說明：一�
   lineHelpBubble(4, '幹部群組點名', '#8b5cf6', [
     lineHelpItem('啟用點名／停用點名', '超級管理員在要設定的群組內傳送；私訊可傳「停用全部點名」。'),
     lineHelpItem('點名說明', '具有訓練管理權限的幹部（含超管）可查看用法；有效網站帳號已綁定 LINE 即可直接操作。'),
+    lineHelpItem('點名狀態', '授權幹部在群組查全隊今日出席總數；超管私訊可查已知群組及啟用狀態。'),
     lineHelpItem('阿水未到／阿水請假', '只登記例外；阿水已到可更正，阿水遞補可登記臨時參加。'),
     lineHelpNote('被點名的隊員不必綁定 LINE 或加入該群組。收到「已登記」、「已更正」或「已確認」即確認該狀態。沒收到回覆請先到網站核對；當日名單與完成出席紀錄請到網站。')], lineHelpLinks([['訓練管理', lineSite('/central?admin=training')]])),
 ] } }];
@@ -270,6 +275,8 @@ async function lineWebhook(request, env) {
     // LINE 驗證請求使用假 replyToken，且可能無 events，皆直接回 200。
     try {
       if (event.type === 'leave') { await lineAttendanceLeave(env.DB, event); continue; }
+      // 群組發現失敗只記錄，不影響原本的指令回覆。
+      try { await lineGroupObserve(env, event); } catch (error) { console.error('LINE group observation failed', error.name); }
       if (event.type !== 'message' || event.message?.type !== 'text' || !event.replyToken) continue;
       const messages = await lineCommand(event.message.text, event, env);
       if (messages) await lineReply(env, event.replyToken, messages);

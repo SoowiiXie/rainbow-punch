@@ -27,8 +27,16 @@ const secret = 'test-secret';
 const env = { LINE_CHANNEL_SECRET: secret, LINE_CHANNEL_ACCESS_TOKEN: 'test-token', DB: { prepare: statement, batch } };
 let replies = [];
 let replyFailure = 0;
+const summaryCalls = [];
+let summaryFails = false;
 globalThis.fetch = async (url, init) => {
-  assert.equal(url, 'https://api.line.me/v2/bot/message/reply', '只使用 Reply API，不推播');
+  const summary = /^https:\/\/api\.line\.me\/v2\/bot\/group\/([^/]+)\/summary$/.exec(url);
+  if (summary) {
+    const id = decodeURIComponent(summary[1]); summaryCalls.push(id);
+    assert.equal(init.headers.Authorization, 'Bearer test-token');
+    return summaryFails ? new Response('{}', {status:503}) : Response.json({groupId:id,groupName:id===G ? '合成點名群' : '合成另一群'});
+  }
+  assert.equal(url, 'https://api.line.me/v2/bot/message/reply', '回覆只用 Reply API，不推播');
   if (replyFailure === 1) return new Response('{}', { status: 500 });
   if (replyFailure === 2) throw new Error('合成網路中斷');
   replies.push(...JSON.parse(init.body).messages); return new Response('{}');
@@ -67,6 +75,50 @@ const dm = name => ({ type: 'user', userId: 'U-' + name });
 const mark = (n, d = 1) => { const found = db.prepare('SELECT status,expected,version FROM practice_attendance WHERE practice_day_id=? AND member_id=?').get(uuid(100 + d), 'm' + n); return found ? { ...found } : null; };
 const privacy = answer => assert.doesNotMatch(answer ?? '', /合成真名|61\.5|某人|甲船|左槳|U-|user-|繳費/, '群組回覆不含不必要的資料');
 
+const meta = id => JSON.parse(row("SELECT value FROM site_settings WHERE key=?", 'line.group:'+id).value);
+const groupEvent = async (type, groupId, when, isRedelivery = false, extra = {}) => {
+  const body = JSON.stringify({ events:[{type, source:{type:'group',groupId}, timestamp:when, deliveryContext:{isRedelivery}, ...extra}] });
+  replies = [];
+  assert.equal((await worker.fetch(new Request('https://x.test/line/webhook',{method:'POST',body,headers:{'x-line-signature':createHmac('sha256',secret).update(body).digest('base64')}}),env)).status,200);
+  assert.deepEqual(replies,[]);
+};
+// ---- 群組發現與本人權限 ----
+const legacy = 'C'+'c'.repeat(32);
+db.prepare("INSERT INTO site_settings(key,value) VALUES (?,?)").run('line.attendance_group:'+legacy,'2027-01-01T00:00:00.000Z');
+assert.match(await say('點名狀態',dm('boss')), /尚未確認：1 個[\s\S]*未取得群名[\s\S]*尚未確認/);
+db.prepare("DELETE FROM site_settings WHERE key=?").run('line.attendance_group:'+legacy);
+for (const name of ['coach','nolink','boss']) {
+  const status = await say('我的綁定',dm(name));
+  assert.match(status,/網站身分：[\s\S]*LINE 點名操作：有權限/);
+  assert.match(status,name==='boss' ? /群組點名設定：有權限/ : /群組點名設定：無權限/);
+}
+for (const name of ['member','dispatch','off','fresh','unknown']) {
+  assert.match(await say('我的綁定',dm(name)),/LINE 點名操作：無權限[\s\S]*群組點名設定：無權限/);
+  assert.match(await say('點名狀態',dm(name)),/沒有點名操作權限/);
+}
+assert.equal(await say('點名狀態',group('member')),null);
+assert.equal(meta(G).state,'joined');
+assert.equal(meta(G).name,'合成點名群');
+assert.equal(meta(G).joinedAt,null,'既有群組的首次發現不是實際入群日期');
+assert.match(await say('點名狀態',group('coach')),/尚未啟用/);
+assert.doesNotMatch(await say('點名狀態',dm('coach')), /合成點名群|aabbcc/);
+assert.match(await say('點名狀態',dm('boss')),/合成點名群[\s\S]*aabbcc[\s\S]*已知在群/);
+assert.doesNotMatch(await say('點名狀態',dm('boss')),new RegExp(G));
+assert.equal(summaryCalls.filter(id=>id===G).length,1,'群名不重複查詢');
+assert.doesNotMatch(JSON.stringify(meta(G)),/U-|點名狀態|userId|message/);
+const silent = 'C'+'d'.repeat(32), failed = 'C'+'e'.repeat(32);
+const joinedAt = Date.now();
+await groupEvent('join',silent,joinedAt);
+assert.equal(meta(silent).joinedAt,new Date(joinedAt).toISOString());
+assert.equal(meta(silent).name,'合成另一群');
+summaryFails = true;
+await groupEvent('message',failed,Date.now(),false,{message:{type:'image',id:'synthetic-image'}});
+assert.equal(meta(failed).name,null);
+assert.equal(await say('聊天',group('coach',failed)),null);
+assert.equal(summaryCalls.filter(id=>id===failed).length,1,'暫時失敗不連續呼叫');
+summaryFails = false;
+assert.doesNotMatch(JSON.stringify(meta(failed)),/synthetic-image|U-/);
+
 // ---- 群組設定：預設停用，只有超管能開關 ----
 for (const name of ['coach', 'boss', 'member', 'unknown', null]) for (const word of ['阿水未到', '阿水請假', '阿水到了']) assert.equal(await say(word, group(name)), null, '未啟用的群組不回覆');
 for (const name of ['coach', 'nolink', 'dispatch', 'member', 'off', 'fresh', 'unknown', null]) assert.match(await say('啟用點名', group(name)), /只有超級管理員/);
@@ -75,10 +127,11 @@ assert.match(await say('啟用點名', { type: 'room', roomId: 'R1', userId: 'U-
 assert.match(await say('點名說明', group('boss')), /沒有啟用點名/);
 assert.equal(await say('點名說明', group('coach')), null);
 assert.equal(await say('啟用點名', group('boss'), { deliveryContext: { isRedelivery: true } }), null, '重送不改設定');
-assert.equal(count("site_settings WHERE key GLOB 'line.*'"), 0);
+assert.equal(count("site_settings WHERE key GLOB 'line.attendance_group:*'"), 0);
 let answer = await say('啟用點名', group('boss'));
 assert.match(answer, /已啟用[\s\S]*不需要另外向歐噴槳綁定[\s\S]*被點名的隊員不必綁定 LINE 或加入該群組/); privacy(answer);
 assert.match(await say('啟用點名', group('boss')), /已經啟用/);
+assert.match(await say('點名狀態',group('coach')),/尚未完成[\s\S]*應到：6 人[\s\S]*預設有到：6 人/);
 assert.deepEqual(row("SELECT actor,action,target FROM audit_log ORDER BY id DESC"), { actor: 'user-boss', action: 'line.attendance_enabled', target: '…aabbcc' });
 assert.equal(await say('阿水未到', group('coach', other)), null, '只對啟用的群組有效');
 assert.equal(await say('阿水未到', { type: 'room', roomId: G, userId: 'U-coach' }), null);
@@ -102,6 +155,8 @@ assert.equal(mark(1), null, '正常到場不需登記');
 answer = await say('阿水未到', group('coach'));
 assert.match(answer, /已登記：#001 阿水　未到（1\/9（六））/); privacy(answer);
 assert.deepEqual(mark(1), { status: 'no_show', expected: 1, version: 1 });
+assert.match(await say('點名狀態',group('coach')),/應到：6 人[\s\S]*預設有到：5 人[\s\S]*未到：1 人/);
+privacy(await say('點名狀態',group('coach')));
 const log = row('SELECT actor,action,target,detail FROM audit_log ORDER BY id DESC');
 assert.deepEqual([log.actor, log.action, log.target, JSON.parse(log.detail).via], ['user-coach', 'training.attendance_marked', '2027-01-09', 'line']);
 let before = audits();
@@ -153,8 +208,8 @@ assert.match(await say('小海未到', group('coach')), /沒有登記/, '改綁�
 db.exec("UPDATE account_line_logins SET line_sub='U-coach' WHERE account_id='coach'");
 
 // ---- 日期：台灣日期、沒有練習、取消 ----
-at('2027-01-08T23:30'); assert.match(await say('小海未到', group('coach')), /1\/8（五）沒有練習日/);
-at('2027-01-10T00:10'); for (const word of ['未到', '請假', '到了']) assert.match(await say('小海' + word, group('coach')), /練習已取消/);
+at('2027-01-08T23:30'); assert.match(await say('點名狀態',group('coach')), /沒有練習日/); assert.match(await say('小海未到', group('coach')), /1\/8（五）沒有練習日/);
+at('2027-01-10T00:10'); assert.match(await say('點名狀態',group('coach')), /練習已取消/); for (const word of ['未到', '請假', '到了']) assert.match(await say('小海' + word, group('coach')), /練習已取消/);
 at('2027-01-17T09:00'); assert.match(await say('小海未到', group('coach')), /不在當日名單/, '有練習日但沒有排入');
 assert.equal(mark(2), null);
 
@@ -189,6 +244,7 @@ for (const [failure, command, wanted] of [[1,'小海未到','no_show'],[2,'小�
 }
 await say('小海已到', group('coach'));
 assert.match(await say('沒排到到了', group('coach')), /沒有登記/, '完成後也不會因「到了」新增人員');
+assert.match(await say('點名狀態',group('coach')),/已完成/);
 assert.equal(mark(8), null);
 
 // ---- 停用 ----
@@ -203,7 +259,7 @@ assert.match(await say('點名說明', dm('member')), /訓練管理/);
 assert.match(await say('停用全部點名', dm('coach')), /只有超級管理員/);
 assert.match(await say('停用全部點名', group('boss')), /請在私人聊天/);
 assert.match(await say('停用全部點名', dm('boss')), /已停用 2 個群組/);
-assert.equal(count("site_settings WHERE key GLOB 'line.*'"), 0);
+assert.equal(count("site_settings WHERE key GLOB 'line.attendance_group:*'"), 0);
 
 // ---- 離群自動停用、重送與重新入群後的舊事件 ----
 const leave = async (groupId, when, isRedelivery = false) => {
@@ -215,14 +271,24 @@ const leave = async (groupId, when, isRedelivery = false) => {
 await say('啟用點名', group('boss')); await say('啟用點名', group('boss', other));
 const leftAt = Date.now();
 await leave(G,leftAt);
+assert.equal(meta(G).state,'left');
+assert.match(await say('點名狀態',dm('boss')),/合成點名群[\s\S]*已離群[\s\S]*點名停用/);
+assert.equal(await say('聊天',group('coach'),{timestamp:leftAt-1,deliveryContext:{isRedelivery:true}}),null);
+assert.equal(meta(G).state,'left','舊訊息重送不復活群組');
 assert.equal(count("site_settings WHERE key GLOB 'line.attendance_group:*'"),1,'離群只停用該群組');
 const leftLog = row("SELECT actor,action,target,detail FROM audit_log ORDER BY id DESC");
 assert.deepEqual([leftLog.actor,leftLog.action,leftLog.target,JSON.parse(leftLog.detail).reason],['system','line.attendance_disabled','…aabbcc','group_left']);
 const leftAudits = count("audit_log WHERE action='line.attendance_disabled'");
 await leave(G,leftAt,true);
 assert.equal(count("audit_log WHERE action='line.attendance_disabled'"),leftAudits,'離群重送不重複寫稽核');
+const rejoinedAt = Date.now();
+await groupEvent('join',G,rejoinedAt);
+assert.equal(meta(G).state,'joined');
+assert.equal(meta(G).joinedAt,new Date(rejoinedAt).toISOString());
+assert.match(await say('點名狀態',group('boss')),/尚未啟用/,'重新入群不會重新啟用');
 await say('啟用點名', group('boss'));
 await leave(G,leftAt,true);
+assert.equal(meta(G).state,'joined');
 assert.equal(count("site_settings WHERE key GLOB 'line.attendance_group:*'"),2,'已重新啟用的群組不受過期離群事件影響');
 await say('停用全部點名', dm('boss'));
 

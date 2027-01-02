@@ -2,6 +2,7 @@
 // 必須同時符合：群組由超管啟用、發話者的 LINE 已連結網站帳號、帳號有效且具 training 或為超管。每則訊息都重新查詢。
 // 回覆只含被點名者的編號、暱稱與結果，不列名單、原因或其他資料。
 const lineGroupKey = 'line.attendance_group:';
+const lineGroupMetaKey = 'line.group:';
 const lineAttendanceWords = { 未到: 'no_show', 請假: 'excused', 到了: 'present', 已到: 'present', 遞補: 'present', 補位: 'present' };
 const lineSubstituteWords = ['遞補', '補位'];
 const lineAttendanceLabels = { no_show: '未到', excused: '請假', present: '已到', pending: '預設有到', not_expected: '不需出席' };
@@ -11,6 +12,85 @@ const lineGroupId = event => event.source?.type === 'group' && typeof event.sour
 const lineGroupEnabled = async (db, groupId) => Boolean(await sql(db, 'SELECT 1 AS found FROM site_settings WHERE key=?', lineGroupKey + groupId).first());
 // 稽核只留群組識別的末六碼。
 const lineGroupLabel = groupId => '…' + groupId.slice(-6);
+
+// LINE 群組管理：只保存群組本身的最小資料，不讀取或保存成員名單、聊天內容。
+const lineGroupMeta = async (db, groupId) => {
+  const row = await sql(db, 'SELECT value FROM site_settings WHERE key=?', lineGroupMetaKey + groupId).first();
+  return row ? JSON.parse(row.value) : null;
+};
+const lineEventTime = event => {
+  const date = new Date(event.timestamp);
+  return typeof event.timestamp === 'number' && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+};
+
+// 加入/離群狀態以 LINE 事件時間為序，不讓較舊的訊息覆蓋較新的狀態。
+// 同一時間的離群優先；不保存事件的歷史明細。
+function lineGroupStateWrite(db, groupId, prior, state, at, explicitJoin = false) {
+  const next = {
+    name: prior?.name ?? null, state, firstSeenAt: prior?.firstSeenAt ?? at, membershipAt: at,
+    joinedAt: state === 'joined' ? (explicitJoin ? at : prior?.state === 'joined' ? prior.joinedAt : null) : prior?.joinedAt ?? null,
+    leftAt: state === 'left' ? at : null, nameCheckedAt: state === 'joined' ? null : prior?.nameCheckedAt ?? null
+  };
+  const before = "json_extract(site_settings.value,'$.membershipAt')";
+  const after = "json_extract(excluded.value,'$.membershipAt')";
+  const tie = state === 'left' ? " OR (" + before + "=" + after + " AND json_extract(site_settings.value,'$.state')<>'left')" : '';
+  return sql(db, 'INSERT INTO site_settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE ' + before + '<' + after + tie,
+    lineGroupMetaKey + groupId, JSON.stringify(next));
+}
+
+// 名稱不用每次都查，入群或首次發現時查，之後有訊息才最多每日更新一次。
+// 先記嘗試時間，避免併發/LINE API 暫時失敗造成大量呼叫。
+async function lineGroupRefreshName(env, groupId) {
+  const db = env.DB, now = timestamp(), cutoff = new Date(Date.parse(now) - 24 * 3600000).toISOString();
+  const key = lineGroupMetaKey + groupId;
+  const reserved = await sql(db, "UPDATE site_settings SET value=json_set(value,'$.nameCheckedAt',?) WHERE key=? AND json_extract(value,'$.state')='joined' AND (json_extract(value,'$.nameCheckedAt') IS NULL OR json_extract(value,'$.nameCheckedAt')<=?)", now, key, cutoff).run();
+  if (!reserved.meta.changes) return;
+  try {
+    const response = await fetch('https://api.line.me/v2/bot/group/' + encodeURIComponent(groupId) + '/summary', {
+      headers: { Authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN }, signal: AbortSignal.timeout(3000)
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    const name = typeof data.groupName === 'string' ? data.groupName.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 100) : '';
+    if (data.groupId !== groupId || !name) return;
+    await sql(db, "UPDATE site_settings SET value=json_set(value,'$.name',?) WHERE key=? AND json_extract(value,'$.state')='joined' AND json_extract(value,'$.nameCheckedAt')=?", name, key, now).run();
+  } catch { /* 群名取得失敗不影響 Bot 回覆，下一日再嘗試。 */ }
+}
+
+async function lineGroupObserve(env, event) {
+  const groupId = lineGroupId(event);
+  if (!groupId || !['join', 'message', 'memberJoined', 'memberLeft'].includes(event.type)) return;
+  if (event.deliveryContext?.isRedelivery && event.type !== 'join') return;
+  const at = lineEventTime(event) ?? (event.deliveryContext?.isRedelivery ? null : timestamp());
+  if (!at) return;
+  const prior = await lineGroupMeta(env.DB, groupId);
+  if (prior && (at < prior.membershipAt || prior.state === 'left' && at === prior.membershipAt)) return;
+  if (!prior || prior.state !== 'joined' || event.type === 'join' && at > prior.membershipAt) {
+    await lineGroupStateWrite(env.DB, groupId, prior, 'joined', at, event.type === 'join').run();
+    await background(env, lineGroupRefreshName(env, groupId));
+  } else if (!prior.nameCheckedAt || Date.parse(prior.nameCheckedAt) <= Date.parse(timestamp()) - 24 * 3600000) {
+    await background(env, lineGroupRefreshName(env, groupId));
+  }
+}
+
+// 舊版有點名設定但尚未收到新事件的群組列為 unknown，不假稱仍在群內。
+async function lineGroupRegistry(db) {
+  const { results } = await sql(db, 'SELECT key,value FROM site_settings WHERE key GLOB ? OR key GLOB ?', lineGroupMetaKey + '*', lineGroupKey + '*').all();
+  const groups = new Map();
+  for (const row of results) if (row.key.startsWith(lineGroupMetaKey)) {
+    const id = row.key.slice(lineGroupMetaKey.length);
+    groups.set(id, { id, ...JSON.parse(row.value), enabledAt: null });
+  }
+  for (const row of results) if (row.key.startsWith(lineGroupKey)) {
+    const id = row.key.slice(lineGroupKey.length);
+    const info = groups.get(id) ?? { id, state: 'unknown', name: null, firstSeenAt: null, membershipAt: null, joinedAt: null, leftAt: null };
+    groups.set(id, { ...info, enabledAt: row.value });
+  }
+  return [...groups.values()].sort((a,b) => Number(Boolean(b.enabledAt))-Number(Boolean(a.enabledAt)) || (b.membershipAt ?? '').localeCompare(a.membershipAt ?? '') || a.id.localeCompare(b.id));
+}
+
+const linePointAccess = account => Boolean(account?.active && !account.must_change && can(account, 'training'));
+const linePointAdmin = account => Boolean(account?.active && !account.must_change && account.role === 'super');
 
 // 群組內的發話者。只供點名與群組設定使用。
 async function lineOperator(env, event) {
@@ -101,10 +181,13 @@ const lineGroupCount = async db => (await sql(db, 'SELECT count(*) AS n FROM sit
 // Bot 離開群組即關閉點名；過期的離群事件不得關閉之後重新啟用的設定。
 async function lineAttendanceLeave(db, event) {
   const groupId = lineGroupId(event);
-  const leftAt = new Date(event.timestamp);
-  if (!groupId || typeof event.timestamp !== 'number' || !Number.isFinite(leftAt.getTime())) return;
+  const leftAt = lineEventTime(event);
+  if (!groupId || !leftAt) return;
+  const prior = await lineGroupMeta(db, groupId);
   await db.batch([
-    sql(db, 'DELETE FROM site_settings WHERE key=? AND value<=?', lineGroupKey + groupId, leftAt.toISOString()),
+    lineGroupStateWrite(db, groupId, prior, 'left', leftAt),
+    sql(db, "DELETE FROM site_settings WHERE key=? AND value<=? AND EXISTS (SELECT 1 FROM site_settings WHERE key=? AND json_extract(value,'$.state')='left' AND json_extract(value,'$.membershipAt')=?)",
+      lineGroupKey + groupId, leftAt, lineGroupMetaKey + groupId, leftAt),
     auditDetail(db, { username: 'system' }, 'line.attendance_disabled', lineGroupLabel(groupId), { via: 'line', reason: 'group_left' }),
   ]);
 }
@@ -120,11 +203,45 @@ async function lineAttendanceHelp(env, event) {
   return can(account, 'training') ? lineText('這個群組已啟用點名。\n\n' + lineAttendanceUsage) : null;
 }
 
+// 「點名狀態」只提供群組設定及當日出席總數，不列出個人資料或理由。
+// 私訊超管可看已知群組，訓練幹部只看自己的資格。
+async function lineAttendanceStatus(env, event) {
+  const account = await lineOperator(env, event);
+  if (linePrivate(event)) {
+    if (!linePointAccess(account)) return lineText('你的 LINE 目前沒有點名操作權限。' + lineAttendanceDenied.replace('這次沒有登記。', ''));
+    if (!linePointAdmin(account)) return lineText('LINE 點名操作：有權限。請於已啟用的群組傳「點名狀態」查看全隊當日出席總數，或傳「點名說明」查看用法。');
+    const groups = await lineGroupRegistry(env.DB);
+    const count = state => groups.filter(group => group.state === state).length;
+    const enabled = groups.filter(group => group.enabledAt).length;
+    const rows = groups.slice(0, 25).map(group => '・' + (group.name ?? '未取得群名') + '（' + lineGroupLabel(group.id) + '）｜' +
+      ({ joined:'已知在群', left:'已離群', unknown:'尚未確認' }[group.state]) + '｜' + (group.enabledAt ? '點名啟用' : '點名停用'));
+    return lineText(['LINE 群組狀態（超管）', '已知在群：' + count('joined') + ' 個；已離群：' + count('left') + ' 個；尚未確認：' + count('unknown') + ' 個。',
+      '目前啟用點名：' + enabled + ' 個。', ...rows, ...(groups.length > rows.length ? ['另有 ' + (groups.length - rows.length) + ' 個已知群組。'] : []),
+      '這是已收到事件的群組及舊啟用設定，不保證涵蓋所有既有群組。'].join('\n'));
+  }
+  const groupId = lineGroupId(event);
+  if (!groupId || !linePointAccess(account)) return null;
+  if (!await lineGroupEnabled(env.DB, groupId)) return lineText('這個群組尚未啟用點名。只有超級管理員可以啟用。');
+  const db = env.DB, today = taipeiToday(timestamp());
+  const found = await sql(db, 'SELECT id FROM practice_days WHERE practice_date=?', today).first();
+  const title = '這個群組已啟用點名。\n' + dateLabel(today);
+  if (!found) return lineText(title + '：沒有練習日。');
+  const day = await attendanceDay(db, found.id);
+  if (attendanceState(day, today) === 'cancelled') return lineText(title + '：練習已取消。');
+  const { list } = await attendanceList(db, day);
+  const c = attendanceCounts(list.values());
+  return lineText([title + ' 全隊出席紀錄（' + (day.attendance_finalized_at ? '已完成' : '尚未完成') + '）',
+    '應到：' + c.expected + ' 人｜已到：' + c.present + ' 人｜預設有到：' + c.pending + ' 人',
+    '未到：' + c.no_show + ' 人｜請假：' + c.excused + ' 人｜臨時出席：' + c.extra + ' 人｜不需出席：' + c.not_expected + ' 人',
+    '預設有到不代表已完成確認。詳細名單與更正請到網站：' + lineSite('/central?admin=training')].join('\n'));
+}
+
 // 點名與設定指令的入口。undefined 代表不是這類指令，交給其他指令處理；null 代表不回覆。
 async function lineAttendanceCommand(env, event, text) {
   const setting = ['啟用點名', '停用點名', '停用全部點名'].includes(text);
   const mark = !setting && lineAttendancePattern.test(text) && text.length <= 110 && !text.includes('\n');
-  if (['點名說明', '點名狀態'].includes(text)) return lineAttendanceHelp(env, event);
+  if (text === '點名說明') return lineAttendanceHelp(env, event);
+  if (text === '點名狀態') return lineAttendanceStatus(env, event);
   if (!setting && !mark) return undefined;
   // LINE 逾時重送的舊訊息可能晚於後來的更正，因此重送一律不寫入；沒收到回覆的人會再傳一次。
   if (event.deliveryContext?.isRedelivery) return null;

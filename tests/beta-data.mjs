@@ -31,7 +31,7 @@ const preview = () => Object.values(row(previewSql()));
 const env = { DB: { prepare: statement, batch }, LINE_CHANNEL_SECRET: 'synthetic', LINE_CHANNEL_ACCESS_TOKEN: 'synthetic', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
 const replies = [];
 globalThis.fetch = async (url, init) => {
-  assert.equal(String(url), 'https://api.line.me/v2/bot/message/reply', '測試期間不得呼叫其他外部服務');
+  const summary = /^https:\/\/api\.line\.me\/v2\/bot\/group\/([^/]+)\/summary$/.exec(String(url)); if (summary) return Response.json({groupId:decodeURIComponent(summary[1]),groupName:'合成群組'}); assert.equal(String(url), 'https://api.line.me/v2/bot/message/reply', '測試期間不得呼叫其他外部服務');
   replies.push(JSON.parse(init.body)); return new Response('{}');
 };
 
@@ -45,6 +45,8 @@ db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at)
 db.prepare("INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES (?,'真實隊費',500,'t','t')").run(uuid(80));
 db.prepare("INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at) VALUES (?,'real-1','t','t')").run(uuid(80));
 db.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,viewer_scope) VALUES (?,'【模擬】同名真實公告','內容','其他','2026-01-01',0,1,'t','real-owner','t','real-owner','public')").run(uuid(90));
+// 已知群組預先存在：公測資料的清除不能刪除群組設定；此測試的 LINE 訊息在同一日。
+db.prepare("INSERT INTO site_settings(key,value) VALUES (?,?)").run('line.group:G',JSON.stringify({name:'合成群組',state:'joined',firstSeenAt:'2026-12-22T10:00:00.000Z',membershipAt:'2026-12-22T10:00:00.000Z',joinedAt:null,leftAt:null,nameCheckedAt:'2026-12-22T10:00:00.000Z'}));
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(({ name }) => name);
 const snapshot = () => JSON.stringify(tables.filter(name => !['audit_log', 'sessions', 'login_limits'].includes(name)).map(name => [name, db.prepare('SELECT * FROM ' + name).all().map(item => JSON.stringify(item)).sort()]));
 const original = snapshot();
