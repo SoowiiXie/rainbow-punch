@@ -1,6 +1,6 @@
 // 通用 MCP 入口：授權流程、權杖換發與失效、依帳號權限使用工具。合成帳號，不連任何 AI 服務。
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { passwordHashOf } from '../scripts/synthetic/members.mjs';
@@ -100,10 +100,10 @@ assert.equal((await rpc(access('coach'), 'initialize', { protocolVersion: '1999-
 const hello = (await rpc(access('coach'), 'initialize', { protocolVersion:'2025-06-18' })).result;
 const discovery = (await rpc(access('coach'), 'server/discover')).result;
 assert.ok(discovery.supportedVersions.includes('2026-07-28'));
-assert.equal(hello.serverInfo.version,'1.6.1');
+assert.equal(hello.serverInfo.version,'1.7.0');
 assert.equal(discovery._meta['io.modelcontextprotocol/serverInfo'].version,hello.serverInfo.version);
 assert.equal((await site('coach','/api/ai-connections')).mcp_version,hello.serverInfo.version);
-assert.match(await (await raw('/connect')).text(), /MCP 1\.6\.1/);
+assert.match(await (await raw('/connect')).text(), /MCP 1\.7\.0/);
 assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }, 400)).error.code, -32022);
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
@@ -121,7 +121,7 @@ assert.equal((await sections('money', 'fee_query')).length, 5);
 const callTool = async (name, tool, args) => { const { result, error } = await rpc(access(name), 'tools/call', { name: tool, arguments: args }); return error ? { denied: error.message } : { failed: result.isError, data: result.content[0].type === 'text' && result.content.length === 1 ? JSON.parse(result.content[0].text) : result.content }; };
 assert.equal((await callTool('plain', 'site_query', { section: 'members' })).data.items[0].nickname, '合成甲');
 assert.equal((await callTool('plain','site_query',{section:'overview'})).data.mcp_version,hello.serverInfo.version);
-for (const section of ['settings', 'boats']) assert.ok((await callTool('plain', 'site_query', { section })).failed, section);
+for (const section of ['settings', 'line_groups', 'boats']) assert.ok((await callTool('plain', 'site_query', { section })).failed, section);
 for (const [name, tool, args] of [['plain', 'fee_manage', { action: 'create_item', name: 'x', default_amount: 1 }], ['coach', 'content_manage', { kind: 'notice', action: 'delete', id: 'x' }], ['money', 'site_export', { action: 'download' }], ['admin', 'account_manage', { action: 'reset', id: idOf('money'), version: 1, generatePassword: true }]]) assert.match((await callTool(name, tool, args)).denied, /沒有使用這項工具的權限/, name + tool);
 for (const name of ['coach','money','plain','officer']) assert.match((await callTool(name, 'account_manage', {action:'create', username:'forbidden',role:'super',generatePassword:true})).denied,/沒有使用這項工具的權限/);
 assert.equal(row("SELECT count(*) n FROM accounts WHERE username='forbidden'").n,0);
@@ -776,6 +776,107 @@ assert.deepEqual(lineSettings.lineAttendance, { enabledGroupCount: 2, groups: [
 ] });
 assert.doesNotMatch(JSON.stringify(lineSettings), /Csynthetic-example|line\.attendance_group:/);
 await fails('coach', 'site_query', { section: 'settings' });
+assert.ok(!(await sections('coach','site_query')).includes('line_groups'));
+assert.ok((await sections('boss','site_query')).includes('line_groups'));
+const groupsOf = args => ok('boss','site_query',{section:'line_groups',...args});
+const initialGroups = await groupsOf({});
+assert.deepEqual([initialGroups.knownGroupCount,initialGroups.joinedGroupCount,initialGroups.unknownGroupCount,initialGroups.enabledGroupCount],[2,0,2,2]);
+assert.ok(initialGroups.items.every(group=>group.state==='unknown' && group.enabled && group.group_ref.length===64));
+assert.doesNotMatch(JSON.stringify(initialGroups),/Csynthetic-example|line\.attendance_group:/);
+const oldGroup = initialGroups.items[0];
+const setGroup = (ref,enabled) => ok('boss','system_manage',{action:'set_line_attendance',group_ref:ref,enabled});
+await fails('boss','system_manage',{action:'set_line_attendance',group_ref:oldGroup.group_ref,enabled:true},409);
+assert.equal((await setGroup(oldGroup.group_ref,false)).group.enabled,false);
+assert.equal((await groupsOf({})).unknownGroupCount,1,'停用沒有入群證據的舊群組後不再追蹤該群');
+await fails('boss','system_manage',{action:'set_line_attendance',group_ref:'0'.repeat(64),enabled:true},404);
+await fails('boss','system_manage',{action:'set_line_attendance',group_ref:'invalid',enabled:true},400);
+await fails('boss','system_manage',{action:'set_line_attendance',group_ref:oldGroup.group_ref},400);
+await fails('boss','system_manage',{action:'disable_all_line_attendance',enabled:false},400);
+await fails('boss','site_query',{section:'members',enabled:true},400);
+for (const who of ['coach','plain','money','admin']) {
+  await fails(who,'site_query',{section:'line_groups'});
+  await fails(who,'account_query',{line_attendance_eligible:true});
+  await fails(who,'system_manage',{action:'set_line_attendance',group_ref:oldGroup.group_ref,enabled:false});
+  await fails(who,'system_manage',{action:'disable_all_line_attendance'});
+}
+// 用合成帳號覆蓋所有點名資格組合，包含未連結隊員主檔、僅 LINE 綁定、停用、待改密碼。
+const fixtures = [
+  ['lp-coach','admin',1,0,true,true], ['lp-boss','super',1,0,true,false],
+  ['lp-unbound','admin',1,0,false,true], ['lp-inactive','admin',0,0,true,true],
+  ['lp-mustchange','admin',1,1,true,true], ['lp-nopermission','admin',1,0,true,false],
+  ['lp-member','member',1,0,true,true]
+];
+for (let i=0;i<fixtures.length;i++) {
+  const [name,role,active,change,linked,training]=fixtures[i], id=uuid(300+i);
+  db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,?,'',?,?,?,?)").run(id,name,role,active,hash,change);
+  if (linked) db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES (?,?,'t')").run(id,'U-synthetic-'+name);
+  if (training) db.prepare("INSERT INTO account_roles(account_id,role_code) VALUES (?,'training')").run(id);
+}
+const eligible = await usernames({name:'lp-',line_attendance_eligible:true});
+assert.deepEqual(eligible.map(item=>[item.username,item.lineAttendanceEligible,item.lineAttendanceAdmin,item.member]),[['lp-boss',true,true,null],['lp-coach',true,false,null]]);
+assert.deepEqual((await usernames({name:'lp-',line_attendance_eligible:false})).map(item=>item.username).sort(),fixtures.slice(2).map(item=>item[0]).sort());
+assert.doesNotMatch(JSON.stringify(eligible),/U-synthetic-/);
+db.prepare("DELETE FROM account_line_logins WHERE account_id=?").run(uuid(300));
+assert.deepEqual((await usernames({name:'lp-',line_attendance_eligible:true})).map(item=>item.username),['lp-boss']);
+db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES (?,?,'t')").run(uuid(300),'U-synthetic-lp-coach');
+db.prepare("DELETE FROM account_roles WHERE account_id=?").run(uuid(300));
+assert.deepEqual((await usernames({name:'lp-',line_attendance_eligible:true})).map(item=>item.username),['lp-boss']);
+db.prepare("INSERT INTO account_roles(account_id,role_code) VALUES (?,'training')").run(uuid(300));
+// 實際簽章 webhook 先發現群組，再用 MCP 管理；重名且末六碼相同也不會改錯群。
+const lineA='Csynthetic-joined-a-XYZ987',lineB='Csynthetic-joined-b-XYZ987';
+const lineReplies=[];
+const savedFetch=globalThis.fetch;
+env.LINE_CHANNEL_SECRET='synthetic-line-secret'; env.LINE_CHANNEL_ACCESS_TOKEN='synthetic-line-token';
+globalThis.fetch=async (url,init)=>{
+  const path=new URL(url).pathname;
+  if (path.endsWith('/summary')) return Response.json({groupId:decodeURIComponent(path.split('/').at(-2)),groupName:'合成同名群'});
+  assert.equal(path,'/v2/bot/message/reply','不得推播或離群');
+  lineReplies.push(...JSON.parse(init.body).messages);return Response.json({});
+};
+const lineEvent=async (type,id,when,text)=>{
+  const body=JSON.stringify({events:[{type,source:{type:'group',groupId:id,userId:'U-synthetic-lp-boss'},timestamp:when,...(text ? {replyToken:'r',message:{type:'text',text}} : {})}]});
+  const response=await raw('/line/webhook',{method:'POST',headers:{'x-line-signature':createHmac('sha256',env.LINE_CHANNEL_SECRET).update(body).digest('base64')},body});
+  assert.equal(response.status,200);
+};
+const groupStart=Date.now()-60000;
+await lineEvent('join',lineA,groupStart);await lineEvent('join',lineB,groupStart);
+const matched=await groupsOf({name:'合成同名群'});
+assert.deepEqual([matched.total,matched.joinedGroupCount,matched.unknownGroupCount],[2,2,1]);
+assert.equal(new Set(matched.items.map(item=>item.group_ref)).size,2);
+assert.equal(matched.items[0].groupLabel,matched.items[1].groupLabel);
+assert.doesNotMatch(JSON.stringify(matched),/Csynthetic-joined|U-synthetic-|合成甲/);
+assert.equal((await groupsOf({name:'合成同名群',limit:1})).nextOffset,1);
+const refA=createHash('sha256').update('rainbow-punch:line-group:'+lineA).digest('hex');
+const refB=createHash('sha256').update('rainbow-punch:line-group:'+lineB).digest('hex');
+const groupAt=async ref=>(await groupsOf({group_ref:ref})).items[0];
+const beforeAttendance=await ok('coach','training_query',{section:'attendance',date:today});
+assert.deepEqual(matched.todayAttendance,{date:today,state:beforeAttendance.day.state,counts:beforeAttendance.counts});
+assert.equal((await setGroup(refA,true)).changed,true);
+assert.equal((await setGroup(refA,true)).changed,false);
+assert.equal((await groupAt(refB)).enabled,false,'同名、同末六碼仍只改指定群組');
+const logged=row("SELECT actor,target,detail FROM audit_log WHERE action='line.attendance_enabled' ORDER BY id DESC");
+assert.deepEqual([logged.actor,logged.target,JSON.parse(logged.detail).via],['user-boss','…XYZ987','mcp']);
+await lineEvent('message',lineA,Date.now(),'點名狀態');
+assert.match(lineReplies.at(-1).text,/已啟用點名[\s\S]*全隊出席紀錄/);
+await lineEvent('message',lineA,Date.now(),'停用點名');
+assert.equal((await groupAt(refA)).enabled,false,'LINE 停用立即反映在 MCP');
+await setGroup(refA,true);
+await lineEvent('leave',lineA,groupStart+1000);
+assert.deepEqual([(await groupAt(refA)).state,(await groupAt(refA)).enabled],['left',false],'離群事件即使在 MCP 啟用後才送達也會停用');
+await fails('boss','system_manage',{action:'set_line_attendance',group_ref:refA,enabled:true},409);
+await lineEvent('join',lineA,Date.now());
+assert.equal((await groupAt(refA)).enabled,false,'重新入群不會自動啟用');
+await setGroup(refA,true);await setGroup(refB,true);
+assert.equal((await groupsOf({enabled:true,group_state:'joined'})).total,2);
+const beforeDisableAll=row("SELECT count(*) n FROM practice_attendance").n;
+assert.deepEqual(await ok('boss','system_manage',{action:'disable_all_line_attendance'}),{disabledGroupCount:3,enabledGroupCount:0});
+assert.equal((await ok('boss','system_manage',{action:'disable_all_line_attendance'})).disabledGroupCount,0);
+assert.equal(row("SELECT count(*) n FROM practice_attendance").n,beforeDisableAll,'群組開關不改出席紀錄');
+assert.deepEqual((await ok('coach','training_query',{section:'attendance',date:today})).counts,beforeAttendance.counts);
+assert.equal((await groupsOf({group_state:'joined',enabled:false})).total,2);
+globalThis.fetch=savedFetch; delete env.LINE_CHANNEL_SECRET;delete env.LINE_CHANNEL_ACCESS_TOKEN;
+for (const [name] of fixtures) db.prepare("DELETE FROM accounts WHERE username=?").run(name);
+for (const id of [lineA,lineB]) db.prepare("DELETE FROM site_settings WHERE key=?").run('line.group:'+id);
 for (const [key] of syntheticLineGroups) db.prepare('DELETE FROM site_settings WHERE key=?').run(key);
 assert.deepEqual((await settingsOf()).lineAttendance, { enabledGroupCount: 0, groups: [] });
 assert.match((await callTool('admin', 'system_manage', { action: 'create_registration_link' })).denied, /沒有使用這項工具的權限/);
@@ -905,7 +1006,7 @@ const coverage = {
   member_manage: ['dispatch.member'], dispatch_manage: ['dispatch.practice', 'dispatch.boat', 'dispatch.publish', 'dispatch.unpublish', 'dispatch.privacy', 'dispatch.delete'], dispatch_import: ['dispatch.import'],
   activity_manage: ['activity.cover_updated', 'activity.created', 'activity.updated', 'activity.published', 'activity.cancelled', 'activity.restored', 'activity.deleted', 'activity.race_linked', 'activity.registration_updated', 'activity.fees_updated', 'activity.fees_charged', 'activity.items_updated', 'activity_category.created', 'activity_category.updated'],
   training_manage: ['training.season_created', 'training.season_updated', 'training.season_opened', 'training.season_closed', 'training.season_deleted', 'training.days_added', 'training.days_updated', 'training.day_deleted', 'training.intention_proxied', 'training.exception_granted', 'training.exception_revoked', 'training.attendance_marked', 'training.attendance_finalized', 'training.attendance_corrected'],
-  my_manage: ['training.intention_updated'], system_manage: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'schedule.updated'],
+  my_manage: ['training.intention_updated'], system_manage: ['registration_link.created', 'registration_link.revoked', 'member_claim.created', 'member_claim.revoked', 'schedule.updated', 'line.attendance_enabled', 'line.attendance_disabled'],
   translation_manage: ['translation.requested', 'translation.edited', 'translation.removed'],
 };
 const excluded = {
@@ -915,7 +1016,6 @@ const excluded = {
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
   [files]: ['activity.orders_exported', 'fee.exported'],
   '設定一次就好，在後台改': ['dispatch.sheet'],
-  '只在 LINE 群組內操作或離群自動停用': ['line.attendance_enabled', 'line.attendance_disabled'],
   [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_link.created', 'race_link.revoked', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],
   '系統或測試用': ['account.bootstrap', 'race_demo.seeded', 'river.seeded'],
 };

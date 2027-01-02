@@ -147,9 +147,34 @@ async function lineAttendance(env, event, text) {
   }
 }
 
-// ---- 群組設定 ----
-// 「啟用點名」「停用點名」在要設定的群組內由超管傳送；「停用全部點名」在私訊使用，供離開群組後仍能關閉。
-// 每個群組一筆 site_settings，沒有資料就是停用。
+// ---- 群組設定：LINE 指令及 MCP 共用寫入、驗權、稽核 ----
+async function lineGroupToggle(db, account, groupId, enabled, { via = 'line', requireJoined = false } = {}) {
+  requireValue(account?.role === 'super', 403, '只有超級管理員可以設定點名群組。');
+  const key = lineGroupKey + groupId, metaKey = lineGroupMetaKey + groupId;
+  if (enabled && requireJoined) requireValue((await lineGroupMeta(db, groupId))?.state === 'joined', 409, '尚未確認歐噴槳在這個群組內，請先讓群組收到 LINE 事件再啟用。');
+  if (enabled === await lineGroupEnabled(db, groupId)) return { changed:false, enabled };
+  // LINE 已驗簽的當前群組可啟用；MCP 只能啟用已有入群證據的群組。交易內再次驗證，避免剛離群就啟用。
+  const groupGuard = requireJoined ?
+    "EXISTS (SELECT 1 FROM site_settings WHERE key=? AND json_extract(value,'$.state')='joined')" :
+    "NOT EXISTS (SELECT 1 FROM site_settings WHERE key=? AND json_extract(value,'$.state')='left')";
+  const write = enabled ?
+    sql(db, 'INSERT OR IGNORE INTO site_settings(key,value) SELECT ?,? WHERE ' + actorGuard + ' AND ' + groupGuard, key, timestamp(), ...actorBindings(account), metaKey) :
+    sql(db, 'DELETE FROM site_settings WHERE key=? AND ' + actorGuard, key, ...actorBindings(account));
+  const [saved] = await db.batch([write, auditDetail(db, account, enabled ? 'line.attendance_enabled' : 'line.attendance_disabled', lineGroupLabel(groupId), { via })]);
+  requireValue(saved.meta.changes === 1, 409, '設定或權限剛被更新，請重新查詢後再試。');
+  return { changed:true, enabled };
+}
+
+async function lineGroupDisableAll(db, account, via = 'line') {
+  requireValue(account?.role === 'super', 403, '只有超級管理員可以設定點名群組。');
+  const [removed] = await db.batch([
+    sql(db, 'DELETE FROM site_settings WHERE key GLOB ? AND ' + actorGuard, lineGroupKey + '*', ...actorBindings(account)),
+    sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,'line.attendance_disabled','全部群組',? WHERE changes()>0", account.username, timestamp(), JSON.stringify({ via }))
+  ]);
+  return removed.meta.changes;
+}
+
+// LINE 設定指令在群組內操作；私訊可一次停用全部。
 async function lineAttendanceSetting(env, event, command) {
   const db = env.DB;
   const account = await lineOperator(env, event);
@@ -157,28 +182,18 @@ async function lineAttendanceSetting(env, event, command) {
   const groupId = lineGroupId(event);
   if (all !== linePrivate(event) || !all && !groupId) return lineText(all ? '「停用全部點名」請在私人聊天使用。' : '「' + command + '」請在要設定的群組內使用。');
   if (account?.role !== 'super') return lineText('只有超級管理員可以設定點名群組。');
-  const save = (query, values, action, target) => commitChange(db, sql(db, query + ' AND ' + actorGuard, ...values, ...actorBindings(account)), account, [action], target, '設定剛被更新，請再傳一次。');
   if (all) {
-    const count = await lineGroupCount(db);
-    if (!count) return lineText('目前沒有啟用點名的群組。');
-    // 一次刪除多筆，稽核只記一筆。
-    const [removed] = await db.batch([sql(db, 'DELETE FROM site_settings WHERE key GLOB ? AND ' + actorGuard, lineGroupKey + '*', ...actorBindings(account)),
-      sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'line.attendance_disabled','全部群組' WHERE changes()>0", account.username, timestamp())]);
-    return lineText('已停用 ' + removed.meta.changes + ' 個群組的點名。');
+    const count = await lineGroupDisableAll(db, account);
+    return lineText(count ? '已停用 ' + count + ' 個群組的點名。' : '目前沒有啟用點名的群組。');
   }
-  const enabled = await lineGroupEnabled(db, groupId);
-  if (command === '啟用點名') {
-    if (enabled) return lineText('這個群組已經啟用點名。');
-    await save('INSERT OR IGNORE INTO site_settings(key,value) SELECT ?,? WHERE 1=1', [lineGroupKey + groupId, timestamp()], 'line.attendance_enabled', lineGroupLabel(groupId));
-    return lineText('已啟用這個群組的點名。\n\n' + lineAttendanceUsage);
-  }
-  if (!enabled) return lineText('這個群組沒有啟用點名。');
-  await save('DELETE FROM site_settings WHERE key=?', [lineGroupKey + groupId], 'line.attendance_disabled', lineGroupLabel(groupId));
-  return lineText('已停用這個群組的點名。');
+  const enabled = command === '啟用點名';
+  const result = await lineGroupToggle(db, account, groupId, enabled);
+  if (enabled) return lineText(result.changed ? '已啟用這個群組的點名。\n\n' + lineAttendanceUsage : '這個群組已經啟用點名。');
+  return lineText(result.changed ? '已停用這個群組的點名。' : '這個群組沒有啟用點名。');
 }
 const lineGroupCount = async db => (await sql(db, 'SELECT count(*) AS n FROM site_settings WHERE key GLOB ?', lineGroupKey + '*').first()).n;
 
-// Bot 離開群組即關閉點名；過期的離群事件不得關閉之後重新啟用的設定。
+// Bot 離開群組即關閉點名；以最新入離群事件為準（MCP 可能在離群事件送達前啟用）。
 async function lineAttendanceLeave(db, event) {
   const groupId = lineGroupId(event);
   const leftAt = lineEventTime(event);
@@ -186,8 +201,8 @@ async function lineAttendanceLeave(db, event) {
   const prior = await lineGroupMeta(db, groupId);
   await db.batch([
     lineGroupStateWrite(db, groupId, prior, 'left', leftAt),
-    sql(db, "DELETE FROM site_settings WHERE key=? AND value<=? AND EXISTS (SELECT 1 FROM site_settings WHERE key=? AND json_extract(value,'$.state')='left' AND json_extract(value,'$.membershipAt')=?)",
-      lineGroupKey + groupId, leftAt, lineGroupMetaKey + groupId, leftAt),
+    sql(db, "DELETE FROM site_settings WHERE key=? AND EXISTS (SELECT 1 FROM site_settings WHERE key=? AND json_extract(value,'$.state')='left' AND json_extract(value,'$.membershipAt')=?)",
+      lineGroupKey + groupId, lineGroupMetaKey + groupId, leftAt),
     auditDetail(db, { username: 'system' }, 'line.attendance_disabled', lineGroupLabel(groupId), { via: 'line', reason: 'group_left' }),
   ]);
 }
@@ -201,6 +216,17 @@ async function lineAttendanceHelp(env, event) {
   const enabled = groupId && await lineGroupEnabled(env.DB, groupId);
   if (!enabled) return boss && groupId ? lineText('這個群組沒有啟用點名。需要時請傳「啟用點名」。') : null;
   return can(account, 'training') ? lineText('這個群組已啟用點名。\n\n' + lineAttendanceUsage) : null;
+}
+
+// LINE 與 MCP 共用：這是全隊當日出席，不是群組的成員名單或獨立出席資料。
+async function lineAttendanceSummary(db, date = taipeiToday(timestamp())) {
+  const found = await sql(db, 'SELECT id FROM practice_days WHERE practice_date=?', date).first();
+  if (!found) return { date, state:'no_practice', counts:null };
+  const day = await attendanceDay(db, found.id);
+  const state = attendanceState(day, date);
+  if (state === 'cancelled') return { date, state, counts:null };
+  const { list } = await attendanceList(db, day);
+  return { date, state, counts:attendanceCounts(list.values()) };
 }
 
 // 「點名狀態」只提供群組設定及當日出席總數，不列出個人資料或理由。
@@ -222,15 +248,11 @@ async function lineAttendanceStatus(env, event) {
   const groupId = lineGroupId(event);
   if (!groupId || !linePointAccess(account)) return null;
   if (!await lineGroupEnabled(env.DB, groupId)) return lineText('這個群組尚未啟用點名。只有超級管理員可以啟用。');
-  const db = env.DB, today = taipeiToday(timestamp());
-  const found = await sql(db, 'SELECT id FROM practice_days WHERE practice_date=?', today).first();
-  const title = '這個群組已啟用點名。\n' + dateLabel(today);
-  if (!found) return lineText(title + '：沒有練習日。');
-  const day = await attendanceDay(db, found.id);
-  if (attendanceState(day, today) === 'cancelled') return lineText(title + '：練習已取消。');
-  const { list } = await attendanceList(db, day);
-  const c = attendanceCounts(list.values());
-  return lineText([title + ' 全隊出席紀錄（' + (day.attendance_finalized_at ? '已完成' : '尚未完成') + '）',
+  const { date, state, counts:c } = await lineAttendanceSummary(env.DB);
+  const title = '這個群組已啟用點名。\n' + dateLabel(date);
+  if (state === 'no_practice') return lineText(title + '：沒有練習日。');
+  if (state === 'cancelled') return lineText(title + '：練習已取消。');
+  return lineText([title + ' 全隊出席紀錄（' + (state === 'finalized' ? '已完成' : '尚未完成') + '）',
     '應到：' + c.expected + ' 人｜已到：' + c.present + ' 人｜預設有到：' + c.pending + ' 人',
     '未到：' + c.no_show + ' 人｜請假：' + c.excused + ' 人｜臨時出席：' + c.extra + ' 人｜不需出席：' + c.not_expected + ' 人',
     '預設有到不代表已完成確認。詳細名單與更正請到網站：' + lineSite('/central?admin=training')].join('\n'));
