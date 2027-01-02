@@ -24,7 +24,7 @@ async function saveRaceRoster(env, race, { add = [], remove = [], entryId, feeOp
     const results = await db.batch([
       sql(db, "DELETE FROM race_entries WHERE race_id=? AND member_id IN (SELECT value FROM json_each(?)) AND " + guard, race.id, JSON.stringify(remove), ...guardBindings),
       audited('race_entry.removed'),
-      sql(db, "INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) SELECT json_extract(value,'$[0]'),?,json_extract(value,'$[1]'),'interested',?,?,? FROM json_each(?) WHERE " + guard + ' ON CONFLICT(race_id,member_id) DO NOTHING',
+      sql(db, "INSERT INTO race_entries (id,race_id,member_id,responded_at,created_at,updated_at) SELECT json_extract(value,'$[0]'),?,json_extract(value,'$[1]'),?,?,? FROM json_each(?) WHERE " + guard + ' ON CONFLICT(race_id,member_id) DO NOTHING',
         race.id, now, now, now, JSON.stringify(add.map(member => [entryId ?? crypto.randomUUID(), member])), ...guardBindings),
       audited('race_entry.created'),
       // 移出的人若已沒有其他待送件賽事，依本人選擇清除賽務資料。

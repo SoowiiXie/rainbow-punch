@@ -158,11 +158,6 @@ const claimPath = async (person, member) => new URL((await person.call('/api/adm
 const visitor = browser('visitor');
 await visitor.raw(await claimPath(boss, syn('member', 81)));
 assert.equal(await visitor.line('U-visitor'), '/register');
-await boss.call('/api/admin/races/' + syn('race', 1) + '/links', { member_id: syn('member', 2), days: 7 });
-// 舊賽事欄位與附件：網站不再寫入，資料表仍在
-db.exec(`INSERT INTO race_fields(id,race_id,label,field_type,created_at,updated_at) VALUES ('f1','${syn('race', 1)}','舊欄位','text','t','t');
-  INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('v1','${syn('entry', 1001)}','f1','x','t','t');
-  INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('ra','${syn('entry', 1001)}','f1','race-attachments/old/x.pdf','x.pdf','application/pdf',1,'x','t','t')`);
 // Ginder：互相有興趣，並有人隱藏
 await recordChart(one);
 await joinGinder(one, 'c.png'); await joinGinder(two, 'd.png');

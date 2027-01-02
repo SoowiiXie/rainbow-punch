@@ -239,11 +239,6 @@ ${cleared_at ? `<p><small>${t('members.last_cleared', { time: when(cleared_at) }
   }
 
   // ---- 我的賽事與補件 ----
-  const linkNotes = {
-    invalid: t('members.info_link_has_expired_been_revoked'),
-    mismatch: t('members.info_link_isnt_for_account_logged'),
-    absent: t('members.not_on_list_for_race_in'),
-  };
   let listedRaces = [];
   const racePageSize = 10;
   const racesIn = key => listedRaces.filter(race => Boolean(race.submitted) === (key === 'submitted')).sort((a, b) => key === 'pending' ? Number(Boolean(b.missing.length)) - Number(Boolean(a.missing.length)) : 0);
@@ -281,13 +276,12 @@ ${race.submitted ? '' : `<p>${race.missing.length ? t('members.still_missing_mis
     const account = await signedIn();
     if (!account) return;
     if (!account.memberId) { root.innerHTML = noMemberCard(account) + accountCard(account); return; }
-    const [self, { races, link }] = await Promise.all([api('/me'), api('/me/races')]);
+    const [self, { races }] = await Promise.all([api('/me'), api('/me/races')]);
     me = self;
     raceMode = races.some(race => !race.submitted && race.missing.length);
-    const note = link && linkNotes[link.status === 'ok' && !races.some(race => race.race_id === link.race_id) ? 'absent' : link.status];
     // 從活動報名過來補件：補齊後回到該活動確認報名。
     const activity = new URL(location.href).searchParams.get('activity');
-    root.innerHTML = `${/^[a-f0-9-]{36}$/.test(activity ?? '') ? `<section class="admin-card"><p>${t('members.fill_in_details_below_then_go')}</p><div class="admin-actions"><a class="button dark" href="/activities?id=${activity}">${t('members.back_activity_registration')}</a></div></section>` : ''}${note ? `<section class="admin-card"><p><strong>${note}</strong></p></section>` : ''}
+    root.innerHTML = `${/^[a-f0-9-]{36}$/.test(activity ?? '') ? `<section class="admin-card"><p>${t('members.fill_in_details_below_then_go')}</p><div class="admin-actions"><a class="button dark" href="/activities?id=${activity}">${t('members.back_activity_registration')}</a></div></section>` : ''}
 <section class="admin-card"><h2>${serial(me.member.serial_no)} ${esc(me.member.nickname || me.member.name)}</h2><div data-races>${raceList(races)}</div>
 <p><small>${t('members.fill_in_once_every_race_updated')}</small></p></section>
 ${formPart('contact', t('members.contact_details'), contactForm(me.member))}

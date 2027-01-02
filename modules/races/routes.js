@@ -36,21 +36,12 @@ async function raceApi(request, env, method, id, account, child) {
   if (child?.type === 'officers') return raceOfficerApi(request, db, method, id, account);
   if (child?.type === 'export') return raceExportApi(request, db, method, id, account);
   if (child?.type === 'submissions') return raceSubmissionApi(request, env, method, id, account);
-  if (['submission','purge-supplements'].includes(child?.type)) {
-    await requireRaceAccess(db, id, account);
-    throw new RequestError(405, msg('races.old_feature_retired'));
-  }
-  if (child?.type === 'fields') {
-    return raceFieldApi(request, db, method, id, child.id, account);
-  }
   if (child?.type === 'attachments' || child?.sub === 'attachments') {
     return raceAttachmentApi(request, env, method, id, account, child);
   }
-  if (child?.type === 'entries' || child?.type === 'links') {
+  if (child?.type === 'entries') {
     await requireRaceAccess(db, id, account);
-    return child.type === 'entries'
-      ? raceEntryApi(request, env, method, id, child.id, account, child.sub)
-      : raceLinkApi(request, db, method, id, child.id, account);
+    return raceEntryApi(request, env, method, id, child.id, account);
   }
   if (!id && method === 'GET') {
     const rows = can(account, 'race')

@@ -10,11 +10,6 @@ async function beginRegistration(env, request, identity, next, invitation, ...co
   const claim = token && await openClaim(db, 'token_hash', await digest(token));
   // 帶著失效的認領連結時停下來說明，不可默默建立另一份主檔。
   if (token && !claim) return lineRedirect('/claim', ...cookies, claimCookieHeader('', 0));
-  // 從補件連結進來、但該隊員還沒有帳號：直接註冊會多出一份主檔，先請本人索取認領連結。
-  const raceLink = !claim && await raceLinkOf(db, request);
-  if (raceLink && !await sql(db, 'SELECT 1 FROM accounts WHERE member_id=?', raceLink.member_id).first()) {
-    return lineRedirect('/home?line=need_claim', ...cookies, raceLinkCookieHeader('', 0));
-  }
   // 個資告知尚未確認，或沒有有效的註冊連結與認領連結：不暫存 LINE 身分，也不建立任何資料。連結保留，開放後可再使用。
   const invite = claim ? null : await openInvite(db, invitation);
   if (!registrationAllowed(env, claim || invite)) return lineRedirect('/home?line=registration_closed', ...cookies);

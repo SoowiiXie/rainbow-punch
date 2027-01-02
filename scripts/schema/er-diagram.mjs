@@ -13,7 +13,7 @@ const groups = [
   ['划船路線', '阿水', ['row_routes']],
   ['意見信箱', '阿水', ['feedback']],
   ['活動報名', '子賢（內容）、Tom（報名異動與費用）', ['activity_categories', 'activities', 'activity_registrations', 'activity_registration_changes', 'activity_order_lines']],
-  ['賽事報名與補件', '陳龍', ['race_events', 'race_officers', 'race_entries', 'race_attachments', 'race_links', 'race_fields', 'race_field_values']],
+  ['賽事報名與補件', '陳龍', ['race_events', 'race_officers', 'race_entries']],
   ['繳費、收費方案與應收異動', 'Tom', ['fee_items', 'fee_entries', 'fee_methods', 'fee_activities', 'fee_activity_options', 'fee_activity_items', 'fee_activity_item_sizes', 'fee_seasons', 'fee_entry_changes']],
   ['公告', '子賢', ['notice_categories', 'notices']],
   ['內容翻譯', '阿水（機制）、子賢（操作介面）', ['content_translations']],

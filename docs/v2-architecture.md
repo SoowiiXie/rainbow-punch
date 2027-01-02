@@ -151,8 +151,6 @@ erDiagram
   dispatch_members ||--o{ race_entries : "CASCADE"
   race_events ||--o{ race_officers : "CASCADE"
   accounts ||--o{ race_officers : "單場賽務，CASCADE"
-  race_events ||--o{ race_links : "CASCADE"
-  dispatch_members ||--o{ race_links : "CASCADE"
   race_events {
     TEXT id PK
     TEXT name
@@ -169,17 +167,10 @@ erDiagram
     TEXT race_id PK,FK
     TEXT account_id PK,FK
   }
-  race_links {
-    TEXT token_hash UK
-    TEXT race_id FK
-    TEXT member_id FK
-    TEXT expires_at
-    TEXT revoked_at "可空"
-  }
 ```
 
 - 賽務個資只存一份在 `member_profiles`、`member_race_attachments`，不在每場複製；缺件由程式即時計算。
-- `race_fields`、`race_field_values`、`race_attachments` 與 `race_events` 的截止日欄位是舊流程，保留但不再使用。
+- `race_fields`、`race_field_values`、`race_attachments`、`race_links`、`race_events` 的舊截止日及提交欄位與 `race_entries.interest_status` 已於 0060 移除。補件統一登入 `/race-entry`。
 
 ### 繳費
 

@@ -20,7 +20,6 @@ async function runRaceDataClears(env, { memberId = null, actor = 'race-data-clea
     const now = timestamp();
     const cleared = '(SELECT member_id FROM member_profiles WHERE race_data_cleared_at=? AND race_data_clear_due_at IS NULL AND ' + mine + ')';
     const bindings = [now, memberId, memberId];
-    const legacy = 'race_attachments WHERE entry_id IN (SELECT id FROM race_entries WHERE member_id IN ' + cleared + ')';
     await db.batch([
       // 標記之後又報名了：這次不清，等那一場送件或取消時重新標記。
       sql(db, 'UPDATE member_profiles SET race_data_clear_due_at=NULL WHERE race_data_clear_due_at IS NOT NULL AND ' + mine + ' AND ' + hasPendingRace('member_profiles.member_id'), memberId, memberId),
@@ -28,9 +27,7 @@ async function runRaceDataClears(env, { memberId = null, actor = 'race-data-clea
         'race_data_cleared_at=?,race_data_clear_due_at=NULL,updated_at=?,version=version+1 WHERE race_data_clear_due_at IS NOT NULL AND ' + mine, now, now, memberId, memberId),
       // 連同以前刪除、但不確定物件是否真的刪掉的舊檔一起排入；重複刪除沒有副作用。
       sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) SELECT object_key,member_id,? FROM member_race_attachments WHERE member_id IN ' + cleared + ' ON CONFLICT DO NOTHING', now, ...bindings),
-      sql(db, 'INSERT INTO race_file_deletions (object_key,member_id,requested_at) SELECT object_key,(SELECT member_id FROM race_entries e WHERE e.id=entry_id),? FROM ' + legacy + ' ON CONFLICT DO NOTHING', now, ...bindings),
       sql(db, "UPDATE member_race_attachments SET status='deleted',filename='deleted',deleted_at=COALESCE(deleted_at,?),updated_at=? WHERE member_id IN " + cleared, now, now, ...bindings),
-      sql(db, "UPDATE race_attachments SET status='deleted',filename='deleted',deleted_at=COALESCE(deleted_at,?),updated_at=? WHERE id IN (SELECT id FROM " + legacy + ')', now, now, ...bindings),
       sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target,detail) SELECT ?,?,'member_race_data.purged',member_id,json_object('scope',race_data_clear_scope) FROM member_profiles WHERE member_id IN " + cleared, actor, now, ...bindings),
     ]);
   }

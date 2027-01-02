@@ -81,7 +81,7 @@ async function api(request, env, url) {
   const fees = path.match(/^\/api\/admin\/fees(?:\/(settings|methods|seasons|status|[a-f0-9-]{36})(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
   if (fees) return feeManageApi(request,env,method,account,fees[1],fees[2],fees[3] ? decodeURIComponent(fees[3]) : null);
   if (path === '/api/admin/races/seed-demo') return raceSeedDemoApi(request, env, method, account);
-  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(fields|entries|links|officers|export|submission|submissions|attachments|purge-supplements)(?:\/([a-f0-9-]{36})(?:\/(values|attachments))?)?)?)?$/);
+  const races = path.match(/^\/api\/admin\/races(?:\/([a-f0-9-]{36})(?:\/(entries|officers|export|submissions|attachments)(?:\/([a-f0-9-]{36})(?:\/(attachments))?)?)?)?$/);
   if (races) return raceApi(request, env, method, races[1], account,
     races[2] ? { type: races[2], id: races[3] ?? null, sub: races[4] ?? null } : undefined);
   if (path === '/api/admin/river') return manageRiver(request, env, account);
@@ -120,8 +120,6 @@ export default {
       if (url.pathname === lineLoginPath || url.pathname === lineLoginCallbackPath) return await lineLoginRoute(request, env, url);
       if (url.pathname === '/claim' || url.pathname.startsWith('/claim/')) return await claimPage(request, env, url);
       if (url.pathname === '/join' || url.pathname.startsWith('/join/')) return await joinPage(request, env, url);
-      const raceLink = url.pathname.startsWith('/race-entry/') && raceLinkRedirect(request, url);
-      if (raceLink) return raceLink;
       if (url.pathname.startsWith('/api/')) return localized(await api(request, env, url), requestLanguage(request));
       return await page(url, env, request);
     } catch (error) {

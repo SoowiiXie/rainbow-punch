@@ -57,14 +57,6 @@ async function copyMemberLineContact(id) {
 
 async function membersAdminClick(action, id, button) {
   switch (action) {
-      case 'member-race-link': {
-        const created = await api('/admin/races/' + button.dataset.raceId + '/links', 'POST',
-          { member_id: button.dataset.memberId, days: 7 });
-        const slot = document.querySelector('#member-race-link-result');
-        if (slot) slot.innerHTML = '<label>' + t('members.info_link_shown_only_once_copy') + '<input readonly value="' + esc(created.url) + '"></label>';
-        message(created.registered ? t('members.info_link_created_shown_only_once') : t('members.info_link_created_but_member_has'), !created.registered);
-        break;
-      }
       case 'delete-member-attachment':
         if (confirm(t('common.delete_shared_race_photo_every_race'))) {
           await api('/admin/member-profiles/' + encodeURIComponent(button.dataset.memberId) + '/attachments/' + id, 'DELETE');

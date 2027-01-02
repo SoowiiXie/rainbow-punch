@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0059_remove_legacy_line_bindings.sql`，共 65 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0060_retire_legacy_races.sql`，共 61 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -76,17 +76,10 @@ erDiagram
   accounts |o--o{ practice_intentions : updated_by_account_id
   accounts ||--o{ privacy_acknowledgements : account_id
   accounts ||--o{ push_subscriptions : account_id
-  race_entries ||--o{ race_attachments : entry_id
-  race_fields |o--o{ race_attachments : field_id
   dispatch_members ||--o{ race_entries : member_id
   race_events ||--o{ race_entries : race_id
   activities |o--o| race_events : activity_id
-  race_entries ||--o{ race_field_values : entry_id
-  race_fields ||--o{ race_field_values : field_id
-  race_events ||--o{ race_fields : race_id
   dispatch_members |o--o{ race_file_deletions : member_id
-  dispatch_members ||--o{ race_links : member_id
-  race_events ||--o{ race_links : race_id
   accounts ||--o{ race_officers : account_id
   race_events ||--o{ race_officers : race_id
   dispatch_boats |o--o{ row_routes : boat_id
@@ -586,15 +579,10 @@ erDiagram
   race_events {
     text id PK
     text name
-    text interest_deadline "可空"
-    text supplement_deadline "可空"
-    text official_deadline "可空"
     text status
     integer version
     text created_at
     text updated_at
-    text submitted_at "可空"
-    text submission_note "可空"
     text groups_json
     text activity_id FK, UK "可空"
   }
@@ -608,7 +596,6 @@ erDiagram
     text id PK
     text race_id FK
     text member_id FK
-    text interest_status
     text processing_status
     text responded_at "可空"
     text confirmed_at "可空"
@@ -617,75 +604,15 @@ erDiagram
     text updated_at
     text group_name "可空"
   }
-  race_attachments {
-    text id PK
-    text entry_id FK
-    text field_id FK "可空"
-    text object_key UK
-    text filename
-    text content_type
-    integer size
-    text status
-    text uploaded_by
-    text created_at
-    text updated_at
-    text deleted_at "可空"
-  }
-  race_links {
-    text id PK
-    text token_hash UK
-    text race_id FK
-    text member_id FK
-    text expires_at
-    text revoked_at "可空"
-    text session_hash UK "可空"
-    text session_expires_at "可空"
-    text created_by
-    text created_at
-    text last_used_at "可空"
-  }
-  race_fields {
-    text id PK
-    text race_id FK
-    text label
-    text field_type
-    integer required
-    text options "可空"
-    integer sort_order
-    text profile_source "可空"
-    integer version
-    text created_at
-    text updated_at
-  }
-  race_field_values {
-    text id PK
-    text entry_id FK
-    text field_id FK
-    text value
-    text checked_at "可空"
-    integer version
-    text created_at
-    text updated_at
-  }
   race_events ||--o{ race_officers : race_id
   race_events ||--o{ race_entries : race_id
-  race_entries ||--o{ race_attachments : entry_id
-  race_fields |o--o{ race_attachments : field_id
-  race_events ||--o{ race_links : race_id
-  race_events ||--o{ race_fields : race_id
-  race_entries ||--o{ race_field_values : entry_id
-  race_fields ||--o{ race_field_values : field_id
 ```
 
 | 資料表 | 對外的外鍵（刪除時） | 唯一鍵與索引（自動的主鍵索引除外） |
 | --- | --- | --- |
 | `race_events` | activity_id → activities.id（RESTRICT） | 唯一（activity_id），部分索引 |
 | `race_officers` | account_id → accounts.id（CASCADE）<br>race_id → race_events.id（CASCADE） | 索引（account_id, race_id） |
-| `race_entries` | member_id → dispatch_members.id（CASCADE）<br>race_id → race_events.id（CASCADE） | 索引（member_id, race_id）<br>索引（race_id, processing_status, interest_status, updated_at, id）<br>唯一（race_id, member_id） |
-| `race_attachments` | entry_id → race_entries.id（CASCADE）<br>field_id → race_fields.id（SET NULL） | 索引（entry_id, status, created_at, id）<br>唯一（object_key） |
-| `race_links` | member_id → dispatch_members.id（CASCADE）<br>race_id → race_events.id（CASCADE） | 索引（expires_at, revoked_at）<br>索引（race_id, member_id, created_at, id）<br>唯一（token_hash）<br>唯一（session_hash） |
-| `race_fields` | race_id → race_events.id（CASCADE） | 唯一（race_id, 運算式）<br>索引（race_id, sort_order, created_at, id） |
-| `race_field_values` | entry_id → race_entries.id（CASCADE）<br>field_id → race_fields.id（CASCADE） | 索引（entry_id, field_id）<br>唯一（entry_id, field_id） |
+| `race_entries` | member_id → dispatch_members.id（CASCADE）<br>race_id → race_events.id（CASCADE） | 索引（member_id, race_id）<br>索引（race_id, processing_status, updated_at, id）<br>唯一（race_id, member_id） |
 
 ## 9. 繳費、收費方案與應收異動
 

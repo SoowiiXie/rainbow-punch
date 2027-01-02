@@ -145,15 +145,13 @@ function raceRosterFilters(entries) {
 async function showRaceEntries(raceId = session.raceEntryRaceId) {
   const panel = document.querySelector('#panel');
   const race = session.races.find(item => item.id === raceId);
-  const [{ entries, members, groups, fee }, { links }] = await Promise.all([
-    api('/admin/races/' + raceId + '/entries'), api('/admin/races/' + raceId + '/links')]);
+  const { entries, members, groups, fee } = await api('/admin/races/' + raceId + '/entries');
   if (!panel.isConnected || session.tab !== 'races') return;
   if (raceRosterView.raceId !== raceId) Object.assign(raceRosterView, { raceId, query: '', filter: 'all', page: 1 });
   session.raceEntryRaceId = raceId;
   session.raceEntries = entries;
   session.raceMembers = members;
   session.raceFee = fee;
-  session.raceLinks = links;
   panel.innerHTML = `<section class="admin-card" id="race-entry-editor"><p><button class="subtle" type="button" data-action="back-races">← ${t('races.back_race_list')}</button></p><h2>${esc(race?.name ?? t('common.race'))}${t('races.registration_list')}</h2><p>${t('races.count_person_on_list_including_reserves', { count: entries.length })}</p>
 <details class="member-optional"${entries.length ? '' : ' open'}><summary>${t('races.choose_members')}</summary>${raceEntryForm()}${race?.activity_id ? '<p><small>' + t('races.members_can_register_for_race_themselves') + '</small></p>' : ''}</details>
 <a class="button subtle" href="/api/admin/races/${esc(raceId)}/export" download>${t('races.export_list_csv')}</a></section>
@@ -171,15 +169,7 @@ ${item.content_type.startsWith('image/') ? `<a href="/api/admin/races/${esc(race
 <div class="admin-actions"><a class="button subtle" href="/api/admin/races/${esc(raceId)}/attachments/${esc(item.id)}" download>${t('common.download_race_photo')}</a>
 <button class="danger" type="button" data-action="delete-race-attachment" data-id="${esc(item.id)}" data-entry-id="${esc(entry.id)}">${t('common.delete_race_photo')}</button></div></li>`).join('')}</ul>` : '<div class="attachment-placeholder">' + t('common.no_photo_yet') + '</div>'}
 <div class="admin-actions"><button class="danger" type="button" data-action="remove-race-entry" data-id="${esc(entry.id)}" data-version="${esc(entry.version)}">${t('common.remove_from_list')}</button></div></details></div></details></li>`).join('')}</ul><div data-race-roster-pages></div>` : '<p>' + t('races.no_members_yet_tick_them_above') + '</p>'}</section>
-<section class="admin-card"><h2>${t('races.timed_links_for_missing_details')}</h2>
-<p>${t('races.create_personal_link_on_members_race')}</p>
-<form class="admin-form" data-form="race-link"><label>${t('races.member_for_info_link')}<select name="member_id" required><option value="">${t('common.select')}</option>${members.filter(member => member.active).map(member => `<option value="${esc(member.id)}">#${esc(String(member.serial_no ?? '').padStart(3, '0'))} ${esc(raceMemberName(member))}${member.ready ? '' : ' ' + t('races.details_incomplete')}</option>`).join('')}</select></label>
-<div class="admin-actions"><button>${t('members.create_info_link')}</button></div><div data-race-link-once></div></form>
-${links.length ? `<ul class="admin-list">${links.map(link => `<li>
-<strong>${esc(raceMemberName({ name: link.member_name, nickname: link.member_nickname }))}</strong>
-<p>${{ active: t('races.valid'), expired: t('races.expired'), revoked: t('races.revoked') }[link.status] ?? esc(link.status)} ${t('races.expires_expires_at', { expires_at: esc(link.expires_at.replace('T', ' ').slice(0, 16)) })}${link.last_used_at ? ' ' + t('races.last_used_last_used_at', { last_used_at: esc(link.last_used_at.replace('T', ' ').slice(0, 16)) }) : ''}</p>
-${link.status === 'active' ? `<div class="admin-actions"><button class="danger" type="button" data-action="revoke-race-link" data-id="${esc(link.id)}">${t('races.revoke_link')}</button></div>` : ''}
-</li>`).join('')}</ul>` : '<p>' + t('races.no_links_created_yet') + '</p>'}</section>`;
+<section class="admin-card"><h2>${t('common.race_details')}</h2><p>${t('races.shared_supplement_instruction')}</p><input readonly aria-label="${t('common.race_details')}" value="${esc(location.origin + '/race-entry')}"></section>`;
   filterRaceRoster(false);
 }
 

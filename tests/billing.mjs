@@ -188,7 +188,7 @@ assert.equal(await owed('three'), 0);
 // ---- 賽事：既有名單連結不追溯；自主報名、賽務名單與 MCP 使用同一規則 ----
 const raceId = uuid(900);
 db.prepare("INSERT INTO race_events(id,name,groups_json,created_at,updated_at) VALUES (?,'既有賽事','[]','t','t')").run(raceId);
-db.prepare("INSERT INTO race_entries(id,race_id,member_id,interest_status,created_at,updated_at) VALUES (?,?,'m1','interested','t','t')").run(uuid(901), raceId);
+db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'m1','t','t')").run(uuid(901), raceId);
 db.prepare("INSERT INTO race_officers(race_id,account_id,assigned_by,created_at) VALUES (?,?,'t','t')").run(raceId, accountId('officer'));
 // 資料不齊：本人、幹部、後台名單與 MCP 都不能成立，也不產生應收；見 tests/race-data.mjs。
 completeRaceData(db);

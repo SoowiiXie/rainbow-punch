@@ -23,8 +23,8 @@ const now = '2026-01-01T00:00:00.000Z', salt = '00112233445566778899aabbccddeeff
 const password = 'synthetic-only-password';
 const hash = `pbkdf2-sha256$100000$${salt}$${pbkdf2Sync(password, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex')}`;
 const bytes = text => Buffer.from('synthetic object ' + text);
-const keys = { front: 'race-attachments/members/front.png', photo: 'race-attachments/members/a.png', legacy: 'race-attachments/old/b.pdf', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png', match: 'match-photos/e.jpg' };
-const excluded = { deleted: 'race-attachments/members/gone.png', pending: 'race-attachments/members/pending.png', matchGone: 'match-photos/gone.jpg' };
+const keys = { front: 'race-attachments/members/front.png', photo: 'race-attachments/members/a.png', proof: 'fee-proofs/c.jpg', cover: 'activity-covers/d.png', match: 'match-photos/e.jpg' };
+const excluded = { legacy: 'race-attachments/old/b.pdf', deleted: 'race-attachments/members/gone.png', pending: 'race-attachments/members/pending.png', matchGone: 'match-photos/gone.jpg' };
 const sql = [
   `INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('a1','drill','演練 O''Hara','super',1,'${hash}',0)`,
   `INSERT INTO account_roles VALUES ('a1','captain')`,
@@ -41,9 +41,7 @@ const sql = [
   `INSERT INTO dispatch_publications VALUES ('s1','b1','${now}',1,'{"boat":{}}')`,
   `INSERT INTO river_cameras VALUES ('pb113','a','b','c','d','e','','','','','pending',0,1,1)`,
   `INSERT INTO race_events(id,name,created_at,updated_at) VALUES ('r1','合成賽事','${now}','${now}')`,
-  `INSERT INTO race_fields(id,race_id,label,field_type,created_at,updated_at) VALUES ('f1','r1','舊欄位','text','${now}','${now}')`,
   `INSERT INTO race_entries(id,race_id,member_id,group_name,created_at,updated_at) VALUES ('e1','r1','m1','公開組','${now}','${now}')`,
-  `INSERT INTO race_field_values(id,entry_id,field_id,value,created_at,updated_at) VALUES ('v1','e1','f1','舊值','${now}','${now}')`,
   `INSERT INTO member_profiles(member_id,contact,birthday,nationality,sex,address,race_data_retention,race_data_cleared_at,notes,created_at,updated_at) VALUES ('m1','demo','2000-01-01','TW','female','合成路 1 號','files','${now}','備註','${now}','${now}')`,
   `UPDATE race_entries SET processing_status='confirmed',confirmed_at='${now}' WHERE id='e1'`,
   `INSERT INTO content_translations(notice_id,language,source_title,source_body,title,body,origin,status,requested_by,created_at,updated_at) VALUES ('n1','en','多行','第一行\n第二行；含分號','Lines','It''s line 1\nline 2','staff','done','a1','${now}','${now}')`,
@@ -51,9 +49,8 @@ const sql = [
   `INSERT INTO member_race_attachments(id,member_id,kind,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('mf','m1','id_front','${keys.front}','f.png','image/png',${bytes('front').length},'a','${now}','${now}')`,
   `INSERT INTO member_race_attachments(id,member_id,kind,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('mp','m1','id_back','${excluded.pending}','p.png','image/png',${bytes('pending').length},'a','${now}','${now}')`,
   `INSERT INTO race_file_deletions(object_key,member_id,requested_at) VALUES ('${excluded.pending}','m1','${now}')`,
-  `INSERT INTO race_links(id,token_hash,race_id,member_id,expires_at,created_by,created_at) VALUES ('l1','${'a'.repeat(64)}','r1','m1','${now}','a','${now}')`,
+  `INSERT INTO race_file_deletions(object_key,member_id,requested_at) VALUES ('${excluded.legacy}','m1','${now}')`,
   `INSERT INTO race_officers VALUES ('r1','a1','drill','${now}')`,
-  `INSERT INTO race_attachments(id,entry_id,field_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('ra','e1','f1','${keys.legacy}','b.pdf','application/pdf',${bytes('legacy').length},'a','${now}','${now}')`,
   `INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('ma','m1','${keys.photo}','a.png','image/png',${bytes('photo').length},'a','${now}','${now}')`,
   `INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,status,uploaded_by,created_at,updated_at,deleted_at) VALUES ('md','m2','race-attachments/members/gone.png','g.png','image/png',9,'deleted','a','${now}','${now}','${now}')`,
   `INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('i1','合成費用',100,'${now}','${now}')`,

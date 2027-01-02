@@ -87,7 +87,7 @@ async function selfApi(request, env, path, method, account) {
   }
   if (path === '/api/me/reminders' || path === '/api/me/races') {
     requireValue(method === 'GET', 405, msg('common.action_isnt_available_here'));
-    return path === '/api/me/races' ? ownRacesApi(request, db, account) : json(await selfReminders(db, account));
+    return path === '/api/me/races' ? ownRacesApi(db, account) : json(await selfReminders(db, account));
   }
   if (path === '/api/me/race-data' || path === '/api/me/race-data/clear') return raceDataApi(request, env, method, account, path.endsWith('/clear'));
   // 選手證照片與證件正反面共用；?kind= 指定種類，預設選手證照片。

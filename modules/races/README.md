@@ -3,15 +3,15 @@
 - requirements.js：參賽必要資料與待送件判斷（全部入口共用）；submission.js：送件狀態。
 - roster.js：名單的**唯一寫入入口** `saveRaceRoster()`；後台單筆、批次、移除、MCP、測試賽事與活動管理都經過這裡。已連結活動的賽事改寫報名狀態再推導名單，見 [activities](../activities/README.md)；未連結的賽事行為不變。
 - server.js：賽事組別、固定欄位、名單與缺件、授權、CSV 匯出。routes.js：raceApi 及賽事照片路由。
-- supplement.js：限時補件連結、本人賽事與缺件 `GET /api/me/races`、首頁提醒；/race-entry 頁面在 modules/members/client.js，寫回沿用 `/api/me` 與 `/api/me/photo`。
+- supplement.js：本人賽事與缺件 `GET /api/me/races`、首頁提醒；/race-entry 頁面在 modules/members/client.js，寫回沿用 `/api/me` 與 `/api/me/photo`。
 - admin.js / admin-actions.js：賽事及名單畫面與增改操作。隊員個人資料、照片本體及 R2 共用工具在 modules/members/。
-- /api/admin/races/*、/race-entry；race_events、race_entries、race_officers、race_links 與 member_profiles / member_race_attachments。
+- /api/admin/races/*、/race-entry；race_events、race_entries、race_officers 與 member_profiles / member_race_attachments。
 - 後台賽事依連結活動的發布狀態及未連結活動分組，個別賽事預設收合。不以舊賽事日期推斷進度。名單摘要保留送件／缺件狀態及組別，各人詳細缺件、組別編輯、證件與移出名單收合；可依姓名、暱稱、流水號及送件／缺件狀態篩選。篩選後每頁 10 人；批次勾選選全部符合條件的未送件者（包含其他頁），選取數即時顯示。翻頁保留勾選，改篩選取消不再符合者；可清空所有勾選。已有名單時，選人區收在「新增或移出隊員」。
-- 每場只保存名單與組別；共用賽務資料不複製。補件預設七天，可撤銷重發；照片共用、5MB、原檔保存不清 EXIF（阿水 2026/12/26 決定：隊員自願上傳，不另處理）。歷史截止日等欄位未刪表，勿誤啟用舊流程。
+- 每場只保存名單與組別；共用賽務資料不複製。照片共用、5MB、原檔保存不清 EXIF（阿水 2026/12/26 決定：隊員自願上傳，不另處理）。期限由活動管理；0060 已刪除舊自訂欄位、舊附件與個人補件連結表及歷史截止日欄位。
 - 固定欄位含身分證字號／居留證號碼；報名賽事必填（見下方報名前檢查），名單顯示遮罩、CSV 為完整號碼（超管、`race` 權限與被指派的單場賽務可下載該場 CSV，請妥善保管）。
 - 權限：race 可管理全部賽事；未具 race 者依 `race_officers` 處理單場；指派限超管。
-- 補件連結只是導引入口：開啟後 token 移到短效 Cookie，登入帳號的隊員主檔與連結指定的隊員相同才算有效；過期、撤銷、帳號不符或未登入都拿不到該隊員資料。指定的隊員還沒有帳號時，先請他用認領連結註冊。
-- 已連結活動的賽事可由隊員自行報名與取消；未連結的只能由賽務加入。隊員不能改組別、備註或狀態；隊員端缺件不列組別，證號、地址與證件依 `raceCollects` 決定。`race_links.session_hash` 等欄位為免登入時期保留，不再使用。
+- 共用補件網址 `/race-entry`，只有登入後本人可讀寫本人資料。尚未註冊的既有隊員先用認領連結註冊。舊個人限時補件網址及 API 已移除。
+- 已連結活動的賽事可由隊員自行報名與取消；未連結的只能由賽務加入。隊員不能改組別、備註或狀態；隊員端缺件不列組別，證號、地址與證件依 `raceCollects` 決定。
 - 新加入名單的隊員會收到站內通知（`notify()`，type `race.enrolled`）；重複儲存與設定組別不通知；移出名單只有已連結活動的賽事會通知本人。
 - MCP race_query / race_manage 不回傳敏感個資或附件：這是照個資告知的刻意決定（阿水 2026/12/27），不要接上，見 [MCP](../../mcp/README.md)。測試 npm run test:races；實際表單由站主驗收。
 
@@ -26,7 +26,7 @@
 - 必要資料：姓名、國籍、生理性別、生日、聯絡電話、緊急聯絡人姓名與電話、選手證照片，以及證號、地址、證件正反面（隊長的規則：要參加比賽，個人資料要全部填完才能送出；2026/12/27 起開啟，開關在 `raceCollects`）。沒有台灣身分證的人填居留證號碼。緊急聯絡人在註冊時選填，但沿用原本的參賽規則，報名前仍要有。
 - 要增減必要項目，改 requirements.js 的 `raceDataColumns`／`raceFileKinds` 與 server.js 的 `fixedRaceFields`；JS 的缺件清單與寫入當下的 SQL 條件由同一份產生。
 - **所有入口都檢查**：本人報名、活動管理登記、賽事名單單筆與批次、站主 MCP。資料不齊時整批不成立，也不產生應收。唯一例外是後台「範例賽事」的合成隊員（`sample`）。
-- 7-11.5 之前已在名單上的缺件者保留，仍會提醒補件。因為缺件者不能先加入名單，後台「補件限時連結」改為任何隊員都能產生，補齊後再加入。
+- 7-11.5 之前已在名單上的缺件者保留，仍會提醒補件。缺件者不能先加入名單；後台提供共用補件網址，補齊後再加入。
 - `race_entries` 只能經 `saveRaceRoster()`／`saveRegistrations()` 增加；直接寫入會略過檢查。
 
 **送件狀態**

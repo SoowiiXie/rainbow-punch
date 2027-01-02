@@ -1,3 +1,10 @@
+function base64UrlToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 // 既有主檔的一次性認領連結：超級管理員產生，專屬一位隊員。
 // token 只在產生時顯示一次，資料庫只存雜湊；註冊完成的同一批次才標記使用。
 const claimCookie = '__Host-rp_claim';

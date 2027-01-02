@@ -1,5 +1,3 @@
-// R3: deadline/submission columns are retained for historical compatibility
-// but no longer accepted as writes or exposed by race management.
 const raceFields = 'id,name,groups_json,status,version,created_at,updated_at,activity_id';
 const defaultRaceGroups = ['公開組','混合組','女子組'];
 function raceGroups(raw) {
@@ -60,14 +58,6 @@ async function raceOfficersOf(db, raceIds) {
   return byRace;
 }
 
-// Compatibility read projection; no legacy definitions are read or written.
-async function raceFieldApi(request, db, method, raceId, fieldId, account) {
-  const race = await requireRaceAccess(db, raceId, account);
-  requireValue(method === 'GET' && !fieldId, can(account, 'race') ? 405 : 403,
-    msg('races.race_fields_fixed_cant_configured'));
-  return json({ fields: raceFieldViews(race) });
-}
-
 // 單場賽務指派者只看得到該場需要的資料：地址與證件附件依 raceCollects，關閉時只有 race 權限與超管可看。
 const canSeeRaceItem = (account, id) => can(account, 'race') || id === 'national_id' || raceNeeds(id);
 const raceSubmitted = entry => entry.processing_status === 'confirmed';
@@ -78,9 +68,6 @@ function maskedFieldState(entry, race, views) {
   return { ...state, fields: state.fields.map(field => field.field_id === 'national_id' ? { ...field, value: maskNationalId(field.value) } : field.field_id === 'address' && field.value ? { ...field, value: '•••••' } : field) };
 }
 
-// Staff enroll members (stage 3 revised 2026-12-19): no member interest form,
-// so members cannot over- or under-register by mistake. interest_status is
-// kept for compatibility and set to 'interested' on enrollment.
 const raceProfileColumns = 'm.name AS member_name,' +
   'm.nickname AS member_nickname,m.active AS member_active,m.weight AS member_weight,' +
   'm.preference AS member_preference,p.contact AS profile_contact,' +
@@ -113,7 +100,7 @@ function entryFieldState(entry, race, views = raceFieldViews(race)) {
   return { fields: states, missing: states.filter(state => state.missing).map(state => state.label) };
 }
 
-async function raceEntryApi(request, env, method, raceId, entryId, account, sub) {
+async function raceEntryApi(request, env, method, raceId, entryId, account) {
   const db = env.DB;
   const race = await draftRace(db, raceId);
   if (!entryId && method === 'GET') {
@@ -175,7 +162,6 @@ async function raceEntryApi(request, env, method, raceId, entryId, account, sub)
     const changed = added.length + removed.length;
     return json({ ok: true, enrolled: unique.length, changed }, changed && !bulk ? 201 : 200);
   }
-  if (sub) throw new RequestError(405, msg('races.old_info_fields_retired_use_member'));
   if (entryId && method === 'PATCH') {
     const body = await bodyOf(request);
     requireValue(Object.keys(body).every(key => ['group_name','version'].includes(key)) &&

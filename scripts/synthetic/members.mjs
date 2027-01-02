@@ -85,7 +85,7 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
     `UPDATE dispatch_boats SET snapshot_id=${quote(syntheticId('publication', n))},version=version+1 WHERE id=${quote(syntheticId('boat', boatNo))} AND snapshot_id IS NULL AND version=1;`];
   const notice = (n, scope, title, body, pinned = 0) => `(${quote(syntheticId('notice', n))},${quote('【模擬】' + title)},${quote(body)},'隊務公告',${quote(day(0))},${pinned},1,${t},'synthetic',${t},'synthetic','shared','${scope}')`;
   const race = (n, name) => `(${quote(syntheticId('race', n))},${quote('【模擬】' + name)},${t},${t})`;
-  const enroll = (raceNo, where) => `INSERT INTO race_entries (id,race_id,member_id,interest_status,group_name,created_at,updated_at) SELECT ${idSql('entry', raceNo * 1000 + '+i')},${quote(syntheticId('race', raceNo))},id,'interested',CASE i%4 WHEN 0 THEN NULL WHEN 1 THEN '公開組' WHEN 2 THEN '混合組' ELSE '女子組' END,${t},${t} FROM ${members} WHERE ${where} ON CONFLICT DO NOTHING;`;
+  const enroll = (raceNo, where) => `INSERT INTO race_entries (id,race_id,member_id,group_name,created_at,updated_at) SELECT ${idSql('entry', raceNo * 1000 + '+i')},${quote(syntheticId('race', raceNo))},id,CASE i%4 WHEN 0 THEN NULL WHEN 1 THEN '公開組' WHEN 2 THEN '混合組' ELSE '女子組' END,${t},${t} FROM ${members} WHERE ${where} ON CONFLICT DO NOTHING;`;
   const fee = (n, name, amount, kind, active) => `(${quote(syntheticId('fee', n))},${quote('【模擬】' + name)},${amount},'${kind}',${active},${t},${t})`;
   const charge = (feeNo, amount, limit, paid) => `INSERT INTO fee_entries (fee_id,member_id,amount_override,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,payment_note) SELECT ${quote(syntheticId('fee', feeNo))},id,CASE WHEN i%10=0 THEN ${amount / 2} END,${t},${t},CASE WHEN ${paid} THEN ${t} END,CASE WHEN ${paid} THEN ${amount}-CASE WHEN i%9=4 THEN 100 ELSE 0 END END,CASE WHEN ${paid} THEN (SELECT id FROM fee_methods WHERE id='other') END,CASE WHEN ${paid} THEN '其他' END,CASE WHEN ${paid} THEN '合成登記，沒有證明檔' END FROM ${members} WHERE i<=${limit} ON CONFLICT DO NOTHING;`;
   // 賽季由建立日前三週到之後 60 天：未來最近 8 個週六日（1–8）與過去最近 2 個（9 已完成出席、10 尚未完成）；截止為同一週的週三 23:59。日期已被其他賽季使用時略過。
@@ -144,7 +144,7 @@ export function seedSql({ registered = 80, unregistered = 20, password, staffPas
     // 002 都不回覆；賽事只讓資料完整者（i%5 為 1、3、4）報名。
     register(1, 'm.i BETWEEN 3 AND 40 AND m.i<>12'), register(2, 'm.i BETWEEN 13 AND 40 AND m.i%5 IN (0,1,3,4)'), register(4, 'm.i BETWEEN 1 AND 10 AND m.i<>2'), register(5, 'm.i BETWEEN 3 AND 30 AND m.i<>12'), register(6, 'm.i BETWEEN 15 AND 25'),
     `INSERT INTO activity_registration_changes (activity_id,member_id,registration_version,next_status,fee_option_name,fee_amount,source,changed_at,actor_account_id) SELECT activity_id,member_id,version,status,fee_option_name,fee_amount,'member',${t},updated_by_account_id FROM activity_registrations WHERE activity_id ${glob('activity')} AND version=1 ON CONFLICT DO NOTHING;`,
-    `INSERT INTO race_entries (id,race_id,member_id,interest_status,created_at,updated_at) SELECT ${idSql('entry', "3000+CAST(substr(g.member_id,-12) AS INTEGER)")},r.id,g.member_id,'interested',${t},${t} FROM activity_registrations g JOIN race_events r ON r.activity_id=g.activity_id WHERE r.id=${quote(syntheticId('race', 3))} AND g.status='joined' ON CONFLICT DO NOTHING;`,
+    `INSERT INTO race_entries (id,race_id,member_id,created_at,updated_at) SELECT ${idSql('entry', "3000+CAST(substr(g.member_id,-12) AS INTEGER)")},r.id,g.member_id,${t},${t} FROM activity_registrations g JOIN race_events r ON r.activity_id=g.activity_id WHERE r.id=${quote(syntheticId('race', 3))} AND g.status='joined' ON CONFLICT DO NOTHING;`,
     // 練習費：展示用的暫定規則，每日 200、每季上限 1,000。001 已登記繳款，002 未填意願所以是 0，可用來展示逐日累加。
     `INSERT INTO fee_seasons (season_id,fee_id,daily_rate,season_cap,created_at,updated_at) SELECT id,${quote(syntheticId('fee', 21))},200,1000,${t},${t} FROM seasons WHERE id=${quote(syntheticId('season', 1))} ON CONFLICT DO NOTHING;`,
     autoCharge(`SELECT f.fee_id,g.member_id,g.fee_amount AS amount,CAST(substr(g.member_id,-12) AS INTEGER) AS i FROM fee_activities f JOIN activities a ON a.id=f.activity_id AND a.status='published' JOIN activity_registrations g ON g.activity_id=a.id AND g.status='joined' WHERE f.activity_id ${glob('activity')} AND f.fee_id ${glob('fee')}`, 'i%3=0'),
@@ -182,7 +182,7 @@ const pattern = kind => glob(kind).slice(6, -1);
 const itemPatterns = () => Object.fromEntries(['fee', 'activity', 'race', 'category', 'season', 'day'].map(kind => [kind, pattern(kind)]));
 
 // 合成項目連同計費規則、應收與相關紀錄全部移除（clearItems）；合成隊員在其他項目的紀錄也移除。真實隊員、帳號與正式項目的紀錄不動。
-// 帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領與補件連結、賽務指派、Ginder）由外鍵 CASCADE 清除。
+// 帳號與隊員的其餘關聯（登入、LINE、權限、通知、推播訂閱、認領連結、賽務指派、Ginder）由外鍵 CASCADE 清除。
 // 外鍵是 SET NULL 的要在刪帳號與隊員之前清：刪完就認不出是誰的。新增資料表時 tests/cleanup.mjs 會檢查有沒有漏。
 export function cleanupSql() {
   return [
@@ -206,9 +206,9 @@ export function cleanupSql() {
 // 急用：立即停用所有合成幹部並登出。資料保留，之後仍可 cleanup；重跑 seed 不會重新啟用。
 export const disableStaffSql = () => `DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nDELETE FROM push_subscriptions WHERE account_id IN (SELECT id FROM accounts WHERE id ${glob('account')} AND role<>'member');\nUPDATE accounts SET active=0,auth_version=auth_version+1,version=version+1 WHERE id ${glob('account')} AND role<>'member' AND active=1;\n`;
 
-// 清除前要先從 R2 刪除的檔案：照片（含已刪除、待刪除與舊賽事附件）、繳款證明、活動封面、Ginder 照片。重複刪除沒有副作用。
+// 清除前要先從 R2 刪除的檔案：照片（含已刪除與待刪除附件）、繳款證明、活動封面、Ginder 照片。重複刪除沒有副作用。
 // D1 一次最多合併 5 段 SELECT，所以分兩組。
-export const objectsSql = `SELECT object_key FROM (SELECT object_key FROM member_race_attachments WHERE ${removable('member_id')} UNION ALL SELECT object_key FROM race_file_deletions WHERE ${removable('member_id')} UNION ALL SELECT object_key FROM race_attachments WHERE entry_id IN (SELECT id FROM race_entries WHERE race_id ${glob('race')} OR (${removable('member_id')}))) UNION SELECT object_key FROM (SELECT proof_key AS object_key FROM fee_entries WHERE proof_key IS NOT NULL AND (fee_id IN ${demoFees(itemPatterns())} OR (${removable('member_id')})) UNION ALL SELECT cover_key FROM activities WHERE cover_key IS NOT NULL AND id ${glob('activity')} UNION ALL SELECT object_key FROM match_photos WHERE account_id ${glob('account')});`;
+export const objectsSql = `SELECT object_key FROM (SELECT object_key FROM member_race_attachments WHERE ${removable('member_id')} UNION ALL SELECT object_key FROM race_file_deletions WHERE ${removable('member_id')}) UNION SELECT object_key FROM (SELECT proof_key AS object_key FROM fee_entries WHERE proof_key IS NOT NULL AND (fee_id IN ${demoFees(itemPatterns())} OR (${removable('member_id')})) UNION ALL SELECT cover_key FROM activities WHERE cover_key IS NOT NULL AND id ${glob('activity')} UNION ALL SELECT object_key FROM match_photos WHERE account_id ${glob('account')});`;
 
 // 不是這一批、因此不會清除的內容：列出名稱，由人判斷是不是測試時手動建立的。
 export const leftoverSql = 'SELECT ' + Object.entries({

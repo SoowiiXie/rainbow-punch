@@ -74,7 +74,7 @@ async function saveRegistrations(db, account, activity, wanted, { source, condit
     writes.push(
       sql(db, "DELETE FROM race_entries WHERE race_id=? AND member_id IN (SELECT json_extract(value,'$.member_id') FROM json_each(?)) AND member_id NOT IN (" + joined + ')', activity.race_id, payload, activity.id),
       sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'race_entry.removed',? WHERE changes()>0", ...actor, activity.race_id),
-      sql(db, "INSERT INTO race_entries (id,race_id,member_id,interest_status,responded_at,created_at,updated_at) SELECT " + field('entry_id') + ',?,' + field('member_id') + ",'interested',?,?,? FROM json_each(?) e WHERE " + field('member_id') + ' IN (' + joined + ') ON CONFLICT(race_id,member_id) DO NOTHING',
+      sql(db, "INSERT INTO race_entries (id,race_id,member_id,responded_at,created_at,updated_at) SELECT " + field('entry_id') + ',?,' + field('member_id') + ",?,?,? FROM json_each(?) e WHERE " + field('member_id') + ' IN (' + joined + ') ON CONFLICT(race_id,member_id) DO NOTHING',
         activity.race_id, now, now, now, payload, activity.id),
       sql(db, "INSERT INTO audit_log(actor,occurred_at,action,target) SELECT ?,?,'race_entry.created',? WHERE changes()>0", ...actor, activity.race_id),
       // 取消報名（不含原本就沒報名、只回覆不參加的人）後若已沒有其他待送件賽事，依本人選擇標記清除賽務資料；呼叫端完成後以 settleRaceData() 執行。

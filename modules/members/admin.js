@@ -17,7 +17,7 @@ ${memberEditPart(t('common.notes'), `<label>${t('common.notes')}<textarea name="
 <small>${t('members.race_details_kept_long_term_filled')}</small>
 <p><small>${t('members.race_details_last_updated')}${member.updated_at ? esc(i18nDateTime(member.updated_at, 'medium')) : t('members.not_entered_yet')}</small></p>
 <div class="admin-actions"><button>${t('members.save_race_details')}</button>
-<button class="subtle" type="button" data-action="clear-member-profile">${t('common.cancel_editing')}</button><span id="member-race-link-slot"></span>
+<button class="subtle" type="button" data-action="clear-member-profile">${t('common.cancel_editing')}</button>
 </div></form>`;
 }
 
@@ -197,11 +197,8 @@ async function loadMemberRaces(memberId) {
     if (!target.isConnected || session.profileAttachmentMemberId !== memberId) return;
     target.innerHTML = races.length ? memberEditPart(t('members.past_races') + punct.open + races.length + punct.close, races.map(race => {
       return `<p>${esc(race.race_name)}${punct.pipe}${esc(race.group_name ?? t('common.no_division_chosen'))}</p>`; }).join('')) : '';
-    const slot = document.querySelector('#member-race-link-slot');
-    if (slot && races.length) slot.innerHTML = races.map(race =>
-      '<button class="subtle" type="button" data-action="member-race-link" data-race-id="' + esc(race.race_id) + '" data-member-id="' + esc(memberId) + '">' + t('members.create_info_link') + (races.length > 1 ? punct.open + esc(race.race_name) + punct.close : '') + '</button>').join('');
   } catch (error) {
-    if (target.isConnected) target.innerHTML = '<p>' + t('members.couldnt_load_info_links') + '</p>';
+    if (target.isConnected) target.innerHTML = '<p>' + t('members.couldnt_load_race_history') + '</p>';
   }
 }
 
@@ -236,7 +233,6 @@ async function editMemberProfile(member) {
   if (!editor.isConnected || session.profileAttachmentMemberId !== member.member_id) return;
   member = { ...member, national_id, address };
   editor.innerHTML = `<h2>${t('members.race_member_name_race_details', { race_member_name: esc(raceMemberName(member)) })}</h2>${memberTagPanel(member)}${memberProfileForm(member)}
-<div id="member-race-link-result"></div>
 ${memberEditPart(t('members.race_attachments'), `<div id="member-attachments"><p>${t('members.loading_race_photo')}</p></div>`)}
 <div id="member-races"></div>`;
   editor.querySelector('input').focus();

@@ -92,7 +92,7 @@ const matrix = [
   ['/api/admin/fees/status', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/marquee', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-tags', Object.keys(people).filter(name => name !== 'member')],
   ['/api/admin/fees', ['finance']], ['/api/admin/fees/methods', ['finance']], ['/api/admin/fees/settings', ['finance']], [fee + '/entries', ['finance']],
   [fee + '/export', ['finance']], [fee + '/entries/m1/proof', ['finance']],
-  [race + '/entries', ['race', 'officer']], [race + '/export', ['race', 'officer']], [race + '/links', ['race', 'officer']], [race + '/fields', ['race', 'officer']],
+  [race + '/entries', ['race', 'officer']], [race + '/export', ['race', 'officer']],
   [race + '/attachments/' + uuid(90), ['race', 'officer']], ['/api/admin/races/' + uuid(71) + '/entries', ['race']], ['/api/admin/races/' + uuid(71) + '/export', ['race']],
   [race + '/officers', []], ['/api/admin/member-profiles', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1', Object.keys(people).filter(name => name !== 'member')],
   ['/api/admin/member-profiles/m1/attachments', Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1/attachments/' + uuid(90), Object.keys(people).filter(name => name !== 'member')], ['/api/admin/member-profiles/m1/races', ['race']],

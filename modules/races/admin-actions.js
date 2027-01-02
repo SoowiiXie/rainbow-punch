@@ -22,12 +22,6 @@ async function racesAdminSubmit(form, data, id, feedback) {
         await showRaceEntries();
         message(t('races.race_division_saved'));
         break;
-      case 'race-link': {
-        const created = await api('/admin/races/' + session.raceEntryRaceId + '/links', 'POST', { member_id: data.member_id, days: 7 });
-        form.querySelector('[data-race-link-once]').innerHTML = '<label>' + t('members.info_link_shown_only_once_copy') + '<input readonly value="' + esc(created.url) + '"></label>';
-        message(created.registered ? t('members.info_link_created_shown_only_once') : t('members.info_link_created_but_member_has'), !created.registered);
-        break;
-      }
       case 'race-officers':
         await api('/admin/races/' + id + '/officers', 'PUT',
           { account_ids: new FormData(form).getAll('account_ids') });
@@ -56,23 +50,12 @@ async function racesAdminClick(action, id, button) {
         await showRaceEntries(id);
         break;
       case 'back-races':
-        session.raceFieldRaceId = null;
-        session.raceFields = [];
         session.raceEntryRaceId = null;
         resetRaceRoster();
         session.raceEntries = [];
         session.raceMembers = [];
-        session.raceLinks = [];
-        session.raceLinkOnce = null;
         await showRaces();
         break;
-      case 'copy-race-link': {
-        const input = document.querySelector('#race-link-once');
-        input.select();
-        try { await navigator.clipboard.writeText(input.value); message(t('races.link_copied')); }
-        catch { message(t('races.copy_selected_link_yourself'), true); }
-        break;
-      }
       case 'race-roster-page':
         raceRosterView.page = Number(button.dataset.page);
         filterRaceRoster(false);
@@ -111,14 +94,6 @@ async function racesAdminClick(action, id, button) {
           await api('/admin/races/' + session.raceEntryRaceId + '/attachments/' + id, 'DELETE');
           await showRaceEntries();
           message(t('common.race_photo_has_been_deleted'));
-        }
-        break;
-      case 'revoke-race-link':
-        if (confirm(t('races.revoke_link_member_wont_able_use'))) {
-          await api('/admin/races/' + session.raceEntryRaceId + '/links/' + id, 'DELETE');
-          session.raceLinkOnce = null;
-          await showRaceEntries();
-          message(t('races.link_revoked'));
         }
         break;
 

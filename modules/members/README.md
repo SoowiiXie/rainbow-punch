@@ -2,7 +2,7 @@
 
 - master.js、validation.js：saveMember / memberData、流水號及一般資料；public.js：隊員頁面外框（/home、/members、/race-entry、/register、/reset-password）。
 - profiles.js：memberProfileApi、memberAttachmentsApi、歷史賽事及 LINE 解除綁定。attachments.js：私人 R2 共用照片上傳／下載／取代／刪除；賽事模組也使用。
-- admin.js / admin-actions.js：隊員主檔、搜尋分頁、匯入、一般及賽務編輯、照片和補件連結操作。隊員清單每人預設收合，摘要保留流水號、姓名、體重、槳側、狀態、標籤及缺件提示；收合列姓名左側固定 36px 的 LINE 登入頭像（未綁定或圖床失效用低彩度預設人像）；詳細缺件展開後顯示（已填齊不重複）；編輯與 LINE／IG 聯絡按鈕最多兩列，選手證縮圖在右側跨列，未填 LINE／IG 時，有隊員管理權限的人顯示「＋ LINE／＋ IG」直達一般資料的對應社群欄位，其他幹部不顯示無效按鈕；社群仍選填、隊員可自行清空，不催填，既有搜尋、標籤與分頁不變。「隊員資料」入口已整合至隊員清單；有隊員管理權限才顯示清單上方預設收合的批次貼上隊員，原有新增、編輯與認領權限不變。舊網址 `/central?admin=members` 與 `/central?tab=members` 仍導向隊員清單。批次匯入、社群／帳號設定、賽務身分資料、聯絡資料、備註、附件與歷史賽事預設收合；姓名與常用基本欄位、儲存和取消仍直接顯示；沒選隊員不顯示空白賽務面板。
+- admin.js / admin-actions.js：隊員主檔、搜尋分頁、匯入、一般及賽務編輯、照片操作。隊員清單每人預設收合，摘要保留流水號、姓名、體重、槳側、狀態、標籤及缺件提示；收合列姓名左側固定 36px 的 LINE 登入頭像（未綁定或圖床失效用低彩度預設人像）；詳細缺件展開後顯示（已填齊不重複）；編輯與 LINE／IG 聯絡按鈕最多兩列，選手證縮圖在右側跨列，未填 LINE／IG 時，有隊員管理權限的人顯示「＋ LINE／＋ IG」直達一般資料的對應社群欄位，其他幹部不顯示無效按鈕；社群仍選填、隊員可自行清空，不催填，既有搜尋、標籤與分頁不變。「隊員資料」入口已整合至隊員清單；有隊員管理權限才顯示清單上方預設收合的批次貼上隊員，原有新增、編輯與認領權限不變。舊網址 `/central?admin=members` 與 `/central?tab=members` 仍導向隊員清單。批次匯入、社群／帳號設定、賽務身分資料、聯絡資料、備註、附件與歷史賽事預設收合；姓名與常用基本欄位、儲存和取消仍直接顯示；沒選隊員不顯示空白賽務面板。
 - **隊員標籤**（tags.js，`member_tags`、`member_tag_links`）：幹部自由取名與選色，例如「2027 公開 A」，一人可以有好幾個，用來在排船與隊員清單找人。只是找人用，不綁權限、報名或排船規則。全體幹部都能看、能改，**隊員看不到**，之後要不要開放由幹部決定（阿水 2026/12/28）。過季封存（`active=false`），名單留著，不刪除。
   - `GET /api/admin/member-tags` 回 `{ tags: [{ id, name, color, active, version, member_ids }], colors }`；`POST` 新增 `{ name, color }`；`PATCH /:id` 改名、換色、封存，帶 `version`；`PUT /:id/members` 送 `{ add, remove }`，只填有變動的隊員，兩人同時改不同的人不會互相蓋掉。寫入後都回最新清單。
   - 排船名單 `GET /api/admin/dispatch/candidates` 附使用中的 `tags`，每位隊員有 `tags`（標籤 id）。`color` 是固定代碼，畫面自己對應顏色（site.css 的 `.member-tag[data-tag-color]`，深色由建置時算出）；小標一定寫出名稱，不能只靠顏色。
@@ -79,7 +79,7 @@
 
 保留的內容：帳號、LINE 登入、編號、暱稱、證件姓名、LINE ID、Instagram、體重、槳側、聯絡電話、緊急聯絡人、賽務備註，以及參賽、出席、排船、繳費與稽核紀錄。清除不刪除 `member_profiles` 整筆。舊欄位複本（0017 前的合併 `emergency_contact`、0029 前的 `social_type`／`social_account`）已於 0053 刪除（2026/12/26）。
 
-**檔案刪除**：附件標記刪除時，物件名稱同時寫入 `race_file_deletions`；R2 真的刪除成功才移除該列。失敗會累計 `attempts` 並由排程重試，畫面顯示「還有幾個檔案尚未刪除」，不會顯示已全部清除。查詢未完成的項目：`SELECT count(*), max(attempts) FROM race_file_deletions`。清除會連同舊表 `race_attachments` 的檔案一起處理，檔名也會移除。
+**檔案刪除**：附件標記刪除時，物件名稱同時寫入 `race_file_deletions`；R2 真的刪除成功才移除該列。失敗會累計 `attempts` 並由排程重試，畫面顯示「還有幾個檔案尚未刪除」，不會顯示已全部清除。查詢未完成的項目：`SELECT count(*), max(attempts) FROM race_file_deletions`。檔名也會移除。0060 已將舊賽事附件中沒有現行有效引用的物件排入此佇列，並刪除舊表。
 
 **清除不到的範圍**：已交付主辦單位的資料、幹部下載的 CSV 與照片、尚未到期的備份與 D1 Time Travel。從備份還原後，要重新處理備份之後的清除，見 [備份還原](../../docs/backup-restore.md)。
 

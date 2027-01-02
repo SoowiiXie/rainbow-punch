@@ -19,7 +19,7 @@ const skippedTables = `account_line_logins account_password_resets account_roles
   activity_registrations ai_connections content_translations fee_activities fee_activity_item_sizes fee_activity_items fee_activity_options fee_entry_changes fee_methods
   fee_seasons feedback line_registrations login_limits match_access match_hidden match_pairs match_people match_photos match_profiles match_settings match_swipes
   member_claim_links member_profiles member_race_attachments member_tag_links member_tags notice_categories notifications practice_attendance practice_days practice_intention_exceptions practice_intentions
-  privacy_acknowledgements push_subscriptions race_attachments race_entries race_events race_field_values race_fields race_file_deletions race_links race_officers registration_links
+  privacy_acknowledgements push_subscriptions race_entries race_events race_file_deletions race_officers registration_links
   row_routes seasons sessions synastry_profiles`.split(/\s+/);
 
 const db = new DatabaseSync(':memory:');

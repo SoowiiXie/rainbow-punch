@@ -242,15 +242,6 @@ tampered.jar.set('__Host-rp_line', tampered.jar.get('__Host-rp_line').replace(/[
 subject = 'U-member'; nonce = started.get('nonce');
 assert.equal((await tampered.raw('/line/login/callback?code=x&state=' + started.get('state'), { crossSite: true })).headers.get('Location'), '/home');
 assert.equal(await browser().line('U-new', 'next=/race-entry'), '/register?next=%2Frace-entry');
-// 補件連結指定的隊員還沒有帳號：不直接註冊，避免多出一份主檔。
-db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES ('m3','','未註冊','',1,'',3)").run();
-const invited = browser();
-const raceLink = await owner.json('/api/admin/races/' + uuid(70) + '/links', 201, { member_id: 'm3' });
-assert.equal(raceLink.registered, false);
-await invited.raw(new URL(raceLink.url).pathname);
-assert.equal(await invited.line('U-invited', 'next=/race-entry'), '/home?line=need_claim');
-assert.equal(row("SELECT count(*) n FROM line_registrations WHERE line_sub='U-invited'").n, 0);
-
 // ---- 忘記密碼 ----
 const identity = () => ({ ...row("SELECT a.id,a.role,a.member_id,a.active,l.line_sub,l.linked_at FROM accounts a JOIN account_line_logins l ON l.account_id=a.id WHERE a.username='user-member'") });
 const before = identity();
