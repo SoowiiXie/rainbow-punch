@@ -4,7 +4,7 @@
 
 | 防線 | 指令／入口 | 失敗時 |
 |---|---|---|
-| 追蹤檔案 | `npm run test:repo` | 僅 Git 追蹤檔（含已暫存的新檔）；擋本機憑證、資料庫與建置產物，掃少數高信心金鑰格式，不顯示內容；範本可提交。 |
+| 追蹤檔案 | `npm run test:repo` | 僅 Git 追蹤檔（含已暫存的新檔）；擋本機憑證、資料庫與建置產物，掃少數高信心金鑰格式，不顯示內容；範本可提交。另擋程式引用、但沒加入 Git 的 `/brand/` 圖片。 |
 | 文件內部連結 | `npm run test:docs` | 查現行 Markdown 的相對路徑、圖片及章節連結；歷史封存文件不掃描，外部網址不連網。 |
 | 精簡測試訊息 | `npm test` | 每步一行、第一個失敗停止並列重跑指令；需要詳細紀錄（含效能數值）用 `npm test -- --verbose` 或單跑該測試。新增 test:* 自動加入。 |
 | 來源登記 | `npm run test:manifest`（build 自動執行） | 新增 auth、mcp、modules、shared、worker、web 下的 JS／MJS／CJS 必須登記；i18n runtime 也在 manifest。scripts、tests 非打包來源。 |

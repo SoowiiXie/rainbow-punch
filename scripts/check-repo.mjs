@@ -57,7 +57,18 @@ function checkFiles() {
     }
   }
   report(problems, '追蹤檔案檢查失敗：不要提交本機資料、憑證或產物。');
-  if (!problems.length) console.log('追蹤檔案檢查通過。');
+  const missing = [];
+  for (const path of tracked) {
+    if (!/^(?:auth|modules|shared|web|worker)\/.+\.(?:[cm]?js|css|html|json|webmanifest)$/.test(path)) continue;
+    let content;
+    try { content = read(path); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+    // pageHead('fees', …) 會組出 /brand/page-fees.svg。
+    const names = [...content.matchAll(/\/brand\/([\w-]+\.(?:svg|png|webp|jpe?g|gif|ico))/g)].map(m => m[1])
+      .concat([...content.matchAll(/pageHead\('([\w-]+)'/g)].map(m => `page-${m[1]}.svg`));
+    for (const name of new Set(names)) if (!tracked.has('web/brand/' + name)) missing.push(path + ' → web/brand/' + name);
+  }
+  report(missing, '程式引用的圖片沒有加入 Git（正式站會破圖）：請 git add，或修正檔名。');
+  if (!problems.length && !missing.length) console.log('追蹤檔案檢查通過。');
 }
 
 function linesOf(path) {
