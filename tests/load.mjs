@@ -42,7 +42,7 @@ const REALTIME = { idFromName: name => name, get: name => ({ fetch: (url, init) 
   return invoke('object', () => objects.get(name).fetch(new Request(url, init)));
 } }) };
 const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
-const env = { DB: { prepare: statement, batch }, REALTIME, VAPID_PRIVATE_KEY: JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)), RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, REALTIME, VAPID_PRIVATE_KEY: JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)) };
 let pushes = 0;
 globalThis.fetch = async url => { // 模擬推播：每人第 1 台正常、第 2 台服務異常、第 3 台已失效
   scope.getStore().external++; pushes++;

@@ -44,7 +44,7 @@ const files = new Map();
 let storageDown = false;
 const ATTACHMENTS = { put: async (key, value) => { files.set(key, Buffer.from(value)); }, get: async key => files.has(key) ? { body: files.get(key) } : null,
   delete: async keys => { if (storageDown) throw new Error('synthetic outage'); for (const key of [keys].flat()) files.delete(key); } };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid', RP_PRIVACY_NOTICE: privacy, RP_REGISTRATION: 'open' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_PRIVACY_NOTICE: privacy, RP_REGISTRATION: 'open' };
 const fetched = [];
 let lineImage = () => new Response('line-image', { headers: { 'Content-Type': 'image/jpeg' } });
 globalThis.fetch = async url => { fetched.push(String(url)); return lineImage(); };

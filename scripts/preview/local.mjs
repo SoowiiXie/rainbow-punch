@@ -59,7 +59,7 @@ export async function createPreview({ port = 0, now = new Date(), memberPassword
   };
   const env = { DB: { prepare: statement, batch: list => { db.exec('BEGIN'); try { const results = list.map(item => item.run()); db.exec('COMMIT'); return results; } catch (error) { db.exec('ROLLBACK'); throw error; } } },
     ATTACHMENTS: { get: async key => files.has(key) ? { body: files.get(key) } : null,
-      put: async () => { throw new Error('本機預覽不支援附件寫入'); }, delete: async () => { throw new Error('本機預覽不支援附件刪除'); } }, RP_CLOUDFLARE_HOSTED: '1', RP_REGISTRATION: 'invite' };
+      put: async () => { throw new Error('本機預覽不支援附件寫入'); }, delete: async () => { throw new Error('本機預覽不支援附件刪除'); } }, RP_REGISTRATION: 'invite' };
   // Worker 若嘗試呼叫外部服務，立即失敗；此 adapter 只用於隔離畫面預覽。
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('本機預覽不連外部服務'); };

@@ -24,7 +24,7 @@ const aiCalls = [];
 const covers = new Map();
 const ATTACHMENTS = { put: async (key, value) => covers.set(key, value), get: async key => covers.has(key) ? { body: covers.get(key) } : null, delete: async key => covers.delete(key) };
 const fakeTranslationAI = { run: async (model, input) => { aiCalls.push(input); throw new Error('合成：翻譯服務沒有回應'); } };
-const env = { ATTACHMENTS, DB: { prepare: statement, batch }, RP_CLOUDFLARE_HOSTED: '1' };
+const env = { ATTACHMENTS, DB: { prepare: statement, batch } };
 const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const origin = 'https://rp.invalid';
@@ -100,10 +100,10 @@ assert.equal((await rpc(access('coach'), 'initialize', { protocolVersion: '1999-
 const hello = (await rpc(access('coach'), 'initialize', { protocolVersion:'2025-06-18' })).result;
 const discovery = (await rpc(access('coach'), 'server/discover')).result;
 assert.ok(discovery.supportedVersions.includes('2026-07-28'));
-assert.equal(hello.serverInfo.version,'1.8.0');
+assert.equal(hello.serverInfo.version,'2.0.0');
 assert.equal(discovery._meta['io.modelcontextprotocol/serverInfo'].version,hello.serverInfo.version);
 assert.equal((await site('coach','/api/ai-connections')).mcp_version,hello.serverInfo.version);
-assert.match(await (await raw('/connect')).text(), /MCP 1\.8\.0/);
+assert.match(await (await raw('/connect')).text(), /MCP 2\.0\.0/);
 assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }, 400)).error.code, -32022);
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
@@ -215,6 +215,9 @@ await ok('coach', 'training_manage', { action: 'revoke_extension', date: next, m
 // 當天：甲有填、丙臨時補位、甲改為未到再改回。
 db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,note,version,updated_at,responded_at) SELECT id,'m1','yes','',1,'t','t' FROM practice_days WHERE practice_date=?").run(today);
 const roll = items => ok('coach', 'training_manage', { action: 'mark_attendance', date: today, items });
+assert.equal((await ok('coach','training_query',{section:'attendance',date:today})).entries.find(e=>e.member_id==='m1').status,'pending');
+assert.equal((await roll([{member_id:'m1',status:'present'}])).changed,true);
+assert.equal((await ok('coach','training_query',{section:'attendance',date:today})).entries.find(e=>e.member_id==='m1').status,'present');
 await roll([{ member_id: 'm2', status: 'substitute' }, { member_id: 'm1', status: 'no_show', note: '合成原因' }]);
 await fails('coach', 'training_manage', { action: 'mark_attendance', date: today, items: [{ member_id: 'm3', status: 'present' }] }, 409);
 await fails('coach', 'training_manage', { action: 'mark_attendance', date: today, items: [{ member_id: 'm1', status: 'substitute' }] }, 409);
@@ -384,7 +387,7 @@ assert.ok(aiCalls.length > 0);
 const old = (await ok('admin', 'site_query', { section: 'notices', id: noticeId })).items[0];
 const edited = await ok('admin', 'content_manage', { kind: 'notice', action: 'update', id: noticeId, expectedUpdatedAt: old.updated_at, fields: { body: '1/1、1/2 停練' }, notify: false, translate: false });
 assert.deepEqual(edited.translations_outdated, ['en'], '改了原文要提醒哪些譯文失效');
-await ok('admin', 'site_query', { section: 'translations', ...words, limit: 20 });
+await ok('admin', 'site_query', { section: 'translations', ...words });
 await fails('admin', 'content_manage', { kind: 'notice', action: 'update', id: noticeId, expectedUpdatedAt: old.updated_at, fields: { body: 'x' }, notify: false }, 409);
 await fails('admin', 'translation_manage', { action: 'save', ...words, source_key: texts.source_key, items: [{ ...en, version: 1 }] }, 409);
 assert.equal((await ok('admin', 'site_query', { section: 'translations', ...words })).translations[0].status, 'outdated');
@@ -774,17 +777,16 @@ for (const name of ['boss', 'plain']) {
 
 // ---- 註冊與認領連結、自動通知：限超級管理員（阿水 2026/12/28） ----
 const settingsOf = () => ok('boss', 'site_query', { section: 'settings' });
-assert.deepEqual((await settingsOf()).lineAttendance, { enabledGroupCount: 0, groups: [] });
+assert.equal('lineAttendance' in await settingsOf(), false);
 const syntheticLineGroups = [
   ['line.attendance_group:Csynthetic-example-ABC123', '2027-01-02T09:48:00.000Z'],
   ['line.attendance_group:Csynthetic-example-DEF456', '2027-01-02T10:00:00.000Z']
 ];
 for (const entry of syntheticLineGroups) db.prepare('INSERT INTO site_settings(key,value) VALUES (?,?)').run(...entry);
 const lineSettings = await settingsOf();
-assert.deepEqual(lineSettings.lineAttendance, { enabledGroupCount: 2, groups: [
-  { groupLabel: '…DEF456', enabledAt: '2027-01-02T18:00' },
-  { groupLabel: '…ABC123', enabledAt: '2027-01-02T17:48' }
-] });
+assert.equal('lineAttendance' in lineSettings,false);
+await fails('boss','site_query',{section:'settings',limit:1},400);
+await fails('boss','site_query',{section:'overview',limit:1},400);
 assert.doesNotMatch(JSON.stringify(lineSettings), /Csynthetic-example|line\.attendance_group:/);
 await fails('coach', 'site_query', { section: 'settings' });
 assert.ok(!(await sections('coach','site_query')).includes('line_groups'));
@@ -889,7 +891,7 @@ globalThis.fetch=savedFetch; delete env.LINE_CHANNEL_SECRET;delete env.LINE_CHAN
 for (const [name] of fixtures) db.prepare("DELETE FROM accounts WHERE username=?").run(name);
 for (const id of [lineA,lineB]) db.prepare("DELETE FROM site_settings WHERE key=?").run('line.group:'+id);
 for (const [key] of syntheticLineGroups) db.prepare('DELETE FROM site_settings WHERE key=?').run(key);
-assert.deepEqual((await settingsOf()).lineAttendance, { enabledGroupCount: 0, groups: [] });
+assert.equal('lineAttendance' in await settingsOf(), false);
 assert.match((await callTool('admin', 'system_manage', { action: 'create_registration_link' })).denied, /沒有使用這項工具的權限/);
 const join = await ok('boss', 'system_manage', { action: 'create_registration_link', days: 10 });
 assert.match(join.url, new RegExp('^' + origin + '/join/[a-f0-9]{40}$'), '網址要能直接開');
@@ -1090,7 +1092,8 @@ assert.ok((await ok('boss','site_query',{section:'members',missing:'race_data'})
 const nextSheet = await ok('coach','training_query',{section:'attendance',date:next});
 const nextM1 = nextSheet.entries.find(item=>item.member_id==='m1');
 assert.equal(nextM1.status,'pending');
-const noteSaved = await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m1',status:'present',note:'合成預先備註',version:nextM1.version}]});
+await fails('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m1',status:'present',version:nextM1.version}]},409);
+const noteSaved = await ok('coach','training_manage',{action:'mark_attendance',date:next,items:[{member_id:'m1',note:'合成預先備註',version:nextM1.version}]});
 assert.equal(noteSaved.changed,true);
 let updatedSheet = await ok('coach','training_query',{section:'attendance',date:next});
 let nextEntry = updatedSheet.entries.find(item=>item.member_id==='m1');
@@ -1169,6 +1172,13 @@ for (let n=0;n<40;n++) {
   const id='plan-test-'+n; largeIds.push(id);
   db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,?,?,1,?)").run(id,'合成建議姓名'+n,'合成規劃'+n,60+Math.floor(n/2)%10*2,n%2?'R':'L',2000+n);
 }
+const defaultRosterPage=await ok('boss','activity_query',{section:'activity',activity_id:outing.id,registration:'all'});
+assert.equal(defaultRosterPage.members.length,20);
+assert.ok(defaultRosterPage.total>20);
+assert.equal(defaultRosterPage.nextOffset,20);
+const followingRosterPage=await ok('boss','activity_query',{section:'activity',activity_id:outing.id,registration:'all',offset:20});
+assert.equal(followingRosterPage.total,defaultRosterPage.total);
+assert.ok(followingRosterPage.members.every(member=>!defaultRosterPage.members.some(prior=>prior.member_id===member.member_id)));
 for (const [name,ids] of [['合成甲組',largeIds.slice(0,20)],['合成乙組',largeIds.slice(20)]]) {
   const tag=(await ok('coach','shared_manage',{action:'add_tag',fields:{name}})).items.find(item=>item.name===name);
   await ok('coach','shared_manage',{action:'tag_members',id:tag.id,add:ids});

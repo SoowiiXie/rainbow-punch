@@ -42,7 +42,7 @@ const files = new Map();
 let storageDown = false;
 const ATTACHMENTS = { put: async (key, value) => { files.set(key, value); }, get: async key => files.has(key) ? { body: files.get(key) } : null,
   delete: async keys => { if (storageDown) throw new Error('synthetic R2 outage'); for (const key of [keys].flat()) files.delete(key); } };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS };
 const logged = [];
 console.error = (...args) => { if (!/ExperimentalWarning|trace-warnings/.test(args[0])) logged.push(args.join(' ')); };
 

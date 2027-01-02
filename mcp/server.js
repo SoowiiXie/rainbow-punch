@@ -1,50 +1,3 @@
-const mcpProtocol = '2026-07-28';
-
-function mcpResult(id, result, status = 200) {
-  return json({ jsonrpc: '2.0', id, result }, status);
-}
-
-function mcpError(id, code, message, status = 200) {
-  return json({ jsonrpc: '2.0', id, error: { code, message } }, status);
-}
-
-
-async function siteMcp(request, env) {
-  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...privateHeaders, Allow: 'POST' } });
-  let input;
-  try { input = await bodyOf(request, 350000); }
-  catch (error) { return mcpError(null, -32700, error instanceof RequestError ? error.message : '無法解析請求。', error.status ?? 400); }
-  const id = input.id ?? null;
-  if (input.jsonrpc !== '2.0' || typeof input.method !== 'string' || (id !== null && !['string','number'].includes(typeof id))) {
-    return mcpError(null, -32600, '無效的 JSON-RPC 請求。');
-  }
-  // 保留本機合成測試使用的舊工具契約。
-  if (input.method === 'server/discover') return mcpResult(id, { supportedVersions: [mcpProtocol], capabilities: { tools: {} } });
-  if (input.method === 'initialize') return mcpResult(id, { protocolVersion: mcpProtocol, capabilities: { tools: {} },
-    serverInfo: { name: '彩虹重擊', version: mcpServerVersion }, instructions: mcpRules + mcpPrivacy });
-  if (input.method === 'notifications/initialized') return new Response(null, { status: 202 });
-  if (input.method === 'tools/list') return mcpResult(id, { tools: siteMcpTools });
-  if (input.method !== 'tools/call') return mcpError(id, -32601, '不支援此 MCP 方法。');
-  const owner = env.RP_MCP_OWNER_EMAIL?.trim().toLowerCase();
-  const verified = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase();
-  const platformUser = request.headers.get('oai-authenticated-user-id');
-  if (!owner || !platformUser || !verified || !fixedEqual(owner, verified)) {
-    return mcpError(id, -32001, '需要彩虹重擊站主的私人外掛授權。', platformUser ? 403 : 401);
-  }
-  const tool = siteMcpTools.find(item => item.name === input.params?.name);
-  if (!tool) return mcpError(id, -32602, '找不到指定工具。');
-  try {
-    const args = input.params.arguments ?? {};
-    validateMcpValue(tool.inputSchema, args);
-    const result = await callSiteTool(tool.name, args, env);
-    return mcpResult(id, { content: Array.isArray(result?.mcpContent) ? result.mcpContent : [{ type:'text', text:JSON.stringify(result) }] });
-  } catch (error) {
-    if (!(error instanceof RequestError)) console.error('Site MCP operation failed', tool.name, error.name);
-    return mcpResult(id, { isError:true, content:[{ type:'text',
-      text:JSON.stringify({ error: error instanceof RequestError ? error.message : '操作暫時無法完成。', status: error.status ?? 500 }) }] });
-  }
-}
-
 async function mcpResponse(response) {
   const result = await response.json();
   if (!response.ok) throw new RequestError(response.status, result.error ?? '操作失敗。');
@@ -58,8 +11,8 @@ function mcpRequireVersion(record) {
   if (record.id) requireValue(Number.isInteger(record.version), 400, '更新既有資料須提供最新 version。');
 }
 
-// 合成測試可使用 siteMcpActor；正式通用入口傳入登入的幹部帳號。
-async function callSiteTool(name, args, env, actor = siteMcpActor) {
+// 唯一 MCP 入口傳入經 OAuth 驗權的幹部帳號。
+async function callSiteTool(name, args, env, actor) {
   switch (name) {
     case 'site_query': return siteMcpQuery(env, args, actor);
     case 'my_query': return siteMcpSelfQuery(env, args, actor);
@@ -213,8 +166,8 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], line_groups: ['name','group_ref','group_state','enabled','limit','offset'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'missing', 'completeness', 'tag_id', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
-  notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'view', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
+const mcpQueryFields = { calendar: ['from', 'to'], overview: [], settings: [], line_groups: ['name','group_ref','group_state','enabled','limit','offset'], notice_categories: [], marquee: [], breakfast: [], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id'], members: ['id', 'name', 'names', 'status', 'missing', 'completeness', 'tag_id', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+  notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'practiceId', 'name', 'status', 'view', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 mcpQueryFields.lineup_plan = ['practiceId','practice','plan_boats','member_ids','exclude_member_ids','include_maybe','keep_tags'];
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -349,12 +302,7 @@ async function siteMcpQuery(env, args, actor) {
     const googleSheetsConfigured = googleSheetsCredentialPresent &&
       results.some(row => row.key === sheetDefaultKey || row.key.startsWith(sheetAlternatePrefix));
     const link = (await mcpResponse(await registrationLinkApi(null, env, 'GET', actor))).link;
-    const { results: groups } = await sql(db, 'SELECT key,value FROM site_settings WHERE key GLOB ? ORDER BY value DESC,key', lineGroupKey + '*').all();
-    const lineAttendance = { enabledGroupCount: groups.length, groups: groups.map(row => ({
-      groupLabel: lineGroupLabel(row.key.slice(lineGroupKey.length)),
-      enabledAt: Number.isFinite(Date.parse(row.value)) ? mcpLocalTime(row.value) : null
-    })) };
-    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, lineAttendance, automaticNotifications: await mcpResponse(await scheduleApi(null, db, 'GET', actor)), registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
+    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, automaticNotifications: await mcpResponse(await scheduleApi(null, db, 'GET', actor)), registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
   }
   if (section === 'line_groups') return siteMcpLineGroups(db, args, actor);
   if (section === 'lineup_plan') return siteMcpLineupPlan(db,args,actor);
@@ -438,7 +386,7 @@ async function siteMcpQuery(env, args, actor) {
   const date = field('practice.date','p.date'), starts = field('practice.starts','p.starts');
   const name = field('boat.name','b.name_key'), practiceId = field('practice.id','b.practice_id');
   return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.notes AS practice_notes,p.version AS practice_version,pub.visible AS public_visible,pub.data AS public_data,' + practiceCancelled(date) + ' AS cancelled FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:date+' DESC,'+starts+','+name+',b.id' },
-    args, [exactId(args,'b.id'), [args.boatId,'b.id=?',args.boatId], [args.practiceId,practiceId+'=?',args.practiceId], searchName(args,name),
+    args, [exactId(args,'b.id'), [args.practiceId,practiceId+'=?',args.practiceId], searchName(args,name),
       ...dateFilters(args,date), [published || args.status === 'published','pub.visible=1'], [args.status === 'draft','b.snapshot_id IS NULL'], [args.status === 'hidden','b.snapshot_id IS NOT NULL AND COALESCE(pub.visible,0)=0'], [args.status === 'unpublished','COALESCE(pub.visible,0)=0']], row => {
       const parsed = parseBoat(row);
       const changed = Boolean(row.public_data) && publicationContent(JSON.parse(row.public_data)) !== publicationContent({ boat:parsed, practice:{ ...row, notes:row.practice_notes } });

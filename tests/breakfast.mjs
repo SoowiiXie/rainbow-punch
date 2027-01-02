@@ -85,7 +85,7 @@ const statement = (query, args = []) => {
   const run = () => { const handle = db.prepare(query); return handle.columns().length ? { results: handle.all(...args), meta: { changes: 0 } } : { results: [], meta: { changes: Number(handle.run(...args).changes) } }; };
   return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
 };
-const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) } };
 [['member', 'member', 0], ['captain', 'super', 0], ['fresh', 'member', 1]].forEach(([name, role, change], index) => db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,?,'',?,1,?,?)").run('00000000-0000-4000-8000-00000000000' + index, name, role, passwordHashOf('synthetic-pass'), change));
 const get = (path, cookie) => worker.fetch(new Request('https://test.invalid' + path, { headers: cookie ? { Cookie: cookie } : {} }), env);
 const signIn = async username => (await worker.fetch(new Request('https://test.invalid/api/session', { method: 'POST', headers: { Origin: 'https://test.invalid', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: 'synthetic-pass' }) }), env)).headers.get('Set-Cookie').split(';')[0];

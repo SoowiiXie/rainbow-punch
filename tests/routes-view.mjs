@@ -72,7 +72,7 @@ const statement = (query, args = []) => {
   const run = () => { const handle = db.prepare(query); return handle.columns().length ? { results: handle.all(...args), meta: { changes: 0 } } : { results: [], meta: { changes: Number(handle.run(...args).changes) } }; };
   return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
 };
-const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) } };
 // 預選的船：自己的優先，再比重疊時間
 const at = time => Date.parse(`2026-12-20T${time}:00+08:00`);
 const fleet = [{ id: 'a', starts: '07:00', ends: '08:00' }, { id: 'b', starts: '07:30', ends: '09:00' }, { id: 'c', starts: '10:00', ends: '11:00', mine: true }];

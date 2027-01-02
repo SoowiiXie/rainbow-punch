@@ -31,7 +31,7 @@ const batch = statements => {
   db.exec('BEGIN');
   try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
 };
-const env = { DB: { prepare: statement, batch }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch } };
 const row = (query, ...args) => db.prepare(query).get(...args);
 const count = (table, where = '1', ...args) => row(`SELECT count(*) n FROM ${table} WHERE ${where}`, ...args).n;
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');

@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第三階段：帳號等級、功能權限、撤銷即時生效與舊公開介面。全部使用合成資料。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -24,7 +25,7 @@ const batch = statements => {
 };
 const files = new Map([['photo-key', new Uint8Array([1])], ['proof-key', new Uint8Array([2])]]);
 const ATTACHMENTS = { put: async (key, value) => files.set(key, value), get: async key => files.has(key) ? { body: files.get(key) } : null, delete: async key => files.delete(key) };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS };
 const row = (query, ...args) => db.prepare(query).get(...args);
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const hash = passwordHashOf('synthetic-pass');
@@ -296,7 +297,7 @@ await call('race', '/api/fees', { status: 403 }); // 未連結主檔
 for (const path of ['/fees', '/dispatch', '/members', '/api/dispatch']) assert.doesNotMatch((await call(null, path)).text, /暱稱\d|合成真名|\d+ ?kg/, path);
 
 // ---- 站主 MCP 不受影響，也不回傳證號 ----
-const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()).result;
 for (const [name, args] of [['site_query', { section: 'members' }], ['account_query', {}], ['fee_query', { section: 'items' }], ['race_query', { section: 'entries', race_id: uuid(70) }], ['site_export', { action: 'download' }],
   ['member_manage', { items: [{ nickname: 'MCP 隊員' }] }]]) {

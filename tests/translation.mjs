@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第七階段 7-12：公告與活動的動態翻譯。以假的模型測試儲存、去重、失敗、額度、權限、個資與顯示；真實模型的結果見 modules/translation/README.md。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -35,7 +36,7 @@ const fake = async (model, input) => {
   if (behave) { const result = await behave({ language, text, calls }); if (result !== undefined) return result; }
   return { choices: [{ message: { content: text.split('\n').map(line => { const [, number, rest] = line.match(/^\[(\d+)\] (.*)$/); return '[' + number + '] ' + words[language] + ' ' + (rest.match(/https?:\S+|[\d:/.,]*\d/g) ?? []).join(' '); }).join('\n') } }], usage: { prompt_tokens: 300, completion_tokens: 150 } };
 };
-const env = { DB: { prepare: statement, batch }, AI: { run: fake }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid', LINE_CHANNEL_SECRET: 'x', LINE_CHANNEL_ACCESS_TOKEN: 'x' };
+const env = { DB: { prepare: statement, batch }, AI: { run: fake }, LINE_CHANNEL_SECRET: 'x', LINE_CHANNEL_ACCESS_TOKEN: 'x' };
 const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
 const all = (query, ...args) => db.prepare(query).all(...args).map(item => ({ ...item }));
 
@@ -103,7 +104,7 @@ assert.deepEqual([shown.title, shown.body, shown.category], [noticeBody.title, n
 assert.deepEqual([shown.translation.title, shown.translation.origin], ['text 1/9', 'ai']);
 assert.equal((await home('one')).translation, undefined, '繁體中文只有原文');
 assert.deepEqual((await call(null, '/api/notices', 200, undefined, 'GET', 'en')).notices, []);
-const mcp = async (name, args) => JSON.stringify(await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { Cookie: 'rp_lang=en', 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+const mcp = async (name, args) => JSON.stringify(await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { Cookie: 'rp_lang=en', 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json());
 for (const [name, args] of [['site_query', { section: 'notices' }], ['site_export', { action: 'download' }]]) assert.doesNotMatch(await mcp(name, args), /translation":|text 1\/9|content_translations|translation\.usage/, name + ' 維持原文');
 

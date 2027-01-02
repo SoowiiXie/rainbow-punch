@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 公開首頁、共用頁首頁尾、公告顯示範圍，以及競選主題移除後的相容行為。
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -44,8 +45,9 @@ const DB = {
   },
 };
 
-const env = { DB, RP_MCP_OWNER_EMAIL: 'owner@example.com' };
-const identity = { 'oai-authenticated-user-id': 'fixture-owner', 'oai-authenticated-user-email': env.RP_MCP_OWNER_EMAIL };
+const env = { DB };
+fixture.exec("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('mcp-fixture-owner','mcp-fixture-owner','','super',1,'synthetic',0)");
+const identity = fixtureMcpHeaders(fixture,'mcp-fixture-owner');
 const request = (path, options) => worker.fetch(new Request('https://test.example' + path, options), env);
 async function rpc(name, args, authorized = true) {
   const res = await request('/mcp', {

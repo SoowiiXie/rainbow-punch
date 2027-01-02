@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -1260,17 +1261,16 @@ try {
   assert.doesNotMatch(JSON.stringify(await request('/api/dispatch', 401)), secretPattern);
   assert.doesNotMatch((await raw('/members')).text, secretPattern);
   assert.doesNotMatch(JSON.stringify(await request('/api/admin/export', 200, superActor)), secretPattern);
-  env.RP_MCP_OWNER_EMAIL = 'owner@test.invalid';
   const mcpCall = async (name, args) => {
     const response = await worker.fetch(new Request('https://test.invalid/mcp', {
       method: 'POST', headers: { 'Content-Type': 'application/json',
-        'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'synthetic-owner' },
+        ...fixtureMcpHeaders(sqlite,superActor) },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
         params: { name, arguments: args } }) }), env);
     return response.text();
   };
   const toolsList = await worker.fetch(new Request('https://test.invalid/mcp', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(sqlite,superActor) },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env);
   const listedTools = (await toolsList.json()).result.tools.map(t => t.name);
   assert.ok(listedTools.includes('race_query') && listedTools.includes('race_manage'));
@@ -1286,7 +1286,7 @@ try {
       'oai-authenticated-user-email':'not-owner@test.invalid','oai-authenticated-user-id':'other' },
     body:JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',
       params:{name:'race_manage',arguments:{action:'create_race',name:'禁止新增'}}}) }),env);
-  assert.equal(unauthorized.status,403);
+  assert.equal(unauthorized.status,401);
   const mcpRace = await raceMcp('race_manage',{action:'create_race',name:'MCP 合成賽事',groups:['測試組','備取']});
   await raceMcp('race_manage',{action:'update_race',race_id:mcpRace.id,version:1,name:'MCP 合成更新'});
   await raceMcp('race_manage',{action:'update_race',race_id:mcpRace.id,version:1,name:'舊版本'},409);
@@ -1317,13 +1317,13 @@ try {
   await raceMcp('race_manage',{action:'remove_member',race_id:mcpRace.id,entry_id:mcpEntry.id,version:set.version});
   assert.equal((await raceMcp('race_query',{section:'entries',race_id:mcpRace.id})).total,1);
 
-  const mcpAudit = sqlite.prepare("SELECT action FROM audit_log WHERE actor='site-mcp' AND target=?").all(mcpRace.id).map(row=>row.action);
+  const mcpAudit = sqlite.prepare("SELECT action FROM audit_log WHERE actor='synthetic-super' AND target=?").all(mcpRace.id).map(row=>row.action);
   for (const action of ['race.created','race.updated','race_entry.created','race_entry.group_updated','race_entry.removed']) assert.ok(mcpAudit.includes(action),action);
   await raceMcp('race_manage',{action:'add_member',race_id:mcpRace.id,member_id:'synthetic-member',name:'不應接受'},400);
   // 退休的站主轉接路徑在正式環境即使殘留舊設定也不得進入工具。
-  const relayEnv = {...env, RP_CLOUDFLARE_HOSTED:'1', RP_MCP_RELAY_ORIGIN:'https://relay.test.invalid', RP_MCP_RELAY_PUBLIC_KEY:'obsolete'};
+  const relayEnv = {...env, RP_MCP_OWNER_EMAIL:'owner@test.invalid', RP_MCP_RELAY_ORIGIN:'https://relay.test.invalid', RP_MCP_RELAY_PUBLIC_KEY:'obsolete'};
   assert.equal((await worker.fetch(new Request('https://relay.test.invalid/_sites/mcp',{method:'POST',body:'{}'}),relayEnv)).status,404);
-  const retired = await worker.fetch(new Request('https://relay.test.invalid/mcp',{method:'POST',headers:{'Content-Type':'application/json','oai-authenticated-user-id':'fixture-owner','oai-authenticated-user-email':env.RP_MCP_OWNER_EMAIL},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})}),relayEnv);
+  const retired = await worker.fetch(new Request('https://relay.test.invalid/mcp',{method:'POST',headers:{'Content-Type':'application/json','oai-authenticated-user-id':'fixture-owner','oai-authenticated-user-email':'owner@test.invalid'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})}),relayEnv);
   assert.equal(retired.status,401);
   assert.doesNotMatch(await mcpCall('site_query', { section: 'members', limit: 50 }), secretPattern);
   assert.doesNotMatch(await mcpCall('site_export', { action: 'download' }), secretPattern);

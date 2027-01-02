@@ -28,7 +28,7 @@ const batch = statements => {
 };
 const row = (query, ...args) => db.prepare(query).get(...args);
 const preview = () => Object.values(row(previewSql()));
-const env = { DB: { prepare: statement, batch }, LINE_CHANNEL_SECRET: 'synthetic', LINE_CHANNEL_ACCESS_TOKEN: 'synthetic', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, LINE_CHANNEL_SECRET: 'synthetic', LINE_CHANNEL_ACCESS_TOKEN: 'synthetic' };
 const replies = [];
 globalThis.fetch = async (url, init) => {
   const summary = /^https:\/\/api\.line\.me\/v2\/bot\/group\/([^/]+)\/summary$/.exec(String(url)); if (summary) return Response.json({groupId:decodeURIComponent(summary[1]),groupName:'合成群組'}); assert.equal(String(url), 'https://api.line.me/v2/bot/message/reply', '測試期間不得呼叫其他外部服務');

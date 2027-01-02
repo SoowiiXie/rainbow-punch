@@ -15,7 +15,7 @@ const statement = (query, args = []) => {
   const run = () => { const handle = db.prepare(query); return handle.columns().length ? { results: handle.all(...args), meta: { changes: 0 } } : { results: [], meta: { changes: Number(handle.run(...args).changes) } }; };
   return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
 };
-const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch: async list => list.map(item => item.run()) } };
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const rows = (query, ...args) => db.prepare(query).all(...args).map(item => ({ ...item }));
 

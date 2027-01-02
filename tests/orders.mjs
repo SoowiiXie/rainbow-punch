@@ -26,7 +26,7 @@ const statement = (query, args = []) => {
 const batch = statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
 const objects = new Map();
 const ATTACHMENTS = { put: async (key, value) => { objects.set(key, value); }, get: async key => objects.has(key) ? { body: objects.get(key) } : null, delete: async key => { objects.delete(key); } };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS };
 globalThis.fetch = async url => assert.fail('不應連外：' + url);
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');

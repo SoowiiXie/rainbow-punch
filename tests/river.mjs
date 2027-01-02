@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -40,7 +41,8 @@ const cookies = {};
 async function call(path, status, data, actor, capture, identity) {
   const headers = new Headers({ 'CF-Connecting-IP':'192.0.2.1' });
   if (actor) headers.set('Cookie', cookies[actor]);
-  if (identity) { headers.set('oai-authenticated-user-email', identity); headers.set('oai-authenticated-user-id', 'test-platform-id'); }
+  if (identity === 'owner') headers.set('Authorization', fixtureMcpHeaders(db,'test-owner').Authorization);
+  else if (identity) headers.set('Authorization','Bearer rpa_' + '0'.repeat(64));
   if (data !== undefined) headers.set('Content-Type', 'application/json');
   const response = await worker.fetch(new Request('https://test.invalid' + path, {
     headers, ...(data === undefined ? {} : { method:'POST', body:JSON.stringify(data) }),
@@ -133,15 +135,14 @@ assert.equal(corrected.version, 2);
 assert.equal(db.prepare("SELECT value FROM site_settings WHERE key='river.seed.v1'").get().value, '2');
 console.log('通過：來源一次初始化、一般管理員新增修改排序停用、即時讀回、網址限制、未授權拒絕、完整匯出關聯及祕密隔離。');
 
-env.RP_MCP_OWNER_EMAIL = 'test-owner@example.invalid';
 const toolRequest = (name, args) => ({ jsonrpc:'2.0', id:1, method:'tools/call', params:{ name, arguments:args } });
 await call('/mcp', 401, toolRequest('site_query', { section:'overview' }));
-await call('/mcp', 403, toolRequest('site_query', { section:'overview' }), null, null, 'other@example.invalid');
-const listed = await call('/mcp', 200, { jsonrpc:'2.0', id:1, method:'tools/list' });
+await call('/mcp', 401, toolRequest('site_query', { section:'overview' }), null, null, 'other');
+const listed = await call('/mcp', 200, { jsonrpc:'2.0', id:1, method:'tools/list' }, null, null, 'owner');
 assert.equal(listed.result.result.tools.length, 23);
 for (const name of ['race_query', 'race_manage', 'fee_query', 'fee_manage']) assert.ok(listed.result.result.tools.some(tool => tool.name === name));
 async function mcp(name, args, errorStatus) {
-  const { result: rpc } = await call('/mcp', 200, toolRequest(name, args), null, null, env.RP_MCP_OWNER_EMAIL);
+  const { result: rpc } = await call('/mcp', 200, toolRequest(name, args), null, null, 'owner');
   const result = rpc.result;
   if (errorStatus) {
     assert.equal(result.isError, true);
@@ -203,7 +204,7 @@ const lined = (await mcp('site_query', { section:'lineups', id:imported.writes[0
 await mcp('dispatch_manage', { items:[{ action:'saveBoat', id:lined.id, version:lined.version,
   seatChanges:[{ row:1, side:'L', weight:68 }] }] });
 const lineup = (await mcp('site_query', { section:'lineups', id:lined.id })).items[0];
-assert.deepEqual((await mcp('site_query', { section:'lineups', boatId:lined.id })).items.map(item => item.id), [lined.id]);
+await mcp('site_query', { section:'lineups', boatId:lined.id }, 400);
 assert.equal(lineup.weights.total, 133);
 const history = (await mcp('site_query', { section:'snapshots', id:imported.writes[0].published.snapshotId })).items[0];
 assert.equal(history.data.boat.weights.total, 127.5);
@@ -211,6 +212,6 @@ await call('/api/dispatch', 401);
 const bundle = await mcp('site_export', { action:'download' });
 assert.equal(bundle[1].resource.mimeType, 'application/json');
 assert.doesNotMatch(bundle[1].resource.text, /password_hash|token_hash|aBc4|pbkdf2|SYNTHETIC_/);
-const audited = await mcp('site_export', { action:'audit', event:'account.username_changed', actor:'site-mcp' });
+const audited = await mcp('site_export', { action:'audit', event:'account.username_changed', actor:'test-owner' });
 assert.equal(audited.items[0].target, 'mcp-test-old → mcp-test-new');
 console.log('通過：MCP 工具清單及既有操作、無權限拒絕、公告及攝影機、排船與歷史、帳號改名、八字元重設、舊 Session 失效、JSON 與紀錄。');

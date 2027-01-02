@@ -21,7 +21,7 @@ const statement = (query, args = []) => {
   return { bind: (...values) => statement(query, values), run, all: run, first: () => run().results[0] ?? null };
 };
 const batch = async statements => { db.exec('BEGIN'); try { const result = statements.map(item => item.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
-const env = { DB: { prepare: statement, batch }, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch } };
 const one = (query, ...args) => ({ ...db.prepare(query).get(...args) });
 
 const hash = passwordHashOf('synthetic-pass');

@@ -33,7 +33,7 @@ const statement = (query, args = []) => {
 const batch = async list => { db.exec('BEGIN'); try { const result = list.map(item => item.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
 const files = new Map();
 const ATTACHMENTS = { put: async (key, value) => { files.set(key, value); }, get: async key => files.has(key) ? { body: files.get(key) } : null, delete: async keys => { for (const key of [keys].flat()) files.delete(key); } };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid', RP_PRIVACY_NOTICE: bundle.match(/const privacyVersion = '([^']+)'/)[1], RP_REGISTRATION: 'invite',
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_PRIVACY_NOTICE: bundle.match(/const privacyVersion = '([^']+)'/)[1], RP_REGISTRATION: 'invite',
   LINE_LOGIN_CHANNEL_ID: 'channel', LINE_LOGIN_CHANNEL_SECRET: 'synthetic' };
 let subject, nonce; // LINE 登入的假端點；其他外部服務一律不得呼叫
 globalThis.fetch = async url => {

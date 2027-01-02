@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第 5.5 階段：站內通知與即時事件。使用合成資料，以記憶體內的假 Durable Object 執行正式的 AccountRealtime 程式。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -57,7 +58,7 @@ const REALTIME = { idFromName: name => name, get: name => ({ fetch: async (url, 
   }
   return objects.get(name).object.fetch(new Request(url, init));
 } }) };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, REALTIME, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS, REALTIME };
 
 const origin = 'https://test.invalid';
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -265,7 +266,7 @@ assert.deepEqual(await data(pending, '/api/notifications/count'), { signed_in: f
 // ---- 站主 MCP 加入名單同樣會通知；外部不能直接呼叫物件 ----
 const twoBefore = (await list(two)).items.length;
 const mcpRace = await data(owner, '/api/admin/races', { body: { name: 'MCP 賽事' }, status: 201 });
-const response = await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+const response = await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'race_manage', arguments: { action: 'add_member', race_id: mcpRace.id, member_id: 'm2' } } }) }), env);
 assert.ok(!(await response.json()).result.isError);
 assert.equal((await list(two)).items.length, twoBefore + 1);

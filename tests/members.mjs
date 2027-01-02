@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第二階段：LINE 首次註冊、認領、本人資料、帳號連結主檔與解除 LINE。全部使用合成資料。
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -43,7 +44,7 @@ const batch = statements => {
 const files = new Map();
 const ATTACHMENTS = { put: async (key, value) => files.set(key, value), get: async key => files.has(key) ? { body: files.get(key) } : null, delete: async key => files.delete(key) };
 const privacyVersion = readFileSync(new URL('modules/members/privacy-notice.js', root), 'utf8').match(/privacyVersion = '([^']+)'/)[1];
-const env = { RP_PRIVACY_NOTICE: privacyVersion, RP_REGISTRATION: 'open', DB: { prepare: statement, batch }, ATTACHMENTS, LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { RP_PRIVACY_NOTICE: privacyVersion, RP_REGISTRATION: 'open', DB: { prepare: statement, batch }, ATTACHMENTS, LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret' };
 const origin = 'https://test.invalid';
 let subject;
 let nonce;
@@ -356,7 +357,7 @@ for (const path of ['/members', '/register', '/api/fees', '/api/dispatch']) {
 }
 await visitor.json('/api/me', 401);
 const mcp = async (name, args) => (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json',
-  'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).text();
+  ...fixtureMcpHeaders(db) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).text();
 for (const [name, args] of [['site_query', { section: 'members' }], ['site_export', { action: 'download' }], ['account_query', {}]]) {
   const text = await mcp(name, args);
   assert.ok(!text.includes('"isError":true'), name + text.slice(0, 200));

@@ -198,6 +198,6 @@ void window.rpAttendance?.mount(root.querySelector('[data-home-attendance]'), { 
 
 費率、公式與應收都在財務模組，見 [fees](../fees/README.md#自動應收7-100037)。本模組只在 `saveTrainingIntentions()` 與取消、恢復練習日的同一交易最後呼叫 `seasonFeeSync()`；沒有設定練習費的賽季不受影響。`GET /api/me/training` 附 `fees`（本人目前日數與應繳），只供顯示。**新增會改變意願或練習狀態的寫入時，也要呼叫 `seasonFeeSync()`。**
 
-- MCP 沿用出席登記及更正流程（`saveAttendance`），可先加應到者、恢復預設及只改備註；查詢只回傳備註有無與版本。代填意願、出席、練習日批次修改可傳查詢或預覽取得的版本，避免覆蓋其他幹部剛改的紀錄。
+- MCP 沿用出席登記及更正流程（`saveAttendance`），可先加應到者、恢復預設及只改備註；2.0.0 起練習當日及之後明確送 present 即登記已到（不再保持 pending），未到練習日不得登記已到，預先備註只送 note。查詢只回傳備註有無與版本。代填意願、出席、練習日批次修改可傳查詢或預覽取得的版本，避免覆蓋其他幹部剛改的紀錄。
 
 - MCP 的 `training_query.preparation` 為指定日期的唯讀準備檢查，統計意願及待回覆名單；有排船權限才附船次、空位與公布狀態。不計作出席、不修改意願、不通知。見 [MCP](../../mcp/README.md#ai-輔助唯讀)。

@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -379,10 +380,11 @@ assert.ok(!csv.includes('fee-proofs/'));assert.ok(!csv.includes(above.proof_key)
 assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='fee.exported'").get().n,1);
 console.log('PASS: super-only finance CSV, BOM, exact last five, formula escaping, no attachment keys, audit.');
 
-const mcpEnv={...env,RP_MCP_OWNER_EMAIL:'owner@example.test'};
+const mcpEnv=env;
 async function rpc(method,params,auth='owner'){
   const headers={'Content-Type':'application/json'};
-  if(auth){headers['oai-authenticated-user-id']='synthetic';headers['oai-authenticated-user-email']=auth+'@example.test';}
+  if(auth==='owner') Object.assign(headers,fixtureMcpHeaders(sqlite,'super'));
+  else if(auth) headers.Authorization='Bearer rpa_'+'0'.repeat(64);
   const res=await worker.fetch(new Request('https://example.test/mcp',{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),mcpEnv);
   return {status:res.status,...await res.json()};
 }
@@ -393,7 +395,7 @@ const mcp=async(name,args,expected=200)=>{
   return result;
 };
 assert.equal((await rpc('tools/call',{name:'fee_query',arguments:{section:'items'}},null)).status,401);
-assert.equal((await rpc('tools/call',{name:'fee_query',arguments:{section:'items'}},'other')).status,403);
+assert.equal((await rpc('tools/call',{name:'fee_query',arguments:{section:'items'}},'other')).status,401);
 assert.ok((await rpc('tools/list')).result.tools.some(t=>t.name==='fee_manage'));
 const q=await mcp('fee_query',{section:'entries',fee_id:event.id,status:'mismatch',method_id:'bank_transfer'});
 assert.equal(q.total,1);assert.equal(q.items[0].member_id,'m2');assert.equal(q.summary.paid_total,1000);

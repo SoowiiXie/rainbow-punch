@@ -28,7 +28,7 @@ const statement = (query, args = []) => {
 const batch = statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
 let published = [];
 const REALTIME = { idFromName: name => name, get: id => ({ fetch: async () => { published.push(id); return new Response(null, { status: 204 }); } }) };
-const env = { DB: { prepare: statement, batch }, REALTIME, LINE_CHANNEL_SECRET: 'synthetic', LINE_CHANNEL_ACCESS_TOKEN: 'synthetic', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, REALTIME, LINE_CHANNEL_SECRET: 'synthetic', LINE_CHANNEL_ACCESS_TOKEN: 'synthetic' };
 let replies = [];
 globalThis.fetch = async (url, init) => { const summary = /^https:\/\/api\.line\.me\/v2\/bot\/group\/([^/]+)\/summary$/.exec(String(url)); if (summary) return Response.json({groupId:decodeURIComponent(summary[1]),groupName:'合成群組'}); assert.equal(String(url), 'https://api.line.me/v2/bot/message/reply', '只使用 Reply API'); replies.push(...JSON.parse(init.body).messages); return new Response('{}'); };
 

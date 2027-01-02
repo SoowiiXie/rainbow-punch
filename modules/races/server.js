@@ -211,11 +211,9 @@ async function raceSeedDemoApi(request, env, method, account) {
   requireValue(account.role === 'super', 403, msg('races.only_super_admins_can_create_test'));
   requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   await bodyOf(request);
-  if (account !== siteMcpActor) {
-    requireValue(await sql(db,
-      'SELECT id FROM accounts WHERE id=? AND active=1 AND must_change=0 AND auth_version=?',
-      account.id, account.auth_version).first(), 403, msg('common.account_status_has_changed_log_in'));
-  }
+  requireValue(await sql(db,
+    'SELECT id FROM accounts WHERE id=? AND active=1 AND must_change=0 AND auth_version=?',
+    account.id, account.auth_version).first(), 403, msg('common.account_status_has_changed_log_in'));
   const now = timestamp();
   const [race, member, profile, entry] = await Promise.all([
     sql(db, 'SELECT id FROM race_events WHERE id=?', raceDemoIds.race).first(),

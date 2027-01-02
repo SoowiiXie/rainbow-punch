@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第七階段 7-10：活動收費方案、報名與意願連動的應收、登記後的差額與取消、權限，以及首頁／繳費頁／LINE 金額一致。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -26,7 +27,7 @@ const statement = (query, args = []) => {
 const batch = statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } };
 const objects = new Map();
 const ATTACHMENTS = { put: async (key, value) => { objects.set(key, value); }, get: async key => objects.has(key) ? { body: objects.get(key) } : null, delete: async key => { objects.delete(key); } };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS };
 globalThis.fetch = async url => assert.fail('不應連外：' + url);
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -208,7 +209,7 @@ await roster({ member_ids: ['m1', 'm3'], known_ids: ['m1', 'm3', 'm4'] });
 assert.deepEqual([await owed('four'), await owed('three')], [0, 500]);
 assert.deepEqual((await call('race', '/api/admin/races')).races.find(item => item.id === raceId).fee.options.map(item => item.amount), [500, 700], 'MCP race_query 與名單畫面共用');
 
-const mcp = async (name, args) => { const { result } = await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json(); return { ok: !result.isError, text: JSON.stringify(result) }; };
+const mcp = async (name, args) => { const { result } = await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json(); return { ok: !result.isError, text: JSON.stringify(result) }; };
 assert.equal((await mcp('race_manage', { action: 'add_member', race_id: raceId, member_id: 'm4' })).ok, false, 'MCP 也必須選方案');
 assert.equal((await mcp('race_manage', { action: 'add_member', race_id: raceId, member_id: 'm4', fee_option_id: optionB })).ok, true);
 assert.equal(await owed('four'), 700);

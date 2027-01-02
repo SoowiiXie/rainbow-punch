@@ -188,11 +188,6 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
     }
     requireValue(item.status !== 'present' || current?.status !== 'not_expected' || item.expected !== undefined, 409, '此人原為不需出席，改為已到時請明確指定 expected（應到 true／臨時出席 false）。');
     requireValue(current || substitute || !['present', 'not_expected', 'remove'].includes(item.status) || item.status === 'present' && item.expected === true, 409, item.member_id + ' 不在當日名單；臨時補位請用 substitute。');
-    // 舊呼叫對預設有到的人不必逐一點名；若附備註則真正存入，不吞掉資料。
-    if (current?.status === 'pending' && item.status === 'present' && item.expected === undefined) {
-      if (item.note === undefined) { unchanged.push(item.member_id); return []; }
-      return [{ member_id:item.member_id, status:'pending', expected:true, note:item.note, version }];
-    }
     return [{ member_id:item.member_id, status: substitute ? 'present' : item.status === 'remove' ? null : item.status ?? current.status,
       expected: item.status === undefined ? current.expected : item.expected,
       note: item.status === 'pending' ? item.note ?? '' : item.note, version }];
@@ -280,8 +275,8 @@ async function siteMcpActivityQuery(env, args, actor) {
   const needle=q.trim().toLowerCase();
   const matching=detail.members.filter(member => (registration === 'all' || (registration === 'none' ? !member.status : member.status === (registration ?? 'joined'))) &&
     [member.member_id, member.nickname || member.name, String(member.serial_no), '#'+String(member.serial_no).padStart(3,'0'), '#'+member.serial_no, String(member.serial_no).padStart(3,'0')].some(value=>String(value??'').toLowerCase().includes(needle)));
-  // 舊客戶端不帶分頁仍取得完整符合名單；新客戶端可篩選並分頁，總人數不因分頁變動。
-  const pageLimit=args.limit ?? (args.offset === undefined ? matching.length : limit);
+  // 與其他活動查詢共用分頁預設，總數不因分頁變動。
+  const pageLimit=limit;
   return { ...mcpActivityResult(detail), total:matching.length, nextOffset:offset+pageLimit<matching.length?offset+pageLimit:null, members: matching.slice(offset,offset+pageLimit)
     .map(member => ({ ...mcpPerson(member), registration: member.status ?? 'none', version: member.version, ...(member.fee_option_name ? { fee: member.fee_option_name, amount: member.fee_amount } : {}), ...(priced && member.status === 'joined' && member.fee_amount === null ? { charged: false } : {}), active:member.active, registered:member.registered, by_staff:member.by_staff, updated_at:member.updated_at ?? null, ...(member.lines ? { lines: member.lines, paid: member.paid } : {}) })) };
 }

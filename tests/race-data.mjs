@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第七階段 7-11.5：報名前資料檢查、證件附件、個別送件狀態、依本人選擇清除、競態、R2 刪除失敗與權限。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -49,7 +50,7 @@ const files = new Map([['old-key', 1]]);
 let storageDown = false;
 const ATTACHMENTS = { put: async (key, value) => { files.set(key, value); }, get: async key => files.has(key) ? { body: files.get(key) } : null,
   delete: async keys => { if (storageDown) throw new Error('synthetic outage'); for (const key of [keys].flat()) files.delete(key); } };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS };
 
 const secret = { name: '合成真名', phone: '0900111222', national: 'A200000000', address: '合成市測試路 1 號', emergency: '合成聯絡人' };
 for (let n = 1; n <= 5; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,line_contact_id,instagram_account,serial_no) VALUES (?,'',?,60,'L',1,?,?,?)").run('m' + n, '隊員' + n, 'line-' + n, 'ig-' + n, n);
@@ -154,7 +155,7 @@ const reply = async (name, activity, status, code = 200, options) => {
 };
 const owed = member => row('SELECT count(*) n FROM fee_entries WHERE member_id=?', member).n;
 const enrolled = member => all('SELECT r.name FROM race_entries e JOIN race_events r ON r.id=e.race_id WHERE e.member_id=? ORDER BY r.name', member).map(item => item.name);
-const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()).result;
 const refused = await reply('two', spring, 'joined', 400);
 assert.equal(refused.error, '報名賽事前請先補齊：姓名、國籍、生理性別、身分證字號／居留證號碼、聯絡電話、緊急聯絡人、緊急聯絡人電話、生日、居住地址、選手證照片、身分證件正面、身分證件反面。', '參賽前個人資料要全部填完');

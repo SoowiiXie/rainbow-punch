@@ -108,9 +108,6 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.pathname === realtimePath) return await realtimeConnect(request, env, url);
-      if (url.pathname === '/_sites/mcp') return new Response(null, { status: 404 });
-      // 舊合成測試入口不對正式站開放；一般環境一律使用本人帳號 OAuth。
-      if (url.pathname === '/mcp' && env.RP_CLOUDFLARE_HOSTED !== '1' && env.RP_MCP_OWNER_EMAIL) return await siteMcp(request, env);
       if (url.pathname === '/mcp') return await aiMcp(request, env, url);
       const oauth = await aiOauth(request, env, url);
       if (oauth) return oauth;

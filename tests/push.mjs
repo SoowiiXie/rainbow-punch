@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第 5.6 階段：Web Push、訂閱隔離、收件人與中性 PWA。推播服務為模擬，不連外、不使用真實裝置。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -54,7 +55,7 @@ const REALTIME = { idFromName: name => name, get: name => ({ fetch: async (url, 
   if (!objects.has(name)) objects.set(name, new AccountRealtime({ setWebSocketAutoResponse() {}, getWebSockets: () => [], storage: storageOf(name) }, env));
   return objects.get(name).fetch(new Request(url, init));
 } }) };
-const env = { DB: { prepare: statement, batch }, REALTIME, VAPID_PRIVATE_KEY: JSON.stringify(privateJwk), RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, REALTIME, VAPID_PRIVATE_KEY: JSON.stringify(privateJwk) };
 
 const origin = 'https://test.invalid';
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -273,7 +274,7 @@ assert.equal(await notify(env, { members: ['m1', 'm2'], type: 'test.synthetic', 
 pushed();
 
 // ---- 訂閱資料不外流 ----
-const mcp = async (name, args) => (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+const mcp = async (name, args) => (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).text();
 const outputs = [await mcp('site_export', { action: 'download' }), await mcp('account_query', {}), await mcp('site_query', { section: 'members' }), await (await call(owner, '/api/admin/export')).text(), await (await call(owner, '/api/admin/accounts')).text(), JSON.stringify(db.prepare('SELECT * FROM audit_log').all())];
 for (const text of outputs) assert.doesNotMatch(text, /googleapis|push_subscriptions|p256dh/);

@@ -1,6 +1,6 @@
 # MCP
 
-目前 **MCP 1.8.0**，獨立於網站版本與 MCP 協定日期。版本唯一來源為 `schema.js` 的 `mcpServerVersion`，`initialize`、`server/discover`、`site_query.overview`、`/connect` 與其連線 API 共用。建議外掛命名「彩重 MCP 1.8.0」。工具結構、新功能或有影響的行為修正須同步更新此版本與測試：相容新增升 minor、相容修正升 patch、不相容改動升 major；不必為此發布網站 Tag。1.8.0 新增 training_manage.mark_attendance 的 undo_substitute：僅撤銷誤加的手動臨時出席，結案前移除、結案後保留更正為不需出席，不接受 expected 或 note；維持 23 項工具。1.7.0 新增超管 LINE 群組查詢、啟停及合格點名操作者篩選，共用 LINE 指令的設定與稽核，維持 23 項工具。1.6.1 修正解除不存在的 LINE 綁定時誤刪登入／推播、遞補覆蓋既有狀態及不需出席者改為已到時未確認應到身分的問題；離群自動停止點名，工具仍為 23 項。1.6.0 新增超管唯讀 LINE 點名設定（已啟用群組數、識別末六碼及啟用時間），並說明如何以 account_query 查符合 LINE 點名資格的帳號；工具仍為 23 項。1.5.0 補齊實際公布快照、本人活動詳情、管理名單、標籤篩選、未連結主檔警示與批次缺版本逐筆回報；舊客戶端重新讀取工具結構後才能使用新增欄位。
+目前 **MCP 2.0.0**，獨立於網站版本與 MCP 協定日期。版本唯一來源為 `schema.js` 的 `mcpServerVersion`，`initialize`、`server/discover`、`site_query.overview`、`/connect` 與其連線 API 共用。建議外掛命名「彩重 MCP 2.0.0」。工具結構、新功能或有影響的行為修正須同步更新此版本與測試：相容新增升 minor、相容修正升 patch、不相容改動升 major；不必為此發布網站 Tag。2.0.0 清除舊站主轉接及特權合成 actor，本機測試走與正式站相同的 OAuth 驗權；維持 23 項工具，清除重複查詢與未使用參數。1.8.0 新增 training_manage.mark_attendance 的 undo_substitute：僅撤銷誤加的手動臨時出席，結案前移除、結案後保留更正為不需出席，不接受 expected 或 note；維持 23 項工具。1.7.0 新增超管 LINE 群組查詢、啟停及合格點名操作者篩選，共用 LINE 指令的設定與稽核，維持 23 項工具。1.6.1 修正解除不存在的 LINE 綁定時誤刪登入／推播、遞補覆蓋既有狀態及不需出席者改為已到時未確認應到身分的問題；離群自動停止點名，工具仍為 23 項。1.6.0 新增超管唯讀 LINE 點名設定（已啟用群組數、識別末六碼及啟用時間），並說明如何以 account_query 查符合 LINE 點名資格的帳號；工具仍為 23 項。1.5.0 補齊實際公布快照、本人活動詳情、管理名單、標籤篩選、未連結主檔警示與批次缺版本逐筆回報；舊客戶端重新讀取工具結構後才能使用新增欄位。
 
 正式站只有一個入口 `/mcp`，幹部與站主都用本人網站帳號連接自己的 AI。工具共 23 項（超管全有，其他人依權限），定義在 `mcp/schema.js`。
 
@@ -35,8 +35,16 @@
 
 ## 舊轉接退休
 
-- 2026/12/27：舊 ChatGPT 私人外掛解除安裝；正式站 `/_sites/mcp` 回 404，移除簽章轉送與正式公鑰設定。舊的本機合成測試入口及共用工具邏輯暫保留，正式站不得使用。
+- 2026/12/27：舊 ChatGPT 私人外掛解除安裝；正式站 `/_sites/mcp` 回 404，移除簽章轉送與正式公鑰設定。2.0.0 移除舊本機測試入口、專用環境變數及跳過帳號驗權的 actor；合成測試使用測試帳號與 OAuth Bearer 權杖，完整授權流程另由 connect 測試覆蓋。
 - Sites 2.X 專案與原始碼備份分支保留。工具由通用入口直接提供；新增工具或參數後，ChatGPT 外掛設定可按 Refresh tools 重新讀取，不需重新授權。
+
+## 2.0.0 不相容清理
+
+- boats／lineups 統一使用 `id`；`boatId` 只保留給 snapshots 查該船所有公布快照。
+- overview、settings、calendar、notice_categories、marquee、breakfast、translations 不接受原本沒有作用的 limit；其他支援分頁的區段照常。
+- activity_query.activity 預設分頁 20 筆；統計與 total 不受分頁影響。
+- mark_attendance 練習當日及之後明確送 present 即記為已到，不再把預設有到 pending 暗中當作已到；未到練習日送 present 仍拒絕，預先備註只送 note；只查詢或不登記例外時仍保留 pending。撤銷遞補及權限不變。
+- 保留現行 23 項工具、OAuth、跨客戶端協定版本及 JSON 字串參數還原能力。部署後按 ChatGPT「重新整理工具」載入新定義。
 
 ## 工具
 
@@ -67,7 +75,7 @@
 
 ### AI 輔助（唯讀）
 
-- LINE 點名管理（僅超管）：`site_query.line_groups` 查已知群組、入群／離群／尚未確認（`state=joined/left/unknown`）、啟用狀態、群名（可能尚未取得）、首次發現、入／離群與啟用時間（台灣時間）、群組代號 `group_ref`（非原始 LINE ID）；`name`／`group_ref`／`group_state`／`enabled` 篩選，limit/offset 只影響明細。群組各狀態總數不受分頁和篩選影響，`todayAttendance` 為全隊今日出席狀態與統計、無練習日或取消時 counts=null；不列群組成員或聊天內容，既有群組要收到事件才能確認。舊版 `site_query.settings.lineAttendance` 維持啟用群組數的簡要格式。
+- LINE 點名管理（僅超管）：`site_query.line_groups` 查已知群組、入群／離群／尚未確認（`state=joined/left/unknown`）、啟用狀態、群名（可能尚未取得）、首次發現、入／離群與啟用時間（台灣時間）、群組代號 `group_ref`（非原始 LINE ID）；`name`／`group_ref`／`group_state`／`enabled` 篩選，limit/offset 只影響明細。群組各狀態總數不受分頁和篩選影響，`todayAttendance` 為全隊今日出席狀態與統計、無練習日或取消時 counts=null；不列群組成員或聊天內容，既有群組要收到事件才能確認。2.0.0 起統一由 `site_query.line_groups` 查詢，`settings.lineAttendance` 已移除。
 - `system_manage.set_line_attendance` 帶查得的 `group_ref`、`enabled`，超管可以直接啟停特定群組；只有已知在群者能啟用，未知或已離群的舊設定仍可停用；同名或識別末六碼重複不會改錯群。`disable_all_line_attendance` 一次停用全部，回傳實際停用數。重複設定不重寫，與 LINE 的啟停指令共用寫入、離群與權限保護；不推播、不改任何出席紀錄或操作者權限。超管用 AI 設定不需要本人先綁定 LINE；要透過 LINE 執行指令才需要綁定。
 - `account_query.line_attendance_eligible=true` 列出有效、無待改密碼、已綁 LINE 且具訓練管理權限（含超管）的帳號；false 反查不符合者。每筆回傳 `lineAttendanceEligible`（在啟用群組內可點名）及 `lineAttendanceAdmin`（在 LINE 可設定點名群組），不要求本人連結隊員主檔，不能證明本人已入群；被點名者不需要 LINE 綁定或入群。
 - `site_query.lineup_plan`（排船權限）：指定 `practiceId` 或日期、地點、時段的 `practice`，以及 `plan_boats`（新船給名稱、排數及可選固定座位／舵手／教練；既有船給 id、version，只補空位）。預設以當日啟用且填參加的隊員試算，`include_maybe` 納入尚未確定，`member_ids` 可明確指定其他隊員，`exclude_member_ids` 可排除。避免與草稿或已公布船次的時段衝突，保留固定座位，優先照顧單側槳手，再平衡左右人數、已知體重及偏好；`keep_tags=true` 盡量同標籤同船，不把標籤變為硬限制。回傳座位圖、配重、槳側警示、未連結主檔的位置（unlinked，文字姓名可能是外援，不自動連結）、未排入人員及可直接交給 `dispatch_import` 的 `import_items`。不猜未知體重、不自行選教練或舵手，不保證全域最優；先向使用者展示，確認後再以原匯入工具儲存草稿，公布仍須確認及指定通知。
@@ -77,7 +85,7 @@
 ### 與後台一致的查詢與操作
 
 - `site_query.boats/lineups`：`published` 僅隊員可見的快照（即使草稿再修改仍算可見）；`draft` 無快照，`hidden` 只保存快照，`unpublished` 包含後兩種；`publication_state` 區分 draft、hidden、published、changed。預設查草稿，status=published 或 view=published 查目前可見快照（含名稱、日期、場次與座位的快照內容）；view=draft 可查仍有公布快照的最新草稿。content_view 標明來源；version、practiceVersion 始終為最新草稿寫入守衛，修改前先查 view=draft；snapshot_version 是快照的版本，draft_practice_id 是目前草稿場次。snapshots 的 visible 為歷史快照建立時的設定，current_visible 才表示目前仍可見。取消的練習仍另附 cancelled。
-- `activity_query.activity`：名單可用 registration=all、q（編號或暱稱）、limit、offset；total 和 nextOffset 為篩選後名單，counts 仍為整場活動。未指定分頁時維持完整符合名單。附 active、registered、by_staff、updated_at（UTC）；counts 包含全部名單的 joined、declined、none、total。活動清單附可連結既有賽事 unlinked_races（僅賽務權限）；race_query.races 附 activity_status。site_query.activities 帶 id 時直接查單筆，不受最近 200 筆限制，含本人採買明細及本人賽事缺件狀態、可報名／取消與封面狀態，草稿與別人的報名仍不提供。
+- `activity_query.activity`：名單可用 registration=all、q（編號或暱稱）、limit、offset；total 和 nextOffset 為篩選後名單，counts 仍為整場活動。未指定分頁時每頁 20 筆，依 nextOffset 續查。附 active、registered、by_staff、updated_at（UTC）；counts 包含全部名單的 joined、declined、none、total。活動清單附可連結既有賽事 unlinked_races（僅賽務權限）；race_query.races 附 activity_status。site_query.activities 帶 id 時直接查單筆，不受最近 200 筆限制，含本人採買明細及本人賽事缺件狀態、可報名／取消與封面狀態，草稿與別人的報名仍不提供。
 - `site_query.notices`：`state` 依臺北日期分成 `active`、`scheduled`、`ended`、`hidden`，可用 status 篩選；`visible` 仍為公告的啟用設定，不代表現在顯示中。未有行政權限仍不提供排程與隱藏公告。
 - `site_query.members`：所有幹部可查 `has_line`、`has_instagram`，不回傳帳號值；賽務權限才附 `race_ready`（依實際報名必要資料與附件判斷）。`missing` 可查 line、instagram、social（任一社群未填）、race_data（賽務權限）；`completeness=true` 統計全隊啟用中的隊員，不受篩選或分頁影響。社群尚未填不是違規；仍為選填。tag_id 可依標籤 id 篩選（含封存標籤歷史名單）。
 - `site_export.audit`：`actors`／`exclude_actors`、`categories`／`exclude_categories` 與後台操作紀錄共用分類與查詢邏輯，包含空陣列代表無勾選、排除空陣列代表全選。另可 `exclude_self=true` 排除自己；原有 actor、event、target 仍相容。

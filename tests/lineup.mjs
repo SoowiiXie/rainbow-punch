@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第七階段 7-4：排船板、跨船一致儲存、重疊時段、整船公布的同船隔離、教練與舵手對應、通知、行事曆與 7-5 契約。全部使用合成資料與固定時鐘。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -11,8 +12,8 @@ let clock = RealDate.parse('2027-01-05T12:00:00+08:00');
 globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [clock++])); } static now() { return clock++; } };
 
 const root = new URL('../', import.meta.url);
-const built = readFileSync(new URL('dist/server/index.js', root), 'utf8') + '\nexport { practiceBoatRoster, boatClash, boatOccupants, siteMcpDispatch, siteMcpImport, siteMcpActor };';
-const { default: worker, practiceBoatRoster, siteMcpDispatch, siteMcpImport, siteMcpActor } = await import('data:text/javascript;base64,' + Buffer.from(built).toString('base64'));
+const built = readFileSync(new URL('dist/server/index.js', root), 'utf8') + '\nexport { practiceBoatRoster, boatClash, boatOccupants };';
+const { default: worker, practiceBoatRoster } = await import('data:text/javascript;base64,' + Buffer.from(built).toString('base64'));
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys=ON');
 for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
@@ -279,7 +280,13 @@ assert.deepEqual(imported.unlinked.map(entry => entry.name), ['小乙'], '重新
 all = await boats();
 assert.deepEqual(all.get('C船').seats.map(entry => entry.memberId), ['m1', null]);
 const practiceVersion = id => row('SELECT version FROM dispatch_practices WHERE id=?', id).version;
-const mcp = async items => (await siteMcpDispatch(env, items, siteMcpActor)).results;
+const tool = async (name, args) => {
+  const response = await worker.fetch(new Request('https://test.invalid/mcp', {method:'POST',headers:{'Content-Type':'application/json',...fixtureMcpHeaders(db,'user-dispatch')},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})}),env);
+  const result = (await response.json()).result;
+  assert.ok(!result.isError,result.content[0].text);
+  return JSON.parse(result.content[0].text);
+};
+const mcp = async items => (await tool('dispatch_manage',{items})).results;
 let [edited] = await mcp([{ action: 'saveBoat', id: all.get('C船').id, version: all.get('C船').version, fields: { coach: '阿教', coachId: 'm8' }, seatChanges: [{ side: 'L', row: 3, name: '小丁' }] }]);
 assert.deepEqual(edited.unlinked.map(entry => entry.name).sort(), ['小丁', '小乙'].sort(), '改名後舊對應不沿用');
 all = await boats();
@@ -290,7 +297,7 @@ const mcpItem = (name, action, extra) => ({ action, id: all.get(name).id, versio
 const mixed = await mcp([mcpItem('C船', 'publish', { visible: true, notify: true }), mcpItem('B船', 'publish'), mcpItem('A船', 'unpublish', { notify: true })]);
 assert.deepEqual(mixed.map(entry => [entry.index, Boolean(entry.error)]).sort(), [[0, false], [1, true], [2, false]], '批次逐筆回報');
 assert.equal((await mine('a4'))[0].name, 'C船');
-assert.ok((await siteMcpImport(env, { source: 'structured', mode: 'publish', visible: true, notify: true, items: [{ name: 'MCP船', rows: 3, practice: { ...early, date: '2027-01-10' }, seats: [seat('L', 1, 5)] }] }, siteMcpActor)).writes[0].published.snapshotId);
+assert.ok((await tool('dispatch_import', { source: 'structured', mode: 'publish', visible: true, notify: true, items: [{ name: 'MCP船', rows: 3, practice: { ...early, date: '2027-01-10' }, seats: [seat('L', 1, 5)] }] })).writes[0].published.snapshotId);
 assert.equal((await mine('outsider'))[0].name, 'MCP船');
 await call('dispatch', admin + 'export').then(data => assert.equal(data.namesPublic, undefined));
 

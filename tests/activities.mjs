@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第七階段 7-2：活動、報名、賽事名單一致性、公告分類、財務與行事曆契約。全部使用合成資料與固定時鐘。每次讀取前進 1 毫秒。
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -41,7 +42,7 @@ const batch = statements => {
 };
 const files = new Map();
 const ATTACHMENTS = { put: async (key, value) => files.set(key, value), get: async key => files.has(key) ? { body: files.get(key) } : null, delete: async key => files.delete(key) };
-const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { DB: { prepare: statement, batch }, ATTACHMENTS };
 const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
 const all = (query, ...args) => db.prepare(query).all(...args).map(item => ({ ...item }));
 
@@ -75,7 +76,7 @@ const signIn = async () => { for (const name of Object.keys(people)) cookies[nam
 await signIn();
 const admin = '/api/admin/activities';
 const notes = name => all('SELECT type,title,body,target_url FROM notifications WHERE account_id=? ORDER BY id', accountId(name));
-const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+const mcp = async (name, args) => (await (await worker.fetch(new Request('https://test.invalid/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()).result;
 
 // ---- 分類：自訂、改名、停用，不影響業務類型 ----

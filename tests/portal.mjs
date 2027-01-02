@@ -1,3 +1,4 @@
+import { fixtureMcpHeaders } from './mcp-fixture.mjs';
 // 2.0 第四階段：公告可見範圍、隊員首頁提醒、登入返回路徑與以 LINE 重設密碼。全部使用合成資料。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -31,7 +32,7 @@ const batch = statements => {
   try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
 };
 const privacyVersion = readFileSync(new URL('modules/members/privacy-notice.js', root), 'utf8').match(/privacyVersion = '([^']+)'/)[1];
-const env = { RP_PRIVACY_NOTICE: privacyVersion, RP_REGISTRATION: 'open', DB: { prepare: statement, batch }, LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret', RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
+const env = { RP_PRIVACY_NOTICE: privacyVersion, RP_REGISTRATION: 'open', DB: { prepare: statement, batch }, LINE_LOGIN_CHANNEL_ID: '1234567890', LINE_LOGIN_CHANNEL_SECRET: 'synthetic-secret' };
 const origin = 'https://test.invalid';
 let subject;
 let nonce;
@@ -180,7 +181,7 @@ assert.deepEqual(await titles(visitor), ['既有公告']);
 }
 
 const mcp = async (name, args) => {
-  const response = await (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-email': 'owner@test.invalid', 'oai-authenticated-user-id': 'x' },
+  const response = await (await worker.fetch(new Request(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', ...fixtureMcpHeaders(db) },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json();
   assert.ok(!response.result.isError, JSON.stringify(response));
   return JSON.parse(response.result.content[0].text);

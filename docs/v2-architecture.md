@@ -501,7 +501,6 @@ Migration 一覽（完整關聯見 [ER 圖](v2-er-diagram.md)）：
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | LINE Bot | Secret |
 | `VAPID_PRIVATE_KEY` | 背景推播 | Secret |
 | `GOOGLE_SHEETS_SERVICE_ACCOUNT` | 排船試算表唯讀 | Secret |
-| `RP_CLOUDFLARE_HOSTED` | 正式 Cloudflare 環境標記（不開放舊合成測試入口） | wrangler.jsonc |
 | `RP_PRIVACY_NOTICE`、`RP_REGISTRATION` | 個資告知已確認的版本、開放註冊的對象（`invite`／`open`），見 [個資告知](privacy-notice-draft.md) | wrangler.jsonc |
 | `preview_urls` | 必須為 `false`：歷史版本的網址會連到正式 D1 | wrangler.jsonc |
 | `BOOTSTRAP_CODE` | 只在全新資料庫建立第一位超管時需要 | Secret，平時不設 |
