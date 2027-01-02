@@ -52,7 +52,7 @@
 /* 標題旁的阿姨 logo */
 .synastry-head { display: flex; align-items: center; gap: 14px; }
 .synastry-head h1 { margin: 0; }
-.synastry-logo { flex: none; width: 96px; height: 96px; }
+.synastry-logo { flex: none; width: 72px; height: 72px; }
 
 /* 紫微十二宮順序以地支固定，央格顯示五行局與出生時辰。 */
 #synastry-app [data-ziwei-gender][hidden]{display:none}

@@ -38,4 +38,4 @@ function escapeHtml(value) {
 
 
 // 標題旁的插圖（web/brand/page-*.svg），只是裝飾，所以 alt 留空。
-const pageHead = (art, title) => `<div class="page-head"><img src="/brand/page-${art}.svg" alt="" width="96" height="96"><h1>${title}</h1></div>`;
+const pageHead = (art, title, attrs = '') => `<div class="page-head"><img src="/brand/page-${art}.svg" alt="" width="72" height="72"><h1${attrs}>${title}</h1></div>`;
