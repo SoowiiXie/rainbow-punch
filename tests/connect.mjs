@@ -100,10 +100,10 @@ assert.equal((await rpc(access('coach'), 'initialize', { protocolVersion: '1999-
 const hello = (await rpc(access('coach'), 'initialize', { protocolVersion:'2025-06-18' })).result;
 const discovery = (await rpc(access('coach'), 'server/discover')).result;
 assert.ok(discovery.supportedVersions.includes('2026-07-28'));
-assert.equal(hello.serverInfo.version,'1.6.0');
+assert.equal(hello.serverInfo.version,'1.6.1');
 assert.equal(discovery._meta['io.modelcontextprotocol/serverInfo'].version,hello.serverInfo.version);
 assert.equal((await site('coach','/api/ai-connections')).mcp_version,hello.serverInfo.version);
-assert.match(await (await raw('/connect')).text(), /MCP 1\.6\.0/);
+assert.match(await (await raw('/connect')).text(), /MCP 1\.6\.1/);
 assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }, 400)).error.code, -32022);
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
@@ -217,6 +217,8 @@ db.prepare("INSERT INTO practice_intentions(practice_day_id,member_id,response,n
 const roll = items => ok('coach', 'training_manage', { action: 'mark_attendance', date: today, items });
 await roll([{ member_id: 'm2', status: 'substitute' }, { member_id: 'm1', status: 'no_show', note: '合成原因' }]);
 await fails('coach', 'training_manage', { action: 'mark_attendance', date: today, items: [{ member_id: 'm3', status: 'present' }] }, 409);
+await fails('coach', 'training_manage', { action: 'mark_attendance', date: today, items: [{ member_id: 'm1', status: 'substitute' }] }, 409);
+assert.equal((await ok('coach', 'training_query', { section: 'attendance', date: today })).entries.find(entry => entry.member_id === 'm1').status, 'no_show', '遞補不會覆蓋已在名單的未到');
 await roll([{ member_id: 'm1', status: 'present' }]);
 await fails('coach', 'training_manage', { action: 'mark_attendance', date: next, items: [{ member_id: 'm1', status: 'no_show' }] });
 let sheet = await ok('coach', 'training_query', { section: 'attendance', date: today });
@@ -301,6 +303,12 @@ assert.ok(!(await mark('m2', 'substitute')).failed);
 assert.deepEqual(await listed(), [['m2', 'present']]);
 assert.ok(!(await mark('m2', 'not_expected')).failed);
 assert.deepEqual(await listed(), [['m2', 'not_expected']]);
+assert.equal((await mark('m2', 'substitute')).data.status, 409, '不需出席不可被遞補覆蓋');
+assert.equal((await mark('m2', 'present')).data.status, 409, '不需出席改為已到須明確指定 expected');
+assert.deepEqual(await listed(), [['m2', 'not_expected']]);
+await ok('coach', 'training_manage', { action: 'mark_attendance', date: tomorrow, items: [{ member_id: 'm2', status: 'present', expected: false }] });
+assert.deepEqual(await listed(), [['m2', 'present']], '明確指定為臨時出席仍可更正');
+assert.ok(!(await mark('m2', 'not_expected')).failed);
 assert.ok(!(await mark('m2', 'remove')).failed);
 assert.deepEqual(await listed(), []);
 for (const status of ['remove', 'not_expected']) assert.equal((await mark('m3', status)).data.status, 409, status + '：不在名單');
@@ -441,9 +449,24 @@ await fails('officer', 'race_manage', { action: 'set_officers', race_id: uuid(70
 const stepped = await change({ action: 'update', role: 'member' });
 assert.deepEqual([stepped.role, stepped.permissions, row('SELECT count(*) n FROM race_officers WHERE account_id=?', idOf('member')).n], ['member', [], 0], '卸任回到一般隊員');
 await fails('boss', 'account_manage', { action: 'unlink_member', id: idOf('member'), version: versionOf(idOf('member')) }, 400);
-db.exec(`INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('${idOf('member')}','synthetic-sub','t')`);
-await ok('boss', 'account_manage', { action: 'unlink_line', id: idOf('member') });
+const lineTarget = idOf('member');
+const lineSession = 'a'.repeat(64);
+const lineEndpoint = 'https://push.invalid/line-unlink-test';
+const lineAuthVersion = row('SELECT auth_version FROM accounts WHERE id=?', lineTarget).auth_version;
+db.prepare('INSERT INTO sessions(token_hash,account_id,auth_version,expires_at) VALUES (?,?,?,?)').run(lineSession,lineTarget,lineAuthVersion,Date.now()+3600000);
+db.prepare('INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
+  .run(lineTarget,lineEndpoint,'a'.repeat(87),'b'.repeat(22),lineAuthVersion,lineSession,'t','t');
+const linkedSideEffects = () => [row('SELECT count(*) n FROM sessions WHERE token_hash=?', lineSession).n, row('SELECT count(*) n FROM push_subscriptions WHERE endpoint=?', lineEndpoint).n];
+const unlinkAudits = () => row("SELECT count(*) n FROM audit_log WHERE action='account.line_unlinked'").n;
+const beforeUnlink = unlinkAudits();
+await fails('boss', 'account_manage', { action: 'unlink_line', id: lineTarget }, 409);
+assert.deepEqual(linkedSideEffects(), [1,1], '沒有 LINE 綁定的解除失敗不撤銷既有登入或推播');
+assert.equal(unlinkAudits(), beforeUnlink);
+db.exec(`INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('${lineTarget}','synthetic-sub','t')`);
+await ok('boss', 'account_manage', { action: 'unlink_line', id: lineTarget });
 assert.equal(row('SELECT count(*) n FROM account_line_logins').n, 0);
+assert.deepEqual(linkedSideEffects(), [0,0], '成功解除其他人的 LINE 仍撤銷登入及推播');
+assert.equal(unlinkAudits(), beforeUnlink+1);
 
 const unregistered = (await ok('boss', 'site_query', { section: 'members', status: 'unregistered' })).items;
 assert.ok(unregistered.some(item => item.id === 'm8') && unregistered.every(item => item.registered === false && item.id !== 'm9'));
@@ -892,7 +915,7 @@ const excluded = {
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
   [files]: ['activity.orders_exported', 'fee.exported'],
   '設定一次就好，在後台改': ['dispatch.sheet'],
-  '只在 LINE 群組內操作': ['line.attendance_enabled', 'line.attendance_disabled'],
+  '只在 LINE 群組內操作或離群自動停用': ['line.attendance_enabled', 'line.attendance_disabled'],
   [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_link.created', 'race_link.revoked', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],
   '系統或測試用': ['account.bootstrap', 'race_demo.seeded', 'river.seeded'],
 };

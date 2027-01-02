@@ -26,7 +26,13 @@ const batch = statements => { const hook = beforeBatch; if (statements.length > 
 const secret = 'test-secret';
 const env = { LINE_CHANNEL_SECRET: secret, LINE_CHANNEL_ACCESS_TOKEN: 'test-token', DB: { prepare: statement, batch } };
 let replies = [];
-globalThis.fetch = async (url, init) => { assert.equal(url, 'https://api.line.me/v2/bot/message/reply', '只使用 Reply API，不推播'); replies.push(...JSON.parse(init.body).messages); return new Response('{}'); };
+let replyFailure = 0;
+globalThis.fetch = async (url, init) => {
+  assert.equal(url, 'https://api.line.me/v2/bot/message/reply', '只使用 Reply API，不推播');
+  if (replyFailure === 1) return new Response('{}', { status: 500 });
+  if (replyFailure === 2) throw new Error('合成網路中斷');
+  replies.push(...JSON.parse(init.body).messages); return new Response('{}');
+};
 async function say(text, source, extra = {}) {
   const body = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source, message: { type: 'text', text }, ...extra }] });
   replies = [];
@@ -161,7 +167,27 @@ assert.match(answer, /已更正：#002 小海　未到[\s\S]*更正紀錄/); pri
 assert.equal(row('SELECT action FROM audit_log ORDER BY id DESC').action, 'training.attendance_corrected');
 before = audits();
 assert.match(await say('小海未到', group('coach')), /沒有變更/); assert.equal(audits(), before);
+const beforeSubstitute = mark(2);
+assert.match(await say('小海遞補', group('coach')), /已經在今天的名單上[\s\S]*未到[\s\S]*沒有變更[\s\S]*已到/);
+assert.deepEqual(mark(2), beforeSubstitute, '已登記未到不可被遞補覆蓋');
+assert.equal(audits(), before);
 assert.match(await say('小海到了', group('coach')), /已更正：#002 小海　已到/);
+db.prepare("UPDATE practice_attendance SET status='not_expected',expected=0 WHERE practice_day_id=? AND member_id='m2'").run(uuid(101));
+const notExpected = mark(2);
+assert.match(await say('小海到了', group('coach')), /不需出席[\s\S]*沒有變更[\s\S]*網站/);
+assert.match(await say('小海遞補', group('coach')), /不需出席[\s\S]*沒有變更/);
+assert.deepEqual(mark(2), notExpected, '不需出席的紀錄不可被 LINE 默默更改');
+db.prepare("UPDATE practice_attendance SET status='present',expected=1 WHERE practice_day_id=? AND member_id='m2'").run(uuid(101));
+for (const [failure, command, wanted] of [[1,'小海未到','no_show'],[2,'小海請假','excused']]) {
+  replyFailure = failure;
+  assert.equal(await say(command, group('coach')), null, 'LINE 回覆失敗');
+  assert.equal(mark(2).status, wanted, '業務資料已正確存入');
+  const saved = mark(2), logged = audits();
+  replyFailure = 0;
+  assert.match(await say(command, group('coach')), /已確認[\s\S]*沒有變更/, '重送相同指令確認已存在的狀態');
+  assert.deepEqual(mark(2), saved); assert.equal(audits(), logged);
+}
+await say('小海已到', group('coach'));
 assert.match(await say('沒排到到了', group('coach')), /沒有登記/, '完成後也不會因「到了」新增人員');
 assert.equal(mark(8), null);
 
@@ -178,6 +204,27 @@ assert.match(await say('停用全部點名', dm('coach')), /只有超級管理�
 assert.match(await say('停用全部點名', group('boss')), /請在私人聊天/);
 assert.match(await say('停用全部點名', dm('boss')), /已停用 2 個群組/);
 assert.equal(count("site_settings WHERE key GLOB 'line.*'"), 0);
+
+// ---- 離群自動停用、重送與重新入群後的舊事件 ----
+const leave = async (groupId, when, isRedelivery = false) => {
+  const body = JSON.stringify({ events: [{ type:'leave', source:{type:'group',groupId}, timestamp:when, deliveryContext:{isRedelivery} }] });
+  replies = [];
+  const response = await worker.fetch(new Request('https://x.test/line/webhook', { method:'POST', body, headers:{'x-line-signature':createHmac('sha256', secret).update(body).digest('base64')} }),env);
+  assert.equal(response.status,200); assert.deepEqual(replies,[]);
+};
+await say('啟用點名', group('boss')); await say('啟用點名', group('boss', other));
+const leftAt = Date.now();
+await leave(G,leftAt);
+assert.equal(count("site_settings WHERE key GLOB 'line.attendance_group:*'"),1,'離群只停用該群組');
+const leftLog = row("SELECT actor,action,target,detail FROM audit_log ORDER BY id DESC");
+assert.deepEqual([leftLog.actor,leftLog.action,leftLog.target,JSON.parse(leftLog.detail).reason],['system','line.attendance_disabled','…aabbcc','group_left']);
+const leftAudits = count("audit_log WHERE action='line.attendance_disabled'");
+await leave(G,leftAt,true);
+assert.equal(count("audit_log WHERE action='line.attendance_disabled'"),leftAudits,'離群重送不重複寫稽核');
+await say('啟用點名', group('boss'));
+await leave(G,leftAt,true);
+assert.equal(count("site_settings WHERE key GLOB 'line.attendance_group:*'"),2,'已重新啟用的群組不受過期離群事件影響');
+await say('停用全部點名', dm('boss'));
 
 // ---- 舊查詢指令已改到網站，不影響點名 ----
 for (const [command, path] of [['我的練習', '/training'], ['我的活動', '/activities'], ['我的出席', '/attendance'], ['我的行事曆', '/calendar'], ['我的排船', '/dispatch'], ['改暱稱 春天到了', '/members']]) {

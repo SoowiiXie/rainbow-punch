@@ -4,7 +4,7 @@
 const lineGroupKey = 'line.attendance_group:';
 const lineAttendanceWords = { 未到: 'no_show', 請假: 'excused', 到了: 'present', 已到: 'present', 遞補: 'present', 補位: 'present' };
 const lineSubstituteWords = ['遞補', '補位'];
-const lineAttendanceLabels = { no_show: '未到', excused: '請假', present: '已到' };
+const lineAttendanceLabels = { no_show: '未到', excused: '請假', present: '已到', pending: '預設有到', not_expected: '不需出席' };
 const lineAttendancePattern = /^#?(\S(?:.*\S)?)\s*(未到|請假|到了|已到|遞補|補位)$/;
 
 const lineGroupId = event => event.source?.type === 'group' && typeof event.source.groupId === 'string' && event.source.groupId.length <= 64 ? event.source.groupId : null;
@@ -20,7 +20,7 @@ async function lineOperator(env, event) {
 }
 
 const lineAttendanceDenied = '點名只限具有「訓練管理」權限的幹部（含超管），須有啟用中、無待改密碼要求且已綁定 LINE 的網站帳號。請到網站確認 LINE 綁定及權限，不用另外向歐噴槳綁定。這次沒有登記。隊員首頁：' + lineSite('/home');
-const lineAttendanceUsage = '操作者須有「訓練管理」權限（含超管），且使用已綁定 LINE 的有效網站帳號（無待改密碼要求），不需要另外向歐噴槳綁定。被點名的隊員不必綁定 LINE 或加入該群組。\n\n點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n・阿水遞補（沒填參加、臨時來補位，算有出席）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」或「已更正」才算完成。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
+const lineAttendanceUsage = '操作者須有「訓練管理」權限（含超管），且使用已綁定 LINE 的有效網站帳號（無待改密碼要求），不需要另外向歐噴槳綁定。被點名的隊員不必綁定 LINE 或加入該群組。\n\n點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n・阿水遞補（沒填參加、臨時來補位，算有出席）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」、「已更正」或「已確認」即確認該狀態。沒收到回覆不代表未寫入，請先到網站核對；尚未有後續更正時可再傳相同指令確認。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
 
 // 以唯一暱稱或隊員編號找人；純數字同時比對編號與暱稱，加 # 只看編號。不比對真實姓名。
 async function lineAttendanceTargets(db, text) {
@@ -51,9 +51,14 @@ async function lineAttendance(env, event, text) {
   try {
     const result = await markAttendance(db, account, { date: taipeiToday(timestamp()), memberId: member.id, status, substitute });
     const day = '（' + dateLabel(result.practice_date) + '）';
-    if (result.pending && substitute) return lineText(label + ' 已經在今天的名單上，本來就算出席，不用遞補。');
-    if (result.pending) return lineText(label + ' 沒有未到或請假的登記，不用更正。');
-    if (!result.changed) return lineText(label + ' 已經是「' + lineAttendanceLabels[status] + '」，沒有變更。');
+    if (result.existingStatus) {
+      const existing = lineAttendanceLabels[result.existingStatus];
+      const guidance = ['no_show', 'excused'].includes(result.existingStatus) ? '若實際到場，請用「已到」更正。' :
+        result.existingStatus === 'not_expected' ? '如需重新登記，請到網站確認。' : '不用重複遞補。';
+      return lineText('已確認：' + label + ' 已經在今天的名單上，狀態為「' + existing + '」，沒有變更。' + day + guidance);
+    }
+    if (result.pending) return lineText('已確認：' + label + ' 沒有未到或請假的登記，預設有到，不用更正。' + day);
+    if (!result.changed) return lineText('已確認：' + label + ' 已經是「' + lineAttendanceLabels[status] + '」，沒有變更。' + day);
     return lineText((result.finalized ? '已更正：' : '已登記：') + label + '　' + (substitute ? '遞補，算有出席' : lineAttendanceLabels[status]) + day + (result.finalized ? '\n當日紀錄先前已完成，這次會留下更正紀錄。' : ''));
   } catch (error) {
     if (!(error instanceof RequestError)) throw error;
@@ -92,6 +97,17 @@ async function lineAttendanceSetting(env, event, command) {
   return lineText('已停用這個群組的點名。');
 }
 const lineGroupCount = async db => (await sql(db, 'SELECT count(*) AS n FROM site_settings WHERE key GLOB ?', lineGroupKey + '*').first()).n;
+
+// Bot 離開群組即關閉點名；過期的離群事件不得關閉之後重新啟用的設定。
+async function lineAttendanceLeave(db, event) {
+  const groupId = lineGroupId(event);
+  const leftAt = new Date(event.timestamp);
+  if (!groupId || typeof event.timestamp !== 'number' || !Number.isFinite(leftAt.getTime())) return;
+  await db.batch([
+    sql(db, 'DELETE FROM site_settings WHERE key=? AND value<=?', lineGroupKey + groupId, leftAt.toISOString()),
+    auditDetail(db, { username: 'system' }, 'line.attendance_disabled', lineGroupLabel(groupId), { via: 'line', reason: 'group_left' }),
+  ]);
+}
 
 // 「點名說明」：有權限的人看到用法與目前狀態；未啟用的群組只回覆超管。
 async function lineAttendanceHelp(env, event) {

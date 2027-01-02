@@ -217,7 +217,7 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '歐噴槳說明：一�
     lineHelpItem('啟用點名／停用點名', '超級管理員在要設定的群組內傳送；私訊可傳「停用全部點名」。'),
     lineHelpItem('點名說明', '具有訓練管理權限的幹部（含超管）可查看用法；有效網站帳號已綁定 LINE 即可直接操作。'),
     lineHelpItem('阿水未到／阿水請假', '只登記例外；阿水已到可更正，阿水遞補可登記臨時參加。'),
-    lineHelpNote('被點名的隊員不必綁定 LINE 或加入該群組。收到「已登記」或「已更正」才算完成；當日名單與完成出席紀錄請到網站。')], lineHelpLinks([['訓練管理', lineSite('/central?admin=training')]])),
+    lineHelpNote('被點名的隊員不必綁定 LINE 或加入該群組。收到「已登記」、「已更正」或「已確認」即確認該狀態。沒收到回覆請先到網站核對；當日名單與完成出席紀錄請到網站。')], lineHelpLinks([['訓練管理', lineSite('/central?admin=training')]])),
 ] } }];
 
 // 指令分派：只在被明確呼叫時回覆。回傳 LINE 訊息陣列；null 代表不回覆（群組一般聊天不插話）。
@@ -241,12 +241,17 @@ async function lineCommand(raw, event, env) {
 }
 
 async function lineReply(env, replyToken, messages) {
-  const response = await fetch(lineReplyApi, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN },
-    body: JSON.stringify({ replyToken, messages: messages.slice(0, 5) }),
-  });
-  if (!response.ok) console.error('LINE reply failed', response.status);
+  // 回覆失敗不代表資料沒寫入，也不重送業務操作；其他事件仍可正常處理。
+  try {
+    const response = await fetch(lineReplyApi, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN },
+      body: JSON.stringify({ replyToken, messages: messages.slice(0, 5) }),
+    });
+    if (!response.ok) console.error('LINE reply failed', response.status);
+  } catch (error) {
+    console.error('LINE reply failed', error.name);
+  }
 }
 
 async function lineWebhook(request, env) {
@@ -263,12 +268,13 @@ async function lineWebhook(request, env) {
   try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return Response.json({ error: '格式無效。' }, { status: 400 }); }
   for (const event of Array.isArray(body.events) ? body.events : []) {
     // LINE 驗證請求使用假 replyToken，且可能無 events，皆直接回 200。
-    if (event.type !== 'message' || event.message?.type !== 'text' || !event.replyToken) continue;
     try {
+      if (event.type === 'leave') { await lineAttendanceLeave(env.DB, event); continue; }
+      if (event.type !== 'message' || event.message?.type !== 'text' || !event.replyToken) continue;
       const messages = await lineCommand(event.message.text, event, env);
       if (messages) await lineReply(env, event.replyToken, messages);
     } catch (error) {
-      if (error instanceof RequestError) { await lineReply(env, event.replyToken, [{ type: 'text', text: error.message }]); continue; }
+      if (error instanceof RequestError && event.replyToken) { await lineReply(env, event.replyToken, [{ type: 'text', text: error.message }]); continue; }
       console.error('LINE event failed', error.name, error.message);
     }
   }

@@ -122,14 +122,16 @@ async function manageAccountLinks(request, db, method, id, kind, account) {
   const actor = actorBindings(account);
   if (kind === 'line') {
     requireValue(method === 'DELETE', 405, msg('common.action_isnt_available_here'));
+    // 同一交易內先以仍有 LINE 綁定為條件撤銷其他人的登入，再解除綁定、寫稽核。
+    // 若本來沒有綁定或操作者已失權，所有寫入皆不成立；解除自己不影響目前登入。
+    const linked = 'EXISTS (SELECT 1 FROM account_line_logins WHERE account_id=?)';
     const results = await db.batch([
+      sql(db, 'DELETE FROM sessions WHERE account_id=? AND account_id<>? AND ' + linked + ' AND ' + actorGuard, id, account.id, id, ...actor),
+      sql(db, 'DELETE FROM push_subscriptions WHERE account_id=? AND account_id<>? AND ' + linked + ' AND ' + actorGuard, id, account.id, id, ...actor),
       sql(db, 'DELETE FROM account_line_logins WHERE account_id=? AND ' + actorGuard, id, ...actor),
       auditAfterWrite(db, account, ['account.line_unlinked'], prior.username),
-      // 換手機或遺失 LINE 時，原裝置的登入一併失效；解除自己的綁定不影響目前登入。
-      sql(db, 'DELETE FROM sessions WHERE account_id=? AND account_id<>? AND ' + actorGuard, id, account.id, ...actor),
-      sql(db, 'DELETE FROM push_subscriptions WHERE account_id=? AND account_id<>? AND ' + actorGuard, id, account.id, ...actor),
     ]);
-    requireValue(results[0].meta.changes === 1, 409, msg('auth.account_has_no_linked_line'));
+    requireValue(results[2].meta.changes === 1, 409, msg('auth.account_has_no_linked_line'));
     return json({ ok: true });
   }
   requireValue(body.version === prior.version, 409, msg('auth.account_has_been_changed_refresh'));

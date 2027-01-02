@@ -167,9 +167,18 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
     requireValue(item.status !== undefined || item.note !== undefined, 400, '請提供狀態或備註。');
     requireValue(item.status !== undefined || current, 409, '不在當日名單，請先加入應到名單。');
     const substitute = item.status === 'substitute';
+    if (substitute) {
+      requireValue(item.expected !== true, 400, '臨時補位不是應到人員；新增應到者請用 present 或 pending 並指定 expected=true。');
+      if (current) {
+        requireValue(['pending', 'present'].includes(current.status), 409, '已在當日名單，不能用遞補覆蓋現有出席狀態；請確認後使用相應的狀態更正。');
+        if (item.note === undefined) { unchanged.push(item.member_id); return []; }
+        return [{ member_id:item.member_id, status:current.status, expected:current.expected, note:item.note, version }];
+      }
+    }
+    requireValue(item.status !== 'present' || current?.status !== 'not_expected' || item.expected !== undefined, 409, '此人原為不需出席，改為已到時請明確指定 expected（應到 true／臨時出席 false）。');
     requireValue(current || substitute || !['present', 'not_expected', 'remove'].includes(item.status) || item.status === 'present' && item.expected === true, 409, item.member_id + ' 不在當日名單；臨時補位請用 substitute。');
     // 舊呼叫對預設有到的人不必逐一點名；若附備註則真正存入，不吞掉資料。
-    if (current?.status === 'pending' && ['present', 'substitute'].includes(item.status) && item.expected === undefined) {
+    if (current?.status === 'pending' && item.status === 'present' && item.expected === undefined) {
       if (item.note === undefined) { unchanged.push(item.member_id); return []; }
       return [{ member_id:item.member_id, status:'pending', expected:true, note:item.note, version }];
     }
