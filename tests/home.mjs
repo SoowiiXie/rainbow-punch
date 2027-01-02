@@ -25,7 +25,7 @@ const statement = (query, args = []) => {
 };
 const env = { DB: { prepare: statement, batch: statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } } } };
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
-for (const n of [1, 2, 3]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,61.5,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 3), n);
+for (const n of [1, 2, 3]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,61.5,'L',?,?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 3), n);
 const people = { one: ['member', 'm1'], two: ['member', 'm2'], paused: ['member', 'm3'], plain: ['admin', 'm2'], unlinked: ['admin', null], owner: ['super', null] };
 db.exec('DROP INDEX IF EXISTS accounts_member_id_unique');
 const hash = passwordHashOf('synthetic-pass');
@@ -130,7 +130,7 @@ assert.deepEqual([(await home('one')).fees, (await home('two')).fees], [{ count:
 assert.deepEqual((await home('one')).dues.map(item => [item.name, item.due]), [['隊費', 1200], ['調整', 250]], '圖卡只列本人未登記的指定款項');
 
 // ---- 公告範圍；單一來源失敗不影響其他 ----
-for (const [scope, title, pinned] of [['public', '公開公告', 0], ['member', '隊內公告', 1], ['staff', '幹部公告', 0]]) db.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES (?,?,'內容','其他','2027-01-01',?,1,'t','t','t','t','shared',?)").run(scope, title, pinned, scope);
+for (const [scope, title, pinned] of [['public', '公開公告', 0], ['member', '隊內公告', 1], ['staff', '幹部公告', 0]]) db.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,viewer_scope) VALUES (?,?,'內容','其他','2027-01-01',?,1,'t','t','t','t',?)").run(scope, title, pinned, scope);
 assert.deepEqual((await home('one')).notices.items.map(item => item.title), ['隊內公告', '公開公告'], '置頂在前');
 assert.deepEqual((await home('unlinked')).notices.items.map(item => item.title).sort(), ['公開公告', '幹部公告', '隊內公告'].sort());
 view = await home('one');

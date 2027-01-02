@@ -35,7 +35,7 @@ for (const [name, [role, ...codes]] of Object.entries(people)) {
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,?,'',?,1,?,0)").run(idOf(name), 'user-' + name, role, hash);
   for (const code of codes) db.prepare('INSERT INTO account_roles(account_id,role_code) VALUES (?,?)').run(idOf(name), code);
 }
-db.exec(`INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('m1','合成真名','合成甲',60,'L',1,'',1);
+db.exec(`INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('m1','合成真名','合成甲',60,'L',1,1);
   INSERT INTO race_events(id,name,created_at,updated_at) VALUES ('${uuid(70)}','甲賽','t','t'),('${uuid(71)}','乙賽','t','t');
   INSERT INTO race_officers VALUES ('${uuid(70)}','${idOf('officer')}','t','t')`);
 
@@ -179,7 +179,7 @@ assert.ok((await callTool('boss', 'member_manage', { items: [{ nickname: '合成
 assert.ok(!(await callTool('boss', 'site_export', { action: 'download' })).failed);
 
 // ---- 練習、出席與活動 ----
-db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('m2','合成真名二','合成丙',60,'R',1,'',22),('m3','合成真名三','合成丁',60,'R',1,'',23)");
+db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('m2','合成真名二','合成丙',60,'R',1,22),('m3','合成真名三','合成丁',60,'R',1,23)");
 const ok = async (name, tool, args) => { const result = await callTool(name, tool, args); assert.ok(!result.failed && !result.denied, JSON.stringify([tool, args, result])); return result.data; };
 const fails = async (name, tool, args, status) => { const result = await callTool(name, tool, args); assert.ok(result.failed || result.denied, JSON.stringify([tool, args, result])); if (status) assert.equal(result.data.status, status, JSON.stringify(result)); };
 const day = offset => new Date(Date.now() + 8 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
@@ -444,7 +444,7 @@ for (const [name, tool, args, message] of [
 assert.match((await callTool('coach', 'training_manage', { action: 'update_season', season_id, version: 0, notes: 'x' })).data.hint, /重新查詢/);
 
 // ---- 後台有、先前 AI 做不到的：卸任、帳號連結、單場賽務、跑馬燈、分類、排船改體重、刪誤建的人、空賽季 ----
-db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('m9','合成真名九','合成己',60,'R',1,'',90),('m8','合成真名八','合成庚',60,'R',1,'',91)");
+db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('m9','合成真名九','合成己',60,'R',1,90),('m8','合成真名八','合成庚',60,'R',1,91)");
 const versionOf = id => row('SELECT version FROM accounts WHERE id=?', id).version;
 const change = async (args, id = idOf('member')) => ok('boss', 'account_manage', { id, version: versionOf(id), ...args });
 assert.deepEqual((await ok('boss', 'account_query', { id: createdId })).items.map(item => [item.member, item.lineLinked]), [[null, false]]);
@@ -644,7 +644,7 @@ assert.equal((await own('money', 'mileage', { from: day(8) })).period.distance_m
 await fails('plain', 'site_query', { section: 'routes', from: day(8), to: routeDate }, 400);
 db.exec("DELETE FROM row_routes");
 const rate = await own('money', 'attendance', { season_id });
-for (const [id, nickname, no] of [['z1', 'Rainy', 306], ['z2', '王小明明', 307]]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,'合成真名四',?,60,'L',1,'',?)").run(id, nickname, no);
+for (const [id, nickname, no] of [['z1', 'Rainy', 306], ['z2', '王小明明', 307]]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,'合成真名四',?,60,'L',1,?)").run(id, nickname, no);
 const look = async name => ok('plain', 'site_query', { section: 'members', name });
 let near = await look('雨天');
 assert.deepEqual([near.items, near.similar, near.others.includes('#306 Rainy')], [[], [], true], '字面不像的，把暱稱交給 AI 判斷');
@@ -654,7 +654,7 @@ assert.equal((await look('王大明')).similar[0], '#307 王小明明');
 assert.equal((await look('rainyy')).similar[0], '#306 Rainy');
 // 對收款明細：一次帶入整份表，遮起來的姓名比對證件姓名。
 const payers = async names => ok('money', 'site_query', { section: 'members', names });
-for (const [id, name, nickname, no, active] of [['y1', '王小明', '合成阿一', 311, 1], ['y2', '王大明', '合成阿二', 312, 0], ['y3', '陳合成', '合成阿三', 313, 1]]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',?,'',?)").run(id, name, nickname, active, no);
+for (const [id, name, nickname, no, active] of [['y1', '王小明', '合成阿一', 311, 1], ['y2', '王大明', '合成阿二', 312, 0], ['y3', '陳合成', '合成阿三', 313, 1]]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',?,?)").run(id, name, nickname, active, no);
 const paid = await payers(['陳*成', ' 王＊明 ', '陳*成', '林*無', '合成阿三', '陳合成', '*']);
 assert.deepEqual([paid.one.map(item => [item.name, item.members[0].number]), paid.several.map(item => item.members.map(member => [member.nickname, member.active])), paid.none],
   [[['陳*成', '#313'], ['合成阿三', '#313'], ['陳合成', '#313']], [[['合成阿一', true], ['合成阿二', false]]], ['林*無', '*']]);
@@ -1008,7 +1008,7 @@ assert.deepEqual(new Uint8Array(await coverResponse.arrayBuffer()), secondCover,
 
 // ---- 後台每一種修改都要決定給不給 AI ----
 // 清單取自操作紀錄的事件（shared/admin-core.js 的 events）。新增後台功能時會在這裡失敗：接上 AI 工具就填工具名稱，不接就寫原因。
-const personal = '隊員本人的操作', privateData = '證件與賽務個資', payment = '收款、繳款登記與費率，由財務決定', files = '下載匯出檔案仍在網站操作', retired = '已停用的舊功能';
+const personal = '隊員本人的操作', privateData = '證件與賽務個資', payment = '收款、繳款登記與費率，由財務決定', files = '下載匯出檔案仍在網站操作';
 const coverage = {
   account_manage: ['account.created', 'account.username_changed', 'account.position_changed', 'account.role_changed', 'account.permissions_changed', 'account.enabled', 'account.disabled', 'account.password_reset', 'account.member_linked', 'account.member_unlinked', 'account.line_unlinked'],
   race_manage: ['race.created', 'race.updated', 'race_entry.created', 'race_entry.updated', 'race_entry.removed', 'race_entry.group_updated', 'race_officers.updated'],
@@ -1022,12 +1022,11 @@ const coverage = {
 };
 const excluded = {
   [personal]: ['account.password_changed', 'account.password_reset_line', 'account.line_linked', 'member.registered', 'privacy.acknowledged', 'member.claimed', 'member.self_updated', 'fee.payment_submitted', 'fee.payment_updated', 'member_race_data.retention_updated', 'member_race_data.clear_requested', 'route.created', 'route.replaced', 'route.deleted', 'ai.connected', 'ai.disconnected', 'ai.tool_used'],
-  [privateData]: ['member_profile.updated', 'race_export.created', 'race_attachment.uploaded', 'race_attachment.deleted', 'race_supplements.purged', 'member_race_data.purged'],
+  [privateData]: ['member_profile.updated', 'race_export.created', 'race_attachment.uploaded', 'race_attachment.deleted', 'member_race_data.purged'],
   [submission]: ['race.submitted', 'race.submission_cleared'],
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
   [files]: ['activity.orders_exported', 'fee.exported'],
   '設定一次就好，在後台改': ['dispatch.sheet'],
-  [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_link.created', 'race_link.revoked', 'race_field_value.updated', 'theme.updated'],
   '系統或測試用': ['account.bootstrap', 'race_demo.seeded', 'river.seeded'],
 };
 const eventSource = readFileSync(new URL('shared/admin-core.js', root), 'utf8').match(/const events = \{([\s\S]*?)\n\};/)[1];
@@ -1168,7 +1167,7 @@ await fails('plain','training_query',{section:'preparation',date:next});
 const largeIds=[];
 for (let n=0;n<40;n++) {
   const id='plan-test-'+n; largeIds.push(id);
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,?,?,1,'',?)").run(id,'合成建議姓名'+n,'合成規劃'+n,60+Math.floor(n/2)%10*2,n%2?'R':'L',2000+n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,?,?,1,?)").run(id,'合成建議姓名'+n,'合成規劃'+n,60+Math.floor(n/2)%10*2,n%2?'R':'L',2000+n);
 }
 for (const [name,ids] of [['合成甲組',largeIds.slice(0,20)],['合成乙組',largeIds.slice(20)]]) {
   const tag=(await ok('coach','shared_manage',{action:'add_tag',fields:{name}})).items.find(item=>item.name===name);

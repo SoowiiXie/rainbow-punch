@@ -25,7 +25,7 @@ const auditCategoryPrefixes = {
   fees: ['fee','fee_method','fee_entry'],
   training: ['training','line'],
   dispatch: ['dispatch'],
-  races: ['race','race_field','race_entry','race_field_value','race_link','race_demo','race_officers','race_export','race_attachment','race_supplements'],
+  races: ['race','race_entry','race_demo','race_officers','race_export','race_attachment'],
   river: ['river'], staff: ['staff'], schedule: ['schedule'],
   other: [],
 };

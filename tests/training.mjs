@@ -37,7 +37,7 @@ const count = (table, where = '1', ...args) => row(`SELECT count(*) n FROM ${tab
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 
 // m1、m2 一般隊員；m3 停用；m4 未註冊；m5 教練本人。
-for (const n of [1, 2, 3, 4, 5]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,?,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, 60 + n, Number(n !== 3), n);
+for (const n of [1, 2, 3, 4, 5]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,?,'L',?,?)").run('m' + n, '合成真名' + n, '暱稱' + n, 60 + n, Number(n !== 3), n);
 const people = { owner: ['super', null, []], one: ['member', 'm1', []], two: ['member', 'm2', []], paused: ['member', 'm3', []], coach: ['admin', 'm5', ['training']], dispatch: ['admin', null, ['dispatch']],
   both: ['admin', null, ['training', 'dispatch']], race: ['admin', null, ['race']], plain: ['admin', null, []] };
 const hash = passwordHashOf('synthetic-pass');

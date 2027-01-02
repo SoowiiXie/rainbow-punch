@@ -34,7 +34,7 @@ globalThis.fetch = async (url, init) => { const summary = /^https:\/\/api\.line\
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const names = { m1: '阿水', m2: '小海', m3: '大浪', m4: '阿教', m5: '岸上' };
-Object.entries(names).forEach(([id, nickname], index) => db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,?,'L',1,'',?)").run(id, '合成真名' + (index + 1), nickname, 60 + index, index + 1));
+Object.entries(names).forEach(([id, nickname], index) => db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,?,'L',1,?)").run(id, '合成真名' + (index + 1), nickname, 60 + index, index + 1));
 for (const id of Object.keys(names)) db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,emergency_contact_name,emergency_contact_phone,created_at,updated_at) VALUES (?,'0900111222','1990-01-01','聯絡人','0900333444','t','t')").run(id);
 const people = { one: ['member', 'm1'], two: ['member', 'm2'], three: ['member', 'm3'], coach: ['admin', 'm4', 'training', 'dispatch'], shore: ['member', 'm5'], race: ['admin', null, 'race', 'activity'], owner: ['super', null] };
 const hash = passwordHashOf('synthetic-pass');

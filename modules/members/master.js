@@ -4,8 +4,8 @@ async function saveMember(db, body, account) {
   nicknameOf(member.nickname, prior?.nickname);
   // 姓名屬賽務資料：既有隊員只能在賽務資料編輯改名，一般資料與匯入不得繞過待送件保護。
   if (prior) requireValue(member.name === prior.name, 409, msg('members.edit_name_notes_under_race_details'));
-  // 備註屬賽務資料，存 member_profiles；dispatch_members.notes 保留欄位但不再使用。
-  const values = [member.name, member.nickname, member.weight, member.preference, member.active, ''];
+  // 備註屬賽務資料，存 member_profiles。
+  const values = [member.name, member.nickname, member.weight, member.preference, member.active];
   const id = body.id || crypto.randomUUID();
   const actor = actorBindings(account);
   // 社群帳號只更新呼叫端有送的欄位；批次匯入與 MCP 未送則保留原值。
@@ -21,12 +21,12 @@ async function saveMember(db, body, account) {
     : ' AND NOT EXISTS (SELECT 1 FROM member_profiles WHERE member_id=?)';
   const profileGuardBindings = !writeNotes ? [] : priorProfile ? [id, priorProfile.version] : [id];
   const write = body.id
-    ? sql(db, 'UPDATE dispatch_members SET name=?,nickname=?,weight=?,preference=?,active=?,notes=?,updated_at=?' +
+    ? sql(db, 'UPDATE dispatch_members SET name=?,nickname=?,weight=?,preference=?,active=?,updated_at=?' +
         contactKeys.map(key => ',' + key + '=?').join('') +
         ',version=version+1 WHERE id=? AND version=? AND ' + actorGuard + profileGuard,
         ...values, now, ...Object.values(contacts), id, body.version ?? 0, ...actor, ...profileGuardBindings)
-    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,updated_at' +
-      contactKeys.map(key => ',' + key).join('') + ',serial_no) SELECT ?,?,?,?,?,?,?,?' + ',?'.repeat(contactKeys.length) +
+    : sql(db, 'INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,updated_at' +
+      contactKeys.map(key => ',' + key).join('') + ',serial_no) SELECT ?,?,?,?,?,?,?' + ',?'.repeat(contactKeys.length) +
       ',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) WHERE ' + actorGuard + profileGuard,
       id, ...values, now, ...Object.values(contacts), ...actor, ...profileGuardBindings);
   const notesWrite = writeNotes ? sql(db,

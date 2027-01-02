@@ -128,20 +128,6 @@ function lineAvatarUrl(value) {
 }
 
 // ---- 綁定狀態 ----
-// 舊的「綁定 編號 暱稱」只核對公開資訊，已停用；保留指令只為了引導到網站。
-async function lineBind(env, event) {
-  const account = await lineAccount(env, event);
-  if (account) {
-    const problem = lineAccountProblem(account);
-    return lineText('你已經用 LINE 連結網站帳號，不需要再綁定。傳「我的綁定」可查看狀態。' + (problem ? '\n' + problem : ''));
-  }
-  return lineText('舊版歐噴槳綁定指令已停用。' + lineLinkGuide);
-}
-
-function lineUnbind() {
-  return lineText('LINE 綁定統一在網站管理。需要解除或更換 LINE 時，請聯絡超級管理員協助；幹部也可登入網站，在「密碼與 LINE 登入」自行解除。隊員首頁：' + lineSite('/home'));
-}
-
 async function lineBindingStatus(env, event) {
   if (!linePrivate(event)) return lineText('「我的綁定」只能在私人聊天使用，請點我的頭像另開聊天室，或到網站查看：' + lineSite('/members'));
   const account = await lineAccount(env, event);
@@ -238,9 +224,7 @@ async function lineCommand(raw, event, env) {
   if (moved) return lineText('請到網站查看：' + lineSite(moved[0]));
   const attendance = await lineAttendanceCommand(env, event, text);
   if (attendance !== undefined) return attendance;
-  if (command === '解除綁定') return lineUnbind();
   if (['我的綁定', '綁定狀態'].includes(command)) return lineBindingStatus(env, event);
-  if (/^綁定(?:$|\s|#?\d+\s*\S)/.test(text)) return lineBind(env, event);
   // 私人聊天中，看不懂時給提示；群組一律不插話。
   return linePrivate(event) ? [{ type: 'text', text: '不太懂這句話。傳「說明」可以看所有指令。' }] : null;
 }

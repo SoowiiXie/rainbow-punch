@@ -16,7 +16,7 @@ for (const name of readdirSync(new URL('drizzle/', root)).sort()) {
   db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
 }
 const row = (query, ...args) => db.prepare(query).get(...args);
-assert.deepEqual({ ...row("SELECT viewer_scope,audience,visible,updated_at FROM notices WHERE id='old'") }, { viewer_scope: 'public', audience: 'shared', visible: 1, updated_at: 't0' });
+assert.deepEqual({ ...row("SELECT viewer_scope,visible,updated_at FROM notices WHERE id='old'") }, { viewer_scope: 'public', visible: 1, updated_at: 't0' });
 
 const statement = (query, args = []) => {
   const run = () => {
@@ -76,7 +76,7 @@ function browser() {
 }
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
-for (const n of [1, 2]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',1,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, n);
+for (const n of [1, 2]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',1,?)").run('m' + n, '合成真名' + n, '暱稱' + n, n);
 const people = { owner: ['super', null], plain: ['admin', 'm2'], member: ['member', 'm1'] };
 Object.entries(people).forEach(([name, [role, member]], index) => {
   db.prepare('INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,?,?,1,?,0,?)').run(uuid(index + 1), 'user-' + name, '合成職位', role, passwordHashOf('synthetic-pass'), member);

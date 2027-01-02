@@ -48,7 +48,7 @@ const all = (query, ...args) => db.prepare(query).all(...args).map(item => ({ ..
 // m1–m3 資料完整；m4 缺電話與照片；m5 停用；m6 未註冊。
 const secret = { phone: '0900111222', national: 'A100000000', name: '合成真名' };
 for (const n of [1, 2, 3, 4, 5, 6]) {
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',?,'',?)").run('m' + n, secret.name + n, '暱稱' + n, Number(n !== 5), n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',?,?)").run('m' + n, secret.name + n, '暱稱' + n, Number(n !== 5), n);
   db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,emergency_contact_name,emergency_contact_phone,created_at,updated_at) VALUES (?,?,'1990-01-01','聯絡人','0900',?,?)").run('m' + n, n === 4 ? null : secret.phone + n, 't', 't');
   if (n !== 4) { files.set('photo-' + n, new Uint8Array([1])); db.prepare("INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES (?,?,?,'p.png','image/png',1,'x','t','t')").run(uuid(900 + n), 'm' + n, 'photo-' + n); }
 }

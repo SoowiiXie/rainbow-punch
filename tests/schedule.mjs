@@ -41,7 +41,7 @@ const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const row = (query, ...args) => ({ ...db.prepare(query).get(...args) });
 
 // m1–m3 一般隊員；m4 隊員停用、帳號仍啟用；m5 帳號停用；m6 未註冊。
-for (const n of [1, 2, 3, 4, 5, 6]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 4), n);
+for (const n of [1, 2, 3, 4, 5, 6]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',?,?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 4), n);
 const people = { one: ['member', 'm1'], two: ['member', 'm2'], three: ['member', 'm3'], paused: ['member', 'm4'], off: ['member', 'm5'], owner: ['super', null], coach: ['admin', null, ['training', 'activity', 'race']] };
 const names = Object.keys(people);
 const hash = passwordHashOf('synthetic-pass');

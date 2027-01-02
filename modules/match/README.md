@@ -137,7 +137,7 @@ UPDATE match_settings SET mode='off' WHERE id=1;
 | 表 | 內容 |
 |---|---|
 | `match_settings`、`match_access` | 開放範圍、是否顯示體重、指定帳號 |
-| `match_people` | 每張卡片一列（第一次需要時建立）：隨機 ref、是否關掉。`reset_on` 已不使用 |
+| `match_people` | 每張卡片一列（第一次需要時建立）：隨機 ref、是否關掉；0061 移除已停用的 `reset_on` |
 | `match_profiles` | 有這一列＝已加入：標籤、介紹、照片、聯絡方式、同意時間；自己的滑卡與配對隨它一起刪除 |
 | `match_photos` | 上傳的照片（私人 R2 `match-photos/`）。`account_id` 為空＝等待刪除，刪除失敗由排程重試 |
 | `match_swipes`、`match_pairs`、`match_hidden` | 滑卡、配對（兩人固定由小到大一列）、隱藏與解除（對應帳號，退出後仍保留別人按的與解除紀錄） |

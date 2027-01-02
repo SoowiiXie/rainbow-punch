@@ -34,7 +34,7 @@ for(const [id,role,token] of [['super','super','a'.repeat(64)],['admin','admin',
   sqlite.prepare('INSERT INTO sessions VALUES (?,?,0,?)').run(createHash('sha256').update(token).digest('hex'),id,Date.now()+3600000);
 }
 for(const [id,active,serial] of [['m1',1,1],['m2',1,2],['m3',0,3]])
-  sqlite.prepare('INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES (?,?,?,?,?,?,?)').run(id,'合成'+id,'暱稱'+id,'',active,'',serial);
+  sqlite.prepare('INSERT INTO dispatch_members(id,name,nickname,preference,active,serial_no) VALUES (?,?,?,?,?,?)').run(id,'合成'+id,'暱稱'+id,'',active,serial);
 // 隊員帳號：繳費只看登入者本人。
 const memberToken=n=>String(n).repeat(64);
 for(const n of [1,2,3]){

@@ -400,7 +400,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   assert.equal(await browser().line('U-g'), '/home?line=registration_closed');
   assert.deepEqual(totals(), before, '不留下 LINE 名稱、頭像或任何資料');
   // 指定隊員以認領連結註冊；告知尚未確認時同樣關閉，且不消耗連結。
-  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('invited','','受邀',null,'',1,'',900)");
+  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('invited','','受邀',null,'',1,900)");
   const invite = claimPath(await owner.json('/api/admin/member-profiles/invited/claim', 201, {}));
   const g = browser();
   await g.raw(invite);
@@ -494,7 +494,7 @@ assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   assert.equal((await cleared.raw('/language?to=en&next=' + encodeURIComponent(join))).headers.get('Location'), join);
   assert.equal((await cleared.raw('/language?to=zh-TW&next=' + encodeURIComponent('//evil.invalid' + join))).headers.get('Location'), '/official');
   // 個人認領連結優先：同時有兩種時接上原本的主檔。
-  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('invited2','','受邀二',null,'',1,'',990)");
+  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('invited2','','受邀二',null,'',1,990)");
   const k = browser();
   await k.raw(join); await k.raw(claimPath(await owner.json('/api/admin/member-profiles/invited2/claim', 201, {})));
   assert.equal(await k.line('U-k'), '/register');

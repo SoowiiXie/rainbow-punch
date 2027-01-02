@@ -31,7 +31,7 @@ globalThis.fetch = async url => assert.fail('不應連外：' + url);
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 for (let n = 1; n <= 6; n++) {
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',1,'',?)").run('m' + n, '合成真名' + n, '合成' + n, n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',1,?)").run('m' + n, '合成真名' + n, '合成' + n, n);
   db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,emergency_contact_name,emergency_contact_phone,created_at,updated_at) VALUES (?,'0900111222','1990-01-01','聯絡人','0900333444','t','t')").run('m' + n);
 }
 const people = { one: ['member', 'm1'], two: ['member', 'm2'], three: ['member', 'm3'], four: ['member', 'm4'], coach: ['admin', null, 'training'], events: ['admin', null, 'activity'], race: ['admin', null, 'race'], officer: ['admin', null], finance: ['admin', null, 'finance'], owner: ['super', null] };

@@ -52,7 +52,7 @@ const ATTACHMENTS = { put: async (key, value) => { files.set(key, value); }, get
 const env = { DB: { prepare: statement, batch }, ATTACHMENTS, RP_MCP_OWNER_EMAIL: 'owner@test.invalid' };
 
 const secret = { name: '合成真名', phone: '0900111222', national: 'A200000000', address: '合成市測試路 1 號', emergency: '合成聯絡人' };
-for (let n = 1; n <= 5; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,line_contact_id,instagram_account,serial_no) VALUES (?,'',?,60,'L',1,'',?,?,?)").run('m' + n, '隊員' + n, 'line-' + n, 'ig-' + n, n);
+for (let n = 1; n <= 5; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,line_contact_id,instagram_account,serial_no) VALUES (?,'',?,60,'L',1,?,?,?)").run('m' + n, '隊員' + n, 'line-' + n, 'ig-' + n, n);
 const people = { owner: ['super', null], one: ['member', 'm1'], two: ['member', 'm2'], three: ['member', 'm3'], four: ['member', 'm4'], race: ['admin', null, 'race'], officer: ['admin', null], activity: ['admin', null, 'activity'],
   finance: ['admin', null, 'finance'], members: ['admin', null, 'member_management'], coach: ['admin', null, 'training', 'dispatch'] };
 const hash = passwordHashOf('synthetic-pass');

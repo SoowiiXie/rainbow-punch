@@ -31,13 +31,13 @@ const hash = passwordHashOf('synthetic-pass');
 
 const secret = { national: 'A100000000', phone: '0900111222', real: '合成真名', contact: 'synthetic-line-id', last5: '98765', note: '合成賽務備註' };
 for (const n of [1, 2, 3]) {
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no,line_contact_id) VALUES (?,?,?,?,'L',1,'',?,?)").run('m' + n, secret.real + n, '暱稱' + n, 60 + n, n, secret.contact + n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no,line_contact_id) VALUES (?,?,?,?,'L',1,?,?)").run('m' + n, secret.real + n, '暱稱' + n, 60 + n, n, secret.contact + n);
   db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,national_id,notes,created_at,updated_at) VALUES (?,?,'1990-01-01',?,?,'t','t')").run('m' + n, secret.phone + n, secret.national, secret.note);
 }
 db.exec(`INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,uploaded_by,created_at,updated_at) VALUES ('${uuid(90)}','m1','photo-key','p.png','image/png',1,'x','t','t');
 INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('${uuid(80)}','合成隊費',500,'t','t');
 INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at,paid_at,paid_amount,bank_last5,proof_key,proof_filename,proof_content_type,proof_size) VALUES ('${uuid(80)}','m1','t','t','t',500,'${secret.last5}','proof-key','p.png','image/png',1);
-INSERT INTO site_settings(key,value) VALUES ('fee_registration_enabled','1'),('dispatch.namesPublic','1');`);
+INSERT INTO site_settings(key,value) VALUES ('fee_registration_enabled','1');`);
 for (const n of [70, 71]) {
   db.prepare("INSERT INTO race_events(id,name,created_at,updated_at) VALUES (?,?,'t','t')").run(uuid(n), '合成賽事' + n);
   db.prepare("INSERT INTO race_entries(id,race_id,member_id,created_at,updated_at) VALUES (?,?,'m1','t','t')").run(uuid(n + 100), uuid(n));

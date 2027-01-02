@@ -10,8 +10,8 @@ const { default: worker, tables } = await import('data:text/javascript;base64,' 
 
 // 備份的表裡，刻意不備份的欄位
 const skippedColumns = {
-  notices: 'audience', accounts: 'password_hash must_change auth_version member_id avatar', audit_log: 'detail',
-  dispatch_members: 'name notes line_contact_id instagram_account',
+  accounts: 'password_hash must_change auth_version member_id avatar', audit_log: 'detail',
+  dispatch_members: 'name line_contact_id instagram_account',
   fee_entries: 'proof_key proof_filename proof_content_type proof_size',
 };
 // 刻意不備份的表：賽務與個資、登入與連線、LINE，以及尚未列入每週備份的功能
@@ -36,7 +36,7 @@ for (const [, table, columns] of tables) {
 db.exec('DELETE FROM river_cameras; DELETE FROM site_settings;');
 const insert = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
 const at = '2026-12-27T00:00:00.000Z';
-for (const id of ['m1', 'm2']) insert('dispatch_members', { id, name: '不可外流' + id, nickname: '合成' + id, active: 1, notes: '不可外流', preference: '左', serial_no: '90' + id.slice(1) });
+for (const id of ['m1', 'm2']) insert('dispatch_members', { id, name: '不可外流' + id, nickname: '合成' + id, active: 1, preference: '左', serial_no: '90' + id.slice(1) });
 insert('fee_items', { id: 'f1', name: '合成隊費', default_amount: 500, created_at: at, updated_at: at });
 insert('fee_entries', { fee_id: 'f1', member_id: 'm1', version: 1, created_at: at, updated_at: at, paid_at: at, paid_amount: 500, payment_method_name: '合成轉帳', payment_note: '合成備註「引號」\n第二行', bank_last5: '01234',
   proof_key: 'proof-secret', proof_filename: 'proof-secret.jpg', proof_content_type: 'image/jpeg', proof_size: 10 });

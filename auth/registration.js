@@ -93,8 +93,8 @@ async function registrationApi(request, env, method) {
       'AND EXISTS (SELECT 1 FROM line_registrations WHERE token_hash=? AND claim_id=?) AND EXISTS (SELECT 1 FROM member_claim_links c WHERE c.id=? AND ' + claimOpen + ')',
       ...Object.values(member), now, memberId, claim.member_version, pending.token_hash, claim.id, claim.id, now),
   ] : [
-    sql(db, 'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes,line_contact_id,instagram_account,updated_at,serial_no) ' +
-      "SELECT ?,?,?,?,?,1,'',?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) " +
+    sql(db, 'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,line_contact_id,instagram_account,updated_at,serial_no) ' +
+      "SELECT ?,?,?,?,?,1,?,?,?,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members) " +
       'WHERE EXISTS (SELECT 1 FROM line_registrations p WHERE p.token_hash=? AND p.claim_id IS NULL AND (?=1 OR EXISTS (SELECT 1 FROM registration_links l WHERE l.id=p.invite_id AND ' + inviteOpen + ')))',
       memberId, member.name ?? '', member.nickname, member.weight, member.preference, member.line_contact_id ?? null, member.instagram_account ?? null, now, pending.token_hash, Number(registrationAllowed(env, null)), now),
   ];

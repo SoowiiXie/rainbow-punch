@@ -23,7 +23,7 @@ const statement = (query, args = []) => {
 const env = { DB: { prepare: statement, batch: statements => { db.exec('BEGIN'); try { const result = statements.map(s => s.run()); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; } } } };
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 
-for (let n = 1; n <= 4; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,61,'L',1,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, n);
+for (let n = 1; n <= 4; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,61,'L',1,?)").run('m' + n, '合成真名' + n, '暱稱' + n, n);
 const people = { a1: ['member', 'm1'], a2: ['member', 'm2'], boss: ['super', null], coach: ['admin', null, 'training'] };
 const hash = passwordHashOf('synthetic-pass');
 Object.entries(people).forEach(([name, [role, member, code]], index) => {

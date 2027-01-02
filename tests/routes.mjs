@@ -30,7 +30,7 @@ const people = { rower: ['member', [], 1, 1], other: ['member', [], 1, 1], coach
 const accountId = {};
 Object.entries(people).forEach(([name, [role, codes, linked, active]], index) => {
   accountId[name] = '00000000-0000-4000-8000-00000000000' + (index + 1);
-  if (linked) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'',?,'',?)").run('m-' + name, '真名' + name, '暱稱' + name, active, index + 1);
+  if (linked) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'',?,?)").run('m-' + name, '真名' + name, '暱稱' + name, active, index + 1);
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(accountId[name], 'user-' + name, role, hash, linked ? 'm-' + name : null);
   for (const code of codes) db.prepare("INSERT INTO account_roles VALUES (?,?)").run(accountId[name], code);
 });

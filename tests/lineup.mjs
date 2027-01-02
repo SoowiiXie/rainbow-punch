@@ -36,8 +36,9 @@ const row = (query, ...args) => db.prepare(query).get(...args);
 
 // m1–m6 槳手、m7 舵手、m8 教練、m9 停用；m5 與 m6 同名。
 const names = { 1: '小甲', 2: '小乙', 3: '小丙', 4: '小丁', 5: '同名', 6: '同名', 7: '阿舵', 8: '阿教', 9: '停用者' };
-for (const [n, nickname] of Object.entries(names)) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,?,?,?,'PRIVATE_NOTE',?)")
+for (const [n, nickname] of Object.entries(names)) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,?,?,?,?)")
   .run('m' + n, '合成真名' + n, nickname, 60 + Number(n), Number(n) % 2 ? 'L' : 'R', Number(n !== '9'), Number(n));
+db.exec("INSERT INTO member_profiles(member_id,notes,created_at,updated_at) SELECT id,'PRIVATE_NOTE','t','t' FROM dispatch_members");
 const people = { a1: ['member', 'm1'], a2: ['member', 'm2'], a3: ['member', 'm3'], a4: ['member', 'm4'], helm: ['member', 'm7'], coach: ['member', 'm8'], outsider: ['member', 'm5'],
   plain: ['admin', null], dispatch: ['admin', null, 'dispatch'], training: ['admin', null, 'training'], race: ['admin', null, 'race'] };
 const hash = passwordHashOf('synthetic-pass');

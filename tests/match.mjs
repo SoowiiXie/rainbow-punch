@@ -59,14 +59,14 @@ const id = name => uuid(names.indexOf(name) + 1);
 const hash = passwordHashOf('synthetic-pass');
 names.forEach((name, index) => {
   const [preference, birthday, role = 'member'] = people[name];
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,line_contact_id,instagram_account,serial_no) VALUES (?,?,?,?,?,1,'',?,?,?)").run('member-' + name, '真名' + name, '暱稱' + name, 60 + index, preference, 'line-' + name, 'ig-' + name, 900 + index);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,line_contact_id,instagram_account,serial_no) VALUES (?,?,?,?,?,1,?,?,?)").run('member-' + name, '真名' + name, '暱稱' + name, 60 + index, preference, 'line-' + name, 'ig-' + name, 900 + index);
   db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,created_at,updated_at) VALUES (?,'',?,'t','t')").run('member-' + name, birthday);
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(id(name), 'user-' + name, role, hash, 'member-' + name);
 });
 // 模擬隊員：一個完整、一個沒填生日。
 for (const [n, birthday] of [[1, '1990-01-01'], [2, null]]) {
   const member = 'ffff2026-0001-4000-8000-00000000000' + n;
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,70,'R>L',1,'',?)").run(member, '模擬真名' + n, '模擬' + n, 800 + n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,70,'R>L',1,?)").run(member, '模擬真名' + n, '模擬' + n, 800 + n);
   db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,created_at,updated_at) VALUES (?,'',?,'t','t')").run(member, birthday);
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'','member',1,?,0,?)").run(uuid(80 + n), 'user-sim' + n, hash, member);
 }

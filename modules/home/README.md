@@ -6,7 +6,7 @@
 - public.js：公開首頁 `officialHome()`，**只有進站畫面**：不放公告與隊務服務（2026/12/24 隊長與阿水決定，避免隊員誤以為公告都在外面）。外面只留登入、河道監控、語言與 Instagram。「公開公告」仍會出現在隊員首頁與 LINE Bot。LINE Bot 入口在登入後的個人選單。之後要招募，在 `.landing-entry` 加一顆按鈕。
 - 入口 /、/official、/home；共用導覽、連結配置在 shared/page-shell.js、shared/layout.js；樣式 shared/site.css，素材 web/brand/（[說明](../../docs/brand-assets.md)）。修改頁尾也在 shared/layout.js。
 - 公告由 modules/notices/ 提供，依登入身分篩選；小視窗是 view.js 的 `rpNotices.open()`。
-- 競選主題（`/campaign`、首頁切換、後台「首頁主題」、MCP `theme_manage`）已於 7-9 移除，`/campaign` 回 404。資料庫的 `site_settings.home_theme` 與 `notices.audience` 只保留歷史資料，程式不再依它切換畫面。
+- 競選主題（`/campaign`、首頁切換、後台「首頁主題」、MCP `theme_manage`）已於 7-9 移除，`/campaign` 回 404。0061 已徹底刪除 `site_settings.home_theme` 與 `notices.audience`（舊競選公告一併刪除）。
 - 測試 npm run test:site、npm run test:portal。
 
 ## 隊員首頁 `/home`

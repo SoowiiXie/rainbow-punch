@@ -7,9 +7,8 @@ function central(t) {
 async function page(url, env, request) {
   const db = env.DB;
   const path = url.pathname;
-  // /campaign/ 是圖示的舊網址，正式站合成帳號的頭像仍在使用；合成資料清除後可移除這一段。
   const [images, assetName] = path === '/team-logo.png' ? [brandAssets, 'rainbow-punch-logo.png'] :
-    /^\/(?:brand|campaign)\//.test(path) ? [brandAssets, path.split('/').slice(2).join('/')] :
+    /^\/brand\//.test(path) ? [brandAssets, path.split('/').slice(2).join('/')] :
     path.startsWith('/app/') ? [appAssets, path.slice('/app/'.length)] : [{}, ''];
   if (Object.hasOwn(images, assetName)) {
     const { type, base64 } = images[assetName];

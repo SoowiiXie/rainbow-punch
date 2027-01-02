@@ -182,11 +182,14 @@ try {
   assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-profile-member').notes, '舊檔備註');
   assert.equal(sqlite.prepare('SELECT contact FROM member_profiles WHERE member_id=?').get('legacy-profile-member').contact, 'legacy-contact');
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM dispatch_members WHERE notes<>''").get().n, 0);
+  sqlite.exec(readFileSync(new URL('0061_retire_legacy_settings.sql', migrations), 'utf8'));
+  assert.equal(sqlite.prepare('PRAGMA table_info(dispatch_members)').all().some(c=>c.name==='notes'), false);
+  assert.equal(sqlite.prepare('SELECT notes FROM member_profiles WHERE member_id=?').get('legacy-notes-member').notes, '舊主檔備註');
   // Existing members are backfilled by rowid order.
   assert.equal(sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get('synthetic-member').serial_no, 1);
   assert.equal(sqlite.prepare('SELECT serial_no FROM dispatch_members WHERE id=?').get('synthetic-member-2').serial_no, 2);
   assert.throws(() => sqlite.prepare(
-    "INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES ('dup-serial','重複','重複','both',1,'',1)").run());
+    "INSERT INTO dispatch_members(id,name,nickname,preference,active,serial_no) VALUES ('dup-serial','重複','重複','both',1,1)").run());
   assert.equal(sqlite.prepare('SELECT name FROM dispatch_members WHERE id=?').get('synthetic-member').name, '合成隊員');
 
   seedAccount('synthetic-super', 'super', 'a');
@@ -507,7 +510,6 @@ try {
     .find(member => member.member_id === seeded.member_id);
   assert.equal(demoProfile.has_profile, true);
   assert.match(demoProfile.notes, /測試資料（合成，可刪除）/);
-  assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(seeded.member_id).notes, '');
   assert.equal(demoProfile.active, false);
   // Seeding again creates nothing and writes no second audit row.
   const reseeded = await request(seedPath, 200, superActor, 'POST', {});
@@ -577,7 +579,6 @@ try {
   await request('/api/admin/dispatch/member', 401, undefined, 'POST', { name: '合成' });
   const profilesAfterCreate = (await request(profilesPath, 200, superActor)).members;
   assert.ok(profilesAfterCreate.some(m => m.member_id === newMember.id && m.has_profile && m.notes === '合成備註'));
-  assert.equal(sqlite.prepare('SELECT notes FROM dispatch_members WHERE id=?').get(newMember.id).notes, '');
   assert.equal(vm.runInContext("adminTabs({ role:'super' }).some(([key]) => key==='races')", context), true);
   assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[], raceOfficer:true }).map(([key]) => key).sort().join()", context), 'activities,home,member-list,races');
   assert.equal(vm.runInContext("adminTabs({ role:'admin', permissions:[] }).map(([key]) => key).join()", context), 'home,member-list');
@@ -957,16 +958,15 @@ try {
   assert.equal(serialProfiles.find(m => m.member_id === 'synthetic-member').serial_no, 1);
   assert.match(panel.innerHTML, /#\d+ 合成/);
 
-  // 社群帳號：LINE ID 與 Instagram 各自保存；舊格式只更新對應的一種，不清除另一種。
-  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no,line_contact_id,updated_at) VALUES ('social-member','社群姓名','社群員','both',1,'',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members),'synthetic-line','2026-12-19T14:00:00.000Z')").run();
+  // 社群帳號：LINE ID 與 Instagram 各自保存；未提供欄位不變更，不清除另一種。
+  sqlite.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,serial_no,line_contact_id,updated_at) VALUES ('social-member','社群姓名','社群員','both',1,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members),'synthetic-line','2026-12-19T14:00:00.000Z')").run();
   const socialRow = async () => (await request(profilesPath, 200, superActor)).members.find(m => m.member_id === 'social-member');
   const saveSocial = async (extra, status = 200) => request('/api/admin/dispatch/member', status, superActor, 'POST',
     { id: 'social-member', version: (await socialRow()).member_version, name: '社群姓名', nickname: '社群員', weight: '', preference: 'both', active: true, ...extra });
   assert.equal((await socialRow()).member_updated_at, '2026-12-19T14:00:00.000Z');
-  await saveSocial({ social_type: 'Instagram', social_account: '@synthetic.ig' });
+  await saveSocial({ instagram_account: '@synthetic.ig' });
   let social = await socialRow();
   assert.deepEqual([social.line_contact_id, social.instagram_account], ['synthetic-line', 'synthetic.ig']);
-  await saveSocial({ social_type: '', social_account: '' });
   await saveSocial({});
   await request('/api/admin/dispatch/members/import', 200, superActor, 'POST', { items: [{ name: '社群姓名', nickname: '社群員', weight: '60', update: true }] });
   social = await socialRow();
@@ -974,7 +974,6 @@ try {
   await saveSocial({ line_contact_id: '' });
   assert.deepEqual([(await socialRow()).line_contact_id, (await socialRow()).instagram_account], [null, 'synthetic.ig']);
   await saveSocial({ line_contact_id: 'synthetic-line' });
-  await saveSocial({ social_type: 'twitter', social_account: 'x' }, 400);
   // 一般幹部的排船資料與匯出不含社群帳號；超管業務匯出保留。
   for (const target of ['/api/admin/dispatch/state', '/api/admin/dispatch/export']) {
     await request(target, 403, 'synthetic-admin');

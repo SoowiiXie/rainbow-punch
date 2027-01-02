@@ -35,7 +35,7 @@ const batch = statements => {
 const env = { DB: { prepare: statement, batch } };
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 for (const n of [1, 2, 3]) {
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,61.5,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 3), n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,61.5,'L',?,?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 3), n);
   db.prepare("INSERT INTO member_profiles(member_id,contact,birthday,emergency_contact_name,emergency_contact_phone,created_at,updated_at) VALUES (?,'0900','1990-01-01','人','0900','t','t')").run('m' + n);
 }
 const people = { one: ['member', 'm1'], two: ['member', 'm2'], paused: ['member', 'm3'], plain: ['admin', null] };

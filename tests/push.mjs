@@ -60,7 +60,7 @@ const origin = 'https://test.invalid';
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const row = (query, ...args) => db.prepare(query).get(...args);
 const count = (table, where = '1') => row('SELECT count(*) n FROM ' + table + ' WHERE ' + where).n;
-for (const n of [1, 2, 3, 4]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 4), n);
+for (const n of [1, 2, 3, 4]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',?,?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 4), n);
 const people = { owner: ['super', null, 1], one: ['member', 'm1', 1], two: ['member', 'm2', 1], race: ['admin', null, 1], plain: ['admin', 'm3', 1], paused: ['member', 'm4', 1], former: ['admin', null, 0] };
 const id = Object.fromEntries(Object.keys(people).map((name, index) => [name, uuid(index + 1)]));
 for (const [name, [role, member, active]] of Object.entries(people)) db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'財務長',?,?,?,0,?)").run(id[name], 'user-' + name, role, active, passwordHashOf('synthetic-pass'), member);

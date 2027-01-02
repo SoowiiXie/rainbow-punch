@@ -37,7 +37,7 @@ globalThis.fetch = async (url, init) => {
 
 // ---- 先有真實資料 ----
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
-for (const n of [1, 2]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',1,'',?)").run('real-' + n, '【模擬】真實同名' + n, '模擬真人' + n, n);
+for (const n of [1, 2]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',1,?)").run('real-' + n, '【模擬】真實同名' + n, '模擬真人' + n, n);
 db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES (?,'real-owner','','super',1,?,0)").run(uuid(1), passwordHashOf('real-password'));
 db.prepare("INSERT INTO account_line_logins(account_id,line_sub,line_name,linked_at) VALUES (?,'U-real','真','t')").run(uuid(1));
 db.prepare("INSERT INTO race_events(id,name,created_at,updated_at) VALUES (?,'【模擬】同名真實賽事','t','t')").run(uuid(70));

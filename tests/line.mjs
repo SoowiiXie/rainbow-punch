@@ -82,18 +82,17 @@ assert.equal(sent[0].url, 'https://api.line.me/v2/bot/message/reply');
 assert.equal(sent[0].init.headers.Authorization, 'Bearer test-token');
 assert.equal(JSON.parse(sent[0].init.body).replyToken, 'r1');
 
-const insert = db.prepare("INSERT INTO notices(id,title,body,category,publish_date,link_url,link_label,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES (?,?,?,?,?,?,?,?,?,'t','t','t','t',?,?)");
+const insert = db.prepare("INSERT INTO notices(id,title,body,category,publish_date,link_url,link_label,pinned,visible,created_at,created_by,updated_at,updated_by,viewer_scope) VALUES (?,?,?,?,?,?,?,?,?,'t','t','t','t',?)");
 const rows = [
-  ['1', '合成置頂', '置頂內容', '隊務公告', '2026-01-01', 'https://example.invalid/a', '報名', 1, 1, 'shared'],
-  ['2', '合成一般', '一般內容', '練習通知', '2026-01-02', null, null, 0, 1, 'official'],
-  ['3', '合成隱藏', '不應出現', '其他', '2026-01-03', null, null, 0, 0, 'shared'],
-  ['4', '合成未來', '不應出現', '其他', '2999-01-01', null, null, 0, 1, 'shared'],
-  ['5', '合成競選', '不應出現', '其他', '2026-01-04', null, null, 0, 1, 'campaign'],
+  ['1', '合成置頂', '置頂內容', '隊務公告', '2026-01-01', 'https://example.invalid/a', '報名', 1, 1],
+  ['2', '合成一般', '一般內容', '練習通知', '2026-01-02', null, null, 0, 1],
+  ['3', '合成隱藏', '不應出現', '其他', '2026-01-03', null, null, 0, 0],
+  ['4', '合成未來', '不應出現', '其他', '2999-01-01', null, null, 0, 1],
 ];
 for (const row of rows) insert.run(...row, 'public');
 // 隊內與幹部公告不得出現在 Bot（匿名、群組都一樣）。
-insert.run('6', '合成隊內', '不應出現', '其他', '2026-01-05', null, null, 1, 1, 'shared', 'member');
-insert.run('7', '合成幹部', '不應出現', '其他', '2026-01-05', null, null, 1, 1, 'shared', 'staff');
+insert.run('6', '合成隊內', '不應出現', '其他', '2026-01-05', null, null, 1, 1, 'member');
+insert.run('7', '合成幹部', '不應出現', '其他', '2026-01-05', null, null, 1, 1, 'staff');
 let b = event('公告');
 sent.length = 0;
 await call(b, sign(b));
@@ -108,7 +107,7 @@ sent.length = 0;
 await call(inGroup, sign(inGroup));
 assert.match(sent[0].init.body, /合成置頂/);
 assert.doesNotMatch(sent[0].init.body, /合成隊內|合成幹部/);
-for (let i = 10; i < 16; i++) insert.run(String(i), '多則' + i, '內容', '其他', '2026-02-0' + (i - 9), null, null, 0, 1, 'shared', 'public');
+for (let i = 10; i < 16; i++) insert.run(String(i), '多則' + i, '內容', '其他', '2026-02-0' + (i - 9), null, null, 0, 1, 'public');
 sent.length = 0;
 await call(b, sign(b));
 const messages = JSON.parse(sent[0].init.body).messages;
@@ -118,7 +117,7 @@ sent.length = 0;
 await call(b, sign(b));
 assert.match(JSON.parse(sent[0].init.body).messages[0].text, /沒有有效公告/);
 
-const addMember = db.prepare("INSERT INTO dispatch_members(id,serial_no,name,nickname,weight,preference,active,notes) VALUES (?,?,'真名',?,?,?,?,'')");
+const addMember = db.prepare("INSERT INTO dispatch_members(id,serial_no,name,nickname,weight,preference,active) VALUES (?,?,'真名',?,?,?,?)");
 for (const m of [['m1', 1, '測試甲', 65.5, 'R', 1], ['m2', 2, '測試乙', null, 'L', 1], ['m3', 3, '停用者', 70, 'R', 0]]) addMember.run(...m);
 const askGroup = async text => { const q = event(text, { type: 'group', groupId: 'G1', userId: 'U9' }); sent.length = 0; await call(q, sign(q)); return sent.length ? JSON.parse(sent[0].init.body).messages[0].text : null; };
 for (const text of ['隊員們好啊', '排船表好難看']) assert.equal(await askGroup(text), null, '閒聊不觸發');
@@ -143,9 +142,9 @@ const as = async (text, source) => { const q = event(text, source); sent.length 
 const u1 = { type: 'user', userId: 'U1' }, u2 = { type: 'user', userId: 'U2' }, group = { type: 'group', groupId: 'G1', userId: 'U1' };
 // 舊的「綁定 編號 暱稱」已停用：不寫入任何綁定，也不核對編號與暱稱。
 for (const source of [u1, group]) for (const text of ['綁定 1 測試甲', '綁定1測試甲', '綁定', '綁定 99 不存在']) {
-  const answer = (await as(text, source))[0].text;
-  assert.match(answer, /已停用[\s\S]*\/home/, text);
-  assert.doesNotMatch(answer, /測試甲|#001|不符/);
+  const answer = await as(text, source);
+  if (source === group) assert.equal(answer, null);
+  else assert.match(answer[0].text, /不太懂/);
 }
 assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name='line_bindings'").get().n, 0);
 // 查詢與修改都在網站：私訊舊指令只回一句連結，任何身分都相同，不查資料也不寫入；群組不回應。
@@ -163,24 +162,25 @@ const movedAre = async source => {
   env.DB = DB;
 }
 assert.match((await as('我的綁定', u2))[0].text, /LINE 綁定：尚未完成/);
-for (const source of [u2, group]) assert.match((await as('解除綁定', source))[0].text, /聯絡超級管理員/);
+assert.match((await as('解除綁定', u2))[0].text, /不太懂/);
+assert.equal(await as('解除綁定', group), null);
 
 
-const member1 = () => db.prepare("SELECT nickname,name,weight,preference,notes,version FROM dispatch_members WHERE id='m1'").get();
+const member1 = () => db.prepare("SELECT nickname,name,weight,preference,version FROM dispatch_members WHERE id='m1'").get();
 const v0 = member1().version;
 for (const [account, member, sub, active] of [['web2', 'm1', 'U2', 1], ['web1', 'm2', 'U1', 0]]) {
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'隊員','member',?,'x',0,?)").run(account, account, active, member);
   db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES (?,?,'t')").run(account, sub);
 }
 assert.match((await as('我的綁定', u1))[0].text, /帳號已停用/);
-assert.match((await as('綁定', u1))[0].text, /不需要再綁定[\s\S]*帳號已停用/, '已綁定但停用的帳號不被引導重新註冊');
+assert.match((await as('綁定', u1))[0].text, /不太懂/);
 assert.equal(member1().version, v0);
 db.exec("UPDATE accounts SET active=1 WHERE id='web1'");
 await movedAre(u2);
 await movedAre(u1);
 assert.equal(member1().version, v0, '舊的修改指令不再寫入');
 assert.equal(db.prepare("SELECT count(*) n FROM audit_log WHERE action='member.self_updated'").get().n, 0);
-assert.match((await as('綁定2測試乙', u1))[0].text, /不需要再綁定/, '已連結網站帳號');
+assert.match((await as('綁定2測試乙', u1))[0].text, /不太懂/, '舊指令不再處理已連結帳號');
 assert.equal(await as('改暱稱好麻煩', group), null, '群組閒聊不觸發');
 assert.equal(await as('綁定好麻煩', group), null);
 assert.match((await as('今天好累', u1))[0].text, /傳「說明」/, '私聊看不懂時提示');
@@ -275,10 +275,9 @@ db.exec("INSERT INTO accounts(id,username,position,role,active,password_hash,mus
 db.exec("INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('boss','U-boss','t')");
 const uBoss = { type: 'user', userId: 'U-boss' };
 const scopes = [['公開', 'public'], ['隊內', 'member'], ['幹部', 'staff']];
-scopes.forEach(([name, scope], i) => insert.run('scope' + i, '合成' + name + '則', '內容', '其他', '2026-03-01', null, null, 0, 1, 'shared', scope));
-insert.run('scope-future', '合成未到', '內容', '其他', '2999-01-01', null, null, 0, 1, 'shared', 'member');
-insert.run('scope-off', '合成停用', '內容', '其他', '2026-03-01', null, null, 0, 0, 'shared', 'staff');
-insert.run('scope-theme', '合成他題', '內容', '其他', '2026-03-01', null, null, 0, 1, 'campaign', 'member');
+scopes.forEach(([name, scope], i) => insert.run('scope' + i, '合成' + name + '則', '內容', '其他', '2026-03-01', null, null, 0, 1, scope));
+insert.run('scope-future', '合成未到', '內容', '其他', '2999-01-01', null, null, 0, 1, 'member');
+insert.run('scope-off', '合成停用', '內容', '其他', '2026-03-01', null, null, 0, 0, 'staff');
 const seen = async source => { const text = JSON.stringify(await as('公告', source)); assert.doesNotMatch(text, /未到|停用|他題/); return scopes.filter(([name]) => text.includes('合成' + name + '則')).map(([name]) => name).join(); };
 assert.equal(await seen(uNew), '公開');
 assert.equal(await seen({ type: 'user', userId: 'U-old-binding' }), '公開');

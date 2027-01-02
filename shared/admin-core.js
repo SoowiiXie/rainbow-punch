@@ -17,12 +17,10 @@ const events = {
   'fee_method.created': t('common.add_payment_method'), 'fee_method.updated': t('admin.edit_payment_method'),
   'fee_entry.added': t('common.add_payment_list'), 'fee_entry.updated': t('admin.change_members_amount_due'), 'fee_entry.removed': t('admin.remove_from_payment_list'),
   'race.created': t('common.add_race'), 'race.updated': t('admin.edit_race_draft'),
-  'race_field.created': t('admin.add_race_field'), 'race_field.updated': t('admin.edit_race_field'), 'race_field.deleted': t('admin.delete_race_field'),
-  'race_entry.created': t('admin.add_registration_list'), 'race_entry.updated': t('admin.edit_registration_list'), 'race_entry.removed': t('admin.remove_from_registration_list'), 'race_entry.group_updated': t('admin.update_race_division'), 'race_entry.processed': t('admin.change_registration_status'), 'race_field_value.updated': t('admin.update_supplementary_details'),
+  'race_entry.created': t('admin.add_registration_list'), 'race_entry.updated': t('admin.edit_registration_list'), 'race_entry.removed': t('admin.remove_from_registration_list'), 'race_entry.group_updated': t('admin.update_race_division'),
   'member_profile.updated': t('admin.update_member_race_details'),
-  'race_link.created': t('admin.create_timed_link_for_member'), 'race_link.revoked': t('admin.revoke_timed_link'),
   'race_demo.seeded': t('common.create_test_race_members'), 'race_officers.updated': t('admin.assign_race_manager'),
-  'race_export.created': t('admin.export_race_list'), 'race_attachment.uploaded': t('admin.upload_race_photo'), 'race_attachment.deleted': t('common.delete_race_photo'), 'race_supplements.purged': t('admin.clear_race_supplementary_data'), 'member_race_data.purged': t('admin.clear_member_race_details'), 'member_race_data.retention_updated': t('admin.member_chose_race_data_retention'), 'member_race_data.clear_requested': t('admin.member_requested_race_data_clearing'), 'race.submitted': t('admin.mark_race_as_submitted'), 'race.submission_cleared': t('admin.unmark_race_as_submitted'),
+  'race_export.created': t('admin.export_race_list'), 'race_attachment.uploaded': t('admin.upload_race_photo'), 'race_attachment.deleted': t('common.delete_race_photo'), 'member_race_data.purged': t('admin.clear_member_race_details'), 'member_race_data.retention_updated': t('admin.member_chose_race_data_retention'), 'member_race_data.clear_requested': t('admin.member_requested_race_data_clearing'), 'race.submitted': t('admin.mark_race_as_submitted'), 'race.submission_cleared': t('admin.unmark_race_as_submitted'),
   'staff.marquee_updated': t('home.marquee_edit'), 'breakfast.saved': t('breakfast.event_saved'), 'breakfast.removed': t('breakfast.event_removed'), 'friendlyshops.saved': t('friendlyshops.event_saved'), 'friendlyshops.removed': t('friendlyshops.event_removed'),
   'member_tag.created': t('members.event_tag_created'), 'member_tag.updated': t('members.event_tag_updated'), 'member_tag.archived': t('members.event_tag_archived'), 'member_tag.restored': t('members.event_tag_restored'), 'member_tag.members_updated': t('members.event_tag_members'),
   'notice.created': t('common.add_notice'), 'notice.updated': t('admin.edit_notice'), 'notice.deleted': t('admin.delete_notice'),
@@ -40,7 +38,7 @@ const events = {
   'training.attendance_marked': t('common.record_attendance'), 'training.attendance_finalized': t('common.finalize_days_attendance'), 'training.attendance_corrected': t('admin.correct_attendance'),
   'line.attendance_enabled': t('admin.enable_line_group_check_in'), 'line.attendance_disabled': t('admin.disable_line_group_check_in'),
   'river.seeded': t('admin.set_up_camera_sources'), 'river.created': t('common.add_camera'), 'river.updated': t('common.edit_camera'),
-  'notice.published': t('admin.publish_notice'), 'notice.hidden': t('admin.hide_notice'), 'theme.updated': t('admin.update_home_page_theme_retired'), 'translation.requested': t('admin.generate_translations'), 'translation.edited': t('admin.edit_translation'), 'translation.removed': t('admin.remove_translation'), 'schedule.updated': t('admin.change_automatic_notification_settings'),
+  'notice.published': t('admin.publish_notice'), 'notice.hidden': t('admin.hide_notice'), 'translation.requested': t('admin.generate_translations'), 'translation.edited': t('admin.edit_translation'), 'translation.removed': t('admin.remove_translation'), 'schedule.updated': t('admin.change_automatic_notification_settings'),
 };
 function initialAdminTab() {
   const params = new URLSearchParams(location.search);

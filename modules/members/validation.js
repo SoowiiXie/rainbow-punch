@@ -1,17 +1,10 @@
-const socialTypes = { line: 'line_contact_id', instagram: 'instagram_account' };
 const contactLabels = { line_contact_id: 'LINE ID', instagram_account: msg('members.instagram_account') };
 // 提供給排船等一般幹部功能的主檔欄位；不含社群帳號與已停用的舊欄位。
-const dispatchMemberColumns = 'id,name,nickname,weight,preference,active,notes,version,serial_no,updated_at';
+const dispatchMemberColumns = 'id,name,nickname,weight,preference,active,version,serial_no,updated_at';
 
 // 只回傳呼叫端有送的欄位，未送的不變更。
-// 舊格式 social_type／social_account 只更新對應的那一種；整組留空視為不變更，避免清掉另一種。
 function memberContacts(body) {
   const contacts = {};
-  const type = String(body.social_type ?? '').trim().toLowerCase();
-  const legacy = shortText(body.social_account, msg('members.social_account'));
-  requireValue(!type || Object.hasOwn(socialTypes, type), 400, msg('members.social_account_type_must_line_instagram'));
-  requireValue(Boolean(type) === Boolean(legacy), 400, msg('members.fill_in_both_social_account_type'));
-  if (type) contacts[socialTypes[type]] = legacy;
   for (const [key, label] of Object.entries(contactLabels)) {
     if (Object.hasOwn(body, key)) contacts[key] = shortText(body[key], label) || null;
   }

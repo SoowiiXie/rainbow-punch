@@ -57,7 +57,7 @@ const log = console.log; console.log = (...args) => logs.push(args.join(' '));
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 db.exec('BEGIN');
 for (let n = 1; n <= people + 2; n++) { // 最後兩人：停用帳號、停用隊員
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',?,'',?)").run('m' + n, '合成真名' + n, '合成' + n, Number(n !== people + 2), n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',?,?)").run('m' + n, '合成真名' + n, '合成' + n, Number(n !== people + 2), n);
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'','member',?,'x',0,?)").run(uuid(n), 'u' + n, Number(n !== people + 1), 'm' + n);
   for (let d = 1; d <= devices; d++) db.prepare("INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES (?,?,?,?,0,'s','t','t')").run(uuid(n), 'https://fcm.googleapis.com/send/' + n + '-' + d, 'k'.repeat(87), 'a'.repeat(22));
 }

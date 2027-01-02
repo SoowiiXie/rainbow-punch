@@ -110,7 +110,7 @@ let replies = [];
 globalThis.fetch = async (url, init) => { replies.push(...JSON.parse(init.body).messages); return new Response('{}'); };
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
-db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('m1','合成真名','取消',60,'L',1,'',1)").run();
+db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('m1','合成真名','取消',60,'L',1,1)").run();
 const hash = passwordHashOf('synthetic-pass');
 for (const [n, name, role, member] of [[1, 'one', 'member', 'm1'], [2, 'owner', 'super', null], [3, 'staff', 'admin', null]]) {
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(uuid(n), 'user-' + name, role, hash, member);

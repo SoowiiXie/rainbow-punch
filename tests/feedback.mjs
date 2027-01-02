@@ -22,7 +22,7 @@ const rows = (query, ...args) => db.prepare(query).all(...args).map(item => ({ .
 const people = { owner: ['super', 1], reader: ['admin', 2], other: ['admin', 3], one: ['member', 4], two: ['member', 5] };
 const hash = passwordHashOf('synthetic-pass');
 for (const [name, [role, n]] of Object.entries(people)) {
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,notes,active) VALUES (?,?,?,'','',1)").run('m-' + name, '合成姓名' + n, '合成暱稱' + n);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active) VALUES (?,?,?,'',1)").run('m-' + name, '合成姓名' + n, '合成暱稱' + n);
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(uuid(n), 'user-' + name, role, hash, 'm-' + name);
 }
 db.prepare("INSERT INTO account_roles(account_id,role_code) VALUES (?,'feedback'),(?,'administration')").run(uuid(2), uuid(3));

@@ -76,7 +76,7 @@ const formOf = values => { const form = new FormData(); for (const [key, value] 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const real = ['boss', 'alice', 'bob'], hash = passwordHashOf('real-password');
 real.forEach((name, index) => {
-  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,?,1,'',?)").run('real-' + name, '真名' + name, '真人' + name, name === 'bob' ? 'R' : 'L', index + 1);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,?,1,?)").run('real-' + name, '真名' + name, '真人' + name, name === 'bob' ? 'R' : 'L', index + 1);
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,1,?,0,?)").run(uuid(index + 1), name, name === 'boss' ? 'super' : 'member', hash, 'real-' + name);
   db.prepare("INSERT INTO account_line_logins(account_id,line_sub,line_name,linked_at) VALUES (?,?,?,'t')").run(uuid(index + 1), 'U-' + name, name);
   db.prepare("INSERT INTO privacy_acknowledgements(account_id,version,language,acknowledged_at) VALUES (?,?,'zh-TW','t')").run(uuid(index + 1), env.RP_PRIVACY_NOTICE);

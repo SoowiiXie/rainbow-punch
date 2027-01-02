@@ -41,7 +41,7 @@ const apply = () => db.exec(homeDemoSql({ sizes, now: '2026-12-23T06:00:00.000Z'
 let before;
 if (!existing) {
   for (const name of readdirSync(new URL('drizzle/', root)).sort()) db.exec(readFileSync(new URL('drizzle/' + name, root), 'utf8'));
-  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('real-1','真人','真人',60,'L',1,'',1)");
+  db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('real-1','真人','真人',60,'L',1,1)");
   db.exec("INSERT INTO river_cameras(id,location,name,source_name,source_code,provider,image_url,watch_url,backup_url,description,mode,sort_order,active) VALUES ('pb048','百齡','百齡','','','','https://example.invalid/i','https://example.invalid/w','','','image',1,1)");
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES ('real-account','real-user','','member',1,?,0,'real-1')").run(passwordHashOf('local-check'));
   db.exec("INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('00000000-0000-4000-8000-000000000001','真實隊費',500,'t','t');INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at) VALUES ('00000000-0000-4000-8000-000000000001','real-1','t','t')");

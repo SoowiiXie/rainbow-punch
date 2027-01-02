@@ -40,7 +40,7 @@ const row = (query, ...args) => { const found = db.prepare(query).get(...args); 
 const all = (query, ...args) => db.prepare(query).all(...args).map(item => ({ ...item }));
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
-db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES ('m1','合成真名','合成隊員',60,'L',1,'',1)");
+db.exec("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES ('m1','合成真名','合成隊員',60,'L',1,1)");
 const people = { owner: ['super', null], one: ['member', 'm1'], notices: ['admin', null, 'administration'], activity: ['admin', null, 'activity'], race: ['admin', null, 'race'], officer: ['admin', null], finance: ['admin', null, 'finance'] };
 const hash = passwordHashOf('synthetic-pass');
 const accountId = name => uuid(Object.keys(people).indexOf(name) + 1);

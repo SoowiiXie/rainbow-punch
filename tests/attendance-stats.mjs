@@ -28,7 +28,7 @@ const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const row = (query, ...args) => ({ ...db.prepare(query).get(...args) });
 
 // m1 綜合、m2 全勤、m3 只有臨時出席、m4 沒有任何紀錄、m5 已停用但有紀錄、m6 停用且沒有紀錄。
-for (let n = 1; n <= 6; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,61.5,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n < 5), n);
+for (let n = 1; n <= 6; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,61.5,'L',?,?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n < 5), n);
 const people = { a1: ['member', 'm1'], a2: ['member', 'm2'], a3: ['member', 'm3'], a4: ['member', 'm4'], coach: ['admin', null, 'training'], dispatch: ['admin', null, 'dispatch'], finance: ['admin', null, 'finance'], plain: ['admin', null], owner: ['super', null] };
 const hash = passwordHashOf('synthetic-pass');
 Object.entries(people).forEach(([name, [role, member, code]], index) => {

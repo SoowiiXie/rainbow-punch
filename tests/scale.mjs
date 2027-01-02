@@ -52,7 +52,7 @@ const members = Array.from({ length: people }, (_, index) => 'm' + (index + 1));
 const token = name => createHash('sha256').update('synthetic ' + name).digest('hex');
 const ids = new Map();
 db.exec('BEGIN');
-for (const [index, id] of members.entries()) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,60,'L',1,'',?)").run(id, '合成真名' + (index + 1), '合成' + (index + 1), index + 1);
+for (const [index, id] of members.entries()) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,60,'L',1,?)").run(id, '合成真名' + (index + 1), '合成' + (index + 1), index + 1);
 for (const [index, name] of [...Object.keys(staff), ...members].entries()) {
   const [role, ...codes] = staff[name] ?? ['member'];
   ids.set(name, uuid(index + 1));

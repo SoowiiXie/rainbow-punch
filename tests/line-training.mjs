@@ -53,7 +53,7 @@ const row = (query, ...args) => ({ ...db.prepare(query).get(...args) });
 const count = (query, ...args) => row('SELECT count(*) n FROM ' + query, ...args).n;
 
 // ---- 合成資料：1、2 在船上；3、4 同暱稱；5 沒有暱稱；6 的暱稱是「1」；7 停用；8 沒有排入 ----
-for (const [n, nickname, active] of [[1, '阿水'], [2, '小海'], [3, '阿明'], [4, '阿明'], [5, ''], [6, '1'], [7, '退隊', 0], [8, '沒排到']]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,61.5,'L',?,'',?)").run('m' + n, '合成真名' + n, nickname, active ?? 1, n);
+for (const [n, nickname, active] of [[1, '阿水'], [2, '小海'], [3, '阿明'], [4, '阿明'], [5, ''], [6, '1'], [7, '退隊', 0], [8, '沒排到']]) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,61.5,'L',?,?)").run('m' + n, '合成真名' + n, nickname, active ?? 1, n);
 for (const [name, role, member, permission, active = 1, change = 0] of [['coach', 'admin', 'm2', 'training'], ['nolink', 'admin', null, 'training'], ['dispatch', 'admin', null, 'dispatch'], ['member', 'member', 'm1'], ['boss', 'super', null], ['off', 'admin', null, 'training', 0], ['fresh', 'admin', null, 'training', 1, 1]]) {
   db.prepare("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES (?,?,'',?,?,'x',?,?)").run(name, 'user-' + name, role, active, change, member);
   db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES (?,?,'t')").run(name, 'U-' + name);
@@ -173,7 +173,7 @@ db.prepare('INSERT INTO site_settings(key,value) VALUES (?,?)').run(enableKey,or
 db.exec('DELETE FROM practice_attendance');
 
 // 100 人上限、回覆分頁與資料完整性，合成隊員不影響原有名單。
-for(let n=101;n<=200;n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES (?,? ,?,'L',1,'',?)").run('m'+n,'合成真名'+n,'合成長暱稱'+n,n);
+for(let n=101;n<=200;n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,serial_no) VALUES (?,? ,?,'L',1,?)").run('m'+n,'合成真名'+n,'合成長暱稱'+n,n);
 const many=Array.from({length:100},(_,i)=>'#'+(101+i)+'遞補').join('\n');
 answer=await say(many,group('coach'));
 assert.match(answer,/已變更 100 位/); privacy(answer);

@@ -230,8 +230,8 @@ async function raceSeedDemoApi(request, env, method, account) {
     "INSERT INTO race_events (id,name,status,created_at,updated_at) VALUES (?,'範例賽事（測試）','draft',?,?)",
     raceDemoIds.race, now, now));
   if (!member) writes.push(sql(db,
-    'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,notes,serial_no) ' +
-    "VALUES (?,?,?,?,?,0,'',(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members))",
+    'INSERT INTO dispatch_members (id,name,nickname,weight,preference,active,serial_no) ' +
+    "VALUES (?,?,?,?,?,0,(SELECT COALESCE(MAX(serial_no),0)+1 FROM dispatch_members))",
     raceDemoIds.member, '測試隊員', '測試', null, ''));
   if (!profile) {
     writes.push(sql(db,

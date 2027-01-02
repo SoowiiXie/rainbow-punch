@@ -170,6 +170,7 @@ erDiagram
 ```
 
 - 賽務個資只存一份在 `member_profiles`、`member_race_attachments`，不在每場複製；缺件由程式即時計算。
+- 0061 移除 `notices.audience`、`dispatch_members.notes`、`match_people.reset_on` 與舊首頁/排船公開設定，賽務備註保留於 `member_profiles.notes`。
 - `race_fields`、`race_field_values`、`race_attachments`、`race_links`、`race_events` 的舊截止日及提交欄位與 `race_entries.interest_status` 已於 0060 移除。補件統一登入 `/race-entry`。
 
 ### 繳費

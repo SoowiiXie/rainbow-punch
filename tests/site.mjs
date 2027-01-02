@@ -9,7 +9,17 @@ import worker from '../dist/server/index.js';
 
 const fixture = new DatabaseSync(':memory:');
 const migrations = new URL('../drizzle/', import.meta.url);
-for (const name of readdirSync(migrations).sort()) fixture.exec(readFileSync(new URL(name, migrations), 'utf8'));
+for (const name of readdirSync(migrations).sort()) {
+  if (name.startsWith('0061_')) {
+    fixture.exec("INSERT INTO site_settings VALUES ('home_theme','legacy'),('dispatch.namesPublic','1')");
+    fixture.exec("INSERT INTO accounts(id,username,position,role,active,password_hash,must_change) VALUES ('legacy-avatar','legacy-avatar','','member',1,'synthetic',0)");
+    fixture.exec("INSERT INTO account_line_logins(account_id,line_sub,line_picture,linked_at) VALUES ('legacy-avatar','synthetic-avatar','/campaign/dragon-boat-icon.svg','t')");
+    fixture.exec("INSERT INTO match_people(account_id,ref,closed,reset_on,updated_at) VALUES ('legacy-avatar','legacy-ref',1,'2026-01-01','t')");
+    fixture.exec("INSERT INTO audit_log(actor,occurred_at,action,target) VALUES ('legacy-avatar','t','theme.updated','retired'),('legacy-avatar','t','notice.created','preserved')");
+    fixture.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES ('old','CampaignOnly','舊','其他','2025-01-01',0,1,'t','t','t','t','campaign','public')").run();
+  }
+  fixture.exec(readFileSync(new URL(name, migrations), 'utf8'));
+}
 const DB = {
   prepare(query) {
     const statement = fixture.prepare(query);
@@ -49,12 +59,10 @@ async function html(path) { const res = await request(path); assert.equal(res.st
 
 // ---- 競選主題已移除（7-9）：沒有路由、設定、後台入口與素材 ----
 const official = '一起划槳，一起前進。';
-const settings = JSON.stringify({ default_home_theme: 'campaign', campaign_enabled: true, version: 2, updated_at: null });
-fixture.prepare("INSERT INTO site_settings(key,value) VALUES ('home_theme',?)").run(settings);
 for (const path of ['/', '/official', '/?theme=campaign', '/official?theme=campaign']) assert.match(await html(path), new RegExp(official), '舊設定與舊參數都不影響首頁：' + path);
 assert.equal((await request('/campaign')).status, 404);
-for (const file of ['campaign-team.webp', 'jiang-wan-an.webp', 'campaign-open-paddle.webp', 'rainbow-encore-logo.png']) assert.equal((await request('/campaign/' + file)).status, 404, file);
-for (const path of ['/brand/rainbow-punch-logo.png', '/brand/loading-dragon-boat.svg', '/brand/dragon-boat-icon.svg', '/team-logo.png', '/campaign/dragon-boat-icon.svg']) {
+for (const file of ['dragon-boat-icon.svg', 'campaign-team.webp', 'jiang-wan-an.webp', 'campaign-open-paddle.webp', 'rainbow-encore-logo.png']) assert.equal((await request('/campaign/' + file)).status, 404, file);
+for (const path of ['/brand/rainbow-punch-logo.png', '/brand/loading-dragon-boat.svg', '/brand/dragon-boat-icon.svg', '/team-logo.png']) {
   const response = await request(path);
   assert.equal(response.status, 200, path);
   assert.match(response.headers.get('Content-Type'), /^image\//);
@@ -63,7 +71,14 @@ assert.equal((await request('/brand/')).status, 404);
 assert.equal(readdirSync(new URL('../web/', import.meta.url)).sort().join(), 'app,brand');
 assert.deepEqual(await rpc('theme_manage', { action: 'get' }), { status: 200 }, 'MCP 沒有主題工具');
 assert.equal('default_home_theme' in await rpc('site_query', { section: 'settings' }), false);
-assert.equal(fixture.prepare("SELECT value FROM site_settings WHERE key='home_theme'").get().value, settings, '歷史設定不刪除');
+assert.equal(fixture.prepare("SELECT value FROM site_settings WHERE key IN ('home_theme','dispatch.namesPublic')").all().length, 0);
+assert.equal(fixture.prepare("SELECT id FROM notices WHERE id='old'").get(), undefined);
+assert.equal(fixture.prepare("PRAGMA table_info(notices)").all().some(c=>c.name==='audience'), false);
+assert.equal(fixture.prepare("SELECT line_picture FROM account_line_logins WHERE account_id='legacy-avatar'").get().line_picture, '/brand/dragon-boat-icon.svg');
+assert.deepEqual({...fixture.prepare("SELECT ref,closed FROM match_people WHERE account_id='legacy-avatar'").get()}, {ref:'legacy-ref',closed:1});
+assert.equal(fixture.prepare("PRAGMA table_info(match_people)").all().some(c=>c.name==='reset_on'), false);
+assert.deepEqual(fixture.prepare("SELECT action FROM audit_log").all().map(r=>r.action), ['notice.created']);
+assert.deepEqual(fixture.prepare("PRAGMA foreign_key_check").all(), []);
 
 // ---- 公告：舊的競選版公告不顯示；MCP 不再接受 audience ----
 const form = { viewer_scope: 'public', body: '測試', category: '新生招募', publish_date: '2025-01-01', visible: true, link_label: '報名' };
@@ -72,7 +87,6 @@ for (const fields of [{ title: 'WithLink', link_url: 'https://example.com/form' 
   assert.ok(result.id, JSON.stringify(result));
 }
 assert.match((await rpc('content_manage', { kind: 'notice', action: 'create', fields: { ...form, title: 'x', audience: 'campaign' }, notify: false })).error, /未支援欄位 audience/);
-fixture.prepare("INSERT INTO notices(id,title,body,category,publish_date,pinned,visible,created_at,created_by,updated_at,updated_by,audience,viewer_scope) VALUES ('old','CampaignOnly','舊','其他','2025-01-01',0,1,'t','t','t','t','campaign','public')").run();
 assert.deepEqual((await (await request('/api/notices?theme=campaign')).json()).notices.map(n => n.title).sort(), ['Relay', 'SharedActivity', 'WithLink']);
 const edit = fixture.prepare("SELECT * FROM notices WHERE title='WithLink'").get();
 assert.equal((await rpc('content_manage', { kind: 'notice', action: 'update', id: edit.id, expectedUpdatedAt: edit.updated_at, fields: { link_label: '更新報名' }, notify: false })).ok, true);

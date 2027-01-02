@@ -35,7 +35,7 @@ const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const row = (query, ...args) => { const found = db.prepare(query).get(...args); return found && { ...found }; };
 
 // m1–m5 槳手、m6 舵手、m7 教練、m8 臨時、m9 陸訓、m10 停用、m11 無關隊員。
-for (let n = 1; n <= 11; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,61.5,'L',?,'',?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 10), n);
+for (let n = 1; n <= 11; n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,serial_no) VALUES (?,?,?,61.5,'L',?,?)").run('m' + n, '合成真名' + n, '暱稱' + n, Number(n !== 10), n);
 const people = { a1: ['member', 'm1'], a2: ['member', 'm2'], a8: ['member', 'm8'], a11: ['member', 'm11'], paused: ['member', 'm10'],
   coach: ['admin', 'm7', 'training'], coach2: ['admin', null, 'training'], dispatch: ['admin', null, 'dispatch'], finance: ['admin', null, 'finance'], plain: ['admin', null], owner: ['super', null], members: ['admin', null, 'member_management'] };
 const hash = passwordHashOf('synthetic-pass');
