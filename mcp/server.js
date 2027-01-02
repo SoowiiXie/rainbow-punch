@@ -21,7 +21,7 @@ async function siteMcp(request, env) {
   // 保留本機合成測試使用的舊工具契約。
   if (input.method === 'server/discover') return mcpResult(id, { supportedVersions: [mcpProtocol], capabilities: { tools: {} } });
   if (input.method === 'initialize') return mcpResult(id, { protocolVersion: mcpProtocol, capabilities: { tools: {} },
-    serverInfo: { name: '彩虹重擊', version: '1.3.0' }, instructions: mcpRules + mcpPrivacy });
+    serverInfo: { name: '彩虹重擊', version: mcpServerVersion }, instructions: mcpRules + mcpPrivacy });
   if (input.method === 'notifications/initialized') return new Response(null, { status: 202 });
   if (input.method === 'tools/list') return mcpResult(id, { tools: siteMcpTools });
   if (input.method !== 'tools/call') return mcpError(id, -32601, '不支援此 MCP 方法。');
@@ -133,6 +133,18 @@ async function mcpTagItems(db, only) {
 }
 
 // 新增全體幹部都可以。有隊員管理權限時沿用批次匯入；刪除，以及只有排船權限時的修改，逐筆走後台單筆的介面。
+// 批次可能部分成功；明確區分沒執行、失敗、已存草稿但公布失敗。不能把 JSON-RPC 成功當成每一筆都成功。
+function mcpBatchSummary(rows) {
+  const counts = { total:rows.length, succeeded:0, failed:0, unprocessed:0, saved_not_published:0 };
+  for (const row of rows) {
+    if (row.unprocessed) counts.unprocessed++;
+    else if (row.published?.error || row.published?.status >= 400) counts.saved_not_published++;
+    else if (row.error || row.duplicate || row.status >= 400) counts.failed++;
+    else counts.succeeded++;
+  }
+  return { ...counts, complete:counts.succeeded===counts.total };
+}
+
 async function siteMcpMembers(bindings, items, actor) {
   items.forEach(mcpRequireVersion);
   const db = meteredDb(bindings.DB);
@@ -170,7 +182,7 @@ async function siteMcpMembers(bindings, items, actor) {
     const batch = await mcpResponse(await dispatchWrite(env, 'members/import', { items: rest.map(({ item: { remove, ...fields } }) => fields) }, actor));
     results.push(...batch.results.map(result => ({ ...result, index: rest[result.index].index })));
   }
-  return { results: results.sort((a, b) => a.index - b.index) };
+  return { results: results.sort((a, b) => a.index - b.index), summary:mcpBatchSummary(results) };
 }
 
 function mcpDateFilter(args) {
@@ -292,13 +304,13 @@ async function siteMcpQuery(env, args, actor) {
   mcpDateFilter(args);
   const section = args.section;
   const allowedStatus = { notices:['visible','hidden','active','scheduled','ended'], cameras:['active','inactive'], members:['active','inactive','registered','unregistered'],
-    boats:['published','draft'], lineups:['published','draft'], snapshots:['visible','hidden'] };
+    boats:['published','draft','hidden','unpublished'], lineups:['published','draft','hidden','unpublished'], snapshots:['visible','hidden'] };
   requireValue(!args.status || (allowedStatus[section] ?? []).includes(args.status), 400, '此查詢區段不支援選定的狀態。');
   if (section === 'overview') {
     await seedRiver(db, env.RIVER_INITIAL_CAMERAS);
     const count = await sql(db, 'SELECT (SELECT count(*) FROM notices) AS notices,(SELECT count(*) FROM river_cameras) AS cameras,(SELECT count(*) FROM dispatch_members) AS members,(SELECT count(*) FROM dispatch_practices) AS practices,(SELECT count(*) FROM dispatch_boats) AS boats').first();
     const { items } = await staffToday(db, actor);
-    return { site: '彩虹重擊 Rainbow Punch', me: { username: actor.username, position: actor.position, role: actor.role, permissions: permissionsOf(actor) }, timeZone: 'Asia/Taipei', today: taipeiToday(timestamp()), todo: items.filter(item => item.count).map(({ key, count: waiting, date }) => ({ item: mcpTodo[key], count: waiting, ...(date ? { from: date } : {}) })), count };
+    return { site: '彩虹重擊 Rainbow Punch', mcp_version: mcpServerVersion, me: { username: actor.username, position: actor.position, role: actor.role, permissions: permissionsOf(actor) }, timeZone: 'Asia/Taipei', today: taipeiToday(timestamp()), todo: items.filter(item => item.count).map(({ key, count: waiting, date }) => ({ item: mcpTodo[key], count: waiting, ...(date ? { from: date } : {}) })), count };
   }
   if (section === 'settings') {
     const { results } = await sql(db, "SELECT key,value FROM site_settings WHERE " + businessSettingFilter).all();
@@ -384,12 +396,12 @@ async function siteMcpQuery(env, args, actor) {
   }
   return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.notes AS practice_notes,p.version AS practice_version,pub.visible AS public_visible,pub.data AS public_data,' + practiceCancelled('p.date') + ' AS cancelled FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
     args, [exactId(args,'b.id'), [args.boatId,'b.id=?',args.boatId], [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
-      ...dateFilters(args,'p.date'), ...stateFilter(args,'published','draft','(b.snapshot_id IS NOT NULL)')], row => {
+      ...dateFilters(args,'p.date'), [args.status === 'published','pub.visible=1'], [args.status === 'draft','b.snapshot_id IS NULL'], [args.status === 'hidden','b.snapshot_id IS NOT NULL AND COALESCE(pub.visible,0)=0'], [args.status === 'unpublished','COALESCE(pub.visible,0)=0']], row => {
       const parsed = parseBoat(row);
       const { seats, weights, ...boat } = parsed;
       const changed = Boolean(row.public_data) && publicationContent(JSON.parse(row.public_data)) !== publicationContent({ boat:parsed, practice:{ ...row, notes:row.practice_notes } });
       return { ...boat, practiceVersion:row.practice_version, date:row.date, venue:row.venue, starts:row.starts, ends:row.ends,
-        visible:Boolean(row.public_visible), changed, cancelled:Boolean(row.cancelled), ...(section === 'lineups' ? { chart:mcpLineupChart(parsed, row), seats:mcpSeats(seats), weights } : {}) };
+        visible:Boolean(row.public_visible), publication_state: !row.snapshot_id ? 'draft' : !row.public_visible ? 'hidden' : changed ? 'changed' : 'published', changed, cancelled:Boolean(row.cancelled), ...(section === 'lineups' ? { chart:mcpLineupChart(parsed, row), seats:mcpSeats(seats), weights } : {}) };
     });
 }
 
@@ -451,6 +463,7 @@ const boatVersions = async (db, ids) => new Map((await sql(db, 'SELECT b.id,b.ve
 // 船次要儲存的完整內容：沒提到的欄位沿用目前內容；改了教練或舵手的姓名而沒有指定隊員時，舊的對應不再適用。
 function mcpMergedBoat(old, fields, seatChanges) {
   requireValue(Object.keys(fields).every(key => Object.hasOwn(mcpBoat, key)), 400, '船次欄位不符。');
+  requireValue(!(fields.practiceId && fields.practice),400,'場次請指定 practiceId 或 practice，擇一。');
   requireValue(!seatChanges || !fields.seats, 400, '可指定 seats 或 seatChanges 其中一項。');
   const merged = { rows:10, ...old, ...fields };
   for (const key of ['coach', 'helm']) if (fields[key] !== undefined && fields[key + 'Id'] === undefined && normalizeName(fields[key]) !== normalizeName(old[key] ?? '')) merged[key + 'Id'] = null;
@@ -491,11 +504,11 @@ async function siteMcpDispatch(bindings, items, actor) {
   const publishing = item => ['publish', 'unpublish'].includes(item.action);
   let grouped = 0;
   for (const [index, item] of items.entries()) {
-    if (index < grouped || publishing(item) && index && publishing(items[index - 1])) continue;
+    if (index < grouped) continue;
     if (!db.hasRoom(10)) { results.push(...items.slice(index).map((_, offset) => unprocessed(index + offset))); break; }
     try {
       const { action, id, version, target, fields = {}, seatChanges } = item;
-      mcpRequireVersion(item);
+      if (!publishing(item)) mcpRequireVersion(item);
       const together = mcpBoatGroup(items, index);
       if (together > 1) {
         grouped = index + together;
@@ -511,15 +524,20 @@ async function siteMcpDispatch(bindings, items, actor) {
       if (publishing(item)) {
         const end = items.findIndex((next, position) => position > index && !publishing(next));
         const valid = [];
-        for (const [offset, entry] of items.slice(index, end < 0 ? items.length : end).entries()) {
+        grouped = end < 0 ? items.length : end;
+        for (const [offset, entry] of items.slice(index, grouped).entries()) {
           const problem = !(entry.id && entry.version && entry.practiceVersion) ? '發布及取消發布須提供船次 id、version 與 practiceVersion。'
             : entry.fields || entry.seatChanges ? '公布與取消公布不會儲存修改，請先 saveBoat。'
+            : entry.target !== undefined || entry.action === 'unpublish' && entry.visible !== undefined ? '公布不適用 target；取消公布不適用 visible。'
             : entry.action === 'publish' && typeof entry.visible !== 'boolean' ? '公布須明確指定 visible。'
             : typeof entry.notify !== 'boolean' ? '公布及取消公布須指定 notify：是否立刻通知受影響的隊員，請先問使用者。' : null;
           if (problem) results.push({ index:index + offset, status:400, error:problem });
           else valid.push({ position:index + offset, id:entry.id, version:entry.version, practiceVersion:entry.practiceVersion, visible:entry.visible, notify:entry.notify, unpublish:entry.action === 'unpublish' });
         }
-        if (valid.length) results.push(...(await publishBoats(env, valid, actor)).map(result => ({ ...result, index:valid[result.index].position })));
+        if (new Set(valid.map(entry=>entry.id)).size !== valid.length) {
+          // 後台此情況整批退回，MCP 仍須為每筆有效輸入回報錯誤，不可只回第一筆。
+          results.push(...valid.map(entry=>({index:entry.position,status:400,error:'同一次公布不能重複指定相同船次，這批未公布。'})));
+        } else if (valid.length) results.push(...(await publishBoats(env, valid, actor)).map(result => ({ ...result, index:valid[result.index].position })));
         continue;
       } else if (action === 'deleteDraft') {
         requireValue(id && version && target, 400, '刪除須提供 target、id 與 version。');
@@ -548,7 +566,7 @@ async function siteMcpDispatch(bindings, items, actor) {
     }
   }
   await mcpSavedCharts(db, results.filter(({ index }) => ['saveBoat', 'copyBoat'].includes(items[index].action)));
-  return { results };
+  return { results:results.sort((a,b)=>a.index-b.index), summary:mcpBatchSummary(results) };
 }
 
 async function siteMcpImport(bindings, args, actor) {
@@ -593,6 +611,7 @@ async function siteMcpImport(bindings, args, actor) {
   for (const [index, item] of items.entries()) {
     try {
       mcpRequireVersion(item);
+      requireValue(!(item.practiceId && item.practice),400,'場次請指定 practiceId 或 practice，擇一。');
       const prior = item.id ? existing.find(row => row.id === item.id) : null;
       requireValue(!item.id || prior, 404, '船次已不存在。');
       requireValue(!prior || prior.version === item.version, 409, '船次版本已變更，請重新查詢。');
@@ -636,7 +655,7 @@ async function siteMcpImport(bindings, args, actor) {
       flag(right.record, '同批「' + left.record.name + '」' + (duplicate ? '重複船次。' : '時段重疊：' + person.name));
     }
   }
-  if (mode === 'preview') return { preview };
+  if (mode === 'preview') return { preview, summary:mcpBatchSummary(preview) };
   const writes = [];
   for (const before of preview) {
     if (before.error || before.duplicate) { writes.push({ index:before.index, status:before.status ?? 409, error:before.error ?? before.duplicate.message }); continue; }
@@ -652,12 +671,12 @@ async function siteMcpImport(bindings, args, actor) {
   }
   const saved = writes.filter(write => write.id);
   const versions = saved.length ? await boatVersions(db, saved.map(write => write.id)) : null;
-  if (mode === 'save') for (const write of saved) Object.assign(write, versions.get(write.id));
+  for (const write of saved) Object.assign(write, versions.get(write.id));
   if (mode === 'publish' && saved.length) {
     const published = await publishBoats(env, saved.map(({ id }) => ({ id, ...versions.get(id), visible:args.visible, notify:args.notify })), actor);
     for (const { index, id, ...result } of published) saved[index].published = { id, ...result };
   }
-  return { preview, writes };
+  return { preview, writes, summary:mcpBatchSummary(writes) };
 }
 
 async function siteMcpAccounts(db, args) {
@@ -785,7 +804,7 @@ async function siteMcpRaceManage(env, args, actor) {
     add_member:['race_id','member_id','fee_option_id'], add_members:['race_id','member_ids','fee_option_id'], set_officers:['race_id','account_ids'], remove_member:['race_id','entry_id','version'],
     set_group:['race_id','entry_id','version','group_name'],
   }[action];
-  requireValue(Object.keys(args).every(k => k === 'action' || permitted.includes(k)), 400, '此操作包含不適用的參數。');
+  mcpFields(args, permitted);
   const request = (method, body) => new Request('https://internal.invalid/api/admin/races',
     { method, headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
   if (action === 'create_race') {
@@ -873,7 +892,7 @@ async function siteMcpFeeManage(env,args, actor) {
     create_item:['name','default_amount','fee_kind','active'],update_item:['fee_id','version','name','default_amount','fee_kind','active'],
     add_members:['fee_id','member_ids'],remove_member:['fee_id','member_id','version'],set_amount:['fee_id','member_id','version','amount_override'],mark_reviewed:['fee_id','member_id','version']
   }[action];
-  requireValue(Object.keys(args).every(k=>k==='action'||allowed.includes(k)),400,'此操作包含不適用的參數。');
+  mcpFields(args, allowed);
   const write=(method,body,id,section,member)=>feeManageApi(new Request('https://internal.invalid/api/admin/fees',{
     method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }),env,method,actor,id,section,member).then(mcpResponse);

@@ -124,7 +124,7 @@ async function aiConnectionApi(request, env, url, method, account) {
   }
   if (method === 'GET') {
     const { results } = await sql(db, 'SELECT id,client_name,redirect_uri,created_at,last_used_at FROM ai_connections WHERE account_id=? AND refresh_hash IS NOT NULL AND auth_version=? ORDER BY created_at DESC', account.id, account.auth_version).all();
-    return json({ endpoint: url.origin + '/mcp', muse_client_id: aiEncode(JSON.stringify(['Muse', aiMuseCallbacks])), tries: Object.keys(aiTries).filter(key => aiAllowed(account, aiTries[key])), connections: results.map(({ redirect_uri, ...row }) => ({ ...row, host: new URL(redirect_uri).host })) });
+    return json({ endpoint: url.origin + '/mcp', mcp_version: mcpServerVersion, muse_client_id: aiEncode(JSON.stringify(['Muse', aiMuseCallbacks])), tries: Object.keys(aiTries).filter(key => aiAllowed(account, aiTries[key])), connections: results.map(({ redirect_uri, ...row }) => ({ ...row, host: new URL(redirect_uri).host })) });
   }
   requireValue(method === 'POST', 405, msg('common.action_isnt_available_here'));
   const body = await bodyOf(request);
@@ -201,7 +201,7 @@ async function aiMcp(request, env, url) {
   const params = input.params ?? {};
   const wanted = params._meta?.['io.modelcontextprotocol/protocolVersion'] ?? request.headers.get('MCP-Protocol-Version');
   if (wanted && !aiVersions.includes(wanted) && input.method !== 'initialize') return fail(-32022, 'Unsupported protocol version', 400, { supported: aiVersions, requested: wanted });
-  const serverInfo = { name: '彩虹重擊', version: '1.3.0' };
+  const serverInfo = { name: '彩虹重擊', version: mcpServerVersion };
   const instructions = (mcpRules + mcpPrivacy).replaceAll('站主', '使用者');
   const cached = { ttlMs: 60000, cacheScope: 'private' };
   if (input.method === 'initialize') return reply({ protocolVersion: aiVersions.slice(1).includes(params.protocolVersion) ? params.protocolVersion : aiVersions[1], capabilities: { tools: {} }, serverInfo, instructions });

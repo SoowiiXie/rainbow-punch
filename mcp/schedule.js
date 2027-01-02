@@ -237,7 +237,7 @@ async function siteMcpPracticeWeather(env, args, actor) {
 
 async function siteMcpActivityQuery(env, args, actor) {
   const { section, activity_id, q = '', status, registration, limit = 20, offset = 0 } = args;
-  mcpFields(args, { activities: ['q', 'status', 'limit', 'offset'], activity: ['activity_id', 'registration'], categories: [] }[section]);
+  mcpFields(args, { activities: ['q', 'status', 'limit', 'offset'], activity: ['activity_id', 'registration', 'q', 'limit', 'offset'], categories: [] }[section]);
   if (section === 'categories') return mcpActivity(env, actor, '/categories');
   if (section === 'activities') {
     const { activities, categories } = await mcpActivity(env, actor, '');
@@ -247,7 +247,12 @@ async function siteMcpActivityQuery(env, args, actor) {
   mcpNeed(args, 'activity_id');
   const detail = await mcpActivity(env, actor, '/' + encodeURIComponent(activity_id));
   const priced = detail.activity.fee?.mode === 'priced' && !detail.activity.collect;
-  return { ...mcpActivityResult(detail), members: detail.members.filter(member => registration === 'none' ? !member.status : member.status === (registration ?? 'joined'))
+  const needle=q.trim().toLowerCase();
+  const matching=detail.members.filter(member => (registration === 'all' || (registration === 'none' ? !member.status : member.status === (registration ?? 'joined'))) &&
+    [member.member_id, member.nickname || member.name, String(member.serial_no), '#'+String(member.serial_no).padStart(3,'0'), '#'+member.serial_no, String(member.serial_no).padStart(3,'0')].some(value=>String(value??'').toLowerCase().includes(needle)));
+  // 舊客戶端不帶分頁仍取得完整符合名單；新客戶端可篩選並分頁，總人數不因分頁變動。
+  const pageLimit=args.limit ?? (args.offset === undefined ? matching.length : limit);
+  return { ...mcpActivityResult(detail), total:matching.length, nextOffset:offset+pageLimit<matching.length?offset+pageLimit:null, members: matching.slice(offset,offset+pageLimit)
     .map(member => ({ ...mcpPerson(member), registration: member.status ?? 'none', version: member.version, ...(member.fee_option_name ? { fee: member.fee_option_name, amount: member.fee_amount } : {}), ...(priced && member.status === 'joined' && member.fee_amount === null ? { charged: false } : {}), ...(member.registered || member.status ? {} : { registered: false }), ...(member.lines ? { lines: member.lines, paid: member.paid } : {}) })) };
 }
 
