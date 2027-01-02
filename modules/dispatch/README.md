@@ -110,3 +110,7 @@ void window.rpBoats?.mount(root.querySelector('[data-home-boats]'), { days: 7, h
 - 同場次同名船次預設擋下，需明選「更新同名既有船次」或略過。直達網址：`/central?dispatch=1&tab=import`、`/central?dispatch=1&tab=settings`（超管的來源設定）。
 
 場次欄位：`date,venue,starts,ends,notes`。船次欄位：`practiceId`（或 `practice` 物件）及 `name,rows,kind,training,gatherAt,warmupAt,coach,warmup,helm,notes,seats`（集合與暖身時間為 `HH:MM`，可空白；`warmup` 是帶暖身的人，三者同船隊員都看得到）。座位欄位：`side,row,name,memberId,weight,preference,other,notes`（體重可為 `null`，槳側為空字串、`L`、`R`、`both`、`L>R` 或 `R>L`）。主檔欄位：`name,nickname,weight,preference,active`；舊 `notes` 輸入相容寫至賽務資料；社群帳號不公開讀取。
+
+## AI 排船試算
+
+`site_query.lineup_plan` 由 MCP 提供唯讀草稿建議，依現有意願、重疊時段、固定座位、槳側及已知重量計算。既有船只補空位；不自動選舵手或教練。同標籤同船為選用偏好，不改既有標籤規則。確認後透過原有匯入預覽、儲存及公布流程，不另外建立排船資料寫入入口。規格見 [MCP](../../mcp/README.md#ai-輔助唯讀)。

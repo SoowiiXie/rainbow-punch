@@ -62,6 +62,12 @@
 | `translation_manage` | 公告（`administration`）與活動（同活動管理）的譯文：由網站產生、存入修正或 AI 自己翻的、移除。在 `translation.js`，呼叫後台的翻譯介面；`source_key` 代表查詢時的原文，原文改過就退回 |
 | `site_export` | 查詢匯出範圍、操作紀錄（含改了什麼與名稱對照）或單一 MCP `application/json` 內嵌資源 |
 
+### AI 輔助（唯讀）
+
+- `site_query.lineup_plan`（排船權限）：指定 `practiceId` 或日期、地點、時段的 `practice`，以及 `plan_boats`（新船給名稱、排數及可選固定座位／舵手／教練；既有船給 id、version，只補空位）。預設以當日啟用且填參加的隊員試算，`include_maybe` 納入尚未確定，`member_ids` 可明確指定其他隊員，`exclude_member_ids` 可排除。避免與草稿或已公布船次的時段衝突，保留固定座位，優先照顧單側槳手，再平衡左右人數、已知體重及偏好；`keep_tags=true` 盡量同標籤同船，不把標籤變為硬限制。回傳座位圖、配重、槳側警示、未排入人員及可直接交給 `dispatch_import` 的 `import_items`。不猜未知體重、不自行選教練或舵手，不保證全域最優；先向使用者展示，確認後再以原匯入工具儲存草稿，公布仍須確認及指定通知。
+- `training_query.preparation`（訓練或排船權限）：指定日期，列意願統計、未填與尚未確定名單；具排船權限才附各船空位、缺教練／舵手、公布或草稿異動狀態、參加但未排入／未公布及非參加意願卻排入的人。意願以天為單位，不代表實際出席；同一天多時段不重複計人。不修改名單或發通知。
+- 實作在 `assist.js`，沿用既有查詢、權限與船次驗證；測試見 `tests/connect.mjs`。正式 MCP 客戶端須重新取得工具結構後才能看到新增 section。
+
 ### 與後台一致的查詢與操作
 
 - `site_query.notices`：`state` 依臺北日期分成 `active`、`scheduled`、`ended`、`hidden`，可用 status 篩選；`visible` 仍為公告的啟用設定，不代表現在顯示中。未有行政權限仍不提供排程與隱藏公告。

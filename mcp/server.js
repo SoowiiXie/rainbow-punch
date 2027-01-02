@@ -197,6 +197,7 @@ const stateFilter = (args, positive, negative, column) => [[args.status === posi
 const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'missing', 'completeness', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
   notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
+mcpQueryFields.lineup_plan = ['practiceId','practice','plan_boats','member_ids','exclude_member_ids','include_maybe','keep_tags'];
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
 // 座位只留 saveBoat 能原樣送回的欄位，空白的不列。
 const mcpSeats = seats => seats.map(seat => Object.fromEntries(Object.entries(seat).filter(([key, value]) => Object.hasOwn(mcpSeat.properties, key) && value !== '' && value !== false)));
@@ -307,6 +308,7 @@ async function siteMcpQuery(env, args, actor) {
     const link = (await mcpResponse(await registrationLinkApi(null, env, 'GET', actor))).link;
     return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, automaticNotifications: await mcpResponse(await scheduleApi(null, db, 'GET', actor)), registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
   }
+  if (section === 'lineup_plan') return siteMcpLineupPlan(db,args,actor);
   if (section === 'calendar') return siteMcpCalendar(env, args, actor);
   if (section === 'translations') return siteMcpTranslations(env, args, actor);
   if (section === 'notice_categories') return mcpResponse(await noticeCategoryApi(db, 'GET', undefined, undefined, actor));

@@ -38,7 +38,7 @@ const mcpSeasonResult = ({ season, days }, wanted) => ({ season: mcpSeasonView(s
 async function siteMcpTrainingQuery(env, args, actor) {
   const { section, season_id, date, response, member_id, from, to } = args;
   mcpDateFilter(args);
-  const allowed = { seasons: [], season: ['season_id', 'from', 'to'], day: ['date', 'response'], attendance: ['date'], stats: ['season_id', 'from', 'to', 'member_id'], preview_days: ['season_id', 'weekdays', 'skip', 'add'] }[section];
+  const allowed = { seasons: [], season: ['season_id', 'from', 'to'], day: ['date', 'response'], preparation: ['date'], attendance: ['date'], stats: ['season_id', 'from', 'to', 'member_id'], preview_days: ['season_id', 'weekdays', 'skip', 'add'] }[section];
   mcpFields(args, allowed);
   if (section === 'seasons') return { today: taipeiToday(timestamp()), seasons: (await mcpTraining(env, actor, '/seasons')).seasons.map(mcpSeasonView) };
   if (section === 'season') {
@@ -57,6 +57,7 @@ async function siteMcpTrainingQuery(env, args, actor) {
     return { ...rest, ...(member ? { member: mcpPerson(member) } : { members: members.map(({ name, nickname, serial_no, active, ...stats }) => ({ ...stats, ...mcpPerson({ ...stats, name, nickname, serial_no }) })) }) };
   }
   mcpNeed(args, 'date');
+  if (section === 'preparation') return siteMcpTrainingPreparation(env.DB,date,actor);
   const { id } = await mcpPracticeDay(env.DB, date);
   if (section === 'attendance') {
     const { day, roster_key, boats, counts, entries, others } = await mcpTraining(env, actor, '/days/' + id + '/attendance');

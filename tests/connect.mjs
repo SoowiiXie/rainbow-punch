@@ -749,7 +749,7 @@ const promise = '證件與賽務個資依個資告知不給 AI，這是刻意的
 const secrets = { contact: '0900-synthetic', emergency_contact_name: '合成緊急人', emergency_contact_phone: '0911-synthetic', birthday: '1991-02-03', national_id: 'A100000001', address: '合成居住地址' };
 for (const id of ['m1', 'm2', 'm3']) db.prepare('INSERT OR REPLACE INTO member_profiles(member_id,version,created_at,updated_at,' + Object.keys(secrets) + ") VALUES (?,1,'t','t'," + Object.keys(secrets).map(() => '?') + ')').run(id, ...Object.values(secrets));
 db.exec(`UPDATE accounts SET member_id='m2' WHERE id='${idOf('money')}'`);
-const inputs = { 'site_query.weather': { date: day(5) }, 'site_query.translations': words, 'race_query.entries': { race_id: uuid(70) }, 'race_query.readiness': { race_id: uuid(70) }, 'race_query.member_races': { member_id: 'm2' }, 'fee_query.entries': { fee_id: dues }, 'activity_query.activity': { activity_id },
+const inputs = { 'site_query.lineup_plan': { practice:{date:day(501),venue:'合成碼頭',starts:'07:00',ends:'08:30'},plan_boats:[{name:'合成建議',rows:2}],member_ids:['m1','m2','m3'] }, 'training_query.preparation': { date:next }, 'site_query.weather': { date: day(5) }, 'site_query.translations': words, 'race_query.entries': { race_id: uuid(70) }, 'race_query.readiness': { race_id: uuid(70) }, 'race_query.member_races': { member_id: 'm2' }, 'fee_query.entries': { fee_id: dues }, 'activity_query.activity': { activity_id },
   'training_query.season': { season_id }, 'training_query.day': { date: next }, 'training_query.attendance': { date: today }, 'training_query.preview_days': { season_id, weekdays: [6] } };
 for (const name of ['boss', 'money']) for (const tool of await names(name)) {
   const actions = ['account_query', 'feedback_query'].includes(tool.name) ? [{}] : tool.name === 'site_export' ? [{ action: 'download' }] : (tool.annotations.readOnlyHint ? tool.inputSchema.properties.section.enum.map(section => ({ section, ...inputs[tool.name + '.' + section] })) : []);
@@ -959,6 +959,70 @@ assert.ok(uniqueBoat.writes[0].id);
 assert.equal((await ok('coach','dispatch_import',{source:'structured',items:[conflictPair[1]]})).preview[0].status,409);
 assert.ok(!(await ok('coach','dispatch_import',{source:'structured',items:[trialBoat('合成不重疊','m1','08:30','09:30')]})).preview[0].error);
 assert.ok((await ok('coach','dispatch_import',{source:'structured',items:[trialBoat('合成同名','m1','10:00','11:00'),trialBoat('合成同名','m2','10:00','11:00')]})).preview.every(item=>item.status===409));
+
+// ---- AI 唯讀智慧排船與練習準備 ----
+assert.ok((await sections('coach','site_query')).includes('lineup_plan'));
+assert.ok(!(await sections('plain','site_query')).includes('lineup_plan'));
+const planArgs = { section:'lineup_plan', practice:{date:trialDate,venue:'合成碼頭',starts:'07:00',ends:'08:30'},plan_boats:[{name:'合成規劃船',rows:2}],member_ids:['m1','m2','m3'] };
+const boatCount = row('SELECT count(*) n FROM dispatch_boats').n;
+const suggestion = await ok('coach','site_query',planArgs);
+assert.equal(row('SELECT count(*) n FROM dispatch_boats').n,boatCount,'試算不寫船次');
+assert.deepEqual(suggestion.already_assigned.map(item=>item.member_id),['m1']);
+assert.equal(suggestion.counts.newly_seated,2);
+assert.ok(suggestion.boats[0].chart.includes('合成規劃船'));
+assert.equal(suggestion.import_items[0].seats.length,2);
+const planPreview = await ok('coach','dispatch_import',{source:'structured',items:suggestion.import_items});
+assert.ok(!planPreview.preview[0].error, JSON.stringify(planPreview));
+assert.equal(planPreview.preview[0].chart,suggestion.boats[0].chart);
+await fails('plain','site_query',planArgs);
+assert.equal((await ok('coach','site_query',{...planArgs,member_ids:undefined})).counts.newly_seated,0,'沒有明確參加者不自動排');
+const nonoverlapping=await ok('coach','site_query',{...planArgs,practice:{...planArgs.practice,starts:'08:30',ends:'09:30'}});
+assert.equal(nonoverlapping.counts.newly_seated,3,'不重疊可以二刷');
+const fixed = await ok('coach','site_query',{...planArgs,practice:{...planArgs.practice,starts:'09:30',ends:'10:30'},plan_boats:[{name:'合成固定',rows:1,helmId:'m3',seats:[{row:1,side:'L',name:'合成甲',memberId:'m1'}]}]});
+assert.equal(fixed.import_items[0].helmId,'m3');
+assert.equal(fixed.import_items[0].seats.find(item=>item.side==='L').memberId,'m1');
+assert.equal(fixed.import_items[0].seats.find(item=>item.side==='R').memberId,'m2');
+assert.equal(fixed.counts.newly_seated,1);
+const overflow = await ok('coach','site_query',{...planArgs,practice:{...planArgs.practice,starts:'10:30',ends:'11:30'},plan_boats:[{name:'合成滿船',rows:1}]});
+assert.equal(overflow.counts.unseated,1);
+assert.equal(new Set(overflow.import_items[0].seats.map(item=>item.memberId)).size,2);
+const existingPlan = await ok('coach','site_query',{section:'lineup_plan',practiceId:uniqueBoat.writes[0].practiceId,plan_boats:[{id:uniqueBoat.writes[0].id,version:uniqueBoat.writes[0].version}],member_ids:['m1','m2','m3']});
+assert.equal(existingPlan.import_items[0].id,uniqueBoat.writes[0].id);
+assert.equal(existingPlan.import_items[0].seats.find(item=>item.side==='L').memberId,'m1');
+assert.equal(existingPlan.counts.unseated,1);
+assert.equal(row('SELECT count(*) n FROM dispatch_boats').n,boatCount);
+const prep=await ok('coach','training_query',{section:'preparation',date:next});
+assert.equal(prep.counts.yes,(await ok('coach','training_query',{section:'day',date:next})).counts.yes);
+assert.ok(prep.nonresponses.every(item=>!('note' in item)));
+assert.ok(Array.isArray(prep.going_without_publication));
+await fails('plain','training_query',{section:'preparation',date:next});
+// 兩艘滿船、同標籤、左右槳、已知及未知體重。標籤不會改為排船硬限制。
+const largeIds=[];
+for (let n=0;n<40;n++) {
+  const id='plan-test-'+n; largeIds.push(id);
+  db.prepare("INSERT INTO dispatch_members(id,name,nickname,weight,preference,active,notes,serial_no) VALUES (?,?,?,?,?,1,'',?)").run(id,'合成建議姓名'+n,'合成規劃'+n,60+Math.floor(n/2)%10*2,n%2?'R':'L',2000+n);
+}
+for (const [name,ids] of [['合成甲組',largeIds.slice(0,20)],['合成乙組',largeIds.slice(20)]]) {
+  const tag=(await ok('coach','shared_manage',{action:'add_tag',fields:{name}})).items.find(item=>item.name===name);
+  await ok('coach','shared_manage',{action:'tag_members',id:tag.id,add:ids});
+}
+const largeArgs={section:'lineup_plan',practice:{date:day(502),venue:'合成碼頭',starts:'07:00',ends:'08:30'},plan_boats:[{name:'合成甲船',rows:10},{name:'合成乙船',rows:10}],member_ids:largeIds,keep_tags:true};
+queries=0;
+const large=await ok('coach','site_query',largeArgs);
+assert.ok(queries<15,'排船試算不能逐人查詢資料庫：'+queries);
+assert.equal(large.counts.newly_seated,40);
+assert.equal(new Set(large.import_items.flatMap(item=>item.seats.map(seat=>seat.memberId))).size,40);
+assert.ok(large.boats.every(item=>item.occupied===20&&Math.abs(item.weights.difference)<=10&&item.warnings.length===0),JSON.stringify(large.boats));
+assert.ok(large.import_items.every(item=>new Set(item.seats.map(seat=>Number(seat.memberId.slice(10))<20)).size===1),'相同標籤聚在一船');
+assert.ok((await ok('coach','dispatch_import',{source:'structured',items:large.import_items})).preview.every(item=>!item.error));
+db.prepare('UPDATE dispatch_members SET weight=NULL WHERE id=?').run(largeIds[0]);
+const missingWeight=await ok('coach','site_query',largeArgs);
+assert.equal(missingWeight.boats.reduce((sum,boat)=>sum+boat.weights.missing,0),1,'未知體重不自行猜造');
+assert.equal(row('SELECT count(*) n FROM dispatch_boats').n,boatCount,'全程不寫入');
+const savedPlan=await ok('coach','dispatch_import',{source:'structured',mode:'save',items:missingWeight.import_items});
+assert.equal(savedPlan.writes.length,2);
+assert.ok(savedPlan.writes.every(item=>item.id),JSON.stringify(savedPlan));
+assert.equal(row('SELECT count(*) n FROM dispatch_boats').n,boatCount+2,'確認後才由原匯入工具儲存');
 
 const publishedCover = (await ok('fun','activity_query',{section:'activity',activity_id:coverDraft.id})).activity;
 const removeCover = {action:'remove_cover',activity_id:coverDraft.id,version:publishedCover.version};

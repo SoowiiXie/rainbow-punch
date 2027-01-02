@@ -155,10 +155,10 @@ const aiToolAccess = { site_query: ['staff'], my_query: ['staff'], my_manage: ['
   training_query: ['training', 'dispatch'], training_manage: ['training'], activity_query: ['activity', 'race', 'officer'], activity_manage: ['activity', 'race', 'officer'], translation_manage: ['administration', 'activity', 'race', 'officer'], site_export: ['super'] };
 // 同一個工具裡各區段的權限不同時列在這裡，只給本人看得到的 section。
 const aiQueryAccess = {
-  site_query: { overview: ['staff'], calendar: ['staff'], members: ['staff'], notices: ['staff'], cameras: ['staff'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], snapshots: ['dispatch'], translations: aiToolAccess.translation_manage, notice_categories: ['administration'], marquee: ['staff'], breakfast: ['staff'], friendly_shops: ['staff'], tags: ['staff'], activities: ['staff'], weather: ['staff'], routes: ['staff'] },
+  site_query: { overview: ['staff'], calendar: ['staff'], members: ['staff'], notices: ['staff'], cameras: ['staff'], settings: ['super'], practices: ['dispatch'], boats: ['dispatch'], lineups: ['dispatch'], lineup_plan: ['dispatch'], snapshots: ['dispatch'], translations: aiToolAccess.translation_manage, notice_categories: ['administration'], marquee: ['staff'], breakfast: ['staff'], friendly_shops: ['staff'], tags: ['staff'], activities: ['staff'], weather: ['staff'], routes: ['staff'] },
   race_query: { races: ['race', 'officer'], entries: ['race', 'officer'], readiness: ['race', 'officer'], member_races: ['race'] },
   fee_query: { status: ['staff'], items: ['finance'], entries: ['finance'], methods: ['finance'], seasons: ['finance'] },
-  training_query: { seasons: ['training', 'dispatch'], season: ['training', 'dispatch'], day: ['training', 'dispatch'], attendance: ['training'], stats: ['training'], preview_days: ['training'] },
+  training_query: { seasons: ['training', 'dispatch'], season: ['training', 'dispatch'], day: ['training', 'dispatch'], preparation: ['training', 'dispatch'], attendance: ['training'], stats: ['training'], preview_days: ['training'] },
 };
 const aiAllowed = (account, codes = []) => account.role === 'super' || codes.includes('staff') || codes.includes('officer') && Boolean(account.race_officer) || can(account, ...codes);
 
