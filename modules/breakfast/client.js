@@ -31,8 +31,8 @@
 
   function panel() {
     const count = openBreakfasts(breakfastDate(), places, pier).length;
-    if (!place && !count) return `${pierSelect()}<div class="page-head"><img src="/brand/page-breakfast.svg" alt="" width="72" height="72"><h1>${t('breakfast.question')}</h1></div><p>${t('breakfast.none_open')}</p>`;
-    if (!place) return `${pierSelect()}<div class="page-head"><img src="/brand/page-breakfast.svg" alt="" width="72" height="72"><h1>${t('breakfast.question')}</h1></div><p>${t('breakfast.open_today', { count })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
+    if (!place && !count) return `${pierSelect()}<h1>${t('breakfast.question')}</h1><p>${t('breakfast.none_open')}</p>`;
+    if (!place) return `${pierSelect()}<h1>${t('breakfast.question')}</h1><p>${t('breakfast.open_today', { count })}</p><button type="button" class="breakfast-draw" data-draw>${t('breakfast.draw')}</button>`;
     return `${pierSelect()}<div class="breakfast-slip"><p>${t('breakfast.result')}</p><h1 tabindex="-1" lang="zh-Hant-TW">${esc(place.name)}</h1><p lang="zh-Hant-TW">${esc(place.address)}</p>${place.opensAt ? `<p class="breakfast-late">${t('breakfast.opens_after', { time: place.opensAt })}</p>` : ''}${place.note ? `<p lang="zh-Hant-TW">${esc(place.note)}</p>` : ''}${redraws ? `<p class="breakfast-count">${t('breakfast.redraws', { count: redraws })}</p>` : ''}</div>
 <div class="breakfast-actions"><a class="breakfast-draw" href="${esc(place.map)}" target="_blank" rel="noopener noreferrer">${t('breakfast.open_map')}</a><button type="button" data-share>${t('breakfast.share')}</button><button type="button" data-copy>${t('breakfast.copy')}</button>${count ? `<button type="button" data-draw>${t('breakfast.draw_again')}</button>` : ''}</div>`;
   }
