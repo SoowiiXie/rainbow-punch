@@ -157,6 +157,7 @@ for (const [account, member, sub, active] of [['web2', 'm1', 'U2', 1], ['web1', 
   db.prepare("INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES (?,?,'t')").run(account, sub);
 }
 assert.match((await as('我的綁定', u1))[0].text, /帳號已停用/);
+assert.match((await as('綁定', u1))[0].text, /不需要再綁定[\s\S]*帳號已停用/, '已綁定但停用的帳號不被引導重新註冊');
 assert.equal(member1().version, v0);
 db.exec("UPDATE accounts SET active=1 WHERE id='web1'");
 await movedAre(u2);
@@ -172,11 +173,13 @@ for (const word of ['說明', 'help', '指令']) {
   const message = (await as(word, group))[0];
   assert.equal(message.type, 'flex');
   assert.equal(message.contents.type, 'carousel');
-  assert.equal(message.contents.contents.length, 3, '說明三張卡片');
+  assert.equal(message.contents.contents.length, 4, '說明四張卡片');
   const help = JSON.stringify(message);
   assert.ok(help.length < 50000);
   assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/?openExternalBrowser=1"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
-  for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '只需要註冊一次', '/home', '/members', '/fees']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '不需要另外綁定', '已有網站帳號', '原帳號密碼', '註冊或認領連結', '群組公告只顯示公開資訊', '啟用點名／停用點名', '停用全部點名', '被點名的隊員不必綁定 LINE 或加入該群組', '/home', '/members', '/fees', '/central?admin=training']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  assert.ok(!help.includes('綁定 編號 暱稱'), '說明不再提舊綁定指令');
+  assert.ok(!help.includes('而且只回公開資訊'), '群組說明不再忽略點名功能');
   // 個人查詢與修改改到網站，說明不再教這些指令
   for (const key of ['我的船次', '我的排船', '我的賽事', '我的補件', '我的練習', '我的活動', '我的出席', '我的行事曆', '我的提醒', '改體重', '改槳側', '改暱稱']) assert.ok(!help.includes(key), word + ' 說明不含 ' + key);
 }

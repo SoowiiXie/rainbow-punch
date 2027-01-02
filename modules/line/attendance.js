@@ -19,8 +19,8 @@ async function lineOperator(env, event) {
   return account?.active && !account.must_change ? account : null;
 }
 
-const lineAttendanceDenied = '點名只限具有「訓練管理」權限的幹部，並需先用 LINE 登入網站。這次沒有登記。';
-const lineAttendanceUsage = '點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n・阿水遞補（沒填參加、臨時來補位，算有出席）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」或「已更正」才算完成。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
+const lineAttendanceDenied = '點名只限具有「訓練管理」權限的幹部（含超管），須有啟用中、無待改密碼要求且已綁定 LINE 的網站帳號。請到網站確認 LINE 綁定及權限，不用另外向歐噴槳綁定。這次沒有登記。隊員首頁：' + lineSite('/home');
+const lineAttendanceUsage = '操作者須有「訓練管理」權限（含超管），且使用已綁定 LINE 的有效網站帳號（無待改密碼要求），不需要另外向歐噴槳綁定。被點名的隊員不必綁定 LINE 或加入該群組。\n\n點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n・阿水遞補（沒填參加、臨時來補位，算有出席）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」或「已更正」才算完成。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
 
 // 以唯一暱稱或隊員編號找人；純數字同時比對編號與暱稱，加 # 只看編號。不比對真實姓名。
 async function lineAttendanceTargets(db, text) {
@@ -85,7 +85,7 @@ async function lineAttendanceSetting(env, event, command) {
   if (command === '啟用點名') {
     if (enabled) return lineText('這個群組已經啟用點名。');
     await save('INSERT OR IGNORE INTO site_settings(key,value) SELECT ?,? WHERE 1=1', [lineGroupKey + groupId, timestamp()], 'line.attendance_enabled', lineGroupLabel(groupId));
-    return lineText('已啟用這個群組的點名，只有具「訓練管理」權限的幹部能使用。\n\n' + lineAttendanceUsage);
+    return lineText('已啟用這個群組的點名。\n\n' + lineAttendanceUsage);
   }
   if (!enabled) return lineText('這個群組沒有啟用點名。');
   await save('DELETE FROM site_settings WHERE key=?', [lineGroupKey + groupId], 'line.attendance_disabled', lineGroupLabel(groupId));

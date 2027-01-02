@@ -71,7 +71,7 @@ assert.equal(await say('點名說明', group('coach')), null);
 assert.equal(await say('啟用點名', group('boss'), { deliveryContext: { isRedelivery: true } }), null, '重送不改設定');
 assert.equal(count("site_settings WHERE key GLOB 'line.*'"), 0);
 let answer = await say('啟用點名', group('boss'));
-assert.match(answer, /已啟用/); privacy(answer);
+assert.match(answer, /已啟用[\s\S]*不需要另外向歐噴槳綁定[\s\S]*被點名的隊員不必綁定 LINE 或加入該群組/); privacy(answer);
 assert.match(await say('啟用點名', group('boss')), /已經啟用/);
 assert.deepEqual(row("SELECT actor,action,target FROM audit_log ORDER BY id DESC"), { actor: 'user-boss', action: 'line.attendance_enabled', target: '…aabbcc' });
 assert.equal(await say('阿水未到', group('coach', other)), null, '只對啟用的群組有效');
@@ -80,7 +80,7 @@ assert.equal(await say('阿水未到', { type: 'room', roomId: G, userId: 'U-coa
 // ---- 操作者 ----
 for (const name of ['member', 'dispatch', 'off', 'fresh', 'unknown', null]) {
   answer = await say('阿水未到', group(name));
-  assert.match(answer, /訓練管理[\s\S]*沒有登記/, String(name)); assert.doesNotMatch(answer, /阿水|#001/);
+  assert.match(answer, /訓練管理[\s\S]*已綁定 LINE[\s\S]*沒有登記[\s\S]*\/home/, String(name)); assert.doesNotMatch(answer, /阿水|#001/);
   for (const chat of ['我請假', '披薩到了', '不存在未到']) assert.equal(await say(chat, group(name)), null, '一般聊天不插話：' + chat);
 }
 for (const name of ['coach', 'boss', 'member']) assert.match(await say('阿水未到', dm(name)), /只能在超級管理員啟用的群組/);
@@ -171,7 +171,7 @@ assert.match(await say('停用點名', group('boss')), /已停用/);
 assert.match(await say('停用點名', group('boss')), /沒有啟用/);
 assert.equal(await say('小海未到', group('coach')), null);
 await say('啟用點名', group('boss')); await say('啟用點名', group('boss', other));
-assert.match(await say('點名說明', group('coach')), /已啟用點名/);
+assert.match(await say('點名說明', group('coach')), /已啟用點名[\s\S]*不需要另外向歐噴槳綁定[\s\S]*被點名的隊員不必綁定 LINE 或加入該群組/);
 assert.match(await say('點名說明', dm('boss')), /目前啟用 2 個群組/);
 assert.match(await say('點名說明', dm('member')), /訓練管理/);
 assert.match(await say('停用全部點名', dm('coach')), /只有超級管理員/);

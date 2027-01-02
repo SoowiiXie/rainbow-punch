@@ -29,9 +29,12 @@ const lineText = text => [{ type: 'text', text }];
 // openExternalBrowser 是 LINE 的參數：跳出 LINE 內建瀏覽器，改用手機的瀏覽器開，沿用平常的登入。
 const lineSite = path => publicSiteOrigin + path + (path.includes('?') ? '&' : '?') + 'openExternalBrowser=1';
 
+// LINE 身分只在網站建立或管理；已有帳號不要重複註冊。
+const lineLinkGuide = '已有網站帳號的人，請用原帳號密碼登入後，到「我的資料」綁定 LINE；幹部也可在「密碼與 LINE 登入」綁定。還沒有帳號的人，請使用隊上提供的註冊或認領連結，依流程以 LINE 註冊。完成後歐噴槳直接認得你的網站身分，不需要另外綁定。隊員首頁：' + lineSite('/home');
+
 // 帳號不能使用個人功能的原因；可用時回傳 null。
 function lineAccountProblem(account) {
-  if (!account) return '還不認得你。請先到隊員首頁用 LINE 登入或註冊，完成後就能直接使用，不用再向我綁定：' + lineSite('/home') + '\n已有帳號密碼的人，登入後到「我的資料」綁定 LINE。';
+  if (!account) return '還不認得你。' + lineLinkGuide;
   if (!account.active) return '你的網站帳號已停用，無法使用個人功能，請聯絡超級管理員。';
   if (account.must_change) return '請先登入網站修改初始密碼，再使用個人功能：' + lineSite('/home');
   if (!account.member_id) return '你的網站帳號還沒有連結隊員資料，請聯絡超級管理員到「帳號與權限」連結。';
@@ -127,12 +130,16 @@ function lineAvatarUrl(value) {
 // ---- 綁定狀態 ----
 // 舊的「綁定 編號 暱稱」只核對公開資訊，已停用；保留指令只為了引導到網站。
 async function lineBind(env, event) {
-  if (linePrivate(event) && !lineAccountProblem(await lineAccount(env, event))) return lineText('你已經用 LINE 連結網站帳號，不需要再綁定。傳「我的綁定」可查看狀態。');
-  return lineText('「綁定 編號 暱稱」已停用，改用網站的 LINE 登入，只要註冊一次：' + lineSite('/home') + '\n已有帳號密碼的人，登入後到「我的資料」綁定 LINE。');
+  const account = await lineAccount(env, event);
+  if (account) {
+    const problem = lineAccountProblem(account);
+    return lineText('你已經用 LINE 連結網站帳號，不需要再綁定。傳「我的綁定」可查看狀態。' + (problem ? '\n' + problem : ''));
+  }
+  return lineText('舊版歐噴槳綁定指令已停用。' + lineLinkGuide);
 }
 
 function lineUnbind() {
-  return lineText('Bot 不再處理解除綁定。需要解除或更換 LINE 時，請聯絡超級管理員協助；幹部也可登入網站，在「密碼與 LINE 登入」自行解除。');
+  return lineText('LINE 綁定統一在網站管理。需要解除或更換 LINE 時，請聯絡超級管理員協助；幹部也可登入網站，在「密碼與 LINE 登入」自行解除。隊員首頁：' + lineSite('/home'));
 }
 
 async function lineBindingStatus(env, event) {
@@ -172,7 +179,7 @@ async function lineBreakfast(db) {
         .map(action => ({ type: 'button', style: 'secondary', height: 'sm', flex: 1, adjustMode: 'shrink-to-fit', action })) }] } } }];
 }
 
-// 說明：Flex 輪播三張卡片（一般功能／用 LINE 註冊／個人資料在網站），每項「指令範例＋簡短用途」。
+// 說明：Flex 輪播四張卡片（一般功能／帳號與 LINE 登入／個人隊務功能／幹部群組點名），每項「指令範例＋簡短用途」。
 // 只列主要操作；別名、空格規則等細節不放。指令本身以 lineCommand() 為準，改指令時請同步更新這裡。
 const lineHelpRainbow = ['#e5484d', '#f5a524', '#f2d43d', '#3da66a', '#3b82f6', '#8b5cf6'];
 const lineHelpItem = (command, purpose) => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: 'lg', contents: [
@@ -185,27 +192,32 @@ const lineHelpLinks = links => ({ type: 'box', layout: 'horizontal', spacing: 'm
 const lineHelpBubble = (step, title, accent, contents, footer) => ({ type: 'bubble', size: 'mega',
   header: { type: 'box', layout: 'vertical', paddingAll: 'lg', backgroundColor: '#fff9f3', contents: [
     { type: 'box', layout: 'horizontal', height: '4px', contents: lineHelpRainbow.map(color => ({ type: 'box', layout: 'vertical', flex: 1, backgroundColor: color, contents: [{ type: 'filler' }] })) },
-    { type: 'text', text: '彩虹重擊 Bot 說明　' + step + '／3', size: 'xs', color: '#625b71', margin: 'lg' },
+    { type: 'text', text: '彩虹重擊 Bot 說明　' + step + '／4', size: 'xs', color: '#625b71', margin: 'lg' },
     { type: 'text', text: title, weight: 'bold', size: 'xl', color: accent, margin: 'sm' }] },
   body: { type: 'box', layout: 'vertical', paddingAll: 'lg', contents },
   ...(footer ? { footer } : {}) });
 
-const lineHelpMessage = () => [{ type: 'flex', altText: '彩虹重擊 Bot 說明：一般功能、用 LINE 註冊、個人資料在網站', contents: { type: 'carousel', contents: [
+const lineHelpMessage = () => [{ type: 'flex', altText: '歐噴槳說明：一般功能、帳號與 LINE 登入、個人隊務功能、幹部群組點名', contents: { type: 'carousel', contents: [
   lineHelpBubble(1, '一般功能', '#e8590c', [
     lineHelpItem('公告', '最新公告；私訊我時，也會列出你看得到的隊內公告'),
     lineHelpItem('天氣', '練習地點天氣與河道監控'),
     lineHelpItem(lineBreakfastCommand, '練完船吃什麼，抽一間附地圖'),
-    lineHelpNote('在群組裡，只有傳指令我才會回覆，而且只回公開資訊。')], lineHelpLinks([['彩重官網', lineSite('/')], ['Instagram', lineInstagramUrl]])),
-  lineHelpBubble(2, '用 LINE 註冊', '#2b8a3e', [
-    lineHelpItem('① 開啟網站「隊員首頁」', lineSite('/home')),
-    lineHelpItem('② 使用 LINE 登入或註冊', '第一次使用時設定帳號密碼並填基本資料'),
-    lineHelpItem('我的綁定', '查看是否已完成'),
-    lineHelpNote('只需要註冊一次，完成後 Bot 就認得你，不用再傳「綁定 編號 暱稱」。解除或更換 LINE 請聯絡超級管理員。')], lineHelpLinks([['隊員首頁', lineSite('/home')]])),
-  lineHelpBubble(3, '個人資料在網站', '#1971c2', [
+    lineHelpNote('群組公告只顯示公開資訊；已啟用點名的群組可由授權幹部點名。一般聊天不插話。')], lineHelpLinks([['彩重官網', lineSite('/')], ['Instagram', lineInstagramUrl]])),
+  lineHelpBubble(2, '帳號與 LINE 登入', '#2b8a3e', [
+    lineHelpItem('已有網站帳號', '用原帳號密碼登入，在「我的資料」綁定 LINE；幹部也可在「密碼與 LINE 登入」綁定。'),
+    lineHelpItem('還沒有網站帳號', '使用隊上提供的註冊或認領連結，依流程以 LINE 註冊。'),
+    lineHelpItem('我的綁定', '私訊查看 LINE 與網站帳號的連結狀態'),
+    lineHelpNote('網站完成 LINE 綁定後，歐噴槳直接認得你，不需要另外綁定。解除或更換 LINE 請聯絡超級管理員；幹部也可在網站自行解除。')], lineHelpLinks([['隊員首頁', lineSite('/home')]])),
+  lineHelpBubble(3, '個人隊務功能', '#1971c2', [
     lineHelpItem('隊員首頁', '提醒、練習、船次、活動與行事曆'),
     lineHelpItem('我的資料', '更新暱稱、體重、槳側與賽務資料'),
     lineHelpItem('我的繳費', '應繳項目與登記'),
-    lineHelpNote('點下面的按鈕，用 LINE 登入就能看。訓練幹部的群組點名請傳「點名說明」。')], lineHelpLinks([['我的資料', lineSite('/members')], ['我的繳費', lineSite('/fees')]])),
+    lineHelpNote('個人隊務統一在網站查看與操作，使用已綁定的 LINE 或原帳號密碼登入即可。')], lineHelpLinks([['我的資料', lineSite('/members')], ['我的繳費', lineSite('/fees')]])),
+  lineHelpBubble(4, '幹部群組點名', '#8b5cf6', [
+    lineHelpItem('啟用點名／停用點名', '超級管理員在要設定的群組內傳送；私訊可傳「停用全部點名」。'),
+    lineHelpItem('點名說明', '具有訓練管理權限的幹部（含超管）可查看用法；有效網站帳號已綁定 LINE 即可直接操作。'),
+    lineHelpItem('阿水未到／阿水請假', '只登記例外；阿水已到可更正，阿水遞補可登記臨時參加。'),
+    lineHelpNote('被點名的隊員不必綁定 LINE 或加入該群組。收到「已登記」或「已更正」才算完成；當日名單與完成出席紀錄請到網站。')], lineHelpLinks([['訓練管理', lineSite('/central?admin=training')]])),
 ] } }];
 
 // 指令分派：只在被明確呼叫時回覆。回傳 LINE 訊息陣列；null 代表不回覆（群組一般聊天不插話）。
