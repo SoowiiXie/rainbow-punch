@@ -146,15 +146,22 @@ function mcpBatchSummary(rows) {
 }
 
 async function siteMcpMembers(bindings, items, actor) {
-  items.forEach(mcpRequireVersion);
+  const results = [];
+  const valid = items.flatMap((item, index) => {
+    try { mcpRequireVersion(item); return [{ item, index }]; }
+    catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      results.push({ index, status: error.status, error: error.message });
+      return [];
+    }
+  });
   const db = meteredDb(bindings.DB);
   const env = { ...bindings, DB: db };
   const manager = can(actor, 'member_management');
   const single = item => item.remove || !manager;
   // 沒有隊員管理權限也能新增；和批次匯入一樣，同名先回候選，不直接多建一筆。
-  const people = items.some(item => single(item) && !item.id) ? (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results : [];
-  const results = [];
-  for (const [index, item] of items.entries()) {
+  const people = valid.some(({ item }) => single(item) && !item.id) ? (await sql(db, 'SELECT ' + dispatchMemberColumns + ' FROM dispatch_members').all()).results : [];
+  for (const { index, item } of valid) {
     if (!single(item)) continue;
     if (!db.hasRoom(6)) { results.push(unprocessed(index)); continue; }
     try {
@@ -177,7 +184,7 @@ async function siteMcpMembers(bindings, items, actor) {
       results.push({ index, status: error.status, error: error.message });
     }
   }
-  const rest = items.map((item, index) => ({ item, index })).filter(({ item }) => !single(item));
+  const rest = valid.filter(({ item }) => !single(item));
   if (rest.length) {
     const batch = await mcpResponse(await dispatchWrite(env, 'members/import', { items: rest.map(({ item: { remove, ...fields } }) => fields) }, actor));
     results.push(...batch.results.map(result => ({ ...result, index: rest[result.index].index })));
@@ -206,8 +213,8 @@ const dateFilters = (args, column) => [[args.from, column + '>=?', args.from], [
 const stateFilter = (args, positive, negative, column) => [[args.status === positive || args.status === negative, column + '=?', Number(args.status === positive)]];
 
 // 各區段用得到的條件；帶了用不到的就退回，不默默忽略。
-const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'missing', 'completeness', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
-  notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
+const mcpQueryFields = { calendar: ['from', 'to', 'limit'], overview: ['limit'], settings: ['limit'], notice_categories: ['limit'], marquee: ['limit'], breakfast: ['limit'], friendly_shops: [], tags: ['id'], activities: ['id', 'name', 'from', 'to', 'limit', 'offset'], weather: ['date'], routes: ['from', 'to', 'limit', 'offset'], translations: ['kind', 'id', 'limit'], members: ['id', 'name', 'names', 'status', 'missing', 'completeness', 'tag_id', 'limit', 'offset'], cameras: ['id', 'name', 'status', 'limit', 'offset'], practices: ['id', 'name', 'from', 'to', 'limit', 'offset'],
+  notices: ['id', 'name', 'status', 'from', 'to', 'limit', 'offset'], boats: ['id', 'boatId', 'practiceId', 'name', 'status', 'view', 'from', 'to', 'limit', 'offset'], snapshots: ['id', 'boatId', 'name', 'status', 'from', 'to', 'limit', 'offset'] };
 mcpQueryFields.lineups = mcpQueryFields.boats;
 mcpQueryFields.lineup_plan = ['practiceId','practice','plan_boats','member_ids','exclude_member_ids','include_maybe','keep_tags'];
 const mcpTodo = { attendance: '練習已到、還沒完成出席的練習日', boats: '今天起還沒公布給隊員的船', fees: '登記後應收有變動、待財務處理的款項' };
@@ -379,29 +386,39 @@ async function siteMcpQuery(env, args, actor) {
     const raceReady = 'id IN ' + raceReadyMembers;
     const missing = { line: 'NOT (' + hasLine + ')', instagram: 'NOT (' + hasInstagram + ')', social: 'NOT (' + hasLine + ' AND ' + hasInstagram + ')', race_data: 'NOT (' + raceReady + ')' };
     const page = await mcpRows(db, { select:'SELECT id,name,nickname,weight,preference,active,version,serial_no,updated_at,' + hasLine + ' AS has_line,' + hasInstagram + ' AS has_instagram' + (raceAccess ? ',' + raceReady + ' AS race_ready' : '') + (manager ? ',' + registered + ' AS registered' : '') + ' FROM dispatch_members', order:'active DESC,name,nickname,id' }, args,
-    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered), [args.missing, missing[args.missing]]], row => ({ ...row, active:Boolean(row.active), has_line:Boolean(row.has_line), has_instagram:Boolean(row.has_instagram), ...(raceAccess ? { race_ready:Boolean(row.race_ready) } : {}), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
+    [exactId(args), searchName(args,"name || ' ' || nickname || ' ' || printf('#%03d',serial_no) || ' #' || serial_no"), ...stateFilter(args,'active','inactive','active'), ...stateFilter(args,'registered','unregistered',registered), [args.missing, missing[args.missing]], [args.tag_id, 'EXISTS (SELECT 1 FROM member_tag_links l WHERE l.member_id=dispatch_members.id AND l.tag_id=?)', args.tag_id]], row => ({ ...row, active:Boolean(row.active), has_line:Boolean(row.has_line), has_instagram:Boolean(row.has_instagram), ...(raceAccess ? { race_ready:Boolean(row.race_ready) } : {}), ...(manager ? { registered:Boolean(row.registered) } : {}) }));
     const completeness = args.completeness ? await sql(db, 'SELECT count(*) AS active_members, count(CASE WHEN ' + missing.line + ' THEN 1 END) AS missing_line, count(CASE WHEN ' + missing.instagram + ' THEN 1 END) AS missing_instagram, count(CASE WHEN ' + missing.social + ' THEN 1 END) AS missing_social' + (raceAccess ? ', count(CASE WHEN ' + missing.race_data + ' THEN 1 END) AS missing_race_data' : '') + ' FROM dispatch_members WHERE active=1').first() : undefined;
     const { tags, members: tagged } = await memberTagMap(db);
     const tagName = new Map(tags.map(tag => [tag.id, tag.name]));
     for (const item of page.items) if (tagged.has(item.id)) item.tags = tagged.get(item.id).map(id => tagName.get(id));
-    return { privacy: mcpPrivacyNote, ...page, ...(completeness ? { completeness } : {}), ...(args.name && !args.missing && !page.items.length && !args.offset ? await mcpSimilarMembers(db, args.name) : {}) };
+    return { privacy: mcpPrivacyNote, ...page, ...(completeness ? { completeness } : {}), ...(args.name && !args.missing && !args.tag_id && !page.items.length && !args.offset ? await mcpSimilarMembers(db, args.name) : {}) };
   }
   if (section === 'practices') return mcpRows(db, { select:'SELECT *,' + practiceCancelled('dispatch_practices.date') + ' AS cancelled FROM dispatch_practices', order:'date DESC,starts,id' }, args,
     [exactId(args), searchName(args,'venue'), ...dateFilters(args,'date')], row => ({ ...row, cancelled:Boolean(row.cancelled) }));
   if (section === 'snapshots') {
     const dateField = "json_extract(data,'$.practice.date')";
-    return mcpRows(db, { select:'SELECT id,boat_id,created_at,visible,data FROM dispatch_publications', order:'created_at DESC,id' }, args,
+    return mcpRows(db, { select:'SELECT id,boat_id,created_at,visible,data,EXISTS (SELECT 1 FROM dispatch_boats b WHERE b.snapshot_id=dispatch_publications.id) AS current FROM dispatch_publications', order:'created_at DESC,id' }, args,
       [exactId(args), [args.boatId,'boat_id=?',args.boatId], searchName(args,"json_extract(data,'$.boat.name')"), ...dateFilters(args,dateField),
-        ...stateFilter(args,'visible','hidden','visible')], row => { const data = readPublication(row.data); return { ...row, visible:Boolean(row.visible), data:{ ...data, boat:{ ...data.boat, seats:mcpSeats(data.boat.seats) } } }; });
+        ...stateFilter(args,'visible','hidden','visible')], row => { const data = readPublication(row.data); return { ...row, visible:Boolean(row.visible), current:Boolean(row.current), current_visible:Boolean(row.current && row.visible), data:{ ...data, boat:{ ...data.boat, seats:mcpSeats(data.boat.seats) } } }; });
   }
-  return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.notes AS practice_notes,p.version AS practice_version,pub.visible AS public_visible,pub.data AS public_data,' + practiceCancelled('p.date') + ' AS cancelled FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:'p.date DESC,p.starts,b.name_key,b.id' },
-    args, [exactId(args,'b.id'), [args.boatId,'b.id=?',args.boatId], [args.practiceId,'b.practice_id=?',args.practiceId], searchName(args,'b.name_key'),
-      ...dateFilters(args,'p.date'), [args.status === 'published','pub.visible=1'], [args.status === 'draft','b.snapshot_id IS NULL'], [args.status === 'hidden','b.snapshot_id IS NOT NULL AND COALESCE(pub.visible,0)=0'], [args.status === 'unpublished','COALESCE(pub.visible,0)=0']], row => {
+  // 查實際公布內容時，日期、場次、船名、座位都必須取自同一份快照，不混用後來的草稿。
+  const published = args.view === 'published' || (!args.view && args.status === 'published');
+  requireValue(!published || !args.status || args.status === 'published', 400, 'view=published 只適用目前可見的快照；查草稿或隱藏船次請用 view=draft。');
+  const field = (path, draft) => published ? "json_extract(pub.data,'$." + path + "')" : draft;
+  const date = field('practice.date','p.date'), starts = field('practice.starts','p.starts');
+  const name = field('boat.name','b.name_key'), practiceId = field('practice.id','b.practice_id');
+  return mcpRows(db, { select:'SELECT b.*,p.date,p.venue,p.starts,p.ends,p.notes AS practice_notes,p.version AS practice_version,pub.visible AS public_visible,pub.data AS public_data,' + practiceCancelled(date) + ' AS cancelled FROM dispatch_boats b JOIN dispatch_practices p ON p.id=b.practice_id LEFT JOIN dispatch_publications pub ON pub.id=b.snapshot_id', order:date+' DESC,'+starts+','+name+',b.id' },
+    args, [exactId(args,'b.id'), [args.boatId,'b.id=?',args.boatId], [args.practiceId,practiceId+'=?',args.practiceId], searchName(args,name),
+      ...dateFilters(args,date), [published || args.status === 'published','pub.visible=1'], [args.status === 'draft','b.snapshot_id IS NULL'], [args.status === 'hidden','b.snapshot_id IS NOT NULL AND COALESCE(pub.visible,0)=0'], [args.status === 'unpublished','COALESCE(pub.visible,0)=0']], row => {
       const parsed = parseBoat(row);
-      const { seats, weights, ...boat } = parsed;
       const changed = Boolean(row.public_data) && publicationContent(JSON.parse(row.public_data)) !== publicationContent({ boat:parsed, practice:{ ...row, notes:row.practice_notes } });
-      return { ...boat, practiceVersion:row.practice_version, date:row.date, venue:row.venue, starts:row.starts, ends:row.ends,
-        visible:Boolean(row.public_visible), publication_state: !row.snapshot_id ? 'draft' : !row.public_visible ? 'hidden' : changed ? 'changed' : 'published', changed, cancelled:Boolean(row.cancelled), ...(section === 'lineups' ? { chart:mcpLineupChart(parsed, row), seats:mcpSeats(seats), weights } : {}) };
+      const snapshot = published ? readPublication(row.public_data) : null;
+      const content = snapshot?.boat ?? parsed, practice = snapshot?.practice ?? row;
+      const { seats, weights, ...boat } = content;
+      return { ...boat, id:parsed.id, snapshotId:parsed.snapshotId, version:parsed.version, practiceVersion:row.practice_version,
+        ...(snapshot ? { snapshot_version:content.version, draft_practice_id:parsed.practiceId } : {}), content_view:published?'published':'draft',
+        date:practice.date, venue:practice.venue, starts:practice.starts, ends:practice.ends,
+        visible:Boolean(row.public_visible), publication_state: !row.snapshot_id ? 'draft' : !row.public_visible ? 'hidden' : changed ? 'changed' : 'published', changed, cancelled:Boolean(row.cancelled), ...(section === 'lineups' ? { chart:mcpLineupChart(content, practice), seats:mcpSeats(seats), weights } : {}) };
     });
 }
 
@@ -772,7 +789,7 @@ async function siteMcpRaceQuery(env, args, actor) {
     const data = await mcpResponse(await raceApi(null, env, 'GET', null, actor));
     items = data.races.filter(r => (!race_id || r.id === race_id) &&
       (!needle || [r.id,r.name].some(v => v.toLowerCase().includes(needle))))
-      .map(({ id,name,groups,version,fee,activity_id,officers }) => ({ id,name,groups,version,fee,activity_id,officers }));
+      .map(({ id,name,groups,version,fee,activity_id,activity_status,officers }) => ({ id,name,groups,version,fee,activity_id,activity_status,officers }));
   } else {
     requireValue(race_id, 400, '查詢名單須指定 race_id。');
     const data = await mcpResponse(await raceApi(null, env, 'GET', race_id, actor, { type:'entries' }));

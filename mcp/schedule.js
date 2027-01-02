@@ -185,18 +185,28 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
 const mcpActivityFields = ['title', 'description', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'registration_opens_at', 'registration_closes_at', 'modification_closes_at'];
 const mcpActivityView = activity => ({ id: activity.id, kind: activity.collect ? 'order' : activity.kind, ...mcpPick(activity, ['title', 'status', 'category', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'race_id', 'joined_count', 'version']),
   registration_opens_at: mcpLocalTime(activity.registration_opens_at), registration_closes_at: mcpLocalTime(activity.registration_closes_at), modification_closes_at: mcpLocalTime(activity.modification_closes_at), auto_notify: Boolean(activity.auto_notify_from), has_cover: Boolean(activity.cover_url), fee: activity.fee });
-const mcpActivityResult = ({ activity, orders, members, translation_status }) => ({ ...(translation_status ? { translation_status } : {}), activity: { ...mcpActivityView(activity), description: activity.description }, counts: { joined: members.filter(member => member.status === 'joined').length, declined: members.filter(member => member.status === 'declined').length }, ...(orders ? { orders } : {}) });
+const mcpActivityResult = ({ activity, orders, members, translation_status }) => ({ ...(translation_status ? { translation_status } : {}), activity: { ...mcpActivityView(activity), description: activity.description }, counts: { joined: members.filter(member => member.status === 'joined').length, declined: members.filter(member => member.status === 'declined').length, none:members.filter(member=>!member.status).length, total:members.length }, ...(orders ? { orders } : {}) });
 
 // 全體幹部：與本人在 /activities 看到的相同，不含草稿、報名人數與別人的報名。
 async function siteMcpMemberActivities(db, args, actor) {
   const { id, name, from, to } = args;
   const linked = Boolean(actor.member_id);
-  const found = (await memberActivities(db, actor.member_id ?? null)).filter(activity => (!id || activity.id === id) && mcpHasName(activity.title, name) &&
+  let activities;
+  if (id) {
+    try { activities = [await memberActivityDetail(db, id, actor.member_id ?? null, translator('zh-TW'))]; }
+    catch (error) {
+      if (!(error instanceof RequestError) || error.status !== 404) throw error;
+      activities = [];
+    }
+  } else activities = await memberActivities(db, actor.member_id ?? null);
+  const found = activities.filter(activity => (!id || activity.id === id) && mcpHasName(activity.title, name) &&
     (!from || (activity.end_date ?? activity.list_date ?? from) >= from) && (!to || (activity.list_date ?? to) <= to));
   return { today: taipeiToday(timestamp()), ...(linked ? {} : { note: '這個帳號沒有連結隊員主檔，只能看活動，沒有本人的報名狀態。' }),
     ...mcpPage(found.map(activity => ({ ...mcpPick(activity, ['id', 'title', 'state', 'category', 'venue', 'start_date', 'start_time', 'end_date', 'end_time', 'list_date', 'ended', 'fee']), kind: activity.collect ? 'order' : activity.kind,
       registration_opens_at: mcpLocalTime(activity.registration_opens_at), registration_closes_at: mcpLocalTime(activity.registration_closes_at), modification_closes_at: mcpLocalTime(activity.modification_closes_at),
-      ...(linked ? { my_registration: activity.my_status ?? 'none', my_fee: activity.my_fee } : {}), ...(id ? { description: activity.description } : {}) })), args) };
+      has_cover: Boolean(activity.cover_url),
+      ...(linked ? { my_registration: activity.my_status ?? 'none', my_fee: activity.my_fee, my_version:activity.my_version, can_join:activity.can_join, can_decline:activity.can_decline,
+        ...(activity.my_order ? { my_order:activity.my_order } : {}), ...(activity.race ? { race:activity.race } : {}) } : {}), ...(id ? { description: activity.description } : {}) })), args) };
 }
 
 // 練習日天氣，規則與隊員首頁相同：時段取自本人已公布的船（有排船權限時為當天全部場次），還沒有時段就看全天；地點比對不到就不猜。
@@ -240,9 +250,9 @@ async function siteMcpActivityQuery(env, args, actor) {
   mcpFields(args, { activities: ['q', 'status', 'limit', 'offset'], activity: ['activity_id', 'registration', 'q', 'limit', 'offset'], categories: [] }[section]);
   if (section === 'categories') return mcpActivity(env, actor, '/categories');
   if (section === 'activities') {
-    const { activities, categories } = await mcpActivity(env, actor, '');
+    const { activities, categories, unlinked_races } = await mcpActivity(env, actor, '');
     const found = activities.filter(activity => (!status || activity.status === status) && activity.title.toLowerCase().includes(q.trim().toLowerCase()));
-    return { items: found.slice(offset, offset + limit).map(mcpActivityView), total: found.length, nextOffset: found.length > offset + limit ? offset + limit : null, categories: categories.filter(item => item.active).map(item => item.name) };
+    return { items: found.slice(offset, offset + limit).map(mcpActivityView), total: found.length, nextOffset: found.length > offset + limit ? offset + limit : null, categories: categories.filter(item => item.active).map(item => item.name), unlinked_races };
   }
   mcpNeed(args, 'activity_id');
   const detail = await mcpActivity(env, actor, '/' + encodeURIComponent(activity_id));
@@ -253,7 +263,7 @@ async function siteMcpActivityQuery(env, args, actor) {
   // 舊客戶端不帶分頁仍取得完整符合名單；新客戶端可篩選並分頁，總人數不因分頁變動。
   const pageLimit=args.limit ?? (args.offset === undefined ? matching.length : limit);
   return { ...mcpActivityResult(detail), total:matching.length, nextOffset:offset+pageLimit<matching.length?offset+pageLimit:null, members: matching.slice(offset,offset+pageLimit)
-    .map(member => ({ ...mcpPerson(member), registration: member.status ?? 'none', version: member.version, ...(member.fee_option_name ? { fee: member.fee_option_name, amount: member.fee_amount } : {}), ...(priced && member.status === 'joined' && member.fee_amount === null ? { charged: false } : {}), ...(member.registered || member.status ? {} : { registered: false }), ...(member.lines ? { lines: member.lines, paid: member.paid } : {}) })) };
+    .map(member => ({ ...mcpPerson(member), registration: member.status ?? 'none', version: member.version, ...(member.fee_option_name ? { fee: member.fee_option_name, amount: member.fee_amount } : {}), ...(priced && member.status === 'joined' && member.fee_amount === null ? { charged: false } : {}), active:member.active, registered:member.registered, by_staff:member.by_staff, updated_at:member.updated_at ?? null, ...(member.lines ? { lines: member.lines, paid: member.paid } : {}) })) };
 }
 
 const mcpActivityActions = {

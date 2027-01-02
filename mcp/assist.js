@@ -7,6 +7,12 @@ async function mcpPlanningBoats(db, date) {
   return { drafts: draft.results.map(row => ({ row, boat:parseBoat(row), practice:row })),
     published: published.results.map(row => ({ id:row.id, ...readPublication(row.data) })) };
 }
+// 文字姓名可能是外援，不強制連結；明確列出以免 AI 誤認已有主檔。
+const mcpUnlinkedSlots = (boat, candidates = null) => {
+  const slots = [...boat.seats.filter(seat=>seat.name&&!seat.memberId).map(seat=>({slot:seat.side+seat.row,name:seat.name,other:Boolean(seat.other)})),
+    ...['coach','helm'].filter(slot=>boat[slot]&&!boat[slot+'Id']).map(slot=>({slot,name:boat[slot]}))];
+  return slots.map(slot=>({...slot,...(candidates ? {candidates:candidates.find(item=>item.slot===slot.slot)?.candidates??[]} : {})}));
+};
 const mcpPlannerPerson = row => ({ member_id:row.id ?? row.member_id, serial_no:row.serial_no, name:row.nickname || row.name });
 const mcpPlannerWeight = seat => validDisplayWeight(seat.weight) ? Math.round(Number(seat.weight)*1000) : 0;
 const mcpPlannerHard = (person, side) => ['L','R'].includes(person.preference) && person.preference !== side ? 1 : 0;
@@ -134,14 +140,14 @@ async function siteMcpLineupPlan(db, args, actor) {
   });
   const result=items.map((item,index)=>{
     const weights=weightSummary(item.seats,item.helmWeight);
-    const warnings=boatData(item,all,new Set(plans[index].prior?boatMemberIds({boat:plans[index].prior.boat}):[])).warnings;
-    return { name:item.name, id:item.id, version:item.version, occupied:item.seats.length, capacity:item.rows*2, weights, warnings, chart:mcpLineupChart({...item,weights},practice) };
+    const {warnings,unlinked}=boatData(item,all,new Set(plans[index].prior?boatMemberIds({boat:plans[index].prior.boat}):[]));
+    return { name:item.name, id:item.id, version:item.version, occupied:item.seats.length, capacity:item.rows*2, weights, warnings, unlinked:mcpUnlinkedSlots(item,unlinked), chart:mcpLineupChart({...item,weights},practice) };
   });
   return { preview:true, date:practice.date, starts:practice.starts, ends:practice.ends, cancelled:day?.status==='cancelled',
     source:included?'指定隊員':args.include_maybe?'參加及尚未確定':'已填參加',
-    counts:{ eligible:intended.length, excluded:intended.filter(row=>excluded.has(row.id)).length, already_assigned:already.length, fixed_seats:before, newly_seated:candidates.length-waiting.length, unseated:waiting.length },
+    counts:{ eligible:intended.length, excluded:intended.filter(row=>excluded.has(row.id)).length, already_assigned:already.length, fixed_seats:before, newly_seated:candidates.length-waiting.length, unseated:waiting.length, unlinked:result.reduce((sum,boat)=>sum+boat.unlinked.length,0) },
     already_assigned:already.map(mcpPlannerPerson), unseated:waiting.map(mcpPlannerPerson), boats:result, import_items:items,
-    notes:['這是唯讀試算，不會儲存或公布。現有船次只填空位，固定座位與舵手不移動；不自行選教練或舵手。','意願以日期為單位，不確定或未填不當成已確認參加；同一天其他不重疊時段仍可安排。','配重只計已知體重，不估算；槳側不符或仍有空位會列出，不保證全域最佳。'+(args.keep_tags?' 同標籤盡量同船，沒有綁定規則。':''), '確認後可把 import_items 原樣交給 dispatch_import 的 structured/save；寫入及公布仍須通過原本檢查。',...(!intended.length?['沒有符合意願的啟用隊員；若要排其他人，請指定 member_ids 或 include_maybe。']:[])] };
+    notes:['這是唯讀試算，不會儲存或公布。現有船次只填空位，固定座位與舵手不移動；不自行選教練或舵手。','意願以日期為單位，不確定或未填不當成已確認參加；同一天其他不重疊時段仍可安排。','unlinked 為只有文字姓名、未連結隊員主檔的位置，可能是外援；不要自行猜或連結。','配重只計已知體重，不估算；槳側不符或仍有空位會列出，不保證全域最佳。'+(args.keep_tags?' 同標籤盡量同船，沒有綁定規則。':''), '確認後可把 import_items 原樣交給 dispatch_import 的 structured/save；寫入及公布仍須通過原本檢查。',...(!intended.length?['沒有符合意願的啟用隊員；若要排其他人，請指定 member_ids 或 include_maybe。']:[])] };
 }
 
 // 幹部只查一處就知道練習準備缺口；不把意願當成出席，不因 AI 改變排船或通知。
@@ -159,9 +165,9 @@ async function siteMcpTrainingPreparation(db, date, actor) {
   const crew=boat=>[boat.coachId,boat.helmId,...boat.seats.map(seat=>seat.memberId)].filter(Boolean);
   const placed=new Set(drafts.flatMap(item=>crew(item.boat))), visible=new Set(published.flatMap(item=>crew(item.boat)));
   const report=drafts.map(({row,boat,practice})=>({ id:boat.id,name:boat.name,starts:practice.starts,ends:practice.ends,capacity:boat.rows*2,seated:boat.seats.length,
-    empty_seats:boat.rows*2-boat.seats.length,has_helm:Boolean(boat.helm),has_coach:Boolean(boat.coach),publication:row.public_visible?'published':'not_published',changed:Boolean(row.public_data) && publicationContent(JSON.parse(row.public_data))!==publicationContent({boat,practice:{...practice,notes:row.practice_notes}}) }));
+    empty_seats:boat.rows*2-boat.seats.length,unlinked:mcpUnlinkedSlots(boat),has_helm:Boolean(boat.helm),has_coach:Boolean(boat.coach),publication:row.public_visible?'published':'not_published',changed:Boolean(row.public_data) && publicationContent(JSON.parse(row.public_data))!==publicationContent({boat,practice:{...practice,notes:row.practice_notes}}) }));
   return {...result,boats:report, going_without_draft:candidates.filter(row=>row.response==='yes'&&!placed.has(row.member_id)).map(mcpPlannerPerson),
     going_without_publication:candidates.filter(row=>row.response==='yes'&&!visible.has(row.member_id)).map(mcpPlannerPerson),
     assigned_without_yes:candidates.filter(row=>row.response!=='yes'&&placed.has(row.member_id)).map(row=>({...mcpPlannerPerson(row),response:row.response??'none'})),
-    note:'意願是整天，不是各船時段；已排船不代表已出席，未填意願仍可由教練排船。每艘船的座位與公布狀態分開看，不將多時段的座位相加當成人數。' };
+    note:'意願是整天，不是各船時段；已排船不代表已出席，未填意願仍可由教練排船。unlinked 是只有文字姓名的座位或教練、舵手，可能是外援。每艘船的座位與公布狀態分開看，不將多時段的座位相加當成人數。' };
 }

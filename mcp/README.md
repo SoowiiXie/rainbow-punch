@@ -1,6 +1,6 @@
 # MCP
 
-目前 **MCP 1.4.0**，獨立於網站版本與 MCP 協定日期。版本唯一來源為 `schema.js` 的 `mcpServerVersion`，`initialize`、`server/discover`、`site_query.overview`、`/connect` 與其連線 API 共用。建議外掛命名「彩重 MCP 1.4.0」。工具結構、新功能或有影響的行為修正須同步更新此版本與測試：相容新增升 minor、相容修正升 patch、不相容改動升 major；不必為此發布網站 Tag。1.4.0 包含本次三批檢查、智慧排船及批次結果檢查；舊客戶端重新讀取工具結構後才能使用新增欄位。
+目前 **MCP 1.5.0**，獨立於網站版本與 MCP 協定日期。版本唯一來源為 `schema.js` 的 `mcpServerVersion`，`initialize`、`server/discover`、`site_query.overview`、`/connect` 與其連線 API 共用。建議外掛命名「彩重 MCP 1.5.0」。工具結構、新功能或有影響的行為修正須同步更新此版本與測試：相容新增升 minor、相容修正升 patch、不相容改動升 major；不必為此發布網站 Tag。1.5.0 補齊實際公布快照、本人活動詳情、管理名單、標籤篩選、未連結主檔警示與批次缺版本逐筆回報；舊客戶端重新讀取工具結構後才能使用新增欄位。
 
 正式站只有一個入口 `/mcp`，幹部與站主都用本人網站帳號連接自己的 AI。工具共 23 項（超管全有，其他人依權限），定義在 `mcp/schema.js`。
 
@@ -26,7 +26,7 @@
 - **圖片**：`activity_manage` 的 `set_cover` 支援上傳／換活動封面；需活動 ID、最新 `version`、`cover_type`（`image/jpeg`／`image/png`）、`cover_base64`（實際檔案的標準 Base64，無 data URL 前綴）。MCP JSON 請求既有限制 350000 字，Base64 欄位最多 340000 字（原圖最多 255000 bytes，約 250 KB），不影響網站原有 5 MB 上傳。回傳 `has_cover` 及最新版本，不回傳圖片內容或 R2 鍵值；只在 AI 能取得實際位元組時使用，不猜造、不反覆重送。權限與網站相同，沿用既有 R2 與稽核；移除封面使用 `activity_manage.remove_cover`（活動 ID、最新 version），同樣沿用網站權限及稽核；付款證明及證件照片仍在網站操作。使用者給 AI 截圖並請它填寫內容仍照常支援。
 - **圖片上傳實測（2026/12/31）**：GPT 以實際 JPG 檔案的位元組產生 Base64，直接交給 `set_cover`，採買封面上傳成功並在隊員首頁顯示；Muse 回報自行產圖且透過 MCP 上傳一般聚餐封面成功，GPT 以正式站 `activity_query` 再確認已發布且 `has_cover: true`。Claude 可讀取原圖並壓縮為 512×512 JPG（47,766 bytes），但其當時 App 不允許工具的字串參數直接引用檔案內容，請求未到本站，草稿沒有封面。這是客戶端傳輸能力差異，不是本站按 AI 品牌限制；不同版本或環境可能改變。測試新客戶端時先確認工具定義有 `set_cover`（GPT 曾需要移除後重新連接才更新工具結構），在已授權測試活動以真實圖檔編碼上傳，再查 `has_cover` 及必要時看網站實際封面；若無法傳送，不手寫 Base64 或反覆重試，改由網站上傳。
 - **查詢次數**：免費方案每次請求最多 50 個 D1 查詢，工具不要逐筆查；一次多天、多人的用一句查完，或用 `meteredDb()` 分批。
-- **批次結果**：`member_manage`、`dispatch_manage`、`dispatch_import` 回傳 `summary`（成功、失敗、未執行、已存但未公布及是否全部成功），完整逐筆結果仍照原樣回傳。匯入預覽的成功只是可試匯入，不是已存檔；部分成功只續送 `unprocessed`，已存但未公布的船應重新查版本單獨公布，不重建草稿。
+- **批次結果**：`member_manage`、`dispatch_manage`、`dispatch_import` 回傳 `summary`（成功、失敗、未執行、已存但未公布及是否全部成功），完整逐筆結果仍照原樣回傳；member_manage 其中一筆缺既有隊員的版本，只退回該筆。匯入預覽的成功只是可試匯入，不是已存檔；部分成功只續送 `unprocessed`，已存但未公布的船應重新查版本單獨公布，不重建草稿。
 - **參數與錯誤**：用不到的參數一律退回，不默默忽略；錯誤訊息要列出可用的選項或欄位，讓 AI 自己改對。清單、數字、真假值被包成文字送來時，意思明確就直接還原（`mcpUnwrap`），不退回。版本衝突（409）另附 `hint` 請它重新查詢。
 - **通知**：後台能選擇通不通知的操作，AI 都必須明確帶 `notify`。代為報名、加入賽事名單在後台本來就一定通知，工具說明已寫明要先告訴使用者。
 - 新增工具時，要在 `aiToolAccess` 登記，否則通用入口不會出現。
@@ -67,16 +67,16 @@
 
 ### AI 輔助（唯讀）
 
-- `site_query.lineup_plan`（排船權限）：指定 `practiceId` 或日期、地點、時段的 `practice`，以及 `plan_boats`（新船給名稱、排數及可選固定座位／舵手／教練；既有船給 id、version，只補空位）。預設以當日啟用且填參加的隊員試算，`include_maybe` 納入尚未確定，`member_ids` 可明確指定其他隊員，`exclude_member_ids` 可排除。避免與草稿或已公布船次的時段衝突，保留固定座位，優先照顧單側槳手，再平衡左右人數、已知體重及偏好；`keep_tags=true` 盡量同標籤同船，不把標籤變為硬限制。回傳座位圖、配重、槳側警示、未排入人員及可直接交給 `dispatch_import` 的 `import_items`。不猜未知體重、不自行選教練或舵手，不保證全域最優；先向使用者展示，確認後再以原匯入工具儲存草稿，公布仍須確認及指定通知。
-- `training_query.preparation`（訓練或排船權限）：指定日期，列意願統計、未填與尚未確定名單；具排船權限才附各船空位、缺教練／舵手、公布或草稿異動狀態、參加但未排入／未公布及非參加意願卻排入的人。意願以天為單位，不代表實際出席；同一天多時段不重複計人。不修改名單或發通知。
+- `site_query.lineup_plan`（排船權限）：指定 `practiceId` 或日期、地點、時段的 `practice`，以及 `plan_boats`（新船給名稱、排數及可選固定座位／舵手／教練；既有船給 id、version，只補空位）。預設以當日啟用且填參加的隊員試算，`include_maybe` 納入尚未確定，`member_ids` 可明確指定其他隊員，`exclude_member_ids` 可排除。避免與草稿或已公布船次的時段衝突，保留固定座位，優先照顧單側槳手，再平衡左右人數、已知體重及偏好；`keep_tags=true` 盡量同標籤同船，不把標籤變為硬限制。回傳座位圖、配重、槳側警示、未連結主檔的位置（unlinked，文字姓名可能是外援，不自動連結）、未排入人員及可直接交給 `dispatch_import` 的 `import_items`。不猜未知體重、不自行選教練或舵手，不保證全域最優；先向使用者展示，確認後再以原匯入工具儲存草稿，公布仍須確認及指定通知。
+- `training_query.preparation`（訓練或排船權限）：指定日期，列意願統計、未填與尚未確定名單；具排船權限才附各船空位、缺教練／舵手、未連結主檔的位置、公布或草稿異動狀態、參加但未排入／未公布及非參加意願卻排入的人。意願以天為單位，不代表實際出席；同一天多時段不重複計人。不修改名單或發通知。
 - 實作在 `assist.js`，沿用既有查詢、權限與船次驗證；測試見 `tests/connect.mjs`。正式 MCP 客戶端須重新取得工具結構後才能看到新增 section。
 
 ### 與後台一致的查詢與操作
 
-- `site_query.boats/lineups`：`published` 僅隊員可見的快照（即使草稿再修改仍算可見）；`draft` 無快照，`hidden` 只保存快照，`unpublished` 包含後兩種；`publication_state` 區分 draft、hidden、published、changed。取消的練習仍另附 cancelled。
-- `activity_query.activity`：名單可用 registration=all、q（編號或暱稱）、limit、offset；total 和 nextOffset 為篩選後名單，counts 仍為整場活動。未指定分頁時維持完整符合名單。
+- `site_query.boats/lineups`：`published` 僅隊員可見的快照（即使草稿再修改仍算可見）；`draft` 無快照，`hidden` 只保存快照，`unpublished` 包含後兩種；`publication_state` 區分 draft、hidden、published、changed。預設查草稿，status=published 或 view=published 查目前可見快照（含名稱、日期、場次與座位的快照內容）；view=draft 可查仍有公布快照的最新草稿。content_view 標明來源；version、practiceVersion 始終為最新草稿寫入守衛，修改前先查 view=draft；snapshot_version 是快照的版本，draft_practice_id 是目前草稿場次。snapshots 的 visible 為歷史快照建立時的設定，current_visible 才表示目前仍可見。取消的練習仍另附 cancelled。
+- `activity_query.activity`：名單可用 registration=all、q（編號或暱稱）、limit、offset；total 和 nextOffset 為篩選後名單，counts 仍為整場活動。未指定分頁時維持完整符合名單。附 active、registered、by_staff、updated_at（UTC）；counts 包含全部名單的 joined、declined、none、total。活動清單附可連結既有賽事 unlinked_races（僅賽務權限）；race_query.races 附 activity_status。site_query.activities 帶 id 時直接查單筆，不受最近 200 筆限制，含本人採買明細及本人賽事缺件狀態、可報名／取消與封面狀態，草稿與別人的報名仍不提供。
 - `site_query.notices`：`state` 依臺北日期分成 `active`、`scheduled`、`ended`、`hidden`，可用 status 篩選；`visible` 仍為公告的啟用設定，不代表現在顯示中。未有行政權限仍不提供排程與隱藏公告。
-- `site_query.members`：所有幹部可查 `has_line`、`has_instagram`，不回傳帳號值；賽務權限才附 `race_ready`（依實際報名必要資料與附件判斷）。`missing` 可查 line、instagram、social（任一社群未填）、race_data（賽務權限）；`completeness=true` 統計全隊啟用中的隊員，不受篩選或分頁影響。社群尚未填不是違規；仍為選填。
+- `site_query.members`：所有幹部可查 `has_line`、`has_instagram`，不回傳帳號值；賽務權限才附 `race_ready`（依實際報名必要資料與附件判斷）。`missing` 可查 line、instagram、social（任一社群未填）、race_data（賽務權限）；`completeness=true` 統計全隊啟用中的隊員，不受篩選或分頁影響。社群尚未填不是違規；仍為選填。tag_id 可依標籤 id 篩選（含封存標籤歷史名單）。
 - `site_export.audit`：`actors`／`exclude_actors`、`categories`／`exclude_categories` 與後台操作紀錄共用分類與查詢邏輯，包含空陣列代表無勾選、排除空陣列代表全選。另可 `exclude_self=true` 排除自己；原有 actor、event、target 仍相容。
 - `dispatch_import`：預覽先找既有船及同批的時段重疊、同名重複、過期版本；有衝突的項目回傳 409，不儲存，未衝突項目仍可成功。既有公布快照仍由發布流程再次驗證；跨既有船互換用 `dispatch_manage` 批次儲存，避免逐筆中途衝突。
 - `training_manage.mark_attendance`：可恢復 pending、預先加入應到者、為未列名隊員以 expected=true 登記請假、只改備註（不改狀態）；預設有到者附備註不再略過。attendance 查詢附 version 與未在名單的 others，備註仍只有有無。已完成的紀錄沿用更正流程，未到練習日不可登記實際未到／到場。
