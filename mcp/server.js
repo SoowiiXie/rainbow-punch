@@ -325,7 +325,12 @@ async function siteMcpQuery(env, args, actor) {
     const googleSheetsConfigured = googleSheetsCredentialPresent &&
       results.some(row => row.key === sheetDefaultKey || row.key.startsWith(sheetAlternatePrefix));
     const link = (await mcpResponse(await registrationLinkApi(null, env, 'GET', actor))).link;
-    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, automaticNotifications: await mcpResponse(await scheduleApi(null, db, 'GET', actor)), registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
+    const { results: groups } = await sql(db, 'SELECT key,value FROM site_settings WHERE key GLOB ? ORDER BY value DESC,key', lineGroupKey + '*').all();
+    const lineAttendance = { enabledGroupCount: groups.length, groups: groups.map(row => ({
+      groupLabel: lineGroupLabel(row.key.slice(lineGroupKey.length)),
+      enabledAt: Number.isFinite(Date.parse(row.value)) ? mcpLocalTime(row.value) : null
+    })) };
+    return { ...businessSettings(results), googleSheetsCredentialPresent, googleSheetsConfigured, lineAttendance, automaticNotifications: await mcpResponse(await scheduleApi(null, db, 'GET', actor)), registrationLinkExpiresAt: link ? mcpLocalTime(link.expires_at) : null };
   }
   if (section === 'lineup_plan') return siteMcpLineupPlan(db,args,actor);
   if (section === 'calendar') return siteMcpCalendar(env, args, actor);

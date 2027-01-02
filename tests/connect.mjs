@@ -100,10 +100,10 @@ assert.equal((await rpc(access('coach'), 'initialize', { protocolVersion: '1999-
 const hello = (await rpc(access('coach'), 'initialize', { protocolVersion:'2025-06-18' })).result;
 const discovery = (await rpc(access('coach'), 'server/discover')).result;
 assert.ok(discovery.supportedVersions.includes('2026-07-28'));
-assert.equal(hello.serverInfo.version,'1.5.0');
+assert.equal(hello.serverInfo.version,'1.6.0');
 assert.equal(discovery._meta['io.modelcontextprotocol/serverInfo'].version,hello.serverInfo.version);
 assert.equal((await site('coach','/api/ai-connections')).mcp_version,hello.serverInfo.version);
-assert.match(await (await raw('/connect')).text(), /MCP 1\.5\.0/);
+assert.match(await (await raw('/connect')).text(), /MCP 1\.6\.0/);
 assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }, 400)).error.code, -32022);
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
@@ -740,6 +740,21 @@ for (const name of ['boss', 'plain']) {
 
 // ---- 註冊與認領連結、自動通知：限超級管理員（阿水 2026/12/28） ----
 const settingsOf = () => ok('boss', 'site_query', { section: 'settings' });
+assert.deepEqual((await settingsOf()).lineAttendance, { enabledGroupCount: 0, groups: [] });
+const syntheticLineGroups = [
+  ['line.attendance_group:Csynthetic-example-ABC123', '2027-01-02T09:48:00.000Z'],
+  ['line.attendance_group:Csynthetic-example-DEF456', '2027-01-02T10:00:00.000Z']
+];
+for (const entry of syntheticLineGroups) db.prepare('INSERT INTO site_settings(key,value) VALUES (?,?)').run(...entry);
+const lineSettings = await settingsOf();
+assert.deepEqual(lineSettings.lineAttendance, { enabledGroupCount: 2, groups: [
+  { groupLabel: '…DEF456', enabledAt: '2027-01-02T18:00' },
+  { groupLabel: '…ABC123', enabledAt: '2027-01-02T17:48' }
+] });
+assert.doesNotMatch(JSON.stringify(lineSettings), /Csynthetic-example|line\.attendance_group:/);
+await fails('coach', 'site_query', { section: 'settings' });
+for (const [key] of syntheticLineGroups) db.prepare('DELETE FROM site_settings WHERE key=?').run(key);
+assert.deepEqual((await settingsOf()).lineAttendance, { enabledGroupCount: 0, groups: [] });
 assert.match((await callTool('admin', 'system_manage', { action: 'create_registration_link' })).denied, /沒有使用這項工具的權限/);
 const join = await ok('boss', 'system_manage', { action: 'create_registration_link', days: 10 });
 assert.match(join.url, new RegExp('^' + origin + '/join/[a-f0-9]{40}$'), '網址要能直接開');
