@@ -1,7 +1,7 @@
 # 資料庫 ER 圖
 
 本檔由 `node scripts/schema/er-diagram.mjs` 依 `drizzle/` 的 migration 產生，**請勿手動修改**；`npm test` 會檢查是否與 schema 一致。
-目前最新 migration：`0058_synastry_ziwei_cache.sql`，共 66 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
+目前最新 migration：`0059_remove_legacy_line_bindings.sql`，共 65 張資料表（不含 D1 自己的 `d1_migrations`）。欄位意義與設計理由見 [v2-stage7-database.md](archive/v2-stage7-database.md) 與 [v2-architecture.md](v2-architecture.md)。
 
 圖例：`||` 必填、`|o` 可空、`o{` 零或多筆、`o|` 最多一筆；線上文字是外鍵欄位。PK 主鍵（多欄同時標示為複合主鍵）、FK 外鍵、UK 單欄唯一。
 
@@ -44,7 +44,6 @@ erDiagram
   dispatch_members ||--o{ fee_entry_changes : member_id
   fee_items ||--o| fee_seasons : fee_id
   seasons ||--o| fee_seasons : season_id
-  dispatch_members ||--o| line_bindings : member_id
   member_claim_links |o--o{ line_registrations : claim_id
   registration_links |o--o{ line_registrations : invite_id
   accounts |o--o| match_access : account_id
@@ -149,13 +148,6 @@ erDiagram
     text linked_at
     text line_picture "可空"
   }
-  line_bindings {
-    text line_user_id PK
-    text member_id FK, UK
-    text bound_at
-    text display_name "可空"
-    text picture_url "可空"
-  }
   registration_links {
     text id PK
     text token_hash UK
@@ -214,7 +206,6 @@ erDiagram
 | `account_password_resets` | account_id → accounts.id（CASCADE） | — |
 | `login_limits` | — | — |
 | `account_line_logins` | account_id → accounts.id（CASCADE） | 唯一（line_sub） |
-| `line_bindings` | member_id → dispatch_members.id（CASCADE） | 唯一（member_id） |
 | `registration_links` | — | 唯一（運算式），部分索引<br>唯一（token_hash） |
 | `ai_connections` | account_id → accounts.id（CASCADE） | 索引（account_id）<br>唯一（code_hash）<br>唯一（access_hash）<br>唯一（refresh_hash）<br>唯一（previous_refresh_hash） |
 | `line_registrations` | claim_id → member_claim_links.id（CASCADE）<br>invite_id → registration_links.id（CASCADE） | — |

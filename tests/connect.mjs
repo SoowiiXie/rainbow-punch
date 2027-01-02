@@ -100,10 +100,10 @@ assert.equal((await rpc(access('coach'), 'initialize', { protocolVersion: '1999-
 const hello = (await rpc(access('coach'), 'initialize', { protocolVersion:'2025-06-18' })).result;
 const discovery = (await rpc(access('coach'), 'server/discover')).result;
 assert.ok(discovery.supportedVersions.includes('2026-07-28'));
-assert.equal(hello.serverInfo.version,'1.7.0');
+assert.equal(hello.serverInfo.version,'1.8.0');
 assert.equal(discovery._meta['io.modelcontextprotocol/serverInfo'].version,hello.serverInfo.version);
 assert.equal((await site('coach','/api/ai-connections')).mcp_version,hello.serverInfo.version);
-assert.match(await (await raw('/connect')).text(), /MCP 1\.7\.0/);
+assert.match(await (await raw('/connect')).text(), /MCP 1\.8\.0/);
 assert.equal((await rpc(access('coach'), 'tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }, 400)).error.code, -32022);
 assert.equal((await raw('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + access('coach') }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
 assert.equal((await raw('/mcp', { headers: { Authorization: 'Bearer ' + access('coach') } })).status, 405);
@@ -219,12 +219,23 @@ await roll([{ member_id: 'm2', status: 'substitute' }, { member_id: 'm1', status
 await fails('coach', 'training_manage', { action: 'mark_attendance', date: today, items: [{ member_id: 'm3', status: 'present' }] }, 409);
 await fails('coach', 'training_manage', { action: 'mark_attendance', date: today, items: [{ member_id: 'm1', status: 'substitute' }] }, 409);
 assert.equal((await ok('coach', 'training_query', { section: 'attendance', date: today })).entries.find(entry => entry.member_id === 'm1').status, 'no_show', '遞補不會覆蓋已在名單的未到');
+assert.equal((await roll([{member_id:'m2',status:'undo_substitute'}])).changed,true);
+assert.ok(!(await ok('coach','training_query',{section:'attendance',date:today})).entries.some(entry=>entry.member_id==='m2'));
+assert.equal((await roll([{member_id:'m2',status:'undo_substitute'}])).changed,false);
+await fails('coach','training_manage',{action:'mark_attendance',date:today,items:[{member_id:'m1',status:'undo_substitute'}]},409);
+await fails('coach','training_manage',{action:'mark_attendance',date:today,items:[{member_id:'m2',status:'undo_substitute',expected:false}]},400);
+await fails('coach','training_manage',{action:'mark_attendance',date:today,items:[{member_id:'unknown-member',status:'undo_substitute'}]},404);
+await roll([{member_id:'m2',status:'substitute'}]);
 await roll([{ member_id: 'm1', status: 'present' }]);
 await fails('coach', 'training_manage', { action: 'mark_attendance', date: next, items: [{ member_id: 'm1', status: 'no_show' }] });
 let sheet = await ok('coach', 'training_query', { section: 'attendance', date: today });
 assert.deepEqual(sheet.entries.map(entry => [entry.member_id, entry.status]).sort(), [['m1', 'present'], ['m2', 'present']]);
 assert.doesNotMatch(JSON.stringify(sheet), /合成原因|合成真名/);
 await ok('coach', 'training_manage', { action: 'finalize_attendance', date: today, version: sheet.day.version, roster_key: sheet.day.roster_key });
+assert.equal((await roll([{member_id:'m2',status:'undo_substitute'}])).corrected,true);
+const undone = (await ok('coach','training_query',{section:'attendance',date:today})).entries.find(entry=>entry.member_id==='m2');
+assert.deepEqual([undone.status,undone.expected],['not_expected',false]);
+assert.equal((await roll([{member_id:'m2',status:'undo_substitute'}])).changed,false);
 assert.equal((await roll([{ member_id: 'm2', status: 'excused' }])).corrected, true);
 const stats = await ok('coach', 'training_query', { section: 'stats', season_id });
 assert.ok(stats.members.some(member => member.name === '合成甲'));
@@ -1016,7 +1027,7 @@ const excluded = {
   [payment]: ['fee.settings_updated', 'fee.payment_manual', 'fee.payment_corrected', 'fee.payment_revoked', 'fee.season_updated', 'fee_method.created', 'fee_method.updated'],
   [files]: ['activity.orders_exported', 'fee.exported'],
   '設定一次就好，在後台改': ['dispatch.sheet'],
-  [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_link.created', 'race_link.revoked', 'race_field_value.updated', 'theme.updated', 'line_binding.removed'],
+  [retired]: ['race_field.created', 'race_field.updated', 'race_field.deleted', 'race_entry.processed', 'race_link.created', 'race_link.revoked', 'race_field_value.updated', 'theme.updated'],
   '系統或測試用': ['account.bootstrap', 'race_demo.seeded', 'river.seeded'],
 };
 const eventSource = readFileSync(new URL('shared/admin-core.js', root), 'utf8').match(/const events = \{([\s\S]*?)\n\};/)[1];

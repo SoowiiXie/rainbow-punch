@@ -148,6 +148,42 @@ for (const chat of ['阿水未到嗎', '阿水請假因為感冒', '聽說阿水
 assert.equal(await say('披薩到了', group('coach')), null);
 assert.equal(count('practice_attendance'), 0, '不是完整指令就不寫入');
 
+// ---- 批次點名：混合狀態、同名／不存在／重複略過，合法項目共用一次交易 ----
+answer = await say('阿水、小海未到', group('coach'));
+assert.match(answer,/已變更 2 位[\s\S]*#001 阿水[\s\S]*#002 小海/);
+assert.deepEqual([mark(1).status,mark(2).status],['no_show','no_show']);
+answer = await say('阿水已到\n小海請假\n沒排到遞補', group('coach'));
+assert.match(answer,/已變更 3 位/); privacy(answer);
+assert.deepEqual([mark(1).status,mark(2).status,mark(8).status,mark(8).expected],['present','excused','present',0]);
+assert.match(await say('阿水已到\n小海請假\n沒排到遞補', group('coach')),/已變更 0 位[\s\S]*已確認 3 位/);
+answer = await say('阿明未到;#1未到;阿水請假;#2已到;不存在請假',group('coach'));
+assert.match(answer,/已變更 1 位[\s\S]*未登記 4 筆[\s\S]*重複指令/);
+assert.deepEqual([mark(1).status,mark(2).status],['present','present']);
+assert.match(await say('小海取消遞補',group('coach')),/僅能撤銷誤加/);
+assert.match(await say('沒排到取消遞補',group('coach')),/已撤銷[\s\S]*已移出臨時名單/); assert.equal(mark(8),null);
+assert.match(await say('沒排到撤銷遞補',group('coach')),/已確認[\s\S]*沒有待撤銷/);
+assert.equal(await say('阿水、小海未到',group('coach'),{deliveryContext:{isRedelivery:true}}),null);
+assert.match(await say('阿水、小海未到',group('member')),/沒有登記/); assert.equal(mark(1).status,'present');
+const enableKey = 'line.attendance_group:'+G;
+const originalSetting = row('SELECT value FROM site_settings WHERE key=?',enableKey).value;
+beforeBatch=()=>db.prepare('DELETE FROM site_settings WHERE key=?').run(enableKey);
+assert.match(await say('阿水、小海未到',group('coach')),/已變更 0 位[\s\S]*未登記 2 筆/);
+assert.deepEqual([mark(1).status,mark(2).status],['present','present']);
+db.prepare('INSERT INTO site_settings(key,value) VALUES (?,?)').run(enableKey,originalSetting);
+db.exec('DELETE FROM practice_attendance');
+
+// 100 人上限、回覆分頁與資料完整性，合成隊員不影響原有名單。
+for(let n=101;n<=200;n++) db.prepare("INSERT INTO dispatch_members(id,name,nickname,preference,active,notes,serial_no) VALUES (?,? ,?,'L',1,'',?)").run('m'+n,'合成真名'+n,'合成長暱稱'+n,n);
+const many=Array.from({length:100},(_,i)=>'#'+(101+i)+'遞補').join('\n');
+answer=await say(many,group('coach'));
+assert.match(answer,/已變更 100 位/); privacy(answer);
+assert.equal(count("practice_attendance WHERE expected=0 AND status='present'"),100);
+assert.ok(replies.length<=5 && replies.every(message=>message.text.length<=5000));
+assert.match(answer,/#200/);
+assert.match(await say(many+'\n#1未到',group('coach')),/一次最多 100 位/);
+assert.equal(mark(1),null);
+db.exec("DELETE FROM practice_attendance; DELETE FROM dispatch_members WHERE serial_no>=101");
+
 // ---- 未到、請假、到了（已到） ----
 const audits = () => count("audit_log WHERE action GLOB 'training.*'");
 assert.match(await say('阿水到了', group('coach')), /#001 阿水 沒有未到或請假的登記/);
@@ -246,6 +282,12 @@ await say('小海已到', group('coach'));
 assert.match(await say('沒排到到了', group('coach')), /沒有登記/, '完成後也不會因「到了」新增人員');
 assert.match(await say('點名狀態',group('coach')),/已完成/);
 assert.equal(mark(8), null);
+
+assert.match(await say('沒排到遞補',group('coach')),/已更正[\s\S]*遞補/);
+assert.match(await say('沒排到取消遞補',group('coach')),/已更正[\s\S]*改為不需出席/);
+assert.deepEqual([mark(8).status,mark(8).expected],['not_expected',0]);
+assert.match(await say('沒排到取消遞補',group('coach')),/沒有變更/);
+assert.match(await say('小海取消遞補',group('coach')),/僅能撤銷誤加/);
 
 // ---- 停用 ----
 assert.match(await say('停用點名', group('coach')), /只有超級管理員/);

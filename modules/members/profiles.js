@@ -75,15 +75,6 @@ async function memberRacesApi(request, db, method, memberId, account) {
   return json({ races });
 }
 
-// 後台解除隊員的 LINE 綁定（誤綁處理）。僅超級管理員；不回傳也不經手 line_user_id。
-async function memberLineUnbindApi(db, method, memberId, account) {
-  requireValue(account.role === 'super', 403, msg('common.only_super_admins_can_manage_member'));
-  requireValue(method === 'DELETE', 405, msg('common.action_isnt_available_here'));
-  await commitChange(db, sql(db, 'DELETE FROM line_bindings WHERE member_id=? AND ' + actorGuard, memberId, ...actorBindings(account)),
-    account, ['line_binding.removed'], memberId, msg('members.member_has_no_linked_line'));
-  return json({ ok: true });
-}
-
 // 基本清單給所有有效幹部，只供查看：編號、姓名、暱稱、啟用狀態、全隊都看得到的體重與槳側，以及聯絡用的 LINE ID、Instagram（阿水 2026/12/28）。
 // 賽務資料不隨清單下載，全體幹部都能開啟單一隊員查看（阿水 2026/12/26 決定）。
 // 其他欄位依權限加上：排船為體重、槳側；隊員管理再加註冊狀態；賽務再加賽務資料。
@@ -110,11 +101,9 @@ async function memberProfileApi(request, db, method, memberId, account) {
       'm.updated_at AS member_updated_at,m.version AS member_version,' +
       'p.contact,p.emergency_contact_name,p.emergency_contact_phone,p.birthday,p.nationality,p.sex,(p.national_id IS NOT NULL) AS has_national_id,(p.address IS NOT NULL) AS has_address,p.notes,' +
       'p.version,p.created_at,p.updated_at,' +
-      'lb.bound_at AS line_bound_at,lb.display_name AS line_name,lb.picture_url AS line_picture,' +
       'a.username AS account_username,a.role AS account_role,a.active AS account_active,l.line_name AS account_line_name,l.line_picture AS line_avatar,' +
       '(l.account_id IS NOT NULL) AS account_line_bound,c.expires_at AS claim_expires_at ' +
       'FROM dispatch_members m LEFT JOIN member_profiles p ON p.member_id=m.id ' +
-      'LEFT JOIN line_bindings lb ON lb.member_id=m.id ' +
       'LEFT JOIN accounts a ON a.member_id=m.id LEFT JOIN account_line_logins l ON l.account_id=a.id ' +
       'LEFT JOIN member_claim_links c ON c.member_id=m.id AND c.revoked_at IS NULL AND c.used_at IS NULL AND c.expires_at>? ' +
       'ORDER BY m.active DESC, m.nickname, m.name, m.id', timestamp()).all();
@@ -134,7 +123,7 @@ async function memberProfileApi(request, db, method, memberId, account) {
     }
     return json({ members: rows.results.map(row => memberListView({ ...row, line_avatar: lineAvatarUrl(row.line_avatar), active: Boolean(row.active), registered: Boolean(row.account_username),
       has_national_id: Boolean(row.has_national_id), has_address: Boolean(row.has_address), account_line_bound: Boolean(row.account_line_bound),
-      has_profile: row.version !== null, version: row.version ?? 0, line_bound: row.line_bound_at !== null,
+      has_profile: row.version !== null, version: row.version ?? 0,
       latest_image_attachment_id: latestImage.get(row.member_id)?.id ?? null,
       has_attachment: withAttachment.has(row.member_id) }, account)) });
   }

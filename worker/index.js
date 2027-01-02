@@ -61,8 +61,6 @@ async function api(request, env, url) {
     requireValue(account.role === 'super', 403, msg('common.only_super_admins_can_manage_member'));
     throw new RequestError(405, msg('common.clearing_race_details_disabled_deactivate_member'));
   }
-  const profileLine = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/line-binding$/);
-  if (profileLine) return memberLineUnbindApi(db, method, decodeURIComponent(profileLine[1]), account);
   const profileClaim = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/claim$/);
   if (profileClaim) return memberClaimApi(request, db, method, decodeURIComponent(profileClaim[1]), account);
   const profileAttachments = path.match(/^\/api\/admin\/member-profiles\/([^/]+)\/attachments(?:\/([a-f0-9-]{36}))?$/);

@@ -61,7 +61,6 @@ erDiagram
   dispatch_members ||--o| member_profiles : "CASCADE"
   dispatch_members ||--o{ member_claim_links : "CASCADE"
   dispatch_members ||--o{ member_race_attachments : "RESTRICT"
-  dispatch_members ||--o| line_bindings : "停用的舊綁定"
   accounts ||--o{ account_roles : "CASCADE"
   accounts ||--o| account_line_logins : "CASCADE"
   accounts ||--o{ sessions : "CASCADE"

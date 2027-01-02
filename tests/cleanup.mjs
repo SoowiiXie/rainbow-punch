@@ -153,7 +153,6 @@ db.exec(`INSERT INTO race_file_deletions(object_key,member_id,requested_at) VALU
   INSERT INTO push_subscriptions(account_id,endpoint,p256dh,auth,auth_version,session_hash,created_at,updated_at) VALUES ('${syn('account', 1)}','https://fcm.googleapis.com/x','${'p'.repeat(87)}','${'a'.repeat(22)}',0,'x','t','t');
   INSERT INTO account_password_resets(token_hash,account_id,line_sub,auth_version,expires_at) VALUES ('${'d'.repeat(64)}','${syn('account', 1)}','SYNTHETIC-U001',0,9999999999999);
   INSERT INTO privacy_acknowledgements(account_id,version,language,acknowledged_at) VALUES ('${syn('account', 1)}','x','zh-TW','t');
-  INSERT INTO line_bindings(line_user_id,member_id,bound_at) VALUES ('SYNTHETIC-U001','${syn('member', 1)}','t');
   UPDATE activities SET cover_key='activity-covers/x.png',cover_type='image/png',cover_size=1 WHERE id='${syn('activity', 1)}'`);
 const claimPath = async (person, member) => new URL((await person.call('/api/admin/member-profiles/' + member + '/claim', {})).url).pathname;
 const visitor = browser('visitor');

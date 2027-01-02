@@ -17,7 +17,7 @@ async function lineSignatureValid(secret, raw, signature) {
 
 // ---- 身分 ----
 // 正式身分只有一種：私人聊天的 LINE user ID（webhook 已驗簽）→ account_line_logins → accounts → 隊員主檔。
-// 每次指令都重新查詢，停用、解除 LINE 或改綁後立即失效。舊的 line_bindings 只留紀錄，不讀取、不授權。
+// 每次指令都重新查詢，停用、解除 LINE 或改綁後立即失效。舊 Bot 綁定已移除。
 // 群組與多人聊天一律視為訪客，不查詢發話者身分；唯一例外是超管啟用的群組點名（attendance.js），只用來驗權。
 const linePrivate = event => event.source?.type === 'user' && Boolean(event.source.userId);
 async function lineAccount(env, event) {
@@ -221,8 +221,8 @@ const lineHelpMessage = () => [{ type: 'flex', altText: '歐噴槳說明：一�
     lineHelpItem('啟用點名／停用點名', '超級管理員在要設定的群組內傳送；私訊可傳「停用全部點名」。'),
     lineHelpItem('點名說明', '具有訓練管理權限的幹部（含超管）可查看用法；有效網站帳號已綁定 LINE 即可直接操作。'),
     lineHelpItem('點名狀態', '授權幹部在群組查全隊今日出席總數；超管私訊可查已知群組及啟用狀態。'),
-    lineHelpItem('阿水未到／阿水請假', '只登記例外；阿水已到可更正，阿水遞補可登記臨時參加。'),
-    lineHelpNote('被點名的隊員不必綁定 LINE 或加入該群組。收到「已登記」、「已更正」或「已確認」即確認該狀態。沒收到回覆請先到網站核對；當日名單與完成出席紀錄請到網站。')], lineHelpLinks([['訓練管理', lineSite('/central?admin=training')]])),
+    lineHelpItem('阿水、小海未到', '只登記例外；可換行混合阿水請假、小海已到、阿水遞補。誤加臨時出席可用阿水取消遞補。'),
+    lineHelpNote('被點名的隊員不必綁定 LINE 或加入該群組。收到「已登記」、「已更正」、「已撤銷」或「已確認」即確認該狀態。沒收到回覆請先到網站核對；當日名單與完成出席紀錄請到網站。')], lineHelpLinks([['訓練管理', lineSite('/central?admin=training')]])),
 ] } }];
 
 // 指令分派：只在被明確呼叫時回覆。回傳 LINE 訊息陣列；null 代表不回覆（群組一般聊天不插話）。

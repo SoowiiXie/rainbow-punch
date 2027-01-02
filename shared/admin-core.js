@@ -19,7 +19,7 @@ const events = {
   'race.created': t('common.add_race'), 'race.updated': t('admin.edit_race_draft'),
   'race_field.created': t('admin.add_race_field'), 'race_field.updated': t('admin.edit_race_field'), 'race_field.deleted': t('admin.delete_race_field'),
   'race_entry.created': t('admin.add_registration_list'), 'race_entry.updated': t('admin.edit_registration_list'), 'race_entry.removed': t('admin.remove_from_registration_list'), 'race_entry.group_updated': t('admin.update_race_division'), 'race_entry.processed': t('admin.change_registration_status'), 'race_field_value.updated': t('admin.update_supplementary_details'),
-  'member_profile.updated': t('admin.update_member_race_details'), 'line_binding.removed': t('admin.unlink_members_line'),
+  'member_profile.updated': t('admin.update_member_race_details'),
   'race_link.created': t('admin.create_timed_link_for_member'), 'race_link.revoked': t('admin.revoke_timed_link'),
   'race_demo.seeded': t('common.create_test_race_members'), 'race_officers.updated': t('admin.assign_race_manager'),
   'race_export.created': t('admin.export_race_list'), 'race_attachment.uploaded': t('admin.upload_race_photo'), 'race_attachment.deleted': t('common.delete_race_photo'), 'race_supplements.purged': t('admin.clear_race_supplementary_data'), 'member_race_data.purged': t('admin.clear_member_race_details'), 'member_race_data.retention_updated': t('admin.member_chose_race_data_retention'), 'member_race_data.clear_requested': t('admin.member_requested_race_data_clearing'), 'race.submitted': t('admin.mark_race_as_submitted'), 'race.submission_cleared': t('admin.unmark_race_as_submitted'),

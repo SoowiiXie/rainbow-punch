@@ -116,6 +116,7 @@ await markAttendance(db, account, { date: '2027-01-09', memberId, status: 'no_sh
 
 - 會檢查 `training` 權限、日期、取消與名單，限制與網站相同；已結案時視為更正。重複傳送回 `changed: false`。
 - `present` 只更正名單上既有的例外：不在名單回 409，不會新增人員；仍是預設狀態時回 `changed: false, pending: true`，不寫入。
+- `markAttendanceBatch()`：LINE 批次最多 100 位，共用一次工作名單及寫入交易，逐筆檢驗並回報；群組停用及權限異動也會在寫入時檢查。MCP 與 LINE 共用 `attendanceUndoSubstitute()`，結案前移除誤加的臨時出席，結案後更正為不需出席。
 - 姓名轉成隊員 id、同名提示、群組授權與回覆文字由 [LINE 模組](../line/README.md#群組點名) 處理；不要在群組回覆名單或備註。
 
 ## 出席率（7-6，沒有 migration）

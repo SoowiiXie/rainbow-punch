@@ -19,7 +19,7 @@ async function auditNames(db, rows) {
 // 功能類別對應操作代碼的前綴；其他（含將來的新代碼）仍可查到。
 const auditCategoryPrefixes = {
   accounts: ['account','privacy','registration_link','member_claim','ai'],
-  members: ['member','member_profile','member_tag','member_race_data','line_binding'],
+  members: ['member','member_profile','member_tag','member_race_data'],
   notices: ['notice','notice_category','translation'],
   activities: ['activity','activity_category'],
   fees: ['fee','fee_method','fee_entry'],

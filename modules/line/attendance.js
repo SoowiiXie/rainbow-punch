@@ -3,10 +3,11 @@
 // 回覆只含被點名者的編號、暱稱與結果，不列名單、原因或其他資料。
 const lineGroupKey = 'line.attendance_group:';
 const lineGroupMetaKey = 'line.group:';
+const lineAttendanceUndoWords = ['取消遞補','撤銷遞補','取消補位','撤銷補位'];
 const lineAttendanceWords = { 未到: 'no_show', 請假: 'excused', 到了: 'present', 已到: 'present', 遞補: 'present', 補位: 'present' };
 const lineSubstituteWords = ['遞補', '補位'];
 const lineAttendanceLabels = { no_show: '未到', excused: '請假', present: '已到', pending: '預設有到', not_expected: '不需出席' };
-const lineAttendancePattern = /^#?(\S(?:.*\S)?)\s*(未到|請假|到了|已到|遞補|補位)$/;
+const lineAttendancePattern = /^#?(\S(?:.*?\S)?)\s*(取消遞補|撤銷遞補|取消補位|撤銷補位|未到|請假|到了|已到|遞補|補位)$/;
 
 const lineGroupId = event => event.source?.type === 'group' && typeof event.source.groupId === 'string' && event.source.groupId.length <= 64 ? event.source.groupId : null;
 const lineGroupEnabled = async (db, groupId) => Boolean(await sql(db, 'SELECT 1 AS found FROM site_settings WHERE key=?', lineGroupKey + groupId).first());
@@ -100,51 +101,107 @@ async function lineOperator(env, event) {
 }
 
 const lineAttendanceDenied = '點名只限具有「訓練管理」權限的幹部（含超管），須有啟用中、無待改密碼要求且已綁定 LINE 的網站帳號。請到網站確認 LINE 綁定及權限，不用另外向歐噴槳綁定。這次沒有登記。隊員首頁：' + lineSite('/home');
-const lineAttendanceUsage = '操作者須有「訓練管理」權限（含超管），且使用已綁定 LINE 的有效網站帳號（無待改密碼要求），不需要另外向歐噴槳綁定。被點名的隊員不必綁定 LINE 或加入該群組。\n\n點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n・阿水遞補（沒填參加、臨時來補位，算有出席）\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」、「已更正」或「已確認」即確認該狀態。沒收到回覆不代表未寫入，請先到網站核對；尚未有後續更正時可再傳相同指令確認。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
+const lineAttendanceUsage = '操作者須有「訓練管理」權限（含超管），且使用已綁定 LINE 的有效網站帳號（無待改密碼要求），不需要另外向歐噴槳綁定。被點名的隊員不必綁定 LINE 或加入該群組。\n\n點名方式（只登記例外，正常到場不用傳）：\n・阿水未到\n・阿水請假\n・阿水到了、阿水已到（更正未到或請假）\n・阿水遞補（沒填參加、臨時來補位，算有出席）\n・阿水取消遞補（誤加的臨時出席）\n多人可傳「阿水、小海未到」，或每行一個指令。\n同名時改用隊員編號，例如：#12 未到\n收到「已登記」、「已更正」、「已撤銷」或「已確認」即確認該狀態。沒收到回覆不代表未寫入，請先到網站核對；尚未有後續更正時可再傳相同指令確認。名單與完成當日紀錄請到網站：' + lineSite('/central?admin=training');
+
+// 只認完整指令。逗號／頓號可將多人用同一狀態，換行或分號可混合不同狀態。
+// 有未完成的片段就不當成點名指令，避免一般群聊誤觸發。
+function lineAttendanceParse(text) {
+  const commands = [];
+  for (const line of text.split(/[\n;]+/).map(value=>value.trim()).filter(Boolean)) {
+    const pending = [];
+    for (const part of line.split(/[,、]/).map(value=>value.trim())) {
+      if (!part || part.length > 110) return null;
+      const match = lineAttendancePattern.exec(part);
+      if (!match) { pending.push(part); continue; }
+      const word = match[2], target = part.slice(0,-word.length).trim();
+      for (const name of [...pending,target]) commands.push({name,word,status:lineAttendanceWords[word],substitute:lineSubstituteWords.includes(word),undo:lineAttendanceUndoWords.includes(word)});
+      pending.length = 0;
+    }
+    if (pending.length) return null;
+  }
+  return commands.length ? commands : null;
+}
 
 // 以唯一暱稱或隊員編號找人；純數字同時比對編號與暱稱，加 # 只看編號。不比對真實姓名。
-async function lineAttendanceTargets(db, text) {
+function lineAttendanceTargets(members, text) {
   const target = text.replace(/^#/, '').replace(/號$/, '');
   const serial = /^\d{1,6}$/.test(target) ? Number(target) : null;
   const nickname = text.startsWith('#') ? null : normalizeName(text);
-  const { results } = await sql(db, 'SELECT id,serial_no,name,nickname FROM dispatch_members').all();
-  return results.filter(member => member.serial_no === serial || nickname && normalizeName(member.nickname) === nickname);
+  return members.filter(member => member.serial_no === serial || nickname && normalizeName(member.nickname) === nickname);
 }
 
-async function lineAttendance(env, event, text) {
-  const match = lineAttendancePattern.exec(text);
-  if (!match) return null;
-  if (linePrivate(event)) return lineText('點名只能在超級管理員啟用的群組使用；也可以到網站登記：' + lineSite('/central?admin=training'));
-  const db = env.DB;
-  const groupId = lineGroupId(event);
-  if (!groupId || !await lineGroupEnabled(db, groupId)) return null;
-  const status = lineAttendanceWords[match[2]];
-  const substitute = lineSubstituteWords.includes(match[2]);
-  const [account, targets] = [await lineOperator(env, event), await lineAttendanceTargets(db, text.slice(0, -match[2].length).trim())];
-  // 沒有權限時只在確實像點名（對得上隊員）時提醒，避免打斷「我請假」這類聊天。
-  if (!can(account, 'training')) return targets.length ? lineText(lineAttendanceDenied) : null;
-  if (!targets.length) return status === 'present' && !substitute ? null : lineText('找不到這位隊員，沒有登記。請確認暱稱，或改用隊員編號，例如：#12 ' + match[2]);
-  if (targets.length > 1) return lineText('有不只一位符合，沒有登記。請改用隊員編號，例如：#12 ' + match[2]);
-  const [member] = targets;
-  const label = lineMemberLabel(member);
-  await rateLimit(db, [['line-attendance:' + account.id, 120]]);
-  try {
-    const result = await markAttendance(db, account, { date: taipeiToday(timestamp()), memberId: member.id, status, substitute });
-    const day = '（' + dateLabel(result.practice_date) + '）';
-    if (result.existingStatus) {
-      const existing = lineAttendanceLabels[result.existingStatus];
-      const guidance = ['no_show', 'excused'].includes(result.existingStatus) ? '若實際到場，請用「已到」更正。' :
-        result.existingStatus === 'not_expected' ? '如需重新登記，請到網站確認。' : '不用重複遞補。';
-      return lineText('已確認：' + label + ' 已經在今天的名單上，狀態為「' + existing + '」，沒有變更。' + day + guidance);
-    }
-    if (result.pending) return lineText('已確認：' + label + ' 沒有未到或請假的登記，預設有到，不用更正。' + day);
-    if (!result.changed) return lineText('已確認：' + label + ' 已經是「' + lineAttendanceLabels[status] + '」，沒有變更。' + day);
-    return lineText((result.finalized ? '已更正：' : '已登記：') + label + '　' + (substitute ? '遞補，算有出席' : lineAttendanceLabels[status]) + day + (result.finalized ? '\n當日紀錄先前已完成，這次會留下更正紀錄。' : ''));
-  } catch (error) {
-    if (!(error instanceof RequestError)) throw error;
-    // 沒有暱稱的隊員在網站訊息中會顯示姓名，群組改用編號。
-    return lineText('沒有登記。' + error.message.replaceAll(memberLabel(member), label).replace('請重新整理後再登記', '請再傳一次').replace('請重新整理後再試', '請再傳一次'));
+function lineAttendanceError(error, members, label = '') {
+  // 整批寫入衝突的錯誤可能引用另一位隊員，只保留暱稱或編號。
+  let message = error.message;
+  for (const member of members) message = message.replaceAll(memberLabel(member),lineMemberLabel(member));
+  return (label ? label + '：' : '') + '沒有登記。' + message.replace('請重新整理後再登記','請再傳一次').replace('請重新整理後再試','請再傳一次');
+}
+
+function lineAttendanceResult(command, result) {
+  const label = lineMemberLabel(command.member);
+  const day = '（' + dateLabel(result.practice_date) + '）';
+  if (command.undo && result.undone) return result.changed ?
+    (result.finalized ? '已更正：' : '已撤銷：') + label + '　' + (result.finalized ? '取消遞補，改為不需出席' : '取消遞補，已移出臨時名單') + day :
+    '已確認：' + label + ' 沒有待撤銷的遞補，沒有變更。' + day;
+  if (result.existingStatus) {
+    const existing = lineAttendanceLabels[result.existingStatus];
+    const guidance = ['no_show','excused'].includes(result.existingStatus) ? '若實際到場，請用「已到」更正。' :
+      result.existingStatus === 'not_expected' ? '如需重新登記，請到網站確認。' : '不用重複遞補。';
+    return '已確認：' + label + ' 已經在今天的名單上，狀態為「' + existing + '」，沒有變更。' + day + guidance;
   }
+  if (result.pending) return '已確認：' + label + ' 沒有未到或請假的登記，預設有到，不用更正。' + day;
+  if (!result.changed) return '已確認：' + label + ' 已經是「' + lineAttendanceLabels[command.status] + '」，沒有變更。' + day;
+  return (result.finalized ? '已更正：' : '已登記：') + label + '　' + (command.substitute ? '遞補，算有出席' : lineAttendanceLabels[command.status]) + day + (result.finalized ? '\n當日紀錄先前已完成，這次會留下更正紀錄。' : '');
+}
+
+async function lineAttendance(env, event, commands) {
+  if (linePrivate(event)) return lineText('點名只能在超級管理員啟用的群組使用；也可以到網站登記：' + lineSite('/central?admin=training'));
+  const db = env.DB, groupId = lineGroupId(event);
+  if (!groupId || !await lineGroupEnabled(db, groupId)) return null;
+  const account = await lineOperator(env,event);
+  const { results:members } = await sql(db,'SELECT id,serial_no,name,nickname FROM dispatch_members').all();
+  const resolved = commands.map(command=>({...command,targets:lineAttendanceTargets(members,command.name)}));
+  if (!can(account,'training')) return resolved.some(command=>command.targets.length) ? lineText(lineAttendanceDenied) : null;
+  if (commands.length > 100) return lineText('一次最多 100 位（與網站相同）。本次沒有登記，請分成幾批再傳。');
+  const single = commands.length === 1;
+  const occurrences = new Map();
+  for (const row of resolved) if (row.targets.length===1) occurrences.set(row.targets[0].id,(occurrences.get(row.targets[0].id)??0)+1);
+  const accepted = [];
+  for (const row of resolved) {
+    if (!row.targets.length) {
+      if (single && row.status==='present' && !row.substitute) return null;
+      row.message = '找不到這位隊員，沒有登記。請確認暱稱，或改用隊員編號，例如：#12 ' + row.word;
+    } else if (row.targets.length>1) row.message = '有不只一位符合，沒有登記。請改用隊員編號，例如：#12 ' + row.word;
+    else {
+      row.member = row.targets[0];
+      if (occurrences.get(row.member.id)>1) row.message = lineMemberLabel(row.member) + '：同一批有重複指令，沒有登記；請只保留一個狀態。';
+      else accepted.push(row);
+    }
+    if (row.message) row.failed = true;
+  }
+  if (accepted.length) {
+    await rateLimit(db,[['line-attendance:'+account.id,120]]);
+    try {
+      const results = await markAttendanceBatch(db,account,{date:taipeiToday(timestamp()),lineGroupId:groupId,items:accepted.map(row=>({memberId:row.member.id,status:row.status,substitute:row.substitute,undo:row.undo}))});
+      for (const [i,result] of results.entries()) {
+        const row=accepted[i];
+        row.failed=Boolean(result.error); row.changed=result.changed;
+        row.message=result.error ? lineAttendanceError(result.error,members,single ? '' : lineMemberLabel(row.member)) : lineAttendanceResult(row,result);
+      }
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      for (const row of accepted) { row.failed=true; row.message=lineAttendanceError(error,members,single ? '' : lineMemberLabel(row.member)); }
+    }
+  }
+  if (single) return lineText(resolved[0].message);
+  const changed=resolved.filter(row=>row.changed).length, failed=resolved.filter(row=>row.failed).length;
+  const lines=['批次點名：已變更 '+changed+' 位｜已確認 '+(resolved.length-changed-failed)+' 位｜未登記 '+failed+' 筆',
+    ...resolved.map(row=>((row.member ? '' : row.name+'：')+row.message).replace(/\n/g,' ').slice(0,225))];
+  // LINE 每則文字最多 5000 字，一次最多 5 則；每筆最多 225 字，100 筆也能完整回報。
+  const replies=[]; let page='';
+  for (const line of lines) { if (page && page.length+line.length+1>4800) { replies.push(...lineText(page));page=''; } page+=(page?'\n':'')+line; }
+  if (page) replies.push(...lineText(page));
+  return replies;
 }
 
 // ---- 群組設定：LINE 指令及 MCP 共用寫入、驗權、稽核 ----
@@ -261,11 +318,11 @@ async function lineAttendanceStatus(env, event) {
 // 點名與設定指令的入口。undefined 代表不是這類指令，交給其他指令處理；null 代表不回覆。
 async function lineAttendanceCommand(env, event, text) {
   const setting = ['啟用點名', '停用點名', '停用全部點名'].includes(text);
-  const mark = !setting && lineAttendancePattern.test(text) && text.length <= 110 && !text.includes('\n');
+  const mark = !setting && lineAttendanceParse(text);
   if (text === '點名說明') return lineAttendanceHelp(env, event);
   if (text === '點名狀態') return lineAttendanceStatus(env, event);
   if (!setting && !mark) return undefined;
   // LINE 逾時重送的舊訊息可能晚於後來的更正，因此重送一律不寫入；沒收到回覆的人會再傳一次。
   if (event.deliveryContext?.isRedelivery) return null;
-  return setting ? lineAttendanceSetting(env, event, text) : lineAttendance(env, event, text);
+  return setting ? lineAttendanceSetting(env, event, text) : lineAttendance(env, event, mark);
 }

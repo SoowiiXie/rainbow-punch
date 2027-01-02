@@ -81,12 +81,6 @@ async function membersAdminClick(action, id, button) {
         if (member && can('member_management', 'dispatch')) editMember(member, button.dataset.socialField);
         break;
       }
-      case 'member-line-copy': {
-        const name = session.memberProfiles.find(item => item.member_id === id)?.line_name;
-        if (!name) break;
-        try { await navigator.clipboard.writeText(name); message(t('members.copied_line_name_name', { name })); } catch { prompt(t('members.copy_line_name_yourself'), name); }
-        break;
-      }
       case 'member-claim': {
         const created = await api('/admin/member-profiles/' + encodeURIComponent(id) + '/claim', 'POST', { days: 7 });
         session.memberProfiles = (await api('/admin/member-profiles')).members;
@@ -103,16 +97,6 @@ async function membersAdminClick(action, id, button) {
         editMember(session.memberProfiles.find(item => item.member_id === id));
         message(t('members.claim_link_revoked'));
         break;
-      case 'member-line-unbind': {
-        const member = session.memberProfiles.find(item => item.member_id === id);
-        if (!member || !confirm(t('members.remove_old_bot_link_for_format_serial', { format_serial: formatSerial(member.serial_no), race_member_name: raceMemberName(member) }))) break;
-        await api('/admin/member-profiles/' + encodeURIComponent(id) + '/line-binding', 'DELETE');
-        session.memberProfiles = (await api('/admin/member-profiles')).members;
-        document.querySelector('#member-list-results').innerHTML = memberListResults();
-        editMember(session.memberProfiles.find(item => item.member_id === id));
-        message(t('members.old_bot_link_removed'));
-        break;
-      }
       case 'clear-member':
         document.querySelector('#member-editor').innerHTML = '';
         break;

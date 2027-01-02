@@ -159,6 +159,11 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
   requireValue(!attendanceBlocked[state], 409, attendanceBlocked[state]);
   const { list } = await attendanceList(db, day);
   requireValue(new Set(items.map(item => item.member_id)).size === items.length, 400, '同一人不能重複登記。');
+  const undoIds = items.filter(item => item.status === 'undo_substitute' && !list.has(item.member_id)).map(item => item.member_id);
+  if (undoIds.length) {
+    const { results } = await sql(db, 'SELECT id FROM dispatch_members WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(undoIds)).all();
+    requireValue(results.length === undoIds.length, 404, '找不到隊員。');
+  }
   const unchanged = [];
   const writes = items.flatMap(item => {
     const current = list.get(item.member_id);
@@ -166,6 +171,12 @@ async function mcpMarkAttendance(db, actor, dayId, items) {
     requireValue(item.version === undefined || item.version === version, 409, '出席紀錄已變更，請重新查詢。');
     requireValue(item.status !== undefined || item.note !== undefined, 400, '請提供狀態或備註。');
     requireValue(item.status !== undefined || current, 409, '不在當日名單，請先加入應到名單。');
+    if (item.status === 'undo_substitute') {
+      requireValue(item.expected === undefined && item.note === undefined, 400, '撤銷遞補不接受 expected 或 note。');
+      const reversal = attendanceUndoSubstitute(current, state === 'finalized');
+      if (reversal.unchanged) { unchanged.push(item.member_id); return []; }
+      return [{ member_id: item.member_id, status: reversal.status, version }];
+    }
     const substitute = item.status === 'substitute';
     if (substitute) {
       requireValue(item.expected !== true, 400, '臨時補位不是應到人員；新增應到者請用 present 或 pending 並指定 expected=true。');

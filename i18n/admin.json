@@ -113,7 +113,6 @@
   "admin.switch_member_payment_reporting_on_off": ["切換公開繳費登記", "Switch member payment reporting on or off", "メンバーの支払い登録を切り替え", "เปิด/ปิดการแจ้งชำระเงินของสมาชิก", "팀원 납부 등록 전환"],
   "admin.unlink_account_from_member_record": ["取消帳號與主檔連結", "Unlink account from member record", "アカウントとメンバー情報の紐づけを解除", "ยกเลิกการเชื่อมบัญชีกับข้อมูลสมาชิก", "계정과 팀원 정보 연결 해제"],
   "admin.unlink_line_login": ["解除 LINE 登入綁定", "Unlink LINE Login", "LINE ログインの連携を解除", "ยกเลิกการเข้าสู่ระบบด้วย LINE", "LINE 로그인 연결 해제"],
-  "admin.unlink_members_line": ["解除隊員 LINE 綁定", "Unlink member's LINE", "メンバーの LINE 連携を解除", "ยกเลิกการเชื่อมต่อ LINE ของสมาชิก", "팀원 LINE 연결 해제"],
   "admin.unmark_race_as_submitted": ["取消賽事送件標記", "Unmark race as submitted", "大会の提出済みを取り消す", "ยกเลิกเครื่องหมายส่งเอกสารการแข่งขัน", "대회 제출 표시 취소"],
   "admin.unpublish_boat": ["取消公布船次", "Unpublish boat", "配艇の公開を取り消し", "ยกเลิกการเผยแพร่เรือ", "배 공개 취소"],
   "admin.update_activity_cover": ["更新活動封面", "Update activity cover", "イベントのカバー画像を更新", "อัปเดตภาพปกกิจกรรม", "활동 표지 업데이트"],

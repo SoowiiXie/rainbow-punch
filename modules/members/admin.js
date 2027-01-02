@@ -40,13 +40,6 @@ function memberAccountPanel(member) {
 ${member.claim_expires_at ? `<button class="subtle" type="button" data-action="member-claim-revoke" data-id="${id}">${t('common.revoke_claim_link')}</button>` : ''}</div><div data-claim-result></div></div>`;
 }
 
-// LINE Bot 舊綁定（僅超級管理員）。
-function memberBotPanel(member) {
-  if (!member.line_bound) return '';
-  return `<p><small>${t('members.old_bot_link_retired_grants_nothing')}</small></p><div class="member-line">${member.line_picture ? `<img class="member-thumb" src="${esc(member.line_picture)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">` : '<span class="member-thumb-placeholder line-thumb-placeholder" role="img" aria-label="' + t('common.no_line_picture_yet') + '">' + t('common.no_picture') + '</span>'}${member.line_name ? `<button class="member-line-name copyable" type="button" data-action="member-line-copy" data-id="${esc(member.member_id)}" title="${t('members.tap_copy_line_name')}">${esc(member.line_name)}</button>` : `<span class="member-line-name">${t('common.linked')}</span>`}
-<button class="subtle" type="button" data-action="member-line-unbind" data-id="${esc(member.member_id)}">${t('members.remove_record')}</button></div>`;
-}
-
 function memberMasterForm(member = {}) {
   const editing = Boolean(member.member_id);
   const manages = can('member_management');
@@ -58,7 +51,7 @@ function memberMasterForm(member = {}) {
 </div>
 ${manages || !editing ? memberEditPart(t('members.social_accounts'), `<div class="form-grid"><label>LINE ID<input name="line_contact_id" maxlength="100" value="${esc(member.line_contact_id)}" placeholder="${t('members.id_for_friend_search_not_public')}"></label>
 <label>${t('members.instagram_account')}<input name="instagram_account" maxlength="100" value="${esc(member.instagram_account)}" placeholder="${t('members.not_public')}"></label></div>`) : ''}
-${editing && session.account?.role === 'super' ? `<details class="member-optional member-edit-part" ${adminFoldAttrs('member-account:' + member.member_id)}><summary>${t('common.accounts_permissions')}</summary><div class="member-edit-part-body">${memberAccountPanel(member)}${memberBotPanel(member)}</div></details>` : ''}
+${editing && session.account?.role === 'super' ? `<details class="member-optional member-edit-part" ${adminFoldAttrs('member-account:' + member.member_id)}><summary>${t('common.accounts_permissions')}</summary><div class="member-edit-part-body">${memberAccountPanel(member)}</div></details>` : ''}
 ${manages ? `<label class="check"><input type="checkbox" name="active" ${member.active === false ? '' : 'checked'}>${t('members.active_member')}</label>` : ''}
 <p><small>${manages || !editing ? t('members.social_accounts_only_for_team_contact') : ''}${editing ? t('members.basic_details_last_updated') + (member.member_updated_at ? esc(i18nDateTime(member.member_updated_at, 'medium')) : t('members.not_updated_yet')) : ''}</small></p>
 <small>${editing ? can('race') ? t('members.edit_name_notes_under_race_details') : '' : t('members.new_members_appear_in_lineup_roster')}</small>

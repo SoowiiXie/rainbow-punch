@@ -58,7 +58,6 @@ const sql = [
   `INSERT INTO member_race_attachments(id,member_id,object_key,filename,content_type,size,status,uploaded_by,created_at,updated_at,deleted_at) VALUES ('md','m2','race-attachments/members/gone.png','g.png','image/png',9,'deleted','a','${now}','${now}','${now}')`,
   `INSERT INTO fee_items(id,name,default_amount,created_at,updated_at) VALUES ('i1','合成費用',100,'${now}','${now}')`,
   `INSERT INTO fee_entries(fee_id,member_id,created_at,updated_at,paid_at,paid_amount,payment_method_id,payment_method_name,bank_last5,proof_key,proof_filename,proof_content_type,proof_size) VALUES ('i1','m1','${now}','${now}','${now}',100,'bank_transfer','銀行轉帳','00000','${keys.proof}','c.jpg','image/jpeg',${bytes('proof').length})`,
-  `INSERT INTO line_bindings(line_user_id,member_id,bound_at,display_name) VALUES ('U-synthetic','m1','${now}','合成')`,
   `INSERT INTO member_claim_links(id,token_hash,member_id,expires_at,created_by,created_at) VALUES ('c1','${'b'.repeat(64)}','m2','${now}','a','${now}')`,
   `INSERT INTO ai_connections(id,account_id,auth_version,client_name,client_hash,redirect_uri,refresh_hash,created_at) VALUES ('ai1','a1',1,'合成 AI','${'e'.repeat(64)}','https://ai.invalid/callback','${'f'.repeat(64)}','${now}')`,
   `INSERT INTO member_tags(id,name,name_key,color,created_at,updated_at) VALUES ('tag1','合成公開 A','合成公開 a','green','${now}','${now}')`,

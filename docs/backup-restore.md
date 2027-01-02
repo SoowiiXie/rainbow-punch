@@ -43,7 +43,7 @@
 ## 既有「完整業務資料匯出」不是完整備份
 
 `modules/export/server.js`（`/api/admin/export`）只含公告、鏡頭、隊員一般資料、排船與快照、帳號基本欄位、操作紀錄、部分網站設定。
-**不含**：賽務資料 `member_profiles`、全部 `race_*` 與 `member_race_attachments`、全部 `fee_*`、`line_bindings`、`account_line_logins`、密碼雜湊、繳費開放設定、任何 R2 檔案。
+**不含**：賽務資料 `member_profiles`、全部 `race_*` 與 `member_race_attachments`、全部 `fee_*`、`account_line_logins`、密碼雜湊、繳費開放設定、任何 R2 檔案。
 
 ## 阿水操作步驟（自己的電腦）
 

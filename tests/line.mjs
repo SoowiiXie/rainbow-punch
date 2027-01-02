@@ -7,7 +7,22 @@ const source = readFileSync(new URL('../dist/server/index.js', import.meta.url))
 const { default: worker } = await import('data:text/javascript;base64,' + source.toString('base64'));
 const db = new DatabaseSync(':memory:');
 for (const name of readdirSync(new URL('../drizzle/', import.meta.url)).sort()) {
+  if (name.startsWith('0059_')) {
+    // 已部署過舊版的升級：只移除舊 Bot 表及專屬稽核；新登入、聯絡 ID、其他稽核必須原樣保留。
+    db.exec(`INSERT INTO dispatch_members(id,serial_no,name,nickname,preference,active,notes,line_contact_id) VALUES ('legacy',999,'合成','合成','L',1,'','contact');
+      INSERT INTO accounts(id,username,position,role,active,password_hash,must_change,member_id) VALUES ('legacy-account','legacy-account','','member',1,'x',0,'legacy');
+      INSERT INTO line_bindings(line_user_id,member_id,bound_at) VALUES ('legacy-bot','legacy','t');
+      INSERT INTO account_line_logins(account_id,line_sub,linked_at) VALUES ('legacy-account','legitimate-login','t');
+      INSERT INTO audit_log(actor,occurred_at,action,target) VALUES ('test','t','line_binding.removed','legacy'),('test','t','account.updated','legacy-account');`);
+  }
   db.exec(readFileSync(new URL('../drizzle/' + name, import.meta.url), 'utf8'));
+  if (name.startsWith('0059_')) {
+    assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name='line_bindings'").get().n,0);
+    assert.equal(db.prepare("SELECT line_sub FROM account_line_logins WHERE account_id='legacy-account'").get().line_sub,'legitimate-login');
+    assert.equal(db.prepare("SELECT line_contact_id FROM dispatch_members WHERE id='legacy'").get().line_contact_id,'contact');
+    assert.deepEqual(db.prepare("SELECT action FROM audit_log WHERE actor='test'").all().map(row=>row.action),['account.updated']);
+    db.exec("DELETE FROM account_line_logins WHERE account_id='legacy-account'; DELETE FROM accounts WHERE id='legacy-account'; DELETE FROM dispatch_members WHERE id='legacy'; DELETE FROM audit_log WHERE actor='test';");
+  }
 }
 const statement = (query, args = []) => {
   const run = () => {
@@ -132,9 +147,7 @@ for (const source of [u1, group]) for (const text of ['綁定 1 測試甲', '綁
   assert.match(answer, /已停用[\s\S]*\/home/, text);
   assert.doesNotMatch(answer, /測試甲|#001|不符/);
 }
-assert.equal(db.prepare('SELECT count(*) n FROM line_bindings').get().n, 0);
-// 既有的舊綁定紀錄保留，但不帶來任何身分。
-db.exec("INSERT INTO line_bindings(line_user_id,member_id,bound_at,display_name) VALUES ('U2','m1','t','舊綁定')");
+assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name='line_bindings'").get().n, 0);
 // 查詢與修改都在網站：私訊舊指令只回一句連結，任何身分都相同，不查資料也不寫入；群組不回應。
 const moved = { '/members': ['我的資料', '個人資料', '隊員', '隊員 測試乙', '查隊員 2', '隊員清單', '改體重', '改體重 70', '改體重65', '改槳側 左', '改暱稱 冒名', '改暱稱冒名'], '/dispatch': ['排船', '排船 12/25', '排船12/25', '排船　１２／２５', '我的船次', '我的排船'],
   '/fees': ['我的繳費', '繳費', '繳費狀態'], '/race-entry': ['我的賽事', '我的補件', '我的缺件', '賽事', '補件', '缺件'], '/training': ['我的練習', '練習'], '/activities': ['我的活動', '活動'],
@@ -151,7 +164,7 @@ const movedAre = async source => {
 }
 assert.match((await as('我的綁定', u2))[0].text, /LINE 綁定：尚未完成/);
 for (const source of [u2, group]) assert.match((await as('解除綁定', source))[0].text, /聯絡超級管理員/);
-assert.equal(db.prepare("SELECT count(*) n FROM line_bindings WHERE line_user_id='U2'").get().n, 1, '舊紀錄保留');
+
 
 const member1 = () => db.prepare("SELECT nickname,name,weight,preference,notes,version FROM dispatch_members WHERE id='m1'").get();
 const v0 = member1().version;
@@ -180,7 +193,7 @@ for (const word of ['說明', 'help', '指令']) {
   const help = JSON.stringify(message);
   assert.ok(help.length < 50000);
   assert.ok(help.includes('"uri":"https://rainbow-punch.e64009117.workers.dev/?openExternalBrowser=1"') && help.includes('"uri":"https://www.instagram.com/rainbowpunch.tw/"'), '說明含官網與 Instagram 按鈕');
-  for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '點名狀態', '不需要另外綁定', '已有網站帳號', '原帳號密碼', '註冊或認領連結', '群組公告只顯示公開資訊', '啟用點名／停用點名', '停用全部點名', '被點名的隊員不必綁定 LINE 或加入該群組', '/home', '/members', '/fees', '/central?admin=training']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
+  for (const key of ['公告', '天氣', '抽早餐', '我的綁定', '點名說明', '點名狀態', '阿水、小海未到', '取消遞補', '不需要另外綁定', '已有網站帳號', '原帳號密碼', '註冊或認領連結', '群組公告只顯示公開資訊', '啟用點名／停用點名', '停用全部點名', '被點名的隊員不必綁定 LINE 或加入該群組', '/home', '/members', '/fees', '/central?admin=training']) assert.ok(help.includes(key), word + ' 說明含 ' + key);
   assert.ok(!help.includes('綁定 編號 暱稱'), '說明不再提舊綁定指令');
   assert.ok(!help.includes('而且只回公開資訊'), '群組說明不再忽略點名功能');
   // 個人查詢與修改改到網站，說明不再教這些指令

@@ -52,5 +52,5 @@ Channel secret 不得寫入 GitHub。登入按鈕與綁定卡一律顯示；未�
 - Bot 以 webhook 的 user ID 對應 `account_line_logins.line_sub`，再到帳號與隊員主檔。用 LINE 註冊或綁定網站帳號後，Bot 直接認得，不需要另外綁定。
 - 前提是兩個 Channel 在同一個 Provider：[同一 Provider 下兩者取得的 user ID 相同](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)，不同則無法對應。確認方式：LINE Developers Console 中兩個 Channel 列在同一個 Provider 下；或以已綁定的 LINE 私訊歐噴槳「我的綁定」，應顯示已完成。
 - 在網站解除 LINE、停用帳號或改綁後，Bot 立即不再認得（隊內公告、點名權限）。
-- 舊的 `line_bindings` 只核對過公開的編號與暱稱，不能當身分證明，已不使用；資料表暫時保留。
+- 舊的 `line_bindings` 只核對過公開的編號與暱稱，不能當身分證明，已停用，migration 0059 刪除該表、舊專屬稽核與隊員後台入口；不動 account_line_logins 或聯絡 LINE ID。
 - 指令與群組／私聊規則見 [LINE Bot](../modules/line/README.md)。

@@ -102,7 +102,7 @@ assert.deepEqual([me.role, me.memberId], ['member', syntheticId('member', 1)]);
 const id = '00000000-0000-4000-8000-000000000000';
 for (const path of ['schedule', 'accounts', 'audit', 'notices', 'river', 'export', 'races', 'races/' + id, 'races/' + id + '/entries',
   'races/' + id + '/fields', 'races/' + id + '/officers', 'races/' + id + '/export', 'races/seed-demo', 'member-profiles',
-  'member-profiles/real', 'member-profiles/real/races', 'member-profiles/real/attachments', 'member-profiles/real/line-binding',
+  'member-profiles/real', 'member-profiles/real/races', 'member-profiles/real/attachments',
   'fees', 'fees/settings', 'fees/' + id + '/export', 'fees/' + id + '/entries/real/proof', 'dispatch/state', 'dispatch/members']) {
   for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
     const response = await call('/api/admin/' + path, { cookie: member, method, ...(method === 'GET' ? {} : { body: {} }) });
